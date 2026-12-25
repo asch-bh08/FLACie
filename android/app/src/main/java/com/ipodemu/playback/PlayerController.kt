@@ -1160,7 +1160,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 android.util.Log.w("FLACie", "playback error at ${exo.currentPosition}ms: ${error.errorCodeName}", error)
                 // a network error (2000s: IO): the line is weak or gone, and what is shown and streamed next follows that
-                if (error.errorCode in 2000..2999 && SignalMeter.lineError(error)) { signalMeter.failed(); refreshSignal() }
+                if (error.errorCode in 2000..2999 && SignalMeter.counts(error, live = current?.let(LiveRadio::isLive) == true)) { signalMeter.failed(); refreshSignal() }
                 // live radio: the same station again after 1, 2, 4, then 8 s, for ever; never the next one, never "couldn't play" (owner, 13 Dec)
                 if (current?.let(LiveRadio::isLive) == true) { liveError(error); fire(); return }
                 // a song on the Opus copy that fails is tried once more on the original stream, from the same spot; the next songs stay full quality until the line is measured again

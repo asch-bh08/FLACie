@@ -130,8 +130,8 @@ check('opened Song info (Quiet Copy)', await openInfo());
   check('Quiet Copy: Track present (4)', s.has('TRACK') && s.has('4'));
   await fitsEverywhere({ name: 'song-info', there: /^Quiet Album$/, check, shots: SHOTS, at: [0.36, 0.22],   // (the panel scrolls, not the page under it)
     before: async (n) => {
-      // unfolded: wait until the two sides stand there, with the info that was open; a press before that shut it again (25 Dec)
-      if (n === 'open') await waitUi((v) => v.some((x) => label(x) === 'One column') && v.some((x) => /^(TITLE|ALBUM)$/.test(label(x))), 12000, 800);
+      // unfolded: the info that was open is still open, nothing is pressed for it (the app showed the queue there, 25 Dec)
+      if (n === 'open') { await waitUi((v) => v.some((x) => label(x) === 'One column') && v.some((x) => /^(TITLE|ALBUM)$/.test(label(x))), 12000, 800); return; }
       const u = dump() ?? []; if (!u.some((x) => /^(Back to the cover|TITLE|ALBUM)$/.test(label(x)))) { const i = u.find((x) => label(x) === 'Song info'); if (i) { tapNode(i); await sleep(1500); } } } });   // (25 Dec: unfolded, the panel beside the cover has no Back; a press on Song info then shut it)
 }
 await back();

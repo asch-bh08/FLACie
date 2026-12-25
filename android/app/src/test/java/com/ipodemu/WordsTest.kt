@@ -14,14 +14,16 @@ class WordsTest {
         "it is Equaliser" to Regex("^\\s*Equalizer\\s*$"),
         // DAB radio: real stations. Live stations: FLACie's own, from the library. Mixes: endless, one person's (3w4)
         "real radio is DAB radio, an endless one is a mix" to Regex("No live stations called|Live stations you saved|Making the station|^No station for"),
+        // one catalog (4l0): nothing sorts songs into the ones that are files here and the rest
+        "every song is just a song" to Regex("\\b([Nn]ot|isn't|aren't|are) in (your|my) library|\\bof [^ ]+ in (your|my) library|[Oo]nly the .{1,12} in (your|my) library|the rest (are|is) streamed|[Oo]nly songs (I|you) have"),
         "a button starts with a capital" to Regex("^\\s*(clear all|undo)\\s*$"),
     )
 
     private fun wrong(text: String) = rules.firstOrNull { it.second.containsMatchIn(text) }?.first
 
     @Test fun the_rules_catch_the_old_words() {
-        for (w in listOf("Retry", "Retry all", "Go back home", "Add to playlist…", "Equalizer", "undo", "Making the station…")) assertTrue(w, wrong(w) != null)
-        for (w in listOf("Try again", "Go home", "Add to playlist", "Equaliser", "Undo", "Retry-After")) assertEquals(w, null, wrong(w))
+        for (w in listOf("Retry", "Retry all", "Go back home", "Add to playlist…", "Equalizer", "undo", "Making the station…", "Not in your library", "2 of 9 in your library", "Play only the 8 in my library")) assertTrue(w, wrong(w) != null)
+        for (w in listOf("Try again", "Go home", "Add to playlist", "Equaliser", "Undo", "Retry-After", "New in your library", "From your library")) assertEquals(w, null, wrong(w))
     }
 
     @Test fun no_button_or_menu_uses_another_name_for_the_same_thing() {

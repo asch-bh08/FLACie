@@ -86,16 +86,16 @@ else
     @{ var missing = imp is not null || Session.Loading || Lib.Songs.Count == 0 ? [] : p.Entries.Where(e => Session.ResolveEntry(e) is null && e.Title.Length > 0).ToList(); }
     @if (missing.Count > 0)
     {
-        <section class="shelf missing-list" aria-label="Not in your library">
+        <section class="shelf missing-list" aria-label="More from this playlist">
             @* the songs are listed either way; the buttons only where the server downloads, and Download all only for those it lets (see SharedLink) *@
-            <div class="shelf-head"><div><h2>Not in your library</h2><small>@missing.Count song@(missing.Count == 1 ? "" : "s") from this playlist</small></div>
+            <div class="shelf-head"><div><h2>More from this playlist</h2><small>@missing.Count song@(missing.Count == 1 ? "" : "s")</small></div>
                 @if (Downloads.MayBulk(Session)) { <button class="btn" disabled="@(!Session.Services.Any)" @onclick="() => Get(missing)"><Icon Name="download" Size="16" />Download all</button> }</div>
             @if (Downloads.Allowed && !Session.Services.Any) { <p class="hint">Set up downloads in <a href="/dashboard#downloads">Server admin</a> first.</p> }
             <ul class="tracks">
                 @foreach (var m in missing)
                 {
                     var e = m;
-                    <li class="track gone"><span class="track-main"><Cover Size="44" /><span class="track-text"><span class="track-title">@e.Title</span><span class="track-sub">@e.Artist</span><DownloadTag Session="Session" Artist="@e.Artist" Title="@e.Title" /></span></span>
+                    <li class="track"><button class="track-main" @onclick="() => PlayMore(missing, e, p.Name)"><Cover Size="44" /><span class="track-text"><span class="track-title">@e.Title</span><span class="track-sub">@e.Artist</span><DownloadTag Session="Session" Artist="@e.Artist" Title="@e.Title" /></span></button>
                         @if (Downloads.Allowed) { <button class="btn" disabled="@(!Session.Services.Any || asked.Contains(Key(e)))" @onclick="() => Get([e])">@(asked.Contains(Key(e)) ? "Requested" : "Download")</button> }</li>
                 }
             </ul>
@@ -160,6 +160,10 @@ else
     void OnJobs() => InvokeAsync(StateHasChanged);
     public override void Dispose() { self?.Dispose(); if (Session is not null) Downloads.Unsubscribe(Session, OnJobs); base.Dispose(); }
     [Inject] IDownloads Downloads { get; set; } = default!;
+    /// <summary>One catalog (4l0): a song that is no file here plays at a tap like any other, the rest of them after it.</summary>
+    Task PlayMore(IReadOnlyList<PlaylistEntry> songs, PlaylistEntry from, string name) =>
+        Player.Play(RadioStations.Queue(songs.Select(x => new WebTrack(x.Title, x.Artist)), (t, a) => Lib.Find(t, a)), songs.TakeWhile(x => !ReferenceEquals(x, from)).Count(), name);
+
     static string Key(PlaylistEntry e) => Matching.MatchKey(e.Title, e.Artist);
     void Get(IReadOnlyCollection<PlaylistEntry> entries)
     {

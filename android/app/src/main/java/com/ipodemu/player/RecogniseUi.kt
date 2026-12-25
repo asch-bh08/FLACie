@@ -569,12 +569,12 @@ private fun NotInLibrary(heard: Recognise.Hit?, onAgain: () -> Unit, onSearch: (
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SerifTitle("Not in your library", Modifier.semantics { heading() }, size = 46f, maxLines = 3, italicWords = 2)
+        SerifTitle(heard?.title?.ifBlank { null } ?: "Didn't catch that", Modifier.semantics { heading() }, size = 46f, maxLines = 3, italicWords = 2)
         // named by Shazam (the web's chip, parity list): it is already being fetched (RecogniseListen.fetch), and a notification says when it is here
-        if (heard != null && heard.outside && heard.title.isNotBlank()) KitTxt("Not in your library · named by Shazam", KitStyle.LABEL, ipod = 12f, color = LocalScheme.current.accent)
-        Body(if (heard != null && heard.outside && heard.title.isNotBlank()) "It's ${heard.title} by ${heard.artist}." + (if (com.ipodemu.App.of(androidx.compose.ui.platform.LocalContext.current).library.downloadsConfigured()) " It's on its way to your library: a notification says when it's here." else "")
-            else if (heard != null && heard.title.isNotBlank()) "FLACie Web heard ${heard.title} by ${heard.artist}, but this phone's library doesn't have it yet."
-            else "It isn't one of your songs, or it was too quiet to hear.", maxLines = 6)
+        if (heard != null && heard.outside && heard.title.isNotBlank()) KitTxt("Named by Shazam", KitStyle.LABEL, ipod = 12f, color = LocalScheme.current.accent)
+        Body(if (heard != null && heard.outside && heard.title.isNotBlank()) "By ${heard.artist}." + (if (com.ipodemu.App.of(androidx.compose.ui.platform.LocalContext.current).library.downloadsConfigured()) " It's on its way: a notification says when it's here." else "")
+            else if (heard != null && heard.title.isNotBlank()) "By ${heard.artist}."
+            else "It was too quiet to hear, or it's a song nobody has named yet.", maxLines = 6)
     }
     // TODO(recognise stage 2, plan §1.2): songs that aren't in the library need an online recogniser (AudD or ACRCloud, once the owner OKs the price);
     //  then the song is downloaded straight away (owner's answer, 6 Dec) and this banner shows its progress and Play. Until then: Search.

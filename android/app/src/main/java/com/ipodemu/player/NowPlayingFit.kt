@@ -59,6 +59,9 @@ object NowPlayingFit {
     const val WIDE_MIN_W = 600f
     const val WIDE_MIN_H = 480f
 
+    /** Whether a frame [side] dp wide has a cover in it worth showing, once its two bands are off. */
+    fun coverShows(side: Float, compact: Boolean): Boolean = side - 2 * (if (compact) COMPACT_BAND.toFloat() else normalBand(side).toFloat()) >= 24f
+
     /** The band of bars for a frame of this side, as the frame has always drawn it. */
     fun normalBand(side: Float): Float = if (side < 300f) 18f else if (side < 420f) 24f else 30f   // thinner since 28 Nov: the cover has the room
 

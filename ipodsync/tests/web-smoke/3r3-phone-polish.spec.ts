@@ -32,7 +32,7 @@ test('Now Playing at 320 x 640: the album line is not squeezed, a long name leav
 test('a search nothing answers has no empty Songs heading', async ({ page }) => {
   await signIn(page);
   await page.goto('/search?q=zzqqxx');
-  await expect(page.getByText('Nothing in your library matches')).toBeVisible();
+  await expect(page.getByText('Nothing matches')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Songs', exact: true })).toBeHidden({ timeout: 15_000 });
 });
 

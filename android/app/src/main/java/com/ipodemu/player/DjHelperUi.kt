@@ -252,17 +252,16 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
         // Search held in the rail at the side: the question box opens beside it, not in the far corner (4d1, 23 Dec; the web's data-at)
         val by = if (open && NavRailRule.useRail(maxWidth.value, maxHeight.value)) HelpSpots.rects["search"]?.translate(-origin.x, -origin.y) else null
         // the open box stands on the keyboard: it stayed at its place above the bar, and on every phone the keyboard lay over it (24 Dec, 4d1)
-        val rests = (if (barUp) 168.dp else 92.dp).let { usual -> with(density) {
-            val t = target; val b = boxRect
-            // the button it lights is never under it: the box goes over it, if there is room (25 Dec: a short phone, More beside the heart)
-            if (t == null || b == null || t.right + pad <= b.left || t.left - pad >= b.right) usual
-            else { val foot = maxHeight - usual; val over = t.top.toDp() - 16.dp; if (t.top.toDp() < foot && t.bottom.toDp() > foot - b.height.toDp() && over >= b.height.toDp()) maxHeight - over else usual }
-        } }
+        val rests = if (barUp) 168.dp else 92.dp
+        // the button it lights is never under it: the box goes over it, if there is room (25 Dec: a short phone, More beside the heart). By its top: a
+        // distance from the foot loses what the system's bars took already, and the box still lay over the button's upper edge
+        val over = with(density) { target?.let { t -> boxRect?.let { b -> DjBoxPlace.over(t, b, (maxHeight - rests).toPx(), pad, 16.dp.toPx()) } } }
         val keys = androidx.compose.foundation.layout.WindowInsets.ime
         val place = if (by != null) with(density) {
             val free = maxHeight - keys.getBottom(density).toDp() - 140.dp   // (140: the box and its cross)
             Modifier.align(Alignment.TopStart).padding(start = by.right.coerceAtLeast(0f).toDp() + 8.dp, end = 16.dp, top = by.top.toDp().coerceAtMost(free).coerceAtLeast(0.dp))
         }
+            else if (over != null) Modifier.align(Alignment.TopEnd).padding(horizontal = 16.dp).offset { IntOffset(0, over.toInt()) }
             else Modifier.align(Alignment.BottomEnd).padding(horizontal = 16.dp)
                 .windowInsetsPadding(keys.add(androidx.compose.foundation.layout.WindowInsets(bottom = 12.dp)).union(androidx.compose.foundation.layout.WindowInsets(bottom = rests)))
         if (open || tip) Column(place, horizontalAlignment = Alignment.End) {
@@ -300,5 +299,15 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
                 }
             }
         }
+    }
+}
+
+/** Where the DJ's box goes when the button it lights would lie under it. Pure, unit-tested. */
+object DjBoxPlace {
+    /** The box's top so that it ends [gap] above [lit] ([pad]: the ring round it); null: it can stay with its foot at [foot], or there is no room above. */
+    fun over(lit: Rect, box: Rect, foot: Float, pad: Float, gap: Float): Float? {
+        if (lit.right + pad <= box.left || lit.left - pad >= box.right) return null
+        if (lit.top - pad >= foot || lit.bottom + pad <= foot - box.height) return null
+        return (lit.top - pad - gap - box.height).takeIf { it >= 0f }
     }
 }

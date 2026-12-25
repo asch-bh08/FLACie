@@ -89,6 +89,10 @@ class SignalMeter(private val clock: () -> Long) {
             return true
         }
 
+        /** Whether a playback error counts against the line. A live station that ends, refuses or answers badly is the station: three of those said "no signal"
+         *  on a good line, and then no other station started either (25 Dec). For one only a connection that cannot be made at all counts. */
+        fun counts(e: Throwable?, live: Boolean): Boolean = if (live) lineFailure(e) else lineError(e)
+
         /** Bytes within this long count as a line that works. */
         const val FLOWING_MS = 20_000L
         /** On Wi-Fi a measured line under this is weak (enough for the small copy to keep playing). */

@@ -238,7 +238,7 @@ public static class HomeBuilder
         }
         var discover = Spread(all.Where(t => Fresh(t) && !picks.Contains(t)), t => t.Artist, t => t.Album, 16 - newSongs.Count);
         if (discover.Count + newSongs.Count >= 6)
-            shelves.Add(new("discover", "Discover", newSongs.Count > 0 ? "New to you" : "In your library, not played yet", discover, [], "Refreshes every hour", newSongs));
+            shelves.Add(new("discover", "Discover", newSongs.Count > 0 ? "New to you" : "Not played yet", discover, [], "Refreshes every hour", newSongs));
 
         // the Daily Mix of the hour cycles through the moods, then the genres you own most of
         var genres = lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(8).ToList();

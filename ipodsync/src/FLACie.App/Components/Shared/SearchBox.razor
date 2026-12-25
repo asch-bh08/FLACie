@@ -30,7 +30,7 @@
         @if (web is { } w)
         {
             if (webOwned is { } own) { <button type="button" class="sbox-row" role="option" @onclick="() => PlaySong(own)"><Cover ArtKey="@(own.ArtKey)" Size="40" /><span class="sbox-text"><b>@own.Title</b><small>Song · @own.Artist</small></span><span class="sbox-play" aria-hidden="true"><Icon Name="play" Size="16" /></span></button> }
-            else { <button type="button" class="sbox-row" role="option" @onclick="Go" data-testid="sbox-web"><img class="sbox-web-art" src="@w.ArtUrl" alt="" width="40" height="40" loading="lazy" /><span class="sbox-text"><b>@w.Title</b><small>Song · @w.Artist · Not in your library yet</small></span></button> }
+            else { <button type="button" class="sbox-row" role="option" @onclick="Go" data-testid="sbox-web"><img class="sbox-web-art" src="@w.ArtUrl" alt="" width="40" height="40" loading="lazy" /><span class="sbox-text"><b>@w.Title</b><small>Song · @w.Artist</small></span></button> }
         }
         @foreach (var a in artists)
         {

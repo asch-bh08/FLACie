@@ -456,7 +456,7 @@ test.describe.serial('download tags', () => {
     // the library's copy is the Top result now (no source badge on search: one catalog, owner 11 Dec)
     const mine = page.locator('.sr-hero.song', { has: page.locator('.sr-hero-title', { hasText: /^Report Me$/ }) });
     await expect(mine).toBeVisible({ timeout: 20_000 });
-    await expect(mine.locator('.sr-have')).toHaveText('In your library');
+    await expect(mine).not.toContainText('in your library', { ignoreCase: true });   // one catalog (4l0)
     await expect(page.locator('ul.tracks li.track', { has: page.locator('.track-title', { hasText: /^Report Me$/ }) })).toHaveCount(0);
   });
 

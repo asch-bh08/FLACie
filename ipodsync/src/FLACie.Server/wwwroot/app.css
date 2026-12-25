@@ -489,7 +489,6 @@ html { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .rail a { padding: 8px 14px; font-size: var(--k-type-body); gap: 12px; }
 .rail-group a .ic { width: 18px; height: 18px; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .rail-label { display: none; } .rail-group { flex-direction: row; padding: 0; border: 0 !important; } .rail { justify-content: space-around; } }
-.track.gone .track-title, .track.gone .track-sub { opacity: .6; }
 .missing-list { margin-top: 34px; }
 
 /* connection toast (Blazor adds components-reconnect-* to #components-reconnect-modal) */

@@ -15,7 +15,7 @@
             <div class="detail-text">
                 <h1>@a.CleanTitle</h1>
                 <p class="detail-artist">@a.Artist</p>
-                <p class="detail-facts"><KindMark Kind="Album" Mark="albums" />@Facts(a) · @(allIn ? "in your library" : owned.Count > 0 ? $"{owned.Count} of {tracks!.Count} in your library" : "not in your library")</p>
+                <p class="detail-facts"><KindMark Kind="Album" Mark="albums" />@Facts(a)</p>
                 @if (ja is not null) { <p class="track-dl @(ja.Stage == DownloadStage.Failed ? "bad" : ja.Stage == DownloadStage.Done ? "ok" : "")"><i aria-hidden="true"></i>@DownloadWords.For(ja.Stage, ja.Message, AdminAccess.Is(Session, Conf))</p> }
                 @if (owned.Count > 0)
                 {
@@ -51,7 +51,7 @@
             <div class="detail-text">
                 <h1>@so.Title</h1>
                 <p class="detail-artist">@so.Artist</p>
-                <p class="detail-facts">@(so.Album.Length > 0 ? so.Album + " · " : "")@Time(so.DurationMs) · @(Lib.Find(so.Title, so.Artist) is not null ? "in your library" : "plays straight away")</p>
+                <p class="detail-facts">@(so.Album.Length > 0 ? so.Album + " · " : "")@Time(so.DurationMs)</p>
                 <DownloadTag Session="Session" Artist="@so.Artist" Title="@so.Title" />
                 {
                     <div class="detail-actions">

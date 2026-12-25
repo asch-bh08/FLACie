@@ -153,6 +153,8 @@ async function main() {
   key('KEYCODE_BACK'); await sleep(1200); key('KEYCODE_BACK'); await sleep(1200);
   { let v = dump() ?? []; if (!v.some((x) => /^Song \d+$/.test(label(x)) && x.cy > 500 && x.cy < 1800)) { const lib = v.find((x) => label(x).toLowerCase() === 'library' && x.cy >= 1900); if (lib) { tapNode(lib); await sleep(2000); }
       for (let i = 0; i < 6; i++) { v = dump() ?? []; const n = v.find((x) => /^Songs(,|$)/.test(label(x)) && x.cy > 300 && x.cy < 1800); if (n) { tapNode(n); await sleep(2500); break; } sh('input swipe 540 1500 540 800 400'); await sleep(900); } v = dump() ?? []; }
+    // (a song whose words have times: the library here had no words, and once that is known More rightly has no such row, 25 Dec)
+    await fetch(`${MOCK}/__lyrics?on=1`);
     const song = v.find((x) => /^Song \d+$/.test(label(x)) && x.cy > 500 && x.cy < 1800); if (song) { tapNode(song); await sleep(5000); }
     check('3z5: a song plays', hear().playing); check('3z5: asked where the lyrics timing is', await ask('where is the lyrics timing')); await sleep(4000); step('5-lyrics-timing');
     const u2 = dump() ?? [], lit = u2.find((y) => label(y) === 'Shown here: More: Lyrics timing');

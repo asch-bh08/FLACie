@@ -201,6 +201,12 @@ class SignalOnWifiTest {
         assertEquals(SignalState.WEAK, m.state(true, true, 900_000L, true))
     }
 
+    @Test fun a_station_that_stops_is_not_a_bad_line() {
+        val refused = java.io.IOException("source", java.net.ConnectException("failed to connect to /127.0.0.1: ECONNREFUSED")); val ended = java.io.EOFException("unexpected end of stream")
+        for (e in listOf(refused, ended)) { assertEquals(false, SignalMeter.counts(e, live = true)); assertEquals(true, SignalMeter.counts(e, live = false)) }
+        assertEquals(true, SignalMeter.counts(java.io.IOException("source", java.net.UnknownHostException("radio.example")), live = true))
+    }
+
     @Test fun a_server_error_is_not_a_bad_line() {
         assertEquals(false, SignalMeter.lineError(java.io.IOException("load", java.io.FileNotFoundException("gone"))))
         assertEquals(true, SignalMeter.lineError(java.net.SocketTimeoutException("timeout")))

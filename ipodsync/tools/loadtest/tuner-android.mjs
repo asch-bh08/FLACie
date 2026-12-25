@@ -127,7 +127,8 @@ async function main() {
     const card = row(n); if (card) tapNode(card); ui = await waitUi((v) => has(v, 'COMING UP') && has(v, 'Lantern 1'), 25000, 900); await sleep(2500); pic('5-station'); ui = dump() ?? [];
     check('the mix opens, with a song that is no file here among its first', !!card && has(ui, 'COMING UP') && has(ui, 'Lantern 1'), ui.map(label).filter(Boolean).slice(0, 12).join(' | '));
     const words = ui.map(label).filter((x) => /in (my|your) library|stream|songs (I|you) have|Recently downloaded/i.test(x)); check('nothing on it says which songs are here and which are not', ui.length > 0 && !words.length, words.join(' | '));
-    if (await tapWord(/^Play$/)) { await sleep(3500); check('Play plays it from its first song', hear().playing && hear().title === songNames[0], JSON.stringify(hear())); } else check('Play plays it from its first song', false, 'no Play');
+    const go = (dump() ?? []).filter((x) => label(x) === 'Play').sort((m, n) => m.cy - n.cy)[0]; if (go) tapNode(go);   // (the page's own: the bar at the foot has a Play too, 25 Dec)
+    if (go) { await sleep(3500); check('Play plays it from its first song', hear().playing && hear().title === songNames[0], JSON.stringify(hear())); } else check('Play plays it from its first song', false, 'no Play');
     if (await tapWord(/^Lantern 1$/)) { let t = ''; for (let i = 0; i < 12 && t !== 'Lantern 1'; i++) { await sleep(500); t = hear().title; } check('a song that is no file here is played too', t === 'Lantern 1', t); } else check('a song that is no file here is played too', false, 'no row');
     key('KEYCODE_BACK'); await waitUi((v) => v.some((x) => /EditText/.test(x.cls)), 8000, 700); for (let i = 0; i < 25 && !(dump() ?? []).some((x) => /EditText/.test(x.cls)); i++) { drag(60, 700, 60, 1700); await sleep(500); }
     const x = (dump() ?? []).find((q) => /EditText/.test(q.cls)); if (x) { tapNode(x); await sleep(500); key('KEYCODE_MOVE_END'); key('KEYCODE_DEL '.repeat(12)); await sleep(800); key('KEYCODE_BACK'); await sleep(1500); } }
@@ -143,7 +144,7 @@ async function main() {
   await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
   if (dial) {
     // (the station's name stands as LIVE, or in the line of its ad break; at the last one there is no next, so the other way)
-    const name = () => { for (const x of (dump() ?? []).map(label)) { const m = /^(?:LIVE|Ad break|Music.s back) · (.+)$/.exec(x); if (m) return m[1]; } return null; };
+    const name = () => { for (const x of (dump() ?? []).map(label)) { const m = /^(?:LIVE|DAB RADIO|Ad break|Music.s back) · (.+)$/i.exec(x); if (m) return m[1]; } return null; };
     const was = name(); drag(700, dial.cy, 420, dial.cy); await sleep(4500); let is = name();
     if (is === was) { drag(420, dial.cy, 700, dial.cy); await sleep(4500); is = name(); }
     check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next');
@@ -162,7 +163,7 @@ async function main() {
   sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1.0');
   check('nothing stopped the app', !crashed(), sh('logcat -d -s AndroidRuntime:E', { quiet: true }).slice(0, 500));
   // why a station waited: what the app thought of the line, and what the server said (25 Dec)
-  if (!results.every(Boolean)) { log('app:', sh('logcat -d', { quiet: true }).split('\n').filter((l) => /signal|LiveRadio|nothing gets through|failed lately/i.test(l)).slice(-15).join('\n').slice(-2500)); log('server:', webLog.join('').split('\n').filter((l) => /radio|fail|error/i.test(l)).slice(-12).join('\n').slice(-1800)); }
+  if (!results.every(Boolean)) { log('app:', sh('logcat -d', { quiet: true }).split('\n').filter((l) => /FLACieDiag/.test(l)).slice(-40).join('\n').slice(-6000)); log('server:', webLog.join('').split('\n').filter((l) => /radio|fail|error/i.test(l)).slice(-12).join('\n').slice(-1800)); }
   console.log(`${results.filter(Boolean).length} of ${results.length}`); stopAll(); process.exit(results.every(Boolean) ? 0 : 1);
 }
 main().catch((e) => { log(e.stack || e); stopAll(); process.exit(1); });

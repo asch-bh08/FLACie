@@ -1648,7 +1648,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
                 webTop?.let { w ->
                     if (webOwned != null) DropRow({ app.ui.homeSearching = false; app.player.play(listOf(webOwned), 0, null, from = "search") }, "Play ${webOwned.title} by ${webOwned.artist}",
                         { ArtImage(webOwned.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp) }, webOwned.title, "Song · ${webOwned.artist}")
-                    else DropRow({ app.ui.homeSearching = false; nav.push(Screen.CatalogSong(w, webMore)) }, "${w.title} by ${w.artist}, not in your library yet",
+                    else DropRow({ app.ui.homeSearching = false; nav.push(Screen.CatalogSong(w, webMore)) }, "${w.title} by ${w.artist}",
                         { RemoteArtImage(w.artUrl, Modifier.size(40.dp), corner = 8.dp) }, w.title, "Song · ${w.artist}")
                 }
                 artists.forEach { a -> DropRow({ app.ui.homeSearching = false; nav.push(Screen.Detail(DetailKind.ARTIST, a.name)) }, "Artist ${a.name}", { ArtImage(a.artKey, Modifier.size(40.dp), thumb = true, corner = 20.dp) }, a.name, "Artist") }
@@ -1876,9 +1876,13 @@ fun SongList(
     // a playlist's page: its rows on glass cards (PlaylistLookUi.kt)
     val look = LocalPlaylistLook.current
     // a song the library lacks looks like any other song: no "Finding" or "Fetch" word, the same ink; it comes down quietly (an album's first songs
-    // fetch themselves), and a tap asks for it now (owner, 15 Dec: "…")
+    // fetch themselves), and a tap plays it, with the rest of them after it (4l0); with no way to reach it, it is asked for (owner, 15 Dec: "…")
     val missingRow: @Composable (String, String) -> Unit = { t, a ->
-        IpodRow({ app.library.requestDownload(a, t, "", 0) }, height = 56.dp) {
+        IpodRow({
+            val from = missing.indexOfFirst { it.first == t && it.second == a }
+            val queue = otherSongs(app)?.let { other -> (if (from < 0) listOf(t to a) else missing.drop(from)).mapNotNull { (mt, ma) -> other(com.ipodemu.library.RadioStations.Song(mt, ma, 0)) } }.orEmpty()
+            if (queue.isEmpty()) app.library.requestDownload(a, t, "", 0) else app.player.play(queue, 0, context = nav.playContext)
+        }, height = 56.dp) {
             Column { KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = if (full) 2 else 1); KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1) }
         }
     }
@@ -1920,7 +1924,7 @@ fun SongList(
         }
         item { CountFooter(songCount(tracks.size) + totalTime(tracks)) }
         if (missing.isNotEmpty()) {
-            item { SectionHeader("Not in your library") }
+            item { SectionHeader("More from this playlist") }
             item {
                 val getAll = { missing.forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { if (full) PageChip("Download all ${missing.size}", false, getAll, icon = Glyph.DOWNLOADED) else GlossPill("Download all ${missing.size}", getAll, icon = Glyph.DOWNLOADED, height = 34.dp) }
@@ -2440,8 +2444,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
                 DetailKind.FAVORITES -> EmptyState("No liked songs yet.", glyph = Glyph.HEART, detail = "Tap the heart beside any song and it waits for you here.", action = "Browse songs", onAction = songsPage)
                 DetailKind.RECENT -> EmptyState("Nothing played yet.", detail = "Songs you play show up here.", action = "Browse songs", onAction = songsPage)
                 DetailKind.DOWNLOADS -> EmptyState("Nothing new yet.", detail = "Search for something you don't have and it shows up here once it's in your library.", action = "Search", onAction = { nav.push(Screen.Search) })
-                DetailKind.ARTIST -> EmptyState("This artist isn't in your library.", action = "All artists", onAction = { nav.push(Screen.Lib(LibKind.ARTISTS)) })
-                DetailKind.ALBUM -> EmptyState("This album isn't in your library.", action = "All albums", onAction = { nav.push(Screen.Lib(LibKind.ALBUMS)) })
+                DetailKind.ARTIST -> EmptyState("This artist couldn't be found.", action = "All artists", onAction = { nav.push(Screen.Lib(LibKind.ARTISTS)) })
+                DetailKind.ALBUM -> EmptyState("This album couldn't be found.", action = "All albums", onAction = { nav.push(Screen.Lib(LibKind.ALBUMS)) })
                 DetailKind.GENRE -> EmptyState("No songs with this genre.", action = "All genres", onAction = { nav.push(Screen.Lib(LibKind.GENRES)) })
                 // somebody else's: only they can add to it (4k5, as the web's)
                 else -> if (ud.playlists.firstOrNull { it.id == userId }?.theirs == true) EmptyState("Nothing in this playlist yet.", glyph = Glyph.LIST,
@@ -2705,7 +2709,6 @@ private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Pla
                     val busy = status != null && status.stage != DownloadStage.DONE && status.stage != DownloadStage.FAILED
                     // once its songs are in the library it says so and plays them (owner, 10 Dec: it still offered Download after the download)
                     val owned = remember(tracks, libRev) { tracks.orEmpty().mapNotNull { app.library.findSong(it.title, it.artist) }.distinctBy { it.path } }
-                    if (owned.isNotEmpty()) KitTxt(if (owned.size == tracks?.size) "In your library" else "${owned.size} of ${tracks?.size} in your library", KitStyle.SMALL, ipod = 14f, color = sc.accent)
                     Box(Modifier.padding(top = 8.dp)) {
                         if (busy) KitTxt(status!!.message, KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
                         else if (owned.isNotEmpty()) GlossPill("Play", { app.player.play(owned, 0, context = a.cleanTitle); nav.nowPlaying = true }, icon = Glyph.PLAY, height = 40.dp)
@@ -3485,7 +3488,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         // a link has its own answer below, never the "nothing matches" words or a Download of the address (queue item 3)
         else if (nothingAtAll && !isLink) {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) { EmptyState("Nothing in your library matches “$q”.") }
+                Box(Modifier.weight(1f)) { EmptyState("Nothing matches “$q”.") }
                 if (!app.ui.guest) DownloadRequestBar(app, q)
             }
         }
@@ -4180,7 +4183,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(cols.main).copy(alpha = .55f), Color(cols.ground).copy(alpha = .85f))))
             .border(1.dp, sc.onBg.copy(alpha = .12f), shape)
             .clickable(onClick = onPlay).padding(16.dp)
-            .semantics { contentDescription = "Top result: ${t.title} by ${t.artist}, ${if (kept) "downloaded" else "in your library"}" },
+            .semantics { contentDescription = "Top result: ${t.title} by ${t.artist}${if (kept) ", downloaded" else ""}" },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (t.artKey == null && fallbackArtUrl != null) RemoteArtImage(fallbackArtUrl, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
@@ -4222,7 +4225,7 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(sc.accent.copy(alpha = .28f), Kit.surface2)))
             .border(1.dp, sc.onBg.copy(alpha = .12f), shape)
             .clickable(onClick = onOpen).padding(16.dp)
-            .semantics { contentDescription = "Top result: $title by $artist" + (if (owned) ", in your library" else "") },
+            .semantics { contentDescription = "Top result: $title by $artist" },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RemoteArtImage(artUrl, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)

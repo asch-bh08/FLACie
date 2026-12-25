@@ -26,7 +26,7 @@ async function shazamNames(page: Page) {
     };
   }, [TITLE, ARTIST]);
   await page.getByRole('button', { name: "What's this song?" }).first().click();
-  await expect(page.locator('.rec-full .rec-chip')).toContainText('named by Shazam', { timeout: 15_000 });
+  await expect(page.locator('.rec-full .rec-chip')).toContainText('Named by Shazam', { timeout: 15_000 });
 }
 
 async function setServices(page: Page, slskd: string) {

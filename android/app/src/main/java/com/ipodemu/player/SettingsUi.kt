@@ -176,7 +176,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                 item(key = spots.add("playback")) {
                     SetPanel("Playback", "How this phone plays and what comes after the last song.") {
                         SettingRow("Autoplay", if (prefs.autoplay) "On" else "Off", toggle = true, desc = "When the queue ends, carry on with different songs that go with what was playing") { prefs.autoplay = !prefs.autoplay }
-                        SettingRow("Fetch ahead", if (prefs.autoplayFetch) "On" else "Off", toggle = true, desc = "Download the next few Autoplay songs you don't have yet, so they are ready when needed") { prefs.autoplayFetch = !prefs.autoplayFetch }
+                        SettingRow("Fetch ahead", if (prefs.autoplayFetch) "On" else "Off", toggle = true, desc = "Download the next few Autoplay songs ahead of time, so they are ready when needed") { prefs.autoplayFetch = !prefs.autoplayFetch }
                         var own by remember { mutableStateOf(prefs.recogniseOwn) }
                         SettingRow("Songs in other apps", desc = "What's this song? can listen to the phone's own sound when the mic can't hear it. Android asks you first, each time. Some apps keep their sound private",
                             choices = listOf("With headphones", "Always", "Never"), picked = own, onPick = { own = it; prefs.recogniseOwn = it })

@@ -88,7 +88,7 @@ else
        Downloadable (owner, 25 Nov) shows only the catalog's music below *@
     @* a search naming a version ("fancy hoodtrap"): SoundCloud's remixes lead (owner, 6 Dec) *@
     @if (Remixes.AskedFor(SQ) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" /> }
-    <ResultSections Query="@SQ" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)"
+    <ResultSections Query="@SQ" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(songsIn && webAlbums.Count == 0 && !ShownWebSongs().Any(x => Lib.Find(x.Title, x.Artist) is null))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)"
                    CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogArtists="@(webSongs.Select(s => s.Artist).ToList())" CatalogSongs="webSongs" CatalogTop="CatalogHero" SongsList="@(kind == "downloadable" ? null : MixedSongs)" KindsExtra="CatalogAlbums" UnderTop="StationsRow" />
     @if (webPaused) { <p class="hint" role="status">Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here.</p> }
     }
@@ -106,7 +106,7 @@ else
         <section class="sr-dl sr-all" aria-label="More to play" aria-busy="@(webBusy ? "true" : "false")">
             @* owner, 10 Dec: every song is just there, as on Spotify: a tap plays it at once (and saves it to the library as it plays) *@
             @* with downloads off on this server (the Dashboard's "Allow downloads") these are only what exists: no download buttons and no "set up downloads" hint *@
-            @if (Downloads.Allowed && !Session.Services.Any && isAdmin) { <p class="hint">These aren't in your library. Download services you run yourself can be set up in the <a href="/dashboard#downloads">Server admin</a>; only download music you own or have permission to download.</p> }
+            @if (Downloads.Allowed && !Session.Services.Any && isAdmin) { <p class="hint">Download services you run yourself can be set up in the <a href="/dashboard#downloads">Server admin</a>; only download music you own or have permission to download.</p> }
             @if (preAlbum is not null || preSong is not null)
             {
                 <CatalogPreview Album="preAlbum" Song="preSong" Versions="@(preSong is { } ps ? webSongs.Where(x => VersionKey(x) == VersionKey(ps)).ToList() : [])" OnClose="() => { preAlbum = null; preSong = null; }" />
@@ -358,7 +358,7 @@ else
             <button class="sr-art sr-cover" aria-label="Open @s.Title" @onclick="() => { preAlbum = null; preSong = s; }" @onclick:stopPropagation><Cover ArtKey="@(KeptArt(s.Title, s.Artist, s.ArtUrl is not null ? Art.ExternalKey(s.ArtUrl) : inLib is not null ? Art.KeyFor(inLib) : null))" Size="232" Class="square" Eager="true" /></button>
             <div class="sr-hero-text">
                 <span class="sr-hero-title">@(words.Length > 1 ? string.Join(' ', words[..^1]) + " " : "")<i>@(words.Length > 0 ? words[^1] : s.Title)</i></span>
-                <span class="sr-hero-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@if (inLib is not null) { <span aria-hidden="true"> · </span><span class="sr-have own-line">In your library</span> }</span>
+                <span class="sr-hero-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")</span>
                 <span class="sr-hero-actions" @onclick:stopPropagation>
                     @if (inLib is not null) { <button class="btn sr-go sr-go-ic" aria-label="Play @s.Title" title="Play" @onclick='async () => await Player.Play([inLib], 0, "Search")'><Icon Name="play" Size="24" /></button> }
                     else { <button class="btn sr-go sr-go-ic @(Busy(s) ? "busy" : "")" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="24" /></button> }
@@ -547,6 +547,8 @@ else
     }
     List<CatalogAlbum> webAlbums = [];
     bool webBusy, webPaused;
+    /// <summary>The catalog's songs are in (or could not be asked): an empty page says so now. The albums can take many seconds more, and the page stood blank (25 Dec).</summary>
+    bool songsIn;
     CancellationTokenSource? pending;
     Action? onJobs;
 
@@ -585,7 +587,7 @@ else
         var cts = pending = new CancellationTokenSource();
         if (Provider.GetService(typeof(RateLimits)) is RateLimits limits && !limits.TryTake("search", RateKey.Of(Session.Id), out _))
         {
-            webBusy = false; webPaused = true;
+            webBusy = false; webPaused = true; songsIn = true;
             // our own lists still come (they ask no one outside)
             if (lists.Count == 0) _ = Task.Run(Made, cts.Token).ContinueWith(t => { if (t.IsCompletedSuccessfully && !cts.IsCancellationRequested) _ = InvokeAsync(() => { lists = t.Result; StateHasChanged(); }); }, TaskScheduler.Default);
             return;
@@ -593,7 +595,7 @@ else
         // remembered once the person stops typing (the top box writes every keystroke into the address)
         var asked = q;
         _ = Task.Delay(2500, cts.Token).ContinueWith(t => { if (!t.IsCanceled && q == asked) { Session.AddRecentSearch(asked); SaveProfile(); } }, TaskScheduler.Default);
-        webBusy = true;
+        webBusy = true; songsIn = false;
         webSongs = WithComing(q, []);
         _ = SearchWeb(q, cts.Token);
         _ = LoadLists(q, cts.Token);
@@ -673,7 +675,7 @@ else
             webSongs = LinkFirst(WithComing(query, songs.Where(s => Lib.Find(s.Title, s.Artist) is null).ToList()));
             ResolveAhead(webSongs);
             askedSong = SearchLayout.AskedSong(query, Lib.Search(query, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
-            var songsMs = t0.ElapsedMilliseconds;
+            var songsMs = t0.ElapsedMilliseconds; songsIn = true;
             await InvokeAsync(StateHasChanged);
             var albums = await Catalog.AlbumsWithTopAsync(query, songs.FirstOrDefault(), ct);
             var haveAlbums = Lib.Albums.Select(a => a.Tracks[0].AlbumKey).ToHashSet();
@@ -683,7 +685,7 @@ else
             await InvokeAsync(StateHasChanged);
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { webBusy = false; await InvokeAsync(StateHasChanged); }
+        catch (Exception) { webBusy = false; songsIn = true; await InvokeAsync(StateHasChanged); }
     }
 
     public override void Dispose() { pending?.Cancel(); if (onJobs is not null) Downloads.Unsubscribe(Session, onJobs); _ = ahead?.DisposeAsync().AsTask(); base.Dispose(); }

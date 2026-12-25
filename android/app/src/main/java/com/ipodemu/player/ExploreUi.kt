@@ -289,9 +289,7 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
         list == null -> EmptyState("Loading the chart…")
         list.isEmpty() -> EmptyState("The chart couldn't be loaded right now", action = "Try again", onAction = { again++ })
         else -> {
-            val have = list.count { owned.containsKey(matchKey(it.title, it.artist)) }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                item { KitTxt("$have of ${list.size} are in your library", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim) }
                 itemsIndexed(list, key = { i, _ -> i }) { _, s ->
                     val mine = owned[matchKey(s.title, s.artist)]
                     val status = app.library.downloads[app.library.songKey(s.artist, s.title)]

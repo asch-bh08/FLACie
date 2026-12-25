@@ -105,8 +105,8 @@ test.describe.serial('the song asked for is the Top result', () => {
     // big: the cover is at least 160 px and the title is the serif heading
     const cover = (await top.locator('.sr-art').first().boundingBox())!;
     expect(cover.width).toBeGreaterThanOrEqual(160);
-    // clear what you have: the card says so, and Play and More are there
-    await expect(top).toContainText('In your library');
+    // one catalog (4l0): the card does not say whether it is a file here; Play and More are there
+    await expect(top).not.toContainText('in your library', { ignoreCase: true });
     await expect(top.getByRole('button', { name: /^(Play|Pause) Heads Will Roll$/ })).toBeVisible();
     await expect(top.getByRole('button', { name: 'More for Heads Will Roll' })).toBeVisible();
     // the catalog's other song is a row in the one Songs list, mixed with the library's (owner, 10 Dec); the song we have is not shown twice,
@@ -233,7 +233,7 @@ test('a song to download named exactly what was typed is the Top result over a p
   await expect(top.locator('.sr-hero-dl')).toBeVisible({ timeout: 45_000 });
   await expect(top).toContainText('Blitz');
   // every row alike (owner, 11 Dec): only the songs you have are marked, so no "…" words
-  await expect(top).not.toContainText('In your library');
+  await expect(top).not.toContainText('in your library', { ignoreCase: true });
   await expect(top).not.toContainText('Blitzkrieg');
   await expect(page.getByRole('region', { name: 'Songs', exact: true })).toBeVisible();
 });

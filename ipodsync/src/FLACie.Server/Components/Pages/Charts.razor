@@ -18,7 +18,8 @@ else
 {
     @* a list of what's popular: the daily download and the Download buttons only appear where the server downloads at all *@
     var mine = songs.Select(s => Lib.Find(s.Title, s.Artist) ?? Lib.FindLoose(s.Title, s.Artist)).ToArray();
-    <p class="hint">@mine.Count(t => t is not null) of @songs.Count are in your library.@(!Downloads.Allowed ? "" : State.Charts.Enabled ? " New ones are added to your library every day." : AdminAccess.Is(Session, Conf) ? " Daily downloads are off (Server admin > Background downloads)." : "")</p>
+    var daily = !Downloads.Allowed ? "" : State.Charts.Enabled ? "New ones are added to your library every day." : AdminAccess.Is(Session, Conf) ? "Daily downloads are off (Server admin > Background downloads)." : "";
+    @if (daily.Length > 0) { <p class="hint">@daily</p> }
     <ol class="chart-list">
         @for (var i = 0; i < songs.Count; i++)
         {

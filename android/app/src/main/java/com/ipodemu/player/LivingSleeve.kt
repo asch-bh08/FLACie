@@ -245,6 +245,9 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         val sideOn = NowPlayingFit.sideBySide ?: LocalApp.current.prefs.npSideBySide
         val fit = remember(maxWidth, maxHeight, fontScale, top0, nav0, sideOn) { NowPlayingFit.plan(maxWidth.value, maxHeight.value, fontScale, top0.value, nav0.value, sideOn) }
         val wide = fit.layout == NowPlayingFit.Layout.WIDE
+        // unfolded or folded with a page open: that page is still the one open (25 Dec: song info became the queue)
+        var wasWide by rememberSaveable { mutableStateOf(wide) }
+        LaunchedEffect(wide) { if (wide != wasWide) { if (wide) tab = PaneCarry.unfolded(pane, tab) else pane = PaneCarry.folded(tab); wasWide = wide } }
         if (wide) {
             // the 50/50 view (owner, 4 Dec: "…"): the top bar across the whole
             // width above both halves (inside the left half it squeezed the song's place to "IB" and crowded the switch), the stage on the left
@@ -932,6 +935,8 @@ private fun CoverFrame(
     artKey: String?, playing: Boolean, shape: IntArray?, p: SleevePalette, side: Dp, pos: State<Long>, dur: State<Long>, scrub: androidx.compose.runtime.MutableFloatState,
     compact: Boolean, shared: Boolean, mark: Long? = null, onSeek: (Long) -> Unit, onToggle: () -> Unit, onSkip: (Long) -> Unit, onFast: ((Boolean) -> Unit)? = null,
 ) {
+    // no room left for a cover (320 dp, big text, a live station's own buttons): none, instead of one smaller than nothing, which stopped the app (25 Dec)
+    if (!NowPlayingFit.coverShows(side.value, compact)) return
     // the gesture below outlives a recomposition, so it calls the newest lambdas (the remote's device report changes under it)
     val toggleNow by androidx.compose.runtime.rememberUpdatedState(onToggle)
     val seekNow by androidx.compose.runtime.rememberUpdatedState(onSeek)
@@ -1359,6 +1364,14 @@ private fun SleeveTab(label: String, on: Boolean, p: SleevePalette, onClick: () 
 }
 
 /** The wide panel's switch, as the web's (NowPlaying.razor ls-seg-f): Lyrics, Visualisers, Info, Up next, as icons. */
+/** The page open in Now Playing as the screen turns wide or narrow: one page, whichever way it is shown. Pure, unit-tested. */
+object PaneCarry {
+    /** Wide, a page always stands beside the cover: the one that was open, or with the cover alone the last one there. */
+    fun unfolded(pane: String, tab: String): String = if (pane == "art") tab else pane
+    /** Narrow: the queue is what the wide screen shows when nothing was asked for, so that is the cover. */
+    fun folded(tab: String): String = if (tab == "queue") "art" else tab
+}
+
 object SleevePanelTabs {
     data class Tab(val id: String, val word: String, val glyph: Glyph)
     val all = listOf(Tab("lyrics", "Lyrics", Glyph.LYRICS), Tab("viz", "Visualisers", Glyph.WAVE), Tab("info", "Info", Glyph.INFO), Tab("queue", "Up next", Glyph.QUEUE))

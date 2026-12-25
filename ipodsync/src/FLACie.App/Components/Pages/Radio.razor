@@ -243,7 +243,7 @@
             {
                 var made = r.Peek(id) is { Count: > 0 } kept ? kept : await r.Themed(Session, Lib, id, CancellationToken.None);
                 if (mine != tuning) return;
-                var q = made.Count > 0 ? RadioStations.Queue(made[0].Songs, (t, a) => Lib.Find(t, a), false) : [];
+                var q = made.Count > 0 ? RadioStations.Queue(made[0].Songs, (t, a) => Lib.Find(t, a)) : [];
                 if (q.Count > 0) await Player.Play(q, 0, busy ?? made[0].Name);   // (under the dial's own name for it, so the needle finds it again)
                 else Say.Show($"No songs found for {busy}", warn: true);
             }

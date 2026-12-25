@@ -2,16 +2,20 @@ import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 import { setupDone } from './setup-done';
 
-// 3v2 (22 Dec), controls no test pressed: a station's Save, the songs of the library alone and its other stations; "Did you mean" and a filter's x; Home's New picks.
+// 3v2 (22 Dec), controls no test pressed: a station's Save, its Play and its other stations; "Did you mean" and a filter's x; Home's New picks.
 test.use({ actionTimeout: 10_000 });
 
-test('a station: each of its stations is saved by itself, and the ones in the library play alone', async ({ page }) => {
+test('a station: each of its stations is saved by itself, and Play plays every song of it', async ({ page }) => {
   await signIn(page);
   await page.goto('/radio/station/teststation');
   const head = page.locator('.radio-station-head h1'), others = page.locator('.radio-others button');
   await expect(head).toBeVisible({ timeout: 30_000 });
-  // (4k6: it says how many, and what is left out)
-  const mine = page.getByRole('button', { name: /^Play only the \d+ in my library$/ }); await expect(mine).toHaveAttribute('title', /Nothing is streamed/); await expect(page.locator('.radio-about')).toContainText(/\d+ (is|are) in your library; the rest are streamed/); await mine.click();
+  // 4l0: one catalog. This mix is partly in the library; nothing on the page says which part, and a song that is not in it plays like any other
+  await page.getByTestId('station-more').click(); await page.getByTestId('station-more').click(); const one = page.locator('.radio-one'); await expect(one.locator('.tracks .track')).toHaveCount(12);
+  await expect(one).not.toContainText(/in (my|your) library|stream|songs (I|you) have|Recently downloaded|Jellyfin/i); await expect(one.locator('.badge.cloud, .badge.jellyfin, .track-tag.cloud, .dl-tag')).toHaveCount(0);
+  const far = one.locator('.tracks .track[data-song^="/api/stream"] .track-main').first(), name = (await far.locator('.track-title').textContent())!.trim(); await far.click();
+  await expect(page.locator('.player .bar-text b')).toHaveText(name, { timeout: 20_000 });
+  await one.locator('.radio-play').click();
   await expect(page.locator('.player button[aria-label^="Pause"]').first()).toBeVisible();
   await page.getByRole('button', { name: 'Save as playlist' }).click();
   const saved = page.locator('.radio-actions a', { hasText: 'Saved' });

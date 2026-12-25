@@ -71,6 +71,8 @@ class LiveRadioTest {
         // Start a radio (4d7): what the library has, in the station's order, a song that is there twice only once
         val st = RadioStations.Station("radio:x", "X Radio", 0, listOf("b", "not here", "a", "b").map { RadioStations.Song(it, "Somebody", 1) })
         assertEquals(listOf("b", "a"), com.ipodemu.player.radioQueue(st) { t, _ -> lib.firstOrNull { it.title == t } }.map { it.title })
+        // one catalog (4l0): a song that is no file here plays in its own place too; with no way to reach it, what is here plays
+        assertEquals(listOf("b", "not here", "a"), com.ipodemu.player.radioQueue(st, { s -> t(s.title, s.artist, "").copy(path = "http://web/" + s.title, source = TrackSource.CLOUD) }) { t, _ -> lib.firstOrNull { it.title == t } }.map { it.title })
         assertEquals(emptyList<Track>(), com.ipodemu.player.radioQueue(null) { _, _ -> null })
     }
 

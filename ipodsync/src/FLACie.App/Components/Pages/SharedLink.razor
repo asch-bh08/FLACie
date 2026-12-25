@@ -42,7 +42,7 @@ else
     </header>
     <div class="pl-main">
         @if (!Session.Loading && found.Count == 0 && missing.Count == 0) { <p class="status">None of these songs are in your library yet.</p> }
-        <TrackList Tracks="found" PlayContext="@sh.Name" Made="true" />
+        <TrackList Tracks="found" PlayContext="@sh.Name" />
         @if (missing.Count > 0)
         {
             <section class="shelf missing-list" aria-label="Not in your library">

@@ -133,8 +133,8 @@
     [Parameter] public string? PlayContext { get; set; }
     /// <summary>The playlist the list is (its DJ key), so the playlist's DJ switch counts for what plays from it.</summary>
     [Parameter] public string? PlayContextId { get; set; }
-    /// <summary>A list somebody put together (a playlist, Liked songs): one song pressed in it leaves the rest as it is (4j7).</summary>
-    [Parameter] public bool Made { get; set; }
+    /// <summary>A list FLACie put together (a genre, a mix), not a person: one song pressed in it is not followed by its own other versions (4j7).</summary>
+    [Parameter] public bool Found { get; set; }
     [Parameter] public bool ShowAlbum { get; set; } = true;
     /// <summary>A small word before the artist saying what the row is ("Song"), for search results that mix kinds (owner, 7 Nov: "…").</summary>
     [Parameter] public string? KindTag { get; set; }
@@ -183,7 +183,7 @@
         // songs thumbed down here are not queued behind the one pressed
         var list = gone.Count == 0 ? Tracks : Tracks.Where(x => !gone.Contains(x.Path)).ToList();
         // one song of an album or single: its own other versions do not come after it (4j7); Play on the page plays them all
-        var (after, at) = AutoplaySpread.Pressed(list, gone.Count == 0 ? i : list.ToList().IndexOf(Tracks[i]), found: PlayContextId is null && !Made);
+        var (after, at) = AutoplaySpread.Pressed(list, gone.Count == 0 ? i : list.ToList().IndexOf(Tracks[i]), found: Found);
         return Player.Play(after, at, PlayContext, PlayContextId);
     }
 }

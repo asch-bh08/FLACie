@@ -67,3 +67,10 @@ test('with Autoplay off nothing comes after it and that is said; on again, other
   await on.check(); await expect(rows.first()).toBeVisible({ timeout: 20_000 });
   expect((await rows.locator('b').allTextContents()).filter((t) => /dreamer/i.test(t))).toEqual([]);
 });
+
+test('one song of all songs A to Z: the versions beside it do not follow it', async ({ page }) => {
+  await album(page, 'Lab Joy', 'Dreamer'); await page.goto(base + '/songs');
+  const row = page.getByRole('button', { name: /^Play Dreamer \(Club Mix\)/ }).first(); await expect(row).toBeVisible({ timeout: 20_000 }); await sl(1000); await row.click();
+  const next = await upNext(page); await expect(page.locator('.ls-names h2')).toContainText('Dreamer');
+  expect(next.length).toBeGreaterThan(0); expect(next.filter((t) => /dreamer/i.test(t))).toEqual([]);
+});

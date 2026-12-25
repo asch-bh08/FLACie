@@ -544,7 +544,7 @@ else
         return restSongs = kin.Count >= FullColumn - 2 ? kin : [.. kin, .. Lib.Songs.Where(t => !not.Contains(t.Path)).OrderBy(Mix).Take(FullColumn - kin.Count)];
     }
     RenderFragment Rest(string key, Track? like, IReadOnlyList<Track> has) => @<text>
-        @if (Window.Wide && RestOf(key, like, has) is { Count: > 0 } rest) { <div class="htri-rest"><h3 class="htri-list-head">@restHead</h3><TrackList Tracks="@rest" PlayContext="@restHead" ThumbSize="40" /></div> }
+        @if (Window.Wide && RestOf(key, like, has) is { Count: > 0 } rest) { <div class="htri-rest"><h3 class="htri-list-head">@restHead</h3><TrackList Tracks="@rest" PlayContext="@restHead" Found="true" ThumbSize="40" /></div> }
     </text>;
 
     // the song in the middle when nothing is picked: the one in the player, or played last
@@ -693,7 +693,7 @@ else
 
     RenderFragment SelView(Sel m) => @<div class="htri-sel" @key="m.Key">
         @{ var songs = SongsOf(m); }
-        @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" Made="@m.Key.StartsWith("pl:", StringComparison.Ordinal)" ThumbSize="40" /> }
+        @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" Found="@(!m.Key.StartsWith("pl:", StringComparison.Ordinal))" ThumbSize="40" /> }
         else { <p class="htri-none">No songs in it yet</p> }
         @Rest(m.Key, SongOf(m, songs) ?? songs.FirstOrDefault(), songs)
     </div>;

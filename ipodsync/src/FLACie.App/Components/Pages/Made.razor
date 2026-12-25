@@ -49,7 +49,7 @@ else
             </div>
         </div>
     </header>
-    <TrackList Tracks="songs" Waiting="waiting" OnFetch="@(Downloads.Ready(Session) ? Fetch : null)" PlayContext="@m.Name" />
+    <TrackList Tracks="songs" Waiting="waiting" OnFetch="@(Downloads.Ready(Session) ? Fetch : null)" PlayContext="@m.Name" Found="true" />
 }
 @code {
     [Parameter] public string Id { get; set; } = "";

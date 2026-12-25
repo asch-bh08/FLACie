@@ -52,4 +52,11 @@ class AutoplaySpreadTest {
         assertEquals(listOf(plain, prince), AutoplaySpread.oneVersion(listOf(mix, prince, plain, vocal)))
         assertEquals(listOf(vocal), AutoplaySpread.oneVersion(listOf(vocal)))
     }
+
+    /** 25 Dec (4j7): the same titles as the server's AutoplaySpreadTests. */
+    @Test fun `a queue knows a song by its title without the version`() {
+        for ((title, key) in listOf("Dreamer Extended Mix" to "dreamer", "Dreamer (Armin Remix)" to "dreamer", "Dreamer - Live at Wembley" to "dreamer", "Dreamer Club Edit" to "dreamer",
+            "Dreamer 12 Inch Mix" to "dreamer", "Ignition Remix" to "ignition", "Dreamers" to "dreamers", "Long Live" to "long live", "Club Can't Handle Me" to "club can t handle me", "Remix" to "remix"))
+            assertEquals(title, key, tuneKey(title))
+    }
 }

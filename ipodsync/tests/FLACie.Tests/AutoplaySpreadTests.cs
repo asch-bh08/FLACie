@@ -48,7 +48,7 @@ public class AutoplaySpreadTests
     {
         var songs = new List<(string T, string A)> { ("Dreamer - Re-Original 7-inch Mix", "Livin' Joy"), ("What Is Love", "Haddaway"), ("Dreamer (Janice Robinson Vocal)", "Livin' Joy"),
             ("What Is Love - 7\" Mix", "Haddaway"), ("Rhythm Of The Night", "Corona") };
-        var next = AutoplaySpread.OneVersion(songs, s => s.T, s => s.A, [Matching.SongKey("Dreamer", "Livin' Joy")]);
+        var next = AutoplaySpread.OneVersion(songs, s => s.T, [Matching.TuneKey("Dreamer")]);
         Assert.Equal(["What Is Love", "Rhythm Of The Night"], next.Select(s => s.T));
     }
 
@@ -70,4 +70,18 @@ public class AutoplaySpreadTests
         Assert.NotEqual(AutoplaySpread.Lead(queue, 30, 31), AutoplaySpread.Lead(queue, 30, 32));
         Assert.Equal("dreamer", AutoplaySpread.Lead(["dreamer", "auto1", "auto2"], 1, 2));
     }
+
+    /// <summary>25 Dec (4j7): what a queue calls one song, however its version is written and whoever it is credited to.</summary>
+    [Theory]
+    [InlineData("Dreamer Extended Mix", "dreamer")]
+    [InlineData("Dreamer (Armin Remix)", "dreamer")]
+    [InlineData("Dreamer - Live at Wembley", "dreamer")]
+    [InlineData("Dreamer Club Edit", "dreamer")]
+    [InlineData("Dreamer 12 Inch Mix", "dreamer")]
+    [InlineData("Ignition Remix", "ignition")]
+    [InlineData("Dreamers", "dreamers")]
+    [InlineData("Long Live", "long live")]
+    [InlineData("Club Can't Handle Me", "club can t handle me")]
+    [InlineData("Remix", "remix")]
+    public void A_queue_knows_a_song_by_its_title_without_the_version(string title, string key) => Assert.Equal(key, Matching.TuneKey(title));
 }

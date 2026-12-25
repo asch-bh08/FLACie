@@ -74,7 +74,8 @@ public static class Engine
         var mood = Mean(last.Select(vibe).OfType<Vibe>().ToList());
         var inSession = session.Select(Matching.MatchKey).ToHashSet();
         // any version of a song in the session is that song (owner, 12 Nov: "Dreamer", then its other vocal)
-        var sessionSongs = session.Select(Matching.SongKey).ToHashSet();
+        // (by its title alone since 25 Dec, 4j7: a remix under the remixer's name, or one written without brackets, came right after the song)
+        var sessionSongs = session.Select(Matching.TuneKey).ToHashSet();
         var remixes = IsRemixQueue(session);
         var artists = session.Select(t => Matching.PrimaryArtist(t.Artist)).Where(a => a.Length > 0).ToHashSet();
         var genres = last.Select(t => t.Genre.Trim()).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -102,14 +103,14 @@ public static class Engine
         }
 
         var cands = new List<Cand>(lib.Songs.Count);
-        foreach (var (t, key, songKey, artist) in lib.Keyed)   // (the keys come with the songs: asking for them one by one was a third of this)
+        foreach (var (t, key, _, artist) in lib.Keyed)   // (the keys come with the songs: asking for them one by one was a third of this)
         {
             if (inSession.Contains(key) || taste.Disliked(key)) continue;
             if (!o.Explicit && IsExplicit(t.Title, t.Album)) continue;
             // (Home's picks, with nothing playing, keep every version: the rule is about a queue)
             var version = seed is not null && IsOtherVersion(t);
             if (version && !remixes) continue;
-            if (sessionSongs.Count > 0 && sessionSongs.Contains(songKey)) continue;
+            if (sessionSongs.Count > 0 && sessionSongs.Contains(Matching.TuneKey(t))) continue;
             var scene = seed is null ? 0 : Scene(t.Genre);
             var coSong = 0.0; foreach (var k in lastKeys) coSong = Math.Max(coSong, taste.PlayedTogether(k, key));
             var coArtist = seed is null ? 0 : CoArtist(artist);
@@ -137,7 +138,7 @@ public static class Engine
         foreach (var s in related)
         {
             if (lib.Find(s.Title, s.Artist) is not null || (!o.Explicit && IsExplicit(s.Title, s.Album))) continue;
-            if ((IsOtherVersion(s.Title) && !remixes) || sessionSongs.Contains(Matching.SongKey(s.Title, s.Artist))) continue;
+            if ((IsOtherVersion(s.Title) && !remixes) || sessionSongs.Contains(Matching.TuneKey(s.Title))) continue;
             var artist = Matching.PrimaryArtist(s.Artist);
             var stand = new Track("", s.Title, s.Artist, s.Album, s.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);
             if (taste.Disliked(stand)) continue;
@@ -146,7 +147,9 @@ public static class Engine
             cands.Add(new(null, s, artist, score, new(s.Artist, 0.7, love, false, love >= 0.5, 1), true, false, artist == prevArtist && artist.Length > 0));
         }
         // one copy of each song: the best scored (the album copy and a compilation's are one song)
-        cands = BestFirst(cands).DistinctBy(c => c.Track is { } t ? Matching.SongKey(t) : Matching.SongKey(c.New!.Title, c.New.Artist)).ToList();
+        // (in a queue two versions of one song are never both picked, whoever they are credited to; Home's picks go by title and artist)
+        cands = BestFirst(cands).DistinctBy(c => seed is not null ? c.Track is { } q ? Matching.TuneKey(q) : Matching.TuneKey(c.New!.Title)
+            : c.Track is { } t ? Matching.SongKey(t) : Matching.SongKey(c.New!.Title, c.New.Artist)).ToList();
 
         // a song tied to what played (its artist, a related artist or song, its genre, a playlist it is played from) before one that only has a similar
         // vibe and is loved: Voodoo People from search was followed by Party In The USA (owner, 12 Nov). Untied ones come in only when too few are tied

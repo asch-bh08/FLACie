@@ -23,12 +23,12 @@ public static class AutoplaySpread
         return output;
     }
 
-    /// <summary>One version of each song, and none of a song already heard or queued ([heard] holds their <see cref="Matching.SongKey"/>s): Autoplay played
+    /// <summary>One version of each song, and none of a song already heard or queued ([heard] holds their <see cref="Matching.TuneKey(string)"/>s): Autoplay played
     /// "Dreamer", its 7-inch Mix and its Janice Robinson Vocal one after another (owner, 12 Nov). The order is kept.</summary>
-    public static List<T> OneVersion<T>(IEnumerable<T> songs, Func<T, string> titleOf, Func<T, string> artistOf, IEnumerable<string> heard)
+    public static List<T> OneVersion<T>(IEnumerable<T> songs, Func<T, string> titleOf, IEnumerable<string> heard)
     {
         var seen = heard.ToHashSet();
-        return songs.Where(t => seen.Add(Matching.SongKey(titleOf(t), artistOf(t)))).ToList();
+        return songs.Where(t => seen.Add(Matching.TuneKey(titleOf(t)))).ToList();
     }
 
     /// <summary>How many of the chosen songs Autoplay goes by.</summary>

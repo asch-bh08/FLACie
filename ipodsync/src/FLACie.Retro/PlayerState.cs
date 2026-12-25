@@ -89,7 +89,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (session is not null) foreach (var h in session.History.Take(40)) seen.Add(Matching.MatchKey(h.Title, h.Artist));
         // another version of a song queued or heard is the same song (owner, 12 Nov: "Dreamer", its 7-inch Mix and its Janice Robinson Vocal in a row)
         var heardSongs = HeardSongs(cur);
-        bool Fresh(Track t) => t.DurationMs is 0 or > 40_000 && !seen.Contains(Matching.MatchKey(t)) && !heardSongs.Contains(Matching.SongKey(t.Title, t.Artist));
+        bool Fresh(Track t) => t.DurationMs is 0 or > 40_000 && !seen.Contains(Matching.MatchKey(t)) && !heardSongs.Contains(Matching.TuneKey(t));
         var res = new List<Track>(); var taken = new HashSet<string>();
         void Take(IEnumerable<Track> src, int max)
         {
@@ -97,7 +97,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             foreach (var t in src)
             {
                 if (n >= max || res.Count >= 10) return;
-                if (!Fresh(t) || !taken.Add(Matching.SongKey(t.Title, t.Artist))) continue;
+                if (!Fresh(t) || !taken.Add(Matching.TuneKey(t))) continue;
                 res.Add(t); n++;
             }
         }
@@ -116,12 +116,12 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         autoplayWhy = why; autoplayNext = next;
     }
 
-    /// <summary>The songs (any version: <see cref="Matching.SongKey"/>) queued, playing or heard lately: Autoplay plays none of them again.</summary>
+    /// <summary>The songs (any version: <see cref="Matching.TuneKey(string)"/>) queued, playing or heard lately: Autoplay plays none of them again.</summary>
     HashSet<string> HeardSongs(Track cur)
     {
-        var keys = Queue.Select(t => Matching.SongKey(t.Title, t.Artist)).ToHashSet();
-        keys.Add(Matching.SongKey(cur.Title, cur.Artist));
-        if (session is not null) foreach (var h in session.History.Take(40)) keys.Add(Matching.SongKey(h.Title, h.Artist));
+        var keys = Queue.Select(Matching.TuneKey).ToHashSet();
+        keys.Add(Matching.TuneKey(cur));
+        if (session is not null) foreach (var h in session.History.Take(40)) keys.Add(Matching.TuneKey(h.Title));
         return keys;
     }
 
@@ -190,12 +190,12 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (RetroHost.RecommendNext is not { } ask || session is not { } s || UpNext(2).Count() > 1) return asIs;
         if (enginePath != cur.Path) { enginePath = cur.Path; enginePicks = null; _ = AskEngineAsync(ask, s, cur.Path); return asIs; }
         if (enginePicks is not { } engine) return asIs;
-        var fresh = AutoplaySpread.OneVersion(engine.Where(p => !seen.Contains(Matching.MatchKey(p.Track))), p => p.Track.Title, p => p.Track.Artist, HeardSongs(cur)).Take(10).ToList();
+        var fresh = AutoplaySpread.OneVersion(engine.Where(p => !seen.Contains(Matching.MatchKey(p.Track))), p => p.Track.Title, HeardSongs(cur)).Take(10).ToList();
         if (fresh.Count == 0) return asIs;
         // songs fetched just now for this Autoplay stay at the front (they carry their "Recently downloaded" tag), the engine's picks follow
         var fetched = own.Where(t => fetchedKeys.ContainsKey(Matching.MatchKey(t))).ToList();
         fresh = fresh.Where(p => !fetched.Any(f => f.Path == p.Track.Path)).ToList();
-        return (SpreadArtists(AutoplaySpread.OneVersion(fetched.Concat(fresh.Select(p => p.Track)), t => t.Title, t => t.Artist, []), cur).Take(10).ToList(),
+        return (SpreadArtists(AutoplaySpread.OneVersion(fetched.Concat(fresh.Select(p => p.Track)), t => t.Title, []), cur).Take(10).ToList(),
             fresh.ToDictionary(p => p.Track.Path, p => p.Why, StringComparer.Ordinal));
     }
 
@@ -239,7 +239,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             var s = session;
             // one version of a song only, and none of one already queued or heard (owner, 12 Nov: three Dreamers in a row)
             var never = Never();
-            var missing = AutoplaySpread.Spread(AutoplaySpread.OneVersion(suggested.Where(x => lib.Find(x.Title, x.Artist) is null && !never.Contains(Matching.MatchKey(x.Title, x.Artist))), x => x.Title, x => x.Artist, HeardSongs(seed)),
+            var missing = AutoplaySpread.Spread(AutoplaySpread.OneVersion(suggested.Where(x => lib.Find(x.Title, x.Artist) is null && !never.Contains(Matching.MatchKey(x.Title, x.Artist))), x => x.Title, HeardSongs(seed)),
                 x => x.Artist, seed.Artist).Take(8).ToList();
             foreach (var m in missing) fetchedKeys[Matching.MatchKey(m.Title, m.Artist)] = 1;
             // the suggestions play after what is left of the queue: how many songs come first decides quick or Hi-Res for each (smart downloads)

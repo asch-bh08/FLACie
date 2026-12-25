@@ -445,7 +445,7 @@ private fun PlaylistShelf(nav: PlayerNav, lists: List<com.ipodemu.library.UserPl
             // (the songs the page shows, so the cover flying from here is the one its collage starts from: 3c8)
             val ts = remember(pl.id, pl.paths.size) { app.userData.visiblePaths(pl.id).asSequence().take(6).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }
             Box(Modifier.width(140.dp).entranceRise(since, 6 + i)) {
-                AlbumCard(com.ipodemu.library.Group(pl.name, ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.fillMaxWidth(), sub = songCount(pl.paths.size)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
+                AlbumCard(com.ipodemu.library.Group(pl.name, ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.fillMaxWidth(), sub = madeByLine(app, pl, songCount(pl.paths.size)), subLines = if (shared) 2 else 1) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
                 // shared with you by name: the "Shared" tag on the cover's corner (3d2)
                 if (shared) SharedCoverTag(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp))
             }

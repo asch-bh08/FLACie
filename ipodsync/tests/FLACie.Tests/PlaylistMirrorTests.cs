@@ -124,6 +124,32 @@ public class PlaylistMirrorTests
     }
 
     [Fact]
+    public async Task Who_made_a_shared_one_is_named_to_those_who_see_it_and_nobody_is_made_up()   // 4k5
+    {
+        var at = new Server(); var (dad, dj) = await In(at, "dad"); var (sam, sj) = await In(at, "sam");
+        at.Add("aunt", "Never used FLACie", shares: ["sam"]);
+        var p = dad.CreatePlaylist("Road trip"); dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(1))!); dad.SharePlaylist(p.Id, "sam", true); Assert.True(await dad.SaveSharedAsync(dj, p.Id));
+        Assert.Equal(2, (await Sees(sam, sj)).Length);
+        Assert.Equal("dad", sam.MadeBy(sam.SharedPlaylists.Single(x => x.Name == "Road trip"))); Assert.Null(sam.MadeBy(sam.SharedPlaylists.Single(x => x.Name == "Never used FLACie")));
+        Assert.Null(dad.MadeBy(dad.Playlists.Single()));   // your own says nothing
+    }
+
+    [Fact]
+    public void Owners_are_known_after_a_restart_and_a_deleted_one_is_forgotten()   // 4k5
+    {
+        var f = Path.Combine(Path.GetTempPath(), "owners-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            JellyfinAccount dad = new("http://jf.test", "dad", "Dad", "t"), sam = new("http://jf.test/", "sam", "Sam", "t"), other = new("http://elsewhere.test", "sam", "Sam", "t");
+            new ListOwners(f).Set(dad, ["AA-1", "b2"]);
+            var again = new ListOwners(f); Assert.Equal("Dad", again.NameOf(sam, "aa1")); Assert.Null(again.NameOf(dad, "aa1")); Assert.Null(again.NameOf(other, "aa1"));
+            again.Set(dad, ["b2"]); Assert.Null(new ListOwners(f).NameOf(sam, "aa1")); Assert.Equal("Dad", new ListOwners(f).NameOf(sam, "b2"));
+            File.WriteAllText(f, "{ half"); Assert.Null(new ListOwners(f).NameOf(sam, "b2"));   // damaged: starts empty, nothing breaks
+        }
+        finally { File.Delete(f); File.Delete(f + ".damaged"); }
+    }
+
+    [Fact]
     public async Task Make_public_a_new_name_other_songs_and_deleting_go_along()
     {
         var at = new Server(); var (dad, dj) = await In(at, "dad"); var (eve, ej) = await In(at, "eve");

@@ -128,7 +128,7 @@
                 @if (art.Count == 4) { <span class="lib-mosaic">@foreach (var a in art) { <Cover ArtKey="@a" Class="square" /> }</span> } else { <Cover ArtKey="@art.FirstOrDefault()" Class="square" /> }
                 @if (shared) { <span class="k-tag pl-shared-tag">Shared</span> }
             </span>
-            <span class="lib-cover-text"><span class="card-title">@p.Name</span><span class="card-sub">@Count(p.Entries.Count, "song")</span></span></a>
+            <span class="lib-cover-text"><span class="card-title">@p.Name</span><span class="card-sub">@(Session.MadeBy(p) is { } by ? $"From {by} · " : "")@Count(p.Entries.Count, "song")</span></span></a>
     };
 
     // the covers of the boxes: looked up again only when the library, the hearts, what was played or the playlists changed, not on every render,

@@ -267,6 +267,14 @@ public static class ApiEndpoints
             return Results.Json(new { rev = s.PlaylistsRevision });
         });
 
+        // GET -> { "<Jellyfin playlist id>": "Dad" }: who made the playlists others share with this account, where FLACie knows it (4k5). Only those it can see itself.
+        app.MapGet("/api/playlists/owners", async (HttpContext ctx, SessionStore store, JellyfinClient jf) =>
+        {
+            if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.Json(s.SharedPlaylists.Where(p => p.JellyfinId is not null).Select(p => (Id: p.JellyfinId!, By: s.MadeBy(p))).Where(x => x.By is not null).DistinctBy(x => x.Id).ToDictionary(x => x.Id, x => x.By));
+        });
+
         // the phone saved the account (a favourite, a playlist, a rating): the server reads it again now, so open web pages show it at once (owner, 3 Dec:
         // "…")
         app.MapPost("/api/account/changed", async (HttpContext ctx, SessionStore store, JellyfinClient jf) =>

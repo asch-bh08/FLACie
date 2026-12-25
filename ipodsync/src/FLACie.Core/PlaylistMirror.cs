@@ -61,6 +61,7 @@ public sealed partial class UserSession
     async Task<List<ServerPlaylist>> ReadServerListsAsync(JellyfinClient jf, JellyfinAccount a, CancellationToken ct)
     {
         var all = await jf.ServerPlaylistsAsync(a, null, ct);
+        ListOwners.Shared.Set(a, all.Where(p => p is { Known: true, Mine: true }).Select(p => p.Id));
         SharedPlaylists = PlaylistOwner.Others(a.Server, all); Changed?.Invoke();
         return all;
     }
@@ -175,6 +176,7 @@ public sealed partial class UserSession
             ["Name"] = p.Name, ["Ids"] = new JsonArray(ids.Select(i => (JsonNode)i!).ToArray()), ["UserId"] = a.UserId, ["MediaType"] = "Audio", ["IsPublic"] = p.Public, ["Users"] = Shares(p, null),
         }, ct);
         if (made?["Id"]?.GetValue<string>() is not { Length: > 0 } id) throw new InvalidOperationException("Jellyfin gave no playlist");
+        ListOwners.Shared.Add(a, id);   // (before the others are told of it)
         SetJellyfinId(p.Id, id); Carried(p with { JellyfinId = id }, ids.Count);
         return true;
     }
@@ -355,6 +357,8 @@ public sealed partial class UserSession
         set { shared = value; sharedStamp = string.Join(';', value.Select(p => p.Id + "|" + p.Name + "|" + p.Public + "|" + string.Join(',', p.Entries.Select(e => e.Path)))); }
     }
     IReadOnlyList<Playlist> shared = [];
+    /// <summary>Who made one of <see cref="SharedPlaylists"/>, by name; null for your own, or when FLACie does not know (4k5).</summary>
+    public string? MadeBy(Playlist p) => shared.Contains(p) ? ListOwners.Shared.NameOf(Jellyfin, p.JellyfinId) : null;
     /// <summary>In <see cref="PlaylistsRevision"/> too: the phone looks again as soon as somebody shares a playlist, or takes it back.</summary>
     string sharedStamp = "";
 }

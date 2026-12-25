@@ -1,0 +1,49 @@
+{
+ "parts": [
+  {
+   "name": "A limit for each number of the website's weight, and a test that fails above it: first visit, opening again, other pages, requests, the page at rest, memory",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "The same for the phone app: size of the APK, a list with a song on, tap to sound, cold start, memory",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One table before and after, web and phone, with the limit beside each number",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

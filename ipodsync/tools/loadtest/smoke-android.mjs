@@ -90,6 +90,9 @@ async function main() {
   await startMock();
   const ver = /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`, { quiet: true }))?.[1];
   check('installed build', !!ver, ver);
+  // the app stays light (1q4, 25 Dec): 54.0 MB in b149.82, 41.9 MB in b149.113. The limit goes up only on purpose, with the reason here
+  const apk = /package:(\S+base\.apk)/.exec(sh(`pm path ${PKG}`, { quiet: true }))?.[1], mb = Number(apk && sh(`stat -c %s ${apk}`, { quiet: true }).trim()) / 1e6;
+  check('the app is at most 46 MB', mb > 1 && mb <= 46, `${Number.isFinite(mb) ? mb.toFixed(1) : '?'} MB`);
   await requireMock(MOCK); sh('logcat -c', { quiet: true });
 
   // 1. sign in (signin-ui.mjs: the address is read back, and a half typed one never goes on)

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { requireMock } from './require-mock.mjs';
+import { fitsEverywhere } from './sizes.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -16,6 +17,7 @@ const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391 + Numbe
 // how long the voice takes to make a clip: Kokoro on the owner's server takes 1.5-4.5 s (owner, 7 Nov: lines were dropped while it worked)
 const VOICE_MS = Number(arg('voice-ms', 4500));
 setAdb(arg('adb', ''));
+const SHOTS = arg('shots', here);   // the pictures of every size (GitHub keeps what lies there)
 const PKG = 'app.flacie';
 const MOCK = `http://127.0.0.1:${PORT}`, WEBURL = `http://127.0.0.1:${WEB}`;
 const TOKEN = { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': `http://10.0.2.2:${PORT}`, 'content-type': 'application/json' };
@@ -162,6 +164,15 @@ async function main() {
     await sleep(500);
   }
   await sleep(4000); step('np-back');
+  // 1g2: the song on air is one of the library's and wears its cover: Now Playing and the bar fit every size, with pictures of both (said with the other checks below)
+  const fits = []; const fitCheck = (...a) => fits.push(a); fs.mkdirSync(SHOTS, { recursive: true });
+  const isOpen = () => (dump() ?? []).some((n) => /^Close Now Playing/.test(label(n)));
+  const openNp = async () => { for (let i = 0; i < 4 && !isOpen(); i++) { const b = (dump() ?? []).find((n) => /Open Now Playing/.test(label(n))); if (b) tapNode(b); await sleep(2000); } };
+  await openNp();
+  await fitsEverywhere({ name: 'on-air-now-playing', there: new RegExp(`^${B.title}$`), check: fitCheck, shots: SHOTS });
+  for (let i = 0; i < 4 && isOpen(); i++) { key('KEYCODE_BACK'); await sleep(1300); }
+  await fitsEverywhere({ name: 'on-air-bar', there: new RegExp(`^${B.title}\\b.*Open Now Playing`), check: fitCheck, shots: SHOTS });
+  await openNp();
   // 1x4 (owner, 17 Dec: "…"): the heart opens the app's own sheet of two choices, the
   // player still there behind it; 1x1 ("…"): Info on radio has the song's own rows and the station's card
   const lab = () => (dump() ?? []).map(label).filter(Boolean);
@@ -204,6 +215,7 @@ async function main() {
       `lines shown ${JSON.stringify(shown)} at ${lyricsSeen?.at?.toFixed(1)} s; ${(webLog.join('').match(/Radio: lyrics lined up by sound[^\r\n]*/) ?? ['no sound match'])[0]}`); }
   const ad = when((x) => /^Ad break/.test(x.d)), song = when((x) => x.d.startsWith(A.title + ',') && x.d.includes('Lab') || x.d.startsWith(A.title + ',') && /LAB DANCE/.test(x.d));
   const iAd = seen.findIndex((x) => /^Ad break/.test(x.d)); const after = iAd >= 0 ? seen.slice(iAd + 1) : [];
+  for (const f of fits) check(...f);
   check('the song on air is shown', song >= 0, String(song));
   check('"Ad break" is said when it is heard, not when the station sends it', ad > 24, `sent at 18 s (a burst ahead), heard from 25 s, said at ${ad.toFixed(1)} s`);
   check('the DJ says so over the adverts', diag.some((l) => /ad break on/.test(l)) && diag.some((l) => /DJ's voice is playing/.test(l)));

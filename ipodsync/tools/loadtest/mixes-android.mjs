@@ -28,16 +28,21 @@ async function homeMix() {
   }
   console.log('  ' + words(u)); return null;
 }
-/** The songs on the open mix's page, top to bottom. */
-const songsOf = async () => ((await waitUi((v) => v.some((x) => /^Song \d+$/.test(label(x))), 15000, 500)) || []).filter((x) => /^Song \d+$/.test(label(x)) && x.cy < 1850).sort((a, b) => a.cy - b.cy).map((x) => label(x));
+/** The songs on the open mix's page, top to bottom: what stands there, then what comes up after one swipe (a tall head leaves room for one row only). */
+const rows = (u) => (u || []).filter((x) => /^Song \d+$/.test(label(x)) && x.cy < 1850).sort((a, b) => a.cy - b.cy).map((x) => label(x));
+const songsOf = async () => {
+  const first = rows(await waitUi((v) => v.some((x) => /^Song \d+$/.test(label(x))), 15000, 500));
+  sh('input swipe 540 1500 540 700 600'); await sleep(1300);
+  return [...new Set([...first, ...rows(await dumpSure())])];
+};
 const sent = (from) => Array.from({ length: 30 }, (_, i) => `Song ${from + 1 + i}`);
-/** The page's songs are the first ones sent, in that order. */
-const same = (got, from) => got.length >= 3 && got.every((t, i) => t === sent(from)[i]);
+/** At least three songs in the order they were sent. A page come back to may still stand where it was scrolled to, so it may begin further down. */
+const same = (got, from, top = false) => { const at = sent(from).indexOf(got[0]); return got.length >= 3 && at >= 0 && (!top || at === 0) && got.every((t, i) => t === sent(from)[at + i]); };
 
 await signIn(DEVICE); await dismissGuide(); await sleep(3000); tapNav('Home'); await sleep(2500);
 let m = await homeMix(); check("Home shows the server's mix", !!m); if (!m) done();
 shot(path.join(SHOTS, 'home.png')); tapNode(m); await sleep(2000);
-let got = await songsOf(); shot(path.join(SHOTS, 'mix.png')); check("the mix holds the server's songs, in its order", same(got, 100), got.join(', '));
+let got = await songsOf(); shot(path.join(SHOTS, 'mix.png')); check("the mix holds the server's songs, in its order", same(got, 100, true), got.join(', '));
 
 await fetch(`${MOCK}/__mixes?from=20`);   // from here on the server would send others
 sh('input keyevent KEYCODE_HOME'); await sleep(1500); launch(); await sleep(2500);

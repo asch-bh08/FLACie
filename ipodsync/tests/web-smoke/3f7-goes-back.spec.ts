@@ -19,6 +19,16 @@ async function album(page: Page) {
   await page.locator('.tracks button[aria-label^="More for"]').first().hover();
 }
 
+// pressed while the page still comes in: the page's motion held the sheet too, and it stood above the screen until that was over (25 Dec). The motion is made
+// long here, so the press surely falls into it
+test('a sort list opened while the page comes in stands at the foot of a phone at once', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await signIn(page); await page.goto('/songs'); await page.locator('html[data-live]').waitFor({ state: 'attached' });
+  await page.addStyleTag({ content: 'main.content .x-bar { animation: j-in 20s linear; }' }); const bar = page.locator('.x-bar').first();
+  expect(await bar.evaluate((e) => getComputedStyle(e).transform)).not.toBe('none');
+  await page.locator('.x-sort button').first().click(); const dd = '.dd-menu:not(.m-ghost)'; await expect(page.locator(dd)).toBeVisible(); await still(page, dd);
+  const b = (await page.locator(dd).boundingBox())!; expect(b.y).toBeGreaterThanOrEqual(0); expect(Math.round(b.y + b.height)).toBe(844);
+});
+
 for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
   test(`a menu goes back into the button it came out of (${name})`, async ({ page }) => {
     test.setTimeout(90_000); await page.setViewportSize({ width: w, height: h }); await album(page);

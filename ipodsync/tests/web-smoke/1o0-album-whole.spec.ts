@@ -4,7 +4,7 @@ import { signIn } from './sharp-helpers';
 
 // 1o0 (24 Dec): an album with songs the library lacks shows them like its other songs, numbered in their place, with no word and no button; the server is asked for them as
 // the page opens. The stand-in catalogue and download stack run in here (as in 1i-download-tags.spec.ts): nothing is ever found, so the rows stay.
-const FM = Number(process.env.FM_PORT || 8197), asked: string[] = [];
+const FM = Number(process.env.FM_PORT || 8197), asked: string[] = []; let away = false;   // away: the catalogue answers nothing
 const song = (n: number, title: string) => ({ id: 8800 + n, title, duration: 200, track_position: n, disk_number: 1, artist: { name: 'Brass Monkeys' }, album: { id: 8800, title: 'Brass Album 1' } });
 const SONGS = ['Velvet 9', 'Copper Rain', 'Orbit 10', 'Harbour 11', 'Lantern 12', 'Tin Parade'].map((t, i) => song(i + 1, t));
 const server = http.createServer((req, res) => {
@@ -12,6 +12,7 @@ const server = http.createServer((req, res) => {
     const u = new URL(req.url!, 'http://x'), p = u.pathname, json = (o: unknown) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (p === '/slskd/api/v0/searches' && req.method === 'POST') { asked.push(String(JSON.parse(body || '{}').searchText)); return json({}); }
     if (p.startsWith('/slskd/api/v0/searches/')) return json(u.searchParams.get('includeResponses') ? { responses: [] } : { isComplete: true, state: 'Completed', responseCount: 0 });
+    if (away && !p.startsWith('/slskd')) { res.writeHead(503); return res.end(); }
     if (p === '/api.deezer.com/search/album' && /brass album/i.test(u.searchParams.get('q') ?? '')) return json({ data: [{ id: 8800, title: 'Brass Album 1', artist: { name: 'Brass Monkeys' }, nb_tracks: 6, record_type: 'album', cover_xl: '' }] });
     if (p === '/api.deezer.com/album/8800/tracks') return json({ data: SONGS });
     if (p.startsWith('/itunes.apple.com/')) return json({ results: [] });
@@ -32,6 +33,13 @@ async function services(page: Page, on: boolean) {
   await page.getByRole('button', { name: 'Save downloads' }).click(); await expect(page.locator('#downloads .hint', { hasText: 'Saved.' })).toBeVisible();
 }
 test.afterEach(async ({ page }) => { await services(page, false); });
+
+// the catalogue's silence was remembered until a restart, so the album never showed what it lacks (25 Dec; before the other test: a found list is kept)
+test('an album opened while the catalogue is away has its missing songs the next time', async ({ page }) => {
+  test.setTimeout(90_000); await signIn(page); const coming = page.getByTestId('coming-song'), open = async () => { await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 1' }).first().click(); };
+  away = true; try { await open(); await expect(page.locator('.tracks > .track')).toHaveCount(4); await page.waitForTimeout(5000); await expect(coming).toHaveCount(0); } finally { away = false; }
+  await open(); await expect(coming).toHaveCount(2, { timeout: 30_000 });
+});
 
 test('missing songs of an album look like the others and are asked for without a click', async ({ page }) => {
   test.setTimeout(90_000);

@@ -23,6 +23,8 @@ else
     var missing = Session.Loading || Lib.Songs.Count == 0 ? [] : sh.Entries.Where(e => Session.ResolveEntry(e) is null && e.Title.Length > 0).ToList();
     <PageTitle>@sh.Name · FLACie</PageTitle>
     <Frame Title="@sh.Name" Hero="true" />
+    @* (wears its cover's colour like the playlist and the album the link was made from; 1o6) *@
+    <div class="share-page" @ref="pageEl">
     <header class="pl-hero">
         <Cover ArtKey="@(found.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
         <div class="pl-hero-text">
@@ -61,9 +63,11 @@ else
             </section>
         }
     </div>
+    </div>
 }
 @code {
     [Parameter] public string Id { get; set; } = "";
+    [Inject] IJSRuntime Js { get; set; } = default!;
     [Inject] ShareStore Shares { get; set; } = default!;
     [Inject] IDownloads Downloads { get; set; } = default!;
     [Inject] IServiceProvider Provider { get; set; } = default!;
@@ -83,6 +87,14 @@ else
         guessing = limits?.Over("share-miss", me) == true;
         sh = guessing ? null : Shares.Get(Id);
         if (sh is null && !guessing) limits?.TryTake("share-miss", me, out _);
+    }
+    ElementReference pageEl; string? colourFor, colourOn;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (sh is null || Session is null || (colourFor == (Session.Loading ? "…" : "") + Lib.Songs.Count && colourOn == Id)) return;
+        colourFor = (Session.Loading ? "…" : "") + Lib.Songs.Count; colourOn = Id;
+        var key = sh.Entries.Select(Session.ResolveEntry).OfType<Track>().Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
+        try { await Js.InvokeVoidAsync("flacie.npAccent", pageEl, key is null ? null : "/art/" + Uri.EscapeDataString(CoverOverrides.Map(key) ?? key)); } catch (Exception) { }
     }
     static (string, string) SplitTitle(string n) { n = n.Trim(); var i = n.LastIndexOf(' '); return i < 0 ? ("", n) : (n[..(i + 1)], n[(i + 1)..]); }
     static string Key(PlaylistEntry e) => Matching.MatchKey(e.Title, e.Artist);

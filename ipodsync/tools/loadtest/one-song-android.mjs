@@ -55,7 +55,8 @@ async function upNext() {
   for (let i = 0; i < 80 && mediaSession().state !== 3; i++) await sleep(150);
   await sleep(2500); let u = await read(); const bar = u.find((x) => label(x) === 'Next' && x.cy > 1500); if (!bar) return null; tapAt(420, bar.cy); await sleep(2500);
   u = await read(); const ok = u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(700); u = await read(); }
-  const line = u.filter((x) => /^Up next/.test(label(x))).sort((a, b) => b.cy - a.cy)[0]; if (!line) return null; const says = label(line); tapNode(line); await sleep(2500); u = await read();
+  // the line at the foot: UP NEXT, and the song as a text of its own beside or under it (25 Dec, run 51753401613: only "Up next" was looked for)
+  const line = u.filter((x) => /^up next/i.test(label(x))).sort((a, b) => b.cy - a.cy)[0]; if (!line) return null; const says = [line, ...u.slice(u.indexOf(line) + 1).filter((x) => label(x)).slice(0, 1)].map(label).join(' '); tapNode(line); await sleep(2500); u = await read();
   return { says, page: u.map(label).filter(Boolean) };
 }
 const home = async () => { for (let i = 0; i < 6 && !tab(await read(), 'search'); i++) { key('KEYCODE_BACK'); await sleep(1100); } };

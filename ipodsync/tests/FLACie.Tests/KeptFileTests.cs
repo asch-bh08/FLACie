@@ -50,6 +50,34 @@ public class KeptFileTests : IDisposable
         Assert.True(x.Save()); Assert.Equal(101, Saved(F));
     }
 
+    static FLACie.Server.Alexa.AlexaStore Alexa(string dir) => new(new DataPaths(dir), new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+
+    /// <summary>25 Dec, found by a second look: links taken back while the file could not be read came back with it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Alexa_links_all_taken_back_stay_away(bool readableAgainFirst)
+    {
+        var f = Path.Combine(dir, "alexa.json"); File.WriteAllText(f, """{"Config":{"Enabled":true},"Links":[{"Id":"l1","Name":"Kitchen"},{"Id":"l2","Name":"Hall"}]}""");
+        Assert.Equal(2, Alexa(dir).Links.Count);
+        Block(f); if (File.Exists(f + SafeFile.CopyEnd)) File.Delete(f + SafeFile.CopyEnd);
+        var x = Alexa(dir); Assert.Empty(x.Links);
+        if (readableAgainFirst) Free(f);
+        x.RevokeAll(); if (!readableAgainFirst) Free(f);
+        x.Update(c => c.Downloads = true);
+        Assert.Empty(x.Links); Assert.Empty(Alexa(dir).Links); Assert.True(Alexa(dir).Config.Enabled);
+    }
+
+    /// <summary>A copy never has wider rights than the file it is a copy of, also when it was there before the file was closed off.</summary>
+    [Fact]
+    public void The_copy_gets_the_rights_of_its_file()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var f = Path.Combine(dir, "secret.json"); SafeFile.WriteKept(f, "{}");
+        File.SetUnixFileMode(f, UnixFileMode.UserRead | UnixFileMode.UserWrite); SafeFile.WriteKept(f, "{}");
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(f + SafeFile.CopyEnd));
+    }
+
     [Fact]
     public void A_file_cut_off_half_way_is_kept_aside_and_the_copy_is_used()
     {

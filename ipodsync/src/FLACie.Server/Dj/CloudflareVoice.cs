@@ -150,7 +150,7 @@ public sealed partial class CloudflareVoice
     /// <summary>An Aura-2 voice (twice Aura-1's price, its own model).</summary>
     public static bool IsAura2(string voice) => voice.StartsWith("aura-2:", StringComparison.Ordinal);
 
-    public DjVoiceConfig Current { get { lock (gate) return JsonSerializer.Deserialize<DjVoiceConfig>(JsonSerializer.Serialize(cfg))!; } }
+    public DjVoiceConfig Current { get { lock (gate) { if (kept.Late() is { } late) cfg = late; return JsonSerializer.Deserialize<DjVoiceConfig>(JsonSerializer.Serialize(cfg))!; } } }
     public bool HasToken => Current.Token.Length > 0;
     /// <summary>An account id and a token are set, so clips can be asked for.</summary>
     public bool Ready { get { var c = Current; return IsKokoro(NormVoice(c.Voice)) || CloudflareReady(c); } }
@@ -177,6 +177,8 @@ public sealed partial class CloudflareVoice
 
     string Today => clock().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
+    // what the file already counted today joins what was counted while it could not be read, so the daily cap does not begin again (4k3)
+    void SaveUsage() => keptUsage.Save(() => usage, adopt: u => { if (u.Day == usage.Day) { usage.Neurons += u.Neurons; usage.Lines += u.Lines; usage.Said += u.Said; usage.Checks += u.Checks; } });
     void Roll() { if (usage.Day != Today) usage = new DjUsage { Day = Today }; }
 
     /// <summary>Today's use (UTC day): lines made, neurons spent, and that as a percentage of the free allowance.</summary>
@@ -189,7 +191,7 @@ public sealed partial class CloudflareVoice
     public (int Said, double Used) SoFar { get { lock (gate) { Roll(); return (usage.Said, usage.Neurons); } } }
 
     /// <summary>A line was handed out with a clip.</summary>
-    public void CountSaid() { lock (gate) { Roll(); usage.Said++; keptUsage.Save(() => usage); } }
+    public void CountSaid() { lock (gate) { Roll(); usage.Said++; SaveUsage(); } }
 
     /// <summary>A whole line costing [cost] leaves room for the pooled lines still to come today (<see cref="DjBudget.WholeAllowed"/>).</summary>
     public bool WholeAllowed(double cost, int? localHour) { lock (gate) { Roll(); return DjBudget.WholeAllowed(Cap, usage.Neurons, usage.Said, localHour, cost); } }
@@ -212,7 +214,7 @@ public sealed partial class CloudflareVoice
         {
             Roll();
             if (made) usage.Lines++; else usage.Neurons = Math.Max(0, usage.Neurons - n);
-            keptUsage.Save(() => usage);
+            SaveUsage();
         }
     }
 
@@ -239,7 +241,7 @@ public sealed partial class CloudflareVoice
             Roll();
             if (usage.Checks + neurons > CheckCap || usage.Neurons + neurons > Cap) return false;
             usage.Checks += neurons;
-            keptUsage.Save(() => usage);
+            SaveUsage();
             return true;
         }
     }
@@ -269,7 +271,7 @@ public sealed partial class CloudflareVoice
         finally
         {
             // a call that never reached Cloudflare costs nothing
-            lock (gate) { Roll(); if (!heard) usage.Neurons = Math.Max(0, usage.Neurons - cost); keptUsage.Save(() => usage); }
+            lock (gate) { Roll(); if (!heard) usage.Neurons = Math.Max(0, usage.Neurons - cost); SaveUsage(); }
         }
     }
 
@@ -431,7 +433,7 @@ public sealed partial class CloudflareVoice
             {
                 Roll();
                 usage.Neurons = Math.Max(0, usage.Neurons - cost + spent);
-                keptUsage.Save(() => usage);
+                SaveUsage();
             }
         }
     }

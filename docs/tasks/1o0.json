@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "An album's missing songs carry no word and no button",
-   "web": null,
+   "web": "1o0-album-whole: rows look like the others at 320, 390 and 1440, no word, no button",
    "phone": null
   },
   {
    "name": "They are asked for by themselves as the album opens",
-   "web": null,
+   "web": "1o0-album-whole: the server is asked for both missing songs without a click",
    "phone": null
   },
   {

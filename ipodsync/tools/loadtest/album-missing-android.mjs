@@ -1,0 +1,97 @@
+// An album the library has only a part of (1o0): opening it asks FLACie Web for the missing songs without a tap, and their rows look like the others: no word, no
+// button. The phone reads the album's track list from the public catalogue itself; a stand-in between it and FLACie Web writes down what is asked.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireMock } from './require-mock.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, shot } from './adbui.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391 + Number(process.env.FLACIE_PORT_SHIFT || 0)));
+setAdb(arg('adb', '')); const SHOTS = arg('shots', 'C:/wt/android-shots/album-missing'); fs.mkdirSync(SHOTS, { recursive: true });
+const PKG = 'app.flacie';
+const MOCK = `http://127.0.0.1:${PORT}`, WEBURL = `http://127.0.0.1:${WEB}`;
+const TOKEN = { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': `http://10.0.2.2:${PORT}`, 'content-type': 'application/json' };
+const kids = [];
+const stopAll = () => { for (const k of kids) { try { k.kill('SIGKILL'); } catch { } } };
+process.on('exit', stopAll);
+const log = (...a) => console.error('[album]', ...a);
+
+async function waitOk(url, tries = 150) { for (let i = 0; i < tries; i++) { try { if ((await fetch(url)).ok) return true; } catch { } await sleep(400); } return false; }
+
+async function main() {
+  // 1. the mock Jellyfin: 200 songs, their sound as long as they say, its shared profile naming the local FLACie Web
+  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '20', '--wavsec', '345', '--also', 'Daft Punk|Random Access Memories|Get Lucky|8;Daft Punk|Random Access Memories|Contact|13'], { stdio: 'ignore', windowsHide: true }));
+  if (!await waitOk(`${MOCK}/System/Info/Public`)) throw new Error('mock did not start');
+  await requireMock(MOCK);
+  const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } };
+  await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
+
+  // 2. between the phone and FLACie Web: what the phone asks to have fetched
+  const REAL = WEB + 40, asked = [];
+  const door = http.createServer((req, res) => { const parts = []; req.on('data', (d) => parts.push(d)); req.on('end', () => { const body = Buffer.concat(parts);
+    if (req.method === 'POST' && req.url === '/api/download') try { asked.push(JSON.parse(body.toString()).title); } catch { }
+    const on = http.request({ host: '127.0.0.1', port: REAL, path: req.url, method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }); on.on('error', () => { try { res.destroy(); } catch { } }); on.end(body); }); }).listen(WEB, '0.0.0.0');
+  kids.push({ kill: () => door.close() });
+
+  // 3. FLACie Web, its own data folder
+  const data = path.join(here, `.data-dj${Number(process.env.FLACIE_PORT_SHIFT) ? '-' + process.env.FLACIE_PORT_SHIFT : ''}`); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
+  const web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
+    ASPNETCORE_URLS: `http://127.0.0.1:${REAL}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
+    FLACIE_DOWNLOADS: 'on', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:9', Logging__LogLevel__Default: 'Information', 'Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics': 'Information' } });
+  kids.push(web);
+  const webLog = []; web.stdout.on('data', (d) => webLog.push(String(d))); web.stderr.on('data', (d) => webLog.push(String(d)));
+  if (!await waitOk(`${WEBURL}/healthz`)) { log(webLog.join('').slice(-3000)); throw new Error('FLACie Web did not start'); }
+  // 4. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
+  requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+  sh('logcat -c', { quiet: true });
+  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
+  tapNode(find(ui, 'Sign in with Jellyfin'));
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+  const field = ui?.find((n) => /EditText/.test(n.cls));
+  // the field may hold a suggested address: cleared first, and typed again until it reads right (as v1-shots.mjs does)
+  const addr = `http://10.0.2.2:${PORT}`;
+  for (let i = 0; i < 4; i++) {
+    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
+    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
+    typeText(addr); await sleep(1000);
+    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === addr)) break;
+  }
+  key('KEYCODE_BACK'); await sleep(800);
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+  tapNode(find(ui, 'Sign in with Quick Connect'));
+  await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
+  const step = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
+  step('signed-in');
+  const results = []; const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); return ok; };
+  const texts = () => (dump() ?? []).map(label).filter(Boolean);
+  const tapWord = async (re, below = 0) => { const n = (await waitUi((x) => x.some((y) => re.test(label(y)) && y.cy > below), 12000, 700) ?? []).filter((y) => re.test(label(y)) && y.cy > below).pop(); if (n) tapNode(n); return !!n; };
+
+  await sleep(12000);   // the library and the account sync (FLACie Web's address)
+  for (let i = 0; i < 6; i++) { const u = dump() ?? []; const g = u.filter((x) => /^(Got it|Skip|Done|OK)$/.test(label(x))).pop(); if (!g) break; tapNode(g); await sleep(1200); }
+  check('Search opens', await tapWord(/^Search$/, 1900)); await sleep(1500);
+  { const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
+    const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls)); if (box) tapAt(box.cx, box.cy); }
+  await sleep(800); typeText('random access memories'); await sleep(1500); key('KEYCODE_BACK'); await sleep(4000); step('1-search');
+  asked.length = 0;   // (from here on nothing is tapped but the album itself)
+  let al = null; for (let i = 0; i < 8 && !al; i++) { al = (dump() ?? []).find((x) => /^(Album, )?Random Access Memories/i.test(label(x)) && !/EditText/.test(x.cls) && x.cy > 350 && x.cy < 2050); if (!al) { sh('input swipe 540 1700 540 900 500'); await sleep(900); } }
+  if (al) tapNode(al); const page = await waitUi((n) => has(n, 'Contact') || has(n, 'Get Lucky'), 20000, 900); check('the album opens', !!page);
+  const until = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(700)) if (f()) return true; return false; };
+  const got = await until(() => new Set(asked).size >= 8, 60000); step('2-album');
+  check('its missing songs are asked for without a tap', got, `${asked.length}: ${asked.slice(0, 14).join(' | ')}`);
+  check('not the ones that are here', !asked.some((t) => /^(Get Lucky|Contact)$/i.test(t)), asked.join(' | '));
+  const seen = new Set(); let words = []; for (let i = 0; i < 6; i++) { const l = (dump() ?? []).map(label).filter(Boolean); l.forEach((x) => seen.add(x)); words.push(...l.filter((x) => /Finding|Fetch|Not downloaded|Downloading|Searching|Queued|Download all|Couldn't find|^Download /i.test(x))); sh('input swipe 540 1700 540 1000 500'); await sleep(1000); }
+  step('3-album-end');
+  check('the whole track list is there', ['Get Lucky', 'Contact', 'Within', 'Motherboard'].every((t) => [...seen].some((x) => x.startsWith(t))), [...seen].slice(0, 40).join(' | '));
+  check('no word and no button on them', words.length === 0, [...new Set(words)].join(' | '));
+
+  const failed = results.filter((x) => !x).length; console.log(`album-missing: ${results.length - failed} passed, ${failed} failed`);
+  stopAll(); process.exit(failed ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); stopAll(); process.exit(1); });

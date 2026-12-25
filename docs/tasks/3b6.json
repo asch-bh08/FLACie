@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "Album and year come from the chosen match when no copy knows them",
-   "web": null,
-   "phone": null
+   "web": "3b6-info-untagged.spec, there since 20 Dec",
+   "phone": "InfoTaggedCopyTest theChosenMatchFillsWhatNoCopyKnows, green at GitHub"
   },
   {
    "name": "A song with no album at all is looked up",
-   "web": null,
-   "phone": null
+   "web": "3b6-info-untagged.spec: the match fills a song with no tags",
+   "phone": "InfoTaggedCopyTest aSongWithNoAlbumIsLookedUp, green at GitHub"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

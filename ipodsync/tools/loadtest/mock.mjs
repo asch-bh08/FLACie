@@ -85,6 +85,10 @@ if (Number(arg('untagged', 0)) !== 0) {
     bare(2, 'Lone Tagless', {}),
   );
 }
+// --also "Artist|Album|Title|track;...": songs of a real album, so the catalogue knows the rest of it (1o0: an album with songs the library lacks)
+for (const [j, x] of arg('also', '').split(';').filter(Boolean).entries()) { const [a, al, t, n] = x.split('|');
+  songs.push({ Id: hex(N + 200 + j), Name: t, Artists: [a], AlbumArtist: a, Album: al, AlbumId: hex(2_000_200), IndexNumber: Number(n), ParentIndexNumber: 1, RunTimeTicks: 240 * 10_000_000, Path: `/music/${a}/${al}/${n} ${t}.flac`,
+    DateCreated: new Date(base + 9e10).toISOString(), DateLastSaved: new Date(base).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio', Type: 'Audio', _kind: kinds[0] }); }
 const noPic = new Set(songs.filter((x) => x._nopic).flatMap((x) => [x.Id, x.AlbumId]));
 const sources = (x) => ({ ...strip(x), MediaSources: [{ Container: x._kind[1], Path: x.Path, Size: 20_000_000, Bitrate: x._kind[4], RunTimeTicks: x.RunTimeTicks,
   MediaStreams: [{ Type: 'Audio', Codec: x._kind[0], Channels: 2, BitRate: x._kind[4], SampleRate: x._kind[3], ...(x._kind[2] ? { BitDepth: x._kind[2] } : {}) }] }] });

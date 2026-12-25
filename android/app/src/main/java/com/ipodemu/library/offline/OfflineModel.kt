@@ -144,10 +144,10 @@ class OfflineIndex {
         const val VERSION = 1
 
         /** A broken or foreign file gives an empty list: the files on disk are then found by [OfflineMath.orphans] and removed. */
-        fun decode(json: String?): OfflineIndex {
+        fun decode(json: String?, once: com.ipodemu.library.OneParse? = null): OfflineIndex {
             val idx = OfflineIndex()
             if (json.isNullOrBlank()) return idx
-            val root = try { JSONObject(json) } catch (_: Exception) { return idx }
+            val root = try { once?.take(json) ?: JSONObject(json) } catch (_: Exception) { return idx }
             if (root.optInt("v", 0) != VERSION) return idx
             val arr = root.optJSONArray("e") ?: return idx
             for (i in 0 until arr.length()) {

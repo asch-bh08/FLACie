@@ -20,6 +20,8 @@ test.afterAll(async () => { for (const p of on) { const gone = new Promise((r) =
 
 async function album(page: Page, artist: string, name: string) {
   test.setTimeout(120_000);
+  // (Now Playing's tip stands where the Up next line does the first three times, and came just as that was pressed, 25 Dec)
+  await page.addInitScript(() => localStorage.setItem('flacie.playerTips', '3'));
   await page.goto(base + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
   await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForLoadState('load'); await sl(1000);
   await page.goto(`${base}/artist/${encodeURIComponent(artist)}`); await page.locator(`main a[href^="/album/"]`, { hasText: name }).first().click(); await page.waitForURL(/\/album\//);
@@ -30,7 +32,7 @@ async function upNext(page: Page) {
   await page.getByRole('button', { name: 'Open Now Playing' }).click(); await expect(page.locator('.ls-names h2')).toBeVisible();
   // a PC has it open beside the cover; on a phone the line at the foot opens it
   const peek = page.locator('.ls-peek.ls-phone'), tab = page.getByRole('tab', { name: 'Up next' });
-  if (await tab.isVisible()) await tab.click(); else { const tip = page.locator('#ls-tip').getByRole('button', { name: 'OK' }); if (await tip.isVisible()) await tip.click(); await peek.click({ timeout: 20_000 }); }
+  if (await tab.isVisible()) await tab.click(); else await peek.click({ timeout: 20_000 });
   await expect(page.locator('.upnext li.q-item:not(.q-played)').first()).toBeVisible({ timeout: 20_000 });
   return (await page.locator('.upnext li.q-item:not(.q-played) .q-row b').allTextContents()).map((s) => s.trim());
 }

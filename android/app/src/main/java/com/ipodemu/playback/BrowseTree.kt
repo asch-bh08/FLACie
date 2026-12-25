@@ -3,7 +3,6 @@ package com.ipodemu.playback
 import com.ipodemu.library.Group
 import com.ipodemu.library.LiveRadio
 import com.ipodemu.library.Track
-import com.ipodemu.library.tuneKey
 
 /** What the car (Android Auto), a Bluetooth head unit and voice search browse. The lists come from the library; this file only shapes them. */
 interface BrowseSource {
@@ -436,10 +435,7 @@ object BrowseTree {
         if (list.startsWith("find:")) src.findStations(list.removePrefix("find:")) else src.stations(list)
 
     /** The song at [index] and the others found with it, without that song's own other versions. */
-    private fun oneTune(list: List<Track>, index: Int): Resolved {
-        val tune = list[index].tuneKey
-        return window(list.filterIndexed { i, t -> i == index || t.tuneKey != tune }, list.take(index).count { it.tuneKey != tune })
-    }
+    private fun oneTune(list: List<Track>, index: Int): Resolved = com.ipodemu.library.AutoplaySpread.pressed(list, index, found = true).let { (after, at) -> window(after, at) }
 
     /** At most [MAX_QUEUE] songs, with the chosen one inside them. */
     private fun window(list: List<Track>, index: Int): Resolved {

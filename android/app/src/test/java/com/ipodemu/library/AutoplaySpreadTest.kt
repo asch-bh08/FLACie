@@ -2,6 +2,7 @@ package com.ipodemu.library
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Same rules as the web's AutoplaySpread: one version of a song; no song dropped for its artist (owner, 5 Dec), a new song not straight after its own artist. */
@@ -83,5 +84,14 @@ class AutoplaySpreadTest {
             "Song feat. X (Part 2)" to "song part 2", "Medley - Live and Let Die" to "medley live and let die", "Sgt. Pepper (Reprise)" to "sgt pepper reprise",
             "Dreamer (feat. Janice) (2009 Remaster)" to "dreamer", "The Wall (Part 2) [Live]" to "the wall part 2", "!!!" to "!!!"))
             assertEquals(title, key, pieceKey(title))
+    }
+
+    /** 25 Dec (4j7): the rule runs at the press, so it may cost nothing to notice, on all songs A to Z as well. */
+    @Test fun theRuleIsQuickOnAWholeLibrary() {
+        val all = (0 until 30_000).map { Track(path = "/$it", title = if (it % 10 == 0) "Dream $it (Club Mix)" else "Word$it Song", artist = "A${it % 900}", album = "B${it % 3000}", albumArtist = "", genre = "",
+            trackNo = 1, discNo = 1, durationMs = 200_000, year = 0, isMusic = true, artKey = null, mtime = 0, size = 0) }
+        AutoplaySpread.pressed(all, 20, found = true)
+        val ms = (1..5).minOf { n -> val t0 = System.nanoTime(); AutoplaySpread.pressed(all, n * 10, found = true); (System.nanoTime() - t0) / 1_000_000.0 }
+        println("pressed on 30,000 songs: $ms ms"); assertTrue("$ms ms", ms < 250)
     }
 }

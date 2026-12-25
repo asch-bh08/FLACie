@@ -101,6 +101,9 @@ class BrowseTreeTest {
         assertEquals(3, BrowseTree.resolve(al, src)!!.tracks.size)
         assertEquals("0: Dreamer (Radio Edit), Dreamers Ball", said(BrowseTree.searchPlay("dreamer", src)))
         assertEquals("0: Dreamer (Club Mix), Dreamers Ball", said(BrowseTree.resolve(BrowseTree.songId("search:dreamer", single[1].path), src)))
+        // the parts of one work, asked for by its name, still follow each other
+        val work = Src(songs = listOf(v(6, "Symphony No. 5 - I. Allegro", "Fifth"), v(7, "Symphony No. 5 - II. Andante", "Fifth")))
+        assertEquals(2, BrowseTree.searchPlay("symphony", work)!!.tracks.size)
     }
 
     @Test fun albumsSortByTheirWordsNotLeadingQuotesOrDots() {

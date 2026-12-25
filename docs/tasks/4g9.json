@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "Finished asks are ticked off with proof",
-   "web": null,
-   "phone": null
+   "web": "67 asks closed since 24 Dec 01:07 (one 'Queue: <id> done' commit each); of the open checklists none has every part proven, 4d1 was the last and is closed 25 Dec",
+   "phone": "the same list for both sides; a task with an open phone part cannot be closed (done.mjs refuses), 15 such are named by task.mjs waiting"
   },
   {
    "name": "A well rounded beta is out (149.112), better than 111",
-   "web": null,
-   "phone": null
+   "web": "the website's half of the same work, smoke test 51700158620 green at the beta's own commit 06c59090c",
+   "phone": "b149.112 out 25 Dec 01:39; its smoke 30 of 30 on the emulator (111: 29 of 29); two crashes of 111 on Home gone; 2 red unit tests repaired before it went (ea81054d4)"
   },
   {
    "name": "The website has the same",

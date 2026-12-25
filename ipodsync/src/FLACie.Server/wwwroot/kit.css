@@ -308,7 +308,9 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 /* except the top bar's page title: with "reduce motion" on it wrapped instead of rolling, and beside the folded player's chip on a phone it had no
    width at all, so it stood one letter a line, 200-800 px tall, and pushed Back, the chip and the account button down over the page (fit, 21 Dec,
    3l1). One line always; with no room it is left out whole. */
-.topbar .frame-title[data-roll="wrap"] { white-space: nowrap !important; overflow-wrap: normal; /* fit: ok, left out whole with no room (3l1) */ }
+.topbar .frame-title[data-roll="wrap"] { white-space: nowrap !important; overflow-wrap: normal; /* fit: ok, left out whole with no room (3l1) */
+  /* with a little room its end fades, as the rolling one's does: it was cut through a letter (25 Dec, 4g9) */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
 /* the library mark on every song row (owner, 12 Dec, 0r): ONE pill, the format and a tick, in the format's colour from the shared tokens
    (Hi-Res gold, lossless green, lossy blue), the same on every page and theme; a song not in the library has none */
 .badge.fmt.k-own.k-own { display: inline-flex; align-items: center; gap: 3px; background: color-mix(in srgb, var(--k-fmt-lossy) 16%, transparent) !important; color: var(--k-fmt-lossy) !important; border: 1px solid color-mix(in srgb, var(--k-fmt-lossy) 40%, transparent) !important; }

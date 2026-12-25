@@ -980,6 +980,11 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-transport .ls-play { width: 84px !important; height: 66px !important; margin: -33px 0 0 -42px !important; border-radius: var(--k-r-slot) !important; }
   .ls .ls-transport { align-items: center; gap: 12px !important; }
 }
+/* the smallest phones: the row's columns were narrower than its buttons, so all but Play stood a few px too far right (25 Dec, 4g9) */
+@media (max-width: 359px) and (orientation: portrait) {
+  .ls .ls-stage { grid-template-columns: 44px 48px minmax(0, 1fr) 48px 44px; column-gap: 6px; }
+  .ls .ls-transport :is(.ls-shuf, .ls-rep, .ls-pillbtn, .ls-ring) { min-width: 0 !important; }
+}
 /* a squarish portrait screen (the Fold open, ~690 x 830) is short for its width: the cover is held by the height, so the frame and the gaps give
    it their room */
 @media (max-width: 1100px) and (orientation: portrait) and (min-aspect-ratio: 3/4) {

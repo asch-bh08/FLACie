@@ -133,8 +133,15 @@
 .find-off { display: none !important; }
 /* a made list: its own two buttons stay in sight under the row (3r3, 22 Dec), and the line on what is still coming stands under the facts */
 html:not(.old-playlist) body main.content > .detail-head.page-c .detail-text > .detail-slots { grid-row: 7; grid-column: 1 / -1; margin: 4px 0 0 !important; }
-html:not(.old-playlist) body main.content > .detail-head.page-c .detail-facts.made-missing { grid-row: 5; grid-column: 1 / -1; }
+html:not(.old-playlist) body main.content > .detail-head.page-c .detail-facts.made-missing { grid-row: 6; grid-column: 2; }
+/* on a phone they have a strip of their own at the foot of the header (--slots): as one of its rows they pushed the middle down, and the cover and Play,
+   which stand on the middle, lay over them (25 Dec, 4g9) */
+@media (max-width: 760px) {
+  html:not(.old-playlist) body main.content > .detail-head.page-c:has(.detail-slots > .k-slot) { --slots: 76px; padding-bottom: var(--slots) !important; min-height: calc(var(--hd) + 4px + var(--slots)) !important; }
+  html:not(.old-playlist) body main.content > .detail-head.page-c .detail-text > .detail-slots { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 !important; }
+  html:not(.old-playlist) body main.content > .detail-head.page-c:has(.detail-slots > .k-slot) .cover.detail-cover { top: calc(50% + 2px - (var(--hd) + var(--slots)) / 2); }
+  html:not(.old-playlist) body main.content > .detail-head.page-c:has(.detail-slots > .k-slot) .pb-play.pb-play.pb-play { top: calc(50% + 2px + (var(--hd) - var(--slots)) / 2 - var(--disc) + 8px); }
+}
 @media (min-width: 761px) {
   html:not(.old-playlist) body main.content > .detail-head.page-c .detail-text > .detail-slots { grid-column: 2; margin-top: 10px !important; }
-  html:not(.old-playlist) body main.content > .detail-head.page-c .detail-facts.made-missing { grid-row: 6; grid-column: 2; }
 }

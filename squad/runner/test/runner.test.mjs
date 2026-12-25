@@ -126,7 +126,7 @@ test('chatPerTask: a finished task closes its chat, a short or unfinished one go
 });
 test('chatPerTask: a long unfinished task gives its note first, and the new chat gets it', async () => {
   const { a, sent } = perTask({ context: 160000, item: '3u7', chatItem: '3u7' }); await a.tick(); assert.match(sent[0], /Before anything else, write everything .*notes\/3u7\.md/); assert.equal(a.st.sessionId, 's', 'not closed without it');
-  fs.writeFileSync(a.noteFile(), 'Decided: blue. '.repeat(30)); await a.tick(); assert.equal(a.st.sessionId, null); assert.match(sent[1], /you hold item 3u7/); assert.ok(a.st.note);
+  fs.writeFileSync(a.noteFile(), 'Decided: blue. '.repeat(30)); await a.tick(); assert.equal(a.st.sessionId, null); assert.match(sent[1], /you hold item 3u7/); assert.doesNotMatch(sent[1], /FULL PROMPT/, 'the board is not read again in the middle of a task'); assert.ok(a.st.note);
   delete a.prompt; delete a.send; a.short = 0; a.prompt(sent[1]); await until(() => a.st.state === 'idle'); const got = a.chatAll().find(c => c.who === 'you').text; assert.match(got, /note your last chat left/); assert.match(got, /Decided: blue/); assert.equal(a.st.note, undefined); assert.equal(a.st.chatItem, '3u7'); await Account.prototype.kill.call(a);
 });
 test('chatPerTask: no note after asking once does not hang it', async () => { const { a, sent } = perTask({ context: 160000, item: '3u7', chatItem: '3u7' }); await a.tick(); await a.tick(); assert.match(sent[1], /^FULL PROMPT/); assert.equal(a.st.note, undefined); });

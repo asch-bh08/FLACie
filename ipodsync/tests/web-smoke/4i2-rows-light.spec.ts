@@ -9,14 +9,18 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) test(`Songs: a song kee
   // (the first 20 songs are in the page itself and always stay; the rows that come and go begin after them, so the list is moved there first, 25 Dec)
   const FIRST = 20; await rows.nth(FIRST - 1).evaluate((el) => scrollBy(0, el.getBoundingClientRect().top - 160));
   await expect(rows.nth(FIRST + 16)).toBeAttached({ timeout: 20_000 }); await page.waitForTimeout(1500);
-  const at = await rows.nth(FIRST + 15).evaluate((el) => { (window as any).__row = el; (window as any).__imgs = 0; el.querySelector<HTMLElement>('.track-main')!.focus({ preventScroll: true });
-    new MutationObserver((l) => { (window as any).__imgs += l.length; }).observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['src', 'data-song', 'aria-label'] });
-    return { song: el.getAttribute('data-song'), first: document.querySelectorAll('.tracks.virtual > .track')[20].getAttribute('data-song') }; });
-  // far enough that the first of those rows are let go, not so far that this one is
-  await rows.nth(FIRST + 15).evaluate((el) => scrollBy(0, el.getBoundingClientRect().top - 160));
-  await expect.poll(() => rows.nth(FIRST).getAttribute('data-song')).not.toBe(at.first);
-  const now = await page.evaluate(() => { const el = (window as any).__row as HTMLElement; return { there: el.isConnected, song: el.getAttribute('data-song'), written: (window as any).__imgs, focused: el.contains(document.activeElement) }; });
-  expect(now).toEqual({ there: true, song: at.song, written: 0, focused: true });
+  // every row that comes and goes is remembered with its song, and the last one has the focus
+  const first = await page.evaluate((n) => { const w = window as any, l = [...document.querySelectorAll<HTMLElement>('.tracks.virtual > .track')].slice(n);
+    w.__held = new Map(l.map((el) => [el.dataset.song, el])); w.__written = new Set(); const last = l[l.length - 1]; w.__last = last.dataset.song;
+    last.querySelector<HTMLElement>('.track-main')!.focus({ preventScroll: true });
+    for (const el of l) new MutationObserver(() => w.__written.add(el)).observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['src', 'data-song', 'aria-label'] });
+    return l[0].dataset.song; }, FIRST);
+  // on in small steps until the first of them is let go: how many go at once is the browser's and the window's own business
+  await expect.poll(async () => { await page.evaluate(() => scrollBy(0, 124)); await page.waitForTimeout(150); return rows.nth(FIRST).getAttribute('data-song'); }, { timeout: 20_000, intervals: [50] }).not.toBe(first);
+  await page.waitForTimeout(300);
+  const now = await page.evaluate((n) => { const w = window as any, l = [...document.querySelectorAll<HTMLElement>('.tracks.virtual > .track')].slice(n), both = l.filter((el) => w.__held.has(el.dataset.song));
+    return { both: both.length, another: both.filter((el) => w.__held.get(el.dataset.song) !== el).length, written: both.filter((el) => w.__written.has(el)).length, focus: document.activeElement?.closest<HTMLElement>('.track')?.dataset.song === w.__last }; }, FIRST);
+  expect(now.both).toBeGreaterThan(3); expect(now).toMatchObject({ another: 0, written: 0, focus: true });
   // and every song is there once, in one run without a gap (its place in the page: a row just coming in is still tipping up)
   const all = await rows.evaluateAll((l) => l.map((e) => ({ s: e.getAttribute('data-song'), t: (e as HTMLElement).offsetTop, b: (e as HTMLElement).offsetTop + (e as HTMLElement).offsetHeight })));
   expect(new Set(all.map((x) => x.s)).size).toBe(all.length);

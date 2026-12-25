@@ -29,6 +29,6 @@ class ListMakers(private val file: File) {
         private fun names(o: JSONObject): Map<String, String> = o.keys().asSequence().mapNotNull { k -> o.optString(k).trim().takeIf { it.isNotEmpty() && !o.isNull(k) }?.let { PlaylistMerge.plainId(k) to it } }.toMap()
         private fun read(t: String) = JSONObject(t).let { it.optString("who") to names(it.getJSONObject("by")) }
         /** The line under a playlist: "From Dad · 18 songs", or [line] as it is. */
-        fun line(by: String?, line: String): String = if (by == null) line else "From $by · $line"
+        fun line(by: String?, line: String): String = if (by == null) line else "From $by · " + line.replace(Regex("(\\d) (?=\\p{L})"), "$1\u00a0")   // (a count stays with its word when the line breaks)
     }
 }

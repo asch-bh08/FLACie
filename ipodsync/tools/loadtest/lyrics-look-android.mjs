@@ -61,6 +61,8 @@ const tab = (name) => (dump() || []).find((x) => label(x) === name);
 const sung = (n) => n.some((x) => /city lights|heartbeat|almost home|night begin|good as this|never let it go|burning bright|in my head|neon sky|starts again/i.test(label(x)));
 for (let i = 0; i < 3; i++) { const l = tab('Lyrics'); if (l) tapNode(l); u = await waitUi(sung, 12000, 300); if (u) break; }
 shot(path.join(SHOTS, '1-lyrics.png'));
+// (while the words move the screen reader may get no answer at all: the picture had them, 25 Dec. Held still, they are read)
+if (!u || !sung(u)) { await pause(); u = await waitUi(sung, 15000, 700); }
 check('lyrics show', !!u && sung(u), (u ?? []).map(label).filter(Boolean).slice(0, 8).join(' | '));
 // --words (3t1): the account's FLACie Web says when each word is sung; a line half sung is shot while the song plays (a tap on the line starts it again)
 if (process.argv.includes('--words')) {

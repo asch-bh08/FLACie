@@ -168,7 +168,7 @@ async function main() {
     log('asked of FLACie Web since:', webLog.slice(logged).join('').split('\n').filter((l) => /Request (starting|finished)|fail|warn|xception/.test(l)).map((l) => l.trim().slice(0, 170)).slice(-25).join('\n')); }
   check('Dad shares on the web: it comes to the open phone by itself', came, `${apart()}, ${Date.now() - said1} ms`); step('8-came');
   // who made it (4k5): on its card, by the name the account has
-  check('its card says who shared it', !!await until(async () => texts().some((x) => /^From (?!undefined).+ · \d+ songs?$/.test(x)), 20000), texts().filter((x) => /song/.test(x)).join(' | ').slice(0, 300));
+  check('its card says who shared it', !!await until(async () => texts().some((x) => /^From\s(?!undefined).+\s·\s\d+\ssongs?$/.test(x)), 20000), texts().filter((x) => /song/.test(x)).join(' | ').slice(0, 300));
   const said2 = Date.now();
   await dadSays((l) => { for (const x of l) if (x.id === 'u-sunday') { x.with = []; x.m = Date.now(); } });
   check('Dad takes it back: gone from the open phone by itself', !!await until(async () => apart() === '1 playlist', 60000), `${apart()}, ${Date.now() - said2} ms`); step('9-went');
@@ -188,19 +188,19 @@ async function main() {
 
   // 6. who made it (4k5): on its page too, not on your own, there after a restart, and on every size (25 Dec)
   await dadSays((l) => { const s = l.find((x) => x.id === 'u-sunday'); s.with = ['u1']; s.m = Date.now() + 1; });
-  const FROM = /^From (?!undefined)\S.* · \d+ songs?/;
+  const FROM = /^From\s(?!undefined)\S.*\s·\s\d+\ssongs?/;
   const toLibrary = async () => { for (let i = 0; i < 4 && !(dump() ?? []).some((x) => /^Library$/.test(label(x)) && x.cy > 1900); i++) { key('KEYCODE_BACK'); await sleep(1200); } await tapWord(/^Library$/, 1900); await sleep(2000); };
   // (each playlist's card: its name, and the line under it)
   const cards = async () => { const m = new Map(); for (let k = 0; k < 5; k++) { const t = texts(); t.forEach((x, i) => { if (/^(Road trip|Sunday songs)$/.test(x)) m.set(x, t[i + 1] ?? ''); }); if (m.size === 2) break; sh('input swipe 540 1700 540 1100 400', { quiet: true }); await sleep(900); } return m; };
   await toLibrary(); let c = new Map(); await until(async () => { c = await cards(); return FROM.test(c.get('Sunday songs') ?? ''); }, 60000);
   check('shared again: its card says From and the name', FROM.test(c.get('Sunday songs') ?? ''), JSON.stringify([...c]));
-  check('your own says nobody', c.has('Road trip') && !/From /.test(c.get('Road trip')), JSON.stringify([...c]));
+  check('your own says nobody', c.has('Road trip') && !/From\s/.test(c.get('Road trip')), JSON.stringify([...c]));
   sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi((n) => n.some((x) => /^Library$/.test(label(x))), 60000, 900);
   await toLibrary(); c = await cards(); check('there after a restart', FROM.test(c.get('Sunday songs') ?? ''), JSON.stringify([...c])); step('10-restart');
   await fitsEverywhere({ name: 'from-card', there: FROM, check, shots: SHOTS });
   await toLibrary(); await cards(); check('its page opens', await tapWord(/^Sunday songs$/)); await sleep(2500);
-  check('its page says who made it', texts().some((x) => /From (?!undefined)\S/.test(x)), texts().slice(0, 14).join(' | ')); step('11-page');
-  await fitsEverywhere({ name: 'from-page', there: /From (?!undefined)\S/, check, shots: SHOTS });
+  check('its page says who made it', texts().some((x) => /From\s(?!undefined)\S/.test(x)), texts().slice(0, 14).join(' | ')); step('11-page');
+  await fitsEverywhere({ name: 'from-page', there: /From\s(?!undefined)\S/, check, shots: SHOTS });
 
   const failed = results.filter((x) => !x).length; console.log(`share: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

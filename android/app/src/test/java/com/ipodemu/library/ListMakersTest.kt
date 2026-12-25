@@ -14,7 +14,7 @@ class ListMakersTest {
         val f = file(); val m = ListMakers(f)
         m.take("me", """{"AA-11":"Dad"}""")
         assertEquals("Dad", m.of(pl("aa11"), "me")); assertEquals("Dad", ListMakers(f).of(pl("AA11"), "me"))
-        assertEquals("From Dad · 18 songs", ListMakers.line("Dad", "18 songs")); assertEquals("18 songs", ListMakers.line(null, "18 songs"))
+        assertEquals("From Dad · 18\u00a0songs", ListMakers.line("Dad", "18 songs")); assertEquals("18 songs", ListMakers.line(null, "18 songs"))
     }
 
     @Test fun nothing_is_said_about_your_own_an_unknown_one_or_to_another_account() {

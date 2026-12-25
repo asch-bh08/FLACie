@@ -24,3 +24,16 @@ test('the DJ button makes way for every Play that scrolls past it', async ({ pag
     if (width <= 390 && !left) { expect(m.met, `${width}: they really passed each other`).toBeGreaterThan(3); expect(m.most).toBeGreaterThan(40); }
   }
 });
+
+// 25 Dec: it read every row's place on every frame, and scrolling Home cost half as much work again. Now a few times a second; the frames between only follow the scroll.
+test('making way does not read every row on every frame of a scroll', async ({ page }) => {
+  await signIn(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/'); await setupDone(page); await expect(page.locator('main .shelf-play').first()).toBeAttached({ timeout: 20_000 });
+  await page.waitForTimeout(1000);
+  const m = await page.evaluate(async () => {
+    const one = document.querySelector('main .shelf-play')!, real = one.getBoundingClientRect.bind(one); let reads = 0, frames = 0;
+    one.getBoundingClientRect = () => { reads++; return real(); };
+    for (; frames < 90; frames++) { scrollBy({ top: 12, behavior: 'instant' }); await new Promise((r) => requestAnimationFrame(r)); }
+    return { reads, frames };
+  });
+  expect(m.reads, 'it is still looked at').toBeGreaterThan(0); expect(m.reads, `in ${m.frames} frames`).toBeLessThan(m.frames / 2);
+});

@@ -71,7 +71,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4b6** (owner, 22 Dec ~22:42): So: Betas: never a broken one or one worse than the last; a broken piece is fixed properly or queued first to be fixed
 - [ ] **4b5** (owner, 22 Dec ~22:32): So: Workflow: small asks take a fast lane, big jobs start now and run side by side, tests never hold up the next piece, smaller releases more often
 - [ ] **4b4** (owner, 22 Dec ~22:04): So: Before a release: every failing test is looked into, then fixed or marked as a feature that needs a review
-- [ ] **4b3** (owner, 22 Dec ~22:04): So: Workflow: nothing stalls, fails or drags without the Hub saying so and acting on it; progress of each job is clear
 - [ ] **4b2** (owner, 22 Dec ~21:47): So: Hub Review: say anything about a change, add your own screenshots, and it reaches the chat or helper you choose
 - [ ] **4a7** (owner, 22 Dec ~21:36): So: Phone Home only: the circle selector sits higher and is shorter, its buttons stand in the empty space either side of the big cover, and a row fits below it above the Now Playing bar; decide where the picked playlist's songs go (mockups to pick from)
 - [ ] **4a1** (owner, 22 Dec ~21:24): So: Home on the web: cards on the left (fewer, so it is less tall and rows fit under it), the circle selector in the middle, its title, buttons and songs on the right; the cover art fades into the background and the title gets room for that

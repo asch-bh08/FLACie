@@ -81,6 +81,8 @@ async function main() {
   const more = (tries) => reach((u) => u.find((x) => MORE.test(label(x)) && inSight(x)), tries);
   // Back puts the keyboard away, but with none up it leaves the page
   const keyboardAway = async () => { if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }) ?? '')) key('KEYCODE_BACK'); await sleep(1500); };
+  // letters sent before the field is open go nowhere: a slow emulator took longer than the second and a half it had (25 Dec)
+  const fieldOpen = async () => { await waitUi((n) => n.some((x) => /EditText/.test(x.cls)), 12000, 700); await sleep(900); };
   const pause = async () => { if (mediaSession().state === 3) { key('KEYCODE_MEDIA_PAUSE'); await sleep(1200); } };
 
   // 1. Search: more than four songs called this
@@ -93,9 +95,9 @@ async function main() {
     const written = () => (dump() ?? []).some((x) => /EditText/.test(x.cls) && x.text === 'song 1');
     for (let i = 0; i < 3 && !written(); i++) {
       const c = (dump() ?? []).find((x) => label(x) === 'Clear search'); if (c) { tapNode(c); await sleep(800); }
-      const box = (dump() ?? []).find(isBox); if (box) tapAt(box.cx, box.cy); await sleep(1500); typeText('song 1'); for (let j = 0; j < 8 && !written(); j++) await sleep(800);
+      const box = (dump() ?? []).find(isBox); if (box) tapAt(box.cx, box.cy); await fieldOpen(); typeText('song 1'); for (let j = 0; j < 8 && !written(); j++) await sleep(800);
     }
-    if (!check(`${size}, the words stand in Search's field`, written(), (dump() ?? []).filter((x) => /EditText/.test(x.cls)).map((x) => `"${x.text}"`).join(', ') || 'no field')) return;
+    if (!check(`${size}, the words stand in Search's field`, written(), (dump() ?? []).filter((x) => /EditText/.test(x.cls)).map((x) => `"${x.text}"`).join(', ') || 'no field: ' + texts().slice(0, 20).join(' | '))) return;
     await keyboardAway(); await sleep(1500); step(`${size}-1-search`);
     // (beside a Top result the few songs end in See all songs, which opens them all; else in Show more)
     const first = await reach((u) => u.find((x) => /^(Show more|See all songs)$/.test(label(x)) && inSight(x)), 16);
@@ -123,8 +125,8 @@ async function main() {
     // Then the word is read back, and typed again when it is not there (25 Dec)
     const field = () => all(/^Find a station or make a mix$/).filter((x) => inSight(x) && x.y1 > (all(/^Back$/)[0]?.y2 ?? 0)).pop(), typed = () => (dump() ?? []).some((x) => /testmix/.test(x.text ?? ''));
     for (let i = 0; i < 40 && !field(); i++) { up(); await sleep(700); }
-    for (let i = 0; i < 3 && !typed(); i++) { const f = field(); if (f) tapAt(f.cx, f.cy); await sleep(1500); typeText('testmix'); await sleep(1500); }
-    if (!check(`${size}, the word stands in Radio's search field`, typed())) return;
+    for (let i = 0; i < 3 && !typed(); i++) { const f = field(); if (f) tapAt(f.cx, f.cy); await fieldOpen(); typeText('testmix'); for (let j = 0; j < 8 && !typed(); j++) await sleep(800); }
+    if (!check(`${size}, the word stands in Radio's search field`, typed(), typed() ? '' : texts().slice(0, 20).join(' | '))) return;
     await keyboardAway();
     const r = await reach((u) => u.find((x) => /^testmix Radio$/.test(label(x)) && inSight(x)), 10); if (r) tapNode(r);
     const head = await waitUi((n) => has(n, 'Test Mix One'), 40000, 1200); step(`${size}-3-station`);

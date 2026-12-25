@@ -141,7 +141,8 @@ async function main() {
   // what the phone says is on, every half second, with how long since the station was tuned in
   const seen = []; const t0 = Date.now(); let shots = new Set();
   const opened = () => { const mini = (dump() ?? []).filter((n) => label(n) === A.title && n.cy > 1800).pop(); if (mini) { tapNode(mini); return true; } return false; };
-  let coverRgb = null; const red = (c) => !!c && c[0] > 100 && c[0] > c[1] * 2;
+  let coverRgb = null; // (a song's cover is red, the station's tile teal: red leads clearly, however dark the player draws it)
+  const red = (c) => !!c && c[0] > 60 && c[0] > c[1] * 1.8 && c[0] > c[2] * 1.4;
   const readCover = async () => { try { const { execFileSync } = await import('node:child_process');
     return JSON.parse(String(execFileSync('python', ['-I', '-c', `import sys, json
 from PIL import Image
@@ -252,7 +253,7 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   check('the player stays behind the sheet (no black page)', behind);
   check('Info on radio has the song\'s own rows and the station', info.some((t) => /^album$/i.test(t)) && info.some((t) => /^artist$/i.test(t)) && info.some((t) => /^station$/i.test(t)), info.slice(0, 30).join(' | '));
   check('1d0: Save station in the notification keeps the station', !!extra.saveSeen && (extra.saved ?? []).includes('lab-ads'), JSON.stringify(extra.saved ?? extra));
-  check('1d0: Next station in the notification goes to the next of your stations', !!extra.nextSeen && /LAB NIGHT/.test(extra.next ?? ''), extra.next ?? JSON.stringify(extra));
+  check('1d0: Next station in the notification goes to the next of your stations', !!extra.nextSeen && /LAB NIGHT/.test(extra.next ?? ''), JSON.stringify({ next: extra.next, home: extra.home, saved: extra.saved, broke: extra.broke }));
   check('1d0: nothing from the library is queued behind a station (Next station goes round your stations)', !lc.split('\n').some((l) => /Autoplay added \d+ after "LAB /.test(l)), (/Autoplay added[^\n]*after "LAB [^\n]*/.exec(lc) ?? [''])[0].slice(0, 160));
   check('1g9: Search finds a station by its name', !!st, 'typed "lab dance"');
   check('1g9: your stations lead Home\'s radio row', /LAB (DANCE|NIGHT)/.test(extra.home?.[0] ?? ''), (extra.home ?? []).join(' | '));

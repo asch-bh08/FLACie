@@ -85,7 +85,8 @@ export function find(nodes, s, opts = {}) {
 /** The Library's Songs, from the Library page: the button is below the first screen since 22 Dec (3r8). False when it isn't there. */
 export async function openSongs() {
   let chip = find(dump(), /^Songs$/);
-  for (let i = 0; i < 6 && !chip; i++) { sh('cmd input swipe 500 1600 500 900 300'); await sleep(700); chip = find(dump(), /^Songs$/); }
+  // down, then back up to the top: a library still being read has no Songs yet, and it came in above once the page had been scrolled past it (25 Dec, cold start)
+  for (let i = 0; i < 20 && !chip; i++) { sh(i % 20 < 6 ? 'cmd input swipe 500 1600 500 900 300' : 'cmd input swipe 500 900 500 1600 300'); await sleep(700); chip = find(dump(), /^Songs$/); }
   if (chip) { tapNode(chip); await sleep(2500); }
   return !!chip;
 }

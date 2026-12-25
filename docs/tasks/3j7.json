@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "A kept song gets the bigger new file; a same or smaller one leaves the old",
-   "web": null,
+   "web": "none: the website keeps no songs offline, it plays from the server",
    "phone": null
   },
   {
    "name": "The old copy plays until the new one is whole, also after a restart",
-   "web": null,
+   "web": "none: the website keeps no songs offline, it plays from the server",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "none: the website keeps no songs offline, it plays from the server",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "none: the website keeps no songs offline, it plays from the server",
    "phone": null
   }
  ]

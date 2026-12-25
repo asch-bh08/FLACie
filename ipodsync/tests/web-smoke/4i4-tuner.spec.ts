@@ -145,6 +145,20 @@ test.describe('the station list is away', () => {
   });
 });
 
+test.describe('very long names', () => {
+  test.use({ locale: 'nl-NL', timezoneId: 'Europe/Amsterdam' });
+  test('stay inside the dial, the strip and the bar, and the dial is there within a moment', async ({ page }) => {
+    await open(page, 320, 568); const t0 = Date.now(); await page.goto('/radio'); await expect(page.locator('.tuner-stop').first()).toBeVisible(); console.log('dial after', Date.now() - t0, 'ms');
+    await names(page); await page.locator('.tuner-stop').filter({ hasText: 'Oberammergau' }).first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
+    const out = (css: string) => page.evaluate((q) => { const o: string[] = []; if (document.documentElement.scrollWidth > innerWidth + 1) o.push('the page is wider than the screen');
+      for (const b of document.querySelectorAll<HTMLElement>(q)) { const m = b.getBoundingClientRect(); if (!m.width) continue; if (m.left < -1 || m.right > innerWidth + 1) o.push(`${b.className} leaves the screen`);
+        const keys = [...b.querySelectorAll('button, a')].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 2); for (const r of keys) if (r.right > m.right + 1 || r.width < 40) o.push(`a button in ${b.className} is pushed out or squeezed (${Math.round(r.width)})`); } return o; }, css);
+    for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); expect(await out('.tuner-now, .player'), `Radio ${w}`).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-${w}.png` }); }
+    await page.goto('/'); await setupDone(page); await expect(page.getByTestId('onair-strip')).toContainText('Oberammergau', { timeout: 20_000 });
+    for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); expect(await out('.onair, .player'), `Home ${w}`).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-home-${w}.png` }); }
+  });
+});
+
 test("on a short phone Home's strip makes way for the picked one and its buttons", async ({ page }) => {
   await open(page, 320, 568); await page.goto('/'); await setupDone(page); await expect(page.locator('.onair')).toBeVisible({ timeout: 20_000 }); await page.evaluate(() => scrollTo(0, 0));
   const at = () => page.evaluate(() => { const b = (q: string) => document.querySelector(q)!.getBoundingClientRect(); return { strip: b('.onair').top, tri: b('.htri-dial').top, end: b('.htri-dial').bottom, picks: b('.htri-grid').top, buttons: b('.home-tri .ocap-act').bottom }; });

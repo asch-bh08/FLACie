@@ -286,7 +286,8 @@ http
       radioAsks.push(u.search);
       const st = (id, n, c, cn, tags, votes) => ({ stationuuid: id, name: n, url_resolved: `http://127.0.0.1:${PORT}/__radio/live/${id}`, favicon: '', tags, country: cn, countrycode: c,
         language: c === 'FR' ? 'french' : 'english', codec: 'MP3', bitrate: 128, votes, lastcheckok: 1 });
-      let all = [st('lab-gb-1', 'Lab FM London', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop,hits', 500),
+      let all = [st('lab-nl-1', 'Lab Gemeinschaftsrundfunk Oberammergau-Garmisch und Umgebung am Abend', 'NL', 'The Netherlands', 'pop', 90), st('lab-nl-2', 'Lab Kort', 'NL', 'The Netherlands', 'pop', 80), st('lab-nl-3', 'Lab Drie', 'NL', 'The Netherlands', 'pop', 70),   // (very long names, 4i4)
+        st('lab-gb-1', 'Lab FM London', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop,hits', 500),
         st('lab-gb-2', 'Lab Jazz UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'jazz', 300),
         st('lab-fr-1', 'Lab Paris Jazz', 'FR', 'France', 'jazz,chill', 900), st('lab-us-1', 'Lab Rock USA', 'US', 'The United States Of America', 'rock', 700),
         // names a library song for 6 s, then goes quiet like an ad break (queue 1h2)

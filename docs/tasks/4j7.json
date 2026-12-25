@@ -3,22 +3,22 @@
   {
    "name": "After one song never another version of it: remixes, edits, live, the same title",
    "web": "4j7-after-one-song at 1440 and 390 wide: 6 of 6 here 25 Dec, no version of the song in Up next; server rules in EngineTests and AutoplaySpreadTests, unit job of run 51729448146 green",
-   "phone": null
+   "phone": "GitHub walk run 51757087279, one-song 11 of 11: after Zorvanka (Club Mix) and Long Way Down no other version of them stands in Up next; the rule itself in unit tests"
   },
   {
    "name": "Also from a single that holds only its remixes",
    "web": "4j7-after-one-song: one song pressed on a single that holds only its remixes is followed by other songs, PC and phone size",
-   "phone": null
+   "phone": "GitHub walk run 51757087279, one-song 11 of 11: a single that holds only its remixes, one pressed, none of the others follows"
   },
   {
    "name": "Similar but different songs come instead",
    "web": "EngineTests: tied other songs come; after a club mix no live take (found in the pictures of 25 Dec, repaired); 4j7-after-one-song checks it at 1440 and 390",
-   "phone": null
+   "phone": "GitHub walk run 51757087279, one-song 11 of 11: Up next is Paper Moon by Nova Lane, another song"
   },
   {
    "name": "A whole album or single started on purpose plays in full",
    "web": "4j7-after-one-song: Play on that single plays all of its versions; one song of an album goes on with the album",
-   "phone": null
+   "phone": "GitHub walk run 51757087279, one-song 11 of 11: Play on the page plays the whole single, in order"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",

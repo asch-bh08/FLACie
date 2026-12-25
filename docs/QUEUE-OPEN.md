@@ -48,7 +48,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4h3** (owner, 24 Dec ~01:09): So: A Progress room in the Hub: measured numbers before and after per version (speed, memory, start, scrolling, tests), what improved and what got worse
 - [ ] **4h2** (owner, 24 Dec ~01:09): So: A room in the Hub with every task and how far it is in percent, the whole and per part, counted from its checklist
 - [ ] **4h1** (owner, 24 Dec ~01:09): So: Tools for making the app, in the Hub: start a build, a test, a size check, a picture of any page at any size, compare before and after, start a beta or web deploy; only actions that are safe, with progress shown
-- [ ] **4h0** (owner, 24 Dec ~01:09): So: The Hub is the development hub: Review, mockups and Picks only ever show the newest version; an older round or picture is replaced or hidden by itself
 - [ ] **4g9** (owner, 24 Dec ~01:07): So: Tick off finished asks with proof; a well rounded beta by the evening of 24 Dec; size checks that cover every phone so nothing is cut off
 - [ ] **4f9** (owner, 24 Dec ~00:59): So: hs-1 keeps its own disk space free, every hour; and how the daily time-saving tool is doing
 - [ ] **4e8** (owner, 23 Dec ~15:25): So: Home, wide windows: the buttons for what is picked stand in one row under the half circle, more than two of them; the right column is the name and its songs only (follows 4a1). Phone app: the same where its Home is wide

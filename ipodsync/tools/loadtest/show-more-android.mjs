@@ -1,24 +1,28 @@
-// Long lists on the phone start short and open by a press (1f5): Search's songs, Radio's stations, and the songs of a mix's own page. Show more, then more,
-// then all of them. The FLACie Web it runs has a mix made beforehand (radio-stations.json) and nine pretend stations.
+// Long lists on the phone start short and open by a press (1f5): Search's songs, Radio's stations, and the songs of a station's own page. Show more, then more,
+// then all of them; a press on a row plays the whole list, not only the rows shown. At the phone's own size, then the first press again on the smallest
+// phone (usual and the biggest text) and on a tablet. The FLACie Web it runs has a mix made beforehand (radio-stations.json) and forty pretend stations.
+//   node squad/test/check.mjs --walk "show-more-android.mjs"
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
-import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, shot } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, label, tapNode, tapAt, typeText, key, waitUi, dump, shot, drag, mediaSession } from './adbui.mjs';
+import { signIn, welcomeAway } from './signin-ui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391 + Number(process.env.FLACIE_PORT_SHIFT || 0)));
-setAdb(arg('adb', '')); const SHOTS = arg('shots', 'C:/wt/android-shots/lists-more'); fs.mkdirSync(SHOTS, { recursive: true });
+setAdb(arg('adb', '')); const SHOTS = arg('shots', 'C:/wt/android-shots/show-more'); fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie';
 const MOCK = `http://127.0.0.1:${PORT}`, WEBURL = `http://127.0.0.1:${WEB}`;
 const TOKEN = { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': `http://10.0.2.2:${PORT}`, 'content-type': 'application/json' };
 const kids = [];
+const reset = () => { for (const c of ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0']) sh(c, { quiet: true }); };
 const stopAll = () => { for (const k of kids) { try { k.kill('SIGKILL'); } catch { } } };
 process.on('exit', stopAll);
-const log = (...a) => console.error('[lists]', ...a);
+const log = (...a) => console.error('[show-more]', ...a);
 
 async function waitOk(url, tries = 150) { for (let i = 0; i < tries; i++) { try { if ((await fetch(url)).ok) return true; } catch { } await sleep(400); } return false; }
 
@@ -48,78 +52,107 @@ async function main() {
   kids.push(web);
   const webLog = []; web.stdout.on('data', (d) => webLog.push(String(d))); web.stderr.on('data', (d) => webLog.push(String(d)));
   if (!await waitOk(`${WEBURL}/healthz`)) { log(webLog.join('').slice(-3000)); throw new Error('FLACie Web did not start'); }
-  // 4. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
-  requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-  sh('logcat -c', { quiet: true });
-  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-  tapNode(find(ui, 'Sign in with Jellyfin'));
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-  const field = ui?.find((n) => /EditText/.test(n.cls));
-  // the field may hold a suggested address: cleared first, and typed again until it reads right (as v1-shots.mjs does)
-  const addr = `http://10.0.2.2:${PORT}`;
-  for (let i = 0; i < 4; i++) {
-    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-    typeText(addr); await sleep(1000);
-    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === addr)) break;
-  }
-  key('KEYCODE_BACK'); await sleep(800);
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-  tapNode(find(ui, 'Sign in with Quick Connect'));
-  await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
-  const step = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
-  step('signed-in');
-  const results = []; const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); return ok; };
-  const texts = () => (dump() ?? []).map(label).filter(Boolean);
-  const tapWord = async (re, below = 0) => { const n = (await waitUi((x) => x.some((y) => re.test(label(y)) && y.cy > below), 12000, 700) ?? []).filter((y) => re.test(label(y)) && y.cy > below).pop(); if (n) tapNode(n); return !!n; };
+  // 4. the phone: signed in with Quick Connect (the profile brings FLACie Web)
+  requireEmulator(); reset();
+  process.on('exit', reset);   // (the screen and the text size are put back whatever happens)
+  await signIn(`http://10.0.2.2:${PORT}`);
 
+  let W = 1080, H = 2400, DP = 2.625;
+  const measure = () => { const z = sh('wm size', { quiet: true }), d = sh('wm density', { quiet: true });
+    const m = /Override size: (\d+)x(\d+)/.exec(z) || /Physical size: (\d+)x(\d+)/.exec(z), dd = /Override density: (\d+)/.exec(d) || /Physical density: (\d+)/.exec(d);
+    W = Number(m[1]); H = Number(m[2]); DP = Number(dd[1]) / 160; };
+  const step = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
+  const results = []; const check = (name, ok, info = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); if (!ok) step(`failed-${results.length}`); return !!ok; };
+  const texts = () => (dump() ?? []).map(label).filter(Boolean);
   const all = (re) => (dump() ?? []).filter((x) => re.test(label(x)));
-  const down = () => sh('input swipe 540 1700 540 900 500');
+  // a tab: the lowest thing with exactly its name (a tablet may have them in a rail at the side)
+  const tapNav = async (name) => { const n = (await waitUi((x) => x.some((y) => label(y) === name), 20000, 800) ?? []).filter((x) => label(x) === name).sort((a, b) => b.cy - a.cy || a.cx - b.cx)[0]; if (n) tapNode(n); await sleep(2000); return !!n; };
+  // (a finger that moves on its way: `input swipe` arrives as a tap on a slow emulator)
+  const down = () => drag(W / 2, H * .68, W / 2, H * .38), up = () => drag(W / 2, H * .35, W / 2, H * .8);
+  // clear of the top bar, and of the player's bar and the tabs under the list
+  const inSight = (x) => x.cy > H * .1 && x.cy < H - 150 * DP;
+  const whole = (b) => b.x1 >= 0 && b.x2 <= W && b.w > 0 && b.h > 0;
   // the button under a list, scrolled to; what it says, or null when the list has none
   const MORE = /^(Show more|Show even more|Show all \d+|Show fewer songs)$/;
-  let looks = 0;   // (what it saw on the way down, when there is no button)
-  const more = async (tries = 14) => { for (let i = 0; i < tries; i++) { const b = all(MORE).find((x) => x.cy > 300 && x.cy < 2050); if (b) return b; if (i % 3 === 2) step(`more-${++looks}`); down(); await sleep(900); } step(`more-${++looks}-none`); return null; };
-  const waitMore = async (re) => { for (let i = 0; i < 14; i++) { const b = all(re).find((x) => x.cy > 300 && x.cy < 2050); if (b) return b; down(); await sleep(900); } step('no-button'); return null; };
+  const reach = async (find1, tries = 30) => { for (let i = 0; i < tries; i++) { const b = find1(dump() ?? []); if (b) return b; down(); await sleep(900); } return null; };
+  const more = (tries) => reach((u) => u.find((x) => MORE.test(label(x)) && inSight(x)), tries);
   // Back puts the keyboard away, but with none up it leaves the page
   const keyboardAway = async () => { if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }) ?? '')) key('KEYCODE_BACK'); await sleep(1500); };
-  const RADIO = /^Radio\. /;   // Home's radio strip
-  await sleep(12000);   // the library and the account sync (FLACie Web's address)
+  const pause = async () => { if (mediaSession().state === 3) { key('KEYCODE_MEDIA_PAUSE'); await sleep(1200); } };
 
   // 1. Search: more than four songs called this
-  check('Search opens', await tapWord(/^Search$/, 1900)); await sleep(1500);
-  { const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
-    const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls)); if (box) tapAt(box.cx, box.cy); }
-  await sleep(800); typeText('song 1'); await sleep(1500); await keyboardAway(); await sleep(1500); step('1-search');
-  // (beside a Top result the few songs end in See all songs, which opens them all; else in Show more)
-  { const first = await waitMore(/^(Show more|See all songs)$/); check('Search: the songs end in a button that opens the rest', !!first, first ? label(first) : 'no button');
-    if (first) { tapNode(first); await sleep(2500); const s = new Set(); for (let i = 0; i < 5 && s.size < 8; i++) { for (const x of texts()) { const m = /^Song \d+$/.exec(x); if (m) s.add(m[0]); } down(); await sleep(900); } step('1-search-more'); check('Search: a press shows more of them', s.size >= 8, `${s.size} songs`); } }
+  async function search(size) {
+    check(`${size}, Search opens`, await tapNav('Search'));
+    const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 15000, 800);
+    const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls)); if (box) tapAt(box.cx, box.cy);
+    await sleep(800); typeText('song 1'); await sleep(1500); await keyboardAway(); await sleep(1500); step(`${size}-1-search`);
+    // (beside a Top result the few songs end in See all songs, which opens them all; else in Show more)
+    const first = await reach((u) => u.find((x) => /^(Show more|See all songs)$/.test(label(x)) && inSight(x)), 16);
+    if (!check(`${size}, Search: the songs end in a button that opens the rest`, first && whole(first), first ? label(first) : 'no button')) return;
+    const seen = new Set(), look = () => { for (const x of texts()) { const m = /^Song \d+$/.exec(x); if (m) seen.add(m[0]); } };
+    look(); const before = seen.size;
+    tapNode(first); await sleep(2500);
+    for (let i = 0; i < 10 && seen.size < 8; i++) { look(); down(); await sleep(900); }
+    step(`${size}-1-search-more`); check(`${size}, Search: a press shows more of them`, seen.size >= 8 && seen.size > before, `${before} songs, then ${seen.size}`);
+  }
 
   // 2. Radio's stations
-  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-  check('Home opens', await tapWord(/^Home$/, 1900)); await sleep(2500);
-  let radio = null; for (let i = 0; i < 8 && !radio; i++) { radio = (dump() ?? []).find((x) => RADIO.test(label(x)) && x.cy > 200 && x.cy < 2000); if (!radio) { down(); await sleep(900); } }
-  if (radio) tapNode(radio); await sleep(4000); step('2-radio');
-  { let b = null; for (let i = 0; i < 16 && !b; i++) { const u = dump() ?? []; b = u.some((x) => /Lab Wave \d/.test(label(x))) ? u.find((x) => MORE.test(label(x)) && x.cy > 300 && x.cy < 2050) : null; if (!b) { down(); await sleep(900); } }
-    if (!b) step('2-radio-none');
-    check('Radio: the stations end in Show more', !!b, b ? label(b) : 'no button');
-    if (b) { const was = label(b); tapNode(b); await sleep(1800); const next = (dump() ?? []).filter((x) => MORE.test(label(x))).map(label); step('2-radio-more'); check('Radio: a press shows more', !next.includes(was), `${was} -> ${next.join(',') || 'all shown'}`); } }
+  async function radio(size) {
+    check(`${size}, Home opens`, await tapNav('Home'));
+    const strip = await reach((u) => u.find((x) => /^Radio\. /.test(label(x)) && inSight(x)), 12); if (strip) tapNode(strip); await sleep(4000); step(`${size}-2-radio`);
+    const b = await reach((u) => u.some((x) => /Lab Wave \d/.test(label(x))) ? u.find((x) => MORE.test(label(x)) && inSight(x)) : null, 40);
+    if (!check(`${size}, Radio: the stations end in a button`, b && whole(b), b ? label(b) : 'no button')) return;
+    const was = label(b); tapNode(b); await sleep(1800);
+    const next = all(MORE).map(label); step(`${size}-2-radio-more`); check(`${size}, Radio: a press shows more`, !next.includes(was), `${was} -> ${next.join(',') || 'all shown'}`);
+  }
 
-  // 3. a mix's own page: three songs, six, then all twenty (it stopped at forty with no button before)
-  for (let i = 0; i < 16 && !all(/^Find a station or make a mix$/).some((x) => x.cy > 200); i++) { sh('input swipe 540 700 540 1800 300'); await sleep(700); }
-  { const f = all(/^Find a station or make a mix$/).pop(); if (f) tapAt(f.cx, f.cy); await sleep(900); typeText('testmix'); await sleep(1500); await keyboardAway(); }
-  { let r = null; for (let i = 0; i < 8 && !r; i++) { r = (dump() ?? []).find((x) => /^testmix Radio$/.test(label(x)) && x.cy < 2050); if (!r) { down(); await sleep(900); } } if (r) tapNode(r); }
-  const head = await waitUi((n) => has(n, 'Test Mix One') && has(n, 'COMING UP'), 40000, 1200); step('3-mix');
-  check('the mix opens', !!head);
-  const seen = async () => { const s = new Set(); for (let i = 0; i < 12; i++) { const u = dump() ?? []; for (const x of u) { const m = /^Song \d+/.exec(label(x)); if (m && x.cy < 2000) s.add(m[0]); } const b = u.find((x) => MORE.test(label(x)) && x.cy < 2050); if (b) return { n: s.size, b }; const at = JSON.stringify(u.map(label)); down(); await sleep(900); if (JSON.stringify((dump() ?? []).map(label)) === at) break; } return { n: s.size, b: null }; };
-  { const a = await seen(); check('the mix: three songs, then Show more', a.n === 3 && !!a.b && label(a.b) === 'Show more', `${a.n} songs, ${a.b ? label(a.b) : 'no button'}`);
-    if (a.b) { tapNode(a.b); await sleep(1800); const c = await more(); step('3-mix-more'); check('...then Show even more', !!c && label(c) === 'Show even more', c ? label(c) : 'no button');
-      if (c) { tapNode(c); await sleep(1800); const d = await more(); check('...then all of them', !!d && label(d) === 'Show all 20', d ? label(d) : 'no button');
-        if (d) { tapNode(d); await sleep(1800); const e = await seen(); step('3-mix-all'); check('...and no button is left', !e.b, e.b ? label(e.b) : ''); } } } }
+  // 3. a station's own page: three songs, then Show more
+  async function station(size, full) {
+    for (let i = 0; i < 40 && !all(/^Find a station or make a mix$/).some(inSight); i++) { up(); await sleep(700); }
+    const f = all(/^Find a station or make a mix$/).filter(inSight).pop(); if (f) tapAt(f.cx, f.cy); await sleep(900); typeText('testmix'); await sleep(1500); await keyboardAway();
+    const r = await reach((u) => u.find((x) => /^testmix Radio$/.test(label(x)) && inSight(x)), 10); if (r) tapNode(r);
+    const head = await waitUi((n) => has(n, 'Test Mix One'), 40000, 1200); step(`${size}-3-station`);
+    if (!check(`${size}, the station's page opens`, head)) return;
+    const songs = new Set(); let last = null;   // the rows seen on the way down to the button, and the lowest of them
+    const seen = async () => { songs.clear(); for (let i = 0; i < 16; i++) { const u = dump() ?? [];
+      for (const x of u) { const m = /^Song \d+/.exec(label(x)); if (m && inSight(x)) { songs.add(m[0]); last = x; } }
+      const b = u.find((x) => MORE.test(label(x)) && inSight(x)); if (b) return b; const at = JSON.stringify(u.map(label)); down(); await sleep(900); if (JSON.stringify((dump() ?? []).map(label)) === at) break; } return null; };
+    let b = await seen();
+    if (!check(`${size}, the station: three songs, then Show more`, songs.size === 3 && b && label(b) === 'Show more' && whole(b), `${songs.size} songs, ${b ? label(b) : 'no button'}`)) return;
+    if (full) {   // the last row shown, pressed: what comes after it is on the list too
+      tapNode(last); for (let i = 0; i < 40 && mediaSession().state !== 3; i++) await sleep(500);
+      const played = new Set();
+      for (let i = 0; i < 6; i++) { const now = mediaSession().description; if (now) played.add(now); key('KEYCODE_MEDIA_NEXT'); await sleep(2000); }
+      await pause();
+      check(`${size}, the station: a press on a row plays on past the rows shown`, played.size >= 5, [...played].map((x) => x.split(',')[0]).join(' | '));
+      b = await more(10); if (!b) { check(`${size}, the station: the button is still there after a song was pressed`, false, texts().slice(0, 20).join(' | ')); return; }
+    }
+    tapNode(b); await sleep(1800); const c = await more(16); step(`${size}-3-station-more`);
+    if (!check(`${size}, the station: a press shows more, then Show even more`, c && label(c) === 'Show even more', c ? label(c) : 'no button') || !full) return;
+    tapNode(c); await sleep(1800); const d = await more(20);
+    if (!check(`${size}, the station: ...then all of them`, d && label(d) === 'Show all 20', d ? label(d) : 'no button')) return;
+    tapNode(d); await sleep(1800); const e = await seen(); step(`${size}-3-station-all`); check(`${size}, the station: ...and no button is left`, !e, e ? label(e) : '');
+  }
 
-  const failed = results.filter((x) => !x).length; console.log(`lists-more: ${results.length - failed} passed, ${failed} failed`);
+  /** FLACie closed whole before the screen or the text size changes. */
+  const launch = async () => { sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000); };
+  const setScreen = async (size, density, font) => {
+    await pause(); sh(`am force-stop ${PKG}`); await sleep(600); reset();
+    if (size) { sh(`wm size ${size}`); sh(`wm density ${density}`); }
+    sh(`settings put system font_scale ${font}`); await sleep(4000); measure(); await launch();
+  };
+
+  measure(); await sleep(12000);   // the library and the account sync (FLACie Web's address)
+  await tapNav('Home'); await welcomeAway();
+  for (const [size, px, density, font] of [['phone', null, 0, 1], ['smallest', '720x1280', 360, 1], ['smallest-big-text', '720x1280', 360, 2], ['tablet', '1600x2560', 320, 1]]) {
+    if (size !== 'phone') await setScreen(px, density, font);
+    await search(size);
+    await launch(); await radio(size);
+    await station(size, size === 'phone');
+  }
+
+  const failed = results.filter((x) => !x).length; console.log(`show-more: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);
 }
 
-main().catch((e) => { console.error(e); stopAll(); process.exit(1); });
+main().catch((e) => { console.error(e); console.log('FAIL the walk ran to its end  (' + (e?.message || e) + ')'); stopAll(); process.exit(1); });

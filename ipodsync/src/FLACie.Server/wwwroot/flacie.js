@@ -4367,24 +4367,35 @@ flacie.djBtn = (() => {
     on(document, "scroll", quiet, { capture: true, passive: true });
     // the round Play of a row scrolls past it (4j1, 24 Dec): the nearer one is, the further aside the button stands, and all the way out of its column before the two
     // are level; it follows from the places alone, so they lie clear of each other at every scroll place. The phone's DjSpot.aside is the same
-    let due = 0;
-    const aside = () => {
-      due = 0; let by = 0; const left = root.classList.contains("djb-left"), S = 48, G = 8;
-      if (!el.classList.contains("open") && el.offsetParent !== undefined && el.offsetWidth) {
-        const x = left ? el.offsetLeft : el.offsetLeft + el.offsetWidth - S, y = el.offsetTop + el.offsetHeight - S;
-        for (const p of document.querySelectorAll("main .shelf-play, main .orbit-play, main .onair-keys, main .tuner-now > button")) {   // (Home's radio strip on a short phone stands low enough to meet it, 25 Dec)
-          const r = p.getBoundingClientRect(); if (!r.width || r.right + G <= x || r.left - G >= x + S) continue;
-          const near = Math.min(1, Math.max(0, (G + S - Math.max(r.top - y - S, y - r.bottom)) / S));
-          by = Math.max(by, near * near * (3 - 2 * near) * (left ? r.right + G - x : x + S - r.left + G));
-        }
+    // Where they lie is read when the page changes, and four times a second while it scrolls; the frames between only take off how far it scrolled, and look again at a row that is near (it may still be sliding into place) (25 Dec: reading
+    // every row's place on every frame made scrolling Home half as much work again)
+    let due = 0, spots = null, own = null, readAt = 0, readY = 0, after = 0;
+    const places = () => {
+      readAt = performance.now(); readY = scrollY; spots = []; own = null;
+      if (el.classList.contains("open") || el.offsetParent === undefined || !el.offsetWidth) return;
+      const S = 48, G = 8, left = root.classList.contains("djb-left"), x = left ? el.offsetLeft : el.offsetLeft + el.offsetWidth - S;
+      own = { left, x, y: el.offsetTop + el.offsetHeight - S };
+      for (const p of document.querySelectorAll("main .shelf-play, main .orbit-play, main .onair-keys, main .tuner-now > button")) {   // (Home's radio strip on a short phone stands low enough to meet it, 25 Dec)
+        const r = p.getBoundingClientRect(); if (!r.width || r.right + G <= x || r.left - G >= x + S) continue;
+        spots.push([r.top, r.bottom, left ? r.right + G - x : x + S - r.left + G, p]);
       }
-      const t = by ? `${(left ? by : -by).toFixed(1)}px` : ""; if (el.style.translate !== t) el.style.translate = t;
     };
-    const look = () => { due ||= requestAnimationFrame(aside); };
-    on(document, "scroll", look, { capture: true, passive: true }); on(window, "resize", look);
+    const aside = () => {
+      due = 0; if (!spots || performance.now() - readAt > 250) places();
+      let by = 0; const S = 48, G = 8, gone = scrollY - readY;
+      if (own) for (let [top, bottom, far, p] of spots) {
+        top -= gone; bottom -= gone; if (top > own.y + 3 * S || bottom < own.y - 2 * S) continue;
+        if (gone) { const r = p.getBoundingClientRect(); top = r.top; bottom = r.bottom; }
+        const near = Math.min(1, Math.max(0, (G + S - Math.max(top - own.y - S, own.y - bottom)) / S));
+        by = Math.max(by, near * near * (3 - 2 * near) * far);
+      }
+      const t = by ? `${(own.left ? by : -by).toFixed(1)}px` : ""; if (el.style.translate !== t) el.style.translate = t;
+    };
+    const step = () => { due ||= requestAnimationFrame(aside); }, look = () => { spots = null; step(); };
+    on(document, "scroll", () => { step(); clearTimeout(after); after = setTimeout(look, 120); }, { capture: true, passive: true }); on(window, "resize", look);
     const grown = new ResizeObserver(look), state = new MutationObserver(look);   // (rows that came in, another page; the box opened, the other side)
     grown.observe(document.body); state.observe(el, { attributes: true, attributeFilter: ["class"] }); state.observe(root, { attributes: true, attributeFilter: ["class"] });
-    stop.signal.addEventListener("abort", () => { grown.disconnect(); state.disconnect(); cancelAnimationFrame(due); });
+    stop.signal.addEventListener("abort", () => { grown.disconnect(); state.disconnect(); cancelAnimationFrame(due); clearTimeout(after); });
     on(document, "pointerdown", (e) => { if (el.contains(e.target)) return; if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.dataset.at && el.classList.contains("open") && !document.querySelector(".djh-spot.on")) tell("Closed"); }, { capture: true });   // (its X is far from a box that opened by Search; while a button is lit that one is pressed)
     // a touch keyboard covers the page's foot without making the page shorter: how much, so the open box stands on it (4d1, 24 Dec). Zoomed in with two fingers is no keyboard
     const vv = window.visualViewport, keys = () => el.style.setProperty("--kb", `${vv.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`);

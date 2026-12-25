@@ -104,7 +104,7 @@ private val ink = Color(0xFF0B0D0E)
 fun LikedBand(covers: List<String>, songs: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Kit.rCard); val src = remember { MutableInteractionSource() }; val focused by src.collectIsFocusedAsState(); val sc = LocalScheme.current
     val says = com.ipodemu.library.offline.OfflineMath.songs(songs)
-    Box(modifier.fillMaxWidth().height((if (LocalDensity.current.fontScale > 1.2f) 140 else 124).dp).clip(shape).border(if (focused) 3.dp else 1.dp, if (focused) sc.accent else Kit.glassRim, shape)
+    Box(modifier.lively().fillMaxWidth().height((if (LocalDensity.current.fontScale > 1.2f) 140 else 124).dp).clip(shape).border(if (focused) 3.dp else 1.dp, if (focused) sc.accent else Kit.glassRim, shape)
         .semantics(mergeDescendants = true) { contentDescription = "Liked songs"; stateDescription = says; role = Role.Button }.clickable(src, androidx.compose.foundation.LocalIndication.current, onClick = onClick)) {
         Row(Modifier.fillMaxSize()) { for (a in covers) ArtImage(a, Modifier.weight(1f).fillMaxHeight(), thumb = covers.size > 2, corner = 0.dp) }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.12f to Color.Transparent, .56f to ink.copy(alpha = .62f), 1f to ink.copy(alpha = .88f))))

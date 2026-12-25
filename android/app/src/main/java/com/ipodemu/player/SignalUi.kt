@@ -53,7 +53,7 @@ fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11
     var open by remember(snap.signal, words) { mutableStateOf(false) }
     var bare by remember(words) { mutableStateOf(false) }
     Column(modifier, horizontalAlignment = if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
-        Row(Modifier.clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = .16f)).clickable(onClickLabel = "What this means") { open = !open }
+        Row(Modifier.lively().clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = .16f)).clickable(onClickLabel = "What this means") { open = !open }
             .padding(horizontal = 6.dp, vertical = 2.dp).semantics(mergeDescendants = true) { contentDescription = (SignalText.short(snap.signal) ?: "") + ", " + words },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (!bare) NoCutText(words, Modifier,

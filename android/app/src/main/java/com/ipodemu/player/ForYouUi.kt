@@ -174,7 +174,7 @@ private fun PickRow(t: com.ipodemu.library.Track, idx: Int, nowPath: String?, na
         val big = false
         ArtImage(t.artKey, Modifier.size(if (big) 76.dp else 52.dp), thumb = !big, corner = if (big) 12.dp else 8.dp)
         Column(Modifier.weight(1f)) {
-            Txt(t.title, size = if (big) 17f else 15f, weight = FontWeight.SemiBold, maxLines = 1)
+            Txt(t.title, size = KitTokens.TYPE_ITEM, weight = FontWeight.SemiBold, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 KitTxt(t.artist, KitStyle.SMALL, ipod = 12.5f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim, maxLines = 1)
                 // the song lists' label (codec, Hi-Res, ✓ kept offline), as on every list (3k9; it was a word for Hi-Res or lossless only)

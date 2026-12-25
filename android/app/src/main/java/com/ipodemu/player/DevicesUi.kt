@@ -206,7 +206,7 @@ fun DevicesScreen() {
                             MomentRow(m, named(app, d), artOf(app, m), now, on?.let { com.ipodemu.library.Handover.carryOnAt(m.positionMs, m.itemId, true, it, now) }) { carryOn(m) }
                         }
                     }
-                    if (moments.size > DevicesOrder.FEW) Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { wholeDay = !wholeDay }, contentAlignment = Alignment.Center) {
+                    if (moments.size > DevicesOrder.FEW) Box(Modifier.lively().fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { wholeDay = !wholeDay }, contentAlignment = Alignment.Center) {
                         Body(if (wholeDay) "Show fewer" else "The whole last day", color = dim, weight = FontWeight.Medium)
                     }
                 }
@@ -287,7 +287,7 @@ private fun WhoLine(d: ShownDevice, now: Long) = Row(verticalAlignment = Alignme
 /** One of the account's devices: its cover or icon, its name and what it does. A tap puts it on top. */
 @Composable
 private fun DeviceRow(d: ShownDevice, on: Boolean, now: Long, onPick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0x17FFFFFF) else Color.Transparent).selectable(on, role = Role.Button, onClick = onPick).padding(8.dp),
+    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0x17FFFFFF) else Color.Transparent).selectable(on, role = Role.Button, onClick = onPick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         DevicePicture(d, 52.dp, 8.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -304,7 +304,7 @@ private fun DeviceRow(d: ShownDevice, on: Boolean, now: Long, onPick: () -> Unit
 /** One moment in "Where you were": the cover, the song, on which device and where in it, and when. A tap carries on from there. */
 @Composable
 private fun MomentRow(m: WhereYouWere.Moment, device: String, art: String?, now: Long, live: Long?, onCarryOn: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onCarryOn)
+    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onCarryOn)
         .semantics { contentDescription = "Carry on from ${m.title}, $device, ${WhereYouWere.where(live ?: m.positionMs, m.context)}, ${if (live != null) "now" else WhereYouWere.ago(m.at, now)}" }.padding(8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         ArtImage(art, Modifier.size(52.dp), thumb = true, corner = 8.dp)
@@ -322,7 +322,7 @@ private fun MomentRow(m: WhereYouWere.Moment, device: String, art: String?, now:
 /** Jam or Car mode: a box with its icon, its name and a line. */
 @Composable
 private fun TogetherBox(icon: Glyph, name: String, line: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Color(0x0DFFFFFF)).clickable(role = Role.Button, onClick = onClick).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.lively().fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Color(0x0DFFFFFF)).clickable(role = Role.Button, onClick = onClick).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         GlyphIcon(icon, Modifier.padding(bottom = 8.dp).size(24.dp), LocalScheme.current.accent)
         Body(name, weight = FontWeight.SemiBold, color = Color.White, maxLines = 2)
         Small(line, color = Color(0x99FFFFFF), maxLines = 3)

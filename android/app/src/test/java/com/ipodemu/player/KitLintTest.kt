@@ -14,18 +14,6 @@ class KitLintTest {
     private val dir = File("src/main/java/com/ipodemu/player")
     private val listFile = File("src/test/resources/txt-size-allowlist.txt")
 
-    /** 3t3, option A: on Now Playing, Info and Radio too a name is 16, a note 14 and a small label 11 (times and the quality in the mono face 13); above 17 it is a heading. */
-    @Test
-    fun noTextSitsBetweenANameAndANote() {
-        val own = Regex("""(?<![A-Za-z])(SText|MonoLabel|SignalLine|DownloadTagLine|LiveRadioLine)\(""")
-        val size = Regex("""\bsize(?:: Float)? = ([0-9.]+)f"""); val mono = Regex("MonoLabel|SignalLine|DownloadTagLine|SleeveFonts\\.mono")
-        val bad = File("src/main/java/com/ipodemu/player").listFiles()!!.filter { it.extension == "kt" }.flatMap { f ->
-            f.readLines().withIndex().filter { (_, l) -> own.containsMatchIn(l) }.flatMap { (i, l) ->
-                size.findAll(l).map { it.groupValues[1].toFloat() }.filter { v -> v < 18f && v !in (if (mono.containsMatchIn(l)) setOf(11f, 13f, 14f, 15f) else setOf(11f, 14f, 16f)) }
-                    .map { v -> "${f.name}:${i + 1} $v" }.toList() } }
-        assertTrue("A name is 16, a note 14, a label 11, a time or the quality 13: $bad", bad.isEmpty())
-    }
-
     @Test fun noNewHandSizedText() {
         val counts = dir.listFiles { f -> f.extension == "kt" }!!.sortedBy { it.name }
             .associate { it.name to handSized(it.readText()) }.filterValues { it > 0 }

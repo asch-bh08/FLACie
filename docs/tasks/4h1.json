@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Tests, size check, walks and pictures from the Hub",
+   "web": "tools.test.mjs in squad/hub and squad/runner: only what is on the list starts, one at a time, followed to its end (dbf874f02)",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

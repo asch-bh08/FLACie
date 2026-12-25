@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Tests pick themselves from the change",
+   "web": "check.mjs runs what the change touches on the web; smoke-groups.test.mjs 9 of 9 picks the phone groups for ship-beta.ps1",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

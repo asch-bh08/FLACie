@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Refused, cli, gitIn, sleep, withLock } from '../board/lib.mjs';
@@ -105,6 +106,8 @@ async function onEmulators() {
   return r.conclusion === 'success' ? 0 : 1;
 }
 
+/** The name of the test when this line of Playwright's list says one failed (✘, or x on Windows), else null. */
+const failedLine = (l) => /^\s*(?:✘|x)\s+\d+\s+(.*)/.exec(l.replace(/\u001b\[[0-9;]*[A-Za-z]/g, ''))?.[1] ?? null;
 const port = () => new Promise((ok, no) => { const s = net.createServer(); s.on('error', no); s.listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => ok(p)); }); });
 /** The web app's code as it is on disk now, committed or not. */
 function codeHash() {
@@ -128,10 +131,12 @@ async function onThisPC() {
       if (b.status !== 0) { console.log('FAILED to build:'); for (const l of [...new Set(b.stdout.split('\n').filter((l) => /error/.test(l)).map((l) => text(l).replace(/ \[.*$/, '')))].slice(0, 8)) console.log(`- ${l.slice(0, 260)}`); return 1; }
       fs.writeFileSync(stamp, code);
     }
-    const built = Date.now() - t0, env = { ...process.env, SMOKE_PREBUILT: '1', SMOKE_PUB: pub, MOCK_PORT: String(await port()), WEB_PORT: String(await port()), PLAYWRIGHT_JSON_OUTPUT_NAME: '', FORCE_COLOR: '0' };
-    const p = spawn(process.execPath, [path.join(smoke, 'node_modules/@playwright/test/cli.js'), 'test', ...specs, ...(only ? ['--grep', only] : []), '--reporter=json', '--retries=0'], { cwd: smoke, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '', err = ''; p.stdout.setEncoding('utf8').on('data', (d) => out += d); p.stderr.setEncoding('utf8').on('data', (d) => err += d); await new Promise((ok) => p.on('close', ok));
-    let j; try { j = JSON.parse(out.slice(out.indexOf('{'))); } catch { throw new Refused(`the tests did not start: ${text(err || out).slice(-400)}`, 2); }
+    const answer = path.join(os.tmpdir(), `check-here-${process.pid}.json`), built = Date.now() - t0, env = { ...process.env, SMOKE_PREBUILT: '1', SMOKE_PUB: pub, MOCK_PORT: String(await port()), WEB_PORT: String(await port()), PLAYWRIGHT_JSON_OUTPUT_NAME: answer, FORCE_COLOR: '0' };
+    const p = spawn(process.execPath, [path.join(smoke, 'node_modules/@playwright/test/cli.js'), 'test', ...specs, ...(only ? ['--grep', only] : []), '--reporter=list,json', '--retries=0'], { cwd: smoke, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = '', rest = ''; const said = Date.now();
+    // a failed test is said at once, with how far the run is (25 Dec: one spec of real listening takes ten minutes, and a red test in its sixth was only known at the end)
+    p.stdout.setEncoding('utf8').on('data', (d) => { out += d; const l = (rest + d).split('\n'); rest = l.pop(); for (const x of l) { const m = failedLine(x); if (m) console.log(`FAILED already, after ${Math.round((Date.now() - said) / 1000)} s (the rest goes on): ${text(m).slice(0, 200)}`); } }); p.stderr.setEncoding('utf8').on('data', (d) => err += d); await new Promise((ok) => p.on('close', ok));
+    let j; try { j = JSON.parse(fs.readFileSync(answer, 'utf8')); fs.rmSync(answer, { force: true }); } catch { throw new Refused(`the tests did not start: ${text(err || out).slice(-400)}`, 2); }
     const bad = []; const walk = (s, f) => { for (const q of s.specs ?? []) if (!q.ok) bad.push(`${q.file}:${q.line} ${q.title}: ${text(q.tests[0]?.results.at(-1)?.error?.message).slice(0, 1200)}`); for (const c of s.suites ?? []) walk(c, f); }; for (const s of j.suites ?? []) walk(s);
     for (const e of j.errors ?? []) bad.push(text(e.message).slice(0, 300));
     console.log(`${bad.length ? 'FAILED' : 'PASSED'} here: ${j.stats.expected} passed, ${j.stats.unexpected} failed, ${j.stats.skipped} skipped (${specs.length} specs, ${Math.round((Date.now() - t0) / 1000)} s${built > 2000 ? `, ${Math.round(built / 1000)} s of it building` : ''})`);

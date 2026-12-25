@@ -124,7 +124,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
             else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedName(t, nav, snap, spins, cur.open, true) { picked = null }; PickedActions(t, nav, snap, cur.open) { picked = null } }
         }
     } }
-    if (bare) { centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing, corners = { w, h -> CornerHello(snap.track?.path, w, h) }) { words(c, false) } }; return }
+    if (bare) { centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing, corners = if (PHONE_HELLO) { w, h -> CornerHello(snap.track?.path, w, h) } else null) { words(c, false) } }; return }
     // an unfolded phone or a tablet: the dial and the pick side by side, as the web's Home at that width (owner, 15 Dec: "…")
     if (wide) {
         var held by remember { mutableStateOf<Pair<InfinityItem, Boolean>?>(null) }
@@ -146,7 +146,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         return
     }
     InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
-        centre = centre, corners = { w, h -> CornerHello(snap.track?.path, w, h) }, playing = m is HomeTop.Middle.Now && snap.playing,
+        centre = centre, corners = if (PHONE_HELLO) { w, h -> CornerHello(snap.track?.path, w, h) } else null, playing = m is HomeTop.Middle.Now && snap.playing,
         onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
         below = { cur, spins -> Column { words(cur, spins) } })
 }
@@ -359,6 +359,9 @@ private fun androidx.compose.foundation.layout.RowScope.Act(g: Glyph, word: Stri
         KitTxt(word, KitStyle.SMALL, ipod = 11.5f, weight = FontWeight.SemiBold, color = if (lit) sc.onBg else sc.onBgDim, maxLines = 2, align = TextAlign.Center, modifier = if (says != word) Modifier.clearAndSetSemantics { contentDescription = says } else Modifier)
     }
 }
+
+/** Whether a phone says the greeting beside the half circle: off until its place is chosen (4j5, 24 Dec). A tablet and an open Fold have theirs beside the songs. */
+private const val PHONE_HELLO = false
 
 /** "Good afternoon, Sam" with the part of the day in italics. */
 private fun greetingTitle(hi: String) = androidx.compose.ui.text.buildAnnotatedString {

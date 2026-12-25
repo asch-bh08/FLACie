@@ -128,10 +128,20 @@ test('two computers add at once: both kept, different ids, uncommitted work kept
   assert.match(show('docs/BOARD.md'), /From the other computer {2}\[3y1,/); assert.match(show('docs/BOARD.md'), /Better \[name\]/);
   assert.equal(fs.readFileSync(p('other/code.txt'), 'utf8').trim(), 'dirty');
 });
+test('a number that log-ask.py calls taken is stepped over, also when the list here does not know it yet', async () => {
+  // refuses the first two it is asked for and says no more than that, as the real one does for a number another computer has just taken
+  const f = p('h1/log-ask.py'), was = fs.readFileSync(f, 'utf8'), asked = p('asked.txt').replaceAll('\\', '/');
+  fs.writeFileSync(f, `import sys, os\nf = "${asked}"\nhad = open(f).read().split() if os.path.exists(f) else []\nopen(f, "a").write(sys.argv[1] + " ")\nif len(had) < 2: sys.exit(sys.argv[1] + " is taken already")\n${was}`);
+  try {
+    git(p('main'), 'stash', '-q'); const r = await op({ op: 'add', text: 'third time' });
+    assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.id, '3y4'); assert.equal(fs.readFileSync(asked, 'utf8').trim(), '3y2 3y3 3y4');
+    await op({ op: 'drop', id: '3y4' });
+  } finally { fs.writeFileSync(f, was); }
+});
 test('two edits at once on one computer queue up', async () => {
   git(p('main'), 'stash', '-q'); git(p('main'), 'pull', '-q', '--rebase');
   const r = await Promise.all([op({ op: 'add', text: 'left' }), op({ op: 'add', text: 'right' })]);
-  assert.deepEqual(r.map((x) => x.id).sort(), ['3y2', '3y3']); assert.ok(r.every((x) => x.pushed));
+  assert.deepEqual(r.map((x) => x.id).sort(), ['3y5', '3y6']); assert.ok(r.every((x) => x.pushed));
 });
 
 test('done: an account ticks an ask off, with who and where', async () => {

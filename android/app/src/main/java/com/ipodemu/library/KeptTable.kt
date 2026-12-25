@@ -22,7 +22,8 @@ class KeptTable(private val file: File) {
         take(a.raw)
         markFile.delete()
         val tmp = File(file.path + ".tmp"); tmp.writeText(a.raw)
-        if (!tmp.renameTo(file)) { tmp.delete(); return }
+        // (Windows, where the tests run too, never renames onto a file that is there)
+        if (!tmp.renameTo(file) && !(file.delete() && tmp.renameTo(file))) { tmp.delete(); return }
         a.mark?.let { markFile.writeText(it) }
     }
 }

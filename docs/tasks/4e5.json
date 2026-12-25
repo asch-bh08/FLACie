@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Two picks that ask the same close together",
+   "web": "v2.test.mjs: picks, two that ask the same thing, an answer to one takes the other away (a6114e9f9)",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

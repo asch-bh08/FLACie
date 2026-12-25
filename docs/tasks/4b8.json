@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Phone tests without the fast PCs",
+   "web": "check.mjs --walk and phone-walk.yml; run 51596609481: smoke 30 of 30 and cold start 8 of 8 on GitHub, no PC of ours used",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

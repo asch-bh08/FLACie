@@ -168,6 +168,32 @@ const listener = { Id: 'u2', Name: 'listener', Policy: { IsAdministrator: false 
 // newcomer / pw: an account nothing has ever been played on, for what a page says then (4e2-devices-hard; no test may play a song as this one)
 const newcomer = { Id: 'u4', Name: 'newcomer', Policy: { IsAdministrator: false } };
 let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} };
+// "sharer" (u5) and "guest" (u6), for the playlists people share (2d1): the tester's library, a profile of their own each, and playlists as Jellyfin 10.9 keeps them:
+// one owner, whom it never names, open or not, shared by name; nobody else may change one. GET /__lists says what is there and who wrote it.
+const pair = { u5: { Id: 'u5', Name: 'sharer', Policy: { IsAdministrator: false } }, u6: { Id: 'u6', Name: 'guest', Policy: { IsAdministrator: false } } };
+const pairPrefs = { u5: { CustomPrefs: {} }, u6: { CustomPrefs: {} } };
+let pairLists = [], pairWrites = [], pairN = 0, pairDown = false;
+async function pairAsks(who, p, q, m, req, res) {
+  const sees = (l) => l.owner === who || l.OpenAccess || l.Shares.some((s) => s.UserId === who);
+  if (p === '/Users/Me') return json(res, 200, pair[who]);
+  if (p.startsWith('/DisplayPreferences/')) { if (m !== 'POST') return json(res, 200, pairPrefs[who]); pairPrefs[who] = JSON.parse((await readBody(req)) || '{}'); return json(res, 204); }
+  if (p === '/Users/u1/Items' && q.get('IncludeItemTypes') === 'Playlist') { const l = pairLists.filter(sees); return json(res, 200, { Items: l.map((x) => ({ Id: x.Id, Name: x.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: l.length }); }
+  const [, a, id, sub] = p.split('/');
+  if (a === 'Playlists' && pairDown) return json(res, 400, { error: 'away' });
+  if (a === 'Playlists' && !id && m === 'POST') {
+    const b = JSON.parse(await readBody(req)); const l = { Id: `pair${++pairN}`, owner: who, Name: b.Name, OpenAccess: b.IsPublic ?? true, Shares: b.Users ?? [], ItemIds: b.Ids ?? [] };
+    pairLists.push(l); pairWrites.push([who, 'makes', b.Name]); return json(res, 200, { Id: l.Id });
+  }
+  const l = pairLists.find((x) => x.Id === id && sees(x));
+  if (a === 'Playlists' && id) {
+    if (!l) return json(res, 404, {});
+    if (m === 'POST' && !sub) { pairWrites.push([who, 'writes', l.Name]); if (l.owner !== who) return json(res, 403, {}); const b = JSON.parse(await readBody(req)); if (b.Name != null) l.Name = b.Name; if (b.IsPublic != null) l.OpenAccess = b.IsPublic; if (b.Users) l.Shares = b.Users; if (b.Ids) l.ItemIds = [...new Set(b.Ids)]; return json(res, 204); }
+    if (sub === 'Users') { const s = l.Shares.find((x) => x.UserId === who); return l.owner === who ? json(res, 200, { UserId: who, CanEdit: true }) : s ? json(res, 200, s) : json(res, 404, {}); }
+    if (m === 'GET' && !sub) return json(res, 200, { OpenAccess: l.OpenAccess, Shares: l.Shares, ItemIds: l.ItemIds });
+  }
+  if (a === 'Items' && l && m === 'DELETE') { pairWrites.push([who, 'deletes', l.Name]); if (l.owner !== who) return json(res, 403, {}); pairLists = pairLists.filter((x) => x !== l); return json(res, 204); }
+  return false;
+}
 
 const json = (res, code, body) => {
   res.writeHead(code, { 'content-type': 'application/json' });
@@ -231,10 +257,13 @@ http
     }
     const asNew = (req.headers.authorization || '').includes('Token="mock-token-newcomer"');
     const asListener = asNew || (req.headers.authorization || '').includes('Token="mock-token-listener"');
+    const asPair = /Token="mock-token-(u[56])"/.exec(req.headers.authorization || '')?.[1];
     // the listener (u2) and "dropped" (u3) see the same library: their user paths are answered as the tester's
-    const p = u.pathname.replace(/^\/Users\/u[234](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
+    const p = u.pathname.replace(/^\/Users\/u[23456](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
     // request counter for the load tests: GET /__counts (totals by kind since the last POST /__reset). Not part of Jellyfin; no auth.
     if (p === '/__mock') return json(res, 200, { mock: true });
+    // GET /__lists: the sharer's and guest's playlists and every write to them; ?down=1 no playlist can be read or written, down=0 again
+    if (p === '/__lists') { if (q.has('down')) pairDown = q.get('down') === '1'; return json(res, 200, { lists: pairLists, writes: pairWrites }); }
     // "Shared with you" (2g2): POST /__theirs puts a playlist someone else (u9) made and shared with the tester into Jellyfin; ?off=1 takes them all away.
     // ?public=1&name=..&ids=s4,s5 adds one u9 made public for everyone, shared with nobody by name (3d2: listed with the tester's own); &times=100 has those songs a hundred times over (3y8)
     if (p === '/__theirs') {
@@ -388,10 +417,14 @@ http
       // 'guessed': only 2-login.spec.ts signs in as this one, so the wrong passwords tried there hold nobody else up
       if (b.Username === 'guessed' && b.Pw === 'pw') return json(res, 200, { User: { ...me, Name: 'guessed' }, AccessToken: 'mock-token' });
       if (b.Username === 'listener' && b.Pw === 'pw') return json(res, 200, { User: listener, AccessToken: 'mock-token-listener' });
+      for (const x of Object.values(pair)) if (b.Username === x.Name && b.Pw === 'pw') return json(res, 200, { User: x, AccessToken: `mock-token-${x.Id}` });
       if (b.Username === 'newcomer' && b.Pw === 'pw') return json(res, 200, { User: newcomer, AccessToken: 'mock-token-newcomer' });
       return b.Username === 'tester' && b.Pw === 'pw' ? json(res, 200, { User: me, AccessToken: 'mock-token' }) : json(res, 401, { error: 'bad' });
     }
-    if (!(req.headers.authorization || '').includes('Token="mock-token"') && !asListener && !droppedAsks) return json(res, 401, {});
+    if (!(req.headers.authorization || '').includes('Token="mock-token"') && !asListener && !droppedAsks && !asPair) return json(res, 401, {});
+    if (asPair && await pairAsks(asPair, p, q, m, req, res) !== false) return;
+    // (a playlist's copy made for anybody else is taken and forgotten)
+    if (p === '/Playlists' && m === 'POST') { await readBody(req); return json(res, 200, { Id: `made${++pairN}` }); }
     if (p === '/QuickConnect/Initiate') return json(res, 401, {});
     if (p === '/Users/Me') return json(res, 200, asNew ? newcomer : asListener ? listener : me);
     if (p.startsWith('/DisplayPreferences/')) {

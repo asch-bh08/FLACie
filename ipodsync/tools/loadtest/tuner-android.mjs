@@ -48,6 +48,8 @@ async function main() {
   // 4. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
   requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+  // (GitHub's emulator is American, and the pretend directory has one station there: a swipe had nowhere to go, 25 Dec)
+  sh(`cmd locale set-app-locales ${PKG} --locales en-GB`, { quiet: true });
   sh('logcat -c', { quiet: true });
   sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
@@ -75,9 +77,12 @@ async function main() {
   const hear = () => { const m = mediaSession(); return { title: (m.description ?? '').split(',')[0], playing: m.state === 3 }; };
 
   sh('settings put system screen_off_timeout 1800000', { quiet: true });
-  sh('setprop persist.sys.locale en-GB', { quiet: true });
   const crashed = () => /FATAL EXCEPTION/.test(sh('logcat -d -s AndroidRuntime:E', { quiet: true }));
   const pic = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } };
+  // the bar's words, not its middle: with a station on, the DJ button is there (25 Dec: the walk opened the DJ instead)
+  const openPlayer = async () => { const n = (dump() ?? []).filter((x) => /Open Now Playing/.test(label(x))).pop(); if (n) tapAt(Math.round(n.x1 + n.w * .3), n.cy); return !!n; };
+  // on a short screen the strip stands under the half circle: down to it
+  const stripBelow = async () => { let n = dump(); for (let i = 0; i < 4 && !strip(n); i++) { drag(60, 900, 60, 500); await sleep(900); n = dump(); } return n; };
   const strip = (n) => (n ?? []).find((x) => /^Radio\. /.test(label(x)));
   const playKey = (n) => (n ?? []).find((x) => /^(Play|Stop) /.test(label(x)) && Math.abs(x.cy - (strip(n)?.cy ?? -999)) < 90);
   const stops = (n) => (n ?? []).filter((x) => /^Play .*(Lab|Radio|UK|London)/.test(label(x)));
@@ -108,16 +113,16 @@ async function main() {
   let pk = playKey(ui); check('one tap stops it', /^Stop /.test(label(pk ?? {})), label(pk ?? {})); if (pk) { tapNode(pk); await sleep(2500); check('it stopped', !hear().playing); pk = playKey(dump()); if (pk) tapNode(pk); await sleep(3500); check('and one tap plays it again', hear().playing); }
   const before = label(strip(dump()) ?? {}); const next = find(dump(), 'Next station'); check('Next station is on the strip', !!next); if (next) { tapNode(next); await sleep(4500); check('it goes to another station', label(strip(dump()) ?? {}) !== before && hear().playing, `${before} > ${label(strip(dump()) ?? {})}`); }
   // Now Playing: the small dial
-  await tapWord(/Open Now Playing/); await sleep(3500); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
+  await openPlayer(); await sleep(3500); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
   if (dial) { const was = (ui ?? []).map(label).filter((x) => /^DAB radio, /.test(x))[0]; drag(700, dial.cy, 420, dial.cy); await sleep(4500); const is = (dump() ?? []).map(label).filter((x) => /^DAB radio, /.test(x))[0]; check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next'); }
   key('KEYCODE_BACK'); await sleep(1500);
   // other sizes: Home, Radio and the player
   for (const [n, size, dens, font] of [['320', '720x1280', 360, 1.0], ['320-big', '720x1280', 360, 1.3], ['s22-big', '1080x2340', 480, 1.3], ['open', '1812x2176', 400, 1.0]]) {
     sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${font}`); await sleep(5000);
     ui = await waitUi((x) => !!strip(x) || x.some((q) => /^Home$/.test(label(q))), 20000, 900); if (!strip(ui)) { await tapWord(/^Home$/); await sleep(2000); }
-    pic(`9-${n}-home`); ui = dump(); const s = strip(ui); check(`${n}: the strip is on Home`, !!s); if (!s) continue;
+    pic(`9-${n}-home`); ui = await stripBelow(); if (/^320/.test(n)) pic(`9-${n}-strip`); const s = strip(ui); check(`${n}: the strip is on Home`, !!s); if (!s) continue;
     tapNode(s); await sleep(4000); pic(`9-${n}-radio`); check(`${n}: the dial is on Radio`, (dump() ?? []).some((x) => /^Stations: swipe/.test(label(x))));
-    await tapWord(/Open Now Playing/); await sleep(3000); pic(`9-${n}-player`); key('KEYCODE_BACK'); await sleep(1200); key('KEYCODE_BACK'); await sleep(1500);
+    await openPlayer(); await sleep(3000); pic(`9-${n}-player`); key('KEYCODE_BACK'); await sleep(1200); key('KEYCODE_BACK'); await sleep(1500);
   }
   sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1.0');
   check('nothing stopped the app', !crashed(), sh('logcat -d -s AndroidRuntime:E', { quiet: true }).slice(0, 500));

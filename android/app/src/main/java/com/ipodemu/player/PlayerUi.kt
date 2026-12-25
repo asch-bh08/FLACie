@@ -1298,7 +1298,10 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
             // middle, its first songs under it; Home takes its colours. A tap only chooses; Play or a song row plays
             val lists = shownPlaylists(app); val by0 = lib.byPath()
             val qp = if (modern && mood == null) shelves.firstOrNull { it.id == "quick-picks" } else null
-            if (modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())) item(key = "infinity", contentType = "infinity") {
+            // (nothing played and no playlist yet: no half circle, and the radio strip was missing with it, 25 Dec; the web shows it as soon as there are songs)
+            val dialShown = modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())
+            if (modern && mood == null && !dialShown && lib.tracks.isNotEmpty()) item(key = "radio-strip") { if (!LocalHardware.current) OnAirStrip(nav, snap, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).entranceRise(entrance, 1)) }
+            if (dialShown) item(key = "infinity", contentType = "infinity") {
                 KeepBuilt()   // the dial and its songs: a flick back up finds them there
                 val nowPath = snap.track?.path
                 val songsOf = remember(libRev) { lib.songs() }
@@ -1327,7 +1330,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
-            if (modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {
+            if (dialShown) homePicks(shelves, moodList, reps, lists) {
                 val seen = homeList.layoutInfo.visibleItemsInfo
                 val at = seen.firstOrNull { it.key == "infinity" }?.index ?: seen.firstNotNullOfOrNull { HomePicks.dialIndex(it.key, it.index) }
                 if (at != null) homeScope.launch { homeList.animateScrollToItem(at) }

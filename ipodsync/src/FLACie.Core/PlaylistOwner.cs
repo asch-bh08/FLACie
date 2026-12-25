@@ -36,6 +36,10 @@ public static class PlaylistOwner
     public static Playlist AsShared(string server, string jfId, string name, IEnumerable<string> itemIds, bool isPublic = false) =>
         new("jf:" + jfId, name, 0, jfId, itemIds.Select(i => new PlaylistEntry($"{server.TrimEnd('/')}/Audio/{i}/stream?static=true", "", "")).ToList(), Public: isPublic);
 
+    /// <summary>The playlists of others in what Jellyfin shows this account: read only. The public ones are listed with your own, those shared with you by name stay apart (3d2).</summary>
+    public static List<Playlist> Others(string server, IEnumerable<ServerPlaylist> all) =>
+        all.Where(p => p is { Known: true, Mine: false }).Select(p => AsShared(server, p.Id, p.Name ?? "Playlist", p.ItemIds, isPublic: p.Open)).ToList();
+
     /// <summary>
     /// The Library and Playlists pages' two groups. Yours: your own, then the public ones (owner, 19-20 Dec, 3d2), all counted in "All N". Shared with
     /// you: only those someone shared with you by name (owner, 18 Dec, 2g2: "…"), each marked "Shared" on its cover.

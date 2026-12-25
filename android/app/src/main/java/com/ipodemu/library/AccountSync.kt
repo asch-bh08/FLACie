@@ -293,6 +293,7 @@ class AccountSync(private val app: App) {
 
     private suspend fun pushJellyfin(profile: JSONObject) {
         mirrorPlaylists()
+        PlaylistMerge.withNewIds(profile, synchronized(app.userData) { app.userData.playlists.associate { it.id to it.jfId } })
         val (gc, gt) = http("GET", prefsUrl(), prefs.accountToken, null)
         if (gc !in 200..299) throw IOException("HTTP $gc")
         val dto = JSONObject(gt)
@@ -487,6 +488,7 @@ class AccountSync(private val app: App) {
         val out = ArrayList<Triple<String, String, List<Pair<String, Pair<String, String>>>>>()
         val theirs = HashSet<String>()
         val toMe = HashSet<String>()
+        val sharing = HashMap<String, Pair<Boolean, List<String>>>()
         for (i in 0 until arr.length()) {
             val pl = arr.getJSONObject(i)
             if (pl.optString("MediaType").let { it.isNotEmpty() && it != "Audio" }) continue
@@ -497,6 +499,7 @@ class AccountSync(private val app: App) {
             if (!PlaylistMerge.ownedByMe(pc, pt, uc, ut, uid)) theirs += id
             // a public one sits with yours; only one shared with you by name stays apart (3d2, 19-20 Dec)
             if (PlaylistMerge.sharedToMe(pc, pt, uid)) toMe += id
+            PlaylistMerge.sharingOf(pc, pt)?.let { sharing[id] = it }
             val (ic, it2) = http("GET", "$base/Playlists/$id/Items?userId=$uid", token, null)
             if (ic !in 200..299) continue
             val items = JSONObject(it2).optJSONArray("Items") ?: JSONArray()
@@ -508,7 +511,7 @@ class AccountSync(private val app: App) {
             out += Triple(id, pl.optString("Name").ifBlank { "Playlist" }, tracks)
         }
         val since = prefs.accountSyncedAt
-        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe) }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe, sharing) }
     }
 
     /** The people a playlist is shared with, as Jellyfin takes them: they can play it, not change it. */

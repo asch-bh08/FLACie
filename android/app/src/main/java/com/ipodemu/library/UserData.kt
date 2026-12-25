@@ -311,8 +311,8 @@ class UserData(dir: File) {
     /** The account's own Jellyfin playlists (see AccountSync.pullJellyfinPlaylists): new ones are added, and ones not edited here
      * since the last sync take the server's name and tracks; ones deleted on the server go, unless edited here since. */
     /** A playlist deleted here whose Jellyfin copy is still to delete is never brought back by it (owner, 2 Nov: the TEST-* playlists kept returning). */
-    fun mergeJellyfin(server: List<ServerList>, syncedAt: Long, theirs: Set<String> = emptySet(), toMe: Set<String> = emptySet()) {
-        PlaylistMerge.fromJellyfin(playlists, server, syncedAt, deletedPlaylists, synchronized(deletedPlaylistJf) { deletedPlaylistJf.toSet() }, meta, theirs, toMe)
+    fun mergeJellyfin(server: List<ServerList>, syncedAt: Long, theirs: Set<String> = emptySet(), toMe: Set<String> = emptySet(), sharing: Map<String, Pair<Boolean, List<String>>> = emptyMap()) {
+        PlaylistMerge.fromJellyfin(playlists, server, syncedAt, deletedPlaylists, synchronized(deletedPlaylistJf) { deletedPlaylistJf.toSet() }, meta, theirs, toMe, sharing)
         changed(sync = false)
     }
     /**

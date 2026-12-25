@@ -25,4 +25,32 @@ class PlaylistShareTest {
         assertTrue(again.pub)
         assertEquals(listOf("dad"), again.with)
     }
+
+    // 25 Dec (2d1): beside a FLACie Web that carries the playlists to Jellyfin itself
+
+    private fun song(i: Int) = "http://jf.test/Audio/${i.toString().padStart(32, '0')}/stream" to ("Song $i" to "Artist")
+
+    @Test fun one_made_in_Jellyfin_keeps_who_may_see_it() {
+        val lists = mutableListOf<UserPlaylist>()
+        val server = listOf(ServerList("a", "Mine alone", listOf(song(1))), ServerList("b", "With dad", listOf(song(2))), ServerList("c", "Everyone's", listOf(song(3))), ServerList("d", "Old Jellyfin", emptyList()))
+        val said = mapOf("a" to """{"OpenAccess":false,"Shares":[]}""", "b" to """{"OpenAccess":false,"Shares":[{"UserId":"dad","CanEdit":false}]}""", "c" to """{"OpenAccess":true,"Shares":[]}""")
+        PlaylistMerge.fromJellyfin(lists, server, 5, emptySet(), emptySet(), mutableMapOf(), sharing = said.mapValues { PlaylistMerge.sharingOf(200, it.value)!! })
+        assertEquals(listOf(false, false, true, true), lists.map { it.pub })
+        assertEquals(listOf(emptyList(), listOf("dad"), emptyList<String>(), emptyList()), lists.map { it.with })
+        assertEquals(null, PlaylistMerge.sharingOf(404, ""))
+    }
+
+    @Test fun the_copy_the_web_just_made_is_not_a_second_playlist() {
+        val own = UserPlaylist("trip", "Trip", mutableListOf(song(1).first), 9, "x", pub = false)
+        val lists = mutableListOf(own, UserPlaylist("jfx", "Trip", mutableListOf(song(1).first), 5, "x"), UserPlaylist("jfy", "Other", mutableListOf(), 5, "y"))
+        PlaylistMerge.fromJellyfin(lists, listOf(ServerList("x", "Trip", listOf(song(1))), ServerList("y", "Other", emptyList())), 5, emptySet(), emptySet(), mutableMapOf())
+        assertEquals(listOf("trip", "jfy"), lists.map { it.id })
+    }
+
+    @Test fun the_account_is_sent_with_the_ids_just_given() {
+        val profile = org.json.JSONObject("""{"playlists":[{"id":"new","jf":null},{"id":"known","jf":"k"},{"id":"none","jf":null}]}""")
+        PlaylistMerge.withNewIds(profile, mapOf("new" to "x", "known" to "other", "none" to null))
+        val out = profile.getJSONArray("playlists")
+        assertEquals("x", out.getJSONObject(0).getString("jf")); assertEquals("k", out.getJSONObject(1).getString("jf")); assertTrue(out.getJSONObject(2).isNull("jf"))
+    }
 }

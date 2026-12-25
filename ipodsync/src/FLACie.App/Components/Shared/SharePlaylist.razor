@@ -1,7 +1,7 @@
 @inherits UserComponent
 @using FLACie.Core
 @* Share a playlist (owner, 17 Dec, 2d1: "…"; 1y5: playlists are per person, new ones
-   private): Make public first, then the people on this server one by one, then the old "…". The phone carries it to Jellyfin. *@
+   private): Make public first, then the people on this server one by one, then the old "…". FLACie carries it to Jellyfin at once, and says so when that has not worked yet. *@
 @if (Open)
 {
     <div class="shr-back" @onclick="Close"></div>
@@ -12,6 +12,7 @@
             <input type="checkbox" role="switch" checked="@List.Public" data-testid="make-public" @onchange="e => SetPublic(e.Value is true)" />
             <i class="switch" aria-hidden="true"></i>
         </label>
+        @if (late) { <p class="inv-hs" role="status" data-testid="share-late">Jellyfin isn't answering, so nobody sees this change yet. FLACie keeps trying.</p> }
         <p class="inv-hs">Or share it with people, one by one:</p>
         @if (people is null) { <p class="inv-hs">Looking for people…</p> }
         else if (people.Count == 0) { <p class="inv-hs">Nobody else on this server yet.</p> }
@@ -35,16 +36,16 @@
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
     [Parameter] public Func<Task>? Link { get; set; }
-    IReadOnlyList<Person>? people;
+    IReadOnlyList<Person>? people; bool late;
 
     protected override async Task OnParametersSetAsync()
     {
         if (Open && people is null) people = await People.ToShare(Session);
-        if (!Open) people = null;
+        if (!Open) { people = null; late = false; }
     }
     async Task Close() => await OpenChanged.InvokeAsync(false);
     async Task SetPublic(bool on) { Session.SetPlaylistPublic(List.Id, on); await Save(); }
     async Task Toggle(Person p, bool on) { if (p.JfId is { } id) { Session.SharePlaylist(List.Id, id, on); await Save(); } }
-    async Task Save() { try { await Session.SaveAsync(Jellyfin); } catch (Exception) { } }
+    async Task Save() { try { late = !await Session.SaveSharedAsync(Jellyfin, List.Id); } catch (Exception) { late = true; } }
     async Task CopyLink() { await Close(); if (Link is not null) await Link(); }
 }

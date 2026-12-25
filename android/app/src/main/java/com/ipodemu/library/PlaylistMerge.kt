@@ -15,7 +15,10 @@ object PlaylistMerge {
      * server because its delete has not gone through yet is not brought back.
      */
     fun fromJellyfin(playlists: MutableList<UserPlaylist>, server: List<ServerList>, syncedAt: Long, deletedIds: Set<String>, deletedJf: Set<String>,
-                     meta: MutableMap<String, Pair<String, String>>, theirs: Set<String> = emptySet(), toMe: Set<String> = emptySet()) {
+                     meta: MutableMap<String, Pair<String, String>>, theirs: Set<String> = emptySet(), toMe: Set<String> = emptySet(),
+                     sharing: Map<String, Pair<Boolean, List<String>>> = emptyMap()) {
+        // one the account has under its own id too: FLACie Web made its Jellyfin copy while this phone was reading (2d1, 25 Dec)
+        playlists.removeAll { p -> p.id == "jf${p.jfId}" && playlists.any { it !== p && it.jfId == p.jfId } }
         val ids = server.mapTo(HashSet()) { it.first }
         playlists.removeAll { it.jfId != null && it.jfId !in ids && it.mtime <= syncedAt }
         for ((jf, name, tracks) in server) {
@@ -27,7 +30,9 @@ object PlaylistMerge {
             mine?.theirs = jf in theirs
             // and of those, the ones shared with you by name rather than public (3d2, 19-20 Dec): only they stay apart under "Shared with you"
             mine?.toMe = jf in theirs && jf in toMe
-            if (mine == null) playlists.add(UserPlaylist("jf$jf", name, paths, syncedAt.coerceAtLeast(1), jf, theirs = jf in theirs, toMe = jf in theirs && jf in toMe))
+            if (mine == null) playlists.add(UserPlaylist("jf$jf", name, paths, syncedAt.coerceAtLeast(1), jf,
+                // who may see it as Jellyfin has it: taken for public, a private one made in Jellyfin was opened to everyone by the next sync (25 Dec)
+                pub = sharing[jf]?.first ?: true, with = sharing[jf]?.second ?: emptyList(), theirs = jf in theirs, toMe = jf in theirs && jf in toMe))
             // the account profile is the master copy of a playlist it already holds (FLACie Web edits it without touching the Jellyfin playlist, which the next push brings up to date); the server only fills one that is empty here
             else if (mine.paths.isEmpty()) { mine.name = name; mine.paths.addAll(paths) }
         }
@@ -68,6 +73,20 @@ object PlaylistMerge {
         val shares = o.optJSONArray("Shares") ?: return false
         for (i in 0 until shares.length()) if (norm(shares.optJSONObject(i)?.optString("UserId").orEmpty()) == norm(me)) return true
         return false
+    }
+
+    /** Who may see a Jellyfin playlist (GET /Playlists/{id}): open to everyone, and the people it is shared with. Null when this Jellyfin can't say (before 10.9). */
+    fun sharingOf(playlistCode: Int, playlistJson: String): Pair<Boolean, List<String>>? {
+        if (playlistCode !in 200..299) return null
+        val o = try { org.json.JSONObject(playlistJson) } catch (_: Exception) { return null }
+        val shares = o.optJSONArray("Shares")
+        return o.optBoolean("OpenAccess", false) to List(shares?.length() ?: 0) { shares!!.optJSONObject(it)?.optString("UserId").orEmpty() }.filter { it.isNotEmpty() }
+    }
+
+    /** The profile as it is sent, with the Jellyfin ids its playlists have just been given: without them FLACie Web did not know of the copies and could make them again (2d1, 25 Dec). */
+    fun withNewIds(profile: org.json.JSONObject, jfIds: Map<String, String?>) {
+        val lists = profile.optJSONArray("playlists") ?: return
+        for (i in 0 until lists.length()) lists.optJSONObject(i)?.let { o -> if (o.isNull("jf")) jfIds[o.optString("id")]?.let { o.put("jf", it) } }
     }
 
     /** A Jellyfin playlist deleted on this phone (or on another device, by the id it had there). */

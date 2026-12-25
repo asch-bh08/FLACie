@@ -399,7 +399,8 @@ StationsApi.Map(app);
 app.MapApi();
 app.MapInvites();
 { var st = app.Services.GetRequiredService<UserStateStore>(); var ss = app.Services.GetRequiredService<SessionStore>(); People.Of = u => InvitesApi.PeopleOf(u, st, ss.Active);
-  var jfc = app.Services.GetRequiredService<JellyfinClient>(); People.ToShare = u => InvitesApi.ShareListAsync(u, st, ss.Active, jfc); }
+  var jfc = app.Services.GetRequiredService<JellyfinClient>(); People.ToShare = u => InvitesApi.ShareListAsync(u, st, ss.Active, jfc);
+  UserSession.ListsShared = (from, people) => _ = Task.Run(() => InvitesApi.LookAgainAsync(from, people, ss.Active, jfc)); }
 app.MapRemix();
 HumService.Map(app);
 app.MapWhere();

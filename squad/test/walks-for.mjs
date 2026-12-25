@@ -127,8 +127,8 @@ export function changed(since, until = 'HEAD') {
 }
 
 /**
- * Since when this push has to look: the last run of this workflow that got as far as walking. A newer push cancels the older run, so what that
- * one had to look at would otherwise be looked at by nobody before the night. Its red walks go again too: a green run without them would take
+ * Since when this push has to look: the last run of this workflow that got as far as walking. Of the pushes that come while one walks only the newest
+ * stays, so what the others had to look at would otherwise be looked at by nobody before the night. Its red walks go again too: a green run without them would take
  * the red one off the Hub's list although nothing was repaired. runs: newest first; jobs(id) -> [{name, conclusion}].
  */
 export async function lastWalked(runs, jobs, reachable) {

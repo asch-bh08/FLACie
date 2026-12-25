@@ -67,7 +67,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4c3** (owner, 23 Dec ~00:19): So: Tonight: account 1 works too, the owner is away, and only the home server, the main PC and the NUC are on
 - [ ] **4b9** (owner, 22 Dec ~22:54): So: Once a day each account looks at where time and usage went and builds the tool or automation that saves the most
 - [ ] **4b8** (owner, 22 Dec ~22:48): So: Phone emulators when the fast PCs are off: GitHub's machines first, and the home server, NUC and main PC between midnight and 7 when nobody uses them
-- [ ] **4b7** (owner, 22 Dec ~22:42): So: Every account builds and tests on the same version of the code and tools; old builds are cleared by themselves so every machine keeps space free
 - [ ] **4b2** (owner, 22 Dec ~21:47): So: Hub Review: say anything about a change, add your own screenshots, and it reaches the chat or helper you choose
 - [ ] **4a7** (owner, 22 Dec ~21:36): So: Phone Home only: the circle selector sits higher and is shorter, its buttons stand in the empty space either side of the big cover, and a row fits below it above the Now Playing bar; decide where the picked playlist's songs go (mockups to pick from)
 - [ ] **4a1** (owner, 22 Dec ~21:24): So: Home on the web: cards on the left (fewer, so it is less tall and rows fit under it), the circle selector in the middle, its title, buttons and songs on the right; the cover art fades into the background and the title gets room for that

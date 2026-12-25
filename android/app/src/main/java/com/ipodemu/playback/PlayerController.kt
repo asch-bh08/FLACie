@@ -162,7 +162,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) })
                 // a failed read is tried again and again (every 1-5 s, for over two minutes: NetPatience) while what is buffered plays on, so a dead zone
                 // in the car is a pause at worst and the song carries on from the same place; six tries (about 15 s) gave up inside an ordinary dead zone
-                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy { signalMeter.failed(); handler.post { refreshSignal() } }),
+                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy({ serverAwayAt = android.os.SystemClock.elapsedRealtime() }, { netWatch.online }) { signalMeter.failed(); handler.post { refreshSignal() } }),
         )
         .setLoadControl(StreamSupport.loadControl())
         .setAudioAttributes(
@@ -1130,7 +1130,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (state == Player.STATE_BUFFERING && lastState == Player.STATE_READY && exo.playWhenReady && !seeking && exo.currentPosition > 1000) registerStall()
                 // it got going again: the next dead zone gets the full patience (the count used to last the whole song, so a song with five dead zones in it
                 // gave up at the sixth)
-                if (state == Player.STATE_READY) { seeking = false; retries = 0 }
+                if (state == Player.STATE_READY) { seeking = false; retries = 0; stalledAt = -1L; handler.removeCallbacks(awayCheck) }
+                else if (ServerAway.countsFrom(state == Player.STATE_BUFFERING, exo.playWhenReady, stalledAt)) silentFromNow()
                 liveState(state)
                 logEnd(state)
                 watchStart(state)
@@ -1153,7 +1154,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex && reason == Player.DISCONTINUITY_REASON_SEEK) djAsk()
             }
             // a pause from anywhere (the app, the car, a headset, the sleep timer, losing audio focus for good) stops a line; playing again asks ahead
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (playWhenReady) djAsk() else djVoice?.stop() }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady) djAsk() else djVoice?.stop()
+                // a song tapped while the music was paused is loading before it is told to play, so no change of state follows: the count starts here
+                // (4j6, 24 Dec); a pause ends it, and Play gives it a new ten seconds
+                if (!playWhenReady) { stalledAt = -1L; handler.removeCallbacks(awayCheck) }
+                else if (ServerAway.countsFrom(exo.playbackState == Player.STATE_BUFFERING, true, stalledAt)) silentFromNow()
+            }
             // a call or another app's sound holds the music back (focus lost for a while): the DJ, which has no focus of its own, stops too
             override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) { if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) djVoice?.stop() }
             override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEq() }
@@ -1205,6 +1212,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // stopped: the song pauses and carries on, it never jumps ahead or moves to the next song. Only a server that says the song is not there
                 // (or many minutes of nothing) gives up, and says so. A pause pressed meanwhile is kept (prepare only; Play stays as the person left it).
                 val code = ((error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode) ?: 0
+                if (ServerAway.says(error, code, netWatch.online)) serverAwayAt = android.os.SystemClock.elapsedRealtime()
                 val wait = NetPatience.playerRetryDelayMs(retries, NetPatience.hopeless(code))
                 Diag.add("error", "\"${current?.title}\" ${error.errorCodeName}${if (code > 0) " http $code" else ""} try $retries${if (wait == null) ", gave up" else ""} ${current?.path?.substringBefore("/Audio/")}")
                 if (wait == null) {
@@ -1794,6 +1802,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (order != null) { setShuffleOrderQuiet(order); adaptUpcoming(); schedulePrefetch() }
         exo.prepare()
         exo.play()
+        if (stalledAt >= 0) silentFromNow()   // another song asked for by a person: its own ten seconds (not one the app went on to by itself)
         djAsk()
         // started from a playlist or album: the DJ says so over the first song, "Shuffling Pop" or "Playing Pop" (once per queue start; a shuffle toggled later says nothing)
         // a song played from Search or Home: with First song on the DJ introduces it (owner, 6 Nov: "…")
@@ -2278,6 +2287,20 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         handler.removeCallbacks(dryCheck); handler.postDelayed(dryCheck, 2_000L)
     }
 
+    // the server restarts under a playing song (4j6): after ten silent seconds it is paused where it is, so it does not start by itself later ([ServerAway])
+    private var stalledAt = -1L
+    @Volatile private var serverAwayAt = -1L
+    private fun silentFromNow() { stalledAt = android.os.SystemClock.elapsedRealtime(); handler.removeCallbacks(awayCheck); handler.postDelayed(awayCheck, ServerAway.HOLD_MS) }
+    private val awayCheck = object : Runnable {
+        override fun run() {
+            if (stalledAt < 0 || !exo.playWhenReady) { stalledAt = -1L; return }
+            if (!ServerAway.hold(stalledAt, serverAwayAt, android.os.SystemClock.elapsedRealtime(), liveNow, exo.playWhenReady)) { handler.postDelayed(this, 1_000L); return }
+            stalledAt = -1L; exo.pause()
+            Diag.add("stall", "the server is away: \"${current?.title}\" waits, paused")
+            App.of(ctx).ui.say(ServerAway.SAYS, warn = true)
+        }
+    }
+
     /** A streamed song (playing or next) is still coming in: the download queue (songs kept offline) holds back meanwhile, so the two don't share a
      *  weak signal ([PrefetchPlan.streamNeedsLine]). Kept up to date on the main thread, read by the download worker's thread. */
     @Volatile var streamNeedsLine = false; private set
@@ -2463,7 +2486,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val loading = android.os.SystemClock.elapsedRealtime() - since
         if (loading < 2_500) startSaid = false
         val local = nextLocalIndex()
-        when (StartWatch.act(loading, online(), startFreshTried, exo.hasNextMediaItem(), localAhead = local >= 0, said = startSaid)) {
+        when (ServerAway.act(StartWatch.act(loading, online(), startFreshTried, exo.hasNextMediaItem(), localAhead = local >= 0, said = startSaid), since, serverAwayAt)) {
             StartWatch.Act.LOCAL -> {
                 val lt = exo.getMediaItemAt(local).localConfiguration?.tag as? Track
                 Diag.add("skip", "\"${t.title}\" couldn't load in ${loading / 1000}s (${if (online()) "weak signal" else "no signal"}): playing \"${lt?.title}\" from the phone, then it")

@@ -106,6 +106,7 @@
   main.content :is(.detail-head ~ .section, .detail-head ~ .grid:not(.virtual), .sp .panel.set, .sp .panel.wide, .lib-section, .dv-sec, .pl-grid > .card:nth-child(n+7), .pl-recs),
   main.content .detail-head ~ .tracks:not(.virtual) > li:nth-child(n+6):nth-child(-n+150) {
     animation: m-reveal linear backwards; animation-timeline: view(); animation-range: entry 0% entry 30%; }
+  main.content .tracks > .t-rest { animation: none !important; }   /* (the room of the rows not drawn yet: nothing to see, and it was a layer as tall as the list) */
 }
 
 /* ---- lists that change: a row put in (a download starting, a song added to a playlist being edited, an import's next song) slides in and opens ---- */

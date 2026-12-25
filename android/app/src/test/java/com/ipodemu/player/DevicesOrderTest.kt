@@ -13,4 +13,10 @@ class DevicesOrderTest {
     @Test fun elseTheOneThatPlays() = assertEquals(2, DevicesOrder.onTop(listOf(IDLE, PAUSED, PLAYING, OFF)))
     @Test fun elseAPausedOne() = assertEquals(1, DevicesOrder.onTop(listOf(IDLE, PAUSED, IDLE)))
     @Test fun elseThisPhone() { assertEquals(0, DevicesOrder.onTop(listOf(IDLE, IDLE, OFF))); assertEquals(0, DevicesOrder.onTop(listOf(IDLE))) }
+
+    @Test fun a_filter_goes_when_its_device_has_nothing_left() {
+        org.junit.Assert.assertEquals("tv", DevicesOrder.filterStill("tv", listOf("phone", "tv")))
+        org.junit.Assert.assertNull(DevicesOrder.filterStill("tv", listOf("phone")))
+        org.junit.Assert.assertNull(DevicesOrder.filterStill(null, listOf("phone")))
+    }
 }

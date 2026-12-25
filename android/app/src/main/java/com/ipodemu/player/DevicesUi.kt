@@ -100,6 +100,8 @@ fun DevicesScreen() {
         }
     }
     val top = all.firstOrNull { it.id == picked } ?: all[DevicesOrder.onTop(all.map { it.state })]
+    // its last moment is over a day old: all of them again, not an empty list with no chip to leave it by (the web's Reload)
+    filter = DevicesOrder.filterStill(filter, where.map { it.deviceId })
     val moments = remember(where, filter) { where.filter { filter == null || it.deviceId == filter }.flatMap { d -> d.moments.map { d to it } }.sortedByDescending { it.second.at } }
 
     val latest = remember(where) { where.flatMap { d -> d.moments.map { d to it } }.maxByOrNull { it.second.at } }
@@ -165,7 +167,7 @@ fun DevicesScreen() {
                         top.away?.let { d -> GlossPill("Carry on here", { carryOn(d.moments.first()) }, icon = Glyph.PLAY, primary = true, height = 40.dp) }
                         // its Now Playing: the same player as this phone's, driving that device (owner, 26 Nov)
                         if (s?.itemId != null && s.controllable) GlossPill("Now Playing", { ui.remoteId = s.id; ui.remoteOpen = true; ui.devicesOpen = false }, icon = Glyph.NOTE, height = 40.dp)
-                        if (here != null && s != null && s.controllable) GlossPill("Send this phone’s song", { c.sendTo(s) }, icon = Glyph.DEVICES, height = 40.dp)
+                        if (here != null && app.library.jellyfinIdOf(here) != null && s != null && s.controllable) GlossPill("Send this phone’s song", { c.sendTo(s) }, icon = Glyph.DEVICES, height = 40.dp)
                     }
                     if (s?.itemId != null && s.controllable) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = between) {
                         IconButton(Glyph.PREV, "Previous", { c.command(s, "PreviousTrack") })
@@ -330,6 +332,8 @@ private fun TogetherBox(icon: Glyph, name: String, line: String, modifier: Modif
 /** Which device stands on top until one is picked, the first being this phone: this one when it has a song, else one that plays, else a paused one, else this one. */
 object DevicesOrder {
     const val FEW = 6
+    /** The device "Where you were" is filtered to, or null (All) once that device has nothing left in it. */
+    fun filterStill(filter: String?, devices: List<String>): String? = filter?.takeIf { it in devices }
     fun onTop(states: List<DeviceState>): Int = if (states[0] != DeviceState.IDLE) 0
         else states.indexOf(DeviceState.PLAYING).takeIf { it >= 0 } ?: states.indexOf(DeviceState.PAUSED).coerceAtLeast(0)
 }

@@ -272,7 +272,7 @@ http.createServer(async (req, res) => {
       LastActivityDate: new Date().toISOString(), PlayState: { PositionTicks: otherPlays === 'song' ? Math.round(otherSince ? otherNow() * 1e7 : 80880000) : 80880000000, IsPaused: otherPaused }, ...(item ? { NowPlayingItem: item } : {}) }]);
   }
   if (m === 'POST' && p === '/Sessions/other1/Playing') { sentThere.push(q.get('PlayCommand')); return json(res, 204, null); }   // the music sent there (3s5)
-  if (p === '/__songs') { songsHeld = q.get('hold') === '1'; return json(res, 200, { hold: songsHeld }); }
+  if (p === '/__songshold') { songsHeld = q.get('hold') === '1'; return json(res, 200, { held: songsHeld }); }
   if (p === '/__quick') { qcHold = q.get('hold') === '1'; return json(res, 200, { hold: qcHold }); }   // the code is not approved yet (3r2)
   if (p === '/__reset') { resetStats(); return json(res, 200, { ok: true }); }
   if (p === '/__config') { for (const k of Object.keys(cfg)) if (q.has(k)) cfg[k] = Number(q.get(k)); return json(res, 200, cfg); }

@@ -148,6 +148,8 @@ test.describe('the station list is away', () => {
 test("on a short phone Home's strip makes way for the picked one and its buttons", async ({ page }) => {
   await open(page, 320, 568); await page.goto('/'); await setupDone(page); await expect(page.locator('.onair')).toBeVisible({ timeout: 20_000 }); await page.evaluate(() => scrollTo(0, 0));
   const at = () => page.evaluate(() => { const b = (q: string) => document.querySelector(q)!.getBoundingClientRect(); return { strip: b('.onair').top, tri: b('.htri-dial').top, end: b('.htri-dial').bottom, picks: b('.htri-grid').top, buttons: b('.home-tri .ocap-act').bottom }; });
+  // (the greeting is left where it was, over the half circle's switch and never on it)
+  const hello = await page.evaluate(() => { const h = [...document.querySelectorAll<HTMLElement>('.htri-hello')].find((e) => e.offsetHeight > 0); return h ? h.getBoundingClientRect().bottom - document.querySelector('.htri-tabs button')!.getBoundingClientRect().top : NaN; }); expect(hello).toBeLessThanOrEqual(0);
   const small = await at(); expect(small.strip).toBeGreaterThanOrEqual(small.end); expect(small.strip).toBeLessThan(small.picks); expect(small.buttons).toBeLessThanOrEqual(568 - 62 - 66);   // (over the tabs and the player)
   await page.setViewportSize({ width: 390, height: 664 }); await expect.poll(async () => { const a = await at(); return a.strip < a.tri; }).toBe(true);
 });

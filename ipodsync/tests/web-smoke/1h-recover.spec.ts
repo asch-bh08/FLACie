@@ -16,7 +16,8 @@ async function startWeb() {
 }
 const stopWeb = async () => { const w = web; web = null; if (!w || w.exitCode !== null) return; const gone = new Promise((r) => w.once('exit', r)); w.kill('SIGKILL'); await gone; };
 test.beforeAll(async () => { test.setTimeout(120_000); data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-recover-')); webPort = await freePort(); await startWeb(); line = new Line(); await line.open(() => webPort); });
-test.afterAll(async () => { line?.close(); await stopWeb(); fs.rmSync(data, { recursive: true, force: true }); });
+// (the mock is shared with the specs after this one: left at 45 s, 3v2's album could not end in time; 25 Dec)
+test.afterAll(async () => { await fetch(`${MOCK}/__tunes?on=0`); line?.close(); await stopWeb(); fs.rmSync(data, { recursive: true, force: true }); });
 
 type Song = { at: number; paused: boolean; error: boolean };
 /** The song's own element, wherever the page keeps it: the one that was told to play or to load a song. */

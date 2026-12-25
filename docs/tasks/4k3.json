@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "The sound index is read again when it cannot be read, and never written over by an empty or shrunken one",
-   "web": null,
+   "web": "KeptFileTests, 25 Dec: a file that cannot be read is tried again, and nothing empty or half as small is written over it",
    "phone": null
   },
   {
    "name": "A good copy is kept beside it and used when the file is damaged",
-   "web": null,
+   "web": "KeptFileTests: a good copy (.bak) beside each file, used when the file is damaged",
    "phone": null
   },
   {
    "name": "A shrunken index is reported",
-   "web": null,
+   "web": "KeptFileTests: shrunk below half is reported in the server's log and the rest taken from the copy",
    "phone": null
   },
   {
@@ -37,7 +37,7 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "KeptFileTests: missing, damaged, half written and unreadable files",
    "phone": null
   },
   {

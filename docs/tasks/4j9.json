@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Daily Mixes: many artists that go together, a few songs each, one version of a song, full length",
-   "web": null,
+   "web": "ForYouMixesTests, 25 Dec: 30 songs, at most 3 by the starting artist, one version of a song, on a library with 10 remixes of one song",
    "phone": null
   },
   {
    "name": "Every other mix (Suggested, On Repeat, Rediscover, Discover, genres, decades) by the same rules",
-   "web": null,
+   "web": "ForYouMixesTests: every mix by one set of rules; the whole answer is a fixed list in the test",
    "phone": null
   },
   {
    "name": "Missing or rare genre tags are no dead end: listening, similar artists and sound fill in",
-   "web": null,
+   "web": "ForYouMixesTests: no tag and a rare tag both give the full 30",
    "phone": null
   },
   {
@@ -32,7 +32,7 @@
   },
   {
    "name": "New songs at each person's own rate",
-   "web": null,
+   "web": "ForYouMixesTests: how much new comes next, and on Home, follows the person",
    "phone": null
   },
   {

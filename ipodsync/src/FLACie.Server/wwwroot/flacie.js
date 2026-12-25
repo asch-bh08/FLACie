@@ -4328,6 +4328,10 @@ addEventListener("input", (e) => {
     if (!p || p.el.isConnected || !same(p.name)[p.at]?.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
     wait = setTimeout(() => { if (live) again(p); else early = p; }, 80);
   }, true);
+  // a button pressed in a page's copy (motion.js, pages kept as they were left), done once the live page is there. Only one of the page itself: its place
+  // is counted there, the copy being the first of the two
+  window.flacie.pressOf = (b) => name(b) ? { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href, el: b } : null;
+  window.flacie.pressAgain = again;
   window.flacie.live = () => {
     if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
     const p = early; early = null; again(p);

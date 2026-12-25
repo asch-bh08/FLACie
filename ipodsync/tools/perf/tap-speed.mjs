@@ -2,6 +2,7 @@
 //   node tap-speed.mjs --dir <publish dir> [--before <publish dir>] [--latency 80] [--mbit 10] [--rounds 3] [--items 13000] [--only "Albums"] [--out file.json]
 // The line is slowed by a small relay between the browser and the server, not by the browser: the browser's own throttle leaves the live connection (a
 // WebSocket), which carries every tap, at full speed. Local mock server only. Windows and Linux. About a minute for one build.
+//   --trace  after each step, what went over the line and when (> to the server, < back, with sizes as the browser reads them)
 //   new    the page's words are other words than before the tap      whole  nothing in it changed any more and its covers in sight are in
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from '../loadtest/require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('dir')]].filter(([, d]) => d)), LATENCY = +arg('latency', 80), MBIT = +arg('mbit', 10), ROUNDS = +arg('rounds', 3), ITEMS = +arg('items', 13000), ONLY = arg('only', ''), OUT = arg('out', '');
+const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('dir')]].filter(([, d]) => d)), LATENCY = +arg('latency', 80), MBIT = +arg('mbit', 10), ROUNDS = +arg('rounds', 3), ITEMS = +arg('items', 13000), ONLY = arg('only', ''), TRACE = process.argv.includes('--trace'), OUT = arg('out', '');
 const { chromium } = createRequire(path.resolve(arg('smoke', path.join(here, '../../tests/web-smoke')), 'package.json'))('@playwright/test');
 const kids = [], dirs = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clean = () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } }; process.on('exit', clean);
@@ -22,7 +23,8 @@ const got = {}, put = (w, k, v) => { if (Number.isFinite(v)) ((got[k] ??= {})[w]
 
 /** A line of LATENCY there and back and MBIT down, a quarter of that up, shared by everything that goes over it. */
 function relay(from, to) {
-  const lane = (mbit) => { let free = 0; return (out, b) => { const now = performance.now(); free = Math.max(free, now) + b.length * 8 / (mbit * 1000); setTimeout(() => { if (!out.destroyed) out.write(b); }, free - now + LATENCY / 2); }; };
+  const lane = (mbit) => { let free = 0; const line = new WeakMap();   // (what comes first goes first: two timers can change places, and the stream was then broken)
+    return (out, b) => { let q = line.get(out); if (!q) line.set(out, q = []); q.push(b); const now = performance.now(); free = Math.max(free, now) + b.length * 8 / (mbit * 1000); setTimeout(() => { const x = q.shift(); if (!out.destroyed) out.write(x); }, free - now + LATENCY / 2); }; };
   const down = lane(MBIT), upw = lane(MBIT / 4);
   const s = net.createServer((c) => {
     c.setNoDelay(true); const o = net.connect(to, '127.0.0.1'); o.setNoDelay(true);
@@ -60,16 +62,21 @@ async function build(which, i) {
     FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
   await up(`http://127.0.0.1:${WP}/healthz`); await relay(LP, WP);
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await ctx.addInitScript(watch);
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); page.setDefaultTimeout(9000);
+  let from = 0; const seen = [], note = (...a) => { if (from) seen.push([Date.now() - from, ...a].join(' ')); };
+  if (TRACE) {
+    page.on('websocket', (ws) => { ws.on('framereceived', (f) => note('<', f.payload.length, f.payload.length < 4000 ? String(f.payload).replace(/[^\x20-\x7e]+/g, ' ').slice(0, 110) : '')); ws.on('framesent', (f) => note('>', f.payload.length, String(f.payload).replace(/[^\x20-\x7e]+/g, ' ').slice(0, 80))); });
+    page.on('request', (r) => note('> ask', r.url().replace(web, '').slice(0, 110))); page.on('response', (r) => note('< answer', r.status(), r.url().replace(web, '').slice(0, 80)));
+  }
   await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
   await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await page.goto(web + '/songs'); await sleep(6000);
   const go = async (p) => { await page.goto(web + p); await page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 15000 }); for (const w of ['Done', 'Got it']) { const b = page.getByRole('button', { name: w, exact: true }); if (await b.count()) await b.first().click({ timeout: 1000 }).catch(() => { }); } await sleep(700); };
   const step = async (name, tap, { sound = false } = {}) => {
     if (ONLY && !name.includes(ONLY)) return tap();
-    await page.evaluate(() => window.__arm()); await tap(); await page.waitForFunction(() => window.__r.over || window.__r.done && (window.__r.sound !== undefined || !window.__needs), null, { timeout: 12000, polling: 50 }).catch(() => { });
+    await page.evaluate(() => window.__arm()); seen.length = 0; from = Date.now(); await tap(); await page.waitForFunction(() => window.__r.over || window.__r.done && (window.__r.sound !== undefined || !window.__needs), null, { timeout: 12000, polling: 50 }).catch(() => { });
     if (sound) await page.waitForFunction(() => window.__r.sound !== undefined, null, { timeout: 5000, polling: 50 }).catch(() => { });
-    const r = await page.evaluate(() => window.__r); if (sound) put(which, `${name}: sound`, r.sound); else { put(which, `${name}: new`, r.fresh); put(which, `${name}: whole`, r.whole); } await sleep(250);
+    const r = await page.evaluate(() => window.__r); if (sound) put(which, `${name}: sound`, r.sound); else { put(which, `${name}: new`, r.fresh); put(which, `${name}: whole`, r.whole); } await sleep(250); if (TRACE) { from = 0; console.log(`--- ${which} ${name}: ${JSON.stringify(r)}\n${seen.slice(0, 40).join('\n')}`); }
   };
   const tab = (h) => () => page.locator(`.rail-main a[href="${h}"]`).tap();
   return { round: async () => {

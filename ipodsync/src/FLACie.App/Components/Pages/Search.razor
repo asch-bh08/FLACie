@@ -586,21 +586,25 @@ else
         // part is left out for now, so a runaway page or a stolen session cannot hammer the public catalogs from this server; the library's results are unaffected.
         // (The Windows app's own copy has no limits registered: GetService gives null there.)
         var cts = pending = new CancellationTokenSource();
-        if (Provider.GetService(typeof(RateLimits)) is RateLimits limits && !limits.TryTake("search", RateKey.Of(Session.Id), out _))
-        {
-            webBusy = false; webPaused = true;
-            // our own lists still come (they ask no one outside)
-            if (lists.Count == 0) _ = Task.Run(Made, cts.Token).ContinueWith(t => { if (t.IsCompletedSuccessfully && !cts.IsCancellationRequested) _ = InvokeAsync(() => { lists = t.Result; StateHasChanged(); }); }, TaskScheduler.Default);
-            return;
-        }
+        // while letters are being typed the library answers each of them at once and only the online look-ups wait for a pause; anything else (a link, a
+        // recent search, a paste) asks straight away (4l1, 25 Dec: the box held every letter back 0.3 s for the sake of those look-ups)
+        var typing = DateTime.UtcNow - lastAsked < TimeSpan.FromSeconds(1.5) || q.Length <= 2; lastAsked = DateTime.UtcNow;
         // remembered once the person stops typing (the top box writes every keystroke into the address)
         var asked = q;
         _ = Task.Delay(2500, cts.Token).ContinueWith(t => { if (!t.IsCanceled && q == asked) { Session.AddRecentSearch(asked); SaveProfile(); } }, TaskScheduler.Default);
         webBusy = true;
         webSongs = WithComing(q, []);
-        _ = SearchWeb(q, cts.Token);
+        _ = Online(q, typing ? TypingPause : TimeSpan.Zero, cts.Token);
         _ = LoadLists(q, cts.Token);
-        _ = LoadStations(q, cts.Token);
+    }
+    static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(220);
+    DateTime lastAsked;
+    async Task Online(string query, TimeSpan pause, CancellationToken ct)
+    {
+        if (pause > TimeSpan.Zero) try { await Task.Delay(pause, ct); } catch (OperationCanceledException) { return; }
+        if (Provider.GetService(typeof(RateLimits)) is RateLimits limits && !limits.TryTake("search", RateKey.Of(Session.Id), out _)) { webBusy = false; webPaused = true; await InvokeAsync(StateHasChanged); return; }
+        _ = LoadStations(query, ct);
+        await SearchWeb(query, ct);
     }
 
     IReadOnlyList<LiveRadio.Station> stations = [];

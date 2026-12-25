@@ -792,7 +792,7 @@ fun TrackRow(
                 // the tick only for a song kept on this phone, in its format's colour (owner, 13 Dec, 1b6: "…"); the label says the codec
                 val mark = remember(t, AudioFacts.version, app.offline.stateRev) { libraryMarkColour(t)?.takeIf { app.offline.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE } }
                 if (mark != null) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(18.dp).clip(CircleShape).background(sc.bottom).padding(2.dp)
-                    .clip(CircleShape).background(mark).semantics { contentDescription = "In your library" }, contentAlignment = Alignment.Center) {
+                    .clip(CircleShape).background(mark).semantics { contentDescription = "Downloaded" }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.CHECK, Modifier.size(10.dp), Color(0xFF0F1014))
                 }
             } else if (index != null) {
@@ -3181,7 +3181,7 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
                 SectionHeader("Top result")
                 val owned = app.library.findSong(a.title, a.artist)
                 val play = { playSong(a.artist, a.title, "", a.durationMs, a.artUrl, a.url.takeIf { a.exact }) }
-                CatalogTopCard(a.title, a.artist, a.artUrl, if (owned != null) "In your library" else "", owned != null,
+                CatalogTopCard(a.title, a.artist, a.artUrl, "",
                     onOpen = play, onAct = play, onMore = { if (owned != null) openTrackSheet(app, nav, owned) else play() })
             }
             is com.ipodemu.library.LinkAnswers.ListOf -> {
@@ -3682,8 +3682,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         val st = dl[app.library.songKey(s.artist, s.title)]
                         val more = w.versions[versionKey(s)].orEmpty()
                         val line = st?.takeIf { it.stage != DownloadStage.DONE }?.let { x -> if (x.stage == DownloadStage.FAILED) x.message else com.ipodemu.library.DownloadTags.runningText(com.ipodemu.library.DownloadTags.stageText(x.stage, x.message)) }
-                            ?: listOfNotNull("In your library".takeIf { owned != null }, s.album.takeIf { it.isNotBlank() }).joinToString(" · ")
-                        CatalogTopCard(s.title, s.artist, s.artUrl, line, owned != null,
+                            ?: s.album
+                        CatalogTopCard(s.title, s.artist, s.artUrl, line,
                             onOpen = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) },
                             onAct = { searchFocus.clearFocus()
                                 if (owned != null) app.player.play(listOf(owned), 0, null, from = "search")
@@ -4011,7 +4011,7 @@ private fun AlbumCard(a: WebCatalog.Album, owned: Boolean, status: DownloadStatu
     val failed = status?.stage == DownloadStage.FAILED
     // a tap opens the album (its page when the library lacks it); only the badge on the cover downloads (owner, 6 Nov: a tap downloaded it)
     Column(Modifier.lively().width(132.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpen)
-        .semantics { contentDescription = "${a.cleanTitle}, ${a.kind} by ${a.artist}" + if (owned) ". In your library" else "" }) {
+        .semantics { contentDescription = "${a.cleanTitle}, ${a.kind} by ${a.artist}" }) {
         Box {
             RemoteArtImage(a.artUrl, Modifier.size(132.dp), corner = 6.dp)
             // 40 dp (it was 32): the one place on the card that downloads, so easy to hit and hard to miss for the cover's own tap
@@ -4219,7 +4219,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                 if (hiRes) HiResBadge(compact = true) else FormatChip(fmt)
-                Label(if (kept) "Downloaded" else "In your library", Modifier.align(Alignment.CenterVertically), color = sc.onBg.copy(alpha = .75f), maxLines = 2)
+                if (kept) Label("Downloaded", Modifier.align(Alignment.CenterVertically), color = sc.onBg.copy(alpha = .75f), maxLines = 2)
                 DownloadedMark(t.path, 15.dp)
             }
             IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
@@ -4236,7 +4236,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
  * doing and a big Download (owner, 3 Dec: it was a plain row in a thin box).
  */
 @Composable
-private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line: String, owned: Boolean, onOpen: () -> Unit, onAct: () -> Unit, onMore: () -> Unit, onPress: (() -> Unit)? = null) {
+private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line: String, onOpen: () -> Unit, onAct: () -> Unit, onMore: () -> Unit, onPress: (() -> Unit)? = null) {
     val sc = LocalScheme.current
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val cover = if (cfg.fontScale >= 1.3f || cfg.screenWidthDp < 340) 96.dp else 124.dp
@@ -4253,8 +4253,7 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // one catalog (owner, 10 Dec night: "not 'download'"): a tap plays it whether or not it is in the library, as the web's card
                 SerifTitle(title, size = if (title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
-                // "In your library" too, as the web's top result (parity list, 11 Dec), after the artist
-                KitTxt(artist + if (owned) " · In your library" else "", KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 2)
+                KitTxt(artist, KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 2)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -188,7 +188,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         askDj(words) { a ->
             if (a === DjAskAnswer.SORRY || a.say == "Sorry, I didn't catch that.") browseExec.execute {
                 val r = try { BrowseTree.searchPlay(words.removePrefix("play ").trim(), AppBrowseSource(App.of(ctx))) } catch (_: Exception) { null }
-                if (r != null) handler.post { play(r.tracks, r.index) }
+                if (r != null) handler.post { play(r.tracks, r.index, from = "search") }
             }
         }
     }
@@ -226,7 +226,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             App.of(ctx).library.requestDownload(c.artist, c.title, c.album, c.durationMs) { t ->
                 // landed while another song plays (it can take minutes on a weak line): it goes next rather than cut that one off (owner, 15 Dec)
                 if (plays != asked) return@requestDownload
-                if (isPlaying) { addNext(t); carNote("Got ${t.title}: it plays next") } else play(listOf(t), 0)
+                if (isPlaying) { addNext(t); carNote("Got ${t.title}: it plays next") } else play(listOf(t), 0, from = "search")
             }
             done()
             return true
@@ -246,7 +246,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             Diag.add("queue", "car: ${id.take(60)} -> ${r?.tracks?.size ?: 0} songs (library ${if (App.of(ctx).library.loaded) "loaded" else "NOT loaded"})")
             handler.post {
                 if (r != null && r.tracks.isNotEmpty() && !stillWanted()) { if (plays == asked && picks.newest(pick)) carNote("That took too long to load, so it didn't start") }
-                else if (r != null && r.tracks.isNotEmpty()) play(r.tracks, r.index, shuffle = BrowseTree.shuffleFor(id), context = name, contextId = key)
+                else if (r != null && r.tracks.isNotEmpty()) play(r.tracks, r.index, shuffle = BrowseTree.shuffleFor(id), context = name, contextId = key, from = BrowseTree.listenFrom(id))
                 // nothing to play: said on the car's screen, not silence (owner, 25 Nov: the car's buttons "…")
                 else if (picks.newest(pick)) carNote(if (!online()) "No signal, and nothing there is downloaded" else "Nothing to play there yet")
                 done()
@@ -1278,10 +1278,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         rememberPlace(tracks[idx], pos)
         // a shuffled queue keeps its play order (a reordered Up next must come back as it was left)
         val order = if (radio == null && exo.shuffleModeEnabled && tracks.size == exo.mediaItemCount) playOrderNow() else null
+        val from = App.of(ctx).queueFrom(); val auto = autoplayPaths.toHashSet()
         writer.execute {
             try {
                 val tmp = File(queueFile.path + ".tmp")
-                tmp.writeText(QueueStore.encode(tracks, idx, pos, order), Charsets.UTF_8)
+                tmp.writeText(QueueStore.encode(tracks, idx, pos, order, from, auto), Charsets.UTF_8)
                 if (!tmp.renameTo(queueFile)) { queueFile.delete(); tmp.renameTo(queueFile) }
             } catch (_: Exception) {}
         }
@@ -1314,6 +1315,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             val s = (if (ahead != null) ahead.get() else QueueStore.read(queueFile)) ?: return
             queue = s.tracks
             contextId = null; dj.newQueue()
+            listenFrom = s.from; autoplayPaths.clear(); autoplayPaths += s.auto   // its plays still say where they came from (4j9)
             lastStarted = s.tracks[s.index]   // a restore is not a new play (no history entry, no plays report)
             signal()   // asked once, here: the items below are made side by side, and each asks it
             exo.setMediaItems(com.ipodemu.Ahead.map("start-items", s.tracks) { item(it) }, s.index, s.positionMs)
@@ -1416,6 +1418,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The songs Autoplay put in this queue, so the log can tell them from the playlist's own (owner, 6 Nov: "…"). */
     private val autoplayPaths = HashSet<String>()
+    /** One Autoplay put in this queue, also after the app was closed and came back with it. */
+    fun addedByAutoplay(path: String) = path in autoplayPaths
     /** Counts the queues started (a playlist, an album, a search, the car): Autoplay's songs chosen for one queue never join the next (owner, 6 Nov: a
      *  playlist started while Autoplay was still choosing for the song before got its recommendations mixed in). */
     var queueGen = 0; private set

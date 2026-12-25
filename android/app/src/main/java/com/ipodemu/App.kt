@@ -182,6 +182,11 @@ class App : Application() {
         }
     }
 
+    /** Where the queue came from, for the listening log and the saved queue: its playlist, else where it was started, else its name. */
+    fun queueFrom(): String? = player.contextName?.let { n -> userData.playlists.firstOrNull { it.name == n }?.let { it.jfId ?: it.id } } ?: player.listenFrom
+        // Favourites, an album, a queue from the car: two thirds of the car's plays said nothing, so Autoplay learnt nothing from them (16 Dec)
+        ?: player.contextName?.takeIf { it.isNotBlank() }?.let { "list:$it" }
+
     /**
      * Keeps one listening event and sends what is waiting. A Play's context is the playlist it came from, "autoplay" for Autoplay's songs, else
      * where the queue was started ("search", "home"). Nothing here can stop or slow playback: a failure only leaves the event in the file for later.
@@ -190,10 +195,7 @@ class App : Application() {
         if (!t.isMusic) return
         if (com.ipodemu.playback.PrivateSession.keepsOut(kind) && com.ipodemu.playback.PrivateSession.on(prefs.privateUntil)) return
         try {
-            val ctx = context ?: if (kind != com.ipodemu.library.ListenKind.PLAY) null else if (autoplay.isAutoplay(t)) "autoplay"
-                else player.contextName?.let { n -> userData.playlists.firstOrNull { it.name == n }?.let { it.jfId ?: it.id } } ?: player.listenFrom
-                    // Favourites, an album, a queue from the car: two thirds of the car's plays said nothing, so Autoplay learnt nothing from them (16 Dec)
-                    ?: player.contextName?.takeIf { it.isNotBlank() }?.let { "list:$it" }
+            val ctx = context ?: if (kind != com.ipodemu.library.ListenKind.PLAY) null else if (autoplay.isAutoplay(t) || player.addedByAutoplay(t.path)) "autoplay" else queueFrom()
             val e = com.ipodemu.library.ListenEventJson.of(kind, t, heard, ctx, surface = if (player.carControllers > 0) "car" else "phone")
             val owner = prefs.accountUserId
             if (owner.isBlank()) return

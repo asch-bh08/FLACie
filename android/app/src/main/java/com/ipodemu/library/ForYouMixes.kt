@@ -70,17 +70,19 @@ object ForYouMixes {
             var scene = 0.0; for (x in a.tags) for (y in b.tags) scene = max(scene, GenreFamily.near(x, y))
             return 0.6 * scene + 0.04 * (if (a.year > 0 && b.year > 0) max(0.0, 1 - abs(a.year - b.year) / 15) else 0.0)
         }
-        // a mix's songs: artists best first, one round an artist before the next (wide before deep), more of each only when the artists run out
-        fun fill(from: List<Artist>, mix: String, take: Int, may: (Song) -> Boolean, cap: (Artist) -> Int, worth: ((Song) -> Double)? = null): List<Song> {
+        // a mix's songs: artists best first, one round an artist before the next (wide before deep), more of each only when the artists run out.
+        // [core]: the artists that go together for a real reason give their few songs each before any other comes in
+        fun fill(from: List<Artist>, mix: String, take: Int, may: (Song) -> Boolean, cap: (Artist) -> Int, core: ((Artist) -> Boolean)? = null, worth: ((Song) -> Double)? = null): List<Song> {
             val per = from.map { a -> a to a.songs.filter(may).map { it to (worth?.invoke(it) ?: (min(2.0, it.known) * 0.35 - if (it.recent) 0.5 else 0.0)) + noise(it.key, day, mix) }
                 .sortedWith(compareByDescending<Pair<Song, Double>> { it.second }.thenBy { it.first.key }).map { it.first } }.filter { it.second.isNotEmpty() }
             val got = ArrayList<Song>(); val taken = HashSet<Song>(); val used = HashMap<String, Int>(); val wantNew = (take * NEW_SHARE).roundToInt()
-            for (extra in 0..MOST_PER_ARTIST) for (pass in 0..1) for (round in 1..PER_LEAD + extra) for ((a, list) in per) {
+            for (step in (if (core == null) 0 else -1)..MOST_PER_ARTIST) { val extra = max(0, step); val asked = if (step < 0) per.filter { core!!(it.first) } else per
+            for (pass in 0..1) for (round in 1..PER_LEAD + extra) for ((a, list) in asked) {
                 if (got.size >= take) return got
                 val have = used[a.lead] ?: 0; if (have >= round || have >= min(MOST_PER_ARTIST, cap(a) + extra)) continue
                 val s = list.firstOrNull { it !in taken && (pass == 1 || worth != null || !it.isNew || got.count { g -> g.isNew } < wantNew) } ?: continue
                 taken.add(s); got.add(s); used[a.lead] = have + 1
-            }
+            } }
             return got
         }
         fun lay(list: List<Song>, mix: String) = space(list.sortedWith(compareBy<Song> { noise(it.key, day, "$mix/order") }.thenBy { it.key }).map { it.t to it.lead })
@@ -96,12 +98,14 @@ object ForYouMixes {
                 val mix = "daily$i"
                 val near = artists.values.filter { it !== start }.map { a -> val g = goes(start, a); a to (if (g >= 0.25) 1 else 0) + g * (0.7 + 0.3 * a.taste) + 0.35 * a.taste + 0.15 * noise(a.lead, day, mix) }
                     .sortedWith(compareByDescending<Pair<Artist, Double>> { it.second }.thenBy { it.first.lead }).take(LENGTH).map { it.first }
-                val list = fill(listOf(start) + near, mix, LENGTH, { it !in inDaily }, { if (it === start) PER_LEAD else PER_ARTIST })
-                if (wide(list, 5)) { inDaily.addAll(list); out += Mix(mix, "Daily Mix ${out.size + 1}", "${start.name} and similar", lay(list, mix)) }
+                val list = fill(listOf(start) + near, mix, LENGTH, { it !in inDaily }, { if (it === start) PER_LEAD else PER_ARTIST }, core = { it === start || goes(start, it) >= 0.25 })
+                if (wide(list, if (i == 0) 5 else 12)) { inDaily.addAll(list); out += Mix(mix, "Daily Mix ${out.size + 1}", "${start.name} and similar", lay(list, mix)) }
             }
             val tops = byTaste.take(8); val likely = artists.values.associateWith { a -> max(a.taste, tops.maxOf { t -> if (t === a) 0.0 else goes(t, a) * t.taste }) }
             fun near(mix: String, luck: Double) = artists.values.map { it to likely.getValue(it) + luck * noise(it.lead, day, mix) }.sortedWith(compareByDescending<Pair<Artist, Double>> { it.second }.thenBy { it.first.lead }).map { it.first }
-            val suggested = fill(near("suggested", 0.3), "suggested", LENGTH, { !it.recent && it !in inDaily }, { PER_ARTIST })
+            // (not in a Daily Mix either, unless the library is so small that they hold nearly all of it)
+            var suggested = fill(near("suggested", 0.3), "suggested", LENGTH, { !it.recent && it !in inDaily }, { PER_ARTIST })
+            if (!wide(suggested, 12)) suggested = fill(near("suggested", 0.3), "suggested", LENGTH, { !it.recent }, { PER_ARTIST })
             if (wide(suggested, 5)) out += Mix("suggested", "Suggested for You", "Based on what you play", lay(suggested, "suggested"))
             val repeat = order.filter { it.plays >= 2 }.sortedWith(compareByDescending<Song> { it.plays }.thenBy { it.key }).take(25).map { it.t }
             if (repeat.size >= 3) out += Mix("repeat", "On Repeat", "Your most played", repeat)

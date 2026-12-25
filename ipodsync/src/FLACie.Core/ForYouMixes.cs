@@ -152,7 +152,7 @@ public static class ForYouMixes
                     .Select(x => (x.A, Rank: (x.Near >= 0.25 ? 1 : 0) + x.Near * (0.7 + 0.3 * x.A.Taste) + 0.35 * x.A.Taste + 0.15 * Noise(x.A.Lead, day, mix)))
                     .OrderByDescending(x => x.Rank).ThenBy(x => x.A.Lead, StringComparer.Ordinal).Take(Length).Select(x => x.A).ToList();
                 var list = Fill(near.Prepend(start), mix, Length, s => !inDaily.Contains(s), a => a == start ? PerLead : PerArtist, core: a => a == start || Goes(start, a) >= 0.25);
-                if (!Wide(list, 5)) continue;
+                if (!Wide(list, i == 0 ? 5 : 12)) continue;   // (a small library makes one Daily Mix, not two scraps after it)
                 inDaily.UnionWith(list);
                 outp.Add(new(mix, $"Daily Mix {outp.Count + 1}", $"{start.Name} and similar", Lay(list, mix)));
             }
@@ -163,7 +163,7 @@ public static class ForYouMixes
             IEnumerable<Artist> Likely(string mix, double luck) => artists.Values.OrderByDescending(a => likely[a] + luck * Noise(a.Lead, day, mix)).ThenBy(a => a.Lead, StringComparer.Ordinal);
             // Suggested: near what they play, not heard lately; not in a Daily Mix either, unless the library is so small that they hold nearly all of it
             var suggested = Fill(Likely("suggested", 0.3), "suggested", Length, s => !s.Recent && !inDaily.Contains(s), _ => PerArtist);
-            if (!Wide(suggested, 5)) suggested = Fill(Likely("suggested", 0.3), "suggested", Length, s => !s.Recent, _ => PerArtist);
+            if (!Wide(suggested, 12)) suggested = Fill(Likely("suggested", 0.3), "suggested", Length, s => !s.Recent, _ => PerArtist);
             if (Wide(suggested, 5)) outp.Add(new("suggested", "Suggested for You", "Based on what you play", Lay(suggested, "suggested")));
             // On Repeat says what was played most, so nothing is held back for its artist
             var repeat = order.Where(s => s.Plays >= 2).OrderByDescending(s => s.Plays).ThenBy(s => s.Key, StringComparer.Ordinal).Select(s => s.T).Where(new SongVersions().Add).Take(25).ToList();

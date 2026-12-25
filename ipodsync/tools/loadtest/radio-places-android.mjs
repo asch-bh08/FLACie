@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
 import { Station, freePort } from './radio-lab.mjs';
-import { sh, sleep, setAdb, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, requireEmulator } from './adbui.mjs';
+import { drag, sh, sleep, setAdb, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, requireEmulator } from './adbui.mjs';
 import { signIn, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -47,9 +47,12 @@ async function shade(re) {
   return null;
 }
 const shut = async () => { sh('cmd statusbar collapse'); await sleep(1500); };
-/** Down the page to a node; back at the top first. */
-async function down(re, most = 12) { for (let i = 0; i < 4; i++) sh('input swipe 540 700 540 1700 200'); await sleep(1200);
-  for (let i = 0; i < most; i++) { const u = await dumpSure(), x = u.find((v) => re.test(label(v)) && v.cy < 1800); if (x) return { x, u }; sh('input swipe 540 1600 540 900 450'); await sleep(1100); } return null; }
+/** Down the page to a node; back at the top first, unless [here]. Dragged step by step, as a finger does: with quick swipes one after another a live station
+ *  under the finger once started (25 Dec, run 51733494845). What plays is looked at after each drag, so a scroll that starts something is seen ([scrolledInto]). */
+let scrolledInto = '';
+async function pull(y1, y2) { const was = on(); drag(540, y1, 540, y2, 8); await sleep(900); if (on() !== was && !scrolledInto) { scrolledInto = `${was} became ${on()}, dragged from ${y1} to ${y2}`; shot(path.join(SHOTS, 'scrolled-into.png')); } }
+async function down(re, { most = 14, here = false } = {}) { if (!here) for (let i = 0; i < 4; i++) await pull(700, 1700);
+  for (let i = 0; i < most; i++) { const u = await dumpSure(), x = u.find((v) => re.test(label(v)) && v.cy < 1800); if (x) return { x, u }; await pull(1600, 900); } return null; }
 
 if (!check('signed in', await signIn(`http://10.0.2.2:${PORT}`))) done();
 await dismissGuide(); await sleep(12000);
@@ -72,7 +75,8 @@ if (radio) {
   const c = cards()[0]; check('the saved station stands first in it', !!c && (c.desc || '').includes(GOLD), cards().map((x) => x.desc).join(' | ')); shot(path.join(SHOTS, 'home-row.png'));
   const h = (await down(/^Radio$/))?.x; if (h) { tapNode(h); await sleep(3500); }
 }
-const yours = await down(/^Your stations$/); check('Radio: Your stations, with the one saved from the notification', !!yours && !!(await down(new RegExp(GOLD))), words(dump()));
+const yours = await down(/^Your stations$/); check('Radio: Your stations, with the one saved from the notification', !!yours && !!(await down(new RegExp(`^${GOLD}`), { here: true, most: 3 })), words(dump()));
+check('scrolling Home and Radio starts no station by itself', !scrolledInto, scrolledInto);
 const freq = await down(/^Frequently played$/); check('Radio: Frequently played', !!freq, words(dump()));
 if (freq) { sh('input swipe 540 1500 540 1100 400'); await sleep(1200); const u = await dumpSure(), h = u.find((x) => label(x) === 'Frequently played'), end = u.find((x) => /^(Local radio|Popular)/.test(label(x)) && x.cy > (h?.cy ?? 0));
   const in_ = (name) => u.some((x) => label(x).includes(name) && x.cy > (h?.cy ?? 0) && x.cy < (end?.cy ?? 9999)); check('both stations that were played are in it', in_(FM) && in_(GOLD), words(u)); shot(path.join(SHOTS, 'frequent.png')); }

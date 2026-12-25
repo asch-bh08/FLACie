@@ -59,7 +59,7 @@ const tabs = () => h.filter((x) => /^(Playlists|Quick picks)$/.test(label(x)) &&
 const both = ['Playlists', 'Quick picks'].every((w) => tabs().some((x) => label(x) === w));
 check('both sets are there', both);
 check('five covers out, all inside the screen', st.ring.length === 5 && st.ring.every((x) => x.cx - x.w / 2 >= 0 && x.cx + x.w / 2 <= 1080), `${st.ring.length}`);
-check('no greeting', !h.some((x) => /^Good (morning|afternoon|evening)/.test(label(x))));
+check('no greeting on the page (it is said in the search box, 4j5)', !h.some((x) => /^Good (morning|afternoon|evening)/.test(label(x)) && x.cy > (tabs()[0]?.cy ?? 0) - 60));
 
 // 1. dragged sideways over the big cover, slowly
 {

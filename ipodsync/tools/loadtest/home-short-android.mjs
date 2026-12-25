@@ -55,8 +55,16 @@ await signIn(`http://10.0.2.2:${PORT}`); await dismissGuide(); await sleep(5000)
 let u = await look(), m = big(u); pic('home'); check('the big cover is there', !!m, u.map(label).filter(Boolean).slice(0, 14).join(' | ')); if (!m) process.exit(1);
 { const r = by(u, 'Random picks'), first = r && u.filter((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && x.cy > r.cy).sort((a, b) => a.cx - b.cx)[0]; check('the row of picks starts at its first tile, whole', !!first && first.cx - first.w / 2 >= 8 && first.w > 200, `${first && Math.round(first.cx - first.w / 2)}, ${first?.w} px`); }
 const dp = Number((String(sh('wm density')).match(/(\d+)\s*$/) || [0, 420])[1]) / 160;
-// (24 Dec: a phone says no greeting until its place is chosen, 4j5)
-check('nothing stands over the tabs', !u.some((x) => /^Good (morning|afternoon|evening)/.test(label(x))));
+// 4j5 (25 Dec): the greeting is said inside the search box for a few seconds as the app opens, then the week, then it is the search box again. Nothing on the page
+// stands lower for it: the big cover is where it was. Three tries: a slow emulator can read the screen only every few seconds.
+{ const HI = /^Good (morning|afternoon|evening)/, hint = (x) => /^Search( songs, albums, artists)?$/.test(x.text || ''); let hi, during, seen = [];
+  for (let k = 0; k < 3 && !hi; k++) { sh(`am force-stop ${PKG}`); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); const t0 = Date.now();
+    while (Date.now() - t0 < 16000 && !hi) { const v = dump() ?? []; hi = v.find((x) => HI.test(label(x))); if (hi) { during = v; pic('hello'); } } }
+  const box = during?.find((x) => /^What's this song/.test(label(x)));
+  check('the greeting is said when the app opens', !!hi, label(hi ?? {}));
+  check('...inside the search box, whole', !!hi && !!box && Math.abs(hi.cy - box.cy) < 12 && hi.x2 <= box.x1 + 8 && hi.x1 >= 0, hi && box ? `${hi.x1}-${hi.x2} at ${hi.cy}, the box's end at ${box.x1}, ${box.cy}` : '');
+  const m0 = during && big(during); check('...and nothing on the page moves for it', !!m0 && Math.abs(m0.cy - m.cy) < 4, `${m0?.cy} / ${m.cy}`);
+  await sleep(9000); u = await look(); m = big(u); pic('hello-after'); check('after it the search box is itself again', u.some(hint) && !u.some((x) => HI.test(label(x)))); if (!m) process.exit(1); }
 check('no DJ button floats over Home (4k8)', !u.some((x) => /^Ask the DJ how$/.test(label(x))));
 check('no Play and no Spin button', !u.some((x) => /^(Play|Spin|Spinning)$/.test(label(x)) && x.cy < 1500));
 check('nothing touches the big cover', ring(u, m).length >= 3 && [...ring(u, m), by(u, 'Its songs'), by(u, 'Shuffle')].every((x) => x && gap(m, x) >= 7 * dp), `${ring(u, m).map((x) => Math.round(gap(m, x) / dp)).join(', ')} dp`);

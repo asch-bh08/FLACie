@@ -296,7 +296,7 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
                 KitTxt("Or share it with people, one by one:", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 val list = people
                 when {
-                    list == null -> KitTxt("Looking for people", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                    list == null -> KitTxt("Looking for people…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
                     list.isEmpty() -> KitTxt(problem ?: "Nobody else on this server yet.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
                     else -> list.forEachIndexed { i, (uid, name) ->
                         val on = uid in with

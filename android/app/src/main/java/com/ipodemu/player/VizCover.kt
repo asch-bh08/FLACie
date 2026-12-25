@@ -43,6 +43,11 @@ internal object VizCover {
     /** How far from the top the room of a graph behind the player begins, in dp: under its name; Dust and Aura fill it all. */
     fun top(mode: String): Int = if (mode == "dust" || mode == "aura") 0 else 120
 
+    /** What the switch does, under its name (4j0, 24 Dec): the cover stands above the graph now, so no word of "behind". */
+    const val LINE = "Moves softly with the music"
+    /** What a screen reader says of the switch: its name, whether it is on, and what it does. */
+    fun says(on: Boolean): String = "Breathing cover, ${if (on) "on" else "off"}. $LINE"
+
     /** One breath, in seconds, and how often it is moved on: steps of under half a pixel, so more often would only cost battery. */
     const val BREATH = 3.6f
     const val STEP_MS = 66L
@@ -56,12 +61,12 @@ internal fun VizCoverRow(accent: Color, ground: Color, modifier: Modifier = Modi
     val prefs = LocalApp.current.prefs; val on = VizCover.on(prefs); val ink = Color(0xFFF4EFE6); val shape = RoundedCornerShape(18.dp)
     Box(modifier.fillMaxWidth()) {
         Row(Modifier.lively().widthIn(max = 380.dp).fillMaxWidth().heightIn(min = 60.dp).clip(shape).background(ground.copy(alpha = .55f))
-            .semantics(mergeDescendants = true) { contentDescription = "Breathing cover, ${if (on) "on" else "off"}"; role = Role.Switch }
+            .semantics(mergeDescendants = true) { contentDescription = VizCover.says(on); role = Role.Switch }
             .clickable { VizCover.set(prefs, !on) }.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f).clearAndSetSemantics { }) {
                 KitTxt("Breathing cover", KitStyle.SMALL, ipod = 14f, color = ink, weight = FontWeight.SemiBold, maxLines = 2)
-                KitTxt("Moves softly with the music", KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .72f), maxLines = 2)
+                KitTxt(VizCover.LINE, KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .72f), maxLines = 2)
             }
             Switch(on, accent = accent)
         }

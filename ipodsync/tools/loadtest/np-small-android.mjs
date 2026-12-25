@@ -1,0 +1,192 @@
+// Four small things of 24 Dec on the phone, at its own size, on the smallest one (with the usual and the biggest text) and on a tablet. Prints PASS/FAIL lines.
+//   4j1  the floating DJ button lies over no Play button at any scroll place of Home
+//   4j3  Jellyfin's mark on Now Playing wears the page's theme colour and reads on its chip
+//   4j0  the breathing cover's switch is the last row of the visualisers, under Bit rate, and says what it does
+//   4i8  pictures of the open graphs while a song plays: that no cover lies behind them is looked at, not measured (so is: no wave sign before the quality)
+//   node squad/test/check.mjs --walk "np-small-android.mjs"
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, has, find, label, tapNode, drag, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { signIn, welcomeAway } from './signin-ui.mjs';
+import { requireMock } from './require-mock.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8299)), SHOTS = arg('shots', 'C:/wt/android-shots/np-small'), PKG = 'app.flacie';
+setAdb(arg('adb', '')); fs.mkdirSync(SHOTS, { recursive: true });
+const MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
+// a minute with a beat and a tune, so the graphs have something to draw (the mock's own songs are silent)
+const MUSIC = path.join(SHOTS, 'music.wav');
+{ const R = 22050, n = R * 60, w = Buffer.alloc(44 + n * 4); w.write('RIFF', 0); w.writeUInt32LE(36 + n * 4, 4); w.write('WAVEfmt ', 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(2, 22);
+  w.writeUInt32LE(R, 24); w.writeUInt32LE(R * 4, 28); w.writeUInt16LE(4, 32); w.writeUInt16LE(16, 34); w.write('data', 36); w.writeUInt32LE(n * 4, 40);
+  const notes = [220, 277, 330, 440, 370, 330, 277, 247];
+  for (let i = 0; i < n; i++) { const t = i / R, beat = t % .5, v = Math.sin(2 * Math.PI * 55 * beat) * Math.exp(-beat * 9) * .6 + Math.sin(2 * Math.PI * notes[Math.floor(t * 4) % 8] * t) * .3 + (Math.random() - .5) * .2;
+    const s = Math.round(Math.max(-1, Math.min(1, v)) * 30000); w.writeInt16LE(s, 44 + i * 4); w.writeInt16LE(Math.round(s * .7), 46 + i * 4); }
+  fs.writeFileSync(MUSIC, w); }
+const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--played', '30', '--colours', '--album-art', '0', '--audio', MUSIC], { stdio: 'ignore', windowsHide: true });
+const reset = () => { for (const c of ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0']) sh(c, { quiet: true }); };
+process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
+for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
+
+const results = [];
+const snap = (n) => shot(path.join(SHOTS, n + '.png'));
+const check = (name, ok, info = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); if (!ok) snap(`failed-${results.length}`); };
+const done = () => { reset(); const f = results.filter((r) => !r).length; console.log(`np-small: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
+const words = (u) => (u || []).map(label).filter(Boolean).slice(0, 40).join(' | ');
+
+/** The screen, read while nothing plays: a moving screen is never still, and uiautomator gives nothing. */
+const pause = async () => { if (mediaSession().state === 3) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); } };
+const read = async () => { await pause(); for (let i = 0; i < 5; i++) { const u = dump(); if (u && u.length > 5) return u; await sleep(900); } return dump() || []; };
+let W = 1080, H = 2400, DP = 2.625;
+const measure = () => { const s = sh('wm size', { quiet: true }), d = sh('wm density', { quiet: true });
+  const m = /Override size: (\d+)x(\d+)/.exec(s) || /Physical size: (\d+)x(\d+)/.exec(s), dd = /Override density: (\d+)/.exec(d) || /Physical density: (\d+)/.exec(d);
+  W = Number(m[1]); H = Number(m[2]); DP = Number(dd[1]) / 160; };
+// a tab: the lowest thing with exactly its name (a tablet may have them in a rail at the side)
+const tapNav = async (name) => { const n = (await read()).filter((x) => label(x).toLowerCase() === name.toLowerCase()).sort((a, b) => b.cy - a.cy || a.cx - b.cx)[0]; if (n) tapNode(n); await sleep(1800); return !!n; };
+const launch = async () => { sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000); };
+/** FLACie closed whole before the screen or the text size changes (the emulator itself stopped when graphs opened in an app that had lived through one, viz walk). */
+const setScreen = async (size, density, font) => {
+  await pause(); sh(`am force-stop ${PKG}`); await sleep(600); reset();
+  if (size) { sh(`wm size ${size}`); sh(`wm density ${density}`); }
+  sh(`settings put system font_scale ${font}`); await sleep(4000); measure(); await launch();
+};
+
+// ---- 4j1: Home, step by step ----
+const isDj = (x) => /^Ask the DJ how$/.test(label(x));
+// a Play button: named so, and of a button's size (the big cover is named "Play ..." too, and is no button)
+const isPlay = (x) => /^(Play|Pause)( |$)/.test(label(x)) && x.w > 0 && x.w <= 120 * DP && x.h > 0 && x.h <= 120 * DP;
+const overlap = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+async function djWalk(size) {
+  await tapNav('Home');
+  for (let i = 0; i < 6; i++) { drag(W / 2, H * .35, W / 2, H * .75); await sleep(400); }
+  await sleep(1500);
+  const places = [], on = [], seen = new Set(); let last = '', same = 0;
+  for (let step = 0; step < 90 && same < 2; step++) {
+    const u = await read(), dj = u.find(isDj), plays = u.filter(isPlay);
+    if (dj) { for (const p of plays) if (overlap(dj, p)) { on.push(`step ${step}: ${label(p)} ${p.x1},${p.y1}-${p.x2},${p.y2} under DJ ${dj.x1},${dj.y1}-${dj.x2},${dj.y2}`); snap(`${size}-dj-over-${on.length}`); }
+      places.push({ dj, plays }); }
+    const now = u.map((x) => `${label(x)}@${x.cy}`).join(); same = now === last ? same + 1 : 0; last = now;
+    drag(W / 2, H * .6, W / 2, H * .6 - 64 * DP); await sleep(700);
+  }
+  snap(`${size}-home-end`);
+  check(`${size}, 4j1: the DJ button is on Home while it scrolls`, places.length >= 3, `${places.length} places read`);
+  check(`${size}, 4j1: at no scroll place does it lie on a Play button`, places.length >= 3 && !on.length, on.slice(0, 4).join('; '));
+  if (!places.length) return;
+  // where it rests: the place it stood most often. A Play that came level with that place made it move, or passed beside it
+  const count = new Map(); for (const { dj } of places) count.set(`${dj.x1},${dj.y1}`, (count.get(`${dj.x1},${dj.y1}`) ?? 0) + 1);
+  const [rx, ry] = [...count].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number), d = places[0].dj, rest = { x1: rx, y1: ry, x2: rx + d.w, y2: ry + d.h };
+  for (const { plays } of places) for (const p of plays) if (overlap(rest, p)) seen.add(label(p));
+  check(`${size}, 4j1: a Play button did come to the button's own place (else nothing was tried)`, seen.size > 0, [...seen].join(', ') || 'none came there');
+  if (size === 'phone') check(`${size}, 4j1: Mixes for you's Play was one of them`, [...seen].some((s) => /Mixes for you/.test(s)), [...seen].join(', '));
+}
+
+// ---- Now Playing ----
+const isMark = (x) => /^Playing from Jellyfin$/.test(label(x));
+const isNp = (u) => !!u && u.some((x) => isMark(x) || /^(Close Now Playing|Collapse|Close player|Add to liked songs|Remove from liked songs)/.test(label(x)));
+const barNext = (u) => u.filter((x) => label(x) === 'Next' && x.cy > H * .6).sort((a, b) => b.cy - a.cy)[0];
+async function openNowPlaying() {
+  let u = await read(); if (isNp(u)) return u;
+  const cover = u.find((x) => /Open Now Playing/.test(label(x))), next = barNext(u);
+  if (cover) tapNode(cover); else if (next) sh(`input tap ${Math.round(W * .3)} ${next.cy}`); else return null;
+  await sleep(2500); u = await read(); const ok = u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(800); u = await read(); }
+  return isNp(u) ? u : null;
+}
+async function playSomething() {
+  await tapNav('Home');
+  let u = await read(); if (barNext(u)) return true;
+  for (let i = 0; i < 8; i++) {
+    const p = u.find((x) => isPlay(x) && x.cy > H * .1 && x.cy < H * .8) ?? u.find((x) => /^Play /.test(label(x)) && x.cy < H * .8);
+    if (p) { tapNode(p); for (let k = 0; k < 60 && mediaSession().state !== 3; k++) await sleep(300); if (mediaSession().state === 3) break; }
+    drag(W / 2, H * .65, W / 2, H * .4); await sleep(1000); u = await read();
+  }
+  await sleep(1500); return !!barNext(await read());
+}
+
+// ---- 4j3: the mark's colour, read from the screen itself ----
+function pixels() {
+  const b = adb(['exec-out', 'screencap'], { buffer: true, timeout: 30000 }), w = b.readUInt32LE(0), h = b.readUInt32LE(4), off = b.length - w * h * 4;
+  return (n, part = 1) => { const out = [], mx = n.w * (1 - part) / 2, my = n.h * (1 - part) / 2;
+    for (let y = Math.max(0, Math.round(n.y1 + my)); y < Math.min(h, n.y2 - my); y++) for (let x = Math.max(0, Math.round(n.x1 + mx)); x < Math.min(w, n.x2 - mx); x++) { const i = off + (y * w + x) * 4; out.push([b[i], b[i + 1], b[i + 2]]); }
+    return out; };
+}
+/** The colour most of [px] are of (roughly: in steps of 16). */
+const most = (px) => { const m = new Map(); for (const p of px) { const k = p.map((v) => v >> 4).join(); const e = m.get(k) ?? [0, p]; e[0]++; m.set(k, e); } return [...m.values()].sort((a, b) => b[0] - a[0])[0]?.[1] ?? [0, 0, 0]; };
+const lum = (p) => { const c = p.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+const contrast = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+const hsl = ([r, g, b]) => { const M = Math.max(r, g, b), d = M - Math.min(r, g, b); return { h: !d ? 0 : 60 * (M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4), d }; };
+async function mark(size, must) {
+  for (let song = 1; song <= 2; song++) {
+    const u = await openNowPlaying(); if (!u) { check(`${size}, 4j3: Now Playing opens`, false, words(dump())); return; }
+    const m = u.find(isMark); snap(`${size}-np-${song}`);
+    if (!m) { if (must) check(`${size}, 4j3: Jellyfin's mark is on Now Playing`, false, words(u)); else console.log(`SKIP ${size}, 4j3: this small screen shows no quality row, so no mark (see ${size}-np-${song}.png)`); return; }
+    const play = u.filter((x) => /^(Play|Pause)$/.test(label(x))).sort((a, b) => b.w * b.h - a.w * a.h)[0];
+    await sleep(600); const at = pixels(), chip = at(m), ground = most(chip);
+    const ink = chip.filter((p) => contrast(p, ground) > 2).sort((a, b) => contrast(b, ground) - contrast(a, ground)), solid = ink.slice(0, Math.ceil(ink.length / 2));
+    const colour = [0, 1, 2].map((i) => solid.map((p) => p[i]).sort((a, b) => a - b)[solid.length >> 1] ?? 0), theme = play ? most(at(play, .6)) : null;
+    check(`${size}, 4j3, song ${song}: the mark reads on its chip`, solid.length > 10 && contrast(colour, ground) >= 4.3, `${colour} on ${ground}, ${contrast(colour, ground).toFixed(1)} to 1`);
+    const c = hsl(colour), t = theme && hsl(theme);
+    check(`${size}, 4j3, song ${song}: it wears the colour of the Play button`, !!t && (t.d < 40 || Math.abs((c.h - t.h + 540) % 360 - 180) <= 30), `mark ${colour} hue ${Math.round(c.h)}, Play ${theme} hue ${t ? Math.round(t.h) : '-'}`);
+    const q = u.find((x) => /^(FLAC|HI-RES|ALAC|WAV|MP3|AAC|OGG|OPUS)\b/i.test(label(x)) && Math.abs(x.cy - m.cy) < 24 * DP);
+    console.log(`LOOK ${size}, 4j3, song ${song}: the quality reads "${q ? label(q) : '?'}"; no wave sign before it (${size}-np-${song}.png)`);
+    const next = u.find((x) => label(x) === 'Next'); if (song === 1 && next) { tapNode(next); await sleep(3500); }
+  }
+}
+
+// ---- 4j0 and 4i8: the visualisers ----
+const GRAPHS = /^(Ribbons|Round bars|Landscape|Drops|Spectrum|Visualizer|Spectrogram|Loudness|Circle|Waveform|Orbit|Skyline|Dust|Bars|Aura|Stereo|Mono)$/;
+const isSwitch = (x) => /^Breathing cover, (on|off)\b/.test(label(x));
+const tiles = (u) => u.filter((x) => GRAPHS.test(label(x)));
+const openGraph = (u) => u.map((x) => /^(.+?)\. .*Tap for all the graphs/.exec(x.desc || label(x))?.[1]).find(Boolean);
+/** A finger inside the wall: from its lowest graph up (or down) by a good part of it; the wall is only a part of the screen. */
+const wallDrag = async (u, down = false) => {
+  const t = [...tiles(u), ...u.filter((x) => isSwitch(x) || /^Bit rate, /.test(label(x)))]; if (!t.length) return false;
+  const x = t[0].cx, low = Math.max(...t.map((n) => n.cy)), high = Math.min(...t.map((n) => n.cy)), far = Math.max(low - high, 90 * DP);
+  if (down) drag(x, high, x, Math.min(H - 60 * DP, high + far)); else drag(x, low, x, Math.max(60 * DP, low - far));
+  await sleep(1100); return true;
+};
+async function visualisers(size) {
+  let u = await openNowPlaying(); if (!u) { check(`${size}, 4j0: Now Playing opens`, false, words(dump())); return; }
+  const button = (v) => v.find((x) => /^(Visuals|Visualisers)$/.test(label(x)));
+  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); u = await read(); } }
+  const b = button(u); if (b) { tapNode(b); await sleep(2500); }
+  u = await read(); if (!tiles(u).length && openGraph(u)) { key('KEYCODE_BACK'); await sleep(1500); u = await read(); }
+  check(`${size}, 4j0: the visualisers open on their wall`, !!b && tiles(u).length > 0, words(u)); if (!tiles(u).length) return;
+  for (let i = 0; i < 16 && !tiles(u).some((x) => label(x) === 'Ribbons'); i++) { if (!await wallDrag(u, true)) break; u = await read(); }
+  snap(`${size}-wall-top`);
+  { const s = u.find(isSwitch), first = tiles(u)[0]; check(`${size}, 4j0: no switch over the graphs`, !s || (!!first && s.cy > first.cy), s ? `switch at ${s.cy}` : ''); }
+  let last = '';
+  for (let i = 0; i < 24; i++) { const now = u.map((x) => `${label(x)}@${x.cy}`).join(); if (now === last) break; last = now; if (!await wallDrag(u)) break; u = await read(); }
+  snap(`${size}-wall-end`);
+  const s = u.find(isSwitch), rate = u.find((x) => /^Bit rate, /.test(label(x)));
+  check(`${size}, 4j0: the switch is at the wall's end, under Bit rate`, !!s && !!rate && s.cy > rate.cy && tiles(u).every((t) => t.cy < s.cy), s ? `switch ${s.y1}-${s.y2}, Bit rate ${rate ? rate.y2 : 'not in sight'}` : words(u));
+  check(`${size}, 4j0: it is whole`, !!s && s.x1 >= 0 && s.x2 <= W && s.h >= 58 * DP, s ? `${s.w}x${s.h} at ${s.x1},${s.y1} on ${W}x${H}` : 'not there');
+  check(`${size}, 4j0: on, and its second line says it moves with the music`, !!s && label(s) === 'Breathing cover, on. Moves softly with the music', s ? label(s) : 'not there');
+  // 4i8: a few graphs open while the song plays, for the eye
+  for (let i = 0; i < 16 && !tiles(u).some((x) => label(x) === 'Ribbons'); i++) { if (!await wallDrag(u, true)) break; u = await read(); }
+  const r = tiles(u).find((x) => label(x) === 'Ribbons'); if (r) { tapNode(r); await sleep(2000); }
+  u = await read(); check(`${size}, 4i8: a graph opens`, openGraph(u) === 'Ribbons', openGraph(u) ?? words(u));
+  const live = async (name) => { key('KEYCODE_MEDIA_PLAY'); await sleep(2500); snap(`${size}-graph-${name}`); await pause(); console.log(`LOOK ${size}, 4i8: no cover behind ${name} (${size}-graph-${name}.png)`); };
+  if (openGraph(u)) await live('ribbons');
+  for (let i = 0; i < 2; i++) { const p = find(await read(), 'Previous graph'); if (p) { tapNode(p); await sleep(1500); } }   // round past Bit rate to Stereo
+  u = await read(); if (openGraph(u)) await live('stereo');
+  for (let i = 0; i < 3; i++) { if (barNext(await read())) break; key('KEYCODE_BACK'); await sleep(1500); }
+}
+
+requireEmulator(); await requireMock(MOCK); reset(); measure();
+process.on('exit', reset);   // (the screen and the text size are put back whatever happens)
+process.on('uncaughtException', (e) => { check('the walk ran to its end', false, e?.message || String(e)); done(); });
+try { await signIn(DEVICE_MOCK); check('signed in', true); } catch (e) { check('signed in', false, e.message); done(); }
+await sleep(4000); measure(); await tapNav('Home'); await welcomeAway();
+
+check('a song plays', await playSomething(), words(dump())); if (!results.at(-1)) done();   // (no bar, no Now Playing: nothing after it could say anything)
+for (const [size, px, density, font] of [['phone', null, 0, 1], ['smallest', '720x1280', 360, 1], ['smallest-big-text', '720x1280', 360, 2], ['tablet', '1600x2560', 320, 1]]) {
+  if (size !== 'phone') await setScreen(px, density, font);
+  if (!barNext(await read()) && !await playSomething()) { check(`${size}: the player's bar is there`, false, words(dump())); continue; }
+  await djWalk(size);
+  await mark(size, size === 'phone' || size === 'tablet');
+  await visualisers(size);
+}
+done();

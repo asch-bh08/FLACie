@@ -57,3 +57,13 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) test.describe(`${w}x${h
     expect(next[0]).toBe('Paper Moon'); expect(next.filter((t) => /long way down/i.test(t))).toEqual([]);
   });
 });
+
+test('with Autoplay off nothing comes after it and that is said; on again, other songs do', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await album(page, 'Lab Joy', 'Dreamer'); await page.locator('.tracks .track-main').nth(1).click(); await upNext(page);
+  const on = page.getByRole('switch', { name: /Autoplay/ }).first(), rows = page.locator('.upnext li.q-item:not(.q-played)');
+  if (!await on.isVisible()) await page.locator('.upnext, .ls-queue').getByRole('button', { name: /more|options/i }).first().click();
+  await on.uncheck(); await expect(rows).toHaveCount(0); await expect(page.getByText('Nothing after this song')).toBeVisible();
+  await on.check(); await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+  expect((await rows.locator('b').allTextContents()).filter((t) => /dreamer/i.test(t))).toEqual([]);
+});

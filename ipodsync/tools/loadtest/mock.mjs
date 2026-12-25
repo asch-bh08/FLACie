@@ -171,6 +171,7 @@ function releaseSlot() { if (cfg.capacity <= 0) return; const next = waiting.shi
 const sockets = new Set();
 let lyr = { asked: 0 }, noWords = false, lyricsMoved = 0, lyricsOn = false, qcHold = false;
 const remix = { on: false, asked: [], at: 0 };
+let mixesAsked = 0, mixes = null;   // null: no FLACie Web with mixes; else the number its songs start at (/__mixes?from=)
 let djOn = null;   // null: no FLACie Web, so no DJ; else whether the DJ talks
 const LYRICS = ['Under the city lights we run', 'Every heartbeat calling out your name',
   'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this', 'Sing it loud and never let it go',
@@ -289,6 +290,11 @@ http.createServer(async (req, res) => {
     return json(res, 200, { lyrics: lyricsOn }); }
   // GET /__remix?web=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, with a remix studio that makes a version in about 6 s (3r1); ?asked=1 says what was asked
   if (p === '/__remix') { if (q.get('web')) { remix.on = true; prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; } return json(res, 200, remix); }
+  // GET /__mixes?web=http://10.0.2.2:PORT&from=100: this server is also the account's FLACie Web there and sends today's mixes, songs from that number on (4j9, mixes-android.mjs);
+  // another from= later: the same mixes with other songs in them, as a server would send that had worked them out anew
+  if (p === '/__mixes') { if (q.has('from')) mixes = Number(q.get('from')); if (q.get('web')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('web') } } }) }; return json(res, 200, { from: mixes, asked: mixesAsked }); }
+  if (mixes !== null && p === '/api/recommend/mixes') { mixesAsked++; return json(res, 200, { mixes: [['daily0', 'Daily Mix 1', 0], ['daily1', 'Daily Mix 2', 30]].map(([id, title, at]) => ({ id, title, subtitle: 'From the server',
+    tracks: songs.slice(mixes + at, mixes + at + 30).map((x) => ({ path: 'jf:' + x.Id, title: x.Name, artist: x.Artists[0] })) })) }); }
   // GET /__dj?web=http://10.0.2.2:PORT[&on=1]: this server is also the account's FLACie Web there, with a DJ (off unless on=1), so the player's bars show its
   // DJ and microphone buttons as at home (4d4); nothing is ever said
   if (p === '/__dj') { if (q.get('web')) { djOn = q.get('on') === '1'; const had = JSON.parse(prefs.CustomPrefs?.['ipodplayer.profile'] ?? '{"v":1}'); prefs.CustomPrefs = { ...prefs.CustomPrefs, 'ipodplayer.profile': JSON.stringify({ ...had, updated: Date.now(), services: { ...had.services, flacieweb: { url: q.get('web') } } }) }; } return json(res, 200, { on: djOn }); }

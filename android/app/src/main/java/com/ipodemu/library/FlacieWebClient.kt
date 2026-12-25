@@ -293,6 +293,8 @@ class FlacieWebClient(private val prefs: Prefs) {
     }
     class Remix(val title: String, val artist: String, val url: String, val artUrl: String?, val durationMs: Long, val genre: String)
     class Remixes(val asked: Boolean, val list: List<Remix>, val more: Boolean = false, val next: Int = 30)
+    /** Today's For You mixes, the ones the web shows ([DayMixes]). */
+    fun recommendMixes(): List<DayMixes.Sent> = DayMixes.parse(send("/api/recommend/mixes", "GET"))
     /** Who made the playlists others share with this account: { "<Jellyfin playlist id>": "Dad" } ([ListMakers], 4k5). */
     fun listMakers(): String = send("/api/playlists/owners", "GET")
 

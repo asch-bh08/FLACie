@@ -1,74 +1,5 @@
 package com.ipodemu.library
 
-/** A generated playlist shown in the modern Player's "For You" shelves. */
-class Mix(val id: String, val title: String, val subtitle: String, val tracks: List<Track>) {
-    val artKey: String? get() = tracks.firstNotNullOfOrNull { it.artKey }
-}
-
-/**
- * Local-only recommendations built from what the library knows: play counts, favourites and listening history.
- * Deterministic within a day (seeded by the date), so shelves don't reshuffle every time Home recomposes.
- */
-object Recommender {
-    private fun artistOf(t: Track) = t.albumArtist.ifEmpty { t.artist }
-    private val NOT_AN_ARTIST = setOf("", "various artists", "unknown artist", "unknown", "va")
-
-    fun mixes(lib: Library, ud: UserData, day: Long = System.currentTimeMillis() / 86_400_000L): List<Mix> {
-        val music = lib.songs().filter { it.isMusic }
-        if (music.size < 8) return emptyList()
-        val by = lib.byPath()
-        val rnd = java.util.Random(day)
-        fun <T> List<T>.pick(n: Int) = shuffled(java.util.Random(rnd.nextLong())).take(n)
-
-        val recentPaths = ud.recents.toList()
-        val recentSet = recentPaths.take(60).toHashSet()
-        val out = ArrayList<Mix>()
-
-        // taste profile: artists and genres weighted by plays, favourites and recency
-        val artistScore = HashMap<String, Double>(); val genreScore = HashMap<String, Double>()
-        fun bump(t: Track, w: Double) { artistScore.merge(artistOf(t), w, Double::plus); if (t.genre.isNotEmpty()) genreScore.merge(t.genre.lowercase(), w, Double::plus) }
-        ud.plays.forEach { (p, n) -> by[p]?.let { bump(it, n * 2.0) } }
-        ud.favorites.forEach { p -> by[p]?.let { bump(it, 3.0) } }
-        recentPaths.take(30).forEachIndexed { i, p -> by[p]?.let { bump(it, 2.0 - i * 0.05) } }
-        val hasTaste = artistScore.isNotEmpty()
-
-        if (hasTaste) {
-            // Daily mixes: one per top artist, padded with the same genre
-            val top = artistScore.entries.filter { it.key.lowercase() !in NOT_AN_ARTIST }.sortedByDescending { it.value }.take(3)
-            top.forEachIndexed { i, (artist, _) ->
-                val own = music.filter { artistOf(it) == artist }
-                val genre = own.firstOrNull { it.genre.isNotEmpty() }?.genre?.lowercase()
-                val similar = if (genre == null) emptyList() else music.filter { it.genre.lowercase() == genre && artistOf(it) != artist }.pick(24)
-                val tracks = (own.pick(16) + similar).distinctBy { it.path }.shuffled(java.util.Random(day + i))
-                if (tracks.size >= 5) out += Mix("daily$i", "Daily Mix ${i + 1}", "$artist and similar", tracks)
-            }
-            // Suggested: same artists/genres as what you play, but not played lately
-            val favArtists = artistScore.entries.filter { it.key.lowercase() !in NOT_AN_ARTIST }.sortedByDescending { it.value }.take(8).map { it.key }.toSet()
-            val favGenres = genreScore.entries.sortedByDescending { it.value }.take(4).map { it.key }.toSet()
-            val suggested = music.filter { it.path !in recentSet && (artistOf(it) in favArtists || it.genre.lowercase() in favGenres) }.pick(Int.MAX_VALUE).let { HomeShelves.spread(it, 2, 30) }
-            if (suggested.size >= 5) out += Mix("suggested", "Suggested for You", "Based on what you play", suggested)
-            // On Repeat / Rediscover
-            val repeat = ud.plays.entries.filter { it.value >= 2 }.sortedByDescending { it.value }.mapNotNull { by[it.key] }.take(25)
-            if (repeat.size >= 3) out += Mix("repeat", "On Repeat", "Your most played", repeat)
-            val old = (ud.favorites.toList() + ud.plays.filterValues { it >= 2 }.keys).distinct().filter { it !in recentSet }.mapNotNull { by[it] }.pick(25)
-            if (old.size >= 3) out += Mix("rediscover", "Rediscover", "Liked songs you haven't heard lately", old)
-        }
-        // Discover: never played
-        val unplayed = music.filter { (ud.plays[it.path] ?: 0) == 0 && it.path !in ud.favorites }.pick(Int.MAX_VALUE).let { HomeShelves.spread(it, 2, 30) }
-        if (unplayed.size >= 5) out += Mix("discover", "Discover", "Songs you haven't played yet", unplayed)
-        // Genre and decade shelves
-        music.filter { it.genre.isNotEmpty() }.groupBy { it.genre.lowercase() }.entries.sortedByDescending { it.value.size }.take(4).forEach { (g, list) ->
-            if (list.size >= 6) out += Mix("genre:$g", list.first().genre.replaceFirstChar { it.uppercase() } + " Mix", "${list.size} songs", list.pick(40))
-        }
-        music.filter { it.year in 1950..2100 }.groupBy { it.year / 10 * 10 }.entries.sortedByDescending { it.value.size }.take(3).forEach { (d, list) ->
-            if (list.size >= 8) out += Mix("decade:$d", "${d}s", "${list.size} songs", list.pick(40))
-        }
-        return out
-    }
-
-    fun find(id: String, lib: Library, ud: UserData): Mix? = mixes(lib, ud).firstOrNull { it.id == id }
-}
-
 /** One row on Home: songs or albums. */
 class HomeShelf(val id: String, val title: String, val subtitle: String, val tracks: List<Track> = emptyList(), val albums: List<Group> = emptyList())
 
@@ -91,12 +22,20 @@ object HomeShelves {
     fun slot(nowMs: Long, hours: Int = 1) = nowMs / (3_600_000L * hours)
     private fun <T> Iterable<T>.seeded(seed: Long) = shuffled(java.util.Random(seed))
     /** A shelf spread out (owner, 11 Dec: 7 of Discover's first 10 from one album): one song per album, [per] per artist, in the order given,
-     *  and never the same artist twice in a row while another is waiting. The web's HomeBuilder.Spread. */
-    internal fun spread(tracks: Iterable<Track>, per: Int, take: Int): List<Track> {
+     *  and never the same artist twice in a row while another is waiting. One version of a song (4j9): the one [plays] says is played, else the song itself.
+     *  The web's HomeBuilder.Spread. */
+    internal fun spread(tracks: Iterable<Track>, per: Int, take: Int, plays: ((Track) -> Double)? = null): List<Track> {
+        val all = tracks as? List<Track> ?: tracks.toList(); val songs = SongVersions()
         val seen = HashMap<String, Int>(); val albums = HashSet<String>(); val kept = ArrayList<Pair<Track, String>>()
-        for (t in tracks) {
+        fun albumOf(t: Track, a: String): String = if (t.album.isBlank()) "" else a + "|" + t.album.trim().lowercase()
+        for (first in all) {
+            val by = primaryArtist(first.artist); if ((seen[by] ?: 0) >= per || albumOf(first, by) in albums) continue
+            val said = SongVersions.read(first.title, first.artist); if (songs.has(said)) continue
+            // (looked for only for a song that has a place on the shelf, not for every song of the library)
+            val best = versionOf(first, said, all, plays); val t = best.track
             val a = primaryArtist(t.artist); if ((seen[a] ?: 0) >= per) continue
-            if (t.album.isNotBlank() && !albums.add(a + "|" + t.album.trim().lowercase())) continue
+            val al = albumOf(t, a); if (al.isNotEmpty() && !albums.add(al)) continue
+            songs.add(best.one)
             seen[a] = (seen[a] ?: 0) + 1; kept.add(t to a); if (kept.size >= take * 2) break
         }
         val out = ArrayList<Track>(); var last = ""
@@ -105,6 +44,34 @@ object HomeShelves {
             out.add(kept[i].first); last = kept[i].second; kept.removeAt(i)
         }
         return out
+    }
+
+    /** Of the versions of [first] among [all], by its artists, the one to show ([SongVersions.best]). */
+    private fun versionOf(first: Track, said: SongVersions.One, all: List<Track>, plays: ((Track) -> Double)?): SongVersions.Read {
+        val own = SongVersions.Read(first, said); if (said.title.isEmpty()) return own
+        val versions = all.filter { it !== first && it.matchKey.startsWith(said.title) }.map { SongVersions.Read(it, SongVersions.read(it.title, it.artist)) }
+            .filter { r -> r.one.title == said.title && (r.one.lead == said.lead || r.one.artists.any { it in said.artists }) }
+        return if (versions.isEmpty()) own else SongVersions.best(versions + own, plays ?: { _: Track -> 0.0 })
+    }
+
+    /**
+     * The songs that go with an artist, by others, best first (4j9: it took only songs with the very genre tag of the artist's first tagged song, so an artist
+     * without a tag, or with a rare one, had no row): any tag of the artist or one of the same scene, and artists played near it ([together]). A little luck,
+     * new each day. The web's HomeBuilder.SimilarTo, which also knows what a song's listeners play and how songs sound.
+     */
+    internal fun similarTo(songs: List<Track>, lead: String, day: Long, together: ((String, String) -> Double)? = null): List<Track> {
+        val leads = HashMap<String, String>(); fun leadOf(t: Track) = leads.getOrPut(t.artist) { primaryArtist(t.artist) }
+        val tags = songs.filter { leadOf(it) == lead }.map { it.genre.trim().lowercase() }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).take(3).map { it.key }
+        val near = HashMap<String, Double>(); val ties = HashMap<String, Double>()
+        class Found(val t: Track, val fits: Double)
+        val found = ArrayList<Found>()
+        for (t in songs) {
+            val a = leadOf(t); if (a == lead || a.isEmpty()) continue
+            val fits = maxOf(ties.getOrPut(a) { minOf(1.0, together?.invoke(lead, a) ?: 0.0) }, near.getOrPut(t.genre) { tags.maxOfOrNull { GenreFamily.near(it, t.genre) } ?: 0.0 })
+            if (fits > 0) found.add(Found(t, fits + 0.5 * ForYouMixes.noise(t.matchKey, day, "similar")))
+        }
+        return found.sortedWith(compareByDescending<Found> { it.fits }.thenBy { it.t.matchKey }.thenBy { it.t.path }).map { it.t }
     }
 
     /** The moods with enough songs in this library to be worth a chip on Home. */
@@ -172,7 +139,8 @@ object HomeShelves {
         val byKey = HashMap<String, Track>(); songs.forEach { byKey.putIfAbsent(it.matchKey, it) }
         // Listen again: every song played, not the last 16 (owner, 20 Dec, 3e3: "…"), as the web's
         val started = ud.recents.mapNotNull { p -> (by[p] ?: lib.resolve(p, ud.meta[p]))?.let { it to (ud.recentAt[p] ?: 0L) } }
-        val listen = listenAgain(started, synchronized(ud.playLog) { ud.playLog.toList() }) { byKey[it] }
+        val log = synchronized(ud.playLog) { ud.playLog.toList() }
+        val listen = listenAgain(started, log) { byKey[it] }
         val plays = HashMap<String, Int>()
         ud.plays.forEach { (p, n) -> by[p]?.let { plays.merge(it.matchKey, n, Int::plus) } }
         val favKeys = ud.favorites.mapNotNull { by[it]?.matchKey }.toHashSet()
@@ -184,7 +152,7 @@ object HomeShelves {
         fun taste(t: Track): Int { val k = t.matchKey; return (plays[k] ?: 0) * 2 + (jfWeight[k] ?: 0.0).toInt() + (if (k in favKeys) 3 else 0) + (if (k in listKeys) 1 else 0) }
 
         // Frequently played leads Home; Listen again (every song played, as before) sits lower, after Quick picks and the Daily Mix
-        val frequent = PlayCounts.rank(synchronized(ud.playLog) { ud.playLog.toList() }, nowMs).mapNotNull { byKey[it] }.take(20)
+        val frequent = PlayCounts.rank(log, nowMs).mapNotNull { byKey[it] }.take(20)
         if (frequent.isNotEmpty()) out.add(HomeShelf("frequently-played", "Frequently played", "Songs you keep coming back to", frequent))
         val again = listen.take(8).map { it.matchKey }.toHashSet()
         val picks = QuickPicks.pick(songs, ud, jf, hits, s, nowMs, again)
@@ -196,15 +164,15 @@ object HomeShelves {
         for (g in genres) { if (g.value.size >= 8 && mixes.none { it.first.equals(g.key, true) }) mixes.add(Triple(g.value.first().genre, "More ${g.value.first().genre}", g.value)) }
         if (mixes.isNotEmpty()) {
             val now = mixes[(s % mixes.size).toInt()]
-            out.add(HomeShelf("daily-mix", "Daily Mix: ${now.first}", now.second + " · new every hour", spread(now.third.seeded(s).sortedByDescending { if (taste(it) > 0) 1 else 0 }, 3, 30)))
+            out.add(HomeShelf("daily-mix", "Daily Mix: ${now.first}", now.second + " · new every hour", spread(now.third.seeded(s).sortedByDescending { if (taste(it) > 0) 1 else 0 }, 2, 30) { taste(it).toDouble() }))
         }
 
         if (listen.isNotEmpty()) out.add(HomeShelf("listen-again", "Listen again", "Your recent plays", listen))
 
-        // "Similar to": the artist you favour most, then songs of the same genre by other artists
-        val topArtist = songs.filter { taste(it) > 0 }.groupBy { primaryArtist(it.artist) }.filterKeys { it.isNotEmpty() }.maxByOrNull { e -> e.value.sumOf { taste(it) } }
-        topArtist?.value?.firstOrNull { it.genre.isNotEmpty() }?.let { seed ->
-            val sim = spread(songs.filter { it.genre.equals(seed.genre, true) && primaryArtist(it.artist) != topArtist.key }.seeded(day * 7 + 3), 2, 14)
+        // "Similar to": the artist you favour most, then other artists' songs that go with theirs
+        val topArtist = songs.filter { taste(it) > 0 }.groupBy { primaryArtist(it.artist) }.filterKeys { !noNameArtist(it) }.maxByOrNull { e -> e.value.sumOf { taste(it) } }
+        if (topArtist != null) {
+            val sim = spread(similarTo(songs, topArtist.key, day, PlayedTogether(log, nowMs)::artists), 2, 14) { taste(it).toDouble() }
             if (sim.size >= 6) out.add(HomeShelf("similar", "Similar to ${topArtist.value.first().artist}", "Same sound, other artists", sim))
         }
         val albums = lib.albums().filter { it.tracks.size >= 3 }.map { it to it.tracks.sumOf { t -> taste(t) } / it.tracks.size }

@@ -1252,8 +1252,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
     // (off the main thread: a mood's songs come from the whole library, and doing that on the main thread froze Home once already)
     // the For You mixes (Daily Mix 1-3, Suggested, On Repeat, Rediscover, Discover, genre and decade mixes: library/Recommend.kt), back on Home as a row
     // of covers (owner, 19-20 Dec, 3d3: "…"); worked out off the main thread, as they read the whole library
-    val forYou = androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeRev, historyRev) {
-        value = kotlinx.coroutines.withContext(Dispatchers.Default) { try { com.ipodemu.library.Recommender.mixes(lib, app.userData) } catch (_: Exception) { emptyList() } }
+    val forYou = androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeRev, historyRev, online, com.ipodemu.library.FlacieWebClient(app.prefs).available) {
+        value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app) } catch (_: Exception) { emptyList() } }
     }.value
     val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeRev, moodList) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) } }
@@ -2350,7 +2350,10 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     // player; an album page searched every album each time)
     val page = remember(d.kind, d.id, libRev, ud.rev) { DetailPage() }
     var title by page::title; var subtitle by page::subtitle; var art by page::art
-    val mix = if (d.kind == DetailKind.MIX) remember(d.id, libRev) { com.ipodemu.library.Recommender.find(d.id, lib, ud) } else null
+    // (the mixes Home shows, there at once; opened some other way they are worked out off the main thread. An open mix stays as it is)
+    val mix = if (d.kind == DetailKind.MIX) androidx.compose.runtime.produceState(remember(d.id) { com.ipodemu.library.DayMixes.have(app).firstOrNull { it.id == d.id } }, d.id, libRev) {
+        if (value?.id != d.id) value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app).firstOrNull { it.id == d.id } } catch (_: Exception) { null } }
+    }.value?.takeIf { it.id == d.id } else null
     var tracks by page::tracks
     var userId by page::userId
     // a hand-made playlist's songs, worked out once per change of the library or the playlists (not on every redraw), with the ones this library hasn't got
@@ -2360,7 +2363,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         else ud.visiblePaths(pl.id).mapNotNull { p -> lib.resolve(p, ud.meta[p]) } to
             (if (lib.loaded) pl.paths.filter { lib.resolve(it, ud.meta[it]) == null }.mapNotNull { ud.meta[it] }.filter { it.first.isNotBlank() } else emptyList())
     }
-    if (!page.filled) { page.filled = true; when (d.kind) {
+    // (a mix still being worked out fills its page when it is there, not with nothing before)
+    if (!page.filled && !(d.kind == DetailKind.MIX && mix == null)) { page.filled = true; when (d.kind) {
         DetailKind.ALBUM -> lib.albums().firstOrNull { it.tracks.firstOrNull()?.albumKey == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey; subtitle = it.tracks.firstOrNull()?.artist ?: "" }
         DetailKind.ARTIST -> lib.artists().firstOrNull { it.name == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey }
         DetailKind.GENRE -> lib.genres().firstOrNull { it.name == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey }

@@ -138,9 +138,10 @@ object QuickPicks {
     }
 
     fun pick(songs: List<Track>, ud: UserData, jf: List<JfPlay>, hits: Set<String>, slot: Long, nowMs: Long, again: Set<String>, take: Int = 20, perArtist: Int = 2): List<Track> =
-        pick(songs, Signals(ud), jf, hits, slot, nowMs, again, take, perArtist)
+        pick(songs, Signals(ud), jf, hits, slot, nowMs, again, take, perArtist, NewShare.picks(synchronized(ud.playLog) { ud.playLog.toList() }))
 
-    fun pick(songs: List<Track>, sig: Signals, jf: List<JfPlay>, hits: Set<String>, slot: Long, nowMs: Long, again: Set<String>, take: Int = 20, perArtist: Int = 2): List<Track> {
+    /** [newShare]: the part of the row that is new to this person ([NewShare.picks]). One version of a song in the row (4j9). */
+    fun pick(songs: List<Track>, sig: Signals, jf: List<JfPlay>, hits: Set<String>, slot: Long, nowMs: Long, again: Set<String>, take: Int = 20, perArtist: Int = 2, newShare: Double = NewShare.USUAL_PICKS): List<Track> {
         val taste = Taste(songs, sig, jf, hits, nowMs)
         val rnd = java.util.Random(31L + slot)
         val loved = ArrayList<Pair<Track, Double>>(); val fresh = ArrayList<Pair<Track, Double>>(); val other = ArrayList<Pair<Track, Double>>()
@@ -152,13 +153,12 @@ object QuickPicks {
                 (if (t.mtime > 0 && nowMs - t.mtime < 14L * 86_400_000L) 0.15 else 0.0) + rnd.nextDouble() * 0.25 - (if (taste.playedWithinHours(t, nowMs, 24.0)) 0.6 else 0.0)
             if (taste.known(t) > 0) loved.add(t to s) else if (a > 0.12 || al > 0.12 || hit) fresh.add(t to s) else other.add(t to s)
         }
-        val per = HashMap<String, Int>(); val used = HashSet<String>()
+        val per = HashMap<String, Int>(); val used = SongVersions()
         fun take(src: List<Pair<Track, Double>>, n: Int, cap: Int): MutableList<Track> {
             val got = ArrayList<Track>()
             for ((t, _) in src.sortedByDescending { it.second }) {
                 val ar = primaryArtist(t.artist)
-                if ((per[ar] ?: 0) >= cap || t.matchKey in used) continue
-                used.add(t.matchKey)
+                if ((per[ar] ?: 0) >= cap || !used.add(t)) continue
                 per[ar] = (per[ar] ?: 0) + 1; got.add(t); if (got.size >= n) break
             }
             return got
@@ -169,7 +169,7 @@ object QuickPicks {
         val best = (loved + fresh).maxOfOrNull { it.second } ?: 0.0
         strongKeys = (loved + fresh).filter { it.second >= best * STRONG }.mapTo(HashSet()) { it.first.matchKey }
         // songs you love: two of one artist at most; new ones may bring an artist to three (their best-known songs are what you want from artists you play)
-        val a1 = take(loved, Math.round(take * 0.6f), perArtist); val b1 = take(fresh, take - a1.size, perArtist + 1)
+        val a1 = take(loved, Math.round(take * (1 - newShare)).toInt(), perArtist); val b1 = take(fresh, take - a1.size, perArtist + 1)
         // short of songs (a small history or library): more of what you love, then more new ones with a looser limit, and only then songs that merely share a taste
         if (a1.size + b1.size < take) a1.addAll(take(loved, take - a1.size - b1.size, perArtist + 2))
         if (a1.size + b1.size < take) b1.addAll(take(fresh, take - a1.size - b1.size, perArtist + 2))

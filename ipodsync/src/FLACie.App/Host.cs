@@ -188,6 +188,8 @@ public static class AppHost
     public static Func<UserSession, IReadOnlyList<ListenEvent>?> ListenLog { get; set; } = _ => null;
     /// <summary>How a song feels, where it has been analysed.</summary>
     public static Func<Track, Vibe?> Vibe { get; set; } = _ => null;
+    /// <summary>The songs a song's listeners also play, as far as already looked up: answers at once, and looks the rest up for next time (4j9).</summary>
+    public static Func<Track, IReadOnlyList<CatalogSong>> Related { get; set; } = _ => [];
 }
 
 /// <summary>The short format badge on a song row ("FLAC", "MP3", "HI-RES").</summary>

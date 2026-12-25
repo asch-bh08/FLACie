@@ -7,10 +7,12 @@ namespace FLACie.Core;
 /// <see cref="SearchRank.Score"/>, ties taken in turns (the outside's first). An outside song the library has already is left out. Rows that
 /// were on screen before more results came ([keep], by <see cref="Row{T}.Key"/>) stay first in their order, so nothing jumps.
 /// Outside songs whose names miss the words (a lyric hit, a translated title) come after every match, in their order.
+/// [also]: a second search in the same list, its rows after the first's (4l2).
 /// Ported to Kotlin (search/MixedResults.kt) so the phone lists the same.
 /// </summary>
 public static class MixedResults
 {
+    const int First = 1_000_000;
     public sealed record Row<T>(T Item, bool Local, int Score, string Key);
 
     /// <summary>Which recording a title names by an artist: the song (<see cref="Matching.SongKey(string, string)"/>) and its version
@@ -18,14 +20,17 @@ public static class MixedResults
     public static string RecordingKey(string title, string artist) => Matching.SongKey(title, artist) + "#" + Matching.Recording(title);
 
     public static List<Row<T>> Merge<T>(string query, IEnumerable<T> local, IEnumerable<T> outside, Func<T, (string Title, string Artist, string Album)> names,
-        IReadOnlyCollection<string>? keep = null, Func<T, long>? durationMs = null)
+        IReadOnlyCollection<string>? keep = null, Func<T, long>? durationMs = null, string also = "")
     {
-        var q = new SearchRank.Query(query);
+        var q = new SearchRank.Query(query); var q2 = new SearchRank.Query(also);
         Row<T> Make(T t, bool isLocal)
         {
             var (title, artist, album) = names(t);
             var d = new SearchRank.Doc(title, artist, album);
-            var s = SearchRank.Score(q, d, false); if (s == 0) s = SearchRank.Score(q, d, true);
+            var s = SearchRank.Score(q, d, false);
+            // two searches in one list (a pasted link, 4l2): all that matches the first stands above what only the second finds
+            if (!q2.Empty) s = s > 0 ? s + First : Math.Max(SearchRank.Score(q2, d, false), SearchRank.Score(q2, d, true));
+            if (s == 0) s = SearchRank.Score(q, d, true);
             return new Row<T>(t, isLocal, s, (isLocal ? "l|" : "o|") + RecordingKey(title, artist) + "|" + (durationMs?.Invoke(t) ?? 0) / 1000);
         }
         var mine = local.Select(t => Make(t, true)).ToList();

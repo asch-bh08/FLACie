@@ -103,7 +103,24 @@ public static partial class LinkSongs
     [GeneratedRegex(@"\s+(?:feat\.?|ft\.?|featuring|with|x|&)\s+|,|;", RegexOptions.IgnoreCase)] private static partial Regex Guests();
     /// <summary>What a song link is searched as: its name and its lead artist, written as the service writes them (twin of LinkAnswers.searchFor on the phone;
     /// the page said "nova lane" for Nova Lane, 25 Dec, 1d2).</summary>
-    public static string SearchFor(Found f) => $"{f.Title} {Guests().Split(f.Artist)[0].Trim()}".Trim();
+    public static string SearchFor(Found f) => $"{TitleOf(f)} {Guests().Split(f.Artist)[0].Trim()}".Trim();
+
+    /// <summary>The song's name as a person would type it, no "(feat. X)" or "- Remastered 2011": what is searched after "name artist" (4l2; the phone's titleOf).</summary>
+    public static string TitleOf(Found f) => WebCatalog.BaseTitle(f.Title);
+
+    /// <summary>What a linked album's or playlist's name is searched as under it (4l2), "" for nothing: an album always (without "(Deluxe)" or "- EP"), a playlist
+    /// only when its name says something ("My playlist" or "Liked songs" would find everything and nothing).</summary>
+    public static string ListSearch(string name, bool album)
+    {
+        var n = ReleaseKind().Replace(WebCatalog.BaseTitle(name.Trim()), "").Trim();
+        var words = Matching.SearchWords(n);
+        if (words.Sum(w => w.Length) < 2) return album && words.Count > 0 ? n : "";
+        return album || words.Any(w => !SaysNothing.Contains(w) && !w.All(char.IsDigit)) ? n : "";
+    }
+    [GeneratedRegex(@"\s+-\s+(?:Single|EP)$", RegexOptions.IgnoreCase)] private static partial Regex ReleaseKind();
+    static readonly HashSet<string> SaysNothing = new(StringComparer.OrdinalIgnoreCase)
+        { "my", "the", "a", "an", "all", "new", "no", "of", "and", "for", "me", "playlist", "playlists", "list", "mix", "mixtape", "song", "songs", "music", "tracks", "liked", "likes", "favorite", "favorites", "favourite", "favourites",
+          "favs", "best", "good", "untitled", "various", "stuff", "random", "watch", "later", "uploads", "spotify", "deezer", "youtube", "soundcloud", "apple" };
 
     /// <summary>Services whose link is the very upload to play (flacie-ytdl reads it); the rest are looked up by name.</summary>
     public static bool ExactUpload(Ask a) => a.Service is not ("Spotify" or "Deezer" or "Apple Music" or "Tidal" or "Amazon Music");

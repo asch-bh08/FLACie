@@ -133,8 +133,8 @@ public static class ApiEndpoints
                 return (await links.SongAsync(ask, ctx.RequestAborted) ?? LinkSongs.FromAddress(ask)) is { } f
                     ? Results.Ok(new { kind = "song", artist = f.Artist, title = f.Title, durationMs = f.DurationMs, artUrl = f.ArtUrl, service = ask.Service, exact = LinkSongs.ExactUpload(ask), url = ask.Url })
                     : Results.NotFound();
-            if (PlaylistLinks.Recognise(url) is not null && await links.ListAsync(s, url, ctx.RequestAborted) is { } list)
-                return Results.Ok(new { kind = "list", name = list.Name, count = list.Tracks.Count, tracks = list.Tracks.Take(200).Select(t => new { artist = t.Artist, title = t.Title, album = t.Album }) });
+            if (PlaylistLinks.Recognise(url) is { } what && await links.ListAsync(s, url, ctx.RequestAborted) is { } list)
+                return Results.Ok(new { kind = "list", name = list.Name, search = LinkSongs.ListSearch(list.Name, what.Kind == "album"), count = list.Tracks.Count, tracks = list.Tracks.Take(200).Select(t => new { artist = t.Artist, title = t.Title, album = t.Album }) });
             return Results.NotFound();
         });
 

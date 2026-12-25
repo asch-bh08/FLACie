@@ -135,4 +135,28 @@ public class LinkSongsTests
     [InlineData("", "Paper Lanterns")]
     public void a_song_link_is_searched_by_its_name_and_lead_artist(string artist, string words) =>
         Assert.Equal(words, LinkSongs.SearchFor(new LinkSongs.Found(artist, "Paper Lanterns", 0, null)));
+
+    // 4l2: under a pasted link stand the results of a search for its name, as a person would type it (the phone: LinkInWordsTest)
+    [Theory]
+    [InlineData("Paper Lanterns (feat. Sean Paul)", "Paper Lanterns")]
+    [InlineData("Paper Lanterns - Remastered 2011", "Paper Lanterns")]
+    [InlineData("Paper Lanterns (Live)", "Paper Lanterns (Live)")]
+    public void a_linked_song_is_searched_by_its_plain_name(string title, string words)
+    {
+        var f = new LinkSongs.Found("Nova Lane", title, 0, null);
+        Assert.Equal(words, LinkSongs.TitleOf(f)); Assert.Equal(words + " Nova Lane", LinkSongs.SearchFor(f));
+    }
+
+    [Theory]
+    [InlineData("Night Roads (Deluxe)", true, "Night Roads")]
+    [InlineData("Night Roads - EP", true, "Night Roads")]
+    [InlineData("1989", true, "1989")]
+    [InlineData("Songs", true, "Songs")]
+    [InlineData("Late Night Jazz", false, "Late Night Jazz")]
+    [InlineData("My playlist #3", false, "")]
+    [InlineData("Liked Songs", false, "")]
+    [InlineData("YouTube playlist", false, "")]
+    [InlineData("♥♥♥", false, "")]
+    [InlineData("", true, "")]
+    public void a_linked_album_is_searched_by_its_name_and_a_playlist_when_its_name_says_something(string name, bool album, string words) => Assert.Equal(words, LinkSongs.ListSearch(name, album));
 }

@@ -67,6 +67,8 @@ Asks: 3z0, 3v2, 3u9, 3u8, 3u2, 3t6, 3t0, 3s1, 3r7, 3r6, 3r5, 3r3, 3r1, 3h9, 3h0,
 
 These ask the same thing from different sides: every page and menu clean, one colour rule, one motion, nothing cut off, every button and action works and is quick, web and phone the same. So one pass, page by page, with all of these lines open beside it: Home, Search, Library and lists, album/artist/playlist, Now Playing and queue, Lyrics, DJ, Radio, Devices, Downloads, Import, History and graphs, Settings, sharing and Jam, pop-ups and menus. A page counts when every one of these lines is true for it. New looks through a pick.
 
+Two old mockups without an answer on record: cube motion everywhere (19 Dec) and what waiting and sideways scrolling look like (17 Dec). When their pages come up: ask again as a pick, or leave them out and say so here.
+
 Written at the end: 
 
 ## 7. Car, sign-in page, audio test

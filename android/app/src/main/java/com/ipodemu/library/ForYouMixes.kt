@@ -19,7 +19,7 @@ class Mix(val id: String, val title: String, val subtitle: String, val tracks: L
  * server knows besides (what is played together, what a song's listeners play, how songs sound) the phone does not, so its mixes lean on the scene.
  */
 object ForYouMixes {
-    const val LENGTH = 30; const val LONG_LENGTH = 40; const val PER_ARTIST = 2; const val PER_LEAD = 3; const val MOST_PER_ARTIST = 4
+    const val LENGTH = 30; const val LONG_LENGTH = 40; const val PER_ARTIST = 2; const val PER_LEAD = 3; const val MOST_PER_ARTIST = 4; const val AHEAD = 8
     private const val NEW_SHARE = 0.3
     private val notAnArtist = setOf("", "various artists", "various", "unknown artist", "unknown", "va")
 
@@ -67,38 +67,42 @@ object ForYouMixes {
         val byTaste = artists.values.filter { it.score > 0 }.sortedWith(compareByDescending<Artist> { it.score }.thenBy { it.lead })
 
         fun goes(a: Artist, b: Artist): Double {
-            var scene = 0.0; for (x in a.tags) for (y in b.tags) scene = max(scene, GenreFamily.near(x, y))
+            var scene = 0.0; for (x in a.tags) for (y in b.tags) scene = max(scene, GenreFamily.close(x, y))
             return 0.6 * scene + 0.04 * (if (a.year > 0 && b.year > 0) max(0.0, 1 - abs(a.year - b.year) / 15) else 0.0)
         }
         // a mix's songs: artists best first, one round an artist before the next (wide before deep), more of each only when the artists run out.
         // [core]: the artists that go together for a real reason give their few songs each before any other comes in
-        fun fill(from: List<Artist>, mix: String, take: Int, may: (Song) -> Boolean, cap: (Artist) -> Int, core: ((Artist) -> Boolean)? = null, worth: ((Song) -> Double)? = null): List<Song> {
+        fun fill(from: List<Artist>, mix: String, take: Int, may: (Song) -> Boolean, cap: (Artist) -> Int, core: ((Artist) -> Boolean)? = null, lead: Artist? = null, worth: ((Song) -> Double)? = null): List<Song> {
             val per = from.map { a -> a to a.songs.filter(may).map { it to (worth?.invoke(it) ?: (min(2.0, it.known) * 0.35 - if (it.recent) 0.5 else 0.0)) + noise(it.key, day, mix) }
                 .sortedWith(compareByDescending<Pair<Song, Double>> { it.second }.thenBy { it.first.key }).map { it.first } }.filter { it.second.isNotEmpty() }
             val got = ArrayList<Song>(); val taken = HashSet<Song>(); val used = HashMap<String, Int>(); val wantNew = (take * NEW_SHARE).roundToInt()
+            // the artist a mix is named after is really in it, however many others go with them
+            if (lead != null) per.firstOrNull { it.first === lead }?.second?.take(cap(lead))?.forEach { taken.add(it); got.add(it); used[lead.lead] = got.size }
             for (step in (if (core == null) 0 else -1)..MOST_PER_ARTIST) { val extra = max(0, step); val asked = if (step < 0) per.filter { core!!(it.first) } else per
             for (pass in 0..1) for (round in 1..PER_LEAD + extra) for ((a, list) in asked) {
                 if (got.size >= take) return got
                 val have = used[a.lead] ?: 0; if (have >= round || have >= min(MOST_PER_ARTIST, cap(a) + extra)) continue
-                val s = list.firstOrNull { it !in taken && (pass == 1 || worth != null || !it.isNew || got.count { g -> g.isNew } < wantNew) } ?: continue
+                val s = list.firstOrNull { it !in taken && (pass == 1 || worth != null || if (it.isNew) got.count { g -> g.isNew } < wantNew else got.count { g -> !g.isNew } < take - wantNew) } ?: continue
                 taken.add(s); got.add(s); used[a.lead] = have + 1
             } }
             return got
         }
-        fun lay(list: List<Song>, mix: String) = space(list.sortedWith(compareBy<Song> { noise(it.key, day, "$mix/order") }.thenBy { it.key }).map { it.t to it.lead })
+        fun lay(list: List<Song>, mix: String) = space(list.sortedWith(compareBy<Song> { noise(it.key, day, "$mix/order") }.thenBy { it.key }).map { it.t to it.lead }) { a, b -> val x = artists[a]; val y = artists[b]; if (x != null && y != null) goes(x, y) else 0.0 }
         fun wide(l: Collection<Song>, least: Int) = l.size >= least && l.mapTo(HashSet()) { it.lead }.size >= 3
         val out = ArrayList<Mix>()
 
         if (byTaste.isNotEmpty()) {
             val starts = ArrayList<Artist>()
-            for (alike in listOf(0.35, 0.65, Double.MAX_VALUE)) for (a in byTaste.take(12)) if (starts.size < 3 && a !in starts && starts.all { max(goes(it, a), goes(a, it)) < alike }) starts.add(a)
+            // (and from one of whom enough is known to say who goes with them, or "similar" would be a guess)
+            val company = byTaste.take(12).associateWith { a -> artists.values.count { it !== a && goes(a, it) >= 0.25 } >= 6 }
+            for ((alike, sure) in listOf(0.35 to true, 0.65 to true, 0.35 to false, 0.65 to false, Double.MAX_VALUE to false)) for (a in byTaste.take(12)) if (starts.size < 3 && (!sure || company.getValue(a)) && a !in starts && starts.all { max(goes(it, a), goes(a, it)) < alike }) starts.add(a)
             starts.sortWith(compareByDescending<Artist> { it.score }.thenBy { it.lead })
             val inDaily = HashSet<Song>()
             starts.forEachIndexed { i, start ->
                 val mix = "daily$i"
                 val near = artists.values.filter { it !== start }.map { a -> val g = goes(start, a); a to (if (g >= 0.25) 1 else 0) + g * (0.7 + 0.3 * a.taste) + 0.35 * a.taste + 0.15 * noise(a.lead, day, mix) }
                     .sortedWith(compareByDescending<Pair<Artist, Double>> { it.second }.thenBy { it.first.lead }).take(LENGTH).map { it.first }
-                val list = fill(listOf(start) + near, mix, LENGTH, { it !in inDaily }, { if (it === start) PER_LEAD else PER_ARTIST }, core = { it === start || goes(start, it) >= 0.25 })
+                val list = fill(listOf(start) + near, mix, LENGTH, { it !in inDaily }, { if (it === start) PER_LEAD else PER_ARTIST }, core = { it === start || goes(start, it) >= 0.25 }, lead = start)
                 if (wide(list, if (i == 0) 5 else 12)) { inDaily.addAll(list); out += Mix(mix, "Daily Mix ${out.size + 1}", "${start.name} and similar", lay(list, mix)) }
             }
             val tops = byTaste.take(8); val likely = artists.values.associateWith { a -> max(a.taste, tops.maxOf { t -> if (t === a) 0.0 else goes(t, a) * t.taste }) }
@@ -124,19 +128,33 @@ object ForYouMixes {
             val mine = all.toHashSet(); val list = fill(from, id, LONG_LENGTH, { it in mine }, { PER_ARTIST })
             if (wide(list, least)) out += Mix(id, title, "${list.size} songs", lay(list, id))
         }
-        order.filter { it.t.genre.isNotBlank() }.groupBy { it.t.genre.trim().lowercase() }.entries.sortedWith(compareByDescending<Map.Entry<String, List<Song>>> { it.value.size }.thenBy { it.key }).take(4)
-            .forEach { (g, l) -> of("genre:$g", l.first().t.genre.trim().replaceFirstChar { it.uppercase() } + " Mix", l, 6) }
-        order.filter { it.t.year in 1950..2100 }.groupBy { it.t.year / 10 * 10 }.entries.sortedWith(compareByDescending<Map.Entry<Int, List<Song>>> { it.value.size }.thenBy { it.key }).take(3)
-            .forEach { (d, l) -> of("decade:$d", "${d}s", l, 8) }
+        // which ones: those this person plays, and with nothing played the biggest. A plain name ("Rock") takes its whole scene, once
+        fun theirs(l: List<Song>) = l.sumOf { it.known + 0.02 }
+        val scenes = HashSet<String>(); var genres = 0
+        val tags = order.filter { it.t.genre.isNotBlank() }.groupBy { it.t.genre.trim().lowercase() }.map { (tag, own) ->
+            val w = GenreFamily.whole(tag); val all = if (w == null) own else order.filter { w in GenreFamily.of(it.t.genre) }; Triple(tag, own, all) }
+        for ((tag, own, all) in tags.map { it to theirs(it.third) }.sortedWith(compareByDescending<Pair<Triple<String, List<Song>, List<Song>>, Double>> { it.second }.thenByDescending { it.first.second.size }.thenBy { it.first.first }).map { it.first }) {
+            if (genres == 4) break
+            val w = GenreFamily.whole(tag); if (w != null && !scenes.add(w)) continue
+            genres++; of("genre:$tag", own.first().t.genre.trim().replaceFirstChar { it.uppercase() } + " Mix", all, 6)
+        }
+        // (a classical piece has the year of its recording, which says nothing about its decade)
+        order.filter { it.t.year in 1950..2100 && "classical" !in GenreFamily.of(it.t.genre) }.groupBy { it.t.year / 10 * 10 }.entries.map { it to theirs(it.value) }
+            .sortedWith(compareByDescending<Pair<Map.Entry<Int, List<Song>>, Double>> { it.second }.thenByDescending { it.first.value.size }.thenBy { it.first.key }).take(3).forEach { (e, _) -> of("decade:${e.key}", "${e.key}s", e.value, 8) }
         return out
     }
 
-    /** The same songs in the same order, but never one artist twice running while another can go between. */
-    internal fun space(songs: List<Pair<Track, String>>): List<Track> {
+    /** The same songs in the same order, but never one artist twice running while another can go between, and of the next few the one that goes best with
+     *  the song before it, so a mix flows instead of jumping about. */
+    internal fun space(songs: List<Pair<Track, String>>, goes: ((String, String) -> Double)? = null): List<Track> {
         val left = ArrayList(songs); val per = HashMap(left.groupingBy { it.second }.eachCount()); val res = ArrayList<Track>(left.size); var last = "\n"
         while (left.isNotEmpty()) {
             // an artist with more than half of what is left goes now, or their songs would end up side by side at the end
-            var i = left.indexOfFirst { it.second != last && per.getValue(it.second) * 2 > left.size }; if (i < 0) i = left.indexOfFirst { it.second != last }; if (i < 0) i = 0
+            var i = left.indexOfFirst { it.second != last && per.getValue(it.second) * 2 > left.size }; if (i < 0) { i = left.indexOfFirst { it.second != last }; if (i < 0) i = 0
+                else if (goes != null && res.isNotEmpty() && per.getValue(left[i].second) * 2 <= left.size) {
+                    var best = goes(last, left[i].second); var k = i + 1; var seen = 1
+                    while (k < left.size && seen < AHEAD) { if (left[k].second != last) { seen++; val g = goes(last, left[k].second); if (g > best + 1e-9) { best = g; i = k } }; k++ }
+                } }
             last = left[i].second; per[last] = per.getValue(last) - 1; res.add(left[i].first); left.removeAt(i)
         }
         return res

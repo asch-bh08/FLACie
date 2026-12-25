@@ -149,6 +149,57 @@ public class ForYouMixesTests
     }
 
     [Fact]
+    public void A_mix_named_after_an_artist_has_their_songs_and_only_company_that_is_known()
+    {
+        // (25 Dec, found by reading the mixes of a made-up library) forty others of the scene, and one song of the artist it was named after
+        var lib = Enumerable.Range(0, 41).SelectMany(n => Enumerable.Range(0, 5).Select(k => Song($"d{n}-{k}", $"Beat {n} {k}", $"Raver {n}", "Trance", 1998))).ToList();
+        // an artist without a tag, of whom nothing else is known, and forty that have nothing to do with anyone
+        lib.AddRange(Enumerable.Range(0, 6).Select(k => Song($"air{k}", $"Mist {k}", "Untagged", "")));
+        lib.AddRange(Enumerable.Range(0, 40).Select(n => Song($"c{n}", $"Suite {n}", $"Composer {n}", "Classical", 1985)));
+        var plays = new Dictionary<string, int> { ["d0-0"] = 40, ["d1-0"] = 20, ["d2-0"] = 18, ["air0"] = 30 };
+        var daily = ForYouMixes.Build(lib, plays, [], [], 20442).Where(m => m.Id.StartsWith("daily")).ToList();
+        Assert.Equal(ForYouMixes.PerLead, daily[0].Tracks.Count(t => t.Artist == "Raver 0"));
+        Assert.DoesNotContain(daily, m => m.Subtitle.StartsWith("Untagged"));
+        Assert.All(daily, m => Assert.DoesNotContain(m.Tracks, t => t.Genre == "Classical"));
+    }
+
+    [Fact]
+    public void Side_by_side_once_is_not_taste()
+    {
+        var lib = Enumerable.Range(0, 60).SelectMany(n => Enumerable.Range(0, 3).Select(k => Song($"o{n}-{k}", $"Tune {n} {k}", $"Other {n}", n < 30 ? "Hip-Hop" : ""))).ToList();
+        var once = Daily(ForYouMixes.Build(lib, new Dictionary<string, int> { ["o0-0"] = 1, ["o41-0"] = 1 }, [], [], 20442, new(Together: (a, b) => a == "other 0" && b == "other 41" ? 1 / 3.0 : 0)));
+        Assert.StartsWith("Other 0", once.Subtitle); Assert.DoesNotContain(once.Tracks, t => t.Artist == "Other 41");
+    }
+
+    [Fact]
+    public void Genre_mixes_are_the_persons_own_and_a_plain_name_is_its_whole_scene()
+    {
+        var lib = new List<Track>();
+        foreach (var (g, artists) in new[] { ("Rock", 30), ("Pop", 25), ("Jazz", 20), ("Folk", 15), ("Reggae", 14), ("Hip-Hop", 6), ("Rap", 5), ("Grunge", 6) })
+            foreach (var n in Enumerable.Range(0, artists)) foreach (var k in Enumerable.Range(0, 3)) lib.Add(Song($"{g}{n}-{k}", $"{g} {n} {k}", $"{g} Artist {n}", g, 1994));
+        var mixes = ForYouMixes.Build(lib, new Dictionary<string, int> { ["Hip-Hop0-0"] = 30, ["Rap0-0"] = 12, ["Rap1-0"] = 9, ["Reggae0-0"] = 5 }, [], [], 20442).Where(m => m.Id.StartsWith("genre:")).ToList();
+        Assert.Equal(["genre:hip-hop", "genre:reggae"], mixes.Take(2).Select(m => m.Id));
+        Assert.DoesNotContain(mixes, m => m.Id == "genre:rap");
+        Assert.Contains(mixes[0].Tracks, t => t.Genre == "Rap");
+        Assert.Contains(mixes.First(m => m.Id == "genre:rock").Tracks, t => t.Genre == "Grunge");
+    }
+
+    [Fact]
+    public void A_mix_flows_and_holds_its_share_of_new_songs()
+    {
+        var lib = new List<Track>();
+        foreach (var g in new[] { "Techno", "Metal", "Jazz" }) foreach (var n in Enumerable.Range(0, 8)) foreach (var k in Enumerable.Range(0, 4)) lib.Add(Song($"{g}{n}-{k}", $"{g} {n} {k}", $"{g} Artist {n}", g, 1994));
+        var plays = lib.Where((_, i) => i % 4 < 2).ToDictionary(t => t.Path, _ => 3);
+        var mixes = ForYouMixes.Build(lib, plays, [], [], 20442, new(NewShare: 0.4));
+        var d = mixes.First(m => m.Id == "decade:1990").Tracks; var jumps = Enumerable.Range(1, d.Count - 1).Count(i => d[i].Genre != d[i - 1].Genre);
+        Assert.True(jumps <= d.Count / 3, $"{jumps} jumps in {d.Count} songs");
+        Assert.Equal(12, mixes.First(m => m.Id == "suggested").Tracks.Count(t => !plays.ContainsKey(t.Path)));
+        // recorded in the nineties is not of the nineties
+        lib.AddRange(Enumerable.Range(0, 9).Select(n => Song($"v{n}", $"Season {n}", $"Orchestra {n}", "Classical", 1994)));
+        Assert.DoesNotContain(ForYouMixes.Build(lib, plays, [], [], 20442).First(m => m.Id == "decade:1990").Tracks, t => t.Genre == "Classical");
+    }
+
+    [Fact]
     public void The_order_of_the_library_changes_nothing()
     {
         var lib = OneArtistManyVersions(); var plays = new Dictionary<string, int> { ["a0"] = 30, ["o3-1"] = 4 };
@@ -184,14 +235,14 @@ public class ForYouMixesTests
         Assert.Equal(TwinMixes, string.Join("\n", mixes.Select(m => m.Id + ": " + string.Join(" ", m.Tracks.Select(t => t.Path)))));
     }
     const string TwinMixes =
-        "daily0: o0-2 o18-0 a0 o14-0 o19-2 o10-0 o12-0 o8-1 o9-1 o3-0 o4-2 o14-1 o13-0 o10-2 o9-2 o15-2 o6-1 o11-2 o17-1 o4-1 o3-1 o5-1 o2-2 o5-0 o11-1 a2 o7-1 o6-0 o1-0 o16-2" + "\n" +
-        "daily1: o19-0 o6-2 o17-0 o2-1 o14-2 o0-1 o13-1 o19-1 o2-0 o8-2 o4-0 a5 o7-2 o1-1 a3 o15-1 o8-0 o3-2 o7-0 o16-1 o13-2 o17-2 o11-0 o9-0 o12-2 o10-1 o15-0 o1-2 o5-2 o18-2" + "\n" +
-        "suggested: o11-2 o18-0 o3-0 o7-1 o16-1 o14-2 o3-2 o5-0 o10-2 o15-1 o13-2 o9-1 o1-2 o17-1 a2 o0-2 o2-1 o19-1 o6-0 o18-2 o7-0 a3 o13-0 o15-2 o4-1 o8-2 o11-0 o19-2 o12-0 o9-2" + "\n" +
+        "daily0: a3 o0-2 o18-0 o14-0 o10-0 o12-0 o8-1 o14-1 o10-2 o6-1 o19-2 o9-1 o3-0 o13-0 o9-2 o15-2 o11-2 o17-1 o3-1 o5-1 o11-1 o5-0 o7-1 o1-0 o4-1 o2-2 o6-0 a5 o16-2 a2" + "\n" +
+        "daily1: o19-0 o17-0 o13-1 o19-1 o6-2 o2-1 o14-2 o0-1 o2-0 o8-2 o4-0 o8-0 o16-1 o7-2 o1-1 o15-1 o3-2 o7-0 o13-2 o17-2 o11-0 o9-0 o15-0 o1-2 o5-2 o12-2 o10-1 a4 o18-2 a0" + "\n" +
+        "suggested: o11-2 o3-0 o7-1 o3-2 o5-0 o15-1 o13-2 o9-1 o1-2 o17-1 o19-1 o18-0 o16-1 o14-2 o10-2 o0-2 o2-1 o6-0 o18-2 o4-1 o8-2 o12-0 o7-0 o13-0 o15-2 o11-0 o19-2 a2 o9-2 a3" + "\n" +
         "repeat: a0 o3-1 o6-0" + "\n" +
-        "discover: o11-2 o9-0 o12-1 o5-2 o7-0 o10-1 o13-1 o18-1 o19-2 o9-1 o12-2 o15-0 o10-0 o16-0 o3-0 o1-2 o14-2 a1 o3-2 o1-1 o17-0 o14-0 o7-1 o6-1 o8-1 o0-0 o2-2 a3 o2-0 o4-0" + "\n" +
+        "discover: o11-2 o9-0 o5-2 o7-0 o13-1 o19-2 o9-1 o15-0 o3-0 o1-2 o12-1 o10-1 o18-1 o12-2 o10-0 o16-0 o14-2 o6-1 o14-0 o8-1 o0-0 o2-2 o4-0 o2-0 o3-2 o1-1 o17-0 a1 o7-1 a3" + "\n" +
         "genre:house: o13-2 o19-2 o3-0 o11-2 o15-2 o1-1 o15-1 o5-2 o19-1 o5-1 o17-1 o1-0 o17-2 o11-0 o9-2 o13-0 o17-0 o3-2 o7-1 o5-0 o13-1 o15-0 o3-1 o7-0 o11-1 o19-0 o9-0 o7-2 o9-1 o1-2" + "\n" +
         "genre:trance: o16-0 o14-0 o4-2 o12-2 o4-1 o2-1 o0-1 o2-2 o6-0 o8-2 o10-2 o6-2 o4-0 o10-0 o16-1 o0-2 o16-2 o14-2 o18-2 o8-0 o18-1 o14-1 o18-0 o0-0 o6-1 o12-0 o8-1 o12-1 o10-1 o2-0" + "\n" +
-        "decade:1990: o8-0 o17-2 o12-0 o10-0 o6-0 o3-1 o0-1 o5-0 o15-0 o14-0 a4 o4-1 o19-1 o11-0 o5-1 o15-1 o2-1 o11-2 o19-2 o6-2 o9-0 o7-1 o18-1 o10-2 o13-2 o12-1 o7-0 o16-2 o17-0 o1-0 o16-0 o18-2 o13-1 o2-2 a0 o4-0 o9-2 o0-2 o3-0 o14-1";
+        "decade:1990: o8-0 o12-0 o10-0 o6-0 o0-1 o14-0 o4-1 o17-2 o3-1 o5-0 o15-0 o19-1 o11-0 o5-1 o15-1 o11-2 o19-2 o9-0 o7-1 o13-2 o7-0 o17-0 o1-0 o2-1 o6-2 o18-1 o10-2 o12-1 o16-2 o18-2 o16-0 o2-2 o4-0 o0-2 o14-1 o13-1 o9-2 a4 o3-0 a0";
 
     [Fact]
     public void How_much_new_comes_next_and_on_Home_follows_the_person()

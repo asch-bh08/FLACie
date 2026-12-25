@@ -18,7 +18,7 @@ public static class GenreFamily
         ("electronic", ["electronic"]), ("electronica", ["electronic"]), ("electro", ["electronic"]), ("edm", ["electronic", "dance"]), ("house", ["electronic", "dance"]),
         ("techno", ["electronic", "dance"]), ("trance", ["electronic", "dance"]), ("dance", ["dance"]), ("eurodance", ["dance", "electronic"]), ("big beat", ["electronic", "dance"]),
         ("breakbeat", ["electronic", "dance"]), ("drum and bass", ["electronic", "dance"]), ("drum & bass", ["electronic", "dance"]), ("dnb", ["electronic", "dance"]),
-        ("dubstep", ["electronic", "dance"]), ("rave", ["electronic", "dance"]), ("hardcore", ["electronic", "rock"]), ("synthpop", ["electronic", "indie"]),
+        ("dubstep", ["electronic", "dance"]), ("rave", ["electronic", "dance"]), ("hardcore", ["electronic", "dance"]), ("hardcore punk", ["rock"]), ("post-hardcore", ["rock"]), ("melodic hardcore", ["rock"]), ("gabber", ["electronic", "dance"]), ("synthpop", ["electronic", "indie"]),
         ("synth-pop", ["electronic", "indie"]), ("synth pop", ["electronic", "indie"]), ("disco", ["dance", "pop"]), ("nu-disco", ["dance", "electronic"]),
         ("idm", ["electronic"]), ("ambient", ["electronic", "chill"]), ("downtempo", ["electronic", "chill"]), ("trip hop", ["electronic", "chill"]), ("trip-hop", ["electronic", "chill"]),
         ("chillout", ["chill", "electronic"]), ("lo-fi", ["chill"]), ("lofi", ["chill"]), ("garage", ["electronic", "dance"]),
@@ -62,4 +62,21 @@ public static class GenreFamily
         var x = Of(a); var y = Of(b);
         return x.Length > 0 && y.Length > 0 && x.Any(y.Contains) ? 0.6 : 0;
     }
+
+    /// <summary>The same, but the more of their scenes two tags share the nearer: 0.6 when all, 0.45 for half, 0.4 for one of three (Alternative and
+    /// Synthpop are both a little indie, and do not make one mix for that; 4j9, 25 Dec).</summary>
+    public static double Close(string a, string b)
+    {
+        var near = Near(a, b); if (near is 0 or 1) return near;
+        var x = Of(a); var y = Of(b); var both = x.Count(y.Contains);
+        return 0.3 + 0.3 * both / (x.Length + y.Length - both);
+    }
+
+    static readonly Dictionary<string, string> Plain = new(StringComparer.Ordinal)
+    {
+        ["rock"] = "rock", ["pop"] = "pop", ["indie"] = "indie", ["electronic"] = "electronic", ["electronica"] = "electronic", ["dance"] = "dance", ["hip hop"] = "hiphop", ["hip-hop"] = "hiphop",
+        ["rap"] = "hiphop", ["r&b"] = "rnb", ["rnb"] = "rnb", ["folk"] = "folk", ["jazz"] = "jazz", ["blues"] = "blues", ["classical"] = "classical", ["reggae"] = "reggae", ["soundtrack"] = "soundtrack",
+    };
+    /// <summary>The scene a tag is the plain name of ("Rock", "Rap"), so its mix takes that whole scene; null for a tag that names something narrower.</summary>
+    public static string? Whole(string genre) => Plain.GetValueOrDefault((genre ?? "").Trim().ToLowerInvariant());
 }

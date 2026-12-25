@@ -22,14 +22,14 @@ class ForYouMixesTest {
         assertEquals(TWIN, got.map { m -> m.id + ": " + m.tracks.joinToString(" ") { it.path } })
     }
     private val TWIN = listOf(
-        "daily0: o0-2 o18-0 a0 o14-0 o19-2 o10-0 o12-0 o8-1 o9-1 o3-0 o4-2 o14-1 o13-0 o10-2 o9-2 o15-2 o6-1 o11-2 o17-1 o4-1 o3-1 o5-1 o2-2 o5-0 o11-1 a2 o7-1 o6-0 o1-0 o16-2",
-        "daily1: o19-0 o6-2 o17-0 o2-1 o14-2 o0-1 o13-1 o19-1 o2-0 o8-2 o4-0 a5 o7-2 o1-1 a3 o15-1 o8-0 o3-2 o7-0 o16-1 o13-2 o17-2 o11-0 o9-0 o12-2 o10-1 o15-0 o1-2 o5-2 o18-2",
-        "suggested: o11-2 o18-0 o3-0 o7-1 o16-1 o14-2 o3-2 o5-0 o10-2 o15-1 o13-2 o9-1 o1-2 o17-1 a2 o0-2 o2-1 o19-1 o6-0 o18-2 o7-0 a3 o13-0 o15-2 o4-1 o8-2 o11-0 o19-2 o12-0 o9-2",
+        "daily0: a3 o0-2 o18-0 o14-0 o10-0 o12-0 o8-1 o14-1 o10-2 o6-1 o19-2 o9-1 o3-0 o13-0 o9-2 o15-2 o11-2 o17-1 o3-1 o5-1 o11-1 o5-0 o7-1 o1-0 o4-1 o2-2 o6-0 a5 o16-2 a2",
+        "daily1: o19-0 o17-0 o13-1 o19-1 o6-2 o2-1 o14-2 o0-1 o2-0 o8-2 o4-0 o8-0 o16-1 o7-2 o1-1 o15-1 o3-2 o7-0 o13-2 o17-2 o11-0 o9-0 o15-0 o1-2 o5-2 o12-2 o10-1 a4 o18-2 a0",
+        "suggested: o11-2 o3-0 o7-1 o3-2 o5-0 o15-1 o13-2 o9-1 o1-2 o17-1 o19-1 o18-0 o16-1 o14-2 o10-2 o0-2 o2-1 o6-0 o18-2 o4-1 o8-2 o12-0 o7-0 o13-0 o15-2 o11-0 o19-2 a2 o9-2 a3",
         "repeat: a0 o3-1 o6-0",
-        "discover: o11-2 o9-0 o12-1 o5-2 o7-0 o10-1 o13-1 o18-1 o19-2 o9-1 o12-2 o15-0 o10-0 o16-0 o3-0 o1-2 o14-2 a1 o3-2 o1-1 o17-0 o14-0 o7-1 o6-1 o8-1 o0-0 o2-2 a3 o2-0 o4-0",
+        "discover: o11-2 o9-0 o5-2 o7-0 o13-1 o19-2 o9-1 o15-0 o3-0 o1-2 o12-1 o10-1 o18-1 o12-2 o10-0 o16-0 o14-2 o6-1 o14-0 o8-1 o0-0 o2-2 o4-0 o2-0 o3-2 o1-1 o17-0 a1 o7-1 a3",
         "genre:house: o13-2 o19-2 o3-0 o11-2 o15-2 o1-1 o15-1 o5-2 o19-1 o5-1 o17-1 o1-0 o17-2 o11-0 o9-2 o13-0 o17-0 o3-2 o7-1 o5-0 o13-1 o15-0 o3-1 o7-0 o11-1 o19-0 o9-0 o7-2 o9-1 o1-2",
         "genre:trance: o16-0 o14-0 o4-2 o12-2 o4-1 o2-1 o0-1 o2-2 o6-0 o8-2 o10-2 o6-2 o4-0 o10-0 o16-1 o0-2 o16-2 o14-2 o18-2 o8-0 o18-1 o14-1 o18-0 o0-0 o6-1 o12-0 o8-1 o12-1 o10-1 o2-0",
-        "decade:1990: o8-0 o17-2 o12-0 o10-0 o6-0 o3-1 o0-1 o5-0 o15-0 o14-0 a4 o4-1 o19-1 o11-0 o5-1 o15-1 o2-1 o11-2 o19-2 o6-2 o9-0 o7-1 o18-1 o10-2 o13-2 o12-1 o7-0 o16-2 o17-0 o1-0 o16-0 o18-2 o13-1 o2-2 a0 o4-0 o9-2 o0-2 o3-0 o14-1",
+        "decade:1990: o8-0 o12-0 o10-0 o6-0 o0-1 o14-0 o4-1 o17-2 o3-1 o5-0 o15-0 o19-1 o11-0 o5-1 o15-1 o11-2 o19-2 o9-0 o7-1 o13-2 o7-0 o17-0 o1-0 o2-1 o6-2 o18-1 o10-2 o12-1 o16-2 o18-2 o16-0 o2-2 o4-0 o0-2 o14-1 o13-1 o9-2 a4 o3-0 a0",
     )
     @Test fun aDailyMixIsFullLengthWideAndHasOneVersionOfASong() {
         val t = daily(ForYouMixes.build(oneArtistManyVersions(), mapOf("a0" to 30, "r1" to 9, "a1" to 12), emptyList(), listOf("a0"), 20442)).tracks

@@ -308,6 +308,7 @@ var app = builder.Build();
     var djEngine = app.Services.GetService<FLACie.Server.Dj.DjAskEngine>();
     RetroHost.ShuffleRules = s => djEngine?.ShuffleBook.For(s.Id) ?? new();
     AppHost.Vibe = vibes.Of;
+    { var goesWith = app.Services.GetRequiredService<RelatedCache>(); AppHost.Related = t => goesWith.Peek(t.Artist, t.Title); }
     AppHost.Imports = new ServerImports(app.Services.GetRequiredService<UserStateStore>());
     // FLACIE_WEB_PLAYLISTS=off: only FLACie's own lists (the web-smoke tests set it, so they never reach Spotify or Deezer)
     if (!string.Equals(app.Configuration["FLACIE_WEB_PLAYLISTS"], "off", StringComparison.OrdinalIgnoreCase)) AppHost.WebPlaylists = app.Services.GetRequiredService<SpotifyPlaylists>();

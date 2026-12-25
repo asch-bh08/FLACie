@@ -72,7 +72,7 @@ if (!REAL.length) { await sleep(6000); const t = String(sh('dumpsys media_sessio
   const pos = Number(/position=(\d+)/.exec(pkg)?.[1]) / 1000, upd = Number(/updated=(\d+)/.exec(pkg)?.[1]) / 1000;
   log(`behind the station's own sound: ${((now - station.joinedAt) / 1000 + 10 - pos - (up - upd)).toFixed(1)} s, 10 s of it the cushion (position ${pos}, ${(up - upd).toFixed(1)} s old)`); }
 /** Listens for [secs]; [wrong] happens after two seconds. At most [most] seconds without sound, and playing at the end. */
-async function listen(what, secs, most, wrong) {
+async function listen(what, secs, most, wrong, why) {
   if (only && !what.includes(only)) return;
   await playing(30000); await sleep(12000); said.length = 0; reads = 0; const joins = station.joins, t0 = Date.now(), from = state;
   await sleep(2000); void wrong(); await sleep((secs - 2) * 1000);
@@ -81,6 +81,9 @@ async function listen(what, secs, most, wrong) {
   const ok = state === 3 && quiet / 1000 <= most && reads > secs; results.push(ok);
   log(`${ok ? 'PASS' : 'FAIL'} ${what}: ${(quiet / 1000).toFixed(1)} s of silence (at most ${most}) [${gaps.join(', ')}]${state === 3 ? '' : ', NOT PLAYING at the end'}, station joined again ${station.joins - joins} times, state read ${reads} times`);
   for (const l of said.slice(0, 6)) log('   ', l.slice(0, 200));
+  // every silence is in the radio's own log, with its cause (1h4)
+  if (why && quiet > 1000) { let l = ''; for (let i = 0; i < 20 && !why.test(l); i++) { await sleep(500); try { l = fs.readFileSync(path.join(data, 'radio-log.txt'), 'utf8').split('\n').filter((x) => /was silent for .* on the phone/.test(x)).pop() ?? ''; } catch { } }
+    const said2 = why.test(l); results.push(said2); log(`${said2 ? 'PASS' : 'FAIL'} ${what}, the radio log says why: ${l || 'nothing'}`); }
 }
 if (REAL.length) {
   // a real listen, the screen off after the first minute, as in a pocket: not one gap, and the position went on as long as the clock
@@ -91,12 +94,12 @@ if (REAL.length) {
 }
 await listen('station held 5 s', 25, 0.5, () => station.hold(5));
 await listen('station held 10 s', 30, 2.5, () => station.hold(10));
-await listen('station held 20 s', 42, 13, () => station.hold(20));
+await listen('station held 20 s', 42, 13, () => station.hold(20), /the station sent nothing for/);
 await listen('station frozen', 25, 0.5, () => station.freeze());
 await listen('station hung up', 25, 0.5, () => station.hangUp());
 await listen('line held 5 s', 25, 0.5, () => line.hold(5));
 await listen('line held 10 s', 30, 2.5, () => line.hold(10));
-await listen('line held 20 s', 42, 13, () => line.hold(20));
+await listen('line held 20 s', 42, 13, () => line.hold(20), /the line to the listener/);
 await listen('line cut 5 s', 30, 2.5, () => line.lose(5));
 await listen('line cut 20 s', 45, 15, () => line.lose(20));
 await listen('line dead, another network', 30, 2.5, () => line.die());

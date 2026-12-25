@@ -34,6 +34,7 @@ export const SCREENS = [
   [/\/player\/(SheetPull|Motion|MotionSpec|Gestures)\.kt$/, 'motion moves night'],
   [/\/player\/(SongMenuGroups|SongVersion|MakeVersionUi|RemixUi)\.kt$/, 'page:song-menu untested'],
   [/\/player\/(UpNextDrawer|QueueSave)\.kt$|\/playback\/Queue\w*\.kt$|\/UpNextMerge\.kt$/, 'smoke wide-tabs'],
+  [/\/player\/(VizCover|JellyfinMark)\.kt$/, 'np-small viz now-playing'],
   [/\/player\/(VizMore|VizCover|WaveAnalyzer|FlacWave|LevelBar|Dust)\.kt$/, 'viz lyrics-look'],
   [/\/player\/InfoPanel\.kt$/, 'viz lyrics-look info-copy'],
   [/\/(LyricFill|Lyrics|LyricsTiming)\.kt$/, 'lyrics-timing lyrics-look np-edges'],
@@ -46,7 +47,7 @@ export const SCREENS = [
   [/\/(LinkImport\w*|ImportUi|TasteImportWords|LinkAnswers|SongLinks)\.kt$/, 'link-search pages'],
   [/\/library\/(DownloadTags|SongTags|AudioFacts|TrackTitles|LibraryFixes)\.kt$|\/library\/tags\//, 'info-copy smoke'],
   // the DJ, radio, other people, other devices
-  [/\/player\/DjHelperUi\.kt$|\/playback\/DjAsk\w*\.kt$|\/library\/DjPlaylistEdits\.kt$/, 'dj-hold dj-helper dial'],
+  [/\/player\/DjHelperUi\.kt$|\/playback\/DjAsk\w*\.kt$|\/library\/DjPlaylistEdits\.kt$/, 'dj-hold np-small dj-helper dial'],
   [/\/(player|playback)\/(Dj\w*|MicTurn|MicTiming|VoicePlay|PopLook)\.kt$/, 'dj dj-helper dj-hold'],
   [/\/(StationsUi|Stations|StationPlayer)\.kt$/, 'stations invites'],
   [/\/(RadioUi|RadioTuner|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-places radio-drops sweep-radio'],

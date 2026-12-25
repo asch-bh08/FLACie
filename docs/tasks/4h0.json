@@ -60,5 +60,6 @@
    "web": "Helper, 24 Dec: rounds said wrong for second questions, no date on picks, slow scrolling; all three fixed",
    "phone": "Helper, 24 Dec: rounds said wrong for second questions, no date on picks, slow scrolling; all three fixed"
   }
- ]
+ ],
+ "done": true
 }

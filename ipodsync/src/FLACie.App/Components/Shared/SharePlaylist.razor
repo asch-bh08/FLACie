@@ -1,7 +1,7 @@
 @inherits UserComponent
 @using FLACie.Core
 @* Share a playlist (owner, 17 Dec, 2d1: "…"; 1y5: playlists are per person, new ones
-   private): Make public first, then the people on this server one by one, then the old "…". The phone carries it to Jellyfin. *@
+   private): Make public first, then the people on this server one by one, then the old "…". FLACie carries it to Jellyfin at once, and says so when that has not worked yet. *@
 @if (Open)
 {
     <div class="shr-back" @onclick="Close"></div>
@@ -12,6 +12,11 @@
             <input type="checkbox" role="switch" checked="@List.Public" data-testid="make-public" @onchange="e => SetPublic(e.Value is true)" />
             <i class="switch" aria-hidden="true"></i>
         </label>
+        @if (Session.CannotShare) { <p class="inv-hs" role="status" data-testid="share-old">This Jellyfin is too old to share playlists: it needs version 10.9 or newer.</p> }
+        else if (Session.TurnedDown(List.Id)) { <p class="inv-hs" role="status" data-testid="share-refused">Jellyfin turned this change down, so nobody sees it.</p> }
+        else if (Session.StillToGo(List.Id)) { <p class="inv-hs" role="status" data-testid="share-late">Jellyfin isn't answering, so nobody sees this change yet. FLACie keeps trying.</p> }
+        @if ((List.Public || List.With.Count > 0) && Session.NotOnJellyfin(List) is > 0 and var away)
+        { <p class="inv-hs" role="status" data-testid="share-short">@(away == 1 ? "1 song is" : away == List.Entries.Count ? "These songs are" : $"{away} songs are") not on Jellyfin, so other people don't get @(away == 1 ? "it" : "them").</p> }
         <p class="inv-hs">Or share it with people, one by one:</p>
         @if (people is null) { <p class="inv-hs">Looking for people…</p> }
         else if (people.Count == 0) { <p class="inv-hs">Nobody else on this server yet.</p> }
@@ -45,6 +50,7 @@
     async Task Close() => await OpenChanged.InvokeAsync(false);
     async Task SetPublic(bool on) { Session.SetPlaylistPublic(List.Id, on); await Save(); }
     async Task Toggle(Person p, bool on) { if (p.JfId is { } id) { Session.SharePlaylist(List.Id, id, on); await Save(); } }
-    async Task Save() { try { await Session.SaveAsync(Jellyfin); } catch (Exception) { } }
+    // (what could not go yet is said above by StillToGo, and goes away by itself once it has)
+    async Task Save() { try { await Session.SaveSharedAsync(Jellyfin, List.Id); } catch (Exception) { } }
     async Task CopyLink() { await Close(); if (Link is not null) await Link(); }
 }

@@ -622,6 +622,7 @@ fun PlayerHost(nav: PlayerNav) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { NowPlayingScreen(snap, nav) }
         } }
         NpCoverLayer(nav.trip, snap.track?.artKey, moving = npT.currentState != npT.targetState || npT.isRunning)
+        PressWhileClosing({ npT.currentState && !npT.targetState }) { nav.npBar.rect() ?: nav.npFrom }
         // the DJ helper (2g5): its button above the bar on every page, its light over the pages and Now Playing
         // (above another device's strip too: with no song on this phone it lay on the strip's Next, 22 Dec 3k1)
         val strip by remember { androidx.compose.runtime.derivedStateOf { app.connect.remoteNow() != null } }
@@ -1297,7 +1298,10 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
             // middle, its first songs under it; Home takes its colours. A tap only chooses; Play or a song row plays
             val lists = shownPlaylists(app); val by0 = lib.byPath()
             val qp = if (modern && mood == null) shelves.firstOrNull { it.id == "quick-picks" } else null
-            if (modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())) item(key = "infinity", contentType = "infinity") {
+            // (nothing played and no playlist yet: no half circle, and the radio strip was missing with it, 25 Dec; the web shows it as soon as there are songs)
+            val dialShown = modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())
+            if (modern && mood == null && !dialShown && lib.tracks.isNotEmpty()) item(key = "radio-strip") { if (!LocalHardware.current) OnAirStrip(nav, snap, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).entranceRise(entrance, 1)) }
+            if (dialShown) item(key = "infinity", contentType = "infinity") {
                 KeepBuilt()   // the dial and its songs: a flick back up finds them there
                 val nowPath = snap.track?.path
                 val songsOf = remember(libRev) { lib.songs() }
@@ -1318,10 +1322,15 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                         shuffle = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
                 // the new top (owner, 12 Dec, 0t): Playlists | Quick picks, the pick in the dial's centre, its songs or the queue under it
-                Box(Modifier.onPlaced { HomeCoverSpot.item = it }.entranceRise(entrance, 1)) { Column { HomeTopDial(picks, pls, nav, snap) } }
+                Box(Modifier.onPlaced { HomeCoverSpot.item = it }.entranceRise(entrance, 1)) { Column {
+                    val strip = !LocalHardware.current; val under = Dial.stripUnder(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
+                    if (strip && !under) OnAirStrip(nav, snap, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                    HomeTopDial(picks, pls, nav, snap)
+                    if (strip && under) OnAirStrip(nav, snap, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
-            if (modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())) homePicks(shelves, moodList, reps, lists) {
+            if (dialShown) homePicks(shelves, moodList, reps, lists) {
                 val seen = homeList.layoutInfo.visibleItemsInfo
                 val at = seen.firstOrNull { it.key == "infinity" }?.index ?: seen.firstNotNullOfOrNull { HomePicks.dialIndex(it.key, it.index) }
                 if (at != null) homeScope.launch { homeList.animateScrollToItem(at) }
@@ -1900,11 +1909,7 @@ fun SongList(
                 items(list, key = { "${it.index}${it.value.path}" }, contentType = { "song" }) { row(it.index, it.value) }
             }
         } else {
-            val inPlace = missingBefore.values.sumOf { it.size }
-            if (inPlace > 0) item {
-                val fetchAll = { missingBefore.values.flatten().forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { if (full) PageChip("Fetch all $inPlace", false, fetchAll, icon = Glyph.DOWNLOADED) else GlossPill("Fetch all $inPlace", fetchAll, icon = Glyph.DOWNLOADED, height = 34.dp) }
-            }
+            // (an album's missing songs come by themselves as it opens: no button for them, 1o0)
             // a playlist's songs sit on one card, as on the web (PlaylistLookUi.kt)
             itemsIndexed(tracks, key = { i, t -> "$i${t.path}" }, contentType = { _, _ -> "song" }) { i, t ->
                 Column(if (look != null && !full) Modifier.playlistCardRow(i, tracks.size, look) else Modifier) { missingBefore[i]?.forEach { (mt, ma) -> missingRow(mt, ma) }; row(i, t) }
@@ -2374,7 +2379,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     }
     val extra = if (userId != null) listOf(SheetItem("Remove from playlist", Glyph.CLOSE) { }) else emptyList()
     // an album: the songs of its catalog tracklist that this library lacks, greyed with Download (owner, 13 Nov: Random Access Memories showed 3 of
-    // 13), and opening it asks for them, up to 20 (as a playlist someone looks at does); the web's Album page
+    // 13), and opening it asks for them (as a playlist someone looks at does); the web's Album page
     val albumMissing by androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.WebCatalog.Song>(), d.id, tracks.size) {
         if (d.kind != DetailKind.ALBUM || tracks.isEmpty()) return@produceState
         value = withContext(Dispatchers.IO) {
@@ -2388,7 +2393,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             } catch (e: Exception) { emptyList() }
         }
         if (value.isNotEmpty() && app.library.downloadsConfigured() && com.ipodemu.library.AlbumAutoFetch.first(d.id))
-            value.take(20).forEach { c -> app.library.requestDownload(c.artist, c.title, tracks[0].album, 0) }
+            value.take(com.ipodemu.library.AlbumAutoFetch.MAX).forEach { c -> app.library.requestDownload(c.artist, c.title, tracks[0].album, 0) }
     }
     val missing = if (userId != null) userSongs.second else emptyList()
     // each missing song before the first song here with a later place on the album (disc, then track), else at the end
@@ -2516,7 +2521,7 @@ private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, na
         // its own page, so it is plain you are editing (owner, 26 Nov)
         if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
         // your own playlist: Make public and people (2d1); anything else: a link
-        add(PageAction("Share", Glyph.SHARE) { if (kind == DetailKind.USER && userId != null) app.ui.sharingPlaylist = userId else shareSongs(app, "playlist", title, tracks) })
+        add(PageAction("Share", Glyph.SHARE) { sharePlaylistOrLink(app, userId.takeIf { kind == DetailKind.USER }, title, tracks) })
         // an imported playlist: what came in and what is still to come, as the web's button
         importId?.let { id -> add(PageAction("This playlist's downloads", Glyph.IMPORT) { nav.push(Screen.ImportSongs(id)) }) }
         // in More, as the web's card: Play next and Add to queue for the whole page
@@ -2895,9 +2900,14 @@ internal fun downloadOptions(app: App, nav: PlayerNav, tracks: List<Track>, list
     ))
 }
 
+/** Share on a playlist: your own opens Make public and the people; somebody else's is theirs to share, so a link to its songs, as on the web (it said "Shared" and nothing was sent; 25 Dec, 2d1). */
+private fun sharePlaylistOrLink(app: App, id: String?, title: String, tracks: List<Track>) {
+    if (id != null && app.userData.playlists.none { it.id == id && it.theirs }) app.ui.sharingPlaylist = id else shareSongs(app, "playlist", title, tracks)
+}
+
 /** A playlist's More: Rename, Remove duplicates, Delete (and Share where the page has no Share button of its own). */
 private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = SheetSpec(title, "Playlist", listOfNotNull(
-    if (withShare) SheetItem("Share", Glyph.SHARE) { app.ui.sharingPlaylist = playlistId } else null,
+    if (withShare) SheetItem("Share", Glyph.SHARE) { sharePlaylistOrLink(app, playlistId, title, tracks) } else null,
     SheetItem("Rename", Glyph.NOTE) { nav.nameDialogRename = title; nav.nameDialog = { n -> app.userData.rename(playlistId, n); app.ui.say("Renamed to “$n”") } },
     SheetItem("Remove duplicates", Glyph.CHECK) {
         val ud = app.userData
@@ -3021,7 +3031,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             // (the new look: the web DJ pop-up's translucent squares; the old: the cover's tone)
             val toolBg = if (newLook) LocalScheme.current.onBg.copy(alpha = .12f) else Color(c.tone); val toolFg = if (newLook) LocalScheme.current.onBg else Color(c.toneFg)
             IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f))
-            if (isList) IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { if (kind == "Playlist" && playlistId != null) app.ui.sharingPlaylist = playlistId else shareSongs(app, "playlist", title, tracks) }, Modifier.weight(1f))
+            if (isList) IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { sharePlaylistOrLink(app, playlistId.takeIf { kind == "Playlist" }, title, tracks) }, Modifier.weight(1f))
             // its own page, so it is plain you are editing (owner, 26 Nov: "…")
             if (kind == "Playlist" && playlistId != null) IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
             // Save offline and the DJ on the same row (owner, 2 Dec: the offline button sat alone on a row of its own)
@@ -4176,7 +4186,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             DownloadedMark(t.path, 15.dp)
             Spacer(Modifier.weight(1f))
             IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
-            Box(Modifier.lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
+            Box(Modifier.djMakesWay().lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
                 .semantics { contentDescription = "Play ${t.title}"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(cols.main)))
             }
@@ -4213,7 +4223,7 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBg.copy(alpha = .75f), maxLines = 2, modifier = Modifier.weight(1f))
             IconAction(Glyph.MORE, "More for $title", onMore, size = Kit.touch)
-            Box(Modifier.lively().size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
+            Box(Modifier.djMakesWay().lively().size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
                 .semantics { contentDescription = "Play $title"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(sc.accent.toArgb())))
             }

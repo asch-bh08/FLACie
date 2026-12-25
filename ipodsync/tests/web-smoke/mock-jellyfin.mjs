@@ -136,9 +136,9 @@ const syncSound = () => syncMp3 ??= (() => { const secs = 200, pcm = Buffer.allo
   lab1.copy(pcm, 0, 10 * 16000, 150 * 16000);   // Lab 1 (2.5 min) from 10 s to its end (140 s), then quiet
   return execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', '8000', '-ac', '1', '-i', 'pipe:0', '-ar', '44100', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-f', 'mp3', 'pipe:1'], { input: pcm, maxBuffer: 64 << 20 }); })();
 let flakyFailed = false;
-const radioAsks = [], radioPlays = [];
+const radioAsks = [], radioPlays = []; let radioDown = false, radioRefused = 0;
 let longSession = false, sessionPaused = false, sessionDeaf = false; const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
-let noLyrics = new Set(), heldLyrics = null;
+let noLyrics = new Set(), heldLyrics = null, untimedWords = new Set(['s7']);
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
 const wordless = 's40';
 const streamLog = [];
@@ -168,6 +168,33 @@ const listener = { Id: 'u2', Name: 'listener', Policy: { IsAdministrator: false 
 // newcomer / pw: an account nothing has ever been played on, for what a page says then (4e2-devices-hard; no test may play a song as this one)
 const newcomer = { Id: 'u4', Name: 'newcomer', Policy: { IsAdministrator: false } };
 let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} };
+// "sharer" (u5) and "guest" (u6), for the playlists people share (2d1): the tester's library, a profile of their own each, and playlists as Jellyfin 10.9 keeps them:
+// one owner, whom it never names, open or not, shared by name; nobody else may change one. GET /__lists says what is there and who wrote it.
+const pair = { u5: { Id: 'u5', Name: 'sharer', Policy: { IsAdministrator: false } }, u6: { Id: 'u6', Name: 'guest', Policy: { IsAdministrator: false } } };
+const pairPrefs = { u5: { CustomPrefs: {} }, u6: { CustomPrefs: {} } };
+let pairLists = [], pairWrites = [], pairN = 0, pairDown = false, pairRefused = false;
+async function pairAsks(who, p, q, m, req, res) {
+  const sees = (l) => l.owner === who || l.OpenAccess || l.Shares.some((s) => s.UserId === who);
+  if (p === '/Users/Me') return json(res, 200, pair[who]);
+  if (p.startsWith('/DisplayPreferences/')) { if (m !== 'POST') return json(res, 200, pairPrefs[who]); pairPrefs[who] = JSON.parse((await readBody(req)) || '{}'); return json(res, 204); }
+  if (p === '/Users/u1/Items' && q.get('IncludeItemTypes') === 'Playlist') { const l = pairLists.filter(sees); return json(res, 200, { Items: l.map((x) => ({ Id: x.Id, Name: x.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: l.length }); }
+  const [, a, id, sub] = p.split('/');
+  if (a === 'Playlists' && pairDown) return json(res, 400, { error: 'away' });
+  if (a === 'Playlists' && pairRefused && m === 'POST') { await readBody(req); return json(res, 403, {}); }
+  if (a === 'Playlists' && !id && m === 'POST') {
+    const b = JSON.parse(await readBody(req)); const l = { Id: `pair${++pairN}`, owner: who, Name: b.Name, OpenAccess: b.IsPublic ?? true, Shares: b.Users ?? [], ItemIds: b.Ids ?? [] };
+    pairLists.push(l); pairWrites.push([who, 'makes', b.Name]); return json(res, 200, { Id: l.Id });
+  }
+  const l = pairLists.find((x) => x.Id === id && sees(x));
+  if (a === 'Playlists' && id) {
+    if (!l) return json(res, 404, {});
+    if (m === 'POST' && !sub) { pairWrites.push([who, 'writes', l.Name]); if (l.owner !== who) return json(res, 403, {}); const b = JSON.parse(await readBody(req)); if (b.Name != null) l.Name = b.Name; if (b.IsPublic != null) l.OpenAccess = b.IsPublic; if (b.Users) l.Shares = b.Users; if (b.Ids) l.ItemIds = [...new Set(b.Ids)]; return json(res, 204); }
+    if (sub === 'Users') { const s = l.Shares.find((x) => x.UserId === who); return l.owner === who ? json(res, 200, { UserId: who, CanEdit: true }) : s ? json(res, 200, s) : json(res, 404, {}); }
+    if (m === 'GET' && !sub) return json(res, 200, { OpenAccess: l.OpenAccess, Shares: l.Shares, ItemIds: l.ItemIds });
+  }
+  if (a === 'Items' && l && m === 'DELETE') { pairWrites.push([who, 'deletes', l.Name]); if (l.owner !== who) return json(res, 403, {}); pairLists = pairLists.filter((x) => x !== l); return json(res, 204); }
+  return false;
+}
 
 const json = (res, code, body) => {
   res.writeHead(code, { 'content-type': 'application/json' });
@@ -231,10 +258,13 @@ http
     }
     const asNew = (req.headers.authorization || '').includes('Token="mock-token-newcomer"');
     const asListener = asNew || (req.headers.authorization || '').includes('Token="mock-token-listener"');
+    const asPair = /Token="mock-token-(u[56])"/.exec(req.headers.authorization || '')?.[1];
     // the listener (u2) and "dropped" (u3) see the same library: their user paths are answered as the tester's
-    const p = u.pathname.replace(/^\/Users\/u[234](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
+    const p = u.pathname.replace(/^\/Users\/u[23456](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
     // request counter for the load tests: GET /__counts (totals by kind since the last POST /__reset). Not part of Jellyfin; no auth.
     if (p === '/__mock') return json(res, 200, { mock: true });
+    // GET /__lists: the sharer's and guest's playlists and every write to them; ?down=1 no playlist can be read or written, down=0 again
+    if (p === '/__lists') { if (q.has('down')) pairDown = q.get('down') === '1'; if (q.has('refuse')) pairRefused = q.get('refuse') === '1'; return json(res, 200, { lists: pairLists, writes: pairWrites }); }
     // "Shared with you" (2g2): POST /__theirs puts a playlist someone else (u9) made and shared with the tester into Jellyfin; ?off=1 takes them all away.
     // ?public=1&name=..&ids=s4,s5 adds one u9 made public for everyone, shared with nobody by name (3d2: listed with the tester's own); &times=100 has those songs a hundred times over (3y8)
     if (p === '/__theirs') {
@@ -250,12 +280,15 @@ http
       if (t && p === `/Playlists/${t.Id}/Users/u1` && m === 'GET') return t.Public ? json(res, 404, {}) : json(res, 200, { UserId: 'u1', CanEdit: false });
       if (t && p === `/Playlists/${t.Id}/Items` && m === 'GET') return json(res, 200, { Items: t.Ids.map((id) => songs.find((x) => x.Id === id)).filter(Boolean).map((x) => ({ ...x, Type: 'Audio' })), TotalRecordCount: t.Ids.length }); }
     // the radio station directory's stand-in (FLACIE_RADIO_DIRECTORY): radio-browser.info's answer shape, and an endless live stream
+    if (p === '/__radio/down') { radioDown = new URL(req.url, 'http://x').searchParams.get('on') === '1'; return json(res, 200, { refused: radioRefused }); }
     if (p === '/__radio/json/stations/search') {
+      if (radioDown) { radioRefused++; return json(res, 503, {}); }
       const u = new URL(req.url, 'http://x'); const cc = u.searchParams.get('countrycode') || ''; const tag = u.searchParams.get('tag') || ''; const name = (u.searchParams.get('name') || '').toLowerCase();
       radioAsks.push(u.search);
       const st = (id, n, c, cn, tags, votes) => ({ stationuuid: id, name: n, url_resolved: `http://127.0.0.1:${PORT}/__radio/live/${id}`, favicon: '', tags, country: cn, countrycode: c,
         language: c === 'FR' ? 'french' : 'english', codec: 'MP3', bitrate: 128, votes, lastcheckok: 1 });
-      let all = [st('lab-gb-1', 'Lab FM London', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop,hits', 500),
+      let all = [st('lab-nl-1', 'Lab Gemeinschaftsrundfunk Oberammergau-Garmisch und Umgebung am Abend', 'NL', 'The Netherlands', 'pop', 90), st('lab-nl-2', 'Lab Kort', 'NL', 'The Netherlands', 'pop', 80), st('lab-nl-3', 'Lab Drie', 'NL', 'The Netherlands', 'pop', 70),   // (very long names, 4i4)
+        st('lab-gb-1', 'Lab FM London', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop,hits', 500),
         st('lab-gb-2', 'Lab Jazz UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'jazz', 300),
         st('lab-fr-1', 'Lab Paris Jazz', 'FR', 'France', 'jazz,chill', 900), st('lab-us-1', 'Lab Rock USA', 'US', 'The United States Of America', 'rock', 700),
         // names a library song for 6 s, then goes quiet like an ad break (queue 1h2)
@@ -317,8 +350,8 @@ http
    // marker: every test harness checks this before it talks to a Jellyfin
     if (p === '/__counts') return json(res, 200, counts);
     // GET /__nolyrics?ids=a,b: those songs have no lyrics in Jellyfin (1z-made-lyrics.spec.ts: lyrics made by ear)
-    // GET /__holdlyrics?id=s7: that song's words are on their way until it is asked again without an id (3f7-menu-stays.spec.ts)
-    if (p === '/__holdlyrics') { heldLyrics?.go(); heldLyrics = null; const id = u.searchParams.get('id'); if (id) { let go; const come = new Promise((r) => { go = r; }); heldLyrics = { id, come, go }; } return json(res, 200, {}); }
+    // GET /__holdlyrics?id=s7: that song's words are on their way until it is asked again without an id, and have no times then (3f7-menu-stays.spec.ts)
+    if (p === '/__holdlyrics') { heldLyrics?.go(); heldLyrics = null; const id = u.searchParams.get('id'); if (id) { let go; const come = new Promise((r) => { go = r; }); heldLyrics = { id, come, go }; untimedWords.add(id); } return json(res, 200, {}); }
     if (p === '/__nolyrics') { noLyrics = new Set((u.searchParams.get('ids') ?? '').split(',').filter(Boolean)); return json(res, 200, [...noLyrics]); }
     if (p === '/__reset') { for (const k of Object.keys(counts)) counts[k] = 0; images.clear(); streamLog.length = 0; return json(res, 200, counts); }
     // each stream asked for since the last reset (the song, its range, its query): what a load test failing on the count can print
@@ -386,10 +419,14 @@ http
       // 'guessed': only 2-login.spec.ts signs in as this one, so the wrong passwords tried there hold nobody else up
       if (b.Username === 'guessed' && b.Pw === 'pw') return json(res, 200, { User: { ...me, Name: 'guessed' }, AccessToken: 'mock-token' });
       if (b.Username === 'listener' && b.Pw === 'pw') return json(res, 200, { User: listener, AccessToken: 'mock-token-listener' });
+      for (const x of Object.values(pair)) if (b.Username === x.Name && b.Pw === 'pw') return json(res, 200, { User: x, AccessToken: `mock-token-${x.Id}` });
       if (b.Username === 'newcomer' && b.Pw === 'pw') return json(res, 200, { User: newcomer, AccessToken: 'mock-token-newcomer' });
       return b.Username === 'tester' && b.Pw === 'pw' ? json(res, 200, { User: me, AccessToken: 'mock-token' }) : json(res, 401, { error: 'bad' });
     }
-    if (!(req.headers.authorization || '').includes('Token="mock-token"') && !asListener && !droppedAsks) return json(res, 401, {});
+    if (!(req.headers.authorization || '').includes('Token="mock-token"') && !asListener && !droppedAsks && !asPair) return json(res, 401, {});
+    if (asPair && await pairAsks(asPair, p, q, m, req, res) !== false) return;
+    // (a playlist's copy made for anybody else is taken and forgotten)
+    if (p === '/Playlists' && m === 'POST') { await readBody(req); return json(res, 200, { Id: `made${++pairN}` }); }
     if (p === '/QuickConnect/Initiate') return json(res, 401, {});
     if (p === '/Users/Me') return json(res, 200, asNew ? newcomer : asListener ? listener : me);
     if (p.startsWith('/DisplayPreferences/')) {
@@ -405,7 +442,7 @@ http
     if (lyricsM && heldLyrics?.id === lyricsM[1]) await heldLyrics.come;
     if (lyricsM && (lyricsM[1] === wordless || noLyrics.has(lyricsM[1]))) return json(res, 404, {});
     // Meridian 7's lyrics have no times, as many files' do (3l4)
-    if (lyricsM && lyricsM[1] === 's7') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Text: `mock lyric ${i + 1} without a time` })) });
+    if (lyricsM && untimedWords.has(lyricsM[1])) return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Text: `mock lyric ${i + 1} without a time` })) });
     // Lab 1: a line every 3 s, the same words as 1z-radio-breaks puts on disk. The server keeps a song's words in memory, so whichever test asks first must get the same ones.
     if (lyricsM && lyricsM[1] === 'h1') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 50 }, (_, i) => ({ Start: i * 30_000_000, Text: `mock lyric ${i + 1} for h1` })) });
     if (lyricsM) return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Start: i * 6_000_000, Text: `mock lyric ${i + 1} for ${lyricsM[1]}` })) });

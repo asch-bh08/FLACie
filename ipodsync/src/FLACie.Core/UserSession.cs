@@ -18,7 +18,7 @@ public sealed record Playlist(string Id, string Name, long Modified, string? Jel
 /// profile itself (services, playlists, favourites; the Android app's format, so every device shares it) and the merged
 /// library. The profile is read from every account the user has (newest copy wins) and written back to all of them.
 /// </summary>
-public sealed class UserSession
+public sealed partial class UserSession
 {
     public string Kind { get; }
     /// <summary>A stable key for this account on this server (the server keeps its own per-account files under it).</summary>
@@ -171,7 +171,7 @@ public sealed class UserSession
             // streams, and the page went on saying that the server is slow all that time: 24 Dec)
             if (ProfileLoaded && Library.Songs.Count > 0 && (Overdue || Problem == SlowMessage)) { InTime(profileProblem); Changed?.Invoke(); }
             // others' playlists shared with this account: background, never in the way of the library (owner, 18 Dec, 2g2)
-            if (Jellyfin is { } sa) _ = Task.Run(async () => { try { SharedPlaylists = await jf.SharedPlaylistsAsync(sa, CancellationToken.None); Changed?.Invoke(); } catch (Exception) { } });
+            var lists = Jellyfin is { } sa ? Task.Run(() => ReadServerListsAsync(jf, sa, CancellationToken.None)) : null;
             // (asked beside the library, not before it: each question may take a minute when Jellyfin hangs)
             var admin = Jellyfin is { } adm ? AdminAsync(adm) : Task.CompletedTask;
             async Task AdminAsync(JellyfinAccount adm)
@@ -223,6 +223,8 @@ public sealed class UserSession
             LoadedAt = DateTime.UtcNow; SaveCache();
             // (the play counts for the Quick picks are read by the Home page when it is opened, not here: two big requests nobody may ever need)
             if (StripQualityTags()) try { await SaveAsync(jf, ct); } catch (Exception) { }
+            // the account's own playlists against Jellyfin's, now that the songs are there (2d1)
+            _ = Task.Run(() => LookAtListsAsync(jf, lists));
             await admin;
         }
         finally { over.Cancel(); InTime(null); Loading = false; gate.Release(); Changed?.Invoke(); }
@@ -445,14 +447,16 @@ public sealed class UserSession
         try { await SaveNowAsync(jf, ct); } finally { syncing.Release(); }
         // the account is saved where the phones read it: any phone waiting on it is told now (owner, 3 Dec: "…")
         AccountChanged?.Invoke();
+        CarrySoon(jf);
     }
     // the account is read or written by one at a time: a read that began before a save and ended after it would take the older copy for what the account holds
     readonly SemaphoreSlim syncing = new(1, 1);
 
-    async Task SaveNowAsync(JellyfinClient jf, CancellationToken ct)
+    async Task SaveNowAsync(JellyfinClient jf, CancellationToken ct, bool copies = true)
     {
         // what another device saved since is folded in first: this copy goes over the account's whole
         await FoldInAsync(jf, ct);
+        if (copies) await MakeCopiesAsync(jf, ct);
         // one save at a time touches the shared profile object: an import saves from several tasks at once, and a JsonObject read from Jellyfin is initialised lazily,
         // so two threads setting a key together wrote it twice (an unreadable profile: the next sign-in failed to load the library)
         string compact, indented;
@@ -469,7 +473,7 @@ public sealed class UserSession
         }
         Exception? failure = null;
         if (Nas is { } na) try { await Task.Run(() => NasClient.WriteText(na, na.ProfilePath, indented), ct); } catch (Exception e) { failure = e; }
-        if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); var saved = JsonNode.Parse(compact)!.AsObject(); lock (listLock) { atAccount = ListsOf(saved); looksAtAccount = LooksOf(saved); } } catch (Exception e) { failure = e; }
+        if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); var saved = JsonNode.Parse(compact)!.AsObject(); lock (listLock) { atAccount = ListsOf(saved); looksAtAccount = LooksOf(saved); } unsaved = false; } catch (Exception e) { if (!ct.IsCancellationRequested) { unsaved = true; ListsBehind = true; } failure = e; }
         if (failure is not null) throw failure;
     }
 
@@ -515,7 +519,10 @@ public sealed class UserSession
     public async Task<bool> RefreshProfileAsync(JellyfinClient jf, CancellationToken ct = default)
     {
         await syncing.WaitAsync(ct);
-        try { return await FoldInAsync(jf, ct); } finally { syncing.Release(); }
+        bool changed;
+        try { changed = await FoldInAsync(jf, ct); } finally { syncing.Release(); }
+        if (changed) CarrySoon(jf);
+        return changed;
     }
 
     async Task<bool> FoldInAsync(JellyfinClient jf, CancellationToken ct)
@@ -540,9 +547,14 @@ public sealed class UserSession
             foreach (var rp in (remote["playlists"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 var id = S(rp, "id"); if (id.Length == 0 || gone.Contains(id)) continue;
+                if (S2(rp, "jf") is { Length: > 0 } foreign && id == "jf" + foreign && notMine.ContainsKey(Norm(foreign))) continue;   // (somebody else's, which the phone keeps in the account: shown from Jellyfin)
                 var lp = mine.OfType<JsonObject>().FirstOrDefault(o => S(o, "id") == id);
                 if (lp is null) { mine.Add(JsonNode.Parse(rp.ToJsonString())); changed = true; }
-                else if (PlaylistSync.Merge(lp, rp, atAccount.GetValueOrDefault(id))) changed = true;
+                else
+                {
+                    if (PlaylistSync.Merge(lp, rp, atAccount.GetValueOrDefault(id))) changed = true;
+                    if (S2(lp, "jf").Length == 0 && S2(rp, "jf").Length > 0) { lp["jf"] = S2(rp, "jf"); changed = true; }   // (its Jellyfin copy was made there: never a second one)
+                }
             }
             atAccount = ListsOf(remote);
             // favourites: per song the latest of favouriting and removing wins, on every device (FavoriteSync)
@@ -808,12 +820,11 @@ public sealed class UserSession
     }
     long lastHistorySave;
 
-    /// <summary>Someone else's playlists shared with this account or public, from Jellyfin: "Shared with you" (owner, 18 Dec, 2g2). Read only, never saved.</summary>
-    public IReadOnlyList<Playlist> SharedPlaylists { get; set; } = [];
+    /// <summary>The account's own playlists. Somebody else's that the phone keeps among them are in <see cref="SharedPlaylists"/>.</summary>
+    public IReadOnlyList<Playlist> Playlists => notMine.IsEmpty ? ReadPlaylists() : ReadPlaylists().Where(p => p.JellyfinId is not { } j || p.Id != "jf" + j || !notMine.ContainsKey(Norm(j))).ToList();
 
-    public IReadOnlyList<Playlist> Playlists
+    IReadOnlyList<Playlist> ReadPlaylists()
     {
-        get
         {
             lock (listLock)   // (read while an import adds to them: a list changed half way through reading threw)
             {
@@ -853,8 +864,8 @@ public sealed class UserSession
                 // everything else the account keeps too (favourites, ratings, recent searches, settings...): any saved change reaches the phone at once, as
                 // Spotify's (owner, 3 Dec: "…"); the save time and the
                 // sign-in details are left out (they change on every save without anything to show)
-                foreach (var (k, v) in Profile) if (k is not ("playlists" or "deleted" or "hidden" or "updated" or "account" or "v")) sb.Append('#').Append(k).Append('=').Append(v?.ToJsonString());
-                text = sb.ToString();
+                foreach (var (k, v) in Profile) if (k is not ("playlists" or "deleted" or "deljf" or "hidden" or "updated" or "account" or "v")) sb.Append('#').Append(k).Append('=').Append(v?.ToJsonString());
+                text = sb.Append('$').Append(sharedStamp).ToString();
             }
             return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..12].ToLowerInvariant();
         }
@@ -1049,6 +1060,8 @@ public sealed class UserSession
         {
             if (FindPlaylist(id) is not { } o) return;
             (Profile["playlists"] as JsonArray)!.Remove(o);
+            // its Jellyfin copy goes too, or those it was shared with would keep it (and the phone would bring it back)
+            if (S2(o, "jf") is { Length: > 0 } jf && !notMine.ContainsKey(Norm(jf)) && !(Profile["playlists"] as JsonArray)!.OfType<JsonObject>().Any(x => S2(x, "jf") == jf)) (Profile["deljf"] as JsonArray ?? (JsonArray)(Profile["deljf"] = new JsonArray())).Add(jf);
             (Profile["deleted"] as JsonArray ?? (JsonArray)(Profile["deleted"] = new JsonArray())).Add(id);
         }
         Changed?.Invoke();

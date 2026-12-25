@@ -38,4 +38,13 @@ class InfinityLayoutTest {
             for (i in boxes.indices) { assertTrue("$w: cover $i under the big one", !meet(boxes[i], mid)); if (i > 0) assertTrue("$w: covers $i meet", !meet(boxes[i], boxes[i - 1])) }
         }
     }
+
+    /** 24 Dec: a spin lands on another cover, never on an empty playlist while another has songs. */
+    @Test fun aSpinLandsOnSomethingThatPlays() {
+        val songs = listOf(5, 0, 3, 0, 0)
+        val on = (1..300).map { DialLayout.surprise(songs.size, 0) { songs[it] > 0 } }.toSet()
+        org.junit.Assert.assertEquals(setOf(2), on)
+        org.junit.Assert.assertEquals(setOf(0, 2), (1..300).map { DialLayout.surprise(songs.size, 1) { songs[it] > 0 } }.toSet())
+        org.junit.Assert.assertEquals("nothing else to choose", 1, DialLayout.surprise(2, 0) { false })
+    }
 }

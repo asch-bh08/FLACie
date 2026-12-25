@@ -78,5 +78,10 @@ if (want('chip')) { tapNav('Home'); await sleep(1000); await top(); const pl = a
     await pull('chip-short', 240); check('let go early it is still the chip', !(await next()) && !(await node(/^Repeat$/)), (await node(/^Repeat$/)) ? 'the hold\'s menu is open: the press counted as a hold' : '');
     await pull('chip-down', 1100); check('pulled down it is the bar again', !!(await next())); } else check('the bar is there', false, pl ? `pressed ${label(pl)}` : 'no Play to press on Home'); }
 if (want('np')) { const n2 = (await dumpSure()).find((x) => x.desc === 'Next' && x.cy > 1600), bar = n2 && { cx: 280, cy: n2.cy }; if (bar) { await reel('np', async () => { tapNode(bar); }, { fps: 14 }); await sleep(800); shot(S('np')); sh('input keyevent 4'); await sleep(900); } }
+// 8F, the wait: signed in afresh at a server that takes 8 s to answer, the songs' page has the circle of covers, and as the songs come it throws them into their places
+if (want('wait')) { await fetch(`${MOCK}/__config?latency=8000`); const inn = await signIn(DEVICE_MOCK).catch(() => false); tapNav('Library'); await sleep(900); let s = await node(/^Songs$/);
+  for (let i = 0; i < 4 && !s; i++) { sh('input swipe 540 1600 540 900 300'); await sleep(700); s = await node(/^Songs$/); }
+  if (s) tapNode(s); await sleep(500); const waits = !!(await node(/^Loading your library/i)); shot(S('wait-still')); check('8F: the songs page waits with the circle of covers', inn && waits);
+  await reel('wait', async () => { await fetch(`${MOCK}/__config?latency=0`); }, { secs: 14, fps: 6, rows: 10 }); await fetch(`${MOCK}/__config?latency=0`); }
 const alive = sh(`pidof ${PKG}`, { quiet: true }).trim(); check('the app is still running', !!alive);
 const f = results.filter((r) => !r[1]).length; console.log(`lively: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0);

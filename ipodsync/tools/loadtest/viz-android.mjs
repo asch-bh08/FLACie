@@ -74,6 +74,9 @@ check('the bar shows', !!bar); if (!bar) { snapAt('1-no-bar'); done(); }
 const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || label(x).startsWith(name + '.'));
 const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy < 1500);
 const breathing = (u) => u.find((x) => /^Breathing cover, (on|off)$/.test(label(x)));
+/** Down to the wall's end, where the breathing cover's switch is (4j0): the wall scrolls in its own part of the page, above the song's name. */
+const toSwitch = async () => { let u = await dumpSure(); for (let i = 0; i < 12 && !(breathing(u)?.h > 60); i++) { drag(540, 1100, 540, 480); await sleep(1100); u = await dumpSure(); } return breathing(u); };
+const onWall = (u) => !at(u, 'Ribbons') && u.filter((x) => /^(Ribbons|Round bars|Landscape|Drops|Spectrum|Visualizer|Spectrogram|Loudness|Circle|Waveform|Orbit|Skyline|Dust|Bars|Aura|Stereo)$/.test(label(x))).length >= 2;
 if (does('wall')) {
 // --part wall --dp 390: the whole wall part on a screen that many dp wide, for pictures beside the website's (4d6)
 if (PART === 'wall' && arg('dp', '')) {
@@ -101,8 +104,8 @@ const swipeTo = async (name, wait) => {
   key('KEYCODE_MEDIA_PAUSE'); await sleep(700); tapNode(b); await new Promise((r) => rec.on('exit', r)); key('KEYCODE_MEDIA_PLAY'); await sleep(800);
   try { execFileSync(adb, ['pull', '/sdcard/wall.mp4', path.join(SHOTS, 'wall-arriving.mp4')], { stdio: 'ignore' }); } catch { } }
 await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');
-// 3t1 (22 Dec) and 4d6 (23 Dec): the breathing cover is a small switch over the wall, on; the four other picked ones each on a page of their own, for the eye
-{ const m = breathing(u2), o = tile(u2, 'Ribbons'); check('the breathing cover is a small switch over the wall, on', !!m && !!o && m.cy < o.cy && m.h < o.h && /on$/.test(label(m)), m && o ? `${m.w}x${m.h}, tiles ${o.w}x${o.h}` : 'not both there');
+// 3t1 (22 Dec), 4d6 and 4j0 (24 Dec): the breathing cover's switch is not over the wall but its last row, looked at below; the picked graphs each have a page of their own
+{ const o = tile(u2, 'Ribbons'), m = breathing(u2); check('the wall begins with the graphs, no switch over them', !!o && (!m || m.cy > o.cy), m ? `the switch at ${m.cy}` : '');
   tapNode(o || { cx: 300, cy: 700 }); await sleep(2500); check('a tapped one takes the page', !!at(await dumpSure(), 'Ribbons')); snapAt('2a-ribbons');
   for (const name of ['Round bars', 'Landscape', 'Drops']) { const u = await swipeTo(name, name === 'Landscape' ? 4000 : 2200); snapAt('2b-' + name.toLowerCase().replace(' ', '-')); check(`a swipe goes on to ${name}`, !!at(u, name)); }
   // 4i8 (24 Dec): arrows to the next and the one before, in one place whatever the name is
@@ -117,7 +120,7 @@ check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum
 for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust'], ['7b', 'Bars'], ['7c', 'Aura'], ['7d', 'Stereo'], ['7e', 'Bit rate']]) {
   u2 = await swipeTo(name, name === 'Dust' ? 7000 : 1800); snapAt(`${n}-${name.toLowerCase().replace(' ', '-')}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
   // 1x0 (owner, 17 Dec: "…"): Dust's dots reach both the top quarter and the bottom quarter of the graph
-  // area, not a thin band across the middle (the area is from under the breathing cover to the dots, .325 to .556 of the screen; the upper band lay on the cover itself, so it passed or failed by how bright that was, 24 Dec)
+  // area, not a thin band across the middle (the area is from the upper third to the dots, .325 to .556 of the screen; the upper band lay on the cover itself, so it passed or failed by how bright that was, 24 Dec)
   if (name === 'Dust') {
     const f = path.join(SHOTS, `${n}-dust.png`);
     const bands = JSON.parse(String(execFileSync('python', ['-I', '-c', `import sys, json
@@ -130,11 +133,12 @@ print(json.dumps([lit(0.325, 0.383), lit(0.498, 0.556)]))`, f])));
 }
 // 1z3 (owner, 17 Dec: "…"): all 13 graphs, the web's list, the last is Bit rate and one more swipe goes round
 u2 = await swipeTo("Ribbons", 1800); check('all 17: after Bit rate it goes round to Ribbons', !!at(u2, 'Ribbons'));
-key('KEYCODE_BACK'); await sleep(1500); u2 = await dumpSure(); check('Back returns to the wall', !!breathing(u2));
+key('KEYCODE_BACK'); await sleep(1500); u2 = await dumpSure(); check('Back returns to the wall', onWall(u2));
 for (let i = 0; i < 3 && !tile(u2, 'Spectrum'); i++) { drag(540, 1250, 540, 800); await sleep(1200); u2 = await dumpSure(); }
 tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt('8-spectrum'); u2 = await dumpSure();
 { const f = find(u2, 'Full screen'); check('it has a full screen button', !!f); if (f) { tapNode(f); await sleep(2000); snapAt('9-full'); key('KEYCODE_BACK'); await sleep(1200); } }
-tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns to the wall', !!(tile(u2, 'Spectrum') || breathing(u2)));
+tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns to the wall', !!(tile(u2, 'Spectrum') || onWall(u2)));
+{ const m = await toSwitch(), v = await dumpSure(), rate = v.find((x) => /^Bit rate, /.test(label(x))); snapAt('9b-switch'); check('the breathing cover is the last row, under Bit rate, on', !!m && /on$/.test(label(m)) && !!rate && m.cy > rate.cy, m ? `${m.w}x${m.h} at ${m.cy}, Bit rate at ${rate?.cy}` : 'not there'); }
 
 }
 
@@ -161,11 +165,11 @@ if (does('narrow')) {
     tapNav('Home'); await sleep(2500); snapAt(`w${dp}-home`);
     const bar = !!hideBtn(await dumpSure()); check(`${dp}: the bar shows on Home`, bar); if (!bar) continue;
     await openWall(W);
-    // 4d6: the breathing cover's switch is whole at the top of the wall, with big text too
+    // 4d6: the breathing cover's switch is whole at the end of the wall, with big text too
     let u;
     for (const f of dp === 320 ? ['1.0', '1.3'] : ['1.0']) {
       if (f !== '1.0') { await restart(`settings put system font_scale ${f}`); await openWall(W); }
-      const m = breathing(await dumpSure()); snapAt(`w${dp}-switch-${f}`);
+      const m = await toSwitch(); snapAt(`w${dp}-switch-${f}`);
       check(`${dp}, text ${f}: the breathing cover's switch is whole`, !!m && m.x1 >= 0 && m.x2 <= W && m.y1 >= 0 && m.h >= 40 * px, m ? `${m.x1}-${m.x2} of ${W}, ${m.y1}-${m.y2}` : 'not there');
       if (f !== '1.0') { await restart('settings put system font_scale 1.0'); await openWall(W); }
     }
@@ -192,19 +196,19 @@ if (does('narrow')) {
   for (let i = 0; i < 3; i++) { const c = (await dumpSure()).find((x) => /Close Now Playing/.test(label(x))); if (!c) break; tapNode(c); await sleep(1500); }
   sh('wm density reset', { quiet: true }); await sleep(3000);
 }
-// 4d6: switched off, the open one has no cover behind it, and it is still off after FLACie was closed (a kept choice), then on again
+// 4d6, 4j4: no graph has a cover behind it; switched off it is still off after FLACie was closed (a kept choice), then on again
 if (does('off')) {
   const wall = async () => {
     for (let i = 0; i < 3 && isNp(await dumpSure()); i++) { const c = (await dumpSure()).find((x) => /Close Now Playing/.test(label(x))); if (c) tapNode(c); else break; await sleep(1500); }
     const b = hideBtn(await dumpSure()); if (!b) return null;
     tapAt(420, b.cy); await waitUi(isNp, 8000, 700); await sleep(1500);
     const v = (await dumpSure()).find((x) => /^Visual/.test(label(x)) && x.cy > 1700); if (v) { tapNode(v); await sleep(2500); }
-    for (let i = 0; i < 4 && !breathing(await dumpSure()); i++) { drag(540, 500, 540, 1250); await sleep(1000); }
-    return breathing(await dumpSure());
+    return toSwitch();
   };
   let m = await wall(); if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); }
   check('the breathing cover switches off', !!m && /off$/.test(label(m)));
-  const r = tile(await dumpSure(), 'Ribbons'); if (r) { tapNode(r); await sleep(2500); } check('Ribbons opens without the cover behind it', !!at(await dumpSure(), 'Ribbons')); snapAt('10-ribbons-no-cover');
+  for (let i = 0; i < 8 && !tile(await dumpSure(), 'Ribbons'); i++) { drag(540, 500, 540, 1150); await sleep(1000); }
+  const r = tile(await dumpSure(), 'Ribbons'); if (r) { tapNode(r); await sleep(2500); } check('Ribbons opens, no cover behind it', !!at(await dumpSure(), 'Ribbons')); snapAt('10-ribbons-no-cover');
   await sleep(1500); sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000);
   if (!hideBtn(await dumpSure())) await playSong(0);

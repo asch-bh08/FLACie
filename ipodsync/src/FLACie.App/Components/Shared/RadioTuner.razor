@@ -1,0 +1,60 @@
+@* The tuner (4i4, 24 Dec, mockup J): the stations on a dial with a needle in the middle. A drag, a flick or an arrow key moves the dial, and the station it stops on
+   plays; a tap on a station does the same. The moving runs in the browser (flacie.js tuner: the row's own sideways scroll), so it keeps up with a finger; only the
+   stop is told to the page. The phone app has the same (player/RadioTuner.kt). *@
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+@using FLACie.Server.Components.Pages
+<div class="tuner @(Mini ? "mini" : "")">
+    <div class="tuner-reel" @ref="reel" role="listbox" tabindex="0" aria-label="@(Label): drag, or use the arrow keys, to change station">
+        @foreach (var s in Stops)
+        {
+            <button type="button" class="tuner-stop @(s.Id == On ? "on" : "")" role="option" tabindex="-1" aria-selected="@(s.Id == On ? "true" : "false")" data-stop="@s.Id" @key="s.Id" @onclick="() => Tuned(s.Id)">
+                <span class="tuner-face @s.Kind" style="@($"--rt-h:{Radio.Hue(s.Name)}")" aria-hidden="true">
+                    <b>@Short(s.Name)</b>
+                    @if (s.Logo.Length > 0) { <img src="@s.Logo" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }
+                </span>
+                <span class="tuner-name">@s.Name</span>
+            </button>
+        }
+    </div>
+</div>
+@code {
+    /// <summary>One station on the dial. [Kind]: dab, own or mix (a mix is a square, the others are round).</summary>
+    public sealed record Stop(string Id, string Name, string Kind, string Logo = "");
+    [Parameter, EditorRequired] public IReadOnlyList<Stop> Stops { get; set; } = [];
+    /// <summary>The station playing now, if it is one of these: the needle stands on it.</summary>
+    [Parameter] public string? On { get; set; }
+    [Parameter] public bool Mini { get; set; }
+    [Parameter] public string Label { get; set; } = "Stations";
+    /// <summary>The dial stopped on this one, or it was tapped.</summary>
+    [Parameter] public EventCallback<string> OnTuned { get; set; }
+
+    ElementReference reel;
+    DotNetObjectReference<RadioTuner>? me;
+    string? shownOn = "\u0000"; int shownStops = -1;
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (first) me = DotNetObjectReference.Create(this);
+        if (!first && On == shownOn && Stops.Count == shownStops) return;
+        // (more stations came in behind the ones shown: the needle stays on the same one, without a ride along the dial)
+        var ride = !first && Stops.Count == shownStops; shownOn = On; shownStops = Stops.Count;
+        try { await Js.InvokeVoidAsync("flacie.tuner", reel, me, On, ride); } catch (Exception) { }
+    }
+
+    [JSInvokable] public async Task Tuned(string id) { if (id != On) await OnTuned.InvokeAsync(id); }
+
+    /// <summary>The station under the needle now.</summary>
+    public async Task<string?> AtAsync() => await Js.InvokeAsync<string?>("flacie.tunerAt", reel);
+
+    /// <summary>What a station is called on its round face: its first letters, or the number it goes by (Capital FM: CF; Radio 1: R1).</summary>
+    public static string Short(string name)
+    {
+        var w = name.Split([' ', '-', '_', '.', '/', '(', ')', '&', ','], StringSplitOptions.RemoveEmptyEntries).Where(x => char.IsLetterOrDigit(x[0])).ToList();
+        if (w.Count == 0) return "FM";
+        if (w.Count == 1) return (w[0].Length > 2 ? w[0][..2] : w[0]).ToUpperInvariant();
+        return $"{w[0][0]}{(char.IsDigit(w[1][0]) ? new string(w[1].TakeWhile(char.IsDigit).Take(2).ToArray()) : w[1][0].ToString())}".ToUpperInvariant();
+    }
+
+    public async ValueTask DisposeAsync() { try { await Js.InvokeVoidAsync("flacie.tunerGone", reel); } catch (Exception) { } me?.Dispose(); }
+}

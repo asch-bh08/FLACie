@@ -229,6 +229,10 @@ public static class LiveRadio
         : onAir is { Artist.Length: > 0, Title.Length: > 0 } a
             ? lib.Find(a.Title, a.Artist) ?? new Track("catalog:" + Matching.MatchKey(a.Title, a.Artist), a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud)
             : null;
+    /// <summary>The cover of the song on air: your own copy's first, when the library has the song with one; else the one that was <paramref name="found"/>
+    /// for it; else what your copy is looked up by; null shows the station's logo. The phone has the same rule (LiveRadio.display, queue 1g2).</summary>
+    public static string? AirArt((string Artist, string Title)? onAir, string? found, Library lib) =>
+        onAir is { Artist.Length: > 0, Title.Length: > 0 } a && lib.Find(a.Title, a.Artist) is { } mine ? mine.ArtKey ?? found ?? Art.KeyFor(mine) : found;
     /// <summary>The song on air as a song, for its lyrics (no file, no length: its words are shown plain).</summary>
     public static Track OnAirSong((string Artist, string Title) a) => new("live:" + a.Artist + "|" + a.Title, a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);
     /// <summary>Whose lyrics Now Playing shows: on live radio the song on air's (once its artist is known), else the track's own. Compared with the

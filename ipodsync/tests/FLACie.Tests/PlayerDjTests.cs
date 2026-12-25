@@ -317,6 +317,10 @@ public class PlayerDjTests
         Assert.Equal("jf1", DjSwitches.KeyOf(new Playlist("p1", "Bed", 0, "jf1", [])));
         Assert.Equal("p1", DjSwitches.KeyOf(new Playlist("p1", "Bed", 0, null, [])));
         Assert.Equal("p1", DjSwitches.KeyOf(new Playlist("p1", "Bed", 0, "", [])));
+        // the web gives a playlist its Jellyfin id itself now (2d1, 25 Dec): its switch is found under that one too, and one set there already stays
+        var kept = new DjSettings(); DjSwitches.SetPlaylist(kept, "p1", false);
+        Assert.False(DjSwitches.OfPlaylist(DjSwitches.Linked(kept, "p1", "jf1")!, "jf1")); Assert.Null(DjSwitches.Linked(kept, "p2", "jf2"));
+        DjSwitches.SetPlaylist(kept, "jf1", true); Assert.Null(DjSwitches.Linked(kept, "p1", "jf1"));
         var s = new DjSettings();
         var seen = new List<string>();
         for (var i = 0; i < 4; i++)

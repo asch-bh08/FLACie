@@ -52,6 +52,7 @@ async function main() {
   const STN = Number(arg('station', 5397 + Number(process.env.FLACIE_PORT_SHIFT || 0))), tunes = [];
   const list = [{ stationuuid: 'lab-ads', name: 'LAB DANCE UK: The biggest anthems 24/7 - London', url_resolved: `http://127.0.0.1:${STN}/live`, favicon: '', tags: 'dance', country: 'The United States Of America',
     countrycode: 'US', language: 'english', codec: 'MP3', bitrate: 128, votes: 900, lastcheckok: 1 }];
+  list.push({ ...list[0], stationuuid: 'lab-night', name: 'LAB NIGHT', url_resolved: `http://127.0.0.1:${STN}/live-night`, votes: 5 });   // (1d0: where Next station goes)
   const songs = await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=30`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
   const named = (i) => { const x = songs.Items[i]; return { title: x.Name, artist: (x.Artists ?? [x.AlbumArtist])[0] }; };
   const A = named(3), B = named(7); log('on air:', JSON.stringify(A), 'then adverts, then', JSON.stringify(B));
@@ -168,6 +169,27 @@ async function main() {
   if (heart) { tapNode(heart); await sleep(1800); sheet = lab(); behind = sheet.some((t) => /^DAB radio, /.test(t)); step('like-sheet'); key('KEYCODE_BACK'); await sleep(1200); }
   const infoTab = (dump() ?? []).find((n) => label(n) === 'Song info' || label(n) === 'Info');
   if (infoTab) { tapNode(infoTab); await sleep(3500); info = lab(); step('info'); for (let i = 0; i < 9 && !info.some((t) => /^station$/i.test(t)); i++) { sh('input swipe 540 1200 540 450 400'); await sleep(900); info = info.concat(lab()); } step('info-down'); }
+  // 1d0: the notification's own buttons on a live station: Save station keeps it, Next station goes to the next of your stations. 1g9: your stations and what you play often
+  // show where the web shows them: first in Home's radio row, and under Frequently played on the Radio page
+  const extra = {};
+  const saved = async () => (await (await fetch(`${WEBURL}/api/radio/saved`, { headers: TOKEN })).json()).map((x) => x.id);
+  const inShade = async (re) => { sh('cmd statusbar expand-notifications'); await sleep(2000); const n = await waitUi((x) => x.some((y) => re.test(label(y))), 10000, 700); const b = n?.find((y) => re.test(label(y))); try { shot(path.join(here, `radio-shot-shade-${/Next/.test(re.source) ? 'next' : 'save'}.png`)); } catch { }
+    if (b) tapNode(b); await sleep(2500); sh('cmd statusbar collapse'); await sleep(1200); return !!b; };
+  try {
+    extra.saveSeen = await inShade(/^Save station$/); for (let i = 0; i < 10 && !(extra.saved ?? []).includes('lab-ads'); i++) { extra.saved = await saved(); await sleep(700); }
+    await fetch(`${WEBURL}/api/radio/live?q=lab`, { headers: TOKEN }); await fetch(`${WEBURL}/api/radio/saved/lab-night?on=true`, { method: 'POST', headers: TOKEN });
+    for (let i = 0; i < 4 && (dump() ?? []).some((n) => /^Close Now Playing/.test(label(n))); i++) { key('KEYCODE_BACK'); await sleep(1300); }
+    const tabTo = async (name) => { const t = (dump() ?? []).find((x) => label(x) === name && x.cy >= 1900); if (t) { tapNode(t); await sleep(2500); } };
+    await tabTo('Library'); await tabTo('Home');
+    let row = null, head = null;
+    for (let i = 0; i < 14 && !row; i++) { const n = dump() ?? []; head = n.find((x) => label(x) === 'Radio' && x.cy > 300 && x.cy < 1500); if (head) { await sleep(1500); row = (dump() ?? []).filter((x) => x.clickable && x.cy > head.cy + 60 && x.cy < head.cy + 700 && x.w > 250 && x.x1 >= 0).sort((p, q) => p.x1 - q.x1); break; } sh('input swipe 540 1500 540 900 500'); await sleep(900); }
+    step('home-radio'); extra.home = (row ?? []).slice(0, 3).map(label);
+    const card = (row ?? []).find((x) => /LAB DANCE/.test(label(x))); if (card) tapNode(card); await sleep(6000);
+    extra.nextSeen = await inShade(/^Next station$/); for (let i = 0; i < 24 && !/LAB NIGHT/.test(extra.next ?? ''); i++) { extra.next = mediaSession().description ?? ''; await sleep(500); }
+    const all = (dump() ?? []).filter((x) => /^See all/.test(label(x))).sort((p, q) => Math.abs(p.cy - (head?.cy ?? 0)) - Math.abs(q.cy - (head?.cy ?? 0)))[0] ?? head; if (all) { tapNode(all); await sleep(4000); }
+    for (let i = 0; i < 8 && !extra.often; i++) { const n = dump() ?? [], h = n.find((x) => label(x) === 'Frequently played'); const under = h && n.find((x) => /LAB DANCE/.test(label(x)) && x.cy > h.cy && x.cy < h.cy + 700); if (under) { extra.often = label(under); break; } sh('input swipe 540 1500 540 1050 500'); await sleep(900); }
+    step('radio-often');
+  } catch (e) { extra.broke = String(e).slice(0, 200); }
   const lc = String(sh('logcat -d', { quiet: true }) ?? ''); fs.writeFileSync(path.join(here, 'radio-logcat.txt'), lc);
   const diag = lc.split('\n').filter((l) => /FLACieDiag/.test(l)); console.log(diag.slice(-25).join('\n'));
   voice.close(); stopAll();
@@ -211,6 +233,10 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   check('the heart opens a sheet: the song or the station', sheet.some((t) => /song to liked songs/.test(t)) && sheet.some((t) => /to your stations$/.test(t)), sheet.slice(0, 12).join(' | '));
   check('the player stays behind the sheet (no black page)', behind);
   check('Info on radio has the song\'s own rows and the station', info.some((t) => /^album$/i.test(t)) && info.some((t) => /^artist$/i.test(t)) && info.some((t) => /^station$/i.test(t)), info.slice(0, 30).join(' | '));
+  check('1d0: Save station in the notification keeps the station', !!extra.saveSeen && (extra.saved ?? []).includes('lab-ads'), JSON.stringify(extra.saved ?? extra));
+  check('1d0: Next station in the notification goes to the next of your stations', !!extra.nextSeen && /LAB NIGHT/.test(extra.next ?? ''), extra.next ?? JSON.stringify(extra));
+  check('1g9: your stations lead Home\'s radio row', /LAB (DANCE|NIGHT)/.test(extra.home?.[0] ?? ''), (extra.home ?? []).join(' | '));
+  check('1g9: a station you play stands under Frequently played', !!extra.often, extra.often ?? extra.broke ?? 'not found');
   // who asked FLACie Web for the station's sound, and why each listen ended (the reconnects, 2c9)
   for (const l of webLog.join('').split(/\r?\n/)) if (/Radio: |Recognise: |Fingerprinting|\/api\/radio\/[^ ]*(stream|live|play)/i.test(l)) log('web:', l.trim().slice(0, 260));
   const failed = checks.filter((c) => !c).length; console.log(`radio: ${checks.length - failed} passed, ${failed} failed`);

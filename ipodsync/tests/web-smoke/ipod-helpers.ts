@@ -10,7 +10,9 @@ export async function toRow(page: Page, name: string) {
   throw new Error(`no row "${name}" in this list`);
 }
 export async function openRow(page: Page, ...names: string[]) {
-  for (const n of names) { await toRow(page, n); await page.keyboard.press('Enter'); await page.waitForTimeout(350); }
+  for (const n of names) { await toRow(page, n); await page.keyboard.press('Enter'); await page.waitForTimeout(350);
+    // the new list has slid in: on a busy computer it was still 13 px on its way when it was measured (25 Dec)
+    await page.waitForFunction(() => !document.getAnimations().some((a) => /^lcd-(in|back)$/.test((a as CSSAnimation).animationName ?? '')), undefined, { timeout: 10_000 }); }
 }
 /** One row down, waited for: on a busy computer the row read right after the key was still the one before (23 Dec). Gives the row's name. */
 export async function down(page: Page) {

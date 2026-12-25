@@ -166,9 +166,6 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
 @Composable
 fun AccentPlay(label: String, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    // the floating DJ button makes way for it (4j1)
-    val me = remember { Any() }
-    androidx.compose.runtime.DisposableEffect(me) { onDispose { DjSpot.playButtons.remove(me) } }
-    Box(Modifier.onGloballyPositioned { DjSpot.playButtons[me] = it.boundsInWindow() }.lively(sparks = true).size(48.dp).clip(RoundedCornerShape(14.dp)).background(sc.accent).clickable(onClick = rememberTick()(onClick)).semantics { contentDescription = label },
+    Box(Modifier.djMakesWay().lively(sparks = true).size(48.dp).clip(RoundedCornerShape(14.dp)).background(sc.accent).clickable(onClick = rememberTick()(onClick)).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Modifier.size(22.dp), sc.accent.readableInk()) }
 }

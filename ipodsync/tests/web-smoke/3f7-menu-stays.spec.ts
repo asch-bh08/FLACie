@@ -1,6 +1,4 @@
 import { test, expect } from '@playwright/test';
-import fs from 'node:fs';
-import path from 'node:path';
 import { signIn } from './sharp-helpers';
 
 // 3f7 (24 Dec): Now Playing's More stays as it opened. "Lyrics timing" is there until the words are known to have no times; the words arriving took it out of the
@@ -11,16 +9,19 @@ test.afterEach(async () => { await mock(); });
 test("the words arriving move nothing in Now Playing's open menu", async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });   // (the mock's songs last 3 s)
-  // words the server has kept from a test before this one would be there at once
-  const dir = path.join('.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'lyrics');
-  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (f.endsWith('.lrc') && fs.readFileSync(path.join(dir, f), 'utf8').includes('without a time')) fs.rmSync(path.join(dir, f), { force: true });
-  await mock('?id=s7');
   await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
-  await page.goto('/artist/Aurora%20Vale'); await page.locator('main a[href*="/album/"]', { hasText: 'Aurora Album 2' }).first().click();
-  await page.locator('.tracks .track-main', { hasText: 'Meridian 7' }).first().click();
-  await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
-  await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
-  await expect(page.getByText('Looking for lyrics…')).toBeVisible();
+  // The server keeps a song's words in memory too, so a song some test before this one opened has them at once (25 Dec: red whenever such a test ran first). Songs no other
+  // test opens, and the next of them when one is known all the same.
+  await page.goto('/artist/Cobalt%20Sky'); await page.locator('main a[href*="/album/"]', { hasText: 'Cobalt Album 2' }).first().click();
+  const looking = page.getByText('Looking for lyrics…'); let held = '';
+  for (const [id, name] of [['s23', 'Meridian 23'], ['s21', 'Paper 21'], ['s24', 'Sunrise 24'], ['s22', 'Static 22']]) {
+    await mock(`?id=${id}`); await page.locator('.tracks .track-main', { hasText: name }).first().click();
+    await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
+    await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
+    if (await looking.waitFor({ timeout: 5000 }).then(() => true, () => false)) { held = name; break; }
+    await page.getByRole('button', { name: 'Close Now Playing' }).first().click(); await expect(page.locator('.tracks .track-main').first()).toBeVisible();
+  }
+  expect(held, 'a song whose words are still on their way').not.toBe('');
   const more = page.locator('.ls [aria-label="More options"]:visible').last(), menu = page.locator('.np-menu:not(.m-ghost)'), timing = menu.getByRole('menuitem', { name: 'Lyrics timing' }), artist = menu.getByRole('menuitem', { name: /^Go to artist/ });
   await more.click(); await expect(timing).toBeVisible(); await menu.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => { }))));
   const was = (await artist.boundingBox())!;

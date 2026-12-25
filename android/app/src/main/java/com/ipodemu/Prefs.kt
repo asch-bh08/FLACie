@@ -432,7 +432,7 @@ class Prefs(ctx: Context) {
     var carVisual: String
         get() = sp.getString("carVisual", "") ?: ""
         set(v) = sp.edit().putString("carVisual", v).apply()
-    /** The breathing cover behind the open visualiser (4d6): on unless switched off; the web keeps its own the same way ("flacie.vizCover"). */
+    /** Whether Now Playing's big cover breathes with the music (4d6, 4j4): on unless switched off; the web keeps its own the same way ("flacie.vizCover"). */
     var vizCover: Boolean
         get() = sp.getBoolean("vizCover", true)
         set(v) = sp.edit().putBoolean("vizCover", v).apply()

@@ -170,6 +170,25 @@ test('Radio rework: one search box, sections in order, a search offers a live st
 
 // (owner, 14 Dec: "…": the stall guard tore down a station still filling up, and a reconnect queued then went ahead
 // just after the sound had started)
+// 1g2 (24 Dec): the web took the cover the outside look-up found and yours only without one; yours comes first now, as on the phone
+test('a song on air that is in the library shows the library\'s own cover, in the bar and in Now Playing', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const artOf = (sel: string) => page.locator(sel).first().evaluate((e) => { const m = /\/art\/([^?"')]+)/.exec(e.outerHTML); return m ? decodeURIComponent(m[1]) : ''; });
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'DAB stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await live.getByRole('button', { name: 'Play Lab Sync UK' }).click();
+  await expect(page.locator('.player .bar-text b')).toHaveText('Lab 1', { timeout: 30_000 });
+  // your own copy's cover is a Jellyfin picture; one that was looked up starts otherwise
+  await expect.poll(() => artOf('.player .cover'), { timeout: 15_000 }).toMatch(/^jf/);
+  const bar = await artOf('.player .cover');
+  await page.getByRole('button', { name: 'Open Now Playing' }).first().click();
+  await expect(page.locator('.np-onair').first()).toBeAttached({ timeout: 15_000 });
+  await expect.poll(() => artOf('.np-onair')).toBe(bar);
+});
+
 test('live radio plays on without reconnecting', async ({ page }) => {
   test.setTimeout(240_000);
   await page.addInitScript(() => {

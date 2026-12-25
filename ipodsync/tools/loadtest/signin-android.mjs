@@ -1,6 +1,6 @@
 // Sign the app in to a mock Jellyfin with Quick Connect (the steps of smoke-android.mjs and dock-android.mjs), for drivers that only need a signed-in
 // app on Home: dial-android.mjs, nocut-android.mjs. Starts the app from clean (pm clear) first.
-import { requireEmulator, sh, sleep, dump, has, find, label, tapNode, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, drag, dump, has, find, label, tapNode, waitUi } from './adbui.mjs';
 import { typeAddress } from './signin-ui.mjs';
 
 export const PKG = 'app.flacie';
@@ -50,9 +50,10 @@ export async function dismissGuide() {
   for (let i = 0; i < 6; i++) {
     const d = h.find((x) => label(x) === 'Done');
     if (d) { tapNode(d); await sleep(1500); break; }
-    sh('input swipe 540 1600 540 900 300'); await sleep(900); h = await dumpSure();
+    drag(540, 1600, 540, 900); await sleep(900); h = await dumpSure();
   }
   // (from beside the covers of Home: at 540,700 lies the big one since 4b1, and a slow emulator made a tap of a swipe, so a song played before the walk began; 51377362207)
-  for (let i = 0; i < 5; i++) { sh('input swipe 270 800 270 1700 200'); await sleep(400); }
+  // (and a drag that always moves: with the radio strip over them the covers lie lower, under 270,800 too; 25 Dec)
+  for (let i = 0; i < 5; i++) { drag(270, 800, 270, 1700); await sleep(400); }
   await sleep(1000);
 }

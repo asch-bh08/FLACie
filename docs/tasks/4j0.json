@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "The switch stands at the very bottom of the visualizers, under Bitrate",
+   "web": "4d6-viz-cover.spec at 320, 390, 1440: the switch is under the bit rate row and is the last one",
+   "phone": null
+  },
+  {
+   "name": "Its second line says what it does now",
+   "web": "same spec: its second line reads whole on one line at 320",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "same spec at three sizes, row 48 to 70 px high",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "before and after on the Hub, looked at",
+   "phone": null
+  }
+ ]
+}

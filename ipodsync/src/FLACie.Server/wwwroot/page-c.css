@@ -3,7 +3,7 @@
    The plain page behind it: no card, box, wash or fade; the cover's colour is on Play alone. --hd = the cover's side.
    Rows: 2 the name, 3 an album's artist, 4 the facts, 5 the icons, together in the middle. The cover and its Play stand on the middle by themselves:
    as part of the rows they made the header 100 px too high beside a name of two lines. */
-html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) { --hd: 150px; --disc: 60px;
+html:not(.old-playlist) body :is(.pl-page.page-c .pl-hero, main.content > .detail-head.page-c) { --hd: 150px; --disc: 60px; --big: var(--disc);
   display: grid !important; grid-template-columns: var(--hd) minmax(0, 1fr); align-content: center !important; column-gap: 20px !important; /* (Play stands 8 out of the cover: less, and Shuffle's 48 to press lay under it) */ row-gap: 0 !important; align-items: center !important;
   position: relative !important; top: 0 !important; min-height: calc(var(--hd) + 4px) !important; box-sizing: border-box !important; margin: 0 0 18px !important; padding: 4px 0 0 !important; overflow: visible !important;
   background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
@@ -41,14 +41,15 @@ html:not(.old-playlist) body main .page-c .pb-play.pb-play.pb-play.pb-play, html
 @media (hover: hover) { .page-c .pb-play:not(:disabled):hover svg { scale: 1.14; } }
 .page-c .pb-play svg { transition: scale .16s var(--m-ease, ease); }
 
-/* Liked songs: four squares in a square, the heart and Play on top, two of its covers under them (4i6); a press on any of them plays */
+/* Liked songs: four squares in a square, the heart, two of its covers and the pages' round Play (4i6, 4k2); a press on any of them plays */
 html:not(.old-playlist) body .pl-page.page-c .liked-hero .pl-mosaic.liked-four { --gap: 6px; gap: var(--gap); border-radius: 0 !important; overflow: visible; }
 html:not(.old-playlist) body .pl-page.page-c .liked-hero .liked-four .cover { border-radius: 14px !important; overflow: hidden; }
-html:not(.old-playlist) body .pl-page.page-c .liked-hero .liked-four.one .cover { grid-column: 1 / -1; }
+.page-c .liked-calm { border-radius: 14px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .page-c .liked-mark { display: grid; place-items: center; border-radius: 14px; background: color-mix(in srgb, var(--accent) 24%, var(--bg)); color: var(--accent-text, var(--accent)); }
 .page-c .liked-mark svg { width: 48%; height: 48%; }
-html:not(.old-playlist) body main .page-c .liked-hero:has(> .liked-four) .pb-play.pb-play.pb-play.pb-play { --sq: calc((var(--hd) - 6px) / 2); left: calc(var(--hd) - var(--sq)); top: calc(50% + 2px - var(--hd) / 2); width: var(--sq); height: var(--sq); border-radius: 14px; box-shadow: none; }
-.page-c .liked-hero:has(> .liked-four) .pb-play::before { right: 0; bottom: auto; top: 0; }
+/* ... in the middle of the last square (4k2): --at is how far that puts it from the squares' own corner, across and down */
+html:not(.old-playlist) body main .page-c .liked-hero:has(> .liked-four) .pb-play.pb-play.pb-play.pb-play { --sq: calc((var(--hd) - 6px) / 2); --disc: min(var(--big, 60px), calc(var(--sq) * .84)); --at: calc(var(--hd) - (var(--sq) + var(--disc)) / 2); left: var(--at); top: calc(50% + 2px - var(--hd) / 2 + var(--at)); box-shadow: none; }
+.page-c .liked-hero:has(> .liked-four) .pb-play::before { right: auto; bottom: auto; left: calc(var(--at) * -1); top: calc(var(--at) * -1); }
 
 /* Shuffle, Share and More: three icons with no box, 48 to press, the first one's drawing under the name's first letter */
 .page-c .page-buttons { grid-row: 5; width: auto; max-width: none; padding: 6px 0 0; gap: 2px; align-items: center; }

@@ -1,0 +1,54 @@
+{
+ "parts": [
+  {
+   "name": "New playlists private, public or per person, in Jellyfin too, without a phone",
+   "web": "PlaylistMirrorTests: new ones private, public or per person, in Jellyfin without a phone",
+   "phone": "share-android at GitHub (run 51721512594): a new playlist starts private in Jellyfin, then public and shared by name"
+  },
+  {
+   "name": "A playlist made in Jellyfin shows, keeps who may see it and follows Jellyfin",
+   "web": "One_made_in_Jellyfin_shows_here_stays_private_and_follows_Jellyfin; Deleted_in_Jellyfin_stays_deleted",
+   "phone": "PlaylistShareTest.one_made_in_Jellyfin_keeps_who_may_see_it (run 51721544369)"
+  },
+  {
+   "name": "Somebody else's playlist is not listed as your own",
+   "web": "Somebody_elses_is_never_written_even_when_the_account_holds_it: only one's own are listed as one's own",
+   "phone": "share-android at GitHub (run 51721512594): Dad's stands under Shared with you, the own ones above it"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "as 2d1 part 8",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "as 2d1 part 9",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "as 2d1 part 10: open with its people within 1 s, checked by the spec",
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "as 2d1 part 11 (Spotify: a link only; here a name, at once, and back per person)",
+   "phone": "as 2d1 part 11 (Spotify: a link only; here a name, at once, and back per person)"
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "as 2d1 part 12: says when nobody sees it yet and sends it by itself",
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "as 2d1 part 13: one round for both, 25 Dec",
+   "phone": null
+  },
+  {
+   "name": "What the sheet leaves out: songs that are not on Jellyfin (the other gets a shorter list), a refusal by Jellyfin, who shared a list with you",
+   "web": "PlaylistMirrorTests (counted; refused is said, not asked again) and the 2d1 spec's refusal. Who shared it: Jellyfin never names an owner, own queue line 4k5",
+   "phone": null
+  }
+ ]
+}

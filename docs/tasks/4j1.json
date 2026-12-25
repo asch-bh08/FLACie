@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "The DJ button never lies over a Play button, at any scroll place or size",
+   "web": "4j1-dj-makes-way.spec: at 320, 390 (both sides), 820, 1440 and 1920 wide, scrolled in steps of 6 px past every Play of Home: never one on the other",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "same spec at 320x568 up to 1920x1080; the button moves at most its own width and back",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "before (button on Mixes for you's Play) and after (beside it) on the Hub, looked at",
+   "phone": null
+  }
+ ]
+}

@@ -200,11 +200,18 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
     // the station lists step up as the web's: Show more, Show even more, Show all N (owner, 14 Dec: "…")
     var popShown by remember(popular) { mutableStateOf(14) }
     var locShown by remember(local) { mutableStateOf(12) }
-    LaunchedEffect(country) {
+    var listsAgain by remember { mutableStateOf(0) }
+    LaunchedEffect(country, listsAgain) {
         popular = null
         val found = try { withContext(Dispatchers.IO) { if (web.available) web.radioLive(country, "", "").takeIf { it.isNotEmpty() } else null } } catch (_: Exception) { null }
         popular = found ?: try { withContext(Dispatchers.IO) { LiveRadio.fetch(country, "", "") } } catch (_: Exception) { emptyList() }
         popular?.let(LiveRadio::remember)
+    }
+    // the stations on the dial: yours, the ones you play most, local ones, then the popular ones, and one found further down that plays
+    val places = remember { HashMap<String, Int>() }
+    val dial = remember(SavedStations.list, frequent, local, popular, snap.track?.path) {
+        val l = SavedStations.list + frequent + local.orEmpty().take(12) + popular.orEmpty().take(40) + listOfNotNull(app.player.current?.takeIf(LiveRadio::isLive)?.let(LiveRadio::stationOf))
+        if (l.isEmpty() && popular == null) null else Dial.keepPlaces(l, places)
     }
     // two big cards to a row, as the web's phone width
     fun androidx.compose.foundation.lazy.LazyListScope.cards(key: String, list: List<LiveRadio.Station>, from: List<LiveRadio.Station>) =
@@ -256,6 +263,8 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 }
                 return@LazyColumn
             }
+            // the tuner (4i4, 24 Dec): pick a kind, turn the dial, and the station under the needle plays. Everything the page had stands under it
+            item("tune") { RadioTune(dial, own, seeds, snap) { listsAgain++ } }
             // FLACie's own live stations (owner, 16 Dec, 1v1): the ones people are on first
             if (!own.isNullOrEmpty()) {
                 item("own-h") { Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -302,7 +311,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             head("pop-h", "Popular" + if (country.isNotEmpty()) " near you" else "", "DAB radio: the real stations, on air now.")
             val pop = popular
             if (pop == null) item("pop-busy") { BusyLine("Finding stations", sc.onBgDim) }
-            else if (pop.isEmpty()) item("pop-none") { KitTxt("The station list didn't answer. Try again in a minute.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
+            else if (pop.isEmpty()) item("pop-none") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { KitTxt("The station list didn't answer.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim); SmallButton("Try again", { listsAgain++ }) } }
             else {
                 cards("pop-", pop.take(popShown), pop)
                 com.ipodemu.library.ListSteps.label(popShown, pop.size)?.let { w -> item("pop-more") {
@@ -390,7 +399,7 @@ private var radioAsk: kotlinx.coroutines.Job? = null
 
 /** "Start a radio" plays at once, as on the web (it opened the station's page, 23 Dec, 4d7): the station kept on the phone, else the server's, else one made
  *  from the library, so it also works without a connection. The songs are the library's own; the Radio page offers the rest. A second tap replaces the first. */
-internal fun startRadio(app: com.ipodemu.App, from: String, name: String) {
+internal fun startRadio(app: com.ipodemu.App, from: String, name: String, playAs: String? = null) {
     app.ui.say("Starting a radio from “$name”…")
     radioAsk?.cancel()
     radioAsk = kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
@@ -404,7 +413,7 @@ internal fun startRadio(app: com.ipodemu.App, from: String, name: String) {
             songs(fresh.firstOrNull()).takeIf { it.second.isNotEmpty() } ?: songs(RadioStations.fromLibrary(from, app.library.tracks))
         }
         if (queue.isEmpty()) app.ui.say("No radio for “$name” yet", warn = true)
-        else { app.player.play(queue, 0, context = st!!.name); app.ui.say("Radio from “$name”") }
+        else { app.player.play(queue, 0, context = playAs ?: st!!.name); app.ui.say("Radio from “$name”") }
     }
 }
 
@@ -453,6 +462,10 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
         val headCovers = remember(st, app.library.tracks.size) { stationCovers(app, st.songs) }
         BackdropArt(nav, headCovers.firstOrNull())
         val playing = snap.playing && app.player.contextName == st.name
+        // three first, then Show more, as every list inside a page and as the web (1f5); a song listed twice is one row (queue 1f0)
+        val coming = remember(st) { st.songs.distinctBy { it.title.lowercase() + "|" + it.artist.lowercase() } }
+        var picked by androidx.compose.runtime.saveable.rememberSaveable(st.id) { mutableStateOf(0) }
+        val comingShown = minOf(coming.size, if (picked > 0) picked else com.ipodemu.library.ListSteps.first(coming.size))
         // full width: the song rows are the app's own (search's), which carry their own side padding
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -476,14 +489,16 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
             }
             // the same rows as search (owner, 13 Dec: "…"): a song you have is the library's row (cover with its format mark, heart, +, ⋯),
             // one you don't is search's catalog row with its catalog cover, played by streaming
-            // (a station may list the same song twice: two rows with one key crashed the page, queue 1f0)
-            items(st.songs.take(40).distinctBy { it.title.lowercase() + "|" + it.artist.lowercase() }, key = { "s-" + it.title.lowercase() + "|" + it.artist.lowercase() }) { s ->
+            items(coming.take(comingShown), key = { "s-" + it.title.lowercase() + "|" + it.artist.lowercase() }) { s ->
                 val mine = remember(s, app.library.tracks.size) { app.library.findSong(s.title, s.artist) }
                 if (mine != null) TrackRow(mine, nav, snap, onPlay = { playFrom(s) }, kind = "Song", owned = true)
                 else WebRow(s.title, "Song · ${s.artist}", null, null, null, onPlay = { playFrom(s) }, onDownload = { playFrom(s) },
                     artKey = remember(s) { com.ipodemu.library.CoverLookup.key(s.artist, "", s.title) },
                     onHiRes = { catalogSongSheet(app, nav, s.artist, s.title, "", s.durationMs) })
             }
+            com.ipodemu.library.ListSteps.label(comingShown, coming.size)?.let { w -> item("coming-more") {
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { SmallButton(w, { picked = com.ipodemu.library.ListSteps.next(comingShown, coming.size).first }) }
+            } }
         }
     }
 }

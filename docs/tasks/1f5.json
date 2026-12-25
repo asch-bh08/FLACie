@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "A station's page: three songs, then Show more, up to all of them",
+   "web": "3v2-station-search: three rows, Show more to six, twelve, another station starts short; 1440 and 320",
+   "phone": null
+  },
+  {
+   "name": "Search's songs and Radio's station lists open by a press",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "A press on a row plays the whole list, not only the rows shown",
+   "web": "3v2-station-search: a press on row one puts the whole mix in Up next",
+   "phone": "playFrom queues every song of the mix from the one pressed, not the rows shown (RadioUi)"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

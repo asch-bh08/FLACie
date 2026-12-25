@@ -44,6 +44,11 @@ object InfoLines {
     fun loudness(gainDb: Float?): String? = gainDb?.takeIf { !it.isNaN() && !it.isInfinite() }?.let { (if (it >= 0) "+" else "") + "%.1f".format(java.util.Locale.ROOT, it) + " dB to match your other songs" }
     fun added(ms: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String? =
         if (ms <= 0) null else java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH).format(java.time.Instant.ofEpochMilli(ms).atZone(zone))
+    /** [bestTagged], and what it has no album or year for from the MusicBrainz match the person chose ([album], [year]), as the web does (3b6, 24 Dec). */
+    fun known(t: Track, copies: List<Track>, album: String, year: Int): Track {
+        val k = bestTagged(t, copies)
+        return if (k.album.isNotEmpty() && k.year > 0) k else k.copy(album = k.album.ifEmpty { album }, year = if (k.year > 0) k.year else year)
+    }
     /** Of a song's [copies] in the library, the one whose tags say the most (album, year, genre, track number) when it says more than [t]'s own, else [t]:
      *  Song info of a file with no tags fills those rows from it (3b6, owner 19 Dec: "…"; the web's Library.BestTagged). */
     fun bestTagged(t: Track, copies: List<Track>): Track {
@@ -96,7 +101,8 @@ object SongTagsStore {
     }
     /** The album a song filed on a compilation really belongs to (the web's "Album" over "Filed under"), from the catalogue, once. */
     suspend fun album(app: com.ipodemu.App, t: Track): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        if (!isCompilation(t)) return@withContext null
+        // a song with no album at all is looked up the same way, unless a copy in the library or the chosen match knows it (3b6)
+        if (!isCompilation(t) && (t.album.isNotEmpty() || !t.isMusic || LiveRadio.isLive(t) || InfoLines.known(t, app.library.copiesOf(t.title, t.artist), app.mb.overlay.get(app.mb.keyOf(t))?.album.orEmpty(), 0).album.isNotEmpty())) return@withContext null
         val k = kept(app)
         k[t.path]?.album ?: try {
             SearchLayout.originalAlbum(t, WebCatalog.songs("${t.title} ${t.artist}").map { Triple(it.title, it.artist, it.album) })

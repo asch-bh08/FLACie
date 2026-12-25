@@ -1332,7 +1332,8 @@ body.np-open .dj-bar { display: none; }
   .ls:not(.lyrics-tab, .viz-tab) .ls-side { background: linear-gradient(var(--ls-top), var(--ls-foot) 75%) var(--ground); }
 }
 /* the cover breathes with the kick (up to 2 %) */
-.ls .ls-cover { scale: calc(1 + var(--np-kick, 0) * .02); transition: scale .12s linear; }
+/* (and breathes on every page of the player, npWave's --np-breath, 4j4; on the lyrics page whichever is more) */
+.ls .ls-cover { scale: calc(1 + max(var(--np-kick, 0) * .02, var(--np-breath, 0))); transition: scale .12s linear; }
 @media (min-width: 1101px) {
   .ls .ls-fields::after { background: linear-gradient(90deg, #08090e80 0%, #08090e33 45%, #08090e73 100%), linear-gradient(180deg, transparent 62%, #08090ea6 100%); }
   /* no box round any page */
@@ -1443,7 +1444,7 @@ body.np-open .dj-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .ls .ls-seg button, .ls .ls-seg button::after { transition: opacity .15s; } }
 
 /* repeat one: the times round, as on the phone (12 Dec); in the flow on a wide screen, in the Up next band on a phone */
-.ls-onrepeat { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--ink, #F3ECE0) 7%, transparent); color: var(--ink, #F3ECE0); animation: ls-rep-in .5s cubic-bezier(.2,.9,.25,1) both; }
+.ls-onrepeat { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--ink, #F3ECE0) 7%, transparent); color: var(--ink, #F3ECE0); animation: ls-rep-in .5s cubic-bezier(.2,.9,.25,1) both; }
 .ls-onrepeat > span:first-of-type { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ls-onrepeat small { font: 500 11px var(--k-type-mono-family, 'JetBrains Mono'), monospace; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
 .ls-onrepeat b { font-size: var(--k-type-body); font-weight: 600; }
@@ -1618,7 +1619,7 @@ body.np-open .dj-bar { display: none; }
    four across on a PC, three or two where it is narrow; twelve fill the rows and the bit rate takes the last one whole. ---- */
 .viz-wall { container-type: inline-size; min-height: 0; }
 .ls.viz-tab .viz-wall { flex: 1 1 0; display: flex; flex-direction: column; }
-.viz-tiles { flex: 1 1 auto; min-height: 0; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(112px, 1fr); }
+.viz-tiles { flex: 1 0 auto; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(112px, 1fr); }
 @container (min-width: 460px) { .viz-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (min-width: 680px) { .viz-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .viz-tile { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; border-radius: 18px; overflow: hidden; cursor: pointer; color: #fff; text-align: left;
@@ -1626,33 +1627,15 @@ body.np-open .dj-bar { display: none; }
   transition: transform .28s cubic-bezier(.2,1.4,.3,1), background .25s, box-shadow .25s; }
 .viz-tile canvas { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
 .viz-name { flex: none; padding: 4px 12px 9px; font-size: var(--k-type-body); font-weight: 600; line-height: 1.25; }
-/* the breathing cover's switch over them (4d6, 23 Dec), and the cover behind the graph that is open */
-.viz-wall .viz-cover { flex: none; box-sizing: border-box; width: 100%; max-width: 380px; min-height: 60px; margin: 0 0 10px; padding: 8px 14px 8px 8px; gap: 12px; border-radius: 18px; background: rgba(0,0,0,.26); color: #fff; }
-.viz-cover-pic { flex: none; width: 44px; height: 44px; border-radius: 12px; overflow: hidden; transition: opacity .25s; }
-.viz-cover-pic canvas { display: block; width: 44px; height: 44px; }
-.viz-cover.off .viz-cover-pic { opacity: .45; }
+/* the breathing cover's switch, the last thing under them (4d6, 4j0) */
+.viz-wall .viz-cover { flex: none; box-sizing: border-box; width: 100%; min-height: 60px; margin: 10px 0 26px; padding: 8px 14px; gap: 12px; border-radius: 18px; background: rgba(0,0,0,.26); color: #fff; }
 .viz-cover .viz-cover-words { flex: 1 1 0; min-width: 0; }
 .viz-cover-words b { font-size: var(--k-type-body); font-weight: 600; line-height: 1.3; }
 .viz-wall .viz-cover small { font-size: 13px; line-height: 1.3; color: rgba(255,255,255,.72); }
 .viz-wall .viz-cover .switch { background: rgba(255,255,255,.24); }
 .viz-wall .viz-cover .switch::after { box-shadow: 0 1px 3px #0006; }
 .viz-wall .viz-cover input:checked ~ .switch { background: var(--np-accent, var(--accent)); }
-#viz-behind { display: none; }
-:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { display: block; position: absolute; inset: 0 0 auto; width: 100%; height: 44%; pointer-events: none; }
-/* the cover has a place of its own (23 Dec, 4d6: a graph is never drawn over the album art): over the graph, or beside it where the room is wide. The phone's
-   is the same (VizCover.kt place) */
-:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph:has(> #viz-behind) { container-type: size; }
-:is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 46% 0 0; height: 54% !important; }
-/* little height (a small phone): the graph keeps most of it */
-@container (max-height: 460px) and (max-aspect-ratio: 3/2) {
-  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { height: 36%; }
-  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 37% 0 0; height: 63% !important; }
-}
-@container (min-aspect-ratio: 3/2) {
-  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) #viz-behind { inset: 0 auto 0 0; width: 36%; height: 100%; }
-  :is(.ls.viz-tab .graph-box.gs, .graph-box.gs:fullscreen, .graph-box.gs.full) .gs-graph > #viz-behind + .viz { inset: 0 0 0 38%; width: 62%; height: 100% !important; }
-}
-.viz-tile.rate { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 48px; align-self: start; height: 52px; padding: 0 14px; }
+.viz-tile.rate { flex: none; flex-direction: row; align-items: center; gap: 14px; width: 100%; min-height: 48px; height: 52px; margin-top: 10px; padding: 0 14px; }
 .viz-tile.rate .viz-name { padding: 0; }
 .viz-tile.rate b { font: 500 13px/1 var(--ls-mono, "DM Mono", ui-monospace, monospace); color: rgba(255,255,255,.78); white-space: nowrap; }
 .viz-rate { flex: 1 1 0; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--np-accent, #f0963c) var(--w), rgba(255,255,255,.12) var(--w)); }

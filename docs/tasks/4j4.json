@@ -1,0 +1,49 @@
+{
+ "parts": [
+  {
+   "name": "The real big cover breathes softly with the music",
+   "web": "4d6-viz-cover.spec: the big cover swells 0.6 to 2.6 percent with a beat and rests between",
+   "phone": null
+  },
+  {
+   "name": "No cover in, behind or above any graph, at any size; the graphs take that room",
+   "web": "4d6-viz-cover.spec: no picture in any graph, one canvas that fills its room, for three graphs at three sizes; the picture layer behind the graphs is gone from the code",
+   "phone": null
+  },
+  {
+   "name": "The switch turns the breathing on or off, on by default",
+   "web": "same spec: on by default, off rests, kept after a reload",
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "4j4-breathing-hard.spec: rests while paused, goes on with the music, rests for less motion, a cover that cannot be read breaks nothing",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "4d6-viz-cover.spec at 320x568, 390, 1440 and 4j4-breathing-hard.spec at 844x390, 820x1180, 1920x1080: even at its biggest inside the screen",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "4j4-breathing-hard.spec: main thread 9.9 % with it, 9.7 % without, no more layout",
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "Apple Music: its cover gets smaller when paused, so play and pause are seen at a glance; ours also rests when paused and moves only with music, deeper where the song is loud",
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "it follows the song's own loudness, rests by itself for less motion, and costs nothing while it rests",
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

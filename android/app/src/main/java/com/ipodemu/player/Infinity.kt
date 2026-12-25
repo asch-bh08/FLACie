@@ -61,6 +61,8 @@ import com.ipodemu.library.Track
  * orbitDial uses the same numbers.
  */
 object DialLayout {
+    /** Where a spin lands: any cover but the one it starts on, and one with something to play: an empty playlist is no surprise, a tap on it did nothing (24 Dec). */
+    fun surprise(n: Int, start: Int, plays: (Int) -> Boolean): Int { val any = (0 until n).filter { it != start }.shuffled(); return any.firstOrNull(plays) ?: any.first() }
     /** The angle between neighbouring covers: 40 degrees, two a side of the top. */
     const val STEP = Math.PI * 2 / 9
     /** How many places either side of the top a cover is still out (it fades over the last 0.3). */
@@ -179,7 +181,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     fun spin() {
         if (n < 2 || spinning) return
         val start = DialLayout.index(pos.value, n)
-        val to = (0 until n).filter { it != start }.random()
+        val to = DialLayout.surprise(n, start) { all[it].now || all[it].first() != null }
         val turns = (2 + (0..1).random()) * n
         val target = kotlin.math.round(pos.value) + turns + DialLayout.offset(to, kotlin.math.round(pos.value), n)
         spinning = true; firm()

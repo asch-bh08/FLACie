@@ -15,6 +15,8 @@ const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391 + Numbe
 const VOICE_MS = Number(arg('voice-ms', 4500));
 setAdb(arg('adb', '')); const SHOTS = arg('shots', 'C:/wt/android-shots/share'); fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie';
+// (the test server closes a line that was quiet for 5 s, just as the walk asks over it again: asked once more. Every question here may be put twice)
+const ask1 = globalThis.fetch; globalThis.fetch = (u, o) => ask1(u, o).catch(() => ask1(u, o));
 const MOCK = `http://127.0.0.1:${PORT}`, WEBURL = `http://127.0.0.1:${WEB}`;
 const TOKEN = { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': `http://10.0.2.2:${PORT}`, 'content-type': 'application/json' };
 const kids = [];
@@ -31,7 +33,7 @@ async function main() {
   await requireMock(MOCK);
   const two = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=2`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } }, playlists: [{ id: 'u-road', n: 'Road trip', m: Date.now(), jf: null, pub: false,
-    tracks: two.map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: (x.Artists ?? [x.AlbumArtist])[0] })) }] };
+    tracks: two.map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: (x.Artists ?? [x.AlbumArtist])[0] })).concat({ p: 'smb://nas/music/only-here.flac', t: 'Only on the NAS', a: 'Nobody Else' }) }] };
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
   // a playlist Dad made and shared with the tester, already in Jellyfin when the phone first syncs (1y5 gap)
   const dadId = (await (await fetch(`${MOCK}/__theirs?name=${encodeURIComponent("Dad's mix")}`)).json()).id;
@@ -91,22 +93,48 @@ async function main() {
   check('the page has Share', await tapWord(/^Share$/)); await sleep(2000); step('1-sheet');
   let t = texts();
   check('the sheet: Make public off, then Dad', t.includes('Share Road trip') && t.some((x) => x === 'Make public, off') && t.includes('Only you, and the people below') && t.includes('Dad'), t.slice(0, 25).join(' | '));
+  check('a song Jellyfin does not have is no news while nobody else sees the playlist', !t.some((x) => /not on Jellyfin/.test(x)));
   check('nobody invites themselves', !t.includes('tester'));
   const dadBtn = (dump() ?? []).find((x) => label(x) === 'Share with Dad'); if (dadBtn) tapNode(dadBtn); await sleep(1200);
   check('Share turns to Shared', texts().includes('Shared with Dad, tap to stop'));
   const pubRow = (dump() ?? []).find((x) => label(x) === 'Make public, off'); if (pubRow) tapNode(pubRow); await sleep(1200); step('2-shared');
   check('Make public turns on', texts().includes('Make public, on') && texts().includes('Everyone on this server can see it'));
+  check('shared now: it says one song does not reach them', !!await until(async () => texts().includes("1 song is not on Jellyfin, so other people don't get it."), 10000));
   // at 320 dp nothing is cut off: the people and the switch still read whole
   sh('wm size 720x1560', { quiet: true }); sh('wm density 360', { quiet: true }); await sleep(2500); step('3-320dp');
   t = texts(); check('at 320 dp it all still reads', t.includes('Make public, on') && t.includes('Shared with Dad, tap to stop'), t.slice(0, 20).join(' | '));
-  sh('wm size reset', { quiet: true }); sh('wm density reset', { quiet: true }); await sleep(1500);
-  key('KEYCODE_BACK'); await sleep(800);
+  sh('settings put system font_scale 1.3', { quiet: true }); await sleep(3500); step('3-320dp-big');
+  t = texts(); check('at 320 dp with big text too', t.includes('Make public, on') && t.includes('Shared with Dad, tap to stop'), t.slice(0, 20).join(' | '));
+  sh('settings put system font_scale 1.0', { quiet: true });
+  sh('wm size 1840x2208', { quiet: true }); sh('wm density 360', { quiet: true }); await sleep(3500); step('3-fold');
+  t = texts(); check('on an opened fold too', t.includes('Make public, on') && t.includes('Shared with Dad, tap to stop'), t.slice(0, 20).join(' | '));
+  sh('wm size reset', { quiet: true }); sh('wm density reset', { quiet: true }); await sleep(2500);
   // 3. Jellyfin and the account say so (the next sync carries it)
   jl = await until(async () => { const x = await jfList(); return x && x.IsPublic === true && x.Users.some((u) => u.UserId === 'u2') ? x : null; }, 120000);
   check('the Jellyfin copy is public and shared with Dad (can play, not change)', !!jl && jl.Users.every((u) => u.CanEdit === false), JSON.stringify(await jfList()));
   const prof = await until(async () => { const r = await (await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
     const pl = JSON.parse(r.CustomPrefs?.['ipodplayer.profile'] ?? '{}').playlists?.find((x) => x.n === 'Road trip'); return pl && pl.pub === true && (pl.with ?? []).includes('u2') ? pl : null; }, 60000);
   check('the account keeps it (the web shows the same)', !!prof);
+
+  // the server away: the sheet says that nobody sees the change yet, and it goes by itself once it is back, with nothing pressed (25 Dec, 2d1)
+  const late = () => texts().some((x) => x.startsWith("Jellyfin isn't answering"));
+  check('nothing is said while all went well', !late());
+  await fetch(`${MOCK}/__playlists?down=1`);
+  const stop = (dump() ?? []).find((x) => label(x) === 'Shared with Dad, tap to stop'); if (stop) tapNode(stop);
+  check('the server away: the sheet says nobody sees it yet', !!await until(async () => late(), 30000)); step('5-late');
+  check('and Dad still has it there', (await jfList())?.Users.some((u) => u.UserId === 'u2'));
+  await fetch(`${MOCK}/__playlists?down=0`);
+  check('back again: it goes by itself, Dad no longer has it', !!await until(async () => { const x = await jfList(); return x && x.Users.length === 0; }, 150000), JSON.stringify(await jfList()));
+  check('and the sheet no longer says so', !!await until(async () => !late(), 20000)); step('6-gone');
+  check('one playlist of that name, not two', (await (await fetch(`${MOCK}/__playlists`)).json()).filter((x) => x.Name === 'Road trip').length === 1);
+  // Jellyfin says no: said as it is, not as a server that is away; the next change it takes ends it (25 Dec, 1y5)
+  await fetch(`${MOCK}/__playlists?refuse=1`);
+  const again = (dump() ?? []).find((x) => label(x) === 'Share with Dad'); if (again) tapNode(again);
+  check('refused: the sheet says Jellyfin turned it down', !!await until(async () => texts().some((x) => x.startsWith('Jellyfin turned this change down')), 30000) && !late()); step('7-refused');
+  await fetch(`${MOCK}/__playlists?refuse=0`);
+  const off = (dump() ?? []).find((x) => label(x) === 'Shared with Dad, tap to stop'); if (off) tapNode(off);
+  check('taken again: those words go', !!await until(async () => !texts().some((x) => x.startsWith('Jellyfin turned this change down')), 30000));
+  key('KEYCODE_BACK'); await sleep(800);
 
   // 4. Dad's playlist shared with you (1y5 gap, 18 Dec): it plays here, and nothing the phone does changes or deletes it in Jellyfin
   const dadList = async () => (await (await fetch(`${MOCK}/__playlists`)).json()).find((x) => x.Id === dadId);
@@ -117,6 +145,24 @@ async function main() {
   const head = u0.find((y) => label(y) === 'Shared with you'), dads = u0.find((y) => label(y) === "Dad's mix"), road = u0.find((y) => label(y) === 'Road trip');
   check('Library: a "Shared with you" heading with Dad\'s playlist under it, yours above', libOk && !!head && !!dads && dads.cy > head.cy && (!road || road.cy < head.cy),
     JSON.stringify({ head: head?.cy, dads: dads?.cy, road: road?.cy })); step('4-shared-head');
+  // (25 Dec: the phone and the web had each made a copy at the first sign-in, and Library showed the playlist three times)
+  { const cards = u0.filter((y) => /^Road trip, \d/.test(label(y))).length; check('Library shows Road trip once', cards === 1, `${cards} times`); }
+  // 5. Dad shares one more on the web, while this phone just lies there on Library: it comes by itself, and goes by itself when Dad takes it back (25 Dec, 2d1)
+  const DAD = { ...TOKEN, 'X-Emby-Token': 'mock-token-dad' }, dadAt = `${MOCK}/DisplayPreferences/ipodplayer?userId=u2&client=ipodplayer`;
+  const dadSays = async (change) => {
+    const had = await (await fetch(dadAt, { headers: DAD })).json(), pr = JSON.parse(had.CustomPrefs?.['ipodplayer.profile'] ?? '{"v":2,"services":{},"favorites":[],"deleted":[],"hidden":[],"playlists":[]}');
+    change(pr.playlists ??= []); pr.updated = Date.now();
+    await fetch(dadAt, { method: 'POST', headers: DAD, body: JSON.stringify({ ...had, CustomPrefs: { ...had.CustomPrefs, 'ipodplayer.profile': JSON.stringify(pr) } }) });
+    const r = await fetch(`${WEBURL}/api/account/changed`, { method: 'POST', headers: DAD, body: '{}' }); log('dad on the web:', r.status, await r.text());
+  };
+  const apart = () => { const x = texts(), i = x.indexOf('Shared with you'); return i < 0 ? '' : x[i + 1]; };
+  check('one playlist under Shared with you to begin with', apart() === '1 playlist', apart());
+  const said1 = Date.now();
+  await dadSays((l) => l.push({ id: 'u-sunday', n: 'Sunday songs', m: Date.now(), jf: null, pub: false, with: ['u1'], tracks: two.map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: (x.Artists ?? [x.AlbumArtist])[0] })) }));
+  check('Dad shares on the web: it comes to the open phone by itself', !!await until(async () => apart() === '2 playlists', 60000), `${apart()}, ${Date.now() - said1} ms`); step('8-came');
+  const said2 = Date.now();
+  await dadSays((l) => { for (const x of l) if (x.id === 'u-sunday') { x.with = []; x.m = Date.now(); } });
+  check('Dad takes it back: gone from the open phone by itself', !!await until(async () => apart() === '1 playlist', 60000), `${apart()}, ${Date.now() - said2} ms`); step('9-went');
   check("Dad's shared playlist is in Library", !!dads && await tapWord(/^Dad's mix$/)); await sleep(2500); step('4-dads');
   check('the syncs so far sent nothing to it', (await dadList())?.writes === 0, JSON.stringify(await dadList()));
   // Delete playlist is on the playlist's Edit page (More → Edit), lower down

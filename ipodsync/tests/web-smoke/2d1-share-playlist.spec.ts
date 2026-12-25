@@ -20,9 +20,9 @@ async function signIn(page: Page, user: string) {
 test('share a playlist: Make public, then people one by one', async ({ browser }) => {
   test.setTimeout(180_000);
   const b = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
-  await signIn(b, 'listener');
+  await signIn(b, 'guest');
   const a = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  await signIn(a, 'tester');
+  await signIn(a, 'sharer');
   await a.goto('/playlists');
   const name = 'Shared road ' + Date.now().toString(36);
   // typed again until the page has taken it (before the page is live, Create stays off)
@@ -38,11 +38,11 @@ test('share a playlist: Make public, then people one by one', async ({ browser }
   const pub = sheet.getByTestId('make-public');
   await expect(pub).not.toBeChecked();                               // new playlists are the person's own
   await expect(sheet).toContainText('Only you, and the people below');
-  await expect(sheet).toContainText('listener');
-  await expect(sheet).not.toContainText(/\btester\b/);
+  await expect(sheet).toContainText('guest');
+  await expect(sheet).not.toContainText(/\bsharer\b/);
   await a.waitForTimeout(500); await a.screenshot({ path: 'test-results/share-sheet.png' });
-  await sheet.getByRole('button', { name: 'Share with listener' }).click();
-  await expect(sheet.getByRole('button', { name: /Shared with listener/ })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Share with guest' }).click();
+  await expect(sheet.getByRole('button', { name: /Shared with guest/ })).toBeVisible();
   await sheet.locator('label.shr-pub').click();
   await expect(pub).toBeChecked();
   await expect(sheet).toContainText('Everyone on this server can see it');
@@ -56,7 +56,7 @@ test('share a playlist: Make public, then people one by one', async ({ browser }
   // Share is a page button of its own beside Radio (2e4), no longer in More
   await a.getByRole('button', { name: 'Share', exact: true }).first().click();
   await expect(a.getByTestId('make-public')).toBeChecked();
-  await expect(a.getByTestId('share-playlist').getByRole('button', { name: /Shared with listener/ })).toBeVisible();
+  await expect(a.getByTestId('share-playlist').getByRole('button', { name: /Shared with guest/ })).toBeVisible();
   // Escape-free close: a tap on the backdrop
   await a.locator('.shr-back').click({ position: { x: 5, y: 5 } });
   await expect(a.getByTestId('share-playlist')).toHaveCount(0);
@@ -68,5 +68,65 @@ test('share a playlist: Make public, then people one by one', async ({ browser }
   await expect(box).toBeVisible({ timeout: 5000 });
   await box.fill(name + ' two'); await box.press('Enter');
   await expect(a.locator('.pl-hero h1')).toHaveText(name + ' two');
+  // a very long name, on the smallest phone, with big text, on its side and in a wide window: the sheet stays on the screen, all of it can be reached
+  const long = (name + ' and every other song we ever sang on the way to the seaside in summer').slice(0, 80).trim();   // (the longest the box takes)
+  await a.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click(); await a.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Rename' }).click();
+  await expect(box).toBeVisible({ timeout: 5000 }); await box.fill(long); await box.press('Enter'); await expect(a.locator('.pl-hero h1')).toHaveText(long);
+  const bad: string[] = [];
+  for (const [w, h, zoom] of [[320, 568, 1], [320, 568, 1.3], [740, 340, 1], [1920, 1080, 1]] as const) {
+    await a.setViewportSize({ width: w, height: h }); await a.evaluate((z) => { document.documentElement.style.fontSize = z === 1 ? '' : `${z * 100}%`; }, zoom);
+    const sheetNow = a.getByTestId('share-playlist'), t0 = Date.now();
+    await a.getByRole('button', { name: 'Share', exact: true }).first().click(); await expect(sheetNow.getByRole('button', { name: /guest/ })).toBeVisible(); const took = Date.now() - t0; if (took > 1000) bad.push(`${w}x${h}: open with its people only after ${took} ms`); await a.waitForTimeout(500);
+    const link = sheetNow.getByRole('button', { name: 'Copy a link instead' }); await link.scrollIntoViewIfNeeded();
+    const m = await sheetNow.evaluate((e) => { const r = e.getBoundingClientRect(), l = [...e.querySelectorAll('button')].pop()!.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), side: e.scrollWidth - e.clientWidth, link: Math.round(l.bottom) }; });
+    if (m.top < 0 || m.bottom > h || m.side > 1 || m.link > h) bad.push(`${w}x${h} at ${zoom}: ${JSON.stringify(m)}`);
+    console.log(`share sheet ${w}x${h} text ${zoom}: open with its people after ${took} ms`); await a.screenshot({ path: `test-results/share-long-${w}x${h}-${zoom}.png` });
+    await a.locator('.shr-back').click({ position: { x: 3, y: 3 } }); await expect(sheetNow).toHaveCount(0);
+  }
+  expect(bad.join('\n')).toBe('');
   void id; void lists;
+});
+
+// 25 Dec (2d1, reopened): no phone anywhere. FLACie on the web takes the playlist to Jellyfin itself, so what one shares the other has on the page that is already open
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+test('shared on the web alone: the other person has it at once, and taken back it is gone', async ({ browser, request }) => {
+  test.setTimeout(300_000);
+  const g = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await signIn(g, 'guest');
+  const s = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(); await signIn(s, 'sharer');
+  await g.goto('/playlists'); await g.waitForTimeout(1500);
+  const name = 'Only web ' + Date.now().toString(36), lists = async () => (await (await request.get(`${MOCK}/__lists`)).json()) as { lists: { Name: string; owner: string; OpenAccess: boolean; Shares: { UserId: string }[] }[]; writes: string[][] };
+  await s.goto('/playlists');
+  await expect(async () => { await s.getByLabel('New playlist name').fill(''); await s.getByLabel('New playlist name').pressSequentially(name); await expect(s.getByRole('button', { name: 'Create' })).toBeEnabled({ timeout: 1500 }); }).toPass({ timeout: 30_000 });
+  await s.getByRole('button', { name: 'Create' }).click(); await s.waitForURL(/\/playlist\//, { timeout: 15_000 });
+  const sheet = s.getByTestId('share-playlist'), theirs = g.locator('.pl-shared .card', { hasText: name }), anywhere = g.locator('.card', { hasText: name });
+  await expect(async () => { if (!await sheet.isVisible()) await s.getByRole('button', { name: 'Share', exact: true }).first().click(); await expect(sheet).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 20_000 });
+  expect(await anywhere.count()).toBe(0);
+  // by name: on the guest's open page without a reload, under "Shared with you"
+  await sheet.getByRole('button', { name: 'Share with guest' }).click();
+  const t0 = Date.now(); await expect(theirs).toBeVisible({ timeout: 10_000 }); console.log('seen by the other after', Date.now() - t0, 'ms');
+  await expect(sheet.getByTestId('share-late')).toHaveCount(0);
+  await sheet.getByRole('button', { name: /Shared with guest/ }).click();
+  await expect(anywhere).toHaveCount(0, { timeout: 10_000 });
+  // public: with the guest's own, and private again
+  await sheet.locator('label.shr-pub').click(); await expect(g.locator('.pl-grid:not(.pl-shared) .card', { hasText: name })).toBeVisible({ timeout: 10_000 });
+  await sheet.locator('label.shr-pub').click(); await expect(anywhere).toHaveCount(0, { timeout: 10_000 });
+  // Jellyfin away: the sheet does not say more than is true
+  try { await request.get(`${MOCK}/__lists?down=1`); await sheet.getByRole('button', { name: 'Share with guest' }).click(); await expect(sheet.getByTestId('share-late')).toBeVisible({ timeout: 15_000 });
+    await s.setViewportSize({ width: 320, height: 568 }); await s.waitForTimeout(400); expect(await sheet.evaluate((e) => e.scrollWidth > e.clientWidth + 1)).toBe(false); await s.screenshot({ path: 'test-results/share-late-320.png' }); await s.setViewportSize({ width: 1280, height: 800 });
+  } finally { await request.get(`${MOCK}/__lists?down=0`); }
+  // back again: it goes by itself and the words go too, with nothing pressed (it tries again about once a minute)
+  await expect(sheet.getByTestId('share-late')).toHaveCount(0, { timeout: 100_000 }); await expect(theirs).toBeVisible({ timeout: 10_000 });
+  await sheet.getByRole('button', { name: /Shared with guest/ }).click(); await expect(anywhere).toHaveCount(0, { timeout: 15_000 });
+  // Jellyfin says no (25 Dec, 1y5): said as it is, not as a server that is away; the next change it takes ends it
+  try { await request.get(`${MOCK}/__lists?refuse=1`); await sheet.getByRole('button', { name: 'Share with guest' }).click(); await expect(sheet.getByTestId('share-refused')).toBeVisible({ timeout: 15_000 }); await expect(sheet.getByTestId('share-late')).toHaveCount(0);
+    await s.setViewportSize({ width: 320, height: 568 }); await s.waitForTimeout(400); expect(await sheet.evaluate((e) => e.scrollWidth > e.clientWidth + 1)).toBe(false); await s.screenshot({ path: 'test-results/share-refused-320.png' }); await s.setViewportSize({ width: 1280, height: 800 });
+  } finally { await request.get(`${MOCK}/__lists?refuse=0`); }
+  await sheet.getByRole('button', { name: /Shared with guest/ }).click(); await expect(sheet.getByTestId('share-refused')).toHaveCount(0, { timeout: 15_000 }); await expect(anywhere).toHaveCount(0);
+  const at = await lists(); const l = at.lists.find((x) => x.Name === name)!; expect(l.OpenAccess).toBe(false); expect(l.Shares).toEqual([]);
+  // nobody wrote a playlist that is not their own
+  expect(at.writes.filter(([who, , what]) => at.lists.some((x) => x.Name === what && x.owner !== who))).toEqual([]);
+  // deleted: its Jellyfin copy goes too
+  await s.locator('.shr-back').click({ position: { x: 5, y: 5 } }); await s.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+  const del = s.getByRole('menuitem', { name: 'Delete playlist' }); await del.click(); await expect(s.locator('.pb-ask')).toBeVisible(); await del.click();   // (it asks first, with the same word)
+  await expect.poll(async () => (await lists()).lists.some((x) => x.Name === name), { timeout: 15_000 }).toBe(false);
 });

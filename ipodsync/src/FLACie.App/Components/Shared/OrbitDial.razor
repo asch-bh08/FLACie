@@ -90,13 +90,21 @@
     /// <summary>Enter on the ring plays the one in the middle.</summary>
     [JSInvokable] public Task PlayCurrent() => (Centre ?? Current)?.Play() ?? Task.CompletedTask;
 
+    /// <summary>Where a spin lands: any cover but the one it starts on, and one with something to play: an empty playlist is no surprise, a tap on it did
+    /// nothing (24 Dec; the phone's DialLayout.surprise).</summary>
+    public static int Surprise(int n, int start, Func<int, bool> plays)
+    {
+        var any = Enumerable.Range(0, n).Where(i => i != start).OrderBy(_ => Random.Shared.Next()).ToList();
+        return any.FirstOrDefault(plays, any[0]);
+    }
+
     bool spinning;
     /// <summary>Spin: the ring whirls round two or three times, slowing, ticking past each cover, and lands on one chosen at random (never the one
     /// it started on); Settled then picks it (flacie.js orbitDialSpin). As the phone's dial (Infinity.kt spin).</summary>
     public async Task Spin()
     {
         if (All.Count < 2 || spinning) return;
-        var to = Random.Shared.Next(All.Count - 1); if (to >= Math.Max(0, cur)) to++;
+        var all = All; var to = Surprise(all.Count, Math.Max(0, cur), i => all[i].Songs is not { } songs || songs().Count > 0);
         spinning = true; StateHasChanged();
         try { await Js.InvokeVoidAsync("flacie.orbitDialSpin", stage, to, 2 + Random.Shared.Next(2)); } catch (Exception) { spinning = false; Pick(to); }
     }

@@ -1393,22 +1393,22 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                     LaunchedEffect(Unit) { SavedStations.load(app); FrequentStations.load(app) }
                     val mine = (SavedStations.list + FrequentStations.list).distinctBy { it.id }.take(6)
                     SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(mine.size, key = { "mine-" + mine[it].id }) { i ->
+                        items(mine.size, key = { "mine-" + mine[it].id }, contentType = { "mine" }) { i ->
                             PopularStationCard(mine[i], snap, Modifier.width(140.dp)) {
                                 val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
                                 app.player.play(mine.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "DAB radio")
                             }
                         }
-                        items(seeds.size, key = { "radio-" + seeds[it].first }) { i ->
+                        items(seeds.size, key = { "radio-" + seeds[it].first }, contentType = { "station" }) { i ->
                             val (q, name, _) = seeds[i]
                             RadioCover(name, Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, covers = rememberStationCovers(q))
                         }
-                        item(key = "radio-live") { RadioCover("DAB radio", Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "DAB radio" }.clickable { nav.push(Screen.Radio) }, label = "LIVE") }
+                        item(key = "radio-live", contentType = "station") { RadioCover("DAB radio", Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "DAB radio" }.clickable { nav.push(Screen.Radio) }, label = "LIVE") }
                     }
                 }
             }
             // the shortcuts in one tidy row of four (owner, 12 Nov: "…"): the moods are the cards above
-            if (modern) item {
+            if (modern) item(contentType = "shortcuts") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).entranceRise(entrance, 1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((label, glyph, go) in listOfNotNull<Triple<String, Glyph, () -> Unit>>(
                         Triple("Liked songs", Glyph.HEART) { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
@@ -3579,7 +3579,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         }
         // the row keeps its scroll offset by item key; when a new result list arrives (or a download reshuffles it) it could stay scrolled
         // a few pixels, clipping the first card, so it snaps back to the start whenever the first album changes
-        val albumRowState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val albumRowState = rememberSideListState()
         androidx.compose.runtime.LaunchedEffect(q, w.albums.firstOrNull()?.id) { albumRowState.scrollToItem(0) }
         // Select: tick songs (a long press on one starts it, or the Select button) and Download them all at once. A song in the library is kept on the phone;
         // a catalogue result that is not in the library yet is asked for. Ids: "L" + path for a library song, "W" + artist and title for a catalogue one.

@@ -119,4 +119,13 @@ public class LinkSongsTests
         var lists = LinkSongs.ProfileLists("""{"data":[{"id":1,"title":"Gym","nb_tracks":40},{"id":2,"title":"","nb_tracks":3}]}""");
         Assert.Equal([new LinkSongs.ProfileList("Gym", "https://www.deezer.com/playlist/1", 40)], lists);
     }
+
+    // 1d2, 25 Dec: the search a song link becomes names its lead artist as the service writes it (the phone: LinkInWordsTest)
+    [Theory]
+    [InlineData("Nova Lane", "Paper Lanterns Nova Lane")]
+    [InlineData("Sia feat. Sean Paul", "Paper Lanterns Sia")]
+    [InlineData("A-ha; Someone Else", "Paper Lanterns A-ha")]
+    [InlineData("", "Paper Lanterns")]
+    public void a_song_link_is_searched_by_its_name_and_lead_artist(string artist, string words) =>
+        Assert.Equal(words, LinkSongs.SearchFor(new LinkSongs.Found(artist, "Paper Lanterns", 0, null)));
 }

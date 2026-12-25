@@ -28,6 +28,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) test(`a link of each service giv
     expect(artOf((await img.getAttribute('src'))!)).toBe(s.art);
     await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
     await expect(page.locator('main')).not.toContainText(new URL(s.link).hostname);
+    await expect(page.locator('main')).toContainText(`${s.title} ${s.artist}`);   // the search it became, written as the service writes it
     await expect(page.locator('main')).not.toContainText("couldn't read that link");
   });
 });

@@ -100,6 +100,11 @@ public static partial class LinkSongs
     }
     public sealed record Found(string Artist, string Title, long DurationMs, string? ArtUrl);
 
+    [GeneratedRegex(@"\s+(?:feat\.?|ft\.?|featuring|with|x|&)\s+|,|;", RegexOptions.IgnoreCase)] private static partial Regex Guests();
+    /// <summary>What a song link is searched as: its name and its lead artist, written as the service writes them (twin of LinkAnswers.searchFor on the phone;
+    /// the page said "nova lane" for Nova Lane, 25 Dec, 1d2).</summary>
+    public static string SearchFor(Found f) => $"{f.Title} {Guests().Split(f.Artist)[0].Trim()}".Trim();
+
     /// <summary>Services whose link is the very upload to play (flacie-ytdl reads it); the rest are looked up by name.</summary>
     public static bool ExactUpload(Ask a) => a.Service is not ("Spotify" or "Deezer" or "Apple Music" or "Tidal" or "Amazon Music");
 

@@ -88,10 +88,12 @@ await cli(async () => {
       fs.rmSync(data, { recursive: true, force: true });
       const M = await freePort(), W = await freePort(), closed = await freePort(), mock = `http://127.0.0.1:${M}`, base = `http://127.0.0.1:${W}`;
       await up(`${mock}/__mock`, start(process.execPath, ['mock-jellyfin.mjs', '--shots'], web, { PORT: String(M) }, 'mock.log'), 'the mock library', async (r) => r.ok && (await r.json())?.mock === true);
+      // a pasted link (/search?q=<the link>): the pretended services of link-lab.mjs answer it (1d2)
+      const linksAt = /^\/search\?q=https?(:|%3A)/i.test(page) ? await freePort() : null; if (linksAt) { const { linkServices } = await import('../../ipodsync/tools/loadtest/link-lab.mjs'); await new Promise((ok) => linkServices().listen(linksAt, '127.0.0.1', ok).unref()); }
       // every address the server could call is pinned to the mock or to a closed port here (as playwright.config.ts does)
       await up(`${base}/healthz`, start('dotnet', ['FLACie.Server.dll'], pub, {
         ASPNETCORE_URLS: base, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: mock, FLACIE_JELLYFIN_INTERNAL_URL: mock, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
-        FLACIE_RADIO_DIRECTORY: `${mock}/__radio`, FLACIE_WHISPER_URL: `http://127.0.0.1:${closed}`, FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${closed}`,
+        FLACIE_RADIO_DIRECTORY: `${mock}/__radio`, FLACIE_WHISPER_URL: `http://127.0.0.1:${closed}`, FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${linksAt ?? closed}`,
         FLACIE_DOWNLOADS: 'on', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0', FLACIE_RATE_SCALE: '50' }, 'web.log'), 'the web app');
 
       // the Library of somebody who uses it (4a3): hearts and playlists; an empty account shows nothing of the page
@@ -104,6 +106,7 @@ await cli(async () => {
       browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
         .catch((e) => { throw new Refused(/Executable doesn't exist/.test(e.message) ? 'No Chromium here: run "npx playwright install chromium" in ipodsync/tests/web-smoke' : `the browser did not start: ${e.message.split('\n')[0]}`, 3); });
       const ctx = await browser.newContext({ ...SIZES[size], baseURL: base });
+      if (linksAt) await ctx.route('**/art/ex**', (r) => r.fulfill({ contentType: 'image/png', body: coverPng('harbour') }));
       await ctx.route((u) => !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) && /^https?:$/.test(u.protocol), (r) => r.abort());
       // --covers: every cover a made-up album cover that looks like a real one (the mock's are one see-through dot), for pages that show or wear their cover
       if (flag('covers')) await ctx.route('**/art/**', (r) => r.fulfill({ contentType: 'image/png', body: coverPng(new URL(r.request().url()).pathname) }));

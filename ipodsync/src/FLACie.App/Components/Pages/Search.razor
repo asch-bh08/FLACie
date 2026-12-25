@@ -202,7 +202,7 @@ else
                 if (f is not null)
                 {
                     linkSong = new CatalogSong(f.Artist, f.Title, "", f.ArtUrl, f.DurationMs, 0, 0);
-                    linkWords = $"{f.Title} {Matching.PrimaryArtist(f.Artist)}";
+                    linkWords = LinkSongs.SearchFor(f);
                     // the linked song shows at once, as the Top result; the search for it fills in round it
                     linkBusy = false; webBusy = true; webSongs = LinkFirst([]);
                     await InvokeAsync(StateHasChanged);

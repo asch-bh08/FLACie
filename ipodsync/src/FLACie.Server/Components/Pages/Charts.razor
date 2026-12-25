@@ -48,7 +48,9 @@ else
     public override void Dispose() { if (onJobs is not null) Downloads.Unsubscribe(Session, onJobs); base.Dispose(); }
     async Task Pick(int id)
     {
-        current = id; loading = true; StateHasChanged(); var got = await ChartSvc.ChartAsync(id);
+        current = id; loading = true; StateHasChanged(); var asked = ChartSvc.ChartAsync(id);
+        if (!RendererInfo.IsInteractive && !asked.IsCompleted) return;   // the page as the server draws it shows a chart it has, and does not wait for one it must ask for: the live page gets it (4i2, 24 Dec)
+        var got = await asked;
         if (current != id) return;   // another chart was picked while this one was on its way: it answers for itself (3v2, 22 Dec)
         songs = got; loading = false;
     }

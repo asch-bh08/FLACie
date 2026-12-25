@@ -31,6 +31,8 @@
     @if (Retro) { <link rel="stylesheet" href="@Assets["retro.css"]" /> }
     @if (Retro) { <link rel="stylesheet" href="@Assets["design-j-retro.css"]" /> }
     @if (Look.AfterRetro is { } lb) { <link rel="stylesheet" href="@lb" data-after-retro /> } else { foreach (var f in LookBundles.After) { <link rel="stylesheet" href="@Assets[f]" data-after-retro="@(f == LookBundles.After[0])" /> } }
+    @* the first view's letters along with the styles: they were only asked for once the page was being drawn, which was then drawn a second time (4i2). Low: they must not hold up the styles, without which nothing is drawn *@
+    @if (!Retro) { foreach (var f in Look.Preload) { <link rel="preload" href="@f" as="font" type="font/woff2" crossorigin fetchpriority="low" /> } }
     <HeadOutlet @rendermode="PageMode" />
 </head>
 @* data-enhance-nav: a link tapped before the live connection is up is an ordinary page load. Blazor would fetch that page into this one, and the connection,
@@ -48,22 +50,30 @@
     </div>
     @* where the Retro / iPod theme's files are, so a move into it from the app can fetch them first (flacie.js, flacieLoadRetro) *@
     <script>window.flacieRetroAssets = @((MarkupString)RetroAssets); window.flacieVizMore = "@Assets["viz-more.js"]";</script>
-    <script src="@Assets["icons.g.js"]"></script>
-    <script src="@Assets["flacie-pip.js"]"></script>
-    <script src="@Assets["flacie.js"]"></script>
-    <script src="@Assets["motion.js"]"></script>
-    <script src="@Assets["moves.js"]"></script>
-    <script src="@Assets["headphones.js"]"></script>
+    @* the scripts, joined and without their comments (LookBundles: the files and their order are listed there) *@
+    @if (Look.Script is { } js) { <script src="@js"></script> } else { foreach (var f in LookBundles.Scripts) { <script src="@Assets[f]"></script> } }
     @if (Retro) { <script src="@Assets["desk.js"]"></script> }
     @if (Retro) { <script src="@Assets["retro.js"]"></script> }
     @* Blazor shows this when an error has ended the page's live connection; flacie.js sees it and puts the page back (autoRecover) *@
     <div id="blazor-error-ui" hidden style="display:none"></div>
-    <script src="_framework/blazor.web.js" autostart="false"></script>
+    <script src="@Look.BlazorScript" autostart="false"></script>
     <script>
       // patient reconnecting (a lost signal, a phone asleep): retry for a long time, and when the server was restarted (the old page can no longer continue) reload by itself once it is back
       Blazor.start({ circuit: {
         reconnectionOptions: { maxRetries: 200, retryIntervalMilliseconds: n => Math.min(1000 + n * 500, 5000) },
-        configureSignalR: b => { b.withServerTimeout(90000); b.withKeepAliveInterval(10000); },
+        // two questions before the connection, a round trip each, are left out (4i2): which libraries hook into the start (none: LookBundles), and how to connect.
+        // The second only where a WebSocket has worked before in this browser: the note is taken away for each try and put back when it opens, so behind a proxy
+        // that stops letting WebSockets through the next try asks again, as ever, and finds another way. Only for the page's first connection: a lost line's tries
+        // always ask first, because Blazor quietly tries again when the asking fails, but calls the page dead when anything after it does, and the page was then
+        // loaded anew with the music stopped (25 Dec, 4j6; 1h-lost-line.spec.ts)
+        @((MarkupString)(Look.NoInitializers ? "initializers: { beforeStart: [], afterStarted: [] }," : ""))
+        configureSignalR: b => {
+          const key = "flacie.ws", first = !window.flacieLine; window.flacieLine = true; let direct = false;
+          if (first) try { direct = localStorage.getItem(key) === "1"; localStorage.removeItem(key); } catch { }
+          const Socket = class extends WebSocket { constructor(...a) { super(...a); this.addEventListener("open", () => { try { localStorage.setItem(key, "1"); } catch { } }); } };
+          b.withUrl("_blazor", direct ? { WebSocket: Socket, skipNegotiation: true, transport: 1 } : { WebSocket: Socket });
+          b.withServerTimeout(90000); b.withKeepAliveInterval(10000);
+        },
       } });
       // the page says it is going, so the server lets go of it at once. Blazor says so on "unload", which Chrome no longer runs: every reload and closed tab
       // was then held for half an hour, and a Jam or music sent to this browser went to the page that was gone

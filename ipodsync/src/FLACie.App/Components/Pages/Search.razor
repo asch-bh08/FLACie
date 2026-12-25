@@ -581,6 +581,9 @@ else
         if (q.Length < 2) { webBusy = false; lists = []; return; }
         // our own lists at once only when they are built already; otherwise LoadLists builds them in the background
         lists = MadePlaylists.Ready(Session, DateTime.UtcNow) is { } ready && Lib.Songs.Count > 0 ? MadePlaylists.Search(ready, q) : [];
+        // the page as the server draws it shows the library's answers and does not look online (4i2, 24 Dec): that page waited for the look-ups, 0.2 to 0.5 s, and threw them
+        // away as the live page took its place and asked again
+        if (!RendererInfo.IsInteractive) { webBusy = true; webSongs = WithComing(q, []); return; }
         // one online catalog search per keystroke: past the account's "search" limit a minute (typing flat out for a whole minute stays under it) the online
         // part is left out for now, so a runaway page or a stolen session cannot hammer the public catalogs from this server; the library's results are unaffected.
         // (The Windows app's own copy has no limits registered: GetService gives null there.)

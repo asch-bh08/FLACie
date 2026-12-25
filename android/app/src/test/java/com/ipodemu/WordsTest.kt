@@ -29,7 +29,7 @@ class WordsTest {
     @Test fun no_button_or_menu_uses_another_name_for_the_same_thing() {
         val src = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
         val found = src.walk().filter { it.extension == "kt" }.flatMap { f ->
-            f.readLines().asSequence().filterNot { it.trimStart().startsWith("//") || it.trimStart().startsWith("*") }.flatMapIndexed { i, line ->
+            f.readLines().asSequence().filterNot { it.trimStart().startsWith("/") || it.trimStart().startsWith("*") }.flatMapIndexed { i, line ->
                 Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(line).mapNotNull { m -> wrong(m.groupValues[1])?.let { "${f.name}:${i + 1} \"${m.groupValues[1]}\": $it" } }
             }
         }.toList()

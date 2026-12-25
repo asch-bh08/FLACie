@@ -25,6 +25,8 @@ class PaneCarryTest {
         val more = Rect(568f, 640f, 672f, 744f)
         val top = DjBoxPlace.over(more, box, foot, 12f, 32f)!!
         assertTrue(top + box.height <= more.top - 12f)
+        // the walk's 360 x 500 dp: the foot is worked out 48 px higher than the box stands, so the button seemed to be under it
+        assertEquals(184f, DjBoxPlace.over(Rect(624f, 596f, 700f, 672f), Rect(32f, 254f, 688f, 614f), 568f, 16f, 32f, 48f)!!, .1f); assertEquals(null, DjBoxPlace.over(Rect(624f, 596f, 700f, 672f), Rect(32f, 254f, 688f, 614f), 568f, 16f, 32f))
         assertEquals("below the box: it stays", null, DjBoxPlace.over(Rect(568f, 800f, 672f, 900f), box, foot, 12f, 32f))
         assertEquals("beside it: it stays", null, DjBoxPlace.over(Rect(700f, 640f, 716f, 744f), box, foot, 12f, 11f))
         assertEquals("no room above: it stays", null, DjBoxPlace.over(Rect(568f, 380f, 672f, 484f), box, foot, 12f, 32f))

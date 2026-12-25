@@ -14,6 +14,7 @@ async function signIn(page: Page) {
 /** The page as the server drew it: its live connection waits until [go] is called. */
 async function heldBack(page: Page, url: string) {
   let go = () => { }; const held = new Promise<void>((ok) => { go = ok; });
+  await page.addInitScript(() => localStorage.removeItem('flacie.ws'));   // (a browser that has been live before no longer asks how to connect, 4i2: here it does, so the answer can be held)
   await page.route('**/_blazor/negotiate**', async (r) => { await held; await r.continue(); });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   return () => go();

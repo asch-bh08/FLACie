@@ -27,10 +27,15 @@ public static class RecommendApi
 {
     /// <summary>Everything a recommendation is worked out from. [Events] is null while the account has no listening log yet.</summary>
     public sealed record Inputs(Library Lib, IReadOnlyList<PlayedEntry> History, IReadOnlyList<PlaylistEntry> Favourites, IReadOnlyList<Playlist> Playlists,
-        IReadOnlyList<JfPlay> Jellyfin, IReadOnlyList<ListenEvent>? Events, Func<Track, Vibe?> Vibe, RelatedCache Related);
+        IReadOnlyList<JfPlay> Jellyfin, IReadOnlyList<ListenEvent>? Events, Func<Track, Vibe?> Vibe, RelatedCache Related)
+    {
+        /// <summary>The account's profile as it was read (its favourites, playlists and history change it); null: not known, so nothing is kept.</summary>
+        public int? As { get; init; }
+    }
 
     public static Inputs? InputsOf(UserSession? s, ListenLogStore log, VibeIndex vibes, RelatedCache related) =>
-        s is null ? null : new Inputs(s.Library, s.History, s.Favorites, s.Playlists, s.PlayStats, log.Exists(s) ? log.Read(s) : null, vibes.Of, related);
+        s is null ? null : Read(s, s.ProfileRev, log, vibes, related);   // (what it stands for is read first: a change in between makes it old, never new)
+    static Inputs Read(UserSession s, int rev, ListenLogStore log, VibeIndex vibes, RelatedCache related) => new(s.Library, s.History, s.Favorites, s.Playlists, s.PlayStats, log.Exists(s) ? log.Read(s) : null, vibes.Of, related) { As = rev };
 
     public static IResult Next(Inputs? i, string session, int n, DateTime utcNow, long seed)
     {
@@ -58,7 +63,7 @@ public static class RecommendApi
     public static IResult Home(Inputs? i, DateTime utcNow, HttpContext? ctx = null)
     {
         if (i is null) return Results.Unauthorized();
-        var shelves = HomeBuilder.Build(i.Lib, i.History, i.Favourites, i.Playlists, utcNow, i.Jellyfin, null, i.Events, i.Vibe, t => i.Related.Peek(t.Artist, t.Title));
+        var shelves = Shelves(i, utcNow);
         var answer = new
         {
             shelves = shelves.Select(s => new
@@ -69,6 +74,20 @@ public static class RecommendApi
             }),
         };
         return ctx is null ? Results.Ok(answer) : PhoneTable.Answer(ctx, answer);
+    }
+
+    sealed record Made(object Key, List<(string Artist, string Title, IReadOnlyList<CatalogSong> Songs)> Asked, List<Shelf> Shelves);
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Library, Made> made = new();
+    /// <summary>Home's shelves, kept while nothing they come from has changed (4i2, 24 Dec): the hour, the library, a play, a heart, a playlist, Jellyfin's counts, or what
+    /// is known to go with the songs played last. The phone asks for them each time its Home is made, and each time they were worked out from every song.</summary>
+    public static List<Shelf> Shelves(Inputs i, DateTime utcNow)
+    {
+        var key = (HomeBuilder.Slot(utcNow), i.As, i.Jellyfin, i.History.Count, i.History.FirstOrDefault()?.At, i.Events?.Count, i.Events is { Count: > 0 } ev ? ev[^1].Id : null);
+        if (i.As is not null && made.TryGetValue(i.Lib, out var had) && had.Key.Equals(key) && had.Asked.All(a => i.Related.Peek(a.Artist, a.Title) is var now && (ReferenceEquals(now, a.Songs) || now.Count + a.Songs.Count == 0))) return had.Shelves;
+        var asked = new List<(string, string, IReadOnlyList<CatalogSong>)>();
+        var shelves = HomeBuilder.Build(i.Lib, i.History, i.Favourites, i.Playlists, utcNow, i.Jellyfin, null, i.Events, i.Vibe, t => { var songs = i.Related.Peek(t.Artist, t.Title); asked.Add((t.Artist, t.Title, songs)); return songs; });
+        if (i.As is not null) made.AddOrUpdate(i.Lib, new Made(key, asked, shelves));
+        return shelves;
     }
 
     static object Song(Track t, bool isNew, string? why) => new { path = (string?)t.Path, title = t.Title, artist = t.Artist, album = t.Album, durationMs = t.DurationMs, isNew, why };

@@ -194,8 +194,19 @@ public static class SearchRank
 
     static List<(int, int)> Run<T>(IList<T> list, Func<T, Doc> doc, Query q, bool fuzzy)
     {
+        // a whole library is read by a few processors at once, in pieces put back in their order (every letter typed asks for this; 4i2, 24 Dec)
+        if (list.Count <= Piece || Environment.ProcessorCount < 2) return Part(list, doc, q, fuzzy, 0, list.Count);
+        var parts = new List<(int, int)>[(list.Count + Piece - 1) / Piece];
+        Parallel.For(0, parts.Length, AFew, n => parts[n] = Part(list, doc, q, fuzzy, n * Piece, Math.Min(list.Count, (n + 1) * Piece)));
+        var res = parts[0]; for (var n = 1; n < parts.Length; n++) res.AddRange(parts[n]);
+        return res;
+    }
+    const int Piece = 2_000;
+    static readonly ParallelOptions AFew = new() { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount, 1, 4) };
+    static List<(int, int)> Part<T>(IList<T> list, Func<T, Doc> doc, Query q, bool fuzzy, int from, int to)
+    {
         var res = new List<(int, int)>();
-        for (var i = 0; i < list.Count; i++) { var s = Score(q, doc(list[i]), fuzzy); if (s > 0) res.Add((i, s)); }
+        for (var i = from; i < to; i++) { var s = Score(q, doc(list[i]), fuzzy); if (s > 0) res.Add((i, s)); }
         return res;
     }
 

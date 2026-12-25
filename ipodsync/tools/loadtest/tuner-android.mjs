@@ -35,7 +35,9 @@ async function main() {
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
 
   // 2. the station directory and the stations themselves: the web specs' own
-  kids.push(spawn('node', [path.join(here, '..', '..', 'tests', 'web-smoke', 'mock-jellyfin.mjs')], { stdio: 'ignore', windowsHide: true, env: { ...process.env, PORT: String(DIR) } }));
+  kids.push(spawn('node', [path.join(here, '..', '..', 'tests', 'web-smoke', 'mock-jellyfin.mjs')], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, PORT: String(DIR) } }));
+  // (25 Dec: near the end every station refused its connection, and nothing said why: its last words are kept, and that it stopped)
+  const dirLog = [], dir = kids.at(-1); for (const s of [dir.stdout, dir.stderr]) s.on('data', (d) => dirLog.push(String(d))); dir.on('exit', (code, sig) => dirLog.push(`STOPPED: ${code ?? sig}`));
   if (!await waitOk(`http://127.0.0.1:${DIR}/System/Info/Public`)) throw new Error('the station directory did not start');
 
   // 3. FLACie Web, its own data folder
@@ -88,7 +90,11 @@ async function main() {
   // the bar's words, not its middle: with a station on, the DJ button is there (25 Dec: the walk opened the DJ instead)
   const openPlayer = async () => { const n = (dump() ?? []).filter((x) => /Open Now Playing/.test(label(x))).pop(); if (n) tapAt(Math.round(n.x1 + n.w * .3), Math.round(n.cy - n.h * .28)); return !!await waitUi((v) => has(v, 'Close Now Playing'), 8000, 700); };   // (its title, not its middle: the word WEAK or WAITING stands there and opens a note, 25 Dec)
   // Back until Home stands there: after typing, one Back is for the keyboard and one only takes the cursor out of the box (25 Dec)
-  const toHome = async () => { for (let i = 1; i <= 4; i++) { key('KEYCODE_BACK'); if (await waitUi((v) => !!strip(v), 5000, 700)) { log('Home after', i, 'x Back'); return true; } } return false; };
+  // and it looks where it is before the next Back: one too many left FLACie, and everything after it looked at the phone's own home screen (25 Dec, 13:47)
+  const inApp = () => sh('dumpsys activity activities', { quiet: true }).split('\n').some((l) => /ResumedActivity/.test(l) && l.includes(PKG));
+  const onHome = (v) => !v.some((x) => /EditText/.test(x.cls) && x.cy > 400) && !v.some((x) => /^Stations: swipe|^COMING UP$/.test(label(x))) && (!!strip(v) || v.some((x) => /^(Playlists|Quick picks|Mixes for you)$/.test(label(x))));
+  const toHome = async () => { for (let i = 1; i <= 4; i++) { key('KEYCODE_BACK'); const v = await waitUi(onHome, 12000, 700); if (v) { log('Home after', i, 'x Back'); return !!strip(await stripBelow()); }
+    if (!inApp()) { log('left FLACie after', i, 'x Back'); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi(onHome, 20000, 900); return false; } log('not Home after', i, 'x Back:', (dump() ?? []).map(label).filter(Boolean).slice(0, 10).join(' | ')); } return false; };
   // a station in its adverts, a song of the library over them, is still the station on: AD BREAK or MUSIC'S BACK stands where ON AIR did (25 Dec)
   const AIR = /^(ON AIR|AD BREAK|MUSIC.S BACK)$/;
   // on a short screen the strip stands under the half circle: down to it
@@ -163,7 +169,7 @@ async function main() {
   sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1.0');
   check('nothing stopped the app', !crashed(), sh('logcat -d -s AndroidRuntime:E', { quiet: true }).slice(0, 500));
   // why a station waited: what the app thought of the line, and what the server said (25 Dec)
-  if (!results.every(Boolean)) { log('app:', sh('logcat -d', { quiet: true }).split('\n').filter((l) => /FLACieDiag/.test(l)).slice(-40).join('\n').slice(-6000)); log('server:', webLog.join('').split('\n').filter((l) => /radio|fail|error/i.test(l)).slice(-12).join('\n').slice(-1800)); }
+  if (!results.every(Boolean)) { log('app:', sh('logcat -d', { quiet: true }).split('\n').filter((l) => /FLACieDiag/.test(l)).slice(-40).join('\n').slice(-6000)); log('stations:', dirLog.join('').slice(-1200)); log('server:', webLog.join('').split('\n').filter((l) => /radio|fail|error/i.test(l)).slice(-12).join('\n').slice(-1800)); }
   console.log(`${results.filter(Boolean).length} of ${results.length}`); stopAll(); process.exit(results.every(Boolean) ? 0 : 1);
 }
 main().catch((e) => { log(e.stack || e); stopAll(); process.exit(1); });

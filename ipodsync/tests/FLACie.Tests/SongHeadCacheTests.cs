@@ -34,6 +34,17 @@ public class SongHeadCacheTests
     }
 
     [Fact]
+    public void A_start_kept_or_on_its_way_is_not_read_again()
+    {
+        var c = Cache();
+        Assert.False(c.HasOrReads("me", "a"));
+        var ended = c.Begin("me", "a");
+        Assert.True(c.HasOrReads("me", "a")); Assert.False(c.HasOrReads("someone else", "a"));
+        ended(); Assert.False(c.HasOrReads("me", "a"));   // it failed: the next press may try
+        c.Put("me", "a", Bytes(10), 100, "x"); Assert.True(c.HasOrReads("me", "a"));
+    }
+
+    [Fact]
     public void A_start_kept_too_long_ago_is_dropped()
     {
         var c = Cache();

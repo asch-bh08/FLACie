@@ -165,7 +165,8 @@ async function main() {
   const usual = () => { sh('wm size reset; wm density reset', { quiet: true }); }; process.on('exit', usual);
   sh(`am force-stop ${PKG}`); sh('wm size 720x1000'); sh('wm density 320'); await sleep(4000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000);
   { check('3z5: 360 x 500 dp, asked where the lyrics timing is', await ask('where is the lyrics timing'), texts().slice(0, 20).join(' | ')); await sleep(4000); step('7-short');
-    const v = dump() ?? [], lit = v.find((y) => label(y) === 'Shown here: More: Lyrics timing'), more = v.find((y) => label(y) === 'More options'); check('3z5: 360 x 500 dp, More beside the heart is lit', !!lit && !!more && Math.abs(lit.cx - more.cx) < 12 && Math.abs(lit.cy - more.cy) < 12, v.map(label).filter(Boolean).slice(0, 25).join(' | ')); }
+    const v = dump() ?? [], lit = v.find((y) => label(y) === 'Shown here: More: Lyrics timing'), more = v.find((y) => label(y) === 'More options'), heart = v.find((y) => /liked songs$/.test(label(y)));   // (the light's own node lies over More, which is then not in the tree; what the box covers is taken off its height, 25 Dec)
+    check('3z5: 360 x 500 dp, More beside the heart is lit', !!lit && (!more || (Math.abs(lit.cx - more.cx) < 12 && Math.abs(lit.cy - more.cy) < 12)) && lit.h >= 80 && !!heart && Math.abs(lit.cy - heart.cy) < 12 && lit.cx > heart.cx, v.map(label).filter(Boolean).slice(0, 25).join(' | ')); }
   sh(`am force-stop ${PKG}`); usual();
   const failed = results.filter((x) => !x).length; console.log(`dj-helper: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

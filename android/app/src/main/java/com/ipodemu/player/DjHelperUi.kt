@@ -255,7 +255,8 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
         val rests = if (barUp) 168.dp else 92.dp
         // the button it lights is never under it: the box goes over it, if there is room (25 Dec: a short phone, More beside the heart). By its top: a
         // distance from the foot loses what the system's bars took already, and the box still lay over the button's upper edge
-        val over = with(density) { target?.let { t -> boxRect?.let { b -> DjBoxPlace.over(t, b, (maxHeight - rests).toPx(), pad, 16.dp.toPx()) } } }
+        val bars = androidx.compose.foundation.layout.WindowInsets.navigationBars
+        val over = with(density) { target?.let { t -> boxRect?.let { b -> DjBoxPlace.over(t, b, (maxHeight - rests).toPx(), pad, 16.dp.toPx(), bars.getBottom(density).toFloat()) } } }
         val keys = androidx.compose.foundation.layout.WindowInsets.ime
         val place = if (by != null) with(density) {
             val free = maxHeight - keys.getBottom(density).toDp() - 140.dp   // (140: the box and its cross)
@@ -304,10 +305,11 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
 
 /** Where the DJ's box goes when the button it lights would lie under it. Pure, unit-tested. */
 object DjBoxPlace {
-    /** The box's top so that it ends [gap] above [lit] ([pad]: the ring round it); null: it can stay with its foot at [foot], or there is no room above. */
-    fun over(lit: Rect, box: Rect, foot: Float, pad: Float, gap: Float): Float? {
+    /** The box's top so that it ends [gap] above [lit] ([pad]: the ring round it); null: it can stay with its foot at [foot], or there is no room above.
+     *  [lower]: the system's bar at the foot; where the page took it off already the box stands that much lower, and it lay over the button (25 Dec, 360 x 500 dp). */
+    fun over(lit: Rect, box: Rect, foot: Float, pad: Float, gap: Float, lower: Float = 0f): Float? {
         if (lit.right + pad <= box.left || lit.left - pad >= box.right) return null
-        if (lit.top - pad >= foot || lit.bottom + pad <= foot - box.height) return null
+        if (lit.top - pad >= foot + lower || lit.bottom + pad <= foot - box.height) return null
         return (lit.top - pad - gap - box.height).takeIf { it >= 0f }
     }
 }

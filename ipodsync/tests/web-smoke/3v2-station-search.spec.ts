@@ -12,7 +12,9 @@ test('a station: each of its stations is saved by itself, and Play plays every s
   await expect(head).toBeVisible({ timeout: 30_000 });
   // 4l0: one catalog. This mix is partly in the library; nothing on the page says which part, and a song that is not in it plays like any other
   await page.getByTestId('station-more').click(); await page.getByTestId('station-more').click(); const one = page.locator('.radio-one'); await expect(one.locator('.tracks .track')).toHaveCount(12);
-  await expect(one).not.toContainText(/in (my|your) library|stream|songs (I|you) have|Recently downloaded|Jellyfin/i); await expect(one.locator('.badge.cloud, .badge.jellyfin, .track-tag.cloud, .dl-tag')).toHaveCount(0);
+  await expect(one).not.toContainText(/in (my|your) library|stream|songs (I|you) have|Jellyfin/i); await expect(one.locator('.badge.cloud, .badge.jellyfin, .track-tag.cloud')).toHaveCount(0);
+  // (a file that did come in just now may say so; a song that never was downloaded may not)
+  await expect(one.locator('.tracks .track[data-song^="/api/stream"]').first()).toBeVisible(); await expect(one.locator('.tracks .track[data-song^="/api/stream"] .dl-tag')).toHaveCount(0);
   const far = one.locator('.tracks .track[data-song^="/api/stream"] .track-main').first(), name = (await far.locator('.track-title').textContent())!.trim(); await far.click();
   await expect(page.locator('.player .bar-text b')).toHaveText(name, { timeout: 20_000 });
   await one.locator('.radio-play').click();

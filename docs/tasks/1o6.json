@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "One cover gives one header colour: album, playlist, album found online, shared link",
+   "web": "1z-share.spec (the page behind a link wears what the album does), 3u8-theme-colour and 3u8-theme-online specs",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

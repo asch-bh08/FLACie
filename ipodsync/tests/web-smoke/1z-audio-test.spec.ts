@@ -70,3 +70,14 @@ test('every single test is in the list, and the foot tells what to listen for wh
   await expect(page.locator('#hp-scope')).toBeInViewport({ ratio: 1 }); await expect(page.locator('#hp-status')).toContainText('Kick drum');
   await page.locator('.at-stop').click(); await expect(page.locator('#hp-scope')).toBeHidden();
 });
+
+test('another ear while the tone plays keeps it playing, with the foot and its row still saying so', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await open(page);
+  await page.locator('[data-panel="tone"] summary').click(); await page.locator('[data-act="tone"]').click();
+  await expect(page.locator('#hp-scope')).toBeVisible();
+  await page.locator('.hp-chip', { has: page.locator('input[value="L"]') }).click();
+  await expect(page.locator('#hp-scope')).toBeVisible(); await expect(page.locator('#hp-status')).toContainText('1 kHz sine');
+  await expect(page.locator('.hp-test.playing [data-act="tone"]')).toHaveAttribute('data-on', '1');
+  // and that row's button still stops it
+  await page.locator('[data-act="tone"]').click(); await expect(page.locator('#hp-scope')).toBeHidden();
+});

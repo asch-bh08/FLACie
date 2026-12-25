@@ -42,8 +42,9 @@ export const SCREENS = [
   // lists and pages
   [/\/player\/(FullPageUi|PlaylistLookUi|PlaylistRecsUi|LibraryCovers)\.kt$/, 'page:liked-page pl page:long-play'],
   [/\/library\/Playlist\w*\.kt$/, 'playlists pl share'],
-  [/\/player\/(ScrollAhead|RowRoom)\.kt$|\/library\/ListSteps\.kt$/, 'list-scroll fit'],
-  [/\/player\/Explore\w*\.kt$|\/library\/(Search\w*|WebCatalog|MixedResults)\.kt$/, 'search link-search untested'],
+  [/\/library\/ListSteps\.kt$/, 'show-more list-scroll fit'],
+  [/\/player\/(ScrollAhead|RowRoom)\.kt$/, 'list-scroll fit'],
+  [/\/player\/Explore\w*\.kt$|\/library\/(Search\w*|WebCatalog|MixedResults)\.kt$/, 'search link-search untested show-more'],
   [/\/(LinkImport\w*|ImportUi|TasteImportWords|LinkAnswers|SongLinks)\.kt$/, 'link-search pages'],
   [/\/library\/(DownloadTags|SongTags|AudioFacts|TrackTitles|LibraryFixes)\.kt$|\/library\/tags\//, 'info-copy smoke'],
   // the DJ, radio, other people, other devices

@@ -308,6 +308,8 @@ http
         st('lab-gb-sync', 'Lab Sync UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 2),
         // 2a9: the same sound, but the station never names the song (with /__tunes?on=1)
         st('lab-gb-quiet', 'Lab Quiet UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 1)];
+      // more than a list of stations shows at first, for whoever searches "many" (1f5-show-more.spec.ts)
+      if (name === 'many') return json(res, 200, Array.from({ length: 40 }, (_, i) => st('lab-many-' + i, `Lab Many ${i + 1}`, 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop', 40 - i)));
       if (cc) all = all.filter((x) => x.countrycode === cc);
       if (tag) all = all.filter((x) => x.tags.split(',').includes(tag));
       if (name) all = all.filter((x) => x.name.toLowerCase().includes(name));

@@ -1,6 +1,11 @@
 package com.ipodemu.library
 
 import com.ipodemu.Prefs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -12,6 +17,15 @@ import java.net.URL
  * Null when there is no FLACie server to ask (the app then shares the song's name as text).
  */
 object ShareLinks {
+    /** A link that takes longer than this is waited for with words on screen. */
+    const val SLOW_MS = 300L
+
+    /** [work] off the main thread; [say] once, on the caller's thread, only when it is not done after [afterMs]. */
+    suspend fun <T> saidWhenSlow(afterMs: Long, say: () -> Unit, work: () -> T): T = coroutineScope {
+        val words = launch { delay(afterMs); say() }
+        withContext(Dispatchers.IO) { work() }.also { words.cancel() }
+    }
+
     fun body(kind: String, name: String, songs: List<Track>): String = JSONObject().apply {
         put("kind", kind); put("name", name)
         put("entries", JSONArray().apply { for (t in songs) put(JSONObject().put("p", t.path).put("t", t.title).put("a", t.artist)) })

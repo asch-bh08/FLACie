@@ -188,4 +188,32 @@ class OfflineAskTest {
         // and the conversation ends after it (no follow-up turn on a dead line)
         assertEquals(DjTurn.END, DjConversation.after(DjAskDo.NONE, false, 1, OfflineAsk.INTENT))
     }
+
+    // (25 Dec, 4i7) the server's DjFreshEyesTests, on the phone
+    @Test fun politenessNoiseAndSlangStillPlayTheArtist() {
+        for (said in listOf("could you possibly play the prodigy please mate thank you", "no, play the prodigy", "eh play the prodigy", "bang on the prodigy", "stick the prodigy on", "gimme the prodigy")) {
+            val a = OfflineAsk.answer(said, OfflineAsk.Why.NO_SERVER, lib())
+            assertEquals(said, DjAskDo.PLAY, a.doThis)
+            assertTrue(said, a.songs.all { it.artist == "The Prodigy" })
+        }
+    }
+
+    @Test fun aSongNamedLikePolitenessKeepsItsName() {
+        val thanks = t("Thank You", "Dido")
+        val a = OfflineAsk.answer("play thank you", OfflineAsk.Why.NO_SERVER, Lib(all + thanks, emptySet()))
+        assertEquals("Thank You", firstTitle(a))
+    }
+
+    @Test fun twoButtonsInOneBreathAreBothDone() {
+        val a = OfflineAsk.answer("turn it up and skip", OfflineAsk.Why.NO_SERVER, lib())
+        assertEquals(listOf(DjAskDo.VOLUMEUP, DjAskDo.NEXT), a.allSteps.map { it.doThis })
+    }
+
+    @Test fun theButtonsWorkWithNoServer() {
+        fun of(said: String) = OfflineAsk.answer(said, OfflineAsk.Why.NO_SIGNAL, lib(), heads)
+        assertEquals(DjAskDo.DJOFF, of("shut up").doThis)
+        assertEquals(DjAskDo.NEXT, of("no not that one").doThis)
+        assertEquals("previous", of("go back").allSteps.single().title)
+        assertEquals("seek", of("play that again").allSteps.single().title)
+    }
 }

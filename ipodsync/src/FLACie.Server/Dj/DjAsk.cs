@@ -25,8 +25,12 @@ public sealed record AskParse(AskIntent Intent, string? What = null, string? Key
 public static partial class DjAskRules
 {
     // "dj" alone and "so" only before an ask ("dj off" and "so what" stay as said); "um", "uh", "er", "erm", "hmm" wherever they lead
-    [GeneratedRegex(@"^(?:(?:hey|ok|okay|yo|oi|hi) (?:dj|deejay|flacie)\b ?|(?:dj|deejay|so|well|right|ok so|okay so|alright) (?=play|put|can|could|would|will|please|what|who|skip|i |id |lets )|(?:um+|uh+|er+|erm+|uhm+|hmm+|ah+) (?!(?:huh|oh)\b)|please |can you |could you |would you |will you |just |go on |maybe )+")] private static partial Regex Lead();
-    [GeneratedRegex(@"(?: please| for me| now| thanks| thank you| um+| uh+| then)+$")] private static partial Regex Tail();
+    [GeneratedRegex(@"^(?:(?:hey|ok|okay|yo|oi|hi) (?:dj|deejay|flacie)\b ?|(?:dj|deejay|so|well|right|ok so|okay so|alright) (?=play|put|can|could|would|will|please|what|who|skip|i |id |lets )|(?:um+|uh+|er+|erm+|uhm+|hmm+|ah+) (?!(?:huh|oh)\b)|please |can you |could you |would you mind |would you |will you |possibly |kindly |any chance of |just |go on |maybe )+")] private static partial Regex Lead();
+    // never the only word after "play": "play mate" is a name (25 Dec, 4i7)
+    [GeneratedRegex(@"(?<!^play|^put on|^queue)(?: please| for me| now| thanks| thank you| um+| uh+| then| mate| bruv| if you can| or whatever)+$")] private static partial Regex Tail();
+    // (25 Dec, 4i7) noise before an ask ("eh play"), a change of mind ("no, play", "no i meant"), and other words for "play" ("bang on some", "gimme")
+    [GeneratedRegex(@"^(?:(?:eh|yo|oh|yeah|so|like|no|nah|nope|actually|wait|sorry) )+(?=(?:play|put on|i meant|i said|make it|skip|next|stop|pause|bang|whack|chuck|stick|gimme)\b)")] private static partial Regex Noise();
+    [GeneratedRegex(@"^(?:(?:bang|whack|chuck|sling) on|i meant|i said|gimme|hit me with|lets have|i fancy) (?!(?:this|that|it)\b)(?=\S)|^(?:stick|bang|whack|chuck|sling) (?!(?:this|that|it)\b)(.+) on$")] private static partial Regex SlangPlay();
 
     /// <summary>Lower case, no punctuation (apostrophes go too, so "what's" and "whats" are one), single spaces, without "hey DJ", "please" and the like.</summary>
     public static string Normalise(string text)
@@ -36,18 +40,20 @@ public static partial class DjAskRules
         s = Regex.Replace(s, @"\s+", " ").Trim();
         // a word said while thinking counts for nothing wherever it falls ("play uh my um driving playlist"); as the last word it may be a title (24 Dec, 4i7)
         s = Regex.Replace(s, @"\b(?:um+|uh+|uhm+|erm+|hmm+) (?!(?:huh|oh)\b)(?=\S)", "");
-        for (var again = true; again;) { var t = Tail().Replace(Lead().Replace(s, "").Trim(), "").Trim(); again = t != s; s = t; }
-        return s;
+        for (var again = true; again;) { var t = Tail().Replace(Noise().Replace(Lead().Replace(s, "").Trim(), ""), "").Trim(); again = t != s; s = t; }
+        if (s.StartsWith("make it ", StringComparison.Ordinal) && GenreWords.Contains(s[8..])) return "play " + s[8..];
+        if (s is "surprise me" or "you pick" or "dealers choice") return "play whatever";
+        return SlangPlay().Replace(s, m => m.Groups[1].Success ? "play " + m.Groups[1].Value : "play ");
     }
 
     static readonly (Regex Rx, AskIntent Intent)[] Fixed =
     [
         (new(@"^(?:(?:turn|switch) (?:the )?dj on|(?:turn|switch) on (?:the )?dj|dj on|start (?:the )?dj|start talking|talk to me)$"), AskIntent.DjOn),
         (new(@"^(?:(?:turn|switch) (?:the )?dj off|(?:turn|switch) off (?:the )?dj|dj off|stop (?:the )?dj|stop talking|no more talking|be quiet(?: dj)?|(?:dj )?(?:shut up|shush|hush)(?: dj)?|stop chatting)$"), AskIntent.DjOff),
-        (new(@"^(?:next|skip|skip (?:it|this|this one|this song|this track|song|track)|next (?:song|track|one)|play the next (?:song|track|one)|go to the next (?:song|track|one)|move on|next one please|skip ahead|skip forward|skip to the next (?:song|track|one)|(?:nah |nope |no |ugh )*not this(?: one| song| again| one again)?)$"), AskIntent.Next),
+        (new(@"^(?:next|skip|skip (?:it|this|this one|this song|this track|song|track)|next (?:song|track|one)|play the next (?:song|track|one)|go to the next (?:song|track|one)|move on|next one please|skip ahead|skip forward|skipping (?:it|this)(?: one| song| track)?|next one next|skip to the next (?:song|track|one)|(?:nah |nope |no |ugh )*not this(?: one| song| again| one again)?)$"), AskIntent.Next),
         (new(@"^(?:pause|stop|hold on|pause (?:it|this|the music|music|the song)|stop (?:it|the music|music|playing))$"), AskIntent.Pause),
         (new(@"^(?:resume|play|continue|unpause|carry on|keep playing|resume (?:it|playing|the music|music)|play (?:it|the music) again|start (?:the )?music again)$"), AskIntent.Resume),
-        (new(@"^(?:turn (?:it|this|that) up(?: a (?:bit|little|lot|touch)| more| some more)?|(?:its |thats )?(?:way |a bit )?too quiet|i cant hear (?:it|this|the music)|(?:make it )?louder|a bit louder|volume up|crank it up|pump it up|turn (?:the )?(?:volume|music) up|turn up (?:the )?(?:volume|music|this))$"), AskIntent.VolumeUp),
+        (new(@"^(?:turn (?:it|this|that) up(?: a (?:bit|little|lot|touch)| more| some more)?|(?:its |thats )?(?:way |a bit )?too quiet|i cant hear (?:it|this|the music)|(?:make it )?louder|a bit louder|(?:louder )+louder|turn (?:it|this) right up|crank it|volume up|crank it up|pump it up|turn (?:the )?(?:volume|music) up|turn up (?:the )?(?:volume|music|this))$"), AskIntent.VolumeUp),
         (new(@"^(?:turn (?:it|this|that) down(?: a (?:bit|little|lot|touch)| more| some more)?|(?:its |thats |this is )?(?:way |a bit |far )?too loud|(?:make it )?quieter|a bit quieter|softer|volume down|turn (?:the )?(?:volume|music) down|turn down (?:the )?(?:volume|music|this))$"), AskIntent.VolumeDown),
         (new(@"^(?:whats|what is) (?:this|that|playing|this song|that song|this track|that track|the song|the name of this song|the name of this track|the song called|this called|that called|this song called|this track called)$|^what is (?:this|that) (?:song|track) called$|^whats this song called$|^what (?:song|track) is (?:this|that|playing)$|^what am i listening to$|^name this (?:song|track)$"), AskIntent.WhatsThis),
         (new(@"^who (?:sings|sang|is singing|s singing|is this by|performs|made|wrote) (?:this|that|it|this song|that song)$|^who is (?:this|that|the artist|the singer|the band|singing)$|^whos (?:this|that|singing|the singer|the artist|the band)$|^who(?:s| is) (?:this|that|it|this song) by$|^who(?:s| is) this song$"), AskIntent.WhoSings),
@@ -110,7 +116,7 @@ public static partial class DjAskRules
     [GeneratedRegex(@"^(?:(?:it s|its|it is|that s|thats|the one|the version)\s+)?(?:by\s+)?(.+?)(?:\s+(?:please|one|version))?$")] internal static partial Regex WhoByRx();
 
     // F11: "not that one", "the other one", "the corona one"
-    [GeneratedRegex(@"^(?:no )?(?:not that one|not that|wrong one|the other one|the other version|other one|(?:play )?the (.+?) (?:one|version)|(?:play )?the (?:one|version) by (.+))$")] private static partial Regex OtherRx();
+    [GeneratedRegex(@"^(?:(?:no|nah|nope) )*(?:not that one|not that|wrong one|the other one|the other version|other one|(?:play )?the (.+?) (?:one|version)|(?:play )?the (?:one|version) by (.+))$")] private static partial Regex OtherRx();
     /// <summary>Where a playlist's name stops and the next ask starts: "pop playlist and shuffle pop" is Pop, then a shuffle.</summary>
     [GeneratedRegex(@"\s+(?:and |then |and then )+(?=shuffle\b|play\b|put\b)")] private static partial Regex NextAsk();
     [GeneratedRegex(@"^shuffle\b")] private static partial Regex ShuffleAsk();
@@ -148,6 +154,7 @@ public static partial class DjAskRules
     {
         var parts = NextAsk().Split(raw.Trim(), 2);
         var name = Regex.Replace(parts[0].Trim(), @"(?:^(?:my|the) | playlist$)", "").Trim();
+        name = Regex.Replace(name, @"^(?:(?:a|an) )?(?:new )?(?:playlist|list) (?:called|named) ", "");
         return (name, parts.Length > 1 && ShuffleAsk().IsMatch(parts[1].Trim()) ? "shuffle" : null);
     }
 
@@ -160,6 +167,10 @@ public static partial class DjAskRules
     ];
 
     [GeneratedRegex(@"(?:^|\s)(?:play|put on|want|need|fancy|give me|gimme|hear) (?:me |us )?(?:something|some|anything|songs|music|tunes|a song)\b|^(?:something|anything|some (?:music|songs|tunes))\b")] private static partial Regex LooseAsk();
+
+    [GeneratedRegex(@"^(?:(?:play|put on|give me|i want) )?(?:me |us )?(?:(?:anything|something|some music|some songs|music|songs|some stuff|stuff) (?:but|except|other than|apart from|not|(?:that|which) (?:isnt|is not)|thats not) |no )(?:any )?(.+?)(?: music| songs| stuff)?$")] private static partial Regex NotRx();
+    /// <summary>What an ask wants kept out ("anything but country" is country), or null (25 Dec, 4i7: it played the very thing ruled out).</summary>
+    public static string? Without(string text) => NotRx().Match(Normalise(text)) is { Success: true } m ? m.Groups[1].Value : null;
 
     /// <summary>A loose ask for music that nothing else understood ("i'm tired, play something easy"): the mood it means, "" for just something good; null when it is no such ask (4i7).</summary>
     public static string? Loose(string text)
@@ -684,7 +695,8 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             parse = (DjAskRules.Unclipped(text) is { } whole ? DjAskRules.Parse(whole) : null) ?? (OnlyAName(u, named) ? new(AskIntent.Play, named) : null);
         }
         DjAskAnswer answer;
-        if (parse is not null) answer = (await RunAsync(u, parse, cur, recent, ct, text)) with { Intent = parse.Intent.ToString() };
+        if (DjAskRules.Without(text) is { } unwanted && AllBut(u, unwanted, cur, recent) is { } others) { answer = others; parse = null; }
+        else if (parse is not null) answer = (await RunAsync(u, parse, cur, recent, ct, text)) with { Intent = parse.Intent.ToString() };
         else if (clarify is not null) answer = DjAskAnswer.Said(clarify, "Clarify");
         else if (answered is not null) answer = DjAskAnswer.Said(answered, "Answer");
         // a loose ask for music always gets music, never "sorry" (24 Dec, 4i7)
@@ -693,9 +705,79 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         // more of theirs is not the song playing now over again
         if (more && cur is not null && answer.Paths is { Count: > 1 } theirs) answer = answer with { Paths = theirs.Where(x => x != cur.Path).ToList() };
         Remember(u, ctx, text, parse, answer, cur, at);
+        NoteList(u, answer);
         // it asked who the song is by: the next short reply is the answer
         if (cur is not null && answer.Say.Contains("who it’s by", StringComparison.Ordinal)) ctx.AwaitWhoBy(cur.Title, at);
         return answer;
+    }
+
+    /// <summary>Whether the last thing each account was given to play was a list (an artist, a mood) rather than one song asked for.</summary>
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> listed = new();
+    void NoteList(IDjAskUser u, DjAskAnswer a) { if (a.Do == DjAskDo.Play && a.Paths is { Count: > 0 } ps) listed[u.Account] = ps.Count > 1; }
+
+    /// <summary>Music without the genre, mood or artist named; null when the words name none of those (then they are read as usual).</summary>
+    DjAskAnswer? AllBut(IDjAskUser u, string unwanted, Track? cur, IReadOnlyList<string> recent)
+    {
+        static string K(string x) { var n = Matching.NormTitle(x); return n.StartsWith("the ", StringComparison.Ordinal) ? n[4..] : n; }
+        var genre = DjAskRules.GenreWords.Contains(unwanted) ? unwanted : null;
+        var mood = DjAskRules.MoodWords.FirstOrDefault(m => m.Word == unwanted);
+        var artist = u.Songs.Any(t => K(Matching.PrimaryArtist(t.Artist)) == K(unwanted));
+        if (genre is null && mood.Word is null && !artist) return null;
+        var genresOfMood = mood.Word is null ? [] : HomeBuilder.Moods.First(x => x.Name == mood.Shelf).Genres.ToArray();
+        bool Out(Track t) => genre is not null ? SaysGenre(t.Genre, genre)
+            : mood.Word is not null ? genresOfMood.Any(g => t.Genre.Contains(g, StringComparison.OrdinalIgnoreCase))
+                || (u.VibeOf(t) is { } v && (mood.Energy == MoodEnergy.Low && v.Energy < 0.45 || mood.Energy == MoodEnergy.High && v.Energy > 0.55))
+            : K(Matching.PrimaryArtist(t.Artist)) == K(unwanted);
+        var songs = Picks(u, cur, recent, 40).Concat(Free(u).OrderBy(_ => Random.Shared.Next())).Where(t => !Out(t) && t.Path != cur?.Path).DistinctBy(t => t.Path).ToList();
+        var paths = DjMix.Of(songs, 40).Select(t => t.Path).ToList();
+        var word = artist && genre is null && mood.Word is null ? Capital(unwanted) : unwanted;
+        return paths.Count == 0 ? DjAskAnswer.Said($"I haven't got anything that isn't {word}.")
+            : new(DjAskDo.Play, $"Here's some music, nothing {word}.", paths, "No " + word, Intent: nameof(AskIntent.Mood));
+    }
+
+    /// <summary>
+    /// (25 Dec, 4i7) Words that are not a name, so nothing is fetched for them: "whatever", "the one from the film", "track 3", "five songs",
+    /// "songs from 2015", "the best of" an artist they have, two artists at once. Null when the words may well be a name.
+    /// </summary>
+    async Task<DjAskAnswer?> NotANameAsync(IDjAskUser u, string what, string text, Track? cur, IReadOnlyList<string> recent, CancellationToken ct)
+    {
+        if (!u.Ready || what.Length == 0 || SaidTitle(u, what).Count > 0) return null;
+        static string K(string x) { var n = Matching.NormTitle(x); return n.StartsWith("the ", StringComparison.Ordinal) ? n[4..] : n; }
+        string? Theirs(string name) => u.Songs.FirstOrDefault(t => K(Matching.PrimaryArtist(t.Artist)) == K(name))?.Artist;
+        if (what is "whatever" or "whatever you like" or "anything you like") return AnythingGood(u, "", cur, recent);
+        if (Regex.Match(what, @"^(.+?) (?:you know|or something)$") is { Success: true } tail) return await PlayAsync(u, tail.Groups[1].Value, cur, recent, ct);
+        if (Regex.Match(what, @"^(?:that )?(.+?)(?: one)? (?:from|in) the (?:film|movie|advert)$") is { Success: true } film && film.Groups[1].Value is not ("that" or "the" or "one" or "song" or "music"))
+            return await PlayAsync(u, film.Groups[1].Value, cur, recent, ct);
+        if (Regex.IsMatch(what, @"^(?:that (?:goes|says)|which goes|from the (?:film|movie|advert)|(?:number|track) \d+$)\b")
+            || what.StartsWith("from ", StringComparison.Ordinal) && Regex.IsMatch(DjAskRules.Normalise(text), @"\b(?:that|the) (?:one|song|track|tune) from\b"))
+            return DjAskAnswer.Said("I don't know it by that. What's it called, or who's it by?", "Clarify");
+        const string N = @"(?<n>\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|twenty)";
+        if (Regex.Match(what, "^" + N + @"(?: (?<x>.+?))? (?:songs|tracks|tunes)$") is { Success: true } few)
+        {
+            var n = int.TryParse(few.Groups["n"].Value, out var d) ? d : Number(few.Groups["n"].Value) is > 0 and var w ? w : Array.IndexOf(["seven", "eight", "nine"], few.Groups["n"].Value) + 7;
+            var picked = few.Groups["x"].Success ? await PlayAsync(u, few.Groups["x"].Value, cur, recent, ct) : AnythingGood(u, "", cur, recent);
+            return picked.Do == DjAskDo.Play && picked.Paths is { } ps ? picked with { Paths = ps.Take(Math.Max(1, n)).ToList() } : picked;
+        }
+        if (Regex.Match(what, @"^(?:(?:songs|music) )?(?:from )?((?:19|20)\d\d)$") is { Success: true } year && DjAskRules.Normalise(text).Contains("from " + year.Groups[1].Value, StringComparison.Ordinal))
+        {
+            var y = int.Parse(year.Groups[1].Value, CultureInfo.InvariantCulture);
+            var then = DjMix.Of(Free(u).Where(t => t.Year == y).OrderBy(_ => Random.Shared.Next())).Select(t => t.Path).ToList();
+            return then.Count == 0 ? DjAskAnswer.Said($"I couldn't find anything from {y} in your library.") : new(DjAskDo.Play, $"Songs from {y}, coming up.", then, year.Groups[1].Value);
+        }
+        if (u.Songs.Any(t => K(t.Album) == K(what)) || Theirs(what) is not null) return null;
+        if (Regex.Match(what, @"^(?:the )?(?:best|greatest hits|biggest songs|top songs|best songs|hits) (?:of|by) (.+)$") is { Success: true } best && Theirs(best.Groups[1].Value) is { } act)
+            return await PlayAsync(u, act, cur, recent, ct);
+        if (Regex.Match(what, @"^(?:the )?(?:best|top|biggest) song (?:of|by) (.+)$") is { Success: true } top && Theirs(top.Groups[1].Value) is { } one)
+        {
+            var song = Free(u).Where(t => K(t.Artist) == K(one)).OrderByDescending(u.JellyfinPlays).ThenByDescending(u.Popularity).First();
+            return new(DjAskDo.Play, $"{T(song.Title)}, by {song.Artist}.", [song.Path], T(song.Title));
+        }
+        if (Regex.Split(what, " and ") is [var a, var b] && Theirs(a) is { } first && Theirs(b) is { } second)
+        {
+            var both = DjMix.Spread(Free(u).Where(t => K(t.Artist) == K(first) || K(t.Artist) == K(second)).OrderBy(_ => Random.Shared.Next()).ToList()).Select(t => t.Path).ToList();
+            if (both.Count > 0) return new(DjAskDo.Play, $"Here's some {first} and {second}.", both, $"{first} and {second}");
+        }
+        return null;
     }
 
     /// <summary>The words are exactly an artist, a song or a playlist of theirs, with nothing said to do with it.</summary>
@@ -903,6 +985,8 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             case AskIntent.CreatePlaylist: return await MakePlaylistAsync(u, p.What ?? "", cur, recent, ct, text);
             case AskIntent.OtherOne:
             {
+                // "no, not that one" after an artist or a mood means another song, not another recording of this one (25 Dec, 4i7)
+                if (p.What is null && listed.GetValueOrDefault(u.Account) && DjAskRules.Normalise(text).Contains("not ", StringComparison.Ordinal)) return new(DjAskDo.Next, "");
                 // "the original", "not the remix", "the live one": that version of the song playing (owner, 25 Nov)
                 if (p.What is { } vw && VersionWords.Contains(vw))
                     return cur is null ? DjAskAnswer.Said("Nothing's playing right now.") : VersionOf(u, cur, vw);
@@ -920,7 +1004,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             }
             default:
             {
-                var first = await PlayAsync(u, p.What ?? "", cur, recent, ct);
+                var first = await NotANameAsync(u, p.What ?? "", text, cur, recent, ct) ?? await PlayAsync(u, p.What ?? "", cur, recent, ct);
                 if (p.ThenPlay is not { Length: > 0 } then || first.Do != DjAskDo.Play || first.Paths is not { Count: > 0 } now) return first;
                 // "play this, then later shuffle my rally playlist" (owner, 9 Dec): the second ask answered as if said on its own, and every song it
                 // plays goes after the first, shuffled when it was a shuffle (no cap: a whole playlist is a whole playlist)

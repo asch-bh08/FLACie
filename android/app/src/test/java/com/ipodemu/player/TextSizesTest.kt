@@ -19,9 +19,6 @@ class TextSizesTest {
         "Widgets.kt" to 1,        // Txt's default size, the iPod's text
         "LiveRadioUi.kt" to 1,    // LiveRadioLine's default, which only the iPod's Now Playing takes
         "ExploreUi.kt" to 2,      // the years on the dial: words drawn on a wheel
-        // still to move to the shared sizes (25 Dec: these files were being changed by other work): take the line out when they have
-        "LivingSleeve.kt" to 20,  // Now Playing: 14 is a note (13), 16 a name (15)
-        "RadioTuner.kt" to 1,     // AirWord's default 12; every caller passes 11
     )
 
     private val size = Regex("""\b(?:size|textSp|titleSp|fontSize)(?:: Float)?\s*=\s*(?:if\s*\((?:[^()]|\([^()]*\))*\)\s*)?([0-9.]+)f(?:\s+else\s+([0-9.]+)f)?|(?<![\w.])([0-9]*\.?[0-9]+)\.sp\b""")

@@ -129,7 +129,8 @@
         {
             // an answer that never comes must not leave the mic "thinking" and deaf to presses
             var asking = Player.AskDjAsync(text);
-            if (await Task.WhenAny(asking, Task.Delay(30_000)) != asking) throw new TimeoutException();
+            // (given up on: an answer that comes after all is not carried out behind the message)
+            if (await Task.WhenAny(asking, Task.Delay(DjAskGate.StaleMs)) != asking) { Player.AskGate.Cancel(); throw new TimeoutException(); }
             var a = await asking;
             // a heart or a playlist changed by the DJ is kept at once, as a press of the button is (it used to wait for the next song to start)
             if (a?.AllSteps.Any(x => x.Do is DjAskDo.AddToPlaylist or DjAskDo.RemoveFromPlaylist or DjAskDo.CreatePlaylist or DjAskDo.RenamePlaylist or DjAskDo.Favourite or DjAskDo.Unfavourite or DjAskDo.Control) == true) SaveProfile();

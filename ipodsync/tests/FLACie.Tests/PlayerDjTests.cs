@@ -558,4 +558,17 @@ public class PlayerDjTests
         await Task.Delay(50);
         Assert.Single(dj.Asked, r => r.QueueStart);
     }
+
+    // 4i7: the line being made after a skip comes once the DJ has answered: one voice at a time
+    [Fact]
+    public async Task A_line_still_on_its_way_is_not_said_over_an_answer()
+    {
+        var (p, js, dj) = Player(); dj.S.TalkAfterSkips = true;
+        dj.Hold = true; await p.Play(Songs(4), 0); await p.Next();
+        var late = dj.Held.Single(h => !h.Req.PrevPlayedOut);
+        js.Clear();
+        await p.SayClipAsync("This is Song 1.", "/api/dj/clip/answer.mp3");
+        late.Tcs.SetResult(new("Late", "Late", "/api/dj/clip/late.mp3", true)); await Task.Delay(50);
+        Assert.Equal(["/api/dj/clip/answer.mp3"], js.Of("flacie.djPlay"));
+    }
 }

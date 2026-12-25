@@ -1,13 +1,13 @@
 import { test, expect, Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 
-// owner, 18 Dec (2g5): "…"; 2g8: "…". The DJ's button on every page; ask how,
+// owner, 18 Dec (2g5): "…"; 2g8: "…". Search held on any page; ask how,
 // it says one line, goes to the page and a light glides onto the button with a label.
 
 async function ask(page: Page, words: string) {
-  const btn = page.getByRole('button', { name: 'Ask the DJ how' });
-  if (await btn.isVisible()) await btn.click();
+  // (no button of its own since 4k8: Search held, as a person does)
   const box = page.getByRole('textbox', { name: 'Ask the DJ how to do something' });
+  if (!await box.isVisible()) { const s = page.locator('.rail-main a[data-dj-hold]'); await expect(page.locator('html')).toHaveAttribute('data-live', ''); const b = (await s.boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await expect(box).toBeVisible(); await page.mouse.up(); }
   await box.fill(words);
   await page.getByRole('button', { name: 'Show me' }).click();
 }
@@ -17,7 +17,7 @@ for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: width > 800 ? 900 : 780 });
     await signIn(page);
     await page.goto('/library');
-    await expect(page.getByRole('button', { name: 'Ask the DJ how' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.rail-main a[data-dj-hold]')).toBeVisible({ timeout: 20_000 });
 
     // something it can't show: says what it can
     await ask(page, 'what is the meaning of life');

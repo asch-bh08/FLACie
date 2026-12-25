@@ -4322,41 +4322,24 @@ addEventListener("input", (e) => {
 // 2e5: a page's songs saved to this computer: the browser downloads the zip the server sends (GET /api/save/{token}), the page stays as it is
 window.flacieSaveFile = (url) => { const a = document.createElement('a'); a.href = url; a.download = ''; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); };
 
-// The DJ button itself (3s6, 22 Dec): quiet 2.5 s after the last touch and while the page scrolls, awake again when touched; held for .45 s (or a right
-// click) it asks for its options. What was chosen (off, hidden until midnight, the left side) is kept in this browser.
-flacie.djBtn = (() => {
-  const KEY = "flacie.djbtn", root = document.documentElement;
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch { return {}; } };
-  const shown = (p = read()) => !p.off && !(p.until > Date.now());
-  const apply = () => { const p = read(); root.classList.toggle("djb-off", !shown(p)); root.classList.toggle("djb-left", !!p.left); };
-  const save = (p) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { } apply(); };
-  apply(); document.addEventListener("visibilitychange", apply);   // (hidden until tomorrow: back when the page is looked at the next day)
+// Search held asks the DJ (4d1): the question box opens. There is no button of its own on the page (4k8, 25 Dec). The one-time hint is kept in this browser.
+flacie.djHold = (() => {
+  const KEY = "flacie.djhold";
   const bound = new WeakMap();
   const bind = (el, net) => {
     if (!el || bound.has(el)) return false;
     const stop = new AbortController(), on = (t, e, f, o) => t.addEventListener(e, f, { signal: stop.signal, ...o });
     const tell = (m) => net.invokeMethodAsync(m).catch(() => { });
-    let idle, hold, held = false;
-    const quiet = () => { clearTimeout(idle); el.dataset.idle = ""; };
-    const wake = () => { clearTimeout(idle); delete el.dataset.idle; idle = setTimeout(quiet, 2500); };
-    const btn = (e) => e.target.closest(".djh-btn");
-    on(el, "pointerdown", (e) => { wake(); held = false; clearTimeout(hold); if (btn(e) && e.button === 0) hold = setTimeout(() => { held = true; tell("Held"); }, 450); });
-    for (const n of ["pointerup", "pointercancel", "pointerleave"]) on(el, n, () => clearTimeout(hold));
-    for (const n of ["pointerenter", "pointerleave", "focusin", "focusout"]) on(el, n, wake);
-    on(el, "contextmenu", (e) => { if (!btn(e)) return; e.preventDefault(); clearTimeout(hold); if (!held) tell("Held"); });
-    // the lift after a hold is not a press
-    on(el, "click", (e) => { if (held && btn(e)) { held = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
     // Search held (4d1): the question box. A finger or mouse that goes elsewhere is a scroll or a drag, and the lift after a hold doesn't go to Search
     let from = null, asked = false, wait; const gone = () => { clearTimeout(wait); from = null; };
     const spot = (e) => e.target.closest?.("[data-dj-hold]");
     // on a wide window the box opens by what was held: beside the menu's Search, under the search box (23 Dec: it came up in the far corner). Search in the bar at
-    // the foot of a phone keeps it above the DJ button
+    // the foot of a phone has it above the bar
     const beside = (s) => {
       const r = s.getBoundingClientRect(), box = s.dataset.djHold === "box", x = box ? r.left : r.right + 16;
       if (innerWidth < 761 || r.bottom > innerHeight / 2) { delete el.dataset.at; return; }
       el.dataset.at = box ? "box" : "menu"; el.style.setProperty("--at-x", Math.max(12, Math.min(innerWidth - 352, x)) + "px"); el.style.setProperty("--at-y", (box ? r.bottom + 8 : r.top) + "px");
     };
-    on(el, "click", (e) => { if (btn(e) && !el.classList.contains("open")) delete el.dataset.at; }, { capture: true });
     // the search box (23 Dec) only while it is empty, not on its own buttons; a finger held in the field itself stays the browser's (paste)
     const holds = (e) => { const s = spot(e); return s && (s.dataset.djHold !== "box" || !(s.querySelector("input")?.value || e.target.closest("button") || (e.pointerType === "touch" && e.target.closest("input")))); };
     on(document, "pointerdown", (e) => { gone(); asked = false; if (!holds(e) || e.button !== 0 || !e.isPrimary) return; from = [e.clientX, e.clientY]; const s = spot(e); wait = setTimeout(() => { asked = true; from = null; navigator.vibrate?.(12); beside(s); tell("Asked"); }, 450); }, { capture: true });
@@ -4364,63 +4347,25 @@ flacie.djBtn = (() => {
     for (const n of ["pointerup", "pointercancel", "dragstart"]) on(document, n, gone, { capture: true });
     on(document, "contextmenu", (e) => { if (spot(e) && (asked || from)) e.preventDefault(); }, { capture: true });   // (a right click keeps the browser's own menu)
     on(document, "click", (e) => { if (asked && spot(e)) { asked = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
-    on(document, "scroll", quiet, { capture: true, passive: true });
-    // the round Play of a row scrolls past it (4j1, 24 Dec): the nearer one is, the further aside the button stands, and all the way out of its column before the two
-    // are level; it follows from the places alone, so they lie clear of each other at every scroll place. The phone's DjSpot.aside is the same
-    // Where they lie is read when the page changes, and four times a second while it scrolls; the frames between only take off how far it scrolled, and look again at a row that is near (it may still be sliding into place) (25 Dec: reading
-    // every row's place on every frame made scrolling Home half as much work again)
-    let due = 0, spots = null, own = null, readAt = 0, readY = 0, after = 0;
-    const places = () => {
-      readAt = performance.now(); readY = scrollY; spots = []; own = null;
-      if (el.classList.contains("open") || el.offsetParent === undefined || !el.offsetWidth) return;
-      const S = 48, G = 8, left = root.classList.contains("djb-left"), x = left ? el.offsetLeft : el.offsetLeft + el.offsetWidth - S;
-      own = { left, x, y: el.offsetTop + el.offsetHeight - S };
-      for (const p of document.querySelectorAll("main .shelf-play, main .orbit-play, main .onair-keys, main .tuner-now > button")) {   // (Home's radio strip on a short phone stands low enough to meet it, 25 Dec)
-        const r = p.getBoundingClientRect(); if (!r.width || r.right + G <= x || r.left - G >= x + S) continue;
-        spots.push([r.top, r.bottom, left ? r.right + G - x : x + S - r.left + G, p]);
-      }
-    };
-    const aside = () => {
-      due = 0; if (!spots || performance.now() - readAt > 250) places();
-      let by = 0; const S = 48, G = 8, gone = scrollY - readY;
-      if (own) for (let [top, bottom, far, p] of spots) {
-        top -= gone; bottom -= gone; if (top > own.y + 3 * S || bottom < own.y - 2 * S) continue;
-        if (gone) { const r = p.getBoundingClientRect(); top = r.top; bottom = r.bottom; }
-        const near = Math.min(1, Math.max(0, (G + S - Math.max(top - own.y - S, own.y - bottom)) / S));
-        by = Math.max(by, near * near * (3 - 2 * near) * far);
-      }
-      const t = by ? `${(own.left ? by : -by).toFixed(1)}px` : ""; if (el.style.translate !== t) el.style.translate = t;
-    };
-    const step = () => { due ||= requestAnimationFrame(aside); }, look = () => { spots = null; step(); };
-    on(document, "scroll", () => { step(); clearTimeout(after); after = setTimeout(look, 120); }, { capture: true, passive: true }); on(window, "resize", look);
-    const grown = new ResizeObserver(look), state = new MutationObserver(look);   // (rows that came in, another page; the box opened, the other side)
-    grown.observe(document.body); state.observe(el, { attributes: true, attributeFilter: ["class"] }); state.observe(root, { attributes: true, attributeFilter: ["class"] });
-    stop.signal.addEventListener("abort", () => { grown.disconnect(); state.disconnect(); cancelAnimationFrame(due); clearTimeout(after); });
-    on(document, "pointerdown", (e) => { if (el.contains(e.target)) return; if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.dataset.at && el.classList.contains("open") && !document.querySelector(".djh-spot.on")) tell("Closed"); }, { capture: true });   // (its X is far from a box that opened by Search; while a button is lit that one is pressed)
+    on(document, "pointerdown", (e) => { if (!el.contains(e.target) && el.classList.contains("open") && !document.querySelector(".djh-spot.on")) tell("Closed"); }, { capture: true });   // (while a button is lit that one is pressed)
     // a touch keyboard covers the page's foot without making the page shorter: how much, so the open box stands on it (4d1, 24 Dec). Zoomed in with two fingers is no keyboard
     const vv = window.visualViewport, keys = () => el.style.setProperty("--kb", `${vv.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`);
     if (vv) { on(vv, "resize", keys); on(vv, "scroll", keys); keys(); }
-    on(document, "keydown", (e) => { if (e.key === "Escape") { if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.classList.contains("open")) tell("Closed"); } });
-    on(document, "dj-done", () => { if (el.classList.contains("open") && !el.querySelector(".djh-menu")) tell("Closed"); });
-    bound.set(el, () => { stop.abort(); clearTimeout(idle); clearTimeout(hold); clearTimeout(wait); }); wake();
-    const p = read(); if (p.tip || !shown(p)) return false;
-    save({ ...p, tip: true }); setTimeout(() => tell("TipSeen"), 7000); return true;
+    on(document, "keydown", (e) => { if (e.key === "Escape" && el.classList.contains("open")) tell("Closed"); });
+    on(document, "dj-ask", () => { delete el.dataset.at; tell("Asked"); });
+    on(document, "dj-done", () => { if (el.classList.contains("open")) tell("Closed"); });
+    bound.set(el, () => { stop.abort(); clearTimeout(wait); });
+    try { if (localStorage.getItem(KEY)) return false; localStorage.setItem(KEY, "1"); } catch { return false; }
+    setTimeout(() => tell("TipSeen"), 7000); return true;
   };
   return {
-    bind, gone: (el) => { bound.get(el)?.(); bound.delete(el); }, shown: () => shown(),
+    bind, gone: (el) => { bound.get(el)?.(); bound.delete(el); },
+    ask: () => document.dispatchEvent(new Event("dj-ask")),   // Settings' own button for it
     done: () => document.dispatchEvent(new Event("dj-done")),   // the lit button was pressed: the question box goes too
-    set: (what) => {
-      const p = read();
-      if (what === "hide") { const d = new Date(); p.until = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); }
-      else if (what === "off") p.off = true;
-      else if (what === "side") p.left = !p.left;
-      else { delete p.off; delete p.until; }
-      save(p);
-    },
   };
 })();
 
-// The DJ helper's light (owner, 18 Dec, 2g5/2g8): the page dims, and a soft rounded light glides from the DJ button to the button asked about, with a
+// The DJ helper's light (owner, 18 Dec, 2g5/2g8): the page dims, and a soft rounded light glides from the DJ's box to the button asked about, with a
 // label by it. It waits a moment for a page that is still coming in; a part of Now Playing opens the player first. null clears it.
 flacie.djSpot = async (spot, label, page) => {
   const ask = flacie.djAsk = (flacie.djAsk || 0) + 1;   // closed or asked again while this one still looks for its button: it stops
@@ -4431,7 +4376,7 @@ flacie.djSpot = async (spot, label, page) => {
   if (page === "nowplaying" && !document.querySelector(".np.open, .np[open], .np-open") && !find()) document.querySelector("button.bar-song[data-np]")?.click();
   let el = find();
   for (let i = 0; !el && i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); if (ask !== flacie.djAsk) return; el = find(); }
-  const from = document.querySelector(".djh-btn")?.getBoundingClientRect();
+  const from = document.querySelector(".djh-card")?.getBoundingClientRect();
   const light = old || Object.assign(document.createElement("div"), { className: "djh-spot" });
   const lab = oldLab || Object.assign(document.createElement("div"), { className: "djh-spot-label" });
   if (!old) {
@@ -4455,7 +4400,7 @@ flacie.djSpot = async (spot, label, page) => {
   const keep = () => { if (!light.isConnected || ask !== flacie.djAsk) { removeEventListener("scroll", keep, { capture: true }); return; } const q = el.getBoundingClientRect(); Object.assign(light.style, { left: q.left - pad + "px", top: q.top - pad + "px" }); };
   addEventListener("scroll", keep, { passive: true, capture: true });
   // ...and so does the question box: it lay over the menu that the button opened (23 Dec, 3z5)
-  el.addEventListener("click", () => { if (ask === flacie.djAsk) { flacie.djSpot(null); flacie.djBtn.done(); } }, { once: true });
+  el.addEventListener("click", () => { if (ask === flacie.djAsk) { flacie.djSpot(null); flacie.djHold.done(); } }, { once: true });
 };
 // a page broke and was caught (PageGuard): told to the server, as a page whose connection died is
 flacie.pageProblem = (shown) => { try { navigator.sendBeacon("/api/diag", new Blob([JSON.stringify({ events: [{ at: Date.now(), kind: "page-broke", text: location.pathname + (shown ? " twice, said" : " put back") }] })], { type: "application/json" })); } catch { } window.__pageBroke = (window.__pageBroke || 0) + 1; };

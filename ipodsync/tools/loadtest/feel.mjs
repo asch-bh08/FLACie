@@ -42,7 +42,8 @@ export const line = (name, what, all, unit) => `NUMBER ${name} | ${what} | ${mid
 
 const SONG = /^Song \d+$/, seen = (re, lo = 250, hi = 2000) => (dump() ?? []).find((n) => re.test(label(n)) && n.cy > lo && n.cy < hi);
 async function there(re, lo, hi, scroll = false) {
-  for (let i = 0; i < 6; i++) { const n = seen(re, lo, hi); if (n) return n; if (scroll) sh('input swipe 540 1600 540 900 300'); await sleep(500); }
+  // down first, then back up: a page keeps its place, so what is looked for can also stand above (25 Dec: Songs was called missing on both builds)
+  for (let i = 0; i < (scroll ? 20 : 6); i++) { const n = seen(re, lo, hi); if (n) return n; if (scroll) sh(i < 8 ? 'input swipe 540 1600 540 900 500' : 'input swipe 540 900 540 1600 500'); await sleep(500); }
   throw new Error(`${re} is not there; ${onScreen()}`);
 }
 const tab = (name) => there(new RegExp(`^${name}$`), 2000, 9999);
@@ -88,15 +89,15 @@ export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log }
 
   // on Songs still: each time other songs, never played, so none of them is on the phone already
   await part('tap to sound', async () => {
-    const got = [];
+    const got = []; let last = '';
     for (let i = 0; i < taps; i++) {
       key('KEYCODE_MEDIA_PAUSE'); sh('input swipe 540 1700 540 600 180; sleep 0.6; input swipe 540 1700 540 600 180; sleep 1.2');
       const n = await there(SONG, 700, 1700);
       const said = sh(`cat /proc/uptime; input tap 500 ${n.cy}; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 0.25; dumpsys media_session | grep -A 40 'package=${pkg}' | grep -m 1 'PlaybackState {'; done`, { quiet: true }).split('\n');
-      got.push(sound(Number(said[0].split(' ')[0]), said.slice(1)));
+      got.push(sound(Number(said[0].split(' ')[0]), said.slice(1))); last = `tapped ${label(n)} at ${said[0].split(' ')[0]} s, the player says: ${said.at(-1).trim().slice(0, 130)}`;
     }
     key('KEYCODE_MEDIA_PAUSE'); say(line(name, 'tap to sound', got, 'ms'));
-    if (got.every((x) => x == null)) throw new Error('no song was heard to start');
+    if (got.every((x) => x == null)) throw new Error(`no song was heard to start; ${last}`);
   });
   mem('after use'); return bad;
 }

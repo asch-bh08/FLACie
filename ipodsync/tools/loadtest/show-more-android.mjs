@@ -129,9 +129,9 @@ async function main() {
     const r = await reach((u) => u.find((x) => /^testmix Radio$/.test(label(x)) && inSight(x)), 10); if (r) tapNode(r);
     const head = await waitUi((n) => has(n, 'Test Mix One'), 40000, 1200); step(`${size}-3-station`);
     if (!check(`${size}, the station's page opens`, head)) return;
-    const songs = new Set(); let last = null;   // the rows seen on the way down to the button, and the lowest of them
+    const songs = new Set(); let last = null;   // the rows seen on the way down to the button, and the lowest of them; the player's bar also names a song once one plays (25 Dec: counted as a fourth)
     const seen = async () => { songs.clear(); for (let i = 0; i < 16; i++) { const u = dump() ?? [];
-      for (const x of u) { const m = /^Song \d+/.exec(label(x)); if (m && inSight(x)) { songs.add(m[0]); last = x; } }
+      for (const x of u) { const m = /^Song \d+/.exec(label(x)); if (m && inSight(x) && !/Open Now Playing/.test(label(x))) { songs.add(m[0]); last = x; } }
       const b = u.find((x) => MORE.test(label(x)) && inSight(x)); if (b) return b; const at = JSON.stringify(u.map(label)); down(); await sleep(900); if (JSON.stringify((dump() ?? []).map(label)) === at) break; } return null; };
     let b = await seen();
     if (!check(`${size}, the station: three songs, then Show more`, songs.size === 3 && b && label(b) === 'Show more' && whole(b), `${songs.size} songs, ${b ? label(b) : 'no button'}`)) return;

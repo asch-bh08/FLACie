@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "Measured as it is used: a phone at 80 ms and 10 Mbit, and the released beta: cold start, tap to page, tap to sound, next, typing, scrolling, back; split into network, server, script, drawing",
-   "web": null,
+   "web": "tools/perf/tap-speed.mjs at 80 ms and 10 Mbit; tap to page, back, letter, Next to sound: table in docs/BENCHMARKS.md, 25 Dec",
    "phone": null
   },
   {
@@ -32,13 +32,13 @@
   },
   {
    "name": "Investigation with numbers: how far the present build goes, what pages in the browser would win and cost",
-   "web": null,
-   "phone": null
+   "web": "A trial of two pages run in the browser, never deployed: opening 0.4 against 6.6 s, a new page 0.2 against 0.01 s; docs/BENCHMARKS.md",
+   "phone": "none: the question was about the website's pages; the phone app draws its own pages on the device"
   },
   {
    "name": "The first request after a quiet time took 0.3 s: why",
-   "web": null,
-   "phone": null
+   "web": "130 s quiet: 13 to 30 ms, as in a row; the memory clean-up's 0.2 to 0.5 s pause now waits for quiet (ServerMemoryTests)",
+   "phone": "none: it is the server's answer, the same one the phone gets"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",

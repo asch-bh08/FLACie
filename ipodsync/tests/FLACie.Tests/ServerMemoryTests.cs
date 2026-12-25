@@ -20,6 +20,16 @@ public class ServerMemoryTests
         Assert.True(Memory.Due(3400 * MB, 400 * MB, true, min));
     }
 
+    // 4l1, 25 Dec: the pause fell on whoever opened a page at that moment
+    [Fact]
+    public void Somebody_on_a_page_is_not_kept_waiting_for_it()
+    {
+        PageUse.Touch(100_000);
+        Assert.True(PageUse.LatelyAt(100_000)); Assert.True(PageUse.LatelyAt(129_999)); Assert.False(PageUse.LatelyAt(130_000));
+        Assert.False(Memory.Due(970 * MB, 400 * MB, PageUse.LatelyAt(110_000), TimeSpan.FromMinutes(30)));
+        Assert.True(Memory.Due(970 * MB, 400 * MB, PageUse.LatelyAt(140_000), TimeSpan.FromMinutes(30)));
+    }
+
     [Fact]
     public void Song_starts_nobody_came_for_go_by_themselves()
     {

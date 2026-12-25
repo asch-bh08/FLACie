@@ -257,6 +257,9 @@ A trial of two pages (all songs, all albums, a search box; 13,000 songs) that ru
 Asked of the server itself after 130 s of quiet: 13 to 30 ms for Home, Songs and Albums, the same as in a row (6 to 38 ms). The server does not fall asleep. What took 0.3 s is then on the way to it: a new
 connection is three trips there and back (name, connection, encryption) before the question is even sent, and a kept one none. Not yet seen on the live address.
 
+Something of the same length was found in the server too: giving memory back stops everything for 0.2 to 0.5 s with 30,000 songs, and only music held it off, not somebody opening pages. It now waits until
+nobody has opened or pressed anything for half a minute (15 minutes at most, and not when three times as much is held). Whether that one slow request was this is not proven; it can no longer happen that way.
+
 ## Phone
 Before = b149.82 (15 Dec), after = b149.110 (22 Dec). An emulator without a graphics card on two GitHub machines, each measuring both, in opposite order;
 10,000 songs. Slower than a real phone: compare the columns, not the numbers with a phone.

@@ -50,6 +50,9 @@ public sealed class PresenceHandler(CircuitPresence presence, PlayerState player
 {
     public override Task OnConnectionUpAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit c, CancellationToken ct) { presence.Up = true; player.Away = false; return Task.CompletedTask; }
     public override Task OnConnectionDownAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit c, CancellationToken ct) { presence.Up = false; player.Away = true; return Task.CompletedTask; }
+    /// <summary>A press or a page change: the server's own housekeeping waits for a quieter moment (<see cref="PageUse"/>).</summary>
+    public override Func<Microsoft.AspNetCore.Components.Server.Circuits.CircuitInboundActivityContext, Task> CreateInboundActivityHandler(Func<Microsoft.AspNetCore.Components.Server.Circuits.CircuitInboundActivityContext, Task> next) =>
+        c => { PageUse.Touch(); return next(c); };
 }
 
 public sealed class ClientRegistry : IPlayerClients

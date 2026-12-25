@@ -3,22 +3,22 @@
   {
    "name": "A bad copy stays until the new one is whole, and plays without signal",
    "web": "none: songs saved on the phone exist only in the phone app",
-   "phone": null
+   "phone": "SpoiltCopyTest aSpoiltSongStaysUntilItsSuccessorIsHere; OfflineHardCasesTest aServerErrorLeavesTheKeptCopyAsItWas; phone unit tests of GitHub run 51826869736"
   },
   {
    "name": "A good copy is not touched",
    "web": "none: songs saved on the phone exist only in the phone app",
-   "phone": null
+   "phone": "OfflineRecheckTest aWholeFileIsFine and anUnknownSizeIsNotHeldAgainstIt; GitHub run 51826869736"
   },
   {
    "name": "A liked song with a new number on the server is not fetched again",
    "web": "none: songs saved on the phone exist only in the phone app",
-   "phone": null
+   "phone": "SpoiltCopyTest aLikedSongWithANewNumberIsNotFetchedAgain, and aKeptCopyFollowsTheSongToItsNewNumber; GitHub run 51826869736"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "none: songs saved on the phone exist only in the phone app",
-   "phone": null
+   "phone": "OfflineHardCasesTest against a real local server: breaks off, an error, a full phone, a kind the phone can't read; run 51826869736"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
@@ -28,22 +28,22 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "none: songs saved on the phone exist only in the phone app",
-   "phone": null
+   "phone": "OfflineSpeedTest: thousands of saved songs looked at within its limit, the list read into objects once; run 51826869736"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "none: songs saved on the phone exist only in the phone app",
-   "phone": null
+   "phone": "Spotify: its forum is full of saved songs that vanish and are fetched again (community.spotify.com, 25 Dec). Here the old copy plays until the new one is whole"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "none: songs saved on the phone exist only in the phone app",
-   "phone": null
+   "phone": "A full phone leaves no half song and says so (OfflineHardCasesTest aFullPhoneLeavesNoHalfSongAndSaysSo; run 51826869736)"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
    "web": "none: songs saved on the phone exist only in the phone app",
-   "phone": null
+   "phone": "none: nothing of it is on a page to look at or press; it works on the saved files by itself"
   }
  ]
 }

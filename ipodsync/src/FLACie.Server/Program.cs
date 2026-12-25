@@ -378,7 +378,7 @@ app.Use((ctx, next) =>
     return next();
 });
 // no indexing, no framing by other sites, no sniffing, the Content-Security-Policy (SecurityHeaders): on every answer, before anything else can answer
-app.Use((ctx, next) => { SecurityHeaders.Apply(ctx); return next(); });
+app.Use((ctx, next) => { SecurityHeaders.Apply(ctx); if (ctx.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase)) PageUse.Touch(); return next(); });   // (a page opened, not a health check: Memory.cs)
 if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/error", createScopeForErrors: true);
 // an address nothing answers (and not a file or an API call) gets the FLACie "page not found" page instead of the browser's bare 404
 app.UseWhen(c => HttpMethods.IsGet(c.Request.Method) && c.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase)

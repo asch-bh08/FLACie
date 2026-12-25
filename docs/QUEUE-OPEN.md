@@ -92,7 +92,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **3r3** (owner, 21 Dec ~20:56): So: Professional feel; learn from Spotify without copying it; FLACie's own buttons stay, everything around them improves.
 - [ ] **3r2** (owner, 21 Dec ~20:56): So: Login screen (web + phone) made much cleaner; mockup first.
 - [ ] **3r1** (owner, 21 Dec ~20:56): So: Full feature sweep: every feature improved (not just checked), researched, faster, more reliable, never breaking; add missing pieces; e.g. 'make a version' (remix) is bad and unclear on mobile.
-- [ ] **3r0** (owner, 21 Dec ~20:51): So: Decision: iPhone/iPad installs go through SideStore (free Apple ID, refreshes on the phone); in the 1.5 list.
 - [ ] **3q9** (owner, 21 Dec ~20:49): So: Wish: build the iOS app without owning a Mac and install it by plugging the iPhone into a Windows PC, skipping the App Store.
 - [ ] **3q8** (owner, 21 Dec ~20:48): So: Question + wish: an iPhone/iPad version of FLACie; how soon is it possible.
 - [ ] **3q6** (owner, 21 Dec ~20:46): So: Decision on 3q5: go ahead with a private notes repo on frank (/media/Movies/Other/flacie-private) that all machines pull from, scrub sensitive details from the public repo's files, and a pre-push check. Not yet decided: rewriting the public history (force push) - needs a clear yes.

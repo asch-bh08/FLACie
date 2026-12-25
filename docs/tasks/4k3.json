@@ -17,7 +17,7 @@
   },
   {
    "name": "Every other store on the server that started empty on an error has the same protection, or is harmless and listed",
-   "web": "every store that is kept goes through SafeFile.Load or KeptFile; what still writes plainly is a cache, a log or can be made again. 677 store tests passed",
+   "web": "every store that is kept goes through SafeFile.Load or KeptFile; the rest is cache, log or remakeable. Store tests 664 of 665, then the last one repaired and green (12 of 12)",
    "phone": "none: the server's stores; the phone's own are part 7"
   },
   {
@@ -48,7 +48,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "none: a file is read once at the start and written in the background; no page waits for it",
-   "phone": "none: the same small files as before, written off the screen's own thread"
+   "phone": null
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

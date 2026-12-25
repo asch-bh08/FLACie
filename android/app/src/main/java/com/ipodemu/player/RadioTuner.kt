@@ -34,12 +34,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -147,7 +151,7 @@ internal fun RadioTuner(stops: List<DialStop>, on: String?, modifier: Modifier =
             drawContent()
         }) {
         val side = ((maxWidth - wide) / 2).coerceAtLeast(0.dp)
-        LazyRow(Modifier.fillMaxWidth().semantics { contentDescription = "Stations: swipe to change station" }, at, contentPadding = PaddingValues(horizontal = side), flingBehavior = rememberSnapFlingBehavior(at, SnapPosition.Center)) {
+        LazyRow(Modifier.fillMaxWidth().nestedScroll(DialKeepsItsDrag).semantics { contentDescription = "Stations: swipe to change station" }, at, contentPadding = PaddingValues(horizontal = side), flingBehavior = rememberSnapFlingBehavior(at, SnapPosition.Center)) {
             itemsIndexed(stops, key = { _, s -> s.id }) { i, st ->
                 fun off(): Float { val l = at.layoutInfo; val v = l.visibleItemsInfo.firstOrNull { it.index == i } ?: return Float.MAX_VALUE; return v.offset + v.size / 2f - (l.viewportStartOffset + l.viewportEndOffset) / 2f }
                 Column(Modifier.width(wide).clickable(remember { MutableInteractionSource() }, null) { byHand = false; onTuned(st.id) }
@@ -305,4 +309,10 @@ internal fun OnAirStrip(nav: PlayerNav, snap: PlayerSnap, modifier: Modifier = M
             }
         }
     }
+}
+
+/** A drag past the last station stays on the dial: what was left of it went to the player, which turned to its next page (Visualisers, 25 Dec). Up and down go through. */
+private object DialKeepsItsDrag : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = Offset(available.x, 0f)
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) = Velocity(available.x, 0f)
 }

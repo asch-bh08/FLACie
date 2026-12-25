@@ -3,12 +3,12 @@
   {
    "name": "The playlist's page says who made it",
    "web": "Playlist.razor facts line, unit tests; 2d1-share-playlist.spec.ts green here 25 Dec",
-   "phone": null
+   "phone": "Seen on the share walk (run 51752796883): Dad's mix says From Dad, 3 songs, 7 min on its page"
   },
   {
    "name": "Its card in Library and Playlists says who made it",
    "web": "2d1-share-playlist.spec.ts: the guest's card says From and the name within 10 s, green here 25 Dec",
-   "phone": null
+   "phone": "GitHub share walk (run 51752796883): its card in Library says From Dad and the songs"
   },
   {
    "name": "Nobody is made up: your own and unknown ones say nothing",

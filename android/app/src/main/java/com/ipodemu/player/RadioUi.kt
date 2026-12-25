@@ -476,7 +476,7 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
                 Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RadioCover(st.name, Modifier.width(220.dp).graphicsLayer { scaleX = s; scaleY = s; rotationZ = (1f - s) * -20f }, big = true, covers = headCovers)
                     SerifTitle(st.name, maxLines = 3)
-                    KitTxt((if (st.lists > 0) "From ${st.lists} playlists" else "From your library") + ", ${st.songs.size} songs. A mix is only yours and never ends: every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
+                    KitTxt((if (st.lists > 0) (if (st.lists == 1) "From 1 playlist" else "From ${st.lists} playlists") else "From your library") + ", ${st.songs.size} songs. A mix is only yours and never ends: every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SmallButton(if (playing) "Playing" else "Play", { queue(false).takeIf { it.isNotEmpty() }?.let { app.player.play(it, 0, context = st.name) } }, selected = true, icon = if (playing) Glyph.WAVE else Glyph.PLAY)
                         if (have > 0) SmallButton("Only songs I have", { queue(true).takeIf { it.isNotEmpty() }?.let { app.player.play(it, 0, context = st.name) } }, icon = Glyph.CHECK)

@@ -297,6 +297,8 @@ class PlayerNav {
     var playContext: String? = null
     /** For a playlist page: (its [playContext], the playlist's DJ key), so a play from its songs carries the playlist's DJ switch. Only used while the name still matches. */
     var playContextId: Pair<String, String>? = null
+    /** The page on top is a list somebody put together (a playlist, Liked songs): one song pressed in it leaves the rest as it is (4j7). */
+    var playMade = false
     /** Settings opens at this section once (the Now Playing DJ button's long press opens "dj"). */
     var settingsSection: String? = null
     var sheet by mutableStateOf<SheetSpec?>(null)
@@ -1439,7 +1441,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 }
                 item {
                     SideRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(ts) { i, t -> TrackCard(t, Modifier.width(122.dp)) { app.player.play(ts, i, null, mname, from = "home") } }
+                        itemsIndexed(ts) { i, t -> TrackCard(t, Modifier.width(122.dp)) { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(ts, i, found = true); app.player.play(after, at, null, mname, from = "home") } }
                     }
                 }
             }
@@ -1881,7 +1883,7 @@ fun SongList(
         val c = chosen
         Box((if (LocalFullPage.current) Modifier.landsSong(entrance, i) else Modifier.entranceRise(entrance, i, cascade)).tipsIn(i)) {
         TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
-            val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(tracks, i)
+            val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(tracks, i, found = !nav.playMade)
             app.player.play(after, at, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
         }
@@ -2370,8 +2372,9 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     // a hand-made playlist's key for the DJ's per-playlist switch: its Jellyfin id when it is mirrored there (the web and Windows know it by that), else the app's own
     val djKey = userId?.let { id -> ud.playlists.firstOrNull { it.id == id }?.let { it.jfId ?: it.id } }
     androidx.compose.runtime.DisposableEffect(title, djKey) {
+        nav.playMade = d.kind == DetailKind.USER || d.kind == DetailKind.FAVORITES || d.kind == DetailKind.FOLDER
         nav.playContext = title.ifEmpty { null }; nav.playContextId = djKey?.let { title to it }
-        onDispose { if (nav.playContext == title) nav.playContext = null; if (nav.playContextId?.first == title) nav.playContextId = null }
+        onDispose { if (nav.playContext == title) { nav.playContext = null; nav.playMade = false }; if (nav.playContextId?.first == title) nav.playContextId = null }
     }
     val extra = if (userId != null) listOf(SheetItem("Remove from playlist", Glyph.CLOSE) { }) else emptyList()
     // an album: the songs of its catalog tracklist that this library lacks, greyed with Download (owner, 13 Nov: Random Access Memories showed 3 of
@@ -4583,7 +4586,8 @@ internal fun playShelf(app: App, tracks: List<Track>, t: Track, title: String) {
         app.ui.say(if (app.autoplay.fetch(t)) "Getting “${t.title}”: it plays when it arrives" else "Offline downloads aren't set up on this device yet", warn = !app.library.downloadsConfigured())
         return
     }
-    app.player.play(start.queue, start.index, null, title, from = "home")
+    val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(start.queue, start.index, found = true)   // (4j7) not followed by its own other versions
+    app.player.play(after, at, null, title, from = "home")
 }
 
 internal class HomeData(val shelves: List<com.ipodemu.library.HomeShelf>, val moods: List<String>)
@@ -4646,7 +4650,7 @@ private fun SearchIdle(nav: PlayerNav) {
         if (newSongs.isNotEmpty()) {
             SectionHeader("Recently added songs")
             val snap = rememberSnap(app.player, app.prefs)
-            newSongs.forEachIndexed { i, t -> TrackRow(t, nav, snap, { app.player.play(newSongs, i, null, "Recently added") }) }
+            newSongs.forEachIndexed { i, t -> TrackRow(t, nav, snap, { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(newSongs, i, found = true); app.player.play(after, at, null, "Recently added") }) }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { SmallButton("See all songs", { nav.push(Screen.Lib(LibKind.SONGS)) }) }
         }
         val newAlbums = remember(LocalLibRev.current) { lib.recentAlbums(12) }

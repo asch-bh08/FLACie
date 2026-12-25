@@ -76,7 +76,12 @@ class AutoplaySpreadTest {
             listOf("The Book - Chapter 1", "The Book - Chapter 2"), listOf("Suite - I. Prelude (Live)", "Suite - II. Dance (Live)"))) {
             val work = titles.map { on(it, "One Work") }; assertEquals(work to 0, AutoplaySpread.pressed(work, 0))
         }
-        for ((title, key) in listOf("Dreamer - Skrillex Edit" to "dreamer", "Dreamer (feat. Janice) (2009 Remaster)" to "dreamer", "The Wall (Part 2) [Live]" to "the wall part 2", "!!!" to "!!!"))
+        val az = listOf(on("Dream On", "Zero"), on("Dreamer", "One"), on("Dreamer (Club Mix)", "Two"), on("Dreamers", "Three"))
+        assertEquals("1: Dream On, Dreamer, Dreamers", said(AutoplaySpread.pressed(az, 1, found = true)))
+        val skits = listOf(on("Interlude", "One"), on("Song", "One"), on("Interlude", "One")); assertEquals(skits to 0, AutoplaySpread.pressed(skits, 0))
+        for ((title, key) in listOf("Dreamer - Skrillex Edit" to "dreamer", "Dreamer (Sped Up)" to "dreamer", "Dreamer (Original)" to "dreamer", "Dreamer – Live" to "dreamer",
+            "Song feat. X (Part 2)" to "song part 2", "Medley - Live and Let Die" to "medley live and let die", "Sgt. Pepper (Reprise)" to "sgt pepper reprise",
+            "Dreamer (feat. Janice) (2009 Remaster)" to "dreamer", "The Wall (Part 2) [Live]" to "the wall part 2", "!!!" to "!!!"))
             assertEquals(title, key, pieceKey(title))
     }
 }

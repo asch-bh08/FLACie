@@ -157,8 +157,8 @@ private fun tileOf(i: InfinityItem, lists: List<InfinityItem>): HomeTop.Tile {
 }
 
 /** One song pressed: its album goes on after it, without that song's own other versions (4j7); an album's own tile plays all of it. */
-private fun pressSong(app: App, list: List<Track>, i: Int, title: String) {
-    val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(list, i)
+private fun pressSong(app: App, list: List<Track>, i: Int, title: String, found: Boolean = false) {
+    val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(list, i, found)
     app.player.play(after, at, null, title, from = "home")
 }
 private fun playTile(app: App, tile: HomeTop.Tile) {
@@ -200,7 +200,7 @@ private fun openOf(tile: HomeTop.Tile, nav: PlayerNav): (() -> Unit)? {
 private fun PickedView(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, page: (() -> Unit)?, wide: Boolean = false, backToNow: () -> Unit) {
     val app = LocalApp.current
     val all = remember(tile.key) { try { tile.songs().let { l -> if (tile.start != null) com.ipodemu.library.AutoplaySpread.pressed(l, HomeTop.startIndex(tile, l)).first else l } } catch (_: Exception) { emptyList() } }
-    val start = { i: Int -> pressSong(app, all, i, tile.title) }
+    val start = { i: Int -> pressSong(app, all, i, tile.title, found = !tile.key.startsWith("pl:") && !tile.fromDial) }
     if (!wide) PickedName(tile, nav, snap, spins, page, false, backToNow)
     // a song's own card starts at that song: the two lines are the ones a tap on the cover plays
     val from = HomeTop.startIndex(tile, all)
@@ -213,7 +213,7 @@ private fun PickedView(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spi
 private fun PickedName(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, page: (() -> Unit)?, wide: Boolean, backToNow: () -> Unit) {
     val app = LocalApp.current
     val all = remember(tile.key) { try { tile.songs() } catch (_: Exception) { emptyList() } }
-    val start = { i: Int -> pressSong(app, all, i, tile.title) }
+    val start = { i: Int -> pressSong(app, all, i, tile.title, found = !tile.key.startsWith("pl:") && !tile.fromDial) }
     val ways = buildList {
         (openOf(tile, nav) ?: page)?.let { add(Triple(Glyph.CHEVRON, "Open its page", it)) }
         if (snap.track != null) add(Triple(Glyph.WAVE, "Back to what's playing", backToNow))

@@ -106,12 +106,17 @@ val Track.tuneKey: String get() = tuneKey(title)
 /** One piece on an album, whatever its version (4j7): as [tuneKey], but only what names a version is left out. "Symphony No. 5 - I. Allegro" and "- II. Andante",
  *  "Part 1" and "Part 2" and a book's chapters are pieces of their own, and each has to follow the one before it. The server's Matching.PieceKey. */
 fun pieceKey(title: String): String {
-    val left = bracketedPart.replace(title) { if (versionNote(it.groupValues[1])) " " else it.value }.split(" - ")
+    val left = bracketedPart.replace(title.replace(" – ", " - ").replace(" — ", " - ").replace(featHere, "")) { if (versionNote(it.groupValues[1])) " " else it.value }.split(" - ")
     val core = normTitle(left.filterIndexed { i, p -> i == 0 || !versionNote(p) }.joinToString(" "))
     return core.replace(versionTail, "").ifEmpty { core }.ifEmpty { normTitle(title) }.ifEmpty { title }
 }
-private fun versionNote(part: String) = otherRecording.containsMatchIn(part) || plainNote.matches(part) || editNote.containsMatchIn(part)
-private val editNote = Regex("""\bedit\b""", RegexOption.IGNORE_CASE)
+private fun versionNote(part: String) = plainNote.matches(part) || pieceNote.containsMatchIn(part)
+// ("Live and Let Die" in a medley, "Club Tropicana" and a "Reprise" are pieces, not notes of a version)
+private val pieceNote = Regex("""\b(?:re?mix(?:ed)?|dub|acoustic|instrumental|extended|rework|bootleg|vip|unplugged|demo|karaoke|a ?cappella|acapella|re-?original|re-?recorded|version|edit|sped[ -]up|slowed|nightcore)\b|\bvocal\s*$|^\s*(?:original|club)\s*$|^\s*live(?:\s+(?:version|session|\d.*))?\s*$|\blive\s+(?:at|in|from|on)\b|\blive\s*$""", RegexOption.IGNORE_CASE)
+private val featHere = Regex("""\s+(?:feat\.?|ft\.?|featuring)\s[^(\[]*?(?=\s*[(\[]|\s-\s|$)""", RegexOption.IGNORE_CASE)
+/** Titles an album gives to several pieces: two interludes are not one song. */
+fun noNameOfItsOwn(pieceKey: String): Boolean = plainPiece.matches(pieceKey)
+private val plainPiece = Regex("""^(?:intro|outro|interlude|skit|prelude|untitled|hidden track|track \d+)$""")
 private val versionTail = Regex("""(?:\s+(?:extended|radio|club|original|single|album|short|video|vocal|dance|house|main|full|long|\d+|inch|dub|mix|remix|instrumental|acoustic))*\s+(?:mix|remix|edit|dub|version|instrumental|acoustic|rework|bootleg|vip)$""")
 
 private val bracketedPart = Regex("""[(\[]([^)\]]*)[)\]]""")

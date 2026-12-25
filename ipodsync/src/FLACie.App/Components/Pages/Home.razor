@@ -197,7 +197,7 @@ else
             @for (var i = 0; i < moodTracks.Count; i++)
             {
                 var idx = i; var t = moodTracks[i];
-                <li @key="(idx, t.Path)"><button class="pick @(Player.Current?.Path == t.Path ? "now" : "")" data-np data-warm="@Warm(t)" @onclick="() => PlayFull(moodTracks, idx, mood)" aria-label="@("Play " + t.Title + " by " + t.Artist)"><Cover ArtKey="@(t.ArtKey)" Size="48" /><span><b>@if (Player.Current?.Path == t.Path) { <span class="eq @(Player.Playing ? "on" : "")" aria-hidden="true"><i></i><i></i><i></i></span> }@t.Title</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></button></li>
+                <li @key="(idx, t.Path)"><button class="pick @(Player.Current?.Path == t.Path ? "now" : "")" data-np data-warm="@Warm(t)" @onclick="() => PlayOne(moodTracks, idx, mood)" aria-label="@("Play " + t.Title + " by " + t.Artist)"><Cover ArtKey="@(t.ArtKey)" Size="48" /><span><b>@if (Player.Current?.Path == t.Path) { <span class="eq @(Player.Playing ? "on" : "")" aria-hidden="true"><i></i><i></i><i></i></span> }@t.Title</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></button></li>
             }
         </ul>
     </section>
@@ -305,7 +305,7 @@ else
                 @for (var i = 0; i < sh.Tracks.Count; i++)
                 {
                     var idx = i; var t = sh.Tracks[i];
-                    <button class="card song-card" data-np @key="(idx, t.Path)" data-warm="@Warm(t)" @onclick="() => PlayFull(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)">
+                    <button class="card song-card" data-np @key="(idx, t.Path)" data-warm="@Warm(t)" @onclick="() => PlayOne(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)">
                         <Cover ArtKey="@(t.ArtKey)" Class="square" />
                         <span class="card-title">@t.Title</span>
                         <span class="card-sub">@t.Artist</span>
@@ -334,7 +334,7 @@ else
             @for (var i = 0; i < sh.Tracks.Count && i < 12; i++)
             {
                 var idx = i; var t = sh.Tracks[i];
-                <li @key="(idx, t.Path)"><button class="pick @(Player.Current?.Path == t.Path ? "now" : "")" data-np data-warm="@Warm(t)" @onclick="() => PlayFull(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)"><Cover ArtKey="@(t.ArtKey)" Size="48" /><span><b>@if (Player.Current?.Path == t.Path) { <span class="eq @(Player.Playing ? "on" : "")" aria-hidden="true"><i></i><i></i><i></i></span> }@t.Title</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></button></li>
+                <li @key="(idx, t.Path)"><button class="pick @(Player.Current?.Path == t.Path ? "now" : "")" data-np data-warm="@Warm(t)" @onclick="() => PlayOne(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)"><Cover ArtKey="@(t.ArtKey)" Size="48" /><span><b>@if (Player.Current?.Path == t.Path) { <span class="eq @(Player.Playing ? "on" : "")" aria-hidden="true"><i></i><i></i><i></i></span> }@t.Title</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></button></li>
             }
         </ul>
     }
@@ -344,7 +344,7 @@ else
             @for (var i = 0; i < sh.Tracks.Count; i++)
             {
                 var idx = i; var t = sh.Tracks[i];
-                <button class="card song-card" data-np @key="(idx, t.Path)" data-warm="@Warm(t)" @onclick="() => PlayFull(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)">
+                <button class="card song-card" data-np @key="(idx, t.Path)" data-warm="@Warm(t)" @onclick="() => PlayOne(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)">
                     <Cover ArtKey="@(t.ArtKey)" Class="square" />
                     <span class="card-title">@t.Title</span>
                     <span class="card-sub">@t.Artist</span>
@@ -390,6 +390,8 @@ else
     // reach the button now in that place, and the owner's Price Tag (4th) started I Gotta Feeling (1st, after the shelf changed)
     // the song's address, for flacie.js to fetch its start when the pointer rests on it (so it starts at once when pressed, not after the server's first byte)
     static string Warm(Track t) => "/stream?p=" + Uri.EscapeDataString(t.Path);
+    /// <summary>One song pressed on a shelf: not followed by its own other versions (4j7).</summary>
+    Task PlayOne(IReadOnlyList<Track> list, int i, string? context) { var (after, at) = AutoplaySpread.Pressed(list, i, found: true); return PlayFull(after, at, context); }
     async Task PlayFull(IReadOnlyList<Track> list, int index, string? context) { if (list.Count == 0) return; await Player.Play(list, index, context, listenContext: "home"); Player.RequestFullScreen(); }
     // a shelf's one round Play (3u2): the whole row, one after another; pressed again while it plays, it pauses
     bool ShelfOn(string name) => Player.Playing && Player.Context == name;
@@ -691,7 +693,7 @@ else
 
     RenderFragment SelView(Sel m) => @<div class="htri-sel" @key="m.Key">
         @{ var songs = SongsOf(m); }
-        @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" ThumbSize="40" /> }
+        @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" Made="@m.Key.StartsWith("pl:", StringComparison.Ordinal)" ThumbSize="40" /> }
         else { <p class="htri-none">No songs in it yet</p> }
         @Rest(m.Key, SongOf(m, songs) ?? songs.FirstOrDefault(), songs)
     </div>;

@@ -409,7 +409,9 @@ object BrowseTree {
             val i = list.indexOfFirst { it.path == path }
             // the car still shows the list as it was: the song tapped plays, then the list as it is now (it said "Nothing to play there yet")
             if (i < 0) return src.song(path)?.let { window(listOf(it) + list, 0) }
-            return window(list, i)
+            // one song pressed is not followed by its own other versions (4j7): the rest of its single, or the other mixes a search found
+            if (parent.startsWith("al:")) return com.ipodemu.library.AutoplaySpread.pressed(list, i).let { (after, at) -> window(after, at) }
+            return if (parent.startsWith("search:")) oneTune(list, i) else window(list, i)
         }
         if (mediaId.startsWith("all:")) return songsOf(mediaId.removePrefix("all:"), src).takeIf { it.isNotEmpty() }?.let { window(it, 0) }
         if (mediaId.startsWith("shuf:")) return songsOf(mediaId.removePrefix("shuf:"), src).takeIf { it.isNotEmpty() }?.let { window(it.shuffled(), 0) }
@@ -431,6 +433,12 @@ object BrowseTree {
     /** The stations of one of Radio's lists, or of a search ("find:" and the words). */
     private fun stationsOf(list: String, src: BrowseSource): List<LiveRadio.Station> =
         if (list.startsWith("find:")) src.findStations(list.removePrefix("find:")) else src.stations(list)
+
+    /** The song at [index] and the others found with it, without that song's own other versions. */
+    private fun oneTune(list: List<Track>, index: Int): Resolved {
+        val tune = list[index].tuneKey
+        return window(list.filterIndexed { i, t -> i == index || t.tuneKey != tune }, list.take(index).count { it.tuneKey != tune })
+    }
 
     /** At most [MAX_QUEUE] songs, with the chosen one inside them. */
     private fun window(list: List<Track>, index: Int): Resolved {
@@ -475,7 +483,7 @@ object BrowseTree {
         src.playlists().firstOrNull { it.second.trim().lowercase() == q }?.let { play(playlistId(it.first))?.let { r -> return r } }
         mergedArtists(src).firstOrNull { it.name.trim().lowercase() == q }?.let { play(artistId(it.name))?.let { r -> return r } }
         src.albums().firstOrNull { it.name.trim().lowercase() == q }?.let { g -> play(albumId(g.tracks.firstOrNull()?.albumKey ?: g.name))?.let { r -> return r } }
-        src.search(uncensor(query.trim())).takeIf { it.isNotEmpty() }?.let { return window(it, 0) }
+        src.search(uncensor(query.trim())).takeIf { it.isNotEmpty() }?.let { return oneTune(it, 0) }
         src.playlists().firstOrNull { it.second.lowercase().contains(q) }?.let { play(playlistId(it.first))?.let { r -> return r } }
         mergedArtists(src).firstOrNull { it.name.lowercase().contains(q) }?.let { play(artistId(it.name))?.let { r -> return r } }
         return src.albums().firstOrNull { it.name.lowercase().contains(q) }?.let { g -> play(albumId(g.tracks.firstOrNull()?.albumKey ?: g.name)) }

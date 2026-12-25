@@ -136,13 +136,18 @@ public static partial class Matching
     /// and "- II. Andante", "Part 1" and "Part 2" and a book's chapters are pieces of their own, and each has to follow the one before it.</summary>
     public static string PieceKey(string title)
     {
-        var left = BracketedPart().Replace(title, m => VersionNote(m.Groups[1].Value) ? " " : m.Value).Split(" - ");
+        var left = BracketedPart().Replace(FeatHere().Replace(title.Replace(" – ", " - ").Replace(" — ", " - "), ""), m => VersionNote(m.Groups[1].Value) ? " " : m.Value).Split(" - ");
         var core = NormTitle(string.Join(" ", left.Where((p, i) => i == 0 || !VersionNote(p))));
         var bare = VersionTail().Replace(core, "");
         return bare.Length > 0 ? bare : core.Length > 0 ? core : TitleOrSigns(title);
     }
-    static bool VersionNote(string part) => OtherRecording().IsMatch(part) || PlainNote().IsMatch(part) || EditNote().IsMatch(part);
-    [GeneratedRegex(@"\bedit\b", RegexOptions.IgnoreCase)] private static partial Regex EditNote();
+    /// <summary>What a bracket or the words after " - " say of a version. "Live and Let Die" in a medley, "Club Tropicana" and a "Reprise" are pieces, not notes.</summary>
+    static bool VersionNote(string part) => PlainNote().IsMatch(part) || PieceNote().IsMatch(part);
+    [GeneratedRegex(@"\s+(?:feat\.?|ft\.?|featuring)\s[^(\[]*?(?=\s*[(\[]|\s-\s|$)", RegexOptions.IgnoreCase)] private static partial Regex FeatHere();
+    /// <summary>Titles an album gives to several pieces: two interludes are not one song.</summary>
+    public static bool NoNameOfItsOwn(string pieceKey) => PlainPiece().IsMatch(pieceKey);
+    [GeneratedRegex(@"^(?:intro|outro|interlude|skit|prelude|untitled|hidden track|track \d+)$")] private static partial Regex PlainPiece();
+    [GeneratedRegex(@"\b(?:re?mix(?:ed)?|dub|acoustic|instrumental|extended|rework|bootleg|vip|unplugged|demo|karaoke|a ?cappella|acapella|re-?original|re-?recorded|version|edit|sped[ -]up|slowed|nightcore)\b|\bvocal\s*$|^\s*(?:original|club)\s*$|^\s*live(?:\s+(?:version|session|\d.*))?\s*$|\blive\s+(?:at|in|from|on)\b|\blive\s*$", RegexOptions.IgnoreCase)] private static partial Regex PieceNote();
 
     public static string TuneKey(Track t) => tuneKeys.GetValue(t, x => TuneKey(x.Title));
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, string> tuneKeys = new();

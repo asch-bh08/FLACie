@@ -89,6 +89,20 @@ class BrowseTreeTest {
             BrowseTree.children(BrowseTree.playlistId("p1"), 0, 50, withFormat).filter { it.id.startsWith("s:") }.map { it.subtitle })
     }
 
+    /** 25 Dec (4j7): in the car too, one song is not followed by its own other versions; its album played whole plays everything. */
+    @Test fun aSongPickedInTheCarIsNotFollowedByItsOwnVersions() {
+        fun v(n: Int, title: String, album: String, artist: String = "Ar") = t(n, album, artist).copy(title = title)
+        val single = listOf(v(1, "Dreamer (Radio Edit)", "Dreamer Single"), v(2, "Dreamer (Club Mix)", "Dreamer Single"), v(3, "Other Side", "Dreamer Single"))
+        val src = Src(songs = single + v(4, "Dreamer (Armin Remix)", "Elsewhere", "Armin") + v(5, "Dreamers Ball", "Elsewhere", "Armin"))
+        val al = BrowseTree.albumId(single[0].albumKey)
+        fun said(r: Resolved?) = "${r!!.index}: " + r.tracks.joinToString { it.title }
+        assertEquals("0: Dreamer (Club Mix), Other Side", said(BrowseTree.resolve(BrowseTree.songId(al, single[1].path), src)))
+        assertEquals("2: Dreamer (Radio Edit), Dreamer (Club Mix), Other Side", said(BrowseTree.resolve(BrowseTree.songId(al, single[2].path), src)))
+        assertEquals(3, BrowseTree.resolve(al, src)!!.tracks.size)
+        assertEquals("0: Dreamer (Radio Edit), Dreamers Ball", said(BrowseTree.searchPlay("dreamer", src)))
+        assertEquals("0: Dreamer (Club Mix), Dreamers Ball", said(BrowseTree.resolve(BrowseTree.songId("search:dreamer", single[1].path), src)))
+    }
+
     @Test fun albumsSortByTheirWordsNotLeadingQuotesOrDots() {
         val src = Src(songs = listOf(t(1, "\"...And Crazy\""), t(2, "Bravo"), t(3, "\"Sugar Hill\"")))
         assertEquals(listOf("\"...And Crazy\"", "Bravo", "\"Sugar Hill\""), BrowseTree.children(BrowseTree.ALBUMS, 0, 50, src).map { it.title })

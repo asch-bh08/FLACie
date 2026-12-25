@@ -36,14 +36,19 @@ object AutoplaySpread {
         return s[s.size - 1 - (autoSoFar - 1) % s.size]
     }
 
-    /** What plays after one song pressed at [index] in the list of an album or single: the rest of it, without that song's own other versions (4j7, 25 Dec: a
-     *  single that holds only its remixes played them all). Play on the album plays everything, and a playlist is left as it was made. The web's Pressed. */
-    fun pressed(list: List<Track>, index: Int): Pair<List<Track>, Int> {
+    /** What plays after one song pressed at [index] in a list: the rest of it, without that song's own other versions (4j7, 25 Dec: a single that holds only its
+     *  remixes played them all). Play on a page plays everything. A mixed list is left as it was made, unless FLACie put it together itself ([found]: all songs
+     *  A to Z, an artist's, a genre's, a shelf on Home): there the versions stand side by side. The web's Pressed. */
+    fun pressed(list: List<Track>, index: Int, found: Boolean = false): Pair<List<Track>, Int> {
         val on = list.getOrNull(index) ?: return list to index
-        val album = on.albumNormC; val piece = pieceKey(on.title)
-        if (list.size < 2 || album.isEmpty() || list.any { it.albumNormC != album }) return list to index
-        val left = list.filterIndexed { i, t -> i == index || pieceKey(t.title) != piece }
-        return if (left.size == list.size) list to index else left to list.take(index).count { pieceKey(it.title) != piece }
+        val piece = pieceKey(on.title)
+        if (list.size < 2 || noNameOfItsOwn(piece)) return list to index
+        if (!found) { val album = on.albumNormC; if (album.isEmpty() || list.any { it.albumNormC != album }) return list to index }
+        // (only a title that starts with the same word can be the same piece: a list can be the whole library)
+        val word = on.title.takeWhile { it.isLetterOrDigit() }
+        val left = ArrayList<Track>(list.size); var at = 0
+        for ((i, t) in list.withIndex()) { if (i == index) at = left.size else if (t.title.startsWith(word, true) && pieceKey(t.title) == piece) continue; left.add(t) }
+        return if (left.size == list.size) list to index else left to at
     }
 
     /** Search: a song's mixes and versions found by one search show as one row, the plain version where the best ranked of them was (owner, 13 Nov:

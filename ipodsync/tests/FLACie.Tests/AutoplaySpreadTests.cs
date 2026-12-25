@@ -100,6 +100,11 @@ public class AutoplaySpreadTests
         Track[] playlist = [On("Dreamer", "One"), On("Dreamer (Club Mix)", "Two")];
         Assert.Same(playlist, AutoplaySpread.Pressed(playlist, 0).List);
         Assert.Same(single, AutoplaySpread.Pressed(single, 7).List);
+        // a list FLACie puts together (A to Z, an artist's songs, a shelf) has the versions side by side: there they are left out too
+        Track[] az = [On("Dream On", "Zero"), On("Dreamer", "One"), On("Dreamer (Club Mix)", "Two"), On("Dreamers", "Three")];
+        Assert.Equal("1: Dream On, Dreamer, Dreamers", Queue(AutoplaySpread.Pressed(az, 1, found: true)));
+        Track[] skits = [On("Interlude", "One"), On("Song", "One"), On("Interlude", "One")];
+        Assert.Same(skits, AutoplaySpread.Pressed(skits, 0).List);
     }
 
     /// <summary>25 Dec (4j7): the pieces of one work are not versions of each other. One pressed, the rest of the work follows it.</summary>
@@ -116,6 +121,17 @@ public class AutoplaySpreadTests
 
     [Theory]
     [InlineData("Dreamer - Skrillex Edit", "dreamer")]
+    [InlineData("Dreamer (Sped Up)", "dreamer")]
+    [InlineData("Dreamer [Slowed + Reverb]", "dreamer")]
+    [InlineData("Dreamer (Original)", "dreamer")]
+    [InlineData("Dreamer (Remixed)", "dreamer")]
+    [InlineData("Dreamer – Live", "dreamer")]
+    [InlineData("Dreamer (Janice Robinson Vocal)", "dreamer")]
+    [InlineData("Dreamer (Live at Wembley)", "dreamer")]
+    [InlineData("Song feat. X (Part 2)", "song part 2")]
+    [InlineData("Medley - Live and Let Die", "medley live and let die")]
+    [InlineData("Medley - Club Tropicana", "medley club tropicana")]
+    [InlineData("Sgt. Pepper (Reprise)", "sgt pepper reprise")]
     [InlineData("Dreamer (feat. Janice) (2009 Remaster)", "dreamer")]
     [InlineData("The Wall (Part 2) [Live]", "the wall part 2")]
     [InlineData("!!!", "!!!")]

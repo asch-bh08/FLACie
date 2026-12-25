@@ -247,6 +247,8 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   check('Info on radio has the song\'s own rows and the station', info.some((t) => /^album$/i.test(t)) && info.some((t) => /^artist$/i.test(t)) && info.some((t) => /^station$/i.test(t)), info.slice(0, 30).join(' | '));
   check('1d0: Save station in the notification keeps the station', !!extra.saveSeen && (extra.saved ?? []).includes('lab-ads'), JSON.stringify(extra.saved ?? extra));
   check('1d0: Next station in the notification goes to the next of your stations', !!extra.nextSeen && /LAB NIGHT/.test(extra.next ?? ''), extra.next ?? JSON.stringify(extra));
+  check('1d0: nothing from the library is queued behind a station (Next station goes round your stations)', !lc.split('\n').some((l) => /Autoplay added \d+ after "LAB /.test(l)), (/Autoplay added[^\n]*after "LAB [^\n]*/.exec(lc) ?? [''])[0].slice(0, 160));
+  check('1g9: Search finds a station by its name', !!st, 'typed "lab dance"');
   check('1g9: your stations lead Home\'s radio row', /LAB (DANCE|NIGHT)/.test(extra.home?.[0] ?? ''), (extra.home ?? []).join(' | '));
   check('1g9: a station you play stands under Frequently played', !!extra.often, extra.often ?? extra.broke ?? 'not found');
   // who asked FLACie Web for the station's sound, and why each listen ended (the reconnects, 2c9)

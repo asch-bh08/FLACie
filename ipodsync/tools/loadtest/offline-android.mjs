@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs, drag } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -14,7 +14,8 @@ const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shot
 setAdb(arg('adb', ''));
 fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200'], { stdio: 'ignore', windowsHide: true });
+const startMock = () => spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200'], { stdio: 'ignore', windowsHide: true });
+let mock = startMock();
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
@@ -52,9 +53,6 @@ const dumpSure = async () => { for (let i = 0; i < 5; i++) { const u = dump(); i
 const tapNav = (name) => { const u = dump(); const n = u && u.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
 const isNp = (u) => !!u && (has(u, 'Lyrics') || has(u, 'Up next') || u.some((x) => /Close Now Playing|Collapse|Close player/.test(label(x))));
 const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || /Open Now Playing\. Hold/.test(x.desc || ''));
-// the bar (its Next button at the bottom), and putting it away: a swipe off the screen (owner, 7 Dec: the ✕ became a swipe)
-const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
-const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
   await openSongs();
@@ -64,7 +62,7 @@ async function playSong(nth) {
 }
 
 const snapAt = (name) => shot(path.join(SHOTS, name + '.png'));
-const scrollTo = async (re) => { for (let i = 0; i < 14; i++) { const u = await dumpSure(); const n = u.find((x) => re.test(label(x)) && x.cy > 300 && x.cy < 1950); if (n) return n; sh('input swipe 540 1600 540 900 300'); await sleep(900); } return null; };
+const scrollTo = async (re) => { for (let i = 0; i < 14; i++) { const u = await dumpSure(); const n = u.find((x) => re.test(label(x)) && x.cy > 300 && x.cy < 1950); if (n) return n; drag(540, 1600, 540, 900); await sleep(900); } return null; };
 tapNav('Settings'); await sleep(2500);
 let row = await scrollTo(/^Download quality/);
 check('Settings has Download quality', !!row); snapAt('1-settings'); if (!row) done();
@@ -102,6 +100,33 @@ check('a small copy is on the phone', size > 300_000 && size < 4_000_000, size +
   const u = await dumpSure(); snapAt('2c-checked');
   check('Offline music says what the check found', has(u, 'Checked 1 song on this phone: 0 fine, 1 fetched again'));
   key('KEYCODE_BACK'); await sleep(1200); }
+// a second song beside it, that nothing is wrong with
+{ tapNav('Library'); await sleep(1800); await openSongs(); const u = await dumpSure(); const m = u.filter((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1900).at(-1); if (m) tapNode(m); await sleep(1500);
+  const o = await scrollTo(/^Save offline/); if (o) tapNode(o); await sleep(1500); const b = (await dumpSure()).find((x) => label(x) === 'Save 1 song'); if (b) tapNode(b); await sleep(6000); }
+// (1h7, 25 Dec) a copy that stops early, found while the server is away: it stays on the phone and goes only when the new one is whole
+{ const dir = `/sdcard/Android/data/${PKG}/files/offline`, list = () => (sh(`ls -l ${dir}`, { quiet: true }) || '').split('\n').map((l) => l.trim().split(/\s+/)).filter((c) => /\.\w+$/.test(c.at(-1) ?? '') && !/\.part$/.test(c.at(-1))).map((c) => ({ name: c.at(-1), size: Number(c[4]) })), born = (n) => (sh(`stat -c %Y ${dir}/${n}`, { quiet: true }) || '').trim();
+  const [whole, good] = list(); check('two songs are saved', !!good, list().map((f) => f.name).join(', ')); const since = good && born(good.name); sh(`am force-stop ${PKG}`); mock.kill('SIGKILL'); await sleep(800);
+  sh(`sh -c 'head -c 262144 ${dir}/${whole.name} > ${dir}/cut && cat ${dir}/cut > ${dir}/${whole.name}; rm ${dir}/cut'`, { quiet: true });
+  // the check runs once for each version of the app: its own note goes, as if this were a new one
+  sh(`su 0 rm -f /data/data/${PKG}/files/offline-checked.txt`, { quiet: true });
+  const noted = (sh(`su 0 ls /data/data/${PKG}/files`, { quiet: true }) || ''); const can = /offline/.test(noted) && !/offline-checked/.test(noted);
+  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(15000);
+  const kept = list().find((f) => f.name === whole.name);
+  if (!can) console.log('NOTE this build does not let the check run a second time (no root on this phone): the copy that stops early was not tried');
+  else {
+    check('a copy that stops early stays while the server is away', kept?.size === 262144, `${kept?.size} bytes`);
+    // and it plays, as far as it goes: its title is read from the app's own list, by the file's name
+    let title = null; try { title = JSON.parse(sh(`su 0 cat /data/data/${PKG}/files/offline.json`, { quiet: true })).e.find((e) => whole.name.startsWith(e.k.replace(/[^\p{L}\p{N}_-]/gu, '_').slice(0, 80) + '.')).ti; } catch { }
+    tapNav('Library'); await sleep(1800); await openSongs();
+    const row = (await dumpSure()).find((x) => label(x) === title && x.cy > 700 && x.cy < 1900); if (row) tapAt(500, row.cy);
+    let played = false; for (let i = 0; row && i < 40 && !played; i++) { const s = mediaSession(); played = s.state === 3 && (s.description || '').includes(title); if (!played) await sleep(250); }
+    check('the copy that stops early plays with the server away', played, `${title}: ${row ? mediaSession().description : 'no row'}`);
+    key('KEYCODE_MEDIA_PAUSE'); await sleep(800);
+    mock = startMock(); let now = null; for (let i = 0; i < 120; i++) { now = list(); if (now.find((f) => f.name === whole.name)?.size === whole.size) break; await sleep(1000); }
+    check('the new copy takes its place once the server is back, and nothing is left over', now.length === 2 && now.find((f) => f.name === whole.name)?.size === whole.size, now.map((f) => `${f.name} ${f.size}`).join(', '));
+  }
+  check('the song that was fine is the very same file', !!good && list().find((f) => f.name === good.name)?.size === good.size && born(good.name) === since);
+  if (!can) { mock = startMock(); sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(6000); } }
 tapNav('Settings'); await sleep(2000);
 row = await scrollTo(/^Offline music/); if (row) tapNode(row); await sleep(2500);
 // the Offline page's Download quality is the same panel (2e3)

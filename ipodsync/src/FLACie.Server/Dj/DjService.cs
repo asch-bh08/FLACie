@@ -19,7 +19,7 @@ public sealed class DjService : IDjService
     readonly UserStateStore states; readonly CloudflareVoice voice; readonly DjClips clips; readonly ILogger<DjService> log; readonly Func<DateTime> clock;
     readonly string pronounceFile, heardFile;
     readonly ConcurrentDictionary<string, DjMemory> memories = new();
-    readonly ConcurrentDictionary<string, (DateTime At, DjLine? Line)> decisions = new();
+    readonly ConcurrentDictionary<string, (DateTime At, DjLine? Line, int Songs)> decisions = new();
     DjPronounce pronounce = DjPronounce.Default; DateTime pronounceStamp = DateTime.MinValue, heardStamp = DateTime.MinValue, pronounceChecked = DateTime.MinValue;
     string pronounceVoice = "";
     int asks;
@@ -122,18 +122,23 @@ public sealed class DjService : IDjService
     public static string? FirstNameOf(UserSession s) => DjNames.FirstName(s.Kind == "nas" ? s.Nas?.User : s.Jellyfin?.UserName);
 
     /// <summary>Decides once per (account, previous song, next song) within <see cref="DecisionLife"/>; the same line (or the same silence) after that.</summary>
+    /// <summary>A decision holds for the same change asked about again (another device, a retry); once the listener has gone on to other songs and come back round to
+    /// this one, a short list on repeat, it is a new change: the same words were said on every round (24 Dec, 4i7).</summary>
+    static bool Stands((DateTime At, DjLine? Line, int Songs) d, DjMemory mem, DateTime now) => now - d.At < DecisionLife && (mem.Songs == d.Songs || now - d.At < AskedAgain);
+    static readonly TimeSpan AskedAgain = TimeSpan.FromMinutes(2);
+
     DjLine? Decide(UserSession s, DjSettings st, DjRequest req, DjExtra? extra, out string key, out DjMemory mem)
     {
         // (a queue just started from a playlist is a different question from the same song reached mid-queue, and from the same list started again on another shuffle setting)
         key = s.Id + "\n" + SongKey(req.Prev) + "\n" + SongKey(req.Next) + (req.QueueStart ? "\nqueue:" + req.QueueName + (req.Shuffled ? ":shuffled" : "") : "");
         var now = clock();
         mem = memories.GetOrAdd(s.Id, _ => new DjMemory());
-        if (decisions.TryGetValue(key, out var d) && now - d.At < DecisionLife) return d.Line;
+        if (decisions.TryGetValue(key, out var d) && Stands(d, mem, now)) return d.Line;
         lock (mem)
         {
-            if (decisions.TryGetValue(key, out d) && now - d.At < DecisionLife) return d.Line;
+            if (decisions.TryGetValue(key, out d) && Stands(d, mem, now)) return d.Line;
             var line = DjPlanner.Plan(st, req, mem, now, new Random(Seed(key, mem.Songs)), Pronounce(), FirstNameOf(s), extra);
-            decisions[key] = (now, line);
+            decisions[key] = (now, line, mem.Songs);
             written.TryRemove(key, out _); counted.TryRemove(key, out _); quietLogged.TryRemove(key, out _);
             if (Interlocked.Increment(ref asks) % 200 == 0)
             {

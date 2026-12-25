@@ -1,6 +1,6 @@
 // The rules of the phone walks that run by themselves (4k4). Run by web-smoke.yml at every push, so a walk that is renamed or a screen that moves is seen.
 import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { AGAIN, MOST, NOT_ALONE, PARTS, SCREENS, WALK, every, lastWalked, walksFor, walksOf, walksOnDisk } from './walks-for.mjs';
+import { MOST, NOT_ALONE, PARTS, SCREENS, WALK, every, lastWalked, walksFor, walksOf, walksOnDisk } from './walks-for.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), app = 'android/app/src/main/java/com/ipodemu/', disk = walksOnDisk();
 const files = fs.readdirSync(path.join(root, 'android/app/src'), { recursive: true }).map((f) => '/android/app/src/' + String(f).replaceAll('\\', '/'));
@@ -22,9 +22,11 @@ test('a change: the closest walks first, a changed walk itself, at most six, the
   assert.deepEqual(walksFor(['ipodsync/tools/loadtest/mock.mjs']).run, ['smoke-android.mjs']);
   for (const f of ['android/app/src/test/java/com/ipodemu/XTest.kt', 'android/README.md', 'ipodsync/src/x.cs', 'ipodsync/tools/loadtest/radio-lab.mjs']) assert.deepEqual(walksFor([f]).run, [], f);
 });
-test('a red walk goes again at the next change, never more than three, and none that is gone', () => {
+test('a red walk goes again at the next change, all of them, and none that is gone', () => {
   const red = ['gone-android.mjs', 'car-android.mjs', 'pl-android.mjs', 'dj-android.mjs', 'fit-android.mjs'], r = walksFor([app + 'player/DevicesUi.kt'], { red }).run;
-  assert.deepEqual(r.slice(0, 2), ['car-android.mjs', 'pl-android.mjs']); assert.ok(!r.includes('gone-android.mjs')); assert.ok(r.length <= AGAIN + 2);
+  assert.deepEqual(r, ['car-android.mjs', 'pl-android.mjs', 'dj-android.mjs', 'fit-android.mjs', 'devices-android.mjs', 'phone-bits-android.mjs --parts profile,search,device,cover']);
+  const seven = disk.filter((w) => !NOT_ALONE[w] && !/^(devices|phone-bits)/.test(w)).slice(0, 7), s = walksFor([app + 'player/DevicesUi.kt'], { red: seven }).run;
+  assert.ok(seven.every((w) => s.includes(w)), 'none forgotten'); assert.ok(s.includes('devices-android.mjs'), 'and the change is still looked at');
 });
 test('it looks at everything since the last run that walked, not only the last push', async () => {
   const runs = [['cancelled', 'e'], ['failure', 'd'], ['failure', 'c'], ['success', 'b']].map(([conclusion, head_sha], id) => ({ id, conclusion, head_sha }));

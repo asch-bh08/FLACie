@@ -206,8 +206,13 @@ test('a release stands still: its line outlives every claim, only its maker open
   assert.equal(frozen(now()), null); assert.equal(now().match(/^(FREEZE|OPEN)/gm).length, 1, 'one line, never both');
   assert.equal(frozen('a2 | 4g9 | FREEZE a2 96b2ac56f (beta) | since 24 Dec 23:13\n'), 'a2', 'the old way of writing it');
   const l = (c) => landing(c, '/w');
-  assert.deepEqual(l('git fetch -q && cd sub && git push origin HEAD:ui/living-sleeve'), { from: 'HEAD', dir: path.resolve('/w', 'sub'), fix: false }); assert.equal(l('git -C /x push -q origin ui/living-sleeve').dir, path.resolve('/x'));
+  assert.deepEqual(l('git fetch -q && cd sub && git push origin HEAD:ui/living-sleeve'), { from: 'HEAD', dir: path.resolve('/w', 'sub'), fix: false, makes: false }); assert.equal(l('git -C /x push -q origin ui/living-sleeve').dir, path.resolve('/x'));
   assert.equal(l('git push origin HEAD:squad/a1; git log origin/ui/living-sleeve'), null); assert.equal(l('RELEASE_FIX=1 git push origin HEAD:refs/heads/ui/living-sleeve').fix, true);
+  for (const c of ['(cd /x && git push origin HEAD:ui/living-sleeve)', 'if true; then git push origin HEAD:ui/living-sleeve; fi', 'x=$(git push origin HEAD:ui/living-sleeve 2>&1)', 'timeout 60 git push origin "HEAD:ui/living-sleeve"',
+    'git -c a=b push origin HEAD:ui/living-sleeve>/tmp/x', 'git push origin \\\n  HEAD:ui/living-sleeve']) assert.equal(l(c)?.from, 'HEAD', c);
+  assert.equal(l('git -C "/x y" push origin HEAD:ui/living-sleeve').dir, path.resolve('/x y')); assert.equal(l('git commit -m "x; git push origin ui/living-sleeve"'), null, 'the words of a commit');
+  assert.match(waits('a2', 'a1', l('git merge work/x && git push origin HEAD:ui/living-sleeve'), []), /command of its own/); assert.match(waits('a2', 'a1', l('cd "$X" && git push origin HEAD:ui/living-sleeve'), null), /folder written out/);
+  assert.equal(frozen('OPEN since x: y\na2 | 4g9 | FREEZE a2 (beta) | since 24 Dec\n'), null, 'open again, whatever an old line says');
   const p1 = l('git push origin HEAD:ui/living-sleeve'); assert.match(waits('a2', 'a1', p1, ['android/x.kt']), /stands still/);
   for (const [by, me, x, files] of [[null, 'a1', p1, ['android/x']], ['a1', 'a1', p1, ['android/x']], ['a2', 'a1', p1, []], ['a2', 'a1', { ...p1, fix: true }, ['android/x']]]) assert.equal(waits(by, me, x, files), '');
 });

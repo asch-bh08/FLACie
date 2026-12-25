@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { onlyVersion } from '../../ipodsync/tools/loadtest/smoke-groups.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), DIR = 'ipodsync/tools/loadtest', FLOW = 'phone-auto.yml';
-/** GitHub's emulators at once; and how many of them may go to walks that were red in the run before. */
-export const MOST = 6, AGAIN = 3;
+/** GitHub's emulators at once, so the most walks a change starts. What was red goes again whole, however many, and a change still gets this many of its own beside it. */
+export const MOST = 6, OWN = 3;
 export const WALK = /^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$/;
 
 /** [files, the walks that look at them]: the closest walk first. The first row that knows a file is the one that counts, so the narrow rows stand above the wide ones. */
@@ -113,16 +113,16 @@ export function walksFor(files, { disk = walksOnDisk(), red = [], most = MOST } 
   const add = (w) => { if (on(w) && !order.includes(w)) order.push(w); };
   for (const f of files) {
     const own = f.startsWith(DIR + '/') ? path.posix.basename(f) : null;
-    if (own) { if (/-android\.mjs$/.test(own)) add(line(own.replace(/-android\.mjs$/, ''))); else if (/^(adbui|signin-ui|mock)\.mjs$/.test(own)) rows.push([line('smoke')]); continue; }
+    if (own) { if (/-android\.mjs$/.test(own)) add(line(own.replace(/-android\.mjs$/, ''))); else if (/^(adbui|signin-ui|mock|require-mock)\.mjs$/.test(own)) rows.push([line('smoke')]); continue; }
     if (!f.startsWith('android/')) continue;
     const w = walksOf(f)?.filter(on); if (w === undefined || (!w.length && walksOf(f).length)) { unknown.push(f); rows.push([line('smoke')]); } else if (w.length) rows.push(w);
   }
-  for (const w of red.slice(0, AGAIN)) add(w);
+  const own = order.length; for (const w of red) add(w); const again = order.length - own;   // (all of them: a green run without one would take it off the Hub's list unrepaired)
   for (let i = 0; rows.some((r) => i < r.length); i++) {
     const asked = new Map(); for (const r of rows) if (r[i]) asked.set(r[i], (asked.get(r[i]) ?? 0) + 1);
     for (const [w] of [...asked].sort((a, b) => b[1] - a[1])) add(w);
   }
-  return { run: order.slice(0, most), later: order.slice(most), unknown };
+  const n = Math.max(most, again + OWN); return { run: order.slice(0, n), later: order.slice(n), unknown };
 }
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).trim();

@@ -21,7 +21,7 @@ const STATE = /^(FREEZE|OPEN)\b/;
 /** Who makes a release right now, or null. Also when it still stands as somebody's claim, as it did before 25 Dec: that one went with their next claim. */
 export function frozen(text) {
   const l = text.split(/\r?\n/).find((x) => STATE.test(x)), m = /^FREEZE (\S+)/.exec(l ?? '');
-  return m?.[1].toLowerCase() ?? parse(text).find((r) => /^FREEZE\b/.test(r.area))?.who ?? null;
+  return l ? m?.[1].toLowerCase() ?? null : parse(text).find((r) => /^FREEZE\b/.test(r.area))?.who ?? null;
 }
 export function parse(text) {
   return text.split(/\r?\n/).map((line, i) => {

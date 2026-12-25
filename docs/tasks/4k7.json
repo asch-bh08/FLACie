@@ -2,27 +2,27 @@
  "parts": [
   {
    "name": "The page wears the colour of the station under the needle",
-   "web": null,
+   "web": "4i4-tuner.spec: the hue changes with the station; pictures radio-phone, radio-desktop",
    "phone": null
   },
   {
    "name": "Stations on both sides of the needle from the start",
-   "web": null,
+   "web": "4i4-tuner.spec: stations on both sides from the first drawing",
    "phone": null
   },
   {
    "name": "The station's name in the display letters, with a clear Play",
-   "web": null,
+   "web": "looked at: Lab FM London in the display letters, 60 px Play, Press Play or turn the dial",
    "phone": null
   },
   {
    "name": "Headings in FLACie's own letters, glass dial, needle clear of the names",
-   "web": null,
+   "web": "looked at 320, 390, 1280 and 1440: headings in the display letters, glass dial, short needle marks clear of the names",
    "phone": null
   },
   {
    "name": "New before and after",
-   "web": null,
+   "web": "sent: radio-phone and radio-desktop, before and after",
    "phone": null
   },
   {

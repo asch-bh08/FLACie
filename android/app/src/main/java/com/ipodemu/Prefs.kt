@@ -340,6 +340,10 @@ class Prefs(ctx: Context) {
     var accountSyncedAt: Long
         get() = sp.getLong("acctsynced", 0L)
         set(v) = sp.edit().putLong("acctsynced", v).apply()
+    /** Playlists (their id here) still to reach Jellyfin, so their Share sheet goes on saying so after a restart (1y5). */
+    var playlistsLate: Set<String>
+        get() = sp.getStringSet("listslate", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("listslate", v).apply()
     /** The account (Jellyfin user id, or "nas:<user>") the favourites, playlists and history on this device belong to; "" when nobody's. */
     var dataOwner: String
         get() = sp.getString("dataowner", "") ?: ""

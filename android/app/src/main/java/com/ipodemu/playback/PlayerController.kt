@@ -380,7 +380,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     val isPlaying: Boolean get() = exo.isPlaying
     /** Playing, or about to (loading after a seek, reconnecting): what the Play/Pause button shows and toggles. Showing Play
      * while it was only loading made a tap pause the reload instead of resuming. */
-    val wantsToPlay: Boolean get() = exo.playWhenReady && exo.playerError == null && exo.playbackState != Player.STATE_IDLE && exo.playbackState != Player.STATE_ENDED
+    val wantsToPlay: Boolean get() = exo.playWhenReady && exo.mediaItemCount > 0 && (exo.playerError != null || liveRejoin != null ||   // between two tries it still means to play: a pause pressed then was lost (4j6, 25 Dec)
+        exo.playbackState != Player.STATE_IDLE && exo.playbackState != Player.STATE_ENDED)
+    /** Paused, by a person, a call, or because the server was away: not merely silent or at its end. */
+    val heldStill: Boolean get() = !exo.playWhenReady
     val hasQueue: Boolean get() = exo.mediaItemCount > 0
     val positionMs: Long get() = if (burstTarget >= 0) 0L else exo.currentPosition.coerceAtLeast(0)
     val durationMs: Long get() = current?.durationMs?.takeIf { it > 0 } ?: exo.duration.takeIf { it > 0 } ?: 0L
@@ -1113,6 +1116,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             override fun onIsLoadingChanged(isLoading: Boolean) { schedulePrefetch() }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 meter.playing(isPlaying, android.os.SystemClock.elapsedRealtime())
+                // "Press play to go on" over music that plays: said with the app closed, it was still there when it was opened again
+                if (isPlaying) App.of(ctx).ui.let { u -> if (ServerAway.isSaid(u.snack?.text)) u.snack = null }
                 handler.removeCallbacks(persistTick)
                 if (isPlaying) handler.postDelayed(persistTick, 5_000L) else persistNow()
                 applyFade()
@@ -1143,7 +1148,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (state == Player.STATE_BUFFERING && lastState == Player.STATE_READY && exo.playWhenReady && !seeking && exo.currentPosition > 1000) registerStall()
                 // it got going again: the next dead zone gets the full patience (the count used to last the whole song, so a song with five dead zones in it
                 // gave up at the sixth)
-                if (state == Player.STATE_READY) { seeking = false; retries = 0; stalledAt = -1L; handler.removeCallbacks(awayCheck) }
+                if (state == Player.STATE_READY) { seeking = false; retries = 0; if (silentTooLong()) waitForPlay(); stalledAt = -1L; handler.removeCallbacks(awayCheck) }
                 else if (ServerAway.countsFrom(state == Player.STATE_BUFFERING, exo.playWhenReady, stalledAt)) silentFromNow()
                 liveState(state)
                 logEnd(state)
@@ -1170,7 +1175,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (playWhenReady) djAsk() else djVoice?.stop()
                 // "press play to go on" is not left standing once it was pressed (4j6; with the screen off it was still to come up)
-                if (playWhenReady) App.of(ctx).ui.let { if (it.snack?.text == ServerAway.SAYS) it.snack = null }
+                if (playWhenReady) App.of(ctx).ui.let { if (ServerAway.isSaid(it.snack?.text)) it.snack = null }
                 // a song tapped while the music was paused is loading before it is told to play, so no change of state follows: the count starts here
                 // (4j6, 24 Dec); a pause ends it, and Play gives it a new ten seconds
                 if (!playWhenReady) { stalledAt = -1L; handler.removeCallbacks(awayCheck) }
@@ -1231,8 +1236,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 val wait = NetPatience.playerRetryDelayMs(retries, NetPatience.hopeless(code))
                 Diag.add("error", "\"${current?.title}\" ${error.errorCodeName}${if (code > 0) " http $code" else ""} try $retries${if (wait == null) ", gave up" else ""} ${current?.path?.substringBefore("/Audio/")}")
                 if (wait == null) {
-                    android.widget.Toast.makeText(ctx, "Couldn't play \"${current?.title ?: "this song"}\" (${error.errorCodeName})", android.widget.Toast.LENGTH_LONG).show()
+                    if (exo.playWhenReady) android.widget.Toast.makeText(ctx, "Couldn't play \"${current?.title ?: "this song"}\" (${error.errorCodeName})", android.widget.Toast.LENGTH_LONG).show()
                     if (NetPatience.skipsWhenGivingUp(NetPatience.hopeless(code), exo.hasNextMediaItem())) { selfSeekTo(exo.nextMediaItemIndex, 0L); exo.prepare() }   // prepare only: a pause pressed meanwhile is kept
+                    else exo.pause()   // given up: it stays quiet until Play, also when a network turns up hours later (4j6, 25 Dec)
                 }
                 else { val at = exo.currentPosition; val idx = exo.currentMediaItemIndex; val meant = current?.path; handler.postDelayed({ if (exo.currentMediaItemIndex == idx && DeferredSeek.stillMeant(meant, current?.path) && exo.playerError != null) { selfSeekTo(idx, at); exo.prepare() } }, wait) }
                 fire()
@@ -1634,7 +1640,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         exo.stop(); exo.clearMediaItems(); queue = emptyList(); try { queueFile.delete() } catch (_: Exception) {}; fire()
     }
 
-    fun skipTo(index: Int) { if (interceptor?.skipTo(index) == true) return; exo.seekTo(index, 0L); exo.play() }
+    fun skipTo(index: Int) { if (interceptor?.skipTo(index) == true) return; askedAnother(); exo.seekTo(index, 0L); exo.play() }
 
     /**
      * "Start radio from this song" (the car's button; owner, 13 Dec, queue 1d0): [song] carries on where it is and [mix] follows it instead of the rest of
@@ -1821,7 +1827,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (order != null) { setShuffleOrderQuiet(order); adaptUpcoming(); schedulePrefetch() }
         exo.prepare()
         exo.play()
-        if (stalledAt >= 0) silentFromNow()   // another song asked for by a person: its own ten seconds (not one the app went on to by itself)
+        askedAnother()   // (not for one the app went on to by itself)
         djAsk()
         // started from a playlist or album: the DJ says so over the first song, "Shuffling Pop" or "Playing Pop" (once per queue start; a shuffle toggled later says nothing)
         // a song played from Search or Home: with First song on the DJ introduces it (owner, 6 Nov: "…")
@@ -1893,6 +1899,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         exo.setMediaItems(list.map(::item), index.coerceIn(0, list.lastIndex), positionMs.coerceAtLeast(0))
         if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueShuffle.start(list.size, index.coerceIn(0, list.lastIndex), weight = lean { list.getOrNull(it) }))
         exo.prepare(); if (paused) exo.pause() else exo.play()
+        askedAnother()
         djAsk()
         ctx.startService(Intent(ctx, PlaybackService::class.java))
     }
@@ -1930,11 +1937,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun next() {
         Diag.add("skip", "next pressed at ${exo.currentMediaItemIndex + 1} of ${exo.mediaItemCount}${if (interceptor != null) " (a Jam or another device plays)" else ""}${if (exo.shuffleModeEnabled) ", shuffle on" else ""}")
         if (interceptor?.next() == true) return
+        askedAnother()
         if (skip(true)) return
         if (exo.hasNextMediaItem()) exo.seekToNextMediaItem() else if (hasQueue) exo.seekTo(0, 0L)
     }
     fun prev() {
         if (interceptor?.prev() == true) return
+        askedAnother()
         if (skip(false)) return
         // live radio: Previous is always the station before (there is no start of a station to go back to; owner, 13 Dec: "…")
         if (liveNow) { if (exo.hasPreviousMediaItem()) exo.seekToPreviousMediaItem(); return }
@@ -2310,13 +2319,19 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private var stalledAt = -1L
     @Volatile private var serverAwayAt = -1L
     private fun silentFromNow() { stalledAt = android.os.SystemClock.elapsedRealtime(); handler.removeCallbacks(awayCheck); handler.postDelayed(awayCheck, ServerAway.HOLD_MS) }
+    private fun silentTooLong() = ServerAway.hold(stalledAt, serverAwayAt, android.os.SystemClock.elapsedRealtime(), liveNow, exo.playWhenReady)
+    /** Another song asked for by a person: its own ten seconds. */
+    private fun askedAnother() { if (stalledAt >= 0) silentFromNow() }
+    private fun waitForPlay() {
+        val away = serverAwayAt >= stalledAt; stalledAt = -1L; exo.pause()
+        val says = if (away) ServerAway.SAYS else ServerAway.SAYS_LONG
+        Diag.add("stall", "${if (away) "the server is away" else "silent for minutes"}: \"${current?.title}\" waits, paused")
+        App.of(ctx).ui.say(says, warn = true); if (carControllers > 0) carNote(says)
+    }
     private val awayCheck = object : Runnable {
         override fun run() {
             if (stalledAt < 0 || !exo.playWhenReady) { stalledAt = -1L; return }
-            if (!ServerAway.hold(stalledAt, serverAwayAt, android.os.SystemClock.elapsedRealtime(), liveNow, exo.playWhenReady)) { handler.postDelayed(this, 1_000L); return }
-            stalledAt = -1L; exo.pause()
-            Diag.add("stall", "the server is away: \"${current?.title}\" waits, paused")
-            App.of(ctx).ui.say(ServerAway.SAYS, warn = true); if (carControllers > 0) carNote(ServerAway.SAYS)
+            if (silentTooLong()) waitForPlay() else handler.postDelayed(this, 1_000L)
         }
     }
 
@@ -2741,6 +2756,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The connection came back: an interrupted stream is restarted at once instead of after its timeout. */
     private fun nudge() {
+        if (silentTooLong()) waitForPlay()   // (the phone slept, so the check had not come yet)
         liveRejoin?.let { r -> handler.removeCallbacks(r); r.run(); return }
         if (exo.playbackState == Player.STATE_IDLE && exo.playerError != null && exo.playWhenReady) exo.prepare()
     }

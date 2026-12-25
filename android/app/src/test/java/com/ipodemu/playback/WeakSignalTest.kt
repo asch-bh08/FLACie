@@ -62,6 +62,7 @@ class WeakSignalTest {
         assertFalse("no network", ServerAway.says(java.net.ConnectException("failed to connect: ENETUNREACH (Network is unreachable)"), 0))
         val bare = java.io.IOException(java.net.ConnectException("Failed to connect to /10.0.2.2:8297"))   // all Android's own http says
         assertTrue(ServerAway.says(bare, 0)); assertFalse("no network at all", ServerAway.says(bare, 0, online = false))
+        assertFalse("the line is gone, whatever stands around it", ServerAway.says(java.net.ConnectException("Failed to connect to /10.0.2.2:8297").apply { initCause(java.net.ConnectException("connect failed: ENETUNREACH (Network is unreachable)")) }, 0))
         for (a in StartWatch.Act.entries) assertEquals(if (a == StartWatch.Act.FRESH || a == StartWatch.Act.SKIP) StartWatch.Act.WAIT else a, ServerAway.act(a, 1_000, 1_500))
         assertEquals("away before this song, there again", StartWatch.Act.FRESH, ServerAway.act(StartWatch.Act.FRESH, 1_000, 900))
         assertFalse(ServerAway.says(java.net.UnknownHostException("x"), 0)); assertFalse(ServerAway.says(null, 500))
@@ -79,7 +80,13 @@ class WeakSignalTest {
         assertFalse("a short gap carries on", hold(now = 10_900))
         assertFalse("a dead zone carries on", hold(away = -1))
         assertFalse("away before, there again when it stopped", hold(away = 900))
-        assertFalse("a station has its own watch", hold(live = true)); assertFalse(hold(plays = false)); assertFalse("it never stopped", hold(stalled = -1))
+        assertFalse("a station has its own watch", hold(live = true)); assertFalse("a dead zone of two minutes carries on", hold(away = -1, now = 121_000))
+        // 25 Dec: a server that takes the call and says nothing, or a long tunnel, started the music by itself whenever it was over
+        assertTrue("minutes of silence, whatever the cause", hold(away = -1, now = 181_000)); assertTrue("a station too", hold(away = -1, now = 181_000, live = true))
+        assertFalse("paused already", hold(away = -1, now = 181_000, plays = false))
+        assertFalse(hold(plays = false)); assertFalse("it never stopped", hold(stalled = -1))
+        // the note that says why it is quiet stays until Play (25 Dec)
+        assertTrue(ServerAway.isSaid(ServerAway.SAYS)); assertTrue(ServerAway.isSaid(ServerAway.SAYS_LONG)); assertFalse(ServerAway.isSaid("Added to Mix")); assertFalse(ServerAway.isSaid(null))
     }
 
     // owner, 25 Nov: songs "…". A passing error at the start of a song (a 503 from a busy Jellyfin, a dropped connection) cost

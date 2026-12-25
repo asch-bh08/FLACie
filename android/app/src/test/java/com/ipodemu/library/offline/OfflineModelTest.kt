@@ -236,6 +236,9 @@ class OfflineModelTest {
         assertTrue(OfflineMath.passing("network changed"))
         assertTrue(OfflineMath.passing("Jellyfin is not answering right now"))
         assertTrue(!OfflineMath.passing("http 404"))
+        // the server restarts (4j6, 25 Dec)
+        for (m in listOf("Failed to connect to /10.0.0.2:8096", "http 502", "http 503", "http 504")) assertTrue(m, OfflineMath.passing(m))
+        assertTrue(!OfflineMath.passing("http 500"))
     }
 
     // owner, 16 Dec: "…"

@@ -4679,8 +4679,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const nearest = (r) => { const m = middle(r); let at = null, d = 1e9; for (const e of r.children) { const o = Math.abs(off(r, e, m)); if (o < d) { d = o; at = e; } } return at; };
   // (all the places first, then all the writing: read and written by turns, sixty stations were laid out sixty times a frame)
   function paint(r) {
-    const m = middle(r), l = [...r.children], w = r.clientWidth, o = l.map((e) => Math.abs(off(r, e, m)));
-    l.forEach((e, i) => { if (o[i] > w) return; const k = Math.min(1, o[i] / 150); e.style.setProperty("--z", (1 - k * .38).toFixed(3)); e.style.setProperty("--o", (1 - k * .45).toFixed(2)); });
+    const m = middle(r), l = [...r.children], o = l.map((e) => Math.abs(off(r, e, m)));
+    l.forEach((e, i) => { const k = Math.min(1, o[i] / 150); if (e._k === k) return; e._k = k;   /* (every one: one far off kept the size it had in the middle, 25 Dec) */ e.style.setProperty("--z", (1 - k * .38).toFixed(3)); e.style.setProperty("--o", (1 - k * .45).toFixed(2)); });
     // the page wears the colour of the station under the needle (4k7)
     const page = r.closest(".radio-page"); if (!page) return;
     const i = o.indexOf(Math.min(...o)), hue = l[i]?.querySelector(".tuner-face")?.style.getPropertyValue("--rt-h"); if (hue && page.style.getPropertyValue("--th") !== hue) page.style.setProperty("--th", hue);

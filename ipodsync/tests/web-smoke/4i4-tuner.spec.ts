@@ -72,8 +72,8 @@ test('a tap, the arrow keys, Stop and Next all keep the needle on what plays', a
 });
 
 test('the strip on Home: play, stop, the next station, and a tap opens Radio', async ({ page }) => {
-  await open(page, 390, 844); const dial = await names(page);
-  await page.locator('.tuner-stop').nth(1).click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
+  await open(page, 390, 844); const dial = ['', 'Lab Jazz UK']; await names(page);   // (by name: which one stands where follows from what was played before)
+  await page.locator('.tuner-stop').filter({ hasText: dial[1] }).first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
   await page.goto('/'); await setupDone(page); const strip = page.getByTestId('onair-strip'); await expect(strip).toContainText(dial[1], { timeout: 20_000 });
   const play = strip.locator('.tuner-btn.go'); if ((await play.getAttribute('aria-label'))!.startsWith('Play')) await play.click();
   await expect(play).toHaveAttribute('aria-label', `Stop ${dial[1]}`, { timeout: 15_000 }); await expect(strip).toContainText('ON AIR');
@@ -81,7 +81,7 @@ test('the strip on Home: play, stop, the next station, and a tap opens Radio', a
   await expect(play).toHaveAttribute('aria-label', /^Stop /, { timeout: 15_000 }); await play.click(); await expect(play).toHaveAttribute('aria-label', /^Play /);
   for (const [w, h] of [[320, 568], [390, 844], [820, 1180], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); const b = (await strip.boundingBox())!, dialBox = (await page.locator('.htri-dial').boundingBox())!;
-    expect(b.x >= 0 && b.x + b.width <= w && b.height < 100 && (h < 620 ? b.y >= dialBox.y + dialBox.height : b.y + b.height <= dialBox.y + 1), `${w}: ${JSON.stringify(b)} dial ${JSON.stringify(dialBox)}`).toBe(true);
+    expect(b.x >= 0 && b.x + b.width <= w && b.height < (w < 390 ? 112 : 100) /* (a name of two lines on the smallest) */ && (h < 620 ? b.y >= dialBox.y + dialBox.height : b.y + b.height <= dialBox.y + 1), `${w}: ${JSON.stringify(b)} dial ${JSON.stringify(dialBox)}`).toBe(true);
   }
   await strip.locator('.onair-open').click(); await expect(page).toHaveURL(/\/radio$/);
 });
@@ -89,7 +89,7 @@ test('the strip on Home: play, stop, the next station, and a tap opens Radio', a
 // 25 Dec: on a phone the dial in Now Playing had no place in the player's grid and stood 33 px wide in a corner
 test('the dial in Now Playing is whole on every phone, over nothing else, and the cover keeps its room', async ({ page }) => {
   await open(page, 390, 844); await page.goto('/radio'); await names(page);
-  await (await start(page)).click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
+  await page.locator('.tuner-stop').filter({ hasText: 'Lab FM London' }).first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
   await page.locator('.player .bar-song').click(); await expect(page.locator('.ls-cover')).toBeVisible({ timeout: 15_000 });
   const bad: string[] = [];
   for (const [w, h] of [[390, 844], [360, 780], [412, 915], [344, 882], [820, 1180], [320, 568], [844, 390], [1440, 900]] as const) {
@@ -198,4 +198,6 @@ test('the dial is in the page from its first answer', async ({ page }) => {
   const html = await (await page.request.get('/radio')).text(); expect(html).toContain('class="tuner '); expect(html).not.toContain('Finding stations');
   for (const n of dial.slice(0, 3)) expect(html).toContain(n);
   await page.goto('/radio'); await expect(page.locator('html')).toHaveAttribute('data-live', '', { timeout: 20_000 }); expect(await names(page), 'and nothing on it moves when the page is live').toEqual(dial);
+  // only the one under the needle is drawn large, also after a jump along the dial
+  await page.locator('.tuner-stop').last().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 }); await expect.poll(() => page.locator('.tuner-stop').evaluateAll((l) => l.filter((e) => +(e as HTMLElement).style.getPropertyValue('--z') > .95).length)).toBe(1);
 });

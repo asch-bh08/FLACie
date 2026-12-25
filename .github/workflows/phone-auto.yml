@@ -1,0 +1,32 @@
+# After every landed change of phone code: the walks of the screens it touched, by themselves (4k4). Nobody starts or watches them: the Hub reads the
+# runs of the shared branch and brings a chat what is red. Which walks: squad/test/walks-for.mjs. All of them once a night: nightly-walks.yml.
+name: Phone walks of a change
+
+on:
+  push:
+    branches: [ui/living-sleeve]
+    paths: ["android/**", "ipodsync/tools/loadtest/**"]
+
+permissions:
+  contents: read
+  actions: read
+
+# the running one finishes; of the pushes that come meanwhile only the newest waits, and it looks at everything since the last run that walked
+concurrency: { group: phone-auto, cancel-in-progress: false }
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { walks: "${{ steps.pick.outputs.walks }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: "blob:none" }
+      - id: pick
+        env: { GITHUB_TOKEN: "${{ github.token }}", BEFORE: "${{ github.event.before }}" }
+        run: node squad/test/walks-for.mjs --push
+  walks:
+    needs: pick
+    if: needs.pick.outputs.walks != '[]'
+    uses: ./.github/workflows/phone-walk.yml
+    with: { walks: "${{ needs.pick.outputs.walks }}" }

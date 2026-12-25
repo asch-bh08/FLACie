@@ -15,6 +15,9 @@ for (let i = 0; i < RUNS; i++) {
   if (!next) {
     lost++; const log = sh('logcat -d -b events,main,system -v time', { quiet: true }).split('\n').filter((l) => /app\.flacie|FLACie|input_|InputDispatcher/i.test(l) && /wm_|am_|input|recreat|relaunch|Displayed|focus|ANR|Dropp|slow|Skipped/i.test(l));
     console.log(log.slice(-28).map((l) => '    ' + l.slice(0, 200)).join('\n'));
+    // what tells a tap the phone dropped from one the app did not take, on one FAIL line: only those reach the run's page at GitHub (25 Dec)
+    const why = sh('logcat -d -b events,main,system -v time', { quiet: true }).split('\n').filter((l) => /InputDispatcher|input_(interaction|focus)|Skipped \d+ frames|wm_(on_|relaunch)|Dropp|ANR/i.test(l) && !/launcher/i.test(l)).slice(-12).map((l) => l.slice(6, 130).replace(/\s+/g, ' '));
+    console.log(`FAIL first tap ${i}: button seen after ${seen} ms, tapped by ${tapped} ms, did nothing | ${why.join(' | ')}`.slice(0, 890));
     const again = dump(); if (again) { tapNode(find(again, 'Sign in with Jellyfin')); await sleep(1500); console.log(`    a second tap: ${has(dump(), 'Sign in with Quick Connect') ? 'opened' : 'NOTHING'}`); }
   }
 }

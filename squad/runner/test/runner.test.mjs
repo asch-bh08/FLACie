@@ -169,3 +169,11 @@ test('a limit the owner resets early is noticed: the week is looked at again eve
   const r = new Runner(cfg), b = r.accounts.get('a1'), said = []; b.checkLogin = async () => true; b.prompt = t => said.push(t); Object.assign(b.st, { state: 'limit', wanted: true, item: null, later: ['the new Home'] }); b.st.usage.resetsAt = new Date(Date.now() + 7200000).toISOString();
   await b.tick(); assert.equal(said.length, 0); assert.equal((await r.command({ type: 'reset', account: 'a1' })).ok, true); assert.match(said[0], /the new Home/); assert.notEqual(b.st.state, 'limit');
 });
+test('the night walks: once a night, between one and six, and not when the app is the one that walked last', async () => {
+  const { cfg, wt, g } = setup(); for (const d of ['android', 'ipodsync']) { fs.mkdirSync(path.join(wt, d)); fs.writeFileSync(path.join(wt, d, 'x'), '1'); }
+  const land = (m) => { g(wt, 'add', '.'); g(wt, 'commit', '-qm', m); g(wt, 'push', '-q', 'origin', 'HEAD:ui/living-sleeve'); return g(wt, 'rev-parse', 'HEAD'); }, at = () => g(wt, 'ls-remote', 'origin', 'refs/heads/night/walks').split(/\s/)[0], first = land('app');
+  await new Runner({ ...cfg, mainRepo: wt }).nightWalks(new Date(2026, 11, 25, 2)); assert.equal(at(), '', 'a PC without the list starts none');
+  const r = new Runner({ ...cfg, mainRepo: wt, can: ['board'] }); await r.nightWalks(new Date(2026, 11, 25, 0, 59)); await r.nightWalks(new Date(2026, 11, 25, 6)); assert.equal(at(), '');
+  await r.nightWalks(new Date(2026, 11, 25, 1)); assert.equal(at(), first); fs.writeFileSync(path.join(wt, 'android/x'), '2'); const second = land('phone'); await r.nightWalks(new Date(2026, 11, 25, 3)); assert.equal(at(), first, 'once a night');
+  await r.nightWalks(new Date(2026, 11, 26, 1)); assert.equal(at(), second); fs.writeFileSync(path.join(wt, 'docs/x'), '1'); land('words'); await r.nightWalks(new Date(2026, 11, 27, 1)); assert.equal(at(), second, 'the same app is not walked again');
+});

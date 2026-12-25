@@ -34,6 +34,23 @@ test('a station: each of its stations is saved by itself, and Play plays every s
   await expect(page.locator('.tracks .track').first()).toBeVisible();
 });
 
+// 4l0 (25 Dec): the mix page on every size, and a mix there is not, with a name far too long for one line
+test('a mix fits every size, and one that cannot be made says so', async ({ page }) => {
+  await signIn(page);
+  const inside = () => page.evaluate(() => ({
+    wide: document.documentElement.scrollWidth - innerWidth,
+    out: [...document.querySelectorAll('.radio-one h1, .radio-one h2, .radio-one p, .radio-one button, .radio-one a, .radio-one .track-title')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.left < -1 || b.right > innerWidth + 1); }).map((e) => e.textContent!.trim()),
+    cut: [...document.querySelectorAll('.radio-one h1, .radio-one p, .radio-actions .k-btn span')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent!.trim()),
+  }));
+  const sizes = [[320, 568], [390, 844], [820, 1180], [1280, 720], [1920, 1080]] as const;
+  await page.goto('/radio/station/teststation'); await expect(page.locator('.radio-one .tracks .track')).toHaveCount(3, { timeout: 30_000 });
+  for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await expect.poll(inside, { message: `${width}` }).toEqual({ wide: expect.any(Number), out: [], cut: [] }); expect((await inside()).wide, `${width}`).toBeLessThanOrEqual(1); }
+  const long = 'zzqx' + 'averyveryverylongwordwithoutaspace'.repeat(3);
+  await page.goto('/radio/station/' + long); await expect(page.locator('.radio-one')).toContainText('No mix for', { timeout: 30_000 });
+  await expect(page.getByRole('link', { name: 'Back to Radio' })).toBeVisible();
+  for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await expect.poll(async () => (await inside()).wide, { message: `${width} long` }).toBeLessThanOrEqual(1); expect((await inside()).out, `${width} long`).toEqual([]); }
+});
+
 // 1f5 (24 Dec): the page drew forty rows and then only said how many more there were. Three first, then Show more, as every list inside a page
 test('a station: three songs, then Show more, and a press on a row plays the whole mix', async ({ page }) => {
   for (const [w, h] of [[1440, 900], [320, 700]] as const) {

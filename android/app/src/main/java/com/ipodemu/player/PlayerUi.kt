@@ -93,6 +93,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
@@ -1525,11 +1526,11 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
 }
 
 /** Home's top line: the search box (a tap opens the keyboard, the results show as you type) and the account; the half circle starts right under it
- *  (3r4 and 3s7, 22 Dec: no greeting). */
+ *  (3r4 and 3s7, 22 Dec). The greeting is said inside the box for a few seconds, so nothing on the page moves for it (4j5). */
 @Composable
 private fun HomeHero(nav: PlayerNav, account: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        HeaderWithChip(Modifier.weight(1f), title = false) { HomeSearchField(nav, Modifier.fillMaxWidth()) }
+        HeaderWithChip(Modifier.weight(1f), title = false) { HomeSearchField(nav, Modifier.fillMaxWidth(), greets = true) }
         account()
     }
 }
@@ -1540,8 +1541,9 @@ private fun HomeHero(nav: PlayerNav, account: @Composable () -> Unit) {
  * (the field moves between the hero and the results' top, and the person is mid-word).
  */
 @Composable
-private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus: Boolean = false, onSubmit: () -> Unit = {}) {
+private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus: Boolean = false, greets: Boolean = false, onSubmit: () -> Unit = {}) {
     val app = LocalApp.current
+    var typing by remember { mutableStateOf(false) }
     val fr = remember { FocusRequester() }
     if (focus) LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
     var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(app.ui.searchQuery, androidx.compose.ui.text.TextRange(app.ui.searchQuery.length))) }
@@ -1559,12 +1561,17 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
         GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), Color.White.copy(alpha = .8f))
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
             // whole words that fit, never cut off (owner, 7 Dec): the long line, then "Search", then nothing as the box narrows beside the song's chip
-            if (app.ui.searchQuery.isEmpty()) androidx.compose.foundation.layout.BoxWithConstraints {
-                val words = if (maxWidth >= 205.dp) "Search songs, albums, artists" else if (maxWidth >= 52.dp) "Search" else ""
-                if (words.isNotEmpty()) KitTxt(words, KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
+            if (app.ui.searchQuery.isEmpty()) {
+                val hint: @Composable () -> Unit = {
+                    androidx.compose.foundation.layout.BoxWithConstraints {
+                        val words = if (maxWidth >= 205.dp) "Search songs, albums, artists" else if (maxWidth >= 52.dp) "Search" else ""
+                        if (words.isNotEmpty()) KitTxt(words, KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
+                    }
+                }
+                if (greets) SearchHello(quiet = typing || app.ui.homeSearching, hint) else hint()
             }
             androidx.compose.foundation.text.BasicTextField(field, { field = it; app.ui.searchQuery = it.text; if (it.text.isNotEmpty()) app.ui.homeSearching = true },
-                Modifier.fillMaxWidth().focusRequester(fr).semantics { contentDescription = "Search" },
+                Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { typing = it.isFocused }.semantics { contentDescription = "Search" },
                 singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 // the keyboard's search key opens all the results, as "All results" does (owner, 6 Dec: it only hid the keyboard)

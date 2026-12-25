@@ -17,9 +17,10 @@ object ListeningWeek {
         (if (minutes < 60) "$minutes min" else if (minutes % 60 == 0) "${minutes / 60} h" else "${minutes / 60} h ${minutes % 60} min") + " of music this week" +
             (if (artists > 1 && !artist.isNullOrEmpty()) ", $artist the most" else "")
 
-    /** The same [line] for a small corner (4j5): "41 min this week" and, under it, "mostly Radiohead". */
-    fun short(line: String): String {
+    /** The same [line] for one short line (4j5), longest first: with the artist, then only the time. None when nothing was played. */
+    fun short(line: String): List<String> {
+        if (line.isEmpty() || line.startsWith("Nothing")) return emptyList()
         val p = line.replace(" of music this week", " this week").split(", ", limit = 2)
-        return if (p.size < 2) p[0] else p[0] + "\nmostly " + p[1].removeSuffix(" the most")
+        return if (p.size < 2) listOf(p[0]) else listOf(p[0] + ", mostly " + p[1].removeSuffix(" the most"), p[0])
     }
 }

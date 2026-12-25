@@ -12,12 +12,12 @@
   },
   {
    "name": "Without a connection the mix plays what is saved",
-   "web": null,
+   "web": "none: the website itself needs the connection; the bar says so when it is lost",
    "phone": null
   },
   {
    "name": "A row never says Streaming and Recently downloaded at once",
-   "web": null,
+   "web": "RadioStationsTests: a streamed row carries no added date, so Recently downloaded cannot show; 3v2 spec finds no Streaming on a row",
    "phone": null
   },
   {
@@ -32,7 +32,7 @@
   },
   {
    "name": "New before and after",
-   "web": null,
+   "web": "Mix page and search, phone and desktop size, before and after on the Hub, looked at 25 Dec",
    "phone": null
   },
   {

@@ -38,7 +38,9 @@ public class DjAskUnderstandTests
         /// <summary>What the DJ asked to download, and the answer (null: found nowhere).</summary>
         public List<string> Fetched = [];
         public Func<string, AlexaRequested?> Fetch = _ => null;
-        public Task<AlexaRequested?> RequestDownloadAsync(string words, CancellationToken ct) { Fetched.Add(words); return Task.FromResult(Fetch(words)); }
+        public Task<AlexaRequested?> RequestDownloadAsync(string words, CancellationToken ct) { Fetched.Add(words); return Hang ? new TaskCompletionSource<AlexaRequested?>().Task : Task.FromResult(Fetch(words)); }
+        /// <summary>The catalog never answers.</summary>
+        public bool Hang;
         public Dictionary<string, string> Picked = [];
         public IReadOnlyDictionary<string, string> Chosen => Picked;
         public void NoteChosen(string title, string song) => Picked[title] = song;

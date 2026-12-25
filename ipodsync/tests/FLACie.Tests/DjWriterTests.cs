@@ -285,4 +285,21 @@ public class DjWriterTests : IDisposable
         var c = v.Current; c.Voice = "melotts"; v.Save(c, null);
         Assert.Equal("aura-1:helios", Load().Current.Voice);
     }
+
+    // 4i7: the time that is not now, a claim nobody holds, a feel the song has not got
+    [Theory]
+    [InlineData("this morning", "", "Here's Smack That for this morning, Akon with Eminem.", true)]
+    [InlineData("this morning", "", "Here's Smack That for this evening, Akon with Eminem.", false)]
+    [InlineData("this evening", "", "Here's Smack That for tonight, Akon with Eminem.", true)]
+    [InlineData("this evening", "", "Here's Smack That for your friday, Akon with Eminem.", false)]
+    [InlineData("", "", "Here's Smack That, their biggest hit, Akon with Eminem.", false)]
+    [InlineData("", "", "Here's Smack That, a debut that went platinum, Akon with Eminem.", false)]
+    [InlineData("", "a big one", "Here's a gentle one, Smack That, Akon with Eminem.", false)]
+    [InlineData("", "a gentle one", "Here's a gentle one, Smack That, Akon with Eminem.", true)]
+    [InlineData("", "a gentle one", "Turning it louder now, Smack That, Akon with Eminem.", false)]
+    public void A_line_says_only_the_time_the_facts_and_the_feel_that_are_so(string time, string feel, string line, bool ok)
+    {
+        var f = DjWriter.FactsOf(Req(), Template, now) with { Colour = time, Feel = feel, Day = "", TimeOfDay = "", Context = "", Open = false };
+        Assert.Equal(ok, DjWriter.Check(line, f, []) is not null);
+    }
 }

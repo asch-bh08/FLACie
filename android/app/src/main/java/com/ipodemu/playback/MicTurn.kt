@@ -21,6 +21,13 @@ object MicTurn {
     const val NO_ANSWER = "Sorry, no answer in time. Try again."
     const val NOTHING_HEARD = "Didn't hear anything"
 
+    /** The words of a turn (24 Dec, 4i7): the recogniser's [final] words, or what it had written down so far ([partial]) when it ended with nothing, failed, or
+     *  handed over only the end of it; null when nothing was heard. */
+    fun words(final: String?, partial: String?): String? {
+        val f = final?.trim().orEmpty(); val p = partial?.trim().orEmpty()
+        return (if (f.isEmpty() || p.length > f.length && p.endsWith(" $f", ignoreCase = true)) p else f).ifEmpty { null }
+    }
+
     fun heard(text: String) = "Heard: “${text.trim().take(60)}” · Working…"
 
     /** What the answer did, in a line: its own words, else the step it carried out. */

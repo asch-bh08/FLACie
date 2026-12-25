@@ -542,20 +542,24 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val body = DjAskAnswer.body(text, cur?.title, cur?.artist, djSurface, java.time.LocalDateTime.now().hour, search, recent)
         val ticket = askGate.begin()
         val askedAt = android.os.SystemClock.elapsedRealtime()
-        fun carryOut(a: DjAskAnswer, from: String) {
+        fun carryOut(answer: DjAskAnswer, from: String) {
+            val a = DjAskRunner.honest(askPlayer, answer)
+            // named songs the library here has not heard of yet: looked for now, not at the next sync
+            if (a !== answer) App.of(ctx).library.lookAgain()
+            if (a.say.isNotBlank()) askGate.answerSaid()
             Diag.add("heard", "\"${text.take(120)}\" -> ${a.say.take(120)} ($from, ${android.os.SystemClock.elapsedRealtime() - askedAt} ms)")
             askedQuestion = null
             carryingOut = true
             try { DjAskRunner.run(askPlayer, a) } finally { carryingOut = false }
             val phoneVoice = a.intent == OfflineAsk.INTENT
-            if (a.say.isNotBlank() && (a.clip != null || a.deviceVoice || phoneVoice)) try { voice().say(DjCue(a.say, a.say, a.clip, a.deviceVoice || phoneVoice)) } catch (_: Exception) { }
+            if (a.say.isNotBlank() && (a.clip != null || a.deviceVoice || phoneVoice || a !== answer)) try { voice().say(DjCue(a.say, a.say, a.clip, a.deviceVoice || phoneVoice || a !== answer)) } catch (_: Exception) { }
             // an ask step's question the line did not already say: said in the phone's voice
             askedQuestion?.takeIf { !it.trim().equals(a.say.trim(), ignoreCase = true) }?.let { djSay(it) }
             done(a)
         }
         // FLACie Web can't be asked (no signal, or no answer in time): the phone understands "play X" itself, from its downloads when there is no signal
         fun onPhone(why: OfflineAsk.Why) = askExec.execute {
-            val a = try { OfflineAsk.answer(text, why, offlineLib()) } catch (e: Exception) { DjAskAnswer(DjAskDo.NONE, if (why == OfflineAsk.Why.NO_SIGNAL) "No signal." else "I couldn't reach the server.", intent = OfflineAsk.INTENT) }
+            val a = try { OfflineAsk.answer(text, why, offlineLib(), cur) } catch (e: Exception) { DjAskAnswer(DjAskDo.NONE, if (why == OfflineAsk.Why.NO_SIGNAL) "No signal." else "I couldn't reach the server.", intent = OfflineAsk.INTENT) }
             // in the search box's mic, words that play nothing fill the search
             val out = if (search && a.doThis == DjAskDo.NONE) DjAskAnswer(DjAskDo.SEARCH, "", intent = OfflineAsk.INTENT) else a
             handler.post { if (askGate.age(ticket) != null) carryOut(out, "phone, ${why.name.lowercase()}") else Diag.add("heard", "\"${text.take(60)}\": the phone's answer dropped (something else was asked)") }
@@ -600,7 +604,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         Thread({
             for (i in 0 until 120) {
                 try { Thread.sleep(5_000) } catch (_: InterruptedException) { return@Thread }
-                if (askGate.landed(ticket) == DjAskGate.Landed.DROP) { Diag.add("heard", "\"$title\": no longer waited for (something else was asked or played)"); return@Thread }
+                if (askGate.landed(ticket) == DjAskGate.Landed.DROP && a.waitAddTo == null) { Diag.add("heard", "\"$title\": no longer waited for (something else was asked or played)"); return@Thread }
                 val landed = try { djWeb.djLanded(artist, title) } catch (_: Exception) { false }
                 if (landed) {
                     // the phone's library learns of the song at its next sync; by title until then nothing is played
@@ -611,7 +615,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                     if (t != null) {
                         handler.post {
                             val how = askGate.landed(ticket)
-                            if (how == DjAskGate.Landed.DROP) return@post
+                            if (how == DjAskGate.Landed.DROP) {
+                                // something else plays by now: left alone, but the playlist it was asked into still gets it (4i7)
+                                a.waitAddTo?.let { com.ipodemu.library.DjPlaylistEdits(App.of(ctx).userData).add(it, listOf(t.path)); done(DjAskAnswer(DjAskDo.NONE, "${t.title} is here. It's in $it.")) }
+                                return@post
+                            }
                             // "... and add it to pop (and shuffle pop)": added now it is here, then that playlist shuffled with it first
                             val list = a.waitAddTo
                             var order = listOf(t)
@@ -648,7 +656,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         override fun play(list: List<Track>, title: String, shuffle: Boolean) = this@PlayerController.play(list, 0, shuffle = shuffle, context = title.ifBlank { null })
         // "more like this" / "less like this" send replace: what was up next goes, these take its place (the DJ agent, 25 Nov: the phone only added)
         override fun upNext(list: List<Track>, replace: Boolean) {
-            if (replace) { val at = exo.currentMediaItemIndex; if (at >= 0 && exo.mediaItemCount > at + 1) exo.removeMediaItems(at + 1, exo.mediaItemCount) }
+            // (on shuffle the songs still to come are not the ones after it in the list: 4i7)
+            if (replace) clearUpNext()
             list.asReversed().forEach { addNext(it) }
         }
         override fun next() = this@PlayerController.next()
@@ -951,7 +960,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     private fun djSayWhenAnswered(t: Track, body: String, waitMs: Long) {
-        val askedAt = android.os.SystemClock.uptimeMillis()
+        val askedAt = android.os.SystemClock.uptimeMillis(); val answers = askGate.said
         djExec.execute {
             var why = ""
             val cue = try { djWeb.djNext(body) } catch (e: Exception) { why = e.message ?: e.javaClass.simpleName; null }
@@ -959,9 +968,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (cue == null) { Diag.add("dj", "no line for \"${t.title}\" (${why.ifEmpty { "the server had none" }}, $took ms)"); return@execute }
             handler.post {
                 val late = android.os.SystemClock.uptimeMillis() - askedAt > waitMs
-                val say = !late && current?.path == t.path && djOn && exo.playWhenReady && djVoice?.speaking != true && !LiveRadio.isLive(t)
+                val say = !late && current?.path == t.path && djOn && exo.playWhenReady && djVoice?.speaking != true && askGate.said == answers && !LiveRadio.isLive(t)
                 Diag.add("dj", "line for \"${t.title}\" in $took ms: " + when {
-                    say -> "the DJ says it"; late -> "too late"; current?.path != t.path -> "another song is playing"; djVoice?.speaking == true -> "the DJ is already talking"; else -> "the DJ is off or paused" })
+                    say -> "the DJ says it"; late -> "too late"; current?.path != t.path -> "another song is playing"; djVoice?.speaking == true || askGate.said != answers -> "the DJ is already talking"; else -> "the DJ is off or paused" })
                 if (say) voice().say(cue, exo.currentPosition)
             }
         }
@@ -1794,7 +1803,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         djAsk()
         // started from a playlist or album: the DJ says so over the first song, "Shuffling Pop" or "Playing Pop" (once per queue start; a shuffle toggled later says nothing)
         // a song played from Search or Home: with First song on the DJ introduces it (owner, 6 Nov: "…")
-        DjCoordinator.queueLine(context, from, djSettings.firstSong)?.let { djQueueStart(first[firstIndex], it) }
+        // (an answer's own queue is announced by the answer: 4i7, one voice at a time)
+        if (!carryingOut) DjCoordinator.queueLine(context, from, djSettings.firstSong)?.let { djQueueStart(first[firstIndex], it) }
         ctx.startService(Intent(ctx, PlaybackService::class.java))
         handler.postDelayed({ checkQueueLow() }, 1500)
         if (split != null) addTheRest(list, split, gen)

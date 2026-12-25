@@ -45,6 +45,10 @@ class DjAskGate(private val clock: () -> Long = { android.os.SystemClock.elapsed
         else -> Landed.UP_NEXT
     }
 
+    /** Goes up with every answer said: a line between songs asked for before it is not said over it or after it (4i7: one voice at a time). */
+    @Volatile var said = 0; private set
+    fun answerSaid() { said++ }
+
     /** Ms since [ticket] was asked, or null when it is not the latest. */
     fun age(ticket: Int): Long? = if (ticket == seq) clock() - startedAt else null
 

@@ -17,9 +17,10 @@ const at = (f) => path.join(REPO, f), read = (f) => fs.readFileSync(at(f), 'utf8
 const files = () => FILES.filter((f) => fs.existsSync(at(f)));
 const py = (script, args = [], env) => run(PY, [path.join(HANDOFF, script), ...args], { cwd: REPO, env });
 
+const order = (id) => Number(id[0]) * 260 + (id.charCodeAt(1) - 97) * 10 + Number(id[2]);
 /** 3x3 -> 3x4, 3x9 -> 3y0, 3z9 -> 4a0. */
 export function bump(id) {
-  const n = Number(id[0]) * 260 + (id.charCodeAt(1) - 97) * 10 + Number(id[2]) + 1;
+  const n = order(id) + 1;
   if (n >= 2600) throw new Refused('no free id left');
   return `${Math.floor(n / 260)}${String.fromCharCode(97 + Math.floor((n % 260) / 10))}${n % 10}`;
 }
@@ -149,10 +150,12 @@ export async function boardOp(o) {
     check();
     if (op !== 'add' && !isOpen(state.id)) throw new Refused(`${state.id} is not an open ask`);
     if (op === 'add') {
-      // (log-ask.py gets the newest list first and refuses a number another computer took meanwhile: then the next one, 24 Dec)
-      for (let i = 0; ; i++) {
-        state.id = nextId(read('docs/QUEUE-OPEN.md'), read('docs/QUEUE-DONE.md'));
-        try { privateIndex((env) => py('log-ask.py', [state.id, state.text, state.text], env)); break; } catch (e) { if (i > 4 || !/is taken already/.test(e.message)) throw e; }
+      // counted over the newest list there is, not only this computer's; a number that is refused all the same is stepped over. log-ask.py refuses one that
+      // another computer took, without always bringing that list in, so the same number was tried five times (25 Dec)
+      for (let i = 0, not = null; ; i++) {
+        const far = git(['fetch', '-q', 'origin', BRANCH], { must: false }).ok ? FILES.slice(1, 3).map((f) => git(['show', `FETCH_HEAD:${f}`], { must: false }).out ?? '') : [];
+        const n = nextId(read('docs/QUEUE-OPEN.md'), read('docs/QUEUE-DONE.md'), ...far); state.id = not && order(n) <= order(not) ? bump(not) : n;
+        try { privateIndex((env) => py('log-ask.py', [state.id, state.text, state.text], env)); break; } catch (e) { if (i > 20 || !/is taken already/.test(e.message)) throw e; not = state.id; }
       }
     } else if (op === 'done') {
       privateIndex((env) => py('close-ask.py', [state.id, `${by ? `by ${by}, ` : ''}${where}`], env));

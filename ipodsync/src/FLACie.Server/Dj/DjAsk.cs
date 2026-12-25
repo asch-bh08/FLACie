@@ -548,6 +548,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     /// </summary>
     public async Task<DjAskAnswer> AnswerAsync(IDjAskUser u, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct = default, int? localHour = null)
     {
+        began.Value ??= Environment.TickCount64;
         // lower case, no punctuation, every word kept (Normalise drops a trailing "again", the word that matters here)
         var said = Regex.Replace(Regex.Replace(DjAskRules.Uncensor(text ?? "").ToLowerInvariant().Replace("’", "'").Replace("'", ""), @"[^\p{L}\p{N}&\- ]+", " "), @"\s+", " ").Trim();
         said = Regex.Replace(said, @"^(?:hey |ok |okay )?(?:dj )?(?:please |can you |could you )*", "").Trim();
@@ -836,7 +837,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
                 return cur is null ? DjAskAnswer.Said("Nothing's playing right now.") : DjAskAnswer.Said($"That's {cur.Artist}.");
             case AskIntent.ThumbsDown:
                 if (cur is null) return DjAskAnswer.Said("Nothing's playing right now.");
-                try { await u.RateAsync(cur, 1); } catch (Exception) { return DjAskAnswer.Said("Sorry, I couldn't save that."); }
+                try { await u.RateAsync(cur, 1).WaitAsync(Left(), ct); } catch (Exception) { return DjAskAnswer.Said("Sorry, I couldn't save that."); }
                 return new(DjAskDo.Next, "Fair enough. I won't play that as much.");
             case AskIntent.MoreLike:
             {
@@ -1198,7 +1199,8 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         {
             if (p.What is null) return DjAskAnswer.Said("Nothing's playing right now.");
             // not in the library: fetched, then added (and played) by the player when it lands
-            var req = await FetchAsync(u, p.What, ct);
+            var (req, slow) = await FetchAsync(u, p.What, ct);
+            if (slow) return DjAskAnswer.Said(TooSlow);
             if (req is null) return DjAskAnswer.Said($"I can't find {p.What} anywhere, sorry.");
             if (req.InLibrary && u.FindSong(req.Artist, req.Title) is { } have && Playable(have)) song = have;
             else return new(DjAskDo.None, $"Getting {T(req.Title)} by {req.Artist}. I'll add it to {name} when it lands.", Wait: new(req.Artist, req.Title, name, p.Then == "shuffle"));
@@ -1268,12 +1270,11 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     }
 
     /// <summary>A download of what was said, as Alexa fetches it; null when it is nowhere.</summary>
-    static async Task<AlexaRequested?> FetchAsync(IDjAskUser u, string what, CancellationToken ct)
+    async Task<(AlexaRequested? Got, bool Slow)> FetchAsync(IDjAskUser u, string what, CancellationToken ct)
     {
         var q = VoiceParser.FromRaw("play " + what);
         var words = q.Title is { Length: > 0 } ti ? (q.Artist is { Length: > 0 } ar ? $"{ti} {ar}" : ti) : q.Album ?? q.Raw ?? q.Artist ?? what;
-        if (words.Trim().Length < 2) return null;
-        try { return gathering.Value ? null : await u.RequestDownloadAsync(words, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { return null; }
+        return words.Trim().Length < 2 ? (null, false) : await SearchAsync(u, words, ct);
     }
 
     static string? NearArtist(List<Track> songs, string said)
@@ -1551,7 +1552,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
                     // F11: several versions match: own plays, popularity, then the title said; the rest kept for "not that one"
                     // with an artist said, only theirs, but still ranked: "out of space by the prodigy" played a demo (owner, 9 Nov)
                     var versions = DjPick.SameTitle(u, t0).Where(x => Playable(x) && ArtistFits(query.Artist, x)).Prepend(t0).DistinctBy(x => x.Path).ToList();
-                    if (query.Artist is not { Length: > 0 } && versions.Count > 1) await u.LookUpPopularityAsync(versions, ct);
+                    if (query.Artist is not { Length: > 0 } && versions.Count > 1) await Task.WhenAny(u.LookUpPopularityAsync(versions, CancellationToken.None), Task.Delay(TimeSpan.FromSeconds(1), ct));   // (what is known by then will do)
                     var ranked = DjPick.Rank(u, versions, query.Title ?? what);
                     // the version picked before with "the other one" comes first
                     if (Chosen(u, t0) is { } mk && ranked.FirstOrDefault(v => Matching.MatchKey(v) == mk) is { } picked)
@@ -1589,8 +1590,8 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         // not in the library: fetched as Alexa fetches it, and played when it lands
         var words = query.Title is { Length: > 0 } ti ? (query.Artist is { Length: > 0 } ar ? $"{ti} {ar}" : ti) : query.Album ?? query.Raw ?? query.Artist ?? what;
         if (words.Trim().Length < 2) return DjAskAnswer.Said(DidntCatch);
-        AlexaRequested? req;
-        try { req = gathering.Value ? null : await u.RequestDownloadAsync(words, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { req = null; }
+        var (req, slow) = await SearchAsync(u, words, ct);
+        if (slow) return DjAskAnswer.Said(TooSlow);
         if (req is null) return DjAskAnswer.Said("Can't find that one anywhere, sorry.");
         if (req.InLibrary && u.FindSong(req.Artist, req.Title) is { } have && Playable(have))
             return new(DjAskDo.Play, $"{T(have.Title)}, by {have.Artist}.", [have.Path], T(have.Title));

@@ -8,7 +8,7 @@ namespace FLACie.Tests;
 /// <summary>
 /// 4i7 (24 Dec): the 22 points the DJ is held to, by neutral names, and where each is proved. The phone's twins are in DjFaultListTest.kt.
 /// Understanding: 1 misheard names, 2 moods and feelings, 3 follow-ups, 4 clipped speech, 5 everyday controls (DjProbeTests, here).
-/// Sound and queue: 6 the right song and version (DjPickTests, DjVersionTests, here), 7 no silence after an ask (here), 8 no late voice (DjLandedTests, PlayerDjTests),
+/// Sound and queue: 6 the right song and version (DjPickTests, DjVersionTests, here), 7 no silence after an ask (here), 8 no late voice (DjConversationWebTests, PlayerDjTests),
 /// 9 one voice at a time (PlayerDjTests), 10 smooth volume (DjVoiceVolumeTests, DjSoundsTests), 11 the queue in the order asked for (DjChainTests, here).
 /// Script: 12 names said right (DjNamesSaidTests), 13 no line twice (DjPlannerTests, DjServiceTests), 14 facts only (DjWriterTests), 15 the mood words fit the song
 /// (DjPlannerTests), 16 the time of day (DjPlannerTests, DjSwitches).
@@ -140,5 +140,35 @@ public class DjFaultListTests
             Assert.True(songs.Count >= 20, $"{said}: {songs.Count}"); Assert.Equal(songs.Count, songs.DistinctBy(t => t.Path).Count());
             Assert.All(songs.Zip(songs.Skip(1)), p => Assert.NotEqual(p.First.Artist, p.Second.Artist));
         }
+    }
+
+    // 22: the catalog never answers, and the ask is over inside the phone's own wait all the same; nothing is claimed about the song
+    [Theory]
+    [InlineData("play halo by beyonce")][InlineData("add halo by beyonce to driving")][InlineData("play thriller and play halo and play hotel california")]
+    public async Task An_ask_is_answered_in_time_when_the_search_hangs(string said)
+    {
+        var u = Library(); u.Hang = true;
+        var took = System.Diagnostics.Stopwatch.StartNew();
+        var a = await new DjAskEngine { AskTime = TimeSpan.FromMilliseconds(400) }.AnswerAsync(u, said, null, []).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(took.ElapsedMilliseconds < 4000, $"{took.ElapsedMilliseconds} ms"); Assert.NotEqual("", a.Say); Assert.DoesNotContain("anywhere", a.Say); Assert.Null(a.Wait);
+    }
+
+    // 17, 18: what the phone is told about a song being fetched: the playlist it goes into and the shuffle after it
+    [Fact]
+    public void The_phone_is_told_which_playlist_a_fetched_song_goes_into()
+    {
+        var w = DjAskService.Json(new DjAskAnswer(DjAskDo.None, "Getting it.", Wait: new("Corona", "Baby Baby", "Pop", true)))["wait"]!;
+        Assert.Equal("Pop", (string?)w["addTo"]); Assert.True((bool)w["shuffle"]!);
+        var plain = DjAskService.Json(new DjAskAnswer(DjAskDo.None, "Getting it.", Wait: new("Corona", "Baby Baby")))["wait"]!;
+        Assert.Null(plain["addTo"]); Assert.Null(plain["shuffle"]);
+    }
+
+    // 21: the phone's own addresses of songs played lately are found here, so a mix does not begin with what has just been heard
+    [Fact]
+    public void Songs_played_lately_on_the_phone_are_known_by_their_Jellyfin_item()
+    {
+        var t = DjProbeTests.G("Breathe", "The Prodigy", "Electronic");
+        var known = DjAskEndpoints.Known([t.Path, $"http://music.test/Audio/{t.JellyfinId}/stream?static=true", "/storage/Music/unknown.flac"], p => p == t.Path ? t : null, id => id == t.JellyfinId ? t : null);
+        Assert.Equal([t.Path, t.Path], known);
     }
 }

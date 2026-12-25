@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
+import { fitsEverywhere } from './sizes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -56,6 +57,11 @@ check('a search that finds nothing shows nothing else', has(ui, 'No setting matc
 // 1y7: your listening from another app, deep in Settings as on the web, with its file button
 ui = await look('listening'); shot(path.join(SHOTS, '0-find-taste.png'));
 check('"listening" finds the taste import, with its button', has(ui, 'Your listening from another app') && has(ui, 'Choose file') && has(ui, 'Spotify, YouTube Music'));
+// 1r1: Settings says that brought-in plays give way to real ones, and the row fits every size, with pictures (the keyboard put away first)
+const LESS = /The more you play here, the less they count/;
+check('it says they count less the more is played here', ui.some((x) => LESS.test(label(x))), ui.map(label).filter(Boolean).slice(0, 8).join(' | '));
+if (/mInputShown=true/.test(String(sh('dumpsys input_method', { quiet: true })))) { key('KEYCODE_BACK'); await sleep(800); }
+await fitsEverywhere({ name: 'taste-setting', there: LESS, check, shots: SHOTS });
 ui = await look('volume'); shot(path.join(SHOTS, '0-find-volume.png'));
 check('"volume" finds the DJ volume', has(ui, 'DJ volume') && !has(ui, 'No setting matches') && !has(ui, 'Music under the DJ'));
 key('KEYCODE_BACK'); await sleep(800);

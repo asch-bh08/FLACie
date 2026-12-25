@@ -390,6 +390,18 @@ window.flacie = (() => {
       if (!liveUp && left && !audio.paused && !(liveCameAt > asked)) setTimeout(() => { if (!audio.paused && !(liveCameAt > asked)) liveClear(left - 1); }, Math.max(0, 1000 - (performance.now() - asked))); });
   };
   audio.addEventListener("stalled", () => liveClear());
+  // every silence goes into the server's radio log with its cause, once it is over and the line works again (1h4, 25 Dec)
+  let liveQuietAt = 0, liveQuietOf = "", liveQuietPos = 0;
+  const liveQuiet = () => { if (!liveQuietAt && liveJoined && isLive(audio.src)) { liveQuietAt = performance.now(); liveQuietOf = new URL(audio.src, location.href).pathname; liveQuietPos = livePos; } };
+  const liveHeardAgain = () => {
+    if (!liveQuietAt) return;
+    const u = new URL(audio.src || "/", location.href);
+    if (u.pathname !== liveQuietOf) { liveQuietAt = 0; return; }
+    if (liveHolding || audio.paused || audio.muted || audio.readyState < 3 || !(audio.currentTime > 0)) return;
+    const secs = (performance.now() - liveQuietAt) / 1000; liveQuietAt = 0;
+    if (secs >= 0.3) fetch(`${u.pathname}/silent?p=${encodeURIComponent(u.searchParams.get("p") ?? "")}&secs=${secs.toFixed(2)}&at=${liveQuietPos.toFixed(1)}`, { method: "POST", credentials: "same-origin", keepalive: true }).catch(() => { });
+  };
+  audio.addEventListener("timeupdate", liveHeardAgain);
   const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
   const liveReconnect = (why) => {
     const src = audio.src;
@@ -399,7 +411,7 @@ window.flacie = (() => {
     const go = () => {
       liveTimer = 0;
       if (audio.src !== src) return;
-      liveComing(); livePlayed = false; liveHoldOff(); liveCame = 0;
+      liveComing(); if (why !== "resume") liveQuiet(); livePlayed = false; liveHoldOff(); liveCame = 0;
       const u = liveBase(src); u.searchParams.set("r", Date.now().toString(36));
       // Play after a pause joins it live; a dropped line goes on from where the sound stopped
       // (at: the second it was heard to; of: the connection that second is counted in, which is not always the last one tried)
@@ -414,20 +426,20 @@ window.flacie = (() => {
   // sound again: a reconnect still waiting to happen is called off (owner, 14 Dec: "…": one queued during a slow start
   // went ahead a moment after the station had begun, and cut it)
   audio.addEventListener("playing", () => { if (!liveHolding) liveTries = 0; livePlayed = true; liveJoined = isLive(audio.src); clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
-  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveHoldOff(); livePausedAt = performance.now(); } });
+  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveQuietAt = 0; liveHoldOff(); livePausedAt = performance.now(); } });
   audio.addEventListener("play", () => {
     if (isLive(audio.src) && livePausedAt && performance.now() - livePausedAt > 1500) { livePausedAt = 0; liveTries = 0; liveReconnect("resume"); }
   });
   audio.addEventListener("waiting", () => {
     if (!isLive(audio.src)) return;
     // ran dry once playing: bank a cushion again rather than stutter back in on every scrap
-    if (livePlayed && !audio.paused) { if (!liveHolding) send("OnLiveDry", audio.currentTime); liveHold(); return; }
+    if (livePlayed && !audio.paused) { liveQuiet(); if (!liveHolding) send("OnLiveDry", audio.currentTime); liveHold(); return; }
     clearTimeout(liveStall);
     // stuck means the sound has stopped moving: 8 s once a station has played, 25 s for its first start (some take a while to fill up)
     const at = audio.currentTime, src = audio.src;
     liveStall = setTimeout(() => { if (audio.src === src && !audio.paused && audio.currentTime <= at + 0.5) liveReconnect("stall"); }, livePlayed ? 8000 : 25000);
   });
-  audio.addEventListener("ended", () => { if (isLive(audio.src)) { liveReconnect("ended"); return; } endedAt = performance.now(); stopNext = false; send("OnEnded"); });
+  audio.addEventListener("ended", () => { if (isLive(audio.src)) { liveQuiet(); liveReconnect("ended"); return; } endedAt = performance.now(); stopNext = false; send("OnEnded"); });
   // buffering: the play button shows a spinner (html.buffering) from the moment a song is asked for until it has data to play
   const root = document.documentElement;
   const buffering = on => { root.classList.toggle("buffering", !!on); };

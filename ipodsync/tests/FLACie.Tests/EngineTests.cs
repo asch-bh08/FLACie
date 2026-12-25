@@ -264,4 +264,16 @@ public class EngineTests
         Assert.Single(picks, p => p.Track is { } t && t.Title.StartsWith("Follow Me"));
         Assert.True(others.All(o => Has(picks, o)), "the other songs come instead");
     }
+
+    /// <summary>25 Dec (4j7): a club mix goes on with mixes and songs, never with a live take of something else; after a live take other live ones may come.</summary>
+    [Theory]
+    [InlineData("Dreamer (Club Mix)", "Follow Me (Extended Mix)", "Long Way Down (Live)")]
+    [InlineData("Dreamer (Live)", "Long Way Down (Live)", "Follow Me (Extended Mix)")]
+    public void A_queue_of_versions_goes_on_with_its_own_kind(string playing, string comes, string stays)
+    {
+        var on = Song(playing, "Livin' Joy", "Dance");
+        Track[] all = [on, Song("Follow Me (Extended Mix)", "Jam", "Dance"), Song("Long Way Down (Live)", "Nova", "Dance"), Song("Plain", "Third", "Dance")];
+        var picks = Next(all, all.Select(t => Heard(t, 5)).ToList(), all.ToDictionary(t => t, _ => Club), [on], new EngineOptions(Take: 12));
+        Assert.Contains(picks, p => p.Track?.Title == comes); Assert.DoesNotContain(picks, p => p.Track?.Title == stays); Assert.Contains(picks, p => p.Track?.Title == "Plain");
+    }
 }

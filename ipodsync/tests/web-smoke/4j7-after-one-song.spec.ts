@@ -45,6 +45,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) test.describe(`${w}x${h
     await expect(page.locator('.ls-names h2')).toContainText('Dreamer');
     expect(next.length, 'something comes after it').toBeGreaterThan(0);
     expect(next.filter((t) => /dreamer/i.test(t))).toEqual([]);
+    expect(next.filter((t) => /\(live\)/i.test(t)), 'nor a live take of another song after a club mix').toEqual([]);
   });
   test('Play on that single plays all of it', async ({ page }) => {
     await album(page, 'Lab Joy', 'Dreamer'); await page.locator('.detail-head').getByRole('button', { name: /^Play/ }).first().click();

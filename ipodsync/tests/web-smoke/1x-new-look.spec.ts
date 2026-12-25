@@ -50,10 +50,13 @@ test.describe('phone (390 x 844)', () => {
     const line = page.locator('.ls-onrepeat:not(.in-dock)');
     await expect(line).toBeVisible();
     await expect(line).toContainText('On repeat');
-    await expect(line.locator('.beads i.now')).toHaveText('1');
+    // the round it is on: the first, or on a slow machine already a later one (the test song lasts 3 s; 25 Dec it stood at 6 by the time it was read)
+    await expect(line.locator('.beads i.now')).toHaveText(/^\d+$/);
+    const round = Number(await line.locator('.beads i.now').textContent());
     await expect(page.locator('.ls-peek')).toHaveCount(0);
     // the 3 s test song goes round: the round counts up
-    await expect(line.locator('.beads i.now')).toHaveText('2', { timeout: 15_000 });
+    await expect(line.locator('.beads i.now')).not.toHaveText(String(round), { timeout: 15_000 });
+    expect(Number(await line.locator('.beads i.now').textContent())).toBeGreaterThan(round);
   });
 
   // 25 Dec (4j4's fresh eyes): the card was 46 px wide with its words one under the other and the rounds over them
@@ -164,6 +167,8 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
 
     test('two halves: the cover, title and controls on the left, the panel on the right, the time right under the ring', async ({ page }) => {
       const box = async (s: string) => (await page.locator(s).first().boundingBox())!;
+      // measured once the cover stands still: the page glides open, and on a busy machine it was still on its way (25 Dec)
+      let last = ''; await expect.poll(async () => { const b = await box('.ls-cover'), now = `${Math.round(b.x)} ${Math.round(b.y)} ${Math.round(b.width)}`, same = now === last; last = now; return same; }, { intervals: [300], timeout: 15_000 }).toBe(true);
       const cover = await box('.ls-cover'), panel = await box('.ls-side'), title = await box('.ls-title'), tr = await box('.ls-transport'), frame = await box('.ls-frame'), time = await box('.ls-times');
       expect(panel.width / w).toBeGreaterThan(0.4); expect(panel.width / w).toBeLessThan(0.55);
       expect(panel.x).toBeGreaterThanOrEqual(cover.x + cover.width + 20);

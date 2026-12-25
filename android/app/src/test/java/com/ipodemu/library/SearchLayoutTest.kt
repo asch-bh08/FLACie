@@ -208,4 +208,15 @@ class SearchLayoutTest {
         assertEquals(listOf(other), SearchLayout.onTheirWay("banks", listOf(luxury), listOf(other)))
         assertEquals(emptyList<WebCatalog.Song>(), SearchLayout.onTheirWay("", listOf(luxury), emptyList()))
     }
+
+    // 1d2, 25 Dec: the song a link names comes first, also when the catalogue doesn't know it
+    @Test fun `a link's song leads its own search`() {
+        fun s(artist: String, title: String, album: String = "", art: String? = null) = WebCatalog.Song(artist, title, album, art, 0, 0, 0)
+        val link = LinkAnswers.Song("Nova Lane", "Paper Lanterns", 180_000, "https://i.scdn.co/image/a", "Spotify", false, "")
+        val other = s("Someone Else", "Paper Lanterns"); val known = s("Nova Lane", "Paper Lanterns", "Night Roads", "https://e-cdns-images.dzcdn.net/b")
+        assertEquals(listOf(WebCatalog.Song("Nova Lane", "Paper Lanterns", "", link.artUrl, 180_000, 0, 0), other), SearchLayout.linkFirst(link, listOf(other)))
+        assertEquals("the catalogue's copy, once", listOf(known, other), SearchLayout.linkFirst(link, listOf(other, known)))
+        assertEquals("with the link's cover when it has none", link.artUrl, SearchLayout.linkFirst(link, listOf(other, known.copy(artUrl = null))).first().artUrl)
+        assertEquals(1, SearchLayout.linkFirst(link, emptyList()).size); assertEquals(listOf(other), SearchLayout.linkFirst(null, listOf(other)))
+    }
 }

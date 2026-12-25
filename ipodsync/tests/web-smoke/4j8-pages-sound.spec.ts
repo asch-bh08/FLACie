@@ -78,7 +78,7 @@ for (const [eq, words] of [[false, true], [false, false], [true, true]]) test(`n
     await signIn(page, base);
     await page.goto(base + (words ? '/artist/Hires%20Lab' : '/artist/Echo%20Harbour'));
     await page.locator('main a[href*="/album/"]', { hasText: words ? 'Lab Album' : 'Echo Album 2' }).first().click();
-    await page.locator('.tracks .track-main', { hasText: words ? 'Lab 1' : 'Sunrise 40' }).first().click();   // (Sunrise 40 is the one song without any)
+    await page.locator('.tracks .track-main', { hasText: words ? 'Lab 1' : 'Meridian 39' }).first().click();   // (without any, and no other spec makes words for it)
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     const tab = (n: string) => page.getByRole('tab', { name: n, exact: true });
     await tab('Up next').click(); await page.waitForTimeout(2000);

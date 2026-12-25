@@ -31,6 +31,12 @@ class ListenQueueTest {
         assertTrue(ListenQueue(d, "u").pending().isEmpty())
     }
 
+    // 4k3, 25 Dec: one failed read at the start of the app set every waiting play aside
+    @Test fun A_disk_that_fails_for_a_moment_loses_no_plays() {
+        val d = dir(); ListenQueue(d, "u").add(ev(1)); var fails = 2
+        assertEquals(listOf("id1"), ListenQueue(d, "u") { f -> if (fails-- > 0) throw IOException("I/O error") else f.readText() }.pending().map { it.id })
+    }
+
     @Test fun A_failed_send_keeps_the_events() {
         val q = ListenQueue(dir(), "u")
         q.add(ev(1)); q.add(ev(2))

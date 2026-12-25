@@ -89,7 +89,7 @@ window.flacie = (() => {
   // does the same (ThemeColour.wear).
   // (the least share of a cover's colour that is of one hue and its neighbours, for it to lead; every hue alike is an eighth)
   const LEAD = .2;
-  const PAGE_HEAD = '.detail-head, .pl-page, .radio-station-head', NEAR = 25;
+  const PAGE_HEAD = '.detail-head, .pl-page, .share-page, .radio-station-head', NEAR = 25;
   const theme = { song: null, page: null, head: null, seen: null, home: null, bar: null, plain: null, atHome: null };
   const atHome = () => location.pathname === '/';
   const themeWorn = () => theme.page?.v || (theme.atHome ? theme.song || theme.home : [theme.song, theme.seen, theme.home].find((v) => v?.leads)) || null;

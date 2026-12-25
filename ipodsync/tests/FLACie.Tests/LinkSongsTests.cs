@@ -50,6 +50,12 @@ public class LinkSongsTests
         var sp = LinkSongs.Read(LinkSongs.Recognise("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC")!,
             """<html><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"state":{"data":{"entity":{"type":"track","name":"Song","duration":180000,"artists":[{"name":"Artist"}]}}}}}}</script></html>""");
         Assert.Equal(new LinkSongs.Found("Artist", "Song", 180_000, null), sp);
+        // 1d2, 24 Dec: with its cover, the biggest of them
+        var art = LinkSongs.Read(LinkSongs.Recognise("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC")!,
+            """<script id="__NEXT_DATA__" type="application/json">{"entity":{"name":"Song","artists":[{"name":"Artist"}],"visualIdentity":{"image":[{"url":"https://image-cdn-fa.spotifycdn.com/image/s","maxHeight":64},{"url":"https://image-cdn-fa.spotifycdn.com/image/b","maxHeight":640}]}}}</script>""");
+        Assert.Equal("https://image-cdn-fa.spotifycdn.com/image/b", art!.ArtUrl);
+        foreach (var u in new[] { art.ArtUrl!, "https://i.scdn.co/image/a", "https://i.ytimg.com/vi/x/hqdefault.jpg" }) Assert.Equal(u, Art.ExternalUrl(Art.ExternalKey(u)));
+        foreach (var u in new[] { "https://i.scdn.co.evil.example/a", "http://i.scdn.co/a", "https://evilscdn.co/a" }) Assert.Null(Art.ExternalUrl(Art.ExternalKey(u)));
     }
 
     [Fact]
@@ -113,4 +119,13 @@ public class LinkSongsTests
         var lists = LinkSongs.ProfileLists("""{"data":[{"id":1,"title":"Gym","nb_tracks":40},{"id":2,"title":"","nb_tracks":3}]}""");
         Assert.Equal([new LinkSongs.ProfileList("Gym", "https://www.deezer.com/playlist/1", 40)], lists);
     }
+
+    // 1d2, 25 Dec: the search a song link becomes names its lead artist as the service writes it (the phone: LinkInWordsTest)
+    [Theory]
+    [InlineData("Nova Lane", "Paper Lanterns Nova Lane")]
+    [InlineData("Sia feat. Sean Paul", "Paper Lanterns Sia")]
+    [InlineData("A-ha; Someone Else", "Paper Lanterns A-ha")]
+    [InlineData("", "Paper Lanterns")]
+    public void a_song_link_is_searched_by_its_name_and_lead_artist(string artist, string words) =>
+        Assert.Equal(words, LinkSongs.SearchFor(new LinkSongs.Found(artist, "Paper Lanterns", 0, null)));
 }

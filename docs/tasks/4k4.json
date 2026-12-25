@@ -3,7 +3,7 @@
   {
    "name": "Phone walks start by themselves at GitHub for every landed phone change, only the screens it touched",
    "web": "none: the web's tests already run at every push (web-smoke.yml)",
-   "phone": null
+   "phone": "Run 51726030767 started by itself on landing c4db83a2c, 25 Dec 04:40: 2 of 2 walks for the changed files; one was red and came to the chat"
   },
   {
    "name": "All of them once a night",
@@ -47,18 +47,18 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "none: a way of working, not something in the app",
+   "phone": "none: a way of working, not something in the app"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "The freeze enforces itself (release-still.mjs), it is no longer only a rule to remember; landed 3cb9309da",
+   "phone": "A red walk goes again with every later change until it passes: walks-for.test.mjs, 25 Dec"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "A helper tried 8 ways round the freeze; repaired and in board.test.mjs. Left, in the Hub: a red run older than 24 hours leaves its list",
+   "phone": "The same helper: a fourth red walk was forgotten, now every one goes again (walks-for.test.mjs)"
   }
  ]
 }

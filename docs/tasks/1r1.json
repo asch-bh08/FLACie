@@ -1,0 +1,44 @@
+{
+ "parts": [
+  {
+   "name": "Old plays brought in from another service count less as real plays come: Frequently played and Autoplay",
+   "web": "TasteImportTests, 25 Dec: 200 brought-in plays over a year old against 5 this week: the new song leads Frequently played and stands first at Autoplay",
+   "phone": "PlayCountsTest.recentPlaysOutweighOldOnes; Autoplay on the phone takes the server's picks, proven on the web side"
+  },
+  {
+   "name": "The phone's Frequently played by the same rule",
+   "web": "none: this part is about the phone's own list",
+   "phone": "PlayCountsTest.recentPlaysOutweighOldOnes and halfLifeIsThirtyDays: the same thirty day rule as the web's; brought-in plays reach the phone as the server's history"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "none: only when a play counts was checked; nothing new is drawn or asked over the network",
+   "phone": "none: only when a play counts was checked; nothing new is drawn or asked over the network"
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "none: nothing is drawn differently, only the order of an existing row",
+   "phone": "none: nothing is drawn differently, only the order of an existing row"
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "none: no code changed, the rule was there and is proven by a test now",
+   "phone": "none: no code changed, the rule was there and is proven by a test now"
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "Last.fm's all-time charts stay led by old plays for years; here thirty days halve them (PlayCounts), so five plays this week lead",
+   "phone": "Last.fm's all-time charts stay led by old plays for years; here thirty days halve them (PlayCountsTest.halfLifeIsThirtyDays)"
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "none: the ask was the missing proof of a rule that already works",
+   "phone": "none: the ask was the missing proof of a rule that already works"
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "none: nothing in the app changed, a test was added",
+   "phone": "none: nothing in the app changed, a test was added"
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "Next station and Save station pressed in the notification: the station changes and is kept",
+   "web": "1d0-station-next-save.spec passed 25 Dec, 1440 and 390 wide: Next in the browser's media controls changes the station; browsers have no Save button there, the player's heart keeps it",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: nothing on the page was changed for this, only a test was added",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

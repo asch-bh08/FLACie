@@ -64,7 +64,7 @@
                 <data android:mimeType="audio/*" />
                 <data android:mimeType="application/ogg" />
             </intent-filter>
-            <!-- Share > FLACie from Spotify or Deezer: a playlist or album link goes into Playlists > Paste a link (anything else shared is ignored) -->
+            <!-- Share > FLACie from Spotify or Deezer: a playlist or album link goes into Playlists > Paste a link, a song link is read in Search (other text is ignored) -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -188,7 +188,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         askDj(words) { a ->
             if (a === DjAskAnswer.SORRY || a.say == "Sorry, I didn't catch that.") browseExec.execute {
                 val r = try { BrowseTree.searchPlay(words.removePrefix("play ").trim(), AppBrowseSource(App.of(ctx))) } catch (_: Exception) { null }
-                if (r != null) handler.post { play(r.tracks, r.index) }
+                if (r != null) handler.post { play(r.tracks, r.index, from = "search") }
             }
         }
     }
@@ -226,7 +226,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             App.of(ctx).library.requestDownload(c.artist, c.title, c.album, c.durationMs) { t ->
                 // landed while another song plays (it can take minutes on a weak line): it goes next rather than cut that one off (owner, 15 Dec)
                 if (plays != asked) return@requestDownload
-                if (isPlaying) { addNext(t); carNote("Got ${t.title}: it plays next") } else play(listOf(t), 0)
+                if (isPlaying) { addNext(t); carNote("Got ${t.title}: it plays next") } else play(listOf(t), 0, from = "search")
             }
             done()
             return true
@@ -246,7 +246,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             Diag.add("queue", "car: ${id.take(60)} -> ${r?.tracks?.size ?: 0} songs (library ${if (App.of(ctx).library.loaded) "loaded" else "NOT loaded"})")
             handler.post {
                 if (r != null && r.tracks.isNotEmpty() && !stillWanted()) { if (plays == asked && picks.newest(pick)) carNote("That took too long to load, so it didn't start") }
-                else if (r != null && r.tracks.isNotEmpty()) play(r.tracks, r.index, shuffle = BrowseTree.shuffleFor(id), context = name, contextId = key)
+                else if (r != null && r.tracks.isNotEmpty()) play(r.tracks, r.index, shuffle = BrowseTree.shuffleFor(id), context = name, contextId = key, from = BrowseTree.listenFrom(id))
                 // nothing to play: said on the car's screen, not silence (owner, 25 Nov: the car's buttons "…")
                 else if (picks.newest(pick)) carNote(if (!online()) "No signal, and nothing there is downloaded" else "Nothing to play there yet")
                 done()
@@ -1279,10 +1279,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         rememberPlace(tracks[idx], pos)
         // a shuffled queue keeps its play order (a reordered Up next must come back as it was left)
         val order = if (radio == null && exo.shuffleModeEnabled && tracks.size == exo.mediaItemCount) playOrderNow() else null
+        val from = App.of(ctx).queueFrom(); val auto = autoplayPaths.toHashSet()
         writer.execute {
             try {
                 val tmp = File(queueFile.path + ".tmp")
-                tmp.writeText(QueueStore.encode(tracks, idx, pos, order), Charsets.UTF_8)
+                tmp.writeText(QueueStore.encode(tracks, idx, pos, order, from, auto), Charsets.UTF_8)
                 if (!tmp.renameTo(queueFile)) { queueFile.delete(); tmp.renameTo(queueFile) }
             } catch (_: Exception) {}
         }
@@ -1315,6 +1316,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             val s = (if (ahead != null) ahead.get() else QueueStore.read(queueFile)) ?: return
             queue = s.tracks
             contextId = null; dj.newQueue()
+            listenFrom = s.from; autoplayPaths.clear(); autoplayPaths += s.auto   // its plays still say where they came from (4j9)
             lastStarted = s.tracks[s.index]   // a restore is not a new play (no history entry, no plays report)
             signal()   // asked once, here: the items below are made side by side, and each asks it
             exo.setMediaItems(com.ipodemu.Ahead.map("start-items", s.tracks) { item(it) }, s.index, s.positionMs)
@@ -1417,6 +1419,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The songs Autoplay put in this queue, so the log can tell them from the playlist's own (owner, 6 Nov: "…"). */
     private val autoplayPaths = HashSet<String>()
+    /** One Autoplay put in this queue, also after the app was closed and came back with it. */
+    fun addedByAutoplay(path: String) = path in autoplayPaths
     /** Counts the queues started (a playlist, an album, a search, the car): Autoplay's songs chosen for one queue never join the next (owner, 6 Nov: a
      *  playlist started while Autoplay was still choosing for the song before got its recommendations mixed in). */
     var queueGen = 0; private set
@@ -2381,7 +2385,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val u = (if (i in 0 until exo.mediaItemCount) exo.getMediaItemAt(i).localConfiguration?.uri else null) ?: return false
         if (u.scheme == "file" || u.scheme == "content" || (StreamSupport.cacheable(u) && wholeCached(u.toString()))) return true
         // its banked small copy counts too: the item is switched to it as it comes up ([playReadyNow], [adaptUpcoming])
-        return trackAt(i)?.let { opusUri(it)?.let(::wholeCached) } == true
+        return trackAt(i)?.let { opusUri(it)?.let(::wholeCached) == true || standIn(it) != null } == true
     }
 
     /** The original stream of [t] and its small Opus copy (null when Jellyfin can't make one). */
@@ -2396,8 +2400,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (t.path.startsWith("content:") || t.path.startsWith("file:") || t.path.startsWith("/")) return true
         if (App.of(ctx).offline.localFile(t) != null) return true
         if (wholeCached(streamUri(t))) return true
+        if (standIn(t) != null) return true
         return opusUri(t)?.let(::wholeCached) == true
     }
+
+    /** With no signal at all: a saved copy that waits for its better successor. It stops early, so with a line the song streams instead (1h7). */
+    private fun standIn(t: Track): File? = if (signal() == SignalState.OFFLINE) App.of(ctx).offline.olderCopy(t) else null
 
     /** Songs that would not start and were put back behind the next song ([KeepPlan.giveUp]), by path, for this queue. */
     private val putBack = HashMap<String, Int>()
@@ -2761,7 +2769,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // (a copy kept offline as Opus is one every phone can play, whatever the server's own file is)
         val transcode = needsTranscode(t) && (App.of(ctx).offline.peek(t.path)?.let { it.kbps > 0 && it.state == com.ipodemu.library.offline.OfflineState.DONE } != true)
         // a song kept offline plays from its file (unless this phone needs the server to convert it): no network, no data used, no waiting
-        val local = !own && !transcode && t.path !in freshPaths && App.of(ctx).offline.localFile(t) != null
+        val local = !own && !transcode && t.path !in freshPaths && (App.of(ctx).offline.localFile(t) != null || (standIn(t) != null && !wholeCached(streamUri(t)) && !bankedOnly(t)))
         val opusPossible = prefs.accountUserId.isNotBlank() && com.ipodemu.library.JellyfinPaths.idOf(t.path) != null && t.path !in opusFailed
         val banked = opusPossible && !local && !transcode && signal() != SignalState.ONLINE && bankedOnly(t)
         return PlaySource.choose(own, local, transcode, dataSaver, hlsUri(t) != null, StreamQuality.opusNow(prefs.streamQuality, StreamQuality.withSignal(autoPick, signal())), opusPossible, banked)
@@ -2783,7 +2791,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val b = MediaItem.Builder().setMediaId(t.path).setTag(t).setMediaMetadata(metadataOf(t))
         when (sourceOf(t)) {
             PlaySource.From.OWN_ALAC -> b.setUri(ownAlacUri(t))
-            PlaySource.From.LOCAL -> b.setUri(App.of(ctx).offline.localFile(t)?.let { Uri.fromFile(it) } ?: uri)
+            PlaySource.From.LOCAL -> b.setUri((App.of(ctx).offline.localFile(t) ?: App.of(ctx).offline.olderCopy(t))?.let { Uri.fromFile(it) } ?: uri)
             // formats the phone cannot decode (WMA, APE ...) are converted by Jellyfin on the way, as is everything with "Data saver" pinned
             PlaySource.From.HLS -> b.setUri(hlsUri(t)).setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
             // a weak line, Automatic quality: Jellyfin's Opus 128k copy (chosen between songs; never for a downloaded song)

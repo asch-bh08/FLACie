@@ -855,7 +855,7 @@ else
     {
         if (Session is null || Lib.Songs.Count == 0) return [];
         var k = (ForYouMixes.Day(DateTime.UtcNow), Lib.Songs.Count, Session.History.FirstOrDefault()?.At ?? 0, Session.ProfileRev);
-        if (k != mixesFor) { mixesFor = k; try { mixes = ForYouMixes.For(Session, Lib, DateTime.UtcNow, AppHost.ListenLog(Session)); } catch (Exception) { mixes = []; } }
+        if (k != mixesFor) { mixesFor = k; try { mixes = ForYouMixes.For(Session, Lib, DateTime.UtcNow, AppHost.ListenLog(Session), AppHost.Vibe, AppHost.Related); } catch (Exception) { mixes = []; } }
         return mixes;
     }
     // the week's listening, worked out again only when something more was heard

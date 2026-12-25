@@ -36,7 +36,7 @@ export const FEATURES = {
     ['Home', 'Quick picks, new picks, your mixes, recently added', 'page:/ + api:/api/recommend/home', 'screen:Home + ForYouUi: + HomeTopUi:"New picks'],
     ['The carousel', 'A ring of covers you turn', 'Orbit:Play + OrbitDial:Quick picks', 'Infinity:"Quick picks + Carousel: '],
     ['See all of a row', '', 'page:/all/{AllId}', 'screen:HomeAll'],
-    ['Made for you', 'New mixes every day from what you play', 'page:/made/{Id} + api:/api/made + job:ForYouService + job:VibeFillService', 'screen:Made'],
+    ['Made for you', 'New mixes every day from what you play', 'page:/made/{Id} + api:/api/made + api:/api/recommend/mixes + job:ForYouService + job:VibeFillService', 'screen:Made'],
     ['Playlist suggestions', 'Songs that fit this playlist', 'PlaylistRecsSection:Refresh + api:/api/recommend/playlist', 'PlaylistRecsUi:Refresh'],
     ['Learns from listening', 'Plays, skips and hearts from all your devices steer the picks', 'api:/api/listen + api:/api/played + api:/api/taste/import + job:PlayTrackerSweeper', 'ListenQueue:api/listen'],
     ['Less like this, never pick', 'Tell it what you do not want', 'SongMenu:Never pick this song', 'PlayerUi:"Never pick this song'],

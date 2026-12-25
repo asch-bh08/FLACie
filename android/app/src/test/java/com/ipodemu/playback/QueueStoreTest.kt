@@ -73,6 +73,14 @@ class QueueStoreTest {
         assertNull(QueueStore.decode("""{"v":1}"""))
     }
 
+    // 4j9, 24 Dec: a queue the app came back with was played with nothing to say where it came from, so nothing was learnt from it
+    @Test fun whereItCameFromAndWhatAutoplayAddedComeBack() {
+        val tracks = (1..3).map { t(it) }
+        val s = QueueStore.decode(QueueStore.encode(tracks, 0, 0L, null, "list:Pop", setOf(tracks[2].path)))!!
+        assertEquals("list:Pop", s.from); assertEquals(setOf(tracks[2].path), s.auto)
+        val old = QueueStore.decode(QueueStore.encode(tracks, 0, 0L))!!; assertNull(old.from); assertTrue(old.auto.isEmpty())
+    }
+
     @Test fun aBadEntryIsSkippedNotFatal() {
         val json = """{"v":1,"i":1,"pos":5,"t":[{"x":1},{"p":"/a.flac","ti":"A"}]}"""
         val s = QueueStore.decode(json)

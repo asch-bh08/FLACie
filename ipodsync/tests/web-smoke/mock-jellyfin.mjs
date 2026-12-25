@@ -146,7 +146,8 @@ const radioAsks = [], radioPlays = []; let radioDown = false, radioRefused = 0;
 let longSession = false, sessionPaused = false, sessionDeaf = false; const LONG = 'A very long name that goes on and on, with a remix, a feature and the year it came out, far wider than any screen';
 let noLyrics = new Set(), heldLyrics = null, untimedWords = new Set(['s7']);
 // this one never has any: a server that looked ahead for its words before 1z-made-lyrics.spec.ts asked for none would keep them, and show those
-const wordless = 's40';
+// (s40 gets made-by-ear words from 1z-made-lyrics, and the server keeps them: a spec that needs a song without any takes s39, which no spec makes words for; 4j8, 25 Dec)
+const wordless = ['s40', 's39'];
 const streamLog = [];
 const counts = { sessions: 0, usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
 // every picture asked for, by item + tag + size, so a test can see a cover fetched twice or at a size nobody should use
@@ -446,7 +447,7 @@ http
     // every song has synced lyrics, a line every 0.6 s (Jellyfin's shape: Start in 100 ns ticks); the iPod desk writes them into its journal
     const lyricsM = /^\/Audio\/([^/]+)\/Lyrics$/.exec(p);
     if (lyricsM && heldLyrics?.id === lyricsM[1]) await heldLyrics.come;
-    if (lyricsM && (lyricsM[1] === wordless || noLyrics.has(lyricsM[1]))) return json(res, 404, {});
+    if (lyricsM && (wordless.includes(lyricsM[1]) || noLyrics.has(lyricsM[1]))) return json(res, 404, {});
     // Meridian 7's lyrics have no times, as many files' do (3l4)
     if (lyricsM && untimedWords.has(lyricsM[1])) return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Text: `mock lyric ${i + 1} without a time` })) });
     // Lab 1: a line every 3 s, the same words as 1z-radio-breaks puts on disk. The server keeps a song's words in memory, so whichever test asks first must get the same ones.

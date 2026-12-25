@@ -265,8 +265,11 @@ object OfflineMath {
         else -> null
     }
 
-    /** A spoilt copy that still plays a part of its song: there is something in it, and it is not a saved error page. */
-    fun playsMeanwhile(f: java.io.File): Boolean = try { f.length() > 4096 && f.inputStream().use { it.read() }.let { it != '<'.code && it != '{'.code } } catch (_: Exception) { false }
+    /**
+     * Whether a copy [recheck] turned down can still be played while there is no signal: a song that stops early is better than silence in a dead zone. So its file
+     * stays until its successor has come down whole (1h7, 25 Dec: it was deleted at once, and with the server gone the song was lost). An error page or a scrap is no song.
+     */
+    fun playsMeanwhile(length: Long, head: ByteArray): Boolean = length >= 200_000L && head.isNotEmpty() && head[0] != '<'.code.toByte() && head[0] != '{'.code.toByte()
 
     fun orphans(files: List<String>, index: OfflineIndex): List<String> {
         val owned = HashSet<String>()

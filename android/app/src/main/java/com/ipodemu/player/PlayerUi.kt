@@ -646,8 +646,9 @@ private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
         is Screen.Detail -> DetailScreen(screen, nav, snap)
         is Screen.EditPlaylist -> EditPlaylistScreen(screen.id, nav, snap)
         is Screen.Made -> MadeScreen(screen, nav, snap)
-        is Screen.CatalogSong -> CatalogSongScreen(screen, nav, snap)
-        is Screen.CatalogAlbum -> CatalogAlbumScreen(screen, nav, snap)
+        // found online: its cover's colour as an album in the library wears it, the marks and Play too (1o6, 25 Dec)
+        is Screen.CatalogSong -> CoverColouredIf(LocalStyle.current.modern, screen.song.artUrl) { CatalogSongScreen(screen, nav, snap) }
+        is Screen.CatalogAlbum -> CoverColouredIf(LocalStyle.current.modern, screen.album.artUrl) { CatalogAlbumScreen(screen, nav, snap) }
         Screen.Search -> SearchScreen(nav, snap)
         Screen.Queue -> QueueScreen(nav, snap)
         Screen.Settings -> SettingsScreen(nav)
@@ -1252,7 +1253,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
     // the For You mixes (Daily Mix 1-3, Suggested, On Repeat, Rediscover, Discover, genre and decade mixes: library/Recommend.kt), back on Home as a row
     // of covers (owner, 19-20 Dec, 3d3: "…"); worked out off the main thread, as they read the whole library
     val forYou = androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeRev, historyRev) {
-        value = kotlinx.coroutines.withContext(Dispatchers.Default) { try { com.ipodemu.library.Recommender.mixes(lib, app.userData) } catch (_: Exception) { emptyList() } }
+        value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app) } catch (_: Exception) { emptyList() } }
     }.value
     val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeRev, moodList) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) } }
@@ -2342,7 +2343,10 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     // player; an album page searched every album each time)
     val page = remember(d.kind, d.id, libRev, ud.rev) { DetailPage() }
     var title by page::title; var subtitle by page::subtitle; var art by page::art
-    val mix = if (d.kind == DetailKind.MIX) remember(d.id, libRev) { com.ipodemu.library.Recommender.find(d.id, lib, ud) } else null
+    // (the mixes Home shows, there at once; opened some other way they are worked out off the main thread. An open mix stays as it is)
+    val mix = if (d.kind == DetailKind.MIX) androidx.compose.runtime.produceState(remember(d.id) { com.ipodemu.library.DayMixes.have(app).firstOrNull { it.id == d.id } }, d.id, libRev) {
+        if (value == null) value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app).firstOrNull { it.id == d.id } } catch (_: Exception) { null } }
+    }.value else null
     var tracks by page::tracks
     var userId by page::userId
     // a hand-made playlist's songs, worked out once per change of the library or the playlists (not on every redraw), with the ones this library hasn't got
@@ -3131,10 +3135,15 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
     val sc = LocalScheme.current
     var answer by remember(url) { mutableStateOf<com.ipodemu.library.LinkAnswers.Answer?>(null) }
     var reading by remember(url) { mutableStateOf(true) }
-    LaunchedEffect(url) {
+    // no answer at all is not a link that can't be read: said apart, and asked again once the line is back (1d2, 25 Dec)
+    var unreached by remember(url) { mutableStateOf(false) }
+    val online = rememberOnline()
+    LaunchedEffect(url, online) {
+        if (answer != null) return@LaunchedEffect
+        reading = true; unreached = false
         // an address no music service owns is not sent anywhere: it is answered "couldn't read" at once
         if (!com.ipodemu.library.LinkAnswers.knownService(url) && com.ipodemu.library.LinkAnswers.shareId(url, app.prefs.flacieWebUrl) == null) { reading = false; return@LaunchedEffect }
-        answer = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.ipodemu.library.FlacieWebClient(app.prefs).readLink(url) } } catch (_: Exception) { null }
+        answer = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.ipodemu.library.FlacieWebClient(app.prefs).readLink(url) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { unreached = true; null }
         reading = false
     }
     fun playSong(artist: String, title: String, album: String, ms: Long, art: String?, exactUrl: String?) {
@@ -3147,7 +3156,7 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
             // laid out like a search (queue item 3): the song as the Top result, with its cover, as the web does
             // a song on a music service (not an upload played as it is): a normal search for that song, by its name and artist, as the web (owner,
             // 13 Dec: "…"); the library's copy or the catalog's comes first with its cover
-            is com.ipodemu.library.LinkAnswers.Song -> if (!a.exact) LaunchedEffect(a) { app.ui.searchQuery = com.ipodemu.library.LinkAnswers.searchFor(a) } else {
+            is com.ipodemu.library.LinkAnswers.Song -> if (!a.exact) LaunchedEffect(a) { app.ui.linkedSong = a; app.ui.searchQuery = com.ipodemu.library.LinkAnswers.searchFor(a) } else {
                 SectionHeader("Top result")
                 val owned = app.library.findSong(a.title, a.artist)
                 val play = { playSong(a.artist, a.title, "", a.durationMs, a.artUrl, a.url.takeIf { a.exact }) }
@@ -3190,7 +3199,8 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
                 }
             }
             null -> if (reading) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { TinySpin(Modifier.size(22.dp).semantics { contentDescription = "Reading the link" }, sc.accent) }
-                else KitTxt("FLACie couldn't read that link. Try the song's name instead.", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, modifier = Modifier.padding(16.dp))
+                else KitTxt(if (unreached) "Can't reach FLACie Web to read that link. " + (if (online) "Try again in a moment." else "It's read as soon as you're back online.")
+                    else "FLACie couldn't read that link. Try the song's name instead.", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, modifier = Modifier.padding(16.dp))
         }
     }
 }
@@ -3345,9 +3355,12 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         if (!online) OfflineChip(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), "Offline: searching only the music on this device")
         val r = results
         val q = query.trim()
-        val w = remember(web, q, libRev) {
+        // the song a pasted link named, while its own search stands here and the library hasn't got it (1d2): first and big, at once, also when the catalogue doesn't know it
+        val linked = remember(app.ui.linkedSong, q, libRev) { app.ui.linkedSong?.takeIf { com.ipodemu.library.LinkAnswers.searchFor(it) == q && app.library.findSong(it.title, it.artist) == null } }
+        val w = remember(web, q, libRev, linked) {
             val coming = app.library.songsComing()
-            if (coming.isEmpty()) web else WebResults(com.ipodemu.library.SearchLayout.onTheirWay(q, coming, web.songs), web.albums, web.versions)
+            if (coming.isEmpty() && linked == null) web
+            else WebResults(com.ipodemu.library.SearchLayout.linkFirst(linked, com.ipodemu.library.SearchLayout.onTheirWay(q, coming, web.songs)), web.albums, web.versions)
         }
         // owned copies of web hits: a song you have plays instead of offering a download
         // a copy per library change, so rows recompose as download progress arrives
@@ -3377,7 +3390,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val libBest = rankedSongs.firstOrNull()
         // the catalog's song named exactly what was typed beats the library's partial match (owner, 1 Dec, "luxury"); not one the library has
         val boost = remember(libRev) { searchBoost(app) }
-        val catTopIdx = remember(q, w.songs, libBest, ownedSongs) {
+        val catTopIdx = remember(q, w.songs, libBest, ownedSongs, linked) {
+            if (linked != null) return@remember 0
             val own = libBest != null && (boost(libBest) > 0 || (app.userData.plays[libBest.path] ?: 0) > 0)
             com.ipodemu.library.SearchLayout.catalogTop(q, libBest?.title, w.songs.map { it.title }, libraryBestIsOwn = own, catalogArtists = w.songs.map { it.artist }, libraryArtist = libBest?.artist)
                 ?.takeIf { ownedSongs[com.ipodemu.library.matchKey(w.songs[it].title, w.songs[it].artist)] == null }
@@ -3487,7 +3501,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         // owner, 25 Nov ("…"): the web's order and look (SearchLayout). The song
         // asked for first and big, then the library's Songs, Artists, Albums and Playlists, and the catalog last as "…", with its
         // copies of a song the library has folded under one line ("…")
-        val artistMode = artistTop != null && artistPage != null && only == "" && picks == null
+        val artistMode = artistTop != null && artistPage != null && only == "" && picks == null && linked == null
         // owner, 26 Nov: the Top result is the best match of any kind; a playlist named like the search ("2026") can be it (first, full width, as on the web)
         val topList = remember(q, ownLists) { ownLists.firstOrNull { com.ipodemu.library.SearchRank.words(it.list.name) == com.ipodemu.library.SearchRank.words(q) && com.ipodemu.library.SearchRank.words(q).isNotEmpty() } }
         val topKind = com.ipodemu.library.SearchLayout.pickTop(artistMode, false, topList != null, topSong != null,

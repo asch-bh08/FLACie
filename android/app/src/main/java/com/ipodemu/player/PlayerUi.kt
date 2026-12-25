@@ -3137,7 +3137,7 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
             // laid out like a search (queue item 3): the song as the Top result, with its cover, as the web does
             // a song on a music service (not an upload played as it is): a normal search for that song, by its name and artist, as the web (owner,
             // 13 Dec: "…"); the library's copy or the catalog's comes first with its cover
-            is com.ipodemu.library.LinkAnswers.Song -> if (!a.exact) LaunchedEffect(a) { app.ui.searchQuery = com.ipodemu.library.LinkAnswers.searchFor(a) } else {
+            is com.ipodemu.library.LinkAnswers.Song -> if (!a.exact) LaunchedEffect(a) { app.ui.linkedSong = a; app.ui.searchQuery = com.ipodemu.library.LinkAnswers.searchFor(a) } else {
                 SectionHeader("Top result")
                 val owned = app.library.findSong(a.title, a.artist)
                 val play = { playSong(a.artist, a.title, "", a.durationMs, a.artUrl, a.url.takeIf { a.exact }) }
@@ -3335,9 +3335,12 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         if (!online) OfflineChip(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), "Offline: searching only the music on this device")
         val r = results
         val q = query.trim()
-        val w = remember(web, q, libRev) {
+        // the song a pasted link named, while its own search stands here and the library hasn't got it (1d2): first and big, at once, also when the catalogue doesn't know it
+        val linked = remember(app.ui.linkedSong, q, libRev) { app.ui.linkedSong?.takeIf { com.ipodemu.library.LinkAnswers.searchFor(it) == q && app.library.findSong(it.title, it.artist) == null } }
+        val w = remember(web, q, libRev, linked) {
             val coming = app.library.songsComing()
-            if (coming.isEmpty()) web else WebResults(com.ipodemu.library.SearchLayout.onTheirWay(q, coming, web.songs), web.albums, web.versions)
+            if (coming.isEmpty() && linked == null) web
+            else WebResults(com.ipodemu.library.SearchLayout.linkFirst(linked, com.ipodemu.library.SearchLayout.onTheirWay(q, coming, web.songs)), web.albums, web.versions)
         }
         // owned copies of web hits: a song you have plays instead of offering a download
         // a copy per library change, so rows recompose as download progress arrives
@@ -3367,7 +3370,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val libBest = rankedSongs.firstOrNull()
         // the catalog's song named exactly what was typed beats the library's partial match (owner, 1 Dec, "luxury"); not one the library has
         val boost = remember(libRev) { searchBoost(app) }
-        val catTopIdx = remember(q, w.songs, libBest, ownedSongs) {
+        val catTopIdx = remember(q, w.songs, libBest, ownedSongs, linked) {
+            if (linked != null) return@remember 0
             val own = libBest != null && (boost(libBest) > 0 || (app.userData.plays[libBest.path] ?: 0) > 0)
             com.ipodemu.library.SearchLayout.catalogTop(q, libBest?.title, w.songs.map { it.title }, libraryBestIsOwn = own, catalogArtists = w.songs.map { it.artist }, libraryArtist = libBest?.artist)
                 ?.takeIf { ownedSongs[com.ipodemu.library.matchKey(w.songs[it].title, w.songs[it].artist)] == null }
@@ -3477,7 +3481,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         // owner, 25 Nov ("…"): the web's order and look (SearchLayout). The song
         // asked for first and big, then the library's Songs, Artists, Albums and Playlists, and the catalog last as "…", with its
         // copies of a song the library has folded under one line ("…")
-        val artistMode = artistTop != null && artistPage != null && only == "" && picks == null
+        val artistMode = artistTop != null && artistPage != null && only == "" && picks == null && linked == null
         // owner, 26 Nov: the Top result is the best match of any kind; a playlist named like the search ("2026") can be it (first, full width, as on the web)
         val topList = remember(q, ownLists) { ownLists.firstOrNull { com.ipodemu.library.SearchRank.words(it.list.name) == com.ipodemu.library.SearchRank.words(q) && com.ipodemu.library.SearchRank.words(q).isNotEmpty() } }
         val topKind = com.ipodemu.library.SearchLayout.pickTop(artistMode, false, topList != null, topSong != null,

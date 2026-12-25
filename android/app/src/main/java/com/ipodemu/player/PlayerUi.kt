@@ -2632,6 +2632,12 @@ private fun ArtistAlbums(artist: String, tracks: List<Track>, nav: PlayerNav) {
  *  once it is here), and its other versions, each opening its own page. Nothing downloads until Download is pressed. */
 @Composable
 private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerSnap) {
+    // it wears its cover's colour the way an album of the library does (3u8): [CatalogSongPage] reads the scheme from inside
+    CoverColouredIf(LocalStyle.current.modern, d.song.artUrl) { CatalogSongPage(d, nav, snap) }
+}
+
+@Composable
+private fun CatalogSongPage(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val s = d.song
@@ -2656,11 +2662,11 @@ private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: Playe
                     val busy = status != null && status.stage != DownloadStage.DONE && status.stage != DownloadStage.FAILED
                     Box(Modifier.padding(top = 8.dp)) {
                         when {
-                            owned != null -> GlossPill("Play", { app.player.play(listOf(owned), 0, null, from = "search") }, height = 40.dp)
+                            owned != null -> GlossPill("Play", { app.player.play(listOf(owned), 0, null, from = "search") }, primary = true, height = 40.dp)
                             busy -> KitTxt(com.ipodemu.library.DownloadTags.runningText(com.ipodemu.library.DownloadTags.stageText(status!!.stage, status.message)), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
                             else -> GlossPill(if (status?.stage == DownloadStage.FAILED) "Try again" else "Download", {
                                 app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…")
-                            }, icon = Glyph.DOWNLOADED, height = 40.dp)
+                            }, icon = Glyph.DOWNLOADED, primary = true, height = 40.dp)
                         }
                     }
                 }
@@ -2682,6 +2688,12 @@ private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: Playe
 
 @Composable
 private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: PlayerSnap) {
+    // it wears its cover's colour the way an album of the library does (3u8): [CatalogAlbumPage] reads the scheme from inside
+    CoverColouredIf(LocalStyle.current.modern, d.album.artUrl) { CatalogAlbumPage(d, nav, snap) }
+}
+
+@Composable
+private fun CatalogAlbumPage(d: Screen.CatalogAlbum, nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val a = d.album
@@ -2711,12 +2723,12 @@ private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Pla
                     val owned = remember(tracks, libRev) { tracks.orEmpty().mapNotNull { app.library.findSong(it.title, it.artist) }.distinctBy { it.path } }
                     Box(Modifier.padding(top = 8.dp)) {
                         if (busy) KitTxt(status!!.message, KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
-                        else if (owned.isNotEmpty()) GlossPill("Play", { app.player.play(owned, 0, context = a.cleanTitle); nav.nowPlaying = true }, icon = Glyph.PLAY, height = 40.dp)
+                        else if (owned.isNotEmpty()) GlossPill("Play", { app.player.play(owned, 0, context = a.cleanTitle); nav.nowPlaying = true }, icon = Glyph.PLAY, primary = true, height = 40.dp)
                         // Play (owner, 10 Dec: no download buttons): its first song streams at once, the album is saved as it plays
                         else GlossPill("Play", {
                             app.library.requestAlbum(a)
                             tracks?.firstOrNull()?.let { f -> app.library.downloadAndStream(f.artist, f.title, a.cleanTitle, f.durationMs, a.artUrl) { t -> app.player.play(listOf(t), 0, context = a.cleanTitle); nav.nowPlaying = true } }
-                        }, Modifier.semantics { contentDescription = "Play ${a.kind.lowercase()}" }, icon = Glyph.PLAY, height = 40.dp)
+                        }, Modifier.semantics { contentDescription = "Play ${a.kind.lowercase()}" }, icon = Glyph.PLAY, primary = true, height = 40.dp)
                     }
                 }
             }

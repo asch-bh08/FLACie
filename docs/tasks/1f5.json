@@ -3,12 +3,12 @@
   {
    "name": "A station's page: three songs, then Show more, up to all of them",
    "web": "3v2-station-search: three rows, Show more to six, twelve, another station starts short; 1440 and 320",
-   "phone": null
+   "phone": "GitHub walk lists-more-android 13 of 13 (run 51752796883): a mix's page starts with three songs, Show more, Show even more, Show all 20, then no button; seen on its pictures"
   },
   {
    "name": "Search's songs and Radio's station lists open by a press",
-   "web": null,
-   "phone": null
+   "web": "1z-list-steps.spec.ts, green here 25 Dec: Search ends in See all songs and opens them, Radio's stations in Show all 40",
+   "phone": "GitHub walk lists-more-android 13 of 13 (run 51752796883): See all songs opens Search's songs, Radio's stations open by Show even more"
   },
   {
    "name": "A press on a row plays the whole list, not only the rows shown",
@@ -17,12 +17,12 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "fit check on this code, 25 Dec: every width 300 to 2000 px in 20 px steps, short and tall, bar, chip and Now Playing: 0 new problems (station, search and radio pages)",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Station page before and after at 390 and 1440, looked at: ten songs became three and Show more; Search's and Radio's lists in 3v2-station-search",
    "phone": null
   }
  ]

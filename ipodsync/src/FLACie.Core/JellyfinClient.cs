@@ -328,12 +328,12 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
     public async Task<List<ServerPlaylist>> ServerPlaylistsAsync(JellyfinAccount a, string? named = null, CancellationToken ct = default)
     {
         var res = new List<ServerPlaylist>();
-        var lists = await Send(HttpMethod.Get, $"{a.Server}/Users/{a.UserId}/Items?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName", a.Token, null, ct);
+        var lists = await Send(HttpMethod.Get, $"{a.Server}/Users/{a.UserId}/Items?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName&Fields=DateCreated", a.Token, null, ct);
         foreach (var p in lists?["Items"]?.AsArray() ?? [])
         {
             if (p?["Id"]?.GetValue<string>() is not { } id || (p["MediaType"]?.GetValue<string>() is { Length: > 0 } mt && mt != "Audio")) continue;
             var name = p["Name"]?.GetValue<string>() is { Length: > 0 } n ? n : "Playlist";
-            if (named is null || named == name) res.Add(await DetailsAsync(a, id, name, ct) ?? new ServerPlaylist(id, name, false, false, false, [], [], []));
+            if (named is null || named == name) res.Add((await DetailsAsync(a, id, name, ct) ?? new ServerPlaylist(id, name, false, false, false, [], [], [])) with { Made = p["DateCreated"]?.ToString() is { } at && DateTimeOffset.TryParse(at, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var made) ? made : null });
         }
         return res;
     }

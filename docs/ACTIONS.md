@@ -2,9 +2,9 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**806 controls on the web, 882 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**817 controls on the web, 887 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
-Named in a test: 67 % on the web, 64 % on the phone.
+Named in a test: 69 % on the web, 65 % on the phone.
 
 At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
@@ -16,7 +16,7 @@ Part of: Error pages
 
 | Control | How | Test |
 |---|---|---|
-| Try again | tap | - |
+| Try again | tap | 4i4-tuner |
 | Go home | open | - |
 
 ## Album.razor
@@ -149,7 +149,7 @@ Part of: Playlists
 | no words: Rename | send | - |
 | Playlist name | set | 1z-playlist-edit |
 | Cancel | tap | common word |
-| Find songs to add | open | 1z-music-fit |
+| Find songs to add | open | 2d1-share-playlist |
 | Download all | tap | 1z-downloads-switch |
 | Server admin | open | 1-pages |
 | Requested / Download | tap | 1z-import-playlist |
@@ -181,8 +181,8 @@ Part of: Playlists
 | Import a playlist | open | 1y-home |
 | Create | send | 1z-playlists |
 | New playlist name | set | 1z-playlists |
-| song / songs | open | common word |
-| Shared … / song / songs | open | 3d2-public-playlists |
+| From by · / song / songs | open | - |
+| Shared … / From by · / song / songs | open | 3d2-public-playlists |
 
 ## Radio.razor
 
@@ -194,7 +194,11 @@ Part of: Live radio
 | Find a station or make a mix | set | - |
 | no words: Count (2 places) | tap | - |
 | … Radio An endless mix of “…”, every song once | open | common word |
-| See all … | open | 1z-search-top |
+| no words: Pick Kind | tap | - |
+| Try again (2 places) | tap | 4i4-tuner |
+| Remove / Save / from your stations / to your stations | tap | 1z-radio |
+| Stop / Play | tap | 1-pages |
+| See all … | open | 1z-list-steps |
 | Finding… / Near me | tap | 1z-radio |
 | no words: Uri | open | - |
 | All | tap | common word |
@@ -209,9 +213,11 @@ Part of: Radio from a song or artist
 | Back to Radio | open | - |
 | Playing / Play | tap | 1d-g2 |
 | Saved | open | 1h-queue |
-| Save as playlist | tap | 3v2-station-search |
+| Save as playlist | tap | 2e5-save-all |
 | Only songs I have | tap | 3v2-station-search |
-| no words: () => st = o | tap | - |
+| Save files | tap | 2e5-save-all |
+| no words: () => { st = o; shown = null; } | tap | - |
+| no words: station-more | tap | 3v2-station-search |
 
 ## Recent.razor
 
@@ -421,7 +427,7 @@ Part of: Invites
 |---|---|---|
 | Invite | tap | 1c-api |
 | Invite sent to … / Invite … | tap | 2c6-invites |
-| Copy a link instead | tap | - |
+| Copy a link instead | tap | 2d1-share-playlist |
 
 ## InviteNotice.razor
 
@@ -438,7 +444,7 @@ Part of: Error pages
 
 | Control | How | Test |
 |---|---|---|
-| Trying… / Try again | tap | - |
+| Trying… / Try again | tap | 4i4-tuner |
 | Settings | open | common word |
 
 ## LiveHeart.razor
@@ -558,6 +564,16 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Sleep timer, Full pl
 | Use it | tap | - |
 | Next | tap | common word |
 
+## OnAirStrip.razor
+
+Part of: Live radio
+
+| Control | How | Test |
+|---|---|---|
+| RADIO / own / LIVE / ON AIR | open | 1z-radio-drops |
+| Next station | tap | 4i4-tuner |
+| Stop / Play | tap | 1-pages |
+
 ## Orbit.razor
 
 Part of: The carousel
@@ -577,7 +593,7 @@ Part of: The carousel
 | Play (3 places) | tap | common word |
 | Shuffle | tap | 1c-api |
 | Spinning / Spin | tap | 1z-home-dial-actions |
-| See all (2 places) | open | 1z-search-top |
+| See all (2 places) | open | 1z-list-steps |
 | t.DurationMs / 60000 : t.DurationMs / 1000 % 60:00 | tap | - |
 | More for | tap | 1i-download-tags |
 | no words: For | tap | - |
@@ -601,7 +617,7 @@ Part of: The carousel
 |---|---|---|
 | no words: Pick | tap | - |
 | Play | tap | common word |
-| See all (2 places) | open | 1z-search-top |
+| See all (2 places) | open | 1z-list-steps |
 | t.DurationMs / 60000 : t.DurationMs / 1000 % 60:00 | tap | - |
 
 ## PageButtons.razor
@@ -658,6 +674,14 @@ Part of: Playlist suggestions
 | Added / Add / to this playlist | tap | 1z-clear-buttons |
 | Refresh | tap | 1w-kit |
 
+## RadioTuner.razor
+
+Part of: Live radio
+
+| Control | How | Test |
+|---|---|---|
+| no words: Tuned | tap | - |
+
 ## Recognise.razor
 
 Part of: What's this song?
@@ -673,7 +697,7 @@ Part of: What's this song?
 | Stop listening | tap | - |
 | Headphones in? Listen to a browser tab's sound instead | tap | - |
 | No music playing? Hum or sing it instead | tap | - |
-| Try again | tap | - |
+| Try again | tap | 4i4-tuner |
 | Play | tap | common word |
 | Find it | tap | 1z-recognise-fetch |
 | Listen again (2 places) | tap | 1z-song-start |
@@ -715,7 +739,7 @@ Part of: Search
 | Play … and open the player | tap | common word |
 | More for … | tap | 1i-download-tags |
 | Close | tap | common word |
-| See all songs | tap | 1z-search-top |
+| See all songs | tap | 1z-list-steps |
 
 ## SearchBox.razor
 
@@ -740,9 +764,9 @@ Part of: Share inside the server
 | Control | How | Test |
 |---|---|---|
 | no words: Close | tap | - |
-| Everyone on this server can see it | change | 2d1-share-playlist |
+| For everyone on this server, once Jellyfin has taken it | change | 2d1-share-playlist |
 | Shared with …, tap to stop / Share with … | tap | 2d1-share-playlist |
-| Copy a link instead | tap | - |
+| Copy a link instead | tap | 2d1-share-playlist |
 
 ## ShelfHead.razor
 
@@ -974,7 +998,7 @@ Part of: Lossless upgrades, Server admin, Hearts copied by mistake, Notification
 | Open sources | open | - |
 | Background downloads | open | - |
 | Lossless | open | 1-pages |
-| Storage (2 places) | open | 1m-ipod |
+| Storage (2 places) | open | 1h-queue |
 | Notifications (2 places) | open | - |
 | AI DJ (2 places) | open | 1c-api |
 | Download log | open | 1z-downloads-switch |
@@ -1040,7 +1064,7 @@ Part of: Charts
 | Control | How | Test |
 |---|---|---|
 | no words: Pick | tap | - |
-| Try again | tap | - |
+| Try again | tap | 4i4-tuner |
 | Play | tap | common word |
 | Downloading… / Try again / Download | tap | 1-pages |
 
@@ -1105,7 +1129,7 @@ Part of: Follow the import
 | Control | How | Test |
 |---|---|---|
 | Open the playlist | open | - |
-| Try again | tap | - |
+| Try again | tap | 4i4-tuner |
 
 ## JamPage.razor
 
@@ -2145,7 +2169,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Filters · … / Filters | tap | ListFiltersTest |
 | Select songs (2 places) | tap | SongMenuRowsTest |
 | Select (2 places) | tap | ExploreEngineTest |
-| Download all … | tap | - |
+| Download all … | tap | album-missing-android |
 | Select none / Select all (2 places) | tap | PickSetTest |
 | Import a playlist | tap | - |
 | Paste a link | tap | - |
@@ -2164,12 +2188,12 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Stop following it (keep what's saved) | tap | - |
 | Save these songs once | tap | untested-android |
 | Remove them from this phone | tap | - |
-| Rename (2 places) | tap | - |
+| Rename (2 places) | tap | PlaylistShareTest |
 | Remove duplicates (2 places) | tap | - |
 | Keep on this phone | tap | - |
 | Import (2 places) | tap | PhoneFitTest |
-| See all songs (2 places) | tap | - |
-| Show fewer songs | tap | - |
+| See all songs (2 places) | tap | lists-more-android |
+| Show fewer songs | tap | lists-more-android |
 | Find on YouTube | tap | - |
 | Look everywhere for “…” by … / Look everywhere for “…” | tap | - |
 | Clear | tap | PhoneFit |
@@ -2271,6 +2295,17 @@ Part of: Mini player
 |---|---|---|
 | no words: PressWhileClosing | press or drag | - |
 
+## RadioTuner.kt
+
+Part of: Live radio
+
+| Control | How | Test |
+|---|---|---|
+| Try again | tap | WordsTest |
+| no words: off | tap | - |
+| Play / Pause / Stop | tap | MediaKeysTest |
+| Radio. ${st?.name ?: | tap | - |
+
 ## RadioUi.kt
 
 Part of: Live radio
@@ -2278,7 +2313,8 @@ Part of: Live radio
 | Control | How | Test |
 |---|---|---|
 | See all … | tap | radio-android |
-| Finding… / Near me | tap | DownloadShortWordTest |
+| Finding… / Near me | tap | RadioTuneTest |
+| Try again | tap | RadioTuneTest |
 | All | tap | common word |
 | Show more stations | tap | - |
 | Playing / Play | tap | CarRadioTreeTest |
@@ -2612,7 +2648,7 @@ Part of: Home screen widget
 
 # Gestures and keys in the web's scripts
 
-63 places. "What" is the note the code has above it, cut short.
+68 places. "What" is the note the code has above it, cut short.
 
 ## flacie-pip.js
 
@@ -2670,6 +2706,10 @@ Part of: Home screen widget
 | keys | Escape pressed before the menu is there (it is still on its way from the server): it is closed as it comes, in |
 | tap | ...and so does the question box: it lay over the menu that the button opened (23 Dec, 3z5) |
 | tap | A page tapped while the signal is gone: the address changed and nothing else did, for up to half a minute, unt |
+| press or drag | (all the places first, then all the writing: read and written by turns, sixty stations were laid out sixty tim |
+| wheel | (all the places first, then all the writing: read and written by turns, sixty stations were laid out sixty tim |
+| tap | the end of a drag is not a tap on the station under the mouse |
+| keys (ArrowRight, ArrowLeft, Home, End) | the end of a drag is not a tap on the station under the mouse |
 
 ## headphones.js
 

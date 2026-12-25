@@ -7,18 +7,19 @@
   },
   {
    "name": "Playlist, artist and Liked songs save theirs, at 320 px too",
-   "web": null,
+   "web": "2e5-save-all at GitHub (run 51727042519): station, artist and Liked songs at 320 px and a playlist at 1440 each save one zip of their own songs",
    "phone": "none: the phone keeps songs offline itself"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "fit check on this code, 25 Dec: every width 300 to 2000 px in 20 px steps, short and tall, bar, chip and Now Playing: 0 new problems (radio station page)",
+   "phone": "none: Save files is the web's; the phone keeps songs offline itself, its station page has no such button"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "Station page before and after at 390 and 1440, looked at: Save files stands as the last button of the row",
+   "phone": "none: Save files is the web's; the phone keeps songs offline itself, its station page has no such button"
   }
- ]
+ ],
+ "done": true
 }

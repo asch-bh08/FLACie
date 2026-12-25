@@ -223,7 +223,8 @@ public class DownloadTagTests : IDisposable
         cts.Cancel();
         await Until(() => task.IsCompleted);
         // cancelled: not "Couldn't download" (nobody wanted it any more); the earlier finish is still what it says
-        Assert.Equal(DownloadTagState.Recent, m.StatusOf(s, "Artist", "Title").State);
+        // (whoever cancels has the answer at once; the fetch itself stops a moment behind it)
+        await Until(() => m.StatusOf(s, "Artist", "Title").State == DownloadTagState.Recent);
     }
 
     [Fact]

@@ -577,12 +577,13 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                     else DjCaptionOr(snap.djCaption, Modifier.weight(1f, fill = false)) {
                         if (away != null) SaysLine((if (snap.breakEnding) "Music’s back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(away), Glyph.RADIO, main)
                         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                            if (com.ipodemu.library.LiveRadio.isLive(t)) AirWord("ON AIR", dot = true, size = 11f)
-                            Txt(t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim)
+                            val live = com.ipodemu.library.LiveRadio.isLive(t)
+                            if (live) AirWord(if (snap.playing) "ON AIR" else "STOPPED", dot = snap.playing, size = 11f)
+                            Txt((if (live) airLine(app) else "").ifEmpty { t.artist.ifEmpty { t.album } }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim)
                         }
                     }
                     // a weak line's chip takes the format's place: on a line of its own it hung over the bar's edge (22 Dec)
-                    if (said == null && away == null) { if (signalShown(snap)) { if (fit.chip || fit.tag) SignalLine(snap, size = 11f) } else if (fit.chip) FormatChip(remember(t.path) { trackExt(t) }) }
+                    if (said == null && away == null) { if (signalShown(snap)) { if (fit.chip || fit.tag) SignalLine(snap, size = 11f) } else if (fit.chip && !com.ipodemu.library.LiveRadio.isLive(t)) FormatChip(remember(t.path) { trackExt(t) }) }
                 }
                 if (fit.tag && !signalShown(snap)) DownloadTagLine(t, size = 11f)
                 }

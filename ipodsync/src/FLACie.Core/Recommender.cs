@@ -60,9 +60,11 @@ public sealed class TasteProfile
         var fromList = new Dictionary<string, double>();
         var sitting = new List<(long At, string Key, string Artist)>();
         var told = new Dictionary<string, int>(); var takenBack = new HashSet<string>();
+        var brought = PlayCounts.ImportWeight(events ?? []);   // (another service's plays give way to the real ones, 1r1)
         foreach (var e in (events ?? []).OrderBy(e => e.At))
         {
-            var fade = Math.Pow(0.5, Math.Max(0, (now - e.At) / 86_400_000.0) / 30);
+            var worth = e.Kind == ListenKind.Play && PlayCounts.Imported(e) ? brought : 1;
+            var fade = Math.Pow(0.5, Math.Max(0, (now - e.At) / 86_400_000.0) / 30) * worth;
             if (e.Kind == ListenKind.Play && e.Context is { Length: > 0 } c) fromList[c] = fromList.GetValueOrDefault(c) + fade;
             if (e.Kind == ListenKind.LessLikeThis) { Bump(lessArtist, Matching.PrimaryArtist(e.Artist), 0.5 * fade); continue; }
             if (lib.Resolve(e.Path, e.Title, e.Artist) is not { } t)
@@ -83,7 +85,7 @@ public sealed class TasteProfile
                     if (skip && !rush.Contains(e.Id)) Bump(skips, k, 0.25 * fade);
                     if (finish && now - e.At < 90L * 86_400_000) finishes[k] = finishes.GetValueOrDefault(k) + 1;
                     // a skip, rushed or not, is never "playing it a lot"
-                    if (!skip) Warm(t, k, finish ? 1 : 0.5, Math.Max(0, (now - e.At) / 86_400_000.0));
+                    if (!skip) Warm(t, k, (finish ? 1 : 0.5) * worth, Math.Max(0, (now - e.At) / 86_400_000.0));
                     lastPlayed[k] = Math.Max(lastPlayed.GetValueOrDefault(k), e.At);
                     if (!skip && !e.Id.StartsWith("day:", StringComparison.Ordinal)) sitting.Add((e.At, k, Matching.PrimaryArtist(t.Artist)));
                     if (jellyfin is { Count: > 0 } && ToldJellyfin(e)) told[k] = told.GetValueOrDefault(k) + (e.Id.StartsWith("day:", StringComparison.Ordinal) && t.DurationMs > 0 ? Math.Max(1, (int)Math.Round(e.Length * 1000 / t.DurationMs)) : 1);

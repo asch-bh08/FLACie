@@ -55,7 +55,7 @@ else
             {
                 var (head, last) = SplitTitle(p.Name); <h1>@head<i>@last</i></h1>
             }
-            <p class="sub pl-facts"><KindMark Kind="Playlist" Mark="playlists" />@KindMark.Whole($"{tracks.Count} {(tracks.Count == 1 ? "song" : "songs")}{(Length(tracks) is { Length: > 0 } len ? " · " + len : "")}")@(tracks.Count < p.Entries.Count ? $" ({p.Entries.Count - tracks.Count} not in this library)" : "")@(waiting is { Count: > 0 } ? $" · {waiting.Count} still to come" : "")</p>
+            <p class="sub pl-facts"><KindMark Kind="Playlist" Mark="playlists" />@(Session.MadeBy(p) is { } by ? $"From {by} · " : "")@KindMark.Whole($"{tracks.Count} {(tracks.Count == 1 ? "song" : "songs")}{(Length(tracks) is { Length: > 0 } len ? " · " + len : "")}")@(tracks.Count < p.Entries.Count ? $" ({p.Entries.Count - tracks.Count} not in this library)" : "")@(waiting is { Count: > 0 } ? $" · {waiting.Count} still to come" : "")</p>
             @{
                 var pbMissing = imp is not null || Session.Loading || Lib.Songs.Count == 0 ? [] : p.Entries.Where(e => Session.ResolveEntry(e) is null && e.Title.Length > 0).ToList();
                 var pageItems = new List<PageButtons.Item>();
@@ -80,7 +80,8 @@ else
         </div>
     </header>
     <div class="pl-main">
-    @if (tracks.Count == 0 && waiting is not { Count: > 0 }) { <EmptyState Glyph="playlists" Line="Nothing in this playlist yet." Sub="Use the ⋯ menu on any song and pick “Add to playlist”."><a class="btn" href="/songs">Find songs to add</a></EmptyState> }
+    @if (tracks.Count == 0 && waiting is not { Count: > 0 } && Session.SharedPlaylists.Contains(p)) { <EmptyState Glyph="playlists" Line="Nothing in this playlist yet." Sub="@($"Songs {Session.MadeBy(p) ?? "its maker"} adds show up here by themselves.")" /> }
+    else if (tracks.Count == 0 && waiting is not { Count: > 0 }) { <EmptyState Glyph="playlists" Line="Nothing in this playlist yet." Sub="Use the ⋯ menu on any song and pick “Add to playlist”."><a class="btn" href="/songs">Find songs to add</a></EmptyState> }
     <TrackList Tracks="tracks" Waiting="waiting" OnRetry="TryAgain" PlayContext="@p.Name" PlayContextId="@DjSwitches.KeyOf(p)" OnRemove="i => Remove(p, tracks, i)" OnMove="(a, b) => Move(p, tracks, a, b)" />
     @{ var missing = imp is not null || Session.Loading || Lib.Songs.Count == 0 ? [] : p.Entries.Where(e => Session.ResolveEntry(e) is null && e.Title.Length > 0).ToList(); }
     @if (missing.Count > 0)

@@ -6,6 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
+import { fitsEverywhere } from './sizes.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -77,9 +78,13 @@ async function main() {
   check('Search opens', await tapWord(/^Search$/, 1900)); await sleep(1500);
   { const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
     const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls)); if (box) tapAt(box.cx, box.cy); }
+  // the best result's Play keeps its shape on every size (25 Dec)
+  await sleep(800); typeText('contact daft punk'); await sleep(1500); key('KEYCODE_BACK'); await waitUi((n) => n.some((x) => /^Play Contact$/.test(label(x))), 15000, 900);
+  await fitsEverywhere({ name: 'top-result', there: /^Play Contact$/, round: /^Play Contact$/, check, shots: SHOTS });
+  await tapWord(/^Clear search$/); await sleep(800); { const b = (dump() ?? []).find((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)); if (b) tapAt(b.cx, b.cy); }
   await sleep(800); typeText('random access memories'); await sleep(1500); key('KEYCODE_BACK'); await sleep(4000); step('1-search');
   asked.length = 0;   // (from here on nothing is tapped but the album itself)
-  let al = null; for (let i = 0; i < 8 && !al; i++) { al = (dump() ?? []).find((x) => /^(Album, )?Random Access Memories/i.test(label(x)) && !/EditText/.test(x.cls) && x.cy > 350 && x.cy < 2050); if (!al) { sh('input swipe 540 1700 540 900 500'); await sleep(900); } }
+  let al = null; for (let i = 0; i < 8 && !al; i++) { { const u = dump() ?? [], h = u.find((x) => label(x) === 'Albums' && x.cy > 500); /* under its own heading: a suggestion and a song carry the same name */ al = h && u.find((x) => /^(Album, )?Random Access Memories/.test(label(x)) && x.cy > h.cy && x.cy < 2050); } if (!al) { sh('input swipe 540 1700 540 900 500'); await sleep(900); } }
   if (al) tapNode(al); const page = await waitUi((n) => has(n, 'Contact') || has(n, 'Get Lucky'), 20000, 900); check('the album opens', !!page);
   const until = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(700)) if (f()) return true; return false; };
   const got = await until(() => new Set(asked).size >= 8, 60000); step('2-album');
@@ -89,6 +94,10 @@ async function main() {
   step('3-album-end');
   check('the whole track list is there', ['Get Lucky', 'Contact', 'Within', 'Motherboard'].every((t) => [...seen].some((x) => x.startsWith(t))), [...seen].slice(0, 40).join(' | '));
   check('no word and no button on them', words.length === 0, [...new Set(words)].join(' | '));
+
+  // the page on every size, from its top (25 Dec)
+  for (let i = 0; i < 8; i++) { sh('input swipe 540 700 540 1900 200', { quiet: true }); await sleep(300); }
+  await fitsEverywhere({ name: 'album', there: /^(Get Lucky|Contact|Within|Motherboard)/, check, shots: SHOTS });
 
   const failed = results.filter((x) => !x).length; console.log(`album-missing: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

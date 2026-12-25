@@ -347,8 +347,12 @@ public sealed class FingerprintStore : IDisposable
         void Put()
         {
             if (ids.Count == had) return;
-            Array.Sort(add, 0, n); Merge(old, ids, add.AsSpan(0, n), file);
-            old?.Dispose(); old = Load(file) ?? throw new IOException("The index just written can't be read"); had = ids.Count; n = 0;
+            Array.Sort(add, 0, n); Merge(old, ids, add.AsSpan(0, n), file + ".tmp");
+            old?.Dispose(); old = null;
+            // (Windows puts no file in the place of an open one, and whoever looks songs up still has the old one open: its name goes first there)
+            if (OperatingSystem.IsWindows()) File.Delete(file);
+            File.Move(file + ".tmp", file, true);
+            old = Load(file) ?? throw new IOException("The index just written can't be read"); had = ids.Count; n = 0;
         }
         foreach (var (id, packed) in songs)
         {
@@ -366,9 +370,9 @@ public sealed class FingerprintStore : IDisposable
         return old;
     }
 
-    static void Merge(FingerprintStore? old, IReadOnlyList<string> ids, ReadOnlySpan<ulong> add, string file)
+    static void Merge(FingerprintStore? old, IReadOnlyList<string> ids, ReadOnlySpan<ulong> add, string tmp)
     {
-        var tmp = file + ".tmp"; long was = old?.count ?? 0; var piece = new uint[1 << 16];
+        long was = old?.count ?? 0; var piece = new uint[1 << 16];
         using (var w = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
         {
             var head = new BinaryWriter(w);
@@ -406,7 +410,6 @@ public sealed class FingerprintStore : IDisposable
             }
             Copy(was);
         }
-        File.Move(tmp, file, true);
     }
 
     /// <summary>The songs that best match a clip, best first: how many hashes lined up, and where in the song the clip starts.</summary>

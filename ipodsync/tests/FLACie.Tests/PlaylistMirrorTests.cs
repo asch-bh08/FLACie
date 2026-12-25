@@ -13,14 +13,17 @@ namespace FLACie.Tests;
 /// </summary>
 public class PlaylistMirrorTests
 {
-    sealed class List { public string Id = "", Name = "", Owner = ""; public bool Open; public List<string> Shares = [], Ids = []; }
+    /// <summary>Every test has a Jellyfin of its own with the same ids: who made "pl1" in the one before must not be known in the next (red or green by their order, 25 Dec).</summary>
+    public PlaylistMirrorTests() => ListOwners.Shared = new();
+
+    sealed class List { public string Id = "", Name = "", Owner = ""; public bool Open; public List<string> Shares = [], Ids = []; public DateTime Made; }
 
     sealed class Server : HttpMessageHandler
     {
         public readonly List<List> Lists = []; public readonly ConcurrentDictionary<string, string> Profiles = new(); public readonly List<string> Writes = [];
-        public bool Down, Shut, Refuse; public Action? Listed; int next;
+        public bool Down, Shut, Refuse; public Action? Listed, Making; int next;
         static HttpResponseMessage Say(HttpStatusCode c, string json = "") => new(c) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
-        public List Add(string owner, string name, bool open = false, string[]? shares = null, params string[] ids) { var l = new List { Id = "pl" + ++next, Name = name, Owner = owner, Open = open, Shares = [.. shares ?? []], Ids = [.. ids] }; Lists.Add(l); return l; }
+        public List Add(string owner, string name, bool open = false, string[]? shares = null, params string[] ids) { var l = new List { Id = "pl" + ++next, Name = name, Owner = owner, Open = open, Shares = [.. shares ?? []], Ids = [.. ids], Made = new DateTime(2026, 12, 25, 8, 0, 0, DateTimeKind.Utc).AddMilliseconds(next * 10) }; Lists.Add(l); return l; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
         {
@@ -39,7 +42,7 @@ public class PlaylistMirrorTests
                 if (Refuse && path.Contains("/Playlists") && r.Method == HttpMethod.Post) return Say(HttpStatusCode.Forbidden);
                 if (path.EndsWith("/Items") && q.Contains("IncludeItemTypes=Playlist"))
                 {
-                    var now = Say(HttpStatusCode.OK, new JsonObject { ["Items"] = new JsonArray(Lists.Where(Sees).Select(l => (JsonNode)new JsonObject { ["Id"] = l.Id, ["Name"] = l.Name, ["MediaType"] = "Audio" }).ToArray()) }.ToJsonString());
+                    var now = Say(HttpStatusCode.OK, new JsonObject { ["Items"] = new JsonArray(Lists.Where(Sees).Select(l => (JsonNode)new JsonObject { ["Id"] = l.Id, ["Name"] = l.Name, ["MediaType"] = "Audio", ["DateCreated"] = l.Made.ToString("O") }).ToArray()) }.ToJsonString());
                     var then = Listed; Listed = null; then?.Invoke(); return now;
                 }
                 if (path.EndsWith("/Items") && q.Contains("IncludeItemTypes=Audio"))
@@ -50,6 +53,7 @@ public class PlaylistMirrorTests
                 if (path.EndsWith("/Playlists") && r.Method == HttpMethod.Post)
                 {
                     var b = JsonNode.Parse(body!)!; Writes.Add($"{who} makes {b["Name"]}");
+                    var just = Making; Making = null; just?.Invoke();
                     var l = Add(who, b["Name"]!.GetValue<string>(), b["IsPublic"]!.GetValue<bool>(), b["Users"]!.AsArray().Select(u => u!["UserId"]!.GetValue<string>()).ToArray(), b["Ids"]!.AsArray().Select(i => i!.GetValue<string>()).ToArray());
                     return Say(HttpStatusCode.OK, $$"""{"Id":"{{l.Id}}"}""");
                 }
@@ -105,6 +109,50 @@ public class PlaylistMirrorTests
         Assert.All(at.Writes, w => Assert.StartsWith("dad ", w));
     }
 
+    /// <summary>Background work waits for as long as anybody on the server is listening. Sharing did too, and kept every other save of the account waiting behind it (25 Dec).</summary>
+    [Fact]
+    public async Task Somebody_listening_holds_up_neither_sharing_nor_a_save()
+    {
+        var at = new Server(); var (dad, dj) = await In(at, "dad"); var (sam, sj) = await In(at, "sam"); var soon = TimeSpan.FromSeconds(5);
+        dj.Gate.Streaming = sj.Gate.Streaming = () => true;
+        // the phone put it in the account, and FLACie Web hears of it
+        var p = dad.CreatePlaylist("Road trip"); dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(1))!); dad.SharePlaylist(p.Id, "sam", true);
+        await dad.CarryListsAsync(dj).WaitAsync(soon);
+        using (JellyfinGate.Use(GatePriority.Background)) await sam.RefreshSharedAsync(sj).WaitAsync(soon);   // (told from the other one's background work)
+        Assert.Equal("Road trip", Assert.Single(sam.SharedPlaylists).Name);
+        // a first look at everything, with one still to go, and a save beside it
+        var q = dad.CreatePlaylist("Second"); dad.AddToPlaylist(q.Id, dad.Library.ByPath(Song(2))!); dad.SharePlaylist(q.Id, "sam", true);
+        Task look; using (JellyfinGate.Use(GatePriority.Background)) look = dad.LookAtListsAsync(dj);
+        await dad.SaveAsync(dj).WaitAsync(soon); await look.WaitAsync(soon);
+        Assert.Equal(2, at.Lists.Count);
+    }
+
+    [Fact]
+    public async Task Who_made_a_shared_one_is_named_to_those_who_see_it_and_nobody_is_made_up()   // 4k5
+    {
+        var at = new Server(); var (dad, dj) = await In(at, "dad"); var (sam, sj) = await In(at, "sam");
+        at.Add("aunt", "Never used FLACie", shares: ["sam"]);
+        var p = dad.CreatePlaylist("Road trip"); dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(1))!); dad.SharePlaylist(p.Id, "sam", true); Assert.True(await dad.SaveSharedAsync(dj, p.Id));
+        Assert.Equal(2, (await Sees(sam, sj)).Length);
+        Assert.Equal("dad", sam.MadeBy(sam.SharedPlaylists.Single(x => x.Name == "Road trip"))); Assert.Null(sam.MadeBy(sam.SharedPlaylists.Single(x => x.Name == "Never used FLACie")));
+        Assert.Null(dad.MadeBy(dad.Playlists.Single()));   // your own says nothing
+    }
+
+    [Fact]
+    public void Owners_are_known_after_a_restart_and_a_deleted_one_is_forgotten()   // 4k5
+    {
+        var f = Path.Combine(Path.GetTempPath(), "owners-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            JellyfinAccount dad = new("http://jf.test", "dad", "Dad", "t"), sam = new("http://jf.test/", "sam", "Sam", "t"), other = new("http://elsewhere.test", "sam", "Sam", "t");
+            new ListOwners(f).Set(dad, ["AA-1", "b2"]);
+            var again = new ListOwners(f); Assert.Equal("Dad", again.NameOf(sam, "aa1")); Assert.Null(again.NameOf(dad, "aa1")); Assert.Null(again.NameOf(other, "aa1"));
+            again.Set(dad, ["b2"]); Assert.Null(new ListOwners(f).NameOf(sam, "aa1")); Assert.Equal("Dad", new ListOwners(f).NameOf(sam, "b2"));
+            File.WriteAllText(f, "{ half"); Assert.Null(new ListOwners(f).NameOf(sam, "b2"));   // damaged: starts empty, nothing breaks
+        }
+        finally { File.Delete(f); File.Delete(f + ".damaged"); }
+    }
+
     [Fact]
     public async Task Make_public_a_new_name_other_songs_and_deleting_go_along()
     {
@@ -148,6 +196,26 @@ public class PlaylistMirrorTests
         at.Listed = () => at.Add("dad", "Trip", false, null, $"{1:d32}", $"{2:d32}");
         var (dad, _) = await In(at, "dad");
         Assert.Single(at.Lists); Assert.Equal(at.Lists[0].Id, dad.Playlists.Single().JellyfinId);
+    }
+
+    /// <summary>Both looked, both found none, both made one: the later one goes, whoever made it, and the older one gets what is in the account (25 Dec).</summary>
+    [Fact]
+    public async Task Two_copies_made_in_the_same_moment_end_as_one()
+    {
+        var at = new Server(); at.Profiles["dad"] = Account(Kept("trip", "Trip", null, true, 1, 2)); List? phones = null;
+        at.Making = () => phones = at.Add("dad", "Trip", false, null, $"{1:d32}");
+        var (dad, _) = await In(at, "dad");
+        Assert.Same(phones, Assert.Single(at.Lists)); Assert.Equal(phones!.Id, dad.Playlists.Single().JellyfinId); Assert.Equal(2, phones.Ids.Count); Assert.True(phones.Open);
+    }
+
+    /// <summary>Another playlist that only has the same name is never taken for a copy, nor does one made later take ours away.</summary>
+    [Fact]
+    public async Task One_of_the_same_name_with_other_songs_stays_beside_it()
+    {
+        var at = new Server(); at.Profiles["dad"] = Account(Kept("trip", "Trip", null, false, 1, 2));
+        at.Making = () => at.Add("dad", "Trip", false, null, $"{3:d32}");
+        await In(at, "dad");
+        Assert.Equal(2, at.Lists.Count); Assert.DoesNotContain(at.Writes, w => w.Contains("deletes"));
     }
 
     /// <summary>A refusal is not a server that is away: it is said as it is, not asked again every minute, and goes once Jellyfin takes the next change (25 Dec, 1y5).</summary>

@@ -56,6 +56,8 @@ test('a tap, the arrow keys, Stop and Next all keep the needle on what plays', a
   await expect.poll(async () => (await needle(page)).off).toBeLessThan(2);
   await now(page).getByRole('button', { name: 'Stop' }).click();
   await expect(now(page).getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 10_000 });
+  // (stopped: neither the page nor the bar says it is on the air, 25 Dec)
+  await expect(now(page)).toContainText('STOPPED'); await expect(now(page)).not.toContainText('ON AIR'); await expect(page.locator('.player .bar-live')).toHaveText('STOPPED');
   await now(page).getByRole('button', { name: 'Play', exact: true }).click();
   await expect(now(page).getByRole('button', { name: 'Stop' })).toBeVisible({ timeout: 15_000 });
   // the next station from Home's strip and from the dial in Now Playing: the needle goes with it
@@ -78,6 +80,24 @@ test('the strip on Home: play, stop, the next station, and a tap opens Radio', a
     expect(b.x >= 0 && b.x + b.width <= w && b.height < 100 && (h < 620 ? b.y >= dialBox.y + dialBox.height : b.y + b.height <= dialBox.y + 1), `${w}: ${JSON.stringify(b)} dial ${JSON.stringify(dialBox)}`).toBe(true);
   }
   await strip.locator('.onair-open').click(); await expect(page).toHaveURL(/\/radio$/);
+});
+
+// 25 Dec: on a phone the dial in Now Playing had no place in the player's grid and stood 33 px wide in a corner
+test('the dial in Now Playing is whole on every phone, over nothing else, and the cover keeps its room', async ({ page }) => {
+  await open(page, 390, 844); await page.goto('/radio'); await names(page);
+  await page.locator('.tuner-stop').first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
+  await page.locator('.player .bar-song').click(); await expect(page.locator('.ls-cover')).toBeVisible({ timeout: 15_000 });
+  const bad: string[] = [];
+  for (const [w, h] of [[390, 844], [360, 780], [412, 915], [344, 882], [820, 1180], [320, 568], [844, 390], [1440, 900]] as const) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700);
+    const m = await page.evaluate(() => { const box = (q: string) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width > 1 ? r : null; };
+      const d = box('.np-tuner'), hits = d ? ['.ls-cover', '.ls-ring', '.ls-prev', '.ls-next', '.ls-title', '.ls-times', '.ls-actions', '.ls-shuf', '.ls-rep'].filter((q) => { const r = box(q); return r && r.left < d.right - 1 && r.right > d.left + 1 && r.top < d.bottom - 1 && r.bottom > d.top + 1; }) : [];
+      const low = ['.ls-ring', '.ls-actions'].map(box).filter((r) => r && r.bottom > innerHeight + 1).length; return { dial: d && [Math.round(d.left), Math.round(d.top), Math.round(d.width), Math.round(d.height)], cover: Math.round(box('.ls-cover')?.width ?? 0), hits, low }; });
+    console.log(`${w}x${h}`, JSON.stringify(m)); await page.screenshot({ path: `test-results/shots/np-dial-${w}x${h}.png` });
+    if (h >= 700 && w < 1100 && (!m.dial || m.dial[2] < Math.min(w, 760) * .8)) bad.push(`${w}x${h}: the dial is ${JSON.stringify(m.dial)}`);
+    if (m.hits.length) bad.push(`${w}x${h}: the dial lies over ${m.hits}`); if (m.low) bad.push(`${w}x${h}: buttons under the screen's edge`); if (m.cover < (h < 600 ? 80 : 120)) bad.push(`${w}x${h}: the cover is ${m.cover}`);
+  }
+  expect(bad).toEqual([]);
 });
 
 test('Save puts the station on the dial and in Your stations', async ({ page }) => {

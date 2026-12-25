@@ -119,7 +119,15 @@ async function main() {
   const before = label(strip(dump()) ?? {}); const next = find(dump(), 'Next station'); check('Next station is on the strip', !!next); if (next) { tapNode(next); await sleep(4500); check('it goes to another station', label(strip(dump()) ?? {}) !== before && hear().playing, `${before} > ${label(strip(dump()) ?? {})}`); }
   // Now Playing: the small dial
   await calm(); await openPlayer(); await sleep(3500); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
-  if (dial) { const was = (ui ?? []).map(label).filter((x) => /^LIVE · /.test(x))[0]; drag(700, dial.cy, 420, dial.cy); await sleep(4500); const is = (dump() ?? []).map(label).filter((x) => /^LIVE · /.test(x))[0]; check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next'); }
+  if (dial) {
+    // (the station's name stands as LIVE, or in the line of its ad break; at the last one there is no next, so the other way)
+    const name = () => { for (const x of (dump() ?? []).map(label)) { const m = /^(?:LIVE|Ad break) · (.+)$/.exec(x); if (m) return m[1]; } return null; };
+    const was = name(); drag(700, dial.cy, 420, dial.cy); await sleep(4500); let is = name();
+    if (is === was) { drag(420, dial.cy, 700, dial.cy); await sleep(4500); is = name(); }
+    check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next');
+    // past the last station: the dial stays, the player does not turn to its next page (25 Dec)
+    for (let i = 0; i < 12 && was; i++) { const b = name(); drag(800, dial.cy, 200, dial.cy); await sleep(2500); if (name() === b) break; }
+    drag(800, dial.cy, 200, dial.cy); await sleep(2000); check('a drag past the last station stays on the dial', (dump() ?? []).some((x) => /^Stations: swipe/.test(label(x)) && x.cx > 0 && x.w > 300)); pic('8-dial-end'); }
   key('KEYCODE_BACK'); await sleep(1500); await calm();
   // other sizes: Home, Radio and the player
   for (const [n, size, dens, font] of [['320', '720x1280', 360, 1.0], ['320-big', '720x1280', 360, 1.3], ['s22-big', '1080x2340', 480, 1.3], ['open', '1812x2176', 400, 1.0]]) {

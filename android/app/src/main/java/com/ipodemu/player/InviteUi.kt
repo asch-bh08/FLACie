@@ -34,6 +34,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 
 import androidx.compose.foundation.layout.fillMaxSize
 
@@ -192,11 +195,13 @@ private fun InviteSheet(kind: String, what: String, name: String, link: (() -> U
     val pop = rememberPopMove(onClose); val u = pop.u
     @Suppress("NAME_SHADOWING") val onClose = pop.close
     val sc = LocalScheme.current
-    Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+    // down to the screen's edge and no wider than the app's other sheets (25 Dec: the tabs stuck out under it, and on an open fold the buttons stood a screen from their words)
+    val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true, clippingEnabled = false)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * u.value)) }.pointerInput(Unit) { detectTapGestures { onClose() } }) {
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp).unfold("invite", u, up = true)
+            Column(Modifier.align(Alignment.BottomCenter).cappedWidth(1f, 640.dp).heightIn(max = 560.dp + foot).unfold("invite", u, up = true)
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Palette.surface).border(1.dp, Line, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
+                .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + foot)) {
                 Box(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(sc.onBg.copy(alpha = .25f)))
                 Spacer(Modifier.height(12.dp))
                 KitTxt("Invite to $name", KitStyle.TITLE, ipod = 18f, maxLines = 3)
@@ -262,11 +267,13 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
     val pop = rememberPopMove(onClose); val u = pop.u
     @Suppress("NAME_SHADOWING") val onClose = pop.close
     val sc = LocalScheme.current
-    Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+    // down to the screen's edge and no wider than the app's other sheets (25 Dec: the tabs stuck out under it, and on an open fold the buttons stood a screen from their words)
+    val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true, clippingEnabled = false)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * u.value)) }.pointerInput(Unit) { detectTapGestures { onClose() } }) {
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 600.dp).unfold("share", u, up = true)
+            Column(Modifier.align(Alignment.BottomCenter).cappedWidth(1f, 640.dp).heightIn(max = 600.dp + foot).unfold("share", u, up = true)
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Palette.surface).border(1.dp, Line, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
+                .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + foot)) {
                 Box(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(sc.onBg.copy(alpha = .25f)))
                 Spacer(Modifier.height(12.dp))
                 KitTxt("Share ${p.name}", KitStyle.TITLE, ipod = 18f, maxLines = 3)
@@ -277,7 +284,7 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         KitTxt("Make public", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
-                        KitTxt(if (pub) "Everyone on this server can see it" else "Only you, and the people below", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)
+                        KitTxt(if (pub) (if (p.id in app.account.turnedDown || app.account.notSent) "For everyone on this server, once Jellyfin has taken it" else "Everyone on this server can see it") else "Only you, and the people below", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)
                     }
                     SwitchPill(pub)
                 }

@@ -1747,7 +1747,7 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
                 // no letter rows between the songs (owner, 13 Dec, 1b7: "…"); the A-Z sort stays
                 SongList(songs, nav, snap, showArt = true, sections = 0,
                     header = {
-                        ShuffleHeader(songs, nav, null) { }
+                        if (songs.isNotEmpty()) ShuffleHeader(songs, nav, null) { }
                         // the web's filter card (owner, 13 Dec, 1b7: "…"): search this list, SORT, and Filters (Offline only,
                         // the sources) folded inside it
                         SongsFilterCard(query, { query = it }, SORTS[sort], { sort = (sort + 1) % SORTS.size }, (if (offlineOnly) 1 else 0) + (if (sourceFilter != null) 1 else 0)) {
@@ -1756,7 +1756,11 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
                             if (app.offline.doneCount == 0 && allSongs.groupingBy { it.source }.eachCount().size <= 1)
                                 KitTxt("No filters yet: Offline only shows once songs are kept on this phone.", KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), maxLines = 3)
                         }
-                    })
+                    },
+                    whenEmpty = if (allSongs.isEmpty()) null else ({
+                        EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", fill = false,
+                            onAction = { query = ""; offlineOnly = false; sourceFilter = null })
+                    }))
             }
             LibKind.MEMOS -> { val memos = lib.memos; SongList(memos, nav, snap, showArt = false) }
             LibKind.ALBUMS -> AlbumGrid(lib.albums(), nav)
@@ -1859,9 +1863,11 @@ fun SongList(
     cascade: Cascade = Cascade.LIST,
     /** The list's scroll, for a full page's sticky bar (FullPageUi.kt). */
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    /** Under the header when no song is left: a list with its own search box keeps the box, or there was no way back from a word that matches nothing (25 Dec). */
+    whenEmpty: (@Composable () -> Unit)? = null,
 ) {
     val app = LocalApp.current
-    if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) { EmptyState("Nothing here yet"); return }
+    if (whenEmpty == null && tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) { EmptyState("Nothing here yet"); return }
     // a full page (0z, owner 13 Dec: option C): songs edge to edge, its chips the one set's 32 dp ones
     val full = LocalFullPage.current
     val sc = LocalScheme.current
@@ -1910,7 +1916,8 @@ fun SongList(
             }
             missingBefore[tracks.size]?.let { last -> item { Column { last.forEach { (mt, ma) -> missingRow(mt, ma) } } } }
         }
-        item { CountFooter(songCount(tracks.size) + totalTime(tracks)) }
+        if (whenEmpty != null && tracks.isEmpty() && missing.isEmpty()) item(contentType = "none") { whenEmpty() }
+        else item { CountFooter(songCount(tracks.size) + totalTime(tracks)) }
         if (missing.isNotEmpty()) {
             item { SectionHeader("Not in your library") }
             item {

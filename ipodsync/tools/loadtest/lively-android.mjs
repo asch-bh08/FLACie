@@ -88,6 +88,10 @@ if (want('wait')) { await fetch(`${MOCK}/__songshold?hold=1`); const inn = await
   if (await node(/taking a long time/i)) { const t = await node(/^Try again$/); check('8F: a slow server is said on the songs page, with Try again', !!t); if (t) { tapNode(t); await sleep(700); } }
   const waits = !!(await node(/^Loading your (library|music)/i)); shot(S('wait-still')); check('8F: the songs page waits with the circle of covers', inn && waits);
   await reel('wait', async () => { await fetch(`${MOCK}/__songshold?hold=0`); }, { secs: 14, fps: 6, rows: 10 }); await fetch(`${MOCK}/__songshold?hold=0`);
-  check('8F: and then the songs are there', !!(await node(/^Song \d+/)) && !(await node(/^Loading your (library|music)/i))); }
+  check('8F: and then the songs are there', !!(await node(/^Song \d+/)) && !(await node(/^Loading your (library|music)/i)));
+  // a word that matches nothing keeps the search box, with Clear filters under it (the box went away with the songs, and there was no way back; 25 Dec)
+  const box = await node(/^Search songs/); if (box) { tapNode(box); await sleep(900); typeText('zzqx'); await sleep(1800); }
+  const clear = await node(/^Clear filters$/); shot(S('none')); check('Songs: a word that matches nothing keeps its box, with Clear filters', !!clear && !!(await node(/zzqx/)));
+  if (clear) { tapNode(clear); await sleep(1500); check('Clear filters brings the songs back', !!(await node(/^Song \d+/))); } }
 const alive = sh(`pidof ${PKG}`, { quiet: true }).trim(); check('the app is still running', !!alive);
 const f = results.filter((r) => !r[1]).length; console.log(`lively: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0);

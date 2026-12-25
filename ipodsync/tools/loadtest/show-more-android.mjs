@@ -93,9 +93,9 @@ async function main() {
     const written = () => (dump() ?? []).some((x) => /EditText/.test(x.cls) && x.text === 'song 1');
     for (let i = 0; i < 3 && !written(); i++) {
       const c = (dump() ?? []).find((x) => label(x) === 'Clear search'); if (c) { tapNode(c); await sleep(800); }
-      const box = (dump() ?? []).find(isBox); if (box) tapAt(box.cx, box.cy); await sleep(1500); typeText('song 1'); await sleep(1500);
+      const box = (dump() ?? []).find(isBox); if (box) tapAt(box.cx, box.cy); await sleep(1500); typeText('song 1'); for (let j = 0; j < 8 && !written(); j++) await sleep(800);
     }
-    if (!check(`${size}, the words stand in Search's field`, written())) return;
+    if (!check(`${size}, the words stand in Search's field`, written(), (dump() ?? []).filter((x) => /EditText/.test(x.cls)).map((x) => `"${x.text}"`).join(', ') || 'no field')) return;
     await keyboardAway(); await sleep(1500); step(`${size}-1-search`);
     // (beside a Top result the few songs end in See all songs, which opens them all; else in Show more)
     const first = await reach((u) => u.find((x) => /^(Show more|See all songs)$/.test(label(x)) && inSight(x)), 16);
@@ -129,12 +129,12 @@ async function main() {
     const r = await reach((u) => u.find((x) => /^testmix Radio$/.test(label(x)) && inSight(x)), 10); if (r) tapNode(r);
     const head = await waitUi((n) => has(n, 'Test Mix One'), 40000, 1200); step(`${size}-3-station`);
     if (!check(`${size}, the station's page opens`, head)) return;
-    const songs = new Set(); let last = null;   // the rows seen on the way down to the button, and the lowest of them; the player's bar also names a song once one plays (25 Dec: counted as a fourth)
-    const seen = async () => { songs.clear(); for (let i = 0; i < 16; i++) { const u = dump() ?? [];
-      for (const x of u) { const m = /^Song \d+/.exec(label(x)); if (m && inSight(x) && !/Open Now Playing/.test(label(x))) { songs.add(m[0]); last = x; } }
+    const songs = new Map(); let last = null;   // the rows seen on the way down to the button, and the lowest of them; the player's bar also names a song once one plays (25 Dec: counted as a fourth)
+    const seen = async () => { songs.clear(); for (let i = 0; i < 16; i++) { const u = dump() ?? [], bar = u.filter((x) => /Open Now Playing/.test(label(x)));
+      for (const x of u) { const m = /^Song \d+/.exec(label(x)); if (m && inSight(x) && !bar.some((p) => x.cy >= p.y1 && x.cy <= p.y2)) { songs.set(m[0], `${label(x).slice(0, 40)} at ${Math.round(x.cy / H * 100)}%`); last = x; } }
       const b = u.find((x) => MORE.test(label(x)) && inSight(x)); if (b) return b; const at = JSON.stringify(u.map(label)); down(); await sleep(900); if (JSON.stringify((dump() ?? []).map(label)) === at) break; } return null; };
     let b = await seen();
-    if (!check(`${size}, the station: three songs, then Show more`, songs.size === 3 && b && label(b) === 'Show more' && whole(b), `${songs.size} songs, ${b ? label(b) : 'no button'}`)) return;
+    if (!check(`${size}, the station: three songs, then Show more`, songs.size === 3 && b && label(b) === 'Show more' && whole(b), `${songs.size} songs, ${b ? label(b) : 'no button'}: ${[...songs.values()].join('; ')}`)) return;
     if (full) {   // the last row shown, pressed: what comes after it is on the list too
       tapNode(last); for (let i = 0; i < 40 && mediaSession().state !== 3; i++) await sleep(500);
       const played = new Set();

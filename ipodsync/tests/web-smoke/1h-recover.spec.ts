@@ -60,6 +60,13 @@ test('the server restarts while a song plays: it is there again, paused, and Pla
   await restart(page); await expect(page.getByText('FLACie was away for a moment. Press play to go on.').first()).toBeVisible({ timeout: 20_000 });   // why it is quiet
   await quietThenPlay(page, at - 1);
 });
+test('Now Playing opened after a restart says why it is quiet', async ({ page }) => {
+  await playing(page); await restart(page);
+  await expect(page.getByText('FLACie was away for a moment. Press play to go on.').first()).toBeAttached({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  // the page's own chip says it, where it can be seen (the bar, which said it first, is under the page now)
+  await expect(page.locator('.np .says').filter({ hasText: 'FLACie was away for a moment' })).toBeInViewport({ timeout: 3000 });
+});
 test('the server restarts while a song is paused: it stays paused where it was', async ({ page }) => {
   await playing(page); await button(page, 'Pause').click(); await sl(700); const at = (await song(page))!.at;
   await restart(page); await expect(button(page, 'Play')).toBeVisible({ timeout: 20_000 }); await sl(1500);

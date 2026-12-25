@@ -60,6 +60,28 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   });
 }
 
+// 4l2, part 5: the linked song and the results under it on the smallest phone, with text twice the size, on its side, on a tablet and in a wide window
+test('the linked song and its results stay on the screen at every size', async ({ page }) => {
+  test.setTimeout(120_000); await start(page, 390, 844); mood.name = 'Lantern Street and the Very Long Named Song of a Summer That Never Ended (2003 Radio Cut)';
+  for (const [w, h, big] of [[320, 568, false], [320, 568, true], [844, 390, false], [800, 1280, false], [1920, 1080, false]] as const) await test.step(`${w} x ${h}${big ? ', big text' : ''}`, async () => {
+    await page.setViewportSize({ width: w, height: h }); await search(page, LINK); if (big) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await expect(part(page, 'Top result').locator('.sr-hero-title')).toContainText('Lantern', { timeout: 20_000 }); await page.waitForTimeout(1500);
+    const at = `${w} x ${h}${big ? ', big text' : ''}: `;
+    const off = await page.evaluate(() => {
+      const W = document.documentElement.clientWidth, out: string[] = [];
+      const slides = (e: Element | null): boolean => !!e && e !== document.body && (/auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1 || slides(e.parentElement));   // (a shelf that slides sideways may reach on)
+      for (const e of document.querySelectorAll<HTMLElement>('main section *, main [role=region] *')) { const r = e.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && (r.right > W + 1 || r.left < -1) && getComputedStyle(e).visibility !== 'hidden' && !slides(e.parentElement)) out.push(`${e.className || e.tagName} ${Math.round(r.left)}..${Math.round(r.right)} of ${W}`); }
+      return out.slice(0, 6);
+    });
+    expect.soft(off, at + 'past the side').toEqual([]);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), at + 'the page slides sideways').toBeLessThanOrEqual(0);
+    const hero = await part(page, 'Top result').boundingBox(); expect.soft(hero!.y, at + 'the song is on the first screen').toBeLessThan(h);
+    const play = part(page, 'Top result').getByRole('button', { name: /^Play/ }).first(), p = await play.boundingBox(); expect.soft(p && Math.min(p.width, p.height), at + 'Play is big enough to tap').toBeGreaterThanOrEqual(40);
+    if (process.env.LINK_SHOTS) await page.screenshot({ path: path.join(process.env.LINK_SHOTS, `fit-${w}${big ? '-big' : ''}.jpg`), type: 'jpeg', quality: 80 });
+  });
+});
+
 test('a playlist link: results for a real name, none for "My playlist"', async ({ page }) => {
   test.setTimeout(60_000); await start(page, 1280, 900);
   await search(page, LINK_LISTS.named.link); await expect(page.getByTestId('list-link').locator('.track')).toHaveCount(3); await expect(part(page, 'Songs')).toContainText('Lantern Street', { timeout: 20_000 });

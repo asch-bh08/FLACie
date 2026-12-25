@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs, drag } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -53,9 +53,6 @@ const dumpSure = async () => { for (let i = 0; i < 5; i++) { const u = dump(); i
 const tapNav = (name) => { const u = dump(); const n = u && u.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
 const isNp = (u) => !!u && (has(u, 'Lyrics') || has(u, 'Up next') || u.some((x) => /Close Now Playing|Collapse|Close player/.test(label(x))));
 const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || /Open Now Playing\. Hold/.test(x.desc || ''));
-// the bar (its Next button at the bottom), and putting it away: a swipe off the screen (owner, 7 Dec: the ✕ became a swipe)
-const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
-const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
   await openSongs();
@@ -65,7 +62,7 @@ async function playSong(nth) {
 }
 
 const snapAt = (name) => shot(path.join(SHOTS, name + '.png'));
-const scrollTo = async (re) => { for (let i = 0; i < 14; i++) { const u = await dumpSure(); const n = u.find((x) => re.test(label(x)) && x.cy > 300 && x.cy < 1950); if (n) return n; sh('input swipe 540 1600 540 900 300'); await sleep(900); } return null; };
+const scrollTo = async (re) => { for (let i = 0; i < 14; i++) { const u = await dumpSure(); const n = u.find((x) => re.test(label(x)) && x.cy > 300 && x.cy < 1950); if (n) return n; drag(540, 1600, 540, 900); await sleep(900); } return null; };
 tapNav('Settings'); await sleep(2500);
 let row = await scrollTo(/^Download quality/);
 check('Settings has Download quality', !!row); snapAt('1-settings'); if (!row) done();
@@ -118,6 +115,13 @@ check('a small copy is on the phone', size > 300_000 && size < 4_000_000, size +
   if (!can) console.log('NOTE this build does not let the check run a second time (no root on this phone): the copy that stops early was not tried');
   else {
     check('a copy that stops early stays while the server is away', kept?.size === 262144, `${kept?.size} bytes`);
+    // and it plays, as far as it goes: its title is read from the app's own list, by the file's name
+    let title = null; try { title = JSON.parse(sh(`su 0 cat /data/data/${PKG}/files/offline.json`, { quiet: true })).e.find((e) => whole.name.startsWith(e.k.replace(/[^\p{L}\p{N}_-]/gu, '_').slice(0, 80) + '.')).ti; } catch { }
+    tapNav('Library'); await sleep(1800); await openSongs();
+    const row = (await dumpSure()).find((x) => label(x) === title && x.cy > 700 && x.cy < 1900); if (row) tapAt(500, row.cy);
+    let played = false; for (let i = 0; row && i < 40 && !played; i++) { const s = mediaSession(); played = s.state === 3 && (s.description || '').includes(title); if (!played) await sleep(250); }
+    check('the copy that stops early plays with the server away', played, `${title}: ${row ? mediaSession().description : 'no row'}`);
+    key('KEYCODE_MEDIA_PAUSE'); await sleep(800);
     mock = startMock(); let now = null; for (let i = 0; i < 120; i++) { now = list(); if (now.find((f) => f.name === whole.name)?.size === whole.size) break; await sleep(1000); }
     check('the new copy takes its place once the server is back, and nothing is left over', now.length === 2 && now.find((f) => f.name === whole.name)?.size === whole.size, now.map((f) => `${f.name} ${f.size}`).join(', '));
   }

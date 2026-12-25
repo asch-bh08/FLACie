@@ -149,6 +149,8 @@ return (Of(PlaysIn(u, hi.Groups[1].Value, now()).OrderByDescending(e => e.At).Se
                 controls.Add(new(c.Intent switch { AskIntent.Next => DjAskDo.Next, AskIntent.Pause => DjAskDo.Pause, AskIntent.Resume => DjAskDo.Resume, AskIntent.VolumeUp => DjAskDo.VolumeUp, AskIntent.VolumeDown => DjAskDo.VolumeDown, AskIntent.DjOn => DjAskDo.DjOn, _ => DjAskDo.DjOff }));
                 continue;
             }
+            // "like this and skip"
+            if (cur is not null && parts.Count > 1 && LikeRx().IsMatch(p)) { edits.Add(new(DjAskDo.Favourite, [cur.Path])); did.Add($"{cur.Title} in your liked songs"); changed = true; continue; }
             if (RepeatOffRx().IsMatch(p)) { repeat = "off"; changed = true; continue; }
             if (UnfavRx().Match(p) is { Success: true } uf)
             {
@@ -240,7 +242,9 @@ return (Of(PlaysIn(u, hi.Groups[1].Value, now()).OrderByDescending(e => e.At).Se
                 if (LoosePlaylist(u, to) is { } into)
                 {
                     edits.Add(DjAskStep.AddTo(into.Name, adds.Paths)); did.Add($"{Many(adds.Paths.Count)} added to {into.Name}");
-                    playing = PathsOf(u, into).Concat(adds.Paths).Distinct().ToList(); title = into.Name; them ??= adds.Paths; changed = true;
+                    // "play the killers and add them to the gym mix" plays The Killers, not the whole gym mix (25 Dec, 4i7)
+                    if (!play && !queue) { playing = PathsOf(u, into).Concat(adds.Paths).Distinct().ToList(); title = into.Name; }
+                    them ??= adds.Paths; changed = true;
                     continue;
                 }
             }
@@ -287,7 +291,9 @@ return (Of(PlaysIn(u, hi.Groups[1].Value, now()).OrderByDescending(e => e.At).Se
             return new(DjAskDo.None, q, Intent: "Clarify") { Steps = [DjAskStep.Question(q)] };
         }
         // a list and perhaps shuffle, or one button: a plain ask, which the rules already answer
-        if (!changed && (controls.Count == 0 || them is null)) return null;
+        // two buttons in one breath ("turn it up and skip") are both done (25 Dec, 4i7)
+        var buttons = controls.Count >= 2 && controls.Count == parts.Count;
+        if (!changed && !buttons && (controls.Count == 0 || them is null)) return null;
         if (parts.Count == 1 && edits.Count == 0 && !create && repeat is null && leftOut is ["Liked songs"]) return null;
         if (them is { Count: 0 } && (sourced || create)) return DjAskAnswer.Said(leftOut.Count > 0 ? $"Without {string.Join(" and ", leftOut)} there's nothing left." : $"There's nothing in {title} yet.", "Chain");
 
@@ -316,7 +322,7 @@ return (Of(PlaysIn(u, hi.Groups[1].Value, now()).OrderByDescending(e => e.At).Se
             say.Add($"{(lead.Do == DjAskDo.Play ? "Playing" : "Queued")} {Many(lead.Paths!.Count)}{without}{(lead.Do == DjAskDo.Play && shuffle ? ", shuffled" : "")}{(repeat is "all" ? ", on repeat" : "")}.");
         else if (repeat is not null) say.Add(repeat switch { "one" => "Repeating this song.", "off" => "Repeat is off.", _ => "On repeat." });
         if (did.Count > 0) { var d = string.Join(", ", did).Replace(", and ", " and ") + "."; say.Add(char.ToUpperInvariant(d[0]) + d[1..]); }
-        return new(lead?.Do ?? DjAskDo.None, string.Join(" ", say), lead?.Paths, lead?.Title, lead?.Shuffle ?? false, Intent: "Chain") { Steps = steps };
+        return new(lead?.Do ?? (buttons ? controls[0].Do : DjAskDo.None), string.Join(" ", say), lead?.Paths, lead?.Title, lead?.Shuffle ?? false, Intent: "Chain") { Steps = steps };
     }
 
     /// <summary>A playlist's name from the songs in it: the artist most of it is by, else its decade and genre, else the two artists heard most.</summary>

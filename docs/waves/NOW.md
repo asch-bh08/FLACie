@@ -3,4 +3,4 @@
 
 OPEN since 25 Dec 06:57 (beta 149.113 and the website are out). Finished and tested work lands now.
 a3 | 4i2 | land/a1-speed: the speed work of 24 Dec on its own, lands first; bench/a1-speed measures it against 16 Dec; work/a1-join after it (1h4, 4j8, 1q4) | since 25 Dec 13:02
-a2 | 1n7 | phone proofs 1n7 1n8 1g9 1d0 1h7, share sheet notes 1y5 | since 25 Dec 13:38
+a2 | 4j5 | phone Home: HomeTopUi greeting in the search bar | since 25 Dec 13:41

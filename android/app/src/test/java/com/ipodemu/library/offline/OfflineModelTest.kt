@@ -236,6 +236,9 @@ class OfflineModelTest {
         assertTrue(OfflineMath.passing("network changed"))
         assertTrue(OfflineMath.passing("Jellyfin is not answering right now"))
         assertTrue(!OfflineMath.passing("http 404"))
+        // the server restarts (4j6, 25 Dec)
+        for (m in listOf("Failed to connect to /192.0.2.2:8096", "http 502", "http 503", "http 504")) assertTrue(m, OfflineMath.passing(m))
+        assertTrue(!OfflineMath.passing("http 500"))
     }
 
     // owner, 16 Dec: "…"
@@ -253,5 +256,12 @@ class OfflineModelTest {
         // and asking for it to go takes the saved copy
         assertEquals(OfflineMath.keyOf(old.path), ix.remove(OfflineMath.keyOf(better.path))?.key)
         assertEquals(0, ix.size)
+    }
+
+    @Test fun a_full_phone_is_told_apart_from_a_bad_song() {
+        assertTrue(OfflineMath.phoneFull("write failed: ENOSPC (No space left on device)"))
+        assertTrue(OfflineMath.phoneFull("/storage/emulated/0/x.part: open failed: EDQUOT (Disk quota exceeded)"))
+        assertTrue(OfflineMath.phoneFull("No space left on device"))
+        for (other in listOf(null, "http 404", "incomplete (1 of 2 bytes)", "network changed")) assertFalse(OfflineMath.phoneFull(other))
     }
 }

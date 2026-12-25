@@ -165,9 +165,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingsIndexRow(Glyph.CASSETTE, "Retro", null) { openRetro(ctx) }
                         if (canAdmin) {
                             // the songs coming in now (1o8): how many, on the row that opens them
-                            val coming by androidx.compose.runtime.produceState(0) {
-                                while (true) { value = app.library.runningDownloads.size + (try { app.offline.pendingCount } catch (_: Exception) { 0 }); kotlinx.coroutines.delay(1000) }
-                            }
+                            val coming by seenEvery(1000L) { app.library.runningDownloads.size + (try { app.offline.pendingCount } catch (_: Exception) { 0 }) }
                             SettingsIndexRow(Glyph.DOWNLOAD, "Downloads", if (coming > 0) "$coming coming in" else null) { ui.downloadsOpen = true }
                             SettingsIndexRow(Glyph.GEAR, "Server admin", null) { nav.push(Screen.Dashboard) }
                         }
@@ -470,7 +468,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                                 SettingRow("Get today's chart songs", if (s.lastRun.isNotEmpty()) "Last ${s.lastRun}" else "Not run yet", action = "Run") { scope.launch(kotlinx.coroutines.Dispatchers.IO) { try { web.runCharts(); msg = "Started. New songs are added to your library on the server." } catch (e: Exception) { msg = e.message } } }
                                 KitTxt("About ${"%.1f".format(s.lists.size * s.perList * 30 / 1024.0)} GB a day with these settings, only while there is room. Nothing already stored is deleted." + (if (s.lastNote.isNotEmpty()) " Last run: ${s.lastNote}" else ""), KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 5)
                             }
-                            SettingRow("Music storage", if (s.musicTotal > 0) "${size(s.musicFree)} free of ${size(s.musicTotal)}" else "Unknown") { }
+                            SettingRow("Music storage", if (s.musicTotal > 0) "${size(s.musicFree)} free of ${size(s.musicTotal)}" else "Unknown", desc = s.musicLow.ifEmpty { null }) { }
                         }
                         msg?.let { Small(it, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = sc.onBgDim, maxLines = 4) }
                     }

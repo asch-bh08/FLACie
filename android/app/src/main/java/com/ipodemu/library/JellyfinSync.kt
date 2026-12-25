@@ -147,11 +147,14 @@ class JellyfinSync(
         var start = 0; var maxSaved = ""; var lastPublish = 0L; var gap = publishGapMs; var pages = 0
         // the next page, asked for while this one is sorted out and shown (still one request at a time): the wait for the server and the phone's own work overlap
         var ahead: Pair<Int, Deferred<JellyfinDirectClient.Page>>? = null
+        // with nothing on the screen yet the first page is a small one: a server takes far longer over 500 songs than over 100, and nobody sees more at first (4i2, 25 Dec)
+        var asked = if (keepShowing) pageSize else minOf(FIRST_PAGE, pageSize)
         while (true) {
-            val p = ahead?.takeIf { it.first == start }?.second?.await() ?: api.page(start, pageSize, null)
+            val p = ahead?.takeIf { it.first == start }?.second?.await() ?: api.page(start, asked, null)
             pages++
             val next = start + p.items.size
-            ahead = if (p.items.size == pageSize && next < p.total) next to async(start = CoroutineStart.UNDISPATCHED) { api.page(next, pageSize, null) } else null
+            ahead = if (p.items.size == asked && next < p.total) next to async(start = CoroutineStart.UNDISPATCHED) { api.page(next, pageSize, null) } else null
+            asked = pageSize
             for (it in p.items) { seen[it.id.lowercase()] = it; if (it.savedAt > maxSaved) maxSaved = it.savedAt }
             report(p.items)
             start += p.items.size
@@ -239,6 +242,7 @@ class JellyfinSync(
     }
 
     companion object {
+        const val FIRST_PAGE = 100
         /** Whether an id listing of [listed] songs can be trusted to drop songs: not empty while the phone has songs, and not shorter than the [count]
          * the server gave for the same listing a moment before. */
         fun listingTrusted(listed: Int, count: Int, have: Int): Boolean = !(listed == 0 && have > 0) && listed >= count

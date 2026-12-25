@@ -208,4 +208,35 @@ class SearchLayoutTest {
         assertEquals(listOf(other), SearchLayout.onTheirWay("banks", listOf(luxury), listOf(other)))
         assertEquals(emptyList<WebCatalog.Song>(), SearchLayout.onTheirWay("", listOf(luxury), emptyList()))
     }
+
+    // 1d2, 25 Dec: the song a link names comes first, also when the catalogue doesn't know it
+    @Test fun `a link's song leads its own search`() {
+        fun s(artist: String, title: String, album: String = "", art: String? = null) = WebCatalog.Song(artist, title, album, art, 0, 0, 0)
+        val link = LinkAnswers.Song("Nova Lane", "Paper Lanterns", 180_000, "https://i.scdn.co/image/a", "Spotify", false, "")
+        val other = s("Someone Else", "Paper Lanterns"); val known = s("Nova Lane", "Paper Lanterns", "Night Roads", "https://e-cdns-images.dzcdn.net/b")
+        assertEquals(listOf(WebCatalog.Song("Nova Lane", "Paper Lanterns", "", link.artUrl, 180_000, 0, 0), other), SearchLayout.linkFirst(link, listOf(other)))
+        assertEquals("the catalogue's copy, once", listOf(known.copy(durationMs = 180_000), other), SearchLayout.linkFirst(link, listOf(other, known)))
+        assertEquals("with the link's cover when it has none", link.artUrl, SearchLayout.linkFirst(link, listOf(other, known.copy(artUrl = null))).first().artUrl)
+        // 4l2: its length stays the link's (its row is the same row), and an upload is always that very upload
+        assertEquals(180_000L, SearchLayout.linkFirst(link, listOf(known.copy(durationMs = 181_500))).first().durationMs)
+        assertEquals("", SearchLayout.linkFirst(link.copy(exact = true), listOf(known)).single().album)
+        assertEquals(1, SearchLayout.linkFirst(link, emptyList()).size); assertEquals(listOf(other), SearchLayout.linkFirst(null, listOf(other)))
+    }
+
+    // 4l2: a pasted link has two searches in one list, "title artist" and then the title alone, each thing once
+    @Test fun `a link's two searches are one list`() {
+        assertEquals(listOf("a", "b", "c"), SearchLayout.once(listOf("a", "b"), listOf("b", "c")) { it })
+        fun s(artist: String, title: String) = WebCatalog.Song(artist, title, "", null, 0, 0, 0)
+        fun names(o: WebCatalog.Song) = Triple(o.title, o.artist, o.album)
+        val own = s("Brass Monkeys", "Lantern"); val near = s("Mara Quill", "Lantern Street"); val live = s("Nova Lane", "Lantern (Live)")
+        fun list(also: String) = MixedResults.merge("Lantern Nova Lane", listOf(own), listOf(live, near), ::names, also = also).map { it.item }
+        assertEquals("all of the first search, then the second's by how well they match", listOf(live, own, near), list("Lantern"))
+    }
+
+    @Test fun `a linked album says what it is searched as`() {
+        fun search(json: String) = (LinkAnswers.parse(json) as LinkAnswers.ListOf).search
+        assertEquals("Night Roads", search("""{"kind":"list","name":"Night Roads (Deluxe)","count":1,"tracks":[{"artist":"A","title":"B"}],"search":"Night Roads"}"""))
+        assertEquals("an older server", "", search("""{"kind":"list","name":"Night Roads","count":1,"tracks":[{"artist":"A","title":"B"}]}"""))
+        assertEquals("a name that says nothing", "", search("""{"kind":"list","name":"My playlist","count":1,"tracks":[],"search":""}"""))
+    }
 }

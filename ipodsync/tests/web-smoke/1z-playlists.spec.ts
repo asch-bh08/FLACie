@@ -31,7 +31,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
     test.beforeEach(async ({ page }) => { await page.setViewportSize(size); await signIn(page); });
 
     test('playlists, a playlist and favourites in the new look', async ({ page }) => {
-      const plName = 'Road trips ' + name;
+      const plName = 'Road trips ' + name + (test.info().retry || '');   // (a second try found the first one's playlist too)
       await live(page, '/playlists');
       const h1 = page.locator('.topbar .frame-title');   // the frame's title (ONE APP 1k)
       expect(await font(h1)).toContain('Instrument Serif');
@@ -102,6 +102,10 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       await pbCard.getByRole('menuitem', { name: 'Keep it' }).click();
       await expect(pbCard.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
       await page.keyboard.press('Escape');
+      await expect(pbCard).toHaveCount(0);
+      // pressed while the focus is not in the card yet (it comes back a trip to the server after each choice): it was lost, on a slow line every time (25 Dec)
+      await hero.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click(); await expect(pbCard).toBeFocused();
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur()); await page.keyboard.press('Escape');
       await expect(pbCard).toHaveCount(0);
       expect(await noSideScroll(page)).toBe(true);
       await page.screenshot({ path: `test-results/shots/playlists-one-${name}.png` });

@@ -117,7 +117,8 @@ class StationPlayer(private val app: App) : PlayerController.Interceptor {
             is Stations.Step.Wait -> { }
             is Stations.Step.Nudge -> { lead = (lead + (stationPos(v) - pos) * 2 / 3).coerceIn(0, 4_000); jumpedAt = clock(); player.rawSeek(s.toMs) }
             // the same song again only after a while: a song that won't load is not asked for every second
-            is Stations.Step.Load -> if (turn != v.turn || clock() - jumpedAt > 15_000) scope.launch { load(v) }
+            // (paused here a moment ago, by hand or because the server was away: nothing starts by itself, 4j6; `paused` follows after three seconds)
+            is Stations.Step.Load -> if (!player.heldStill && (turn != v.turn || clock() - jumpedAt > 15_000)) scope.launch { load(v, byItself = true) }
         }
     }
 
@@ -130,13 +131,14 @@ class StationPlayer(private val app: App) : PlayerController.Interceptor {
 
     private suspend fun find(s: Stations.Song): Track? = app.library.jellyfinTrack(s.id) ?: tracks[s.id] ?: withContext(Dispatchers.IO) { app.connect.streamTrack(s.id) }
 
-    private suspend fun load(v0: Stations.View) {
+    private suspend fun load(v0: Stations.View, byItself: Boolean = false) {
         if (busy) return
         busy = true
         try {
             val song = find(v0.song)
             val rest = v0.next.mapNotNull { s -> find(s)?.let { s.id to it } }
             val v = view ?: return
+            if (byItself && player.heldStill) return   // paused while the songs were looked up
             if (v.turn != v0.turn) return   // moved on while the songs were looked up: the next look takes the new one
             if (song == null) { if (turn != v.turn) { turn = v.turn; jumpedAt = clock(); app.ui.say("This phone can't play “${v.song.title}”. The next one is on its way.") }; return }
             tracks.clear(); tracks[v.song.id] = song; tracks.putAll(rest); lined = v0.next.map { it.id }

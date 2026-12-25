@@ -1,0 +1,44 @@
+{
+ "parts": [
+  {
+   "name": "One link each of Spotify, Apple Music, YouTube and SoundCloud: that very song first, with its cover",
+   "web": "1d2-links.spec.ts passed on the NUC, 25 Dec: Spotify, Apple Music, YouTube and SoundCloud each give that song first with the service's own cover, at 1280 and 390 wide",
+   "phone": "walk link-search 17 of 17, run 51733494845, 25 Dec: Spotify, Apple Music, YouTube, SoundCloud and a share from another app give that very song first, with a cover"
+  },
+  {
+   "name": "A song the catalogue doesn't know is still there on the phone",
+   "web": "same spec: the pretend catalogue knows none of the four songs, and each still stands first",
+   "phone": "GitHub walk run 51753401613, link-search: the catalogue knows none of the songs, each one is the Top result with cover and Play"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "1d2-links.spec, 25 Dec: slow service says it is reading, a service that is down is said in words, an upload keeps its address's names, a 125-letter name fits",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "same spec: 320, 390 with double text, 820 and 1920 wide: nothing sticks out sideways, the card is whole",
+   "phone": "link-search, same run: smallest phone, text 2.0 and tablet with a very long name, Play and More stay; looked at the pictures"
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "same spec: with a catalogue that takes 5 s the linked song still stands there before it answers; it waits only for the service's own answer",
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "Odesli (song.link) reads most services but only lists links; here the song itself stands first, ready to play. The gap was an empty cover on a Spotify link: now the service's own",
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "the search a link becomes writes the artist as the service does (was in small letters), and a catalogue copy without a cover keeps the link's; seen in 1d2-links.spec and the after picture",
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "Same round, 25 Dec: 'Nothing in your library matches' no longer stands under a pasted link (1d2-links.spec.ts asserts it)",
+   "phone": "One helper used the pictures of web and phone, 25 Dec: the line that the library lacks the song is gone; the rest was about Search in general"
+  }
+ ]
+}

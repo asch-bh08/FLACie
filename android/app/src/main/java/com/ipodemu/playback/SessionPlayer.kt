@@ -116,8 +116,7 @@ class SessionPlayer(
         val b = State.Builder()
             .setAvailableCommands(if (liveNow) LIVE_COMMANDS else COMMANDS)
             .setPlayWhenReady(exo.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-            .setPlaybackState(if (items.isEmpty()) Player.STATE_IDLE else exo.playbackState)
-            .setPlayerError(exo.playerError)
+            .setPlaybackState(LostLine.shown(items.isEmpty(), exo.playbackState, exo.playerError != null, exo.playWhenReady))
             .setRepeatMode(RepeatCycle.toPlayer(prefs.repeat))
             .setShuffleModeEnabled(prefs.shuffle)
             .setPlaybackParameters(PlaybackParameters(c.heardSpeed, 1f))
@@ -135,7 +134,12 @@ class SessionPlayer(
     private val done: ListenableFuture<*> get() = Futures.immediateVoidFuture()
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        if (playWhenReady != c.wantsToPlay) c.toggle()
+        if (playWhenReady && c.pickTakesPlay()) return done   // the pick just made starts by itself; this would start the old queue before it
+        when (RemotePress.of(playWhenReady, c.wantsToPlay, c.exo.playWhenReady)) {
+            RemotePress.Do.TOGGLE -> c.toggle()
+            RemotePress.Do.PAUSE -> c.pause()
+            RemotePress.Do.NOTHING -> Unit
+        }
         return done
     }
 
@@ -169,11 +173,13 @@ class SessionPlayer(
     // queue (said "done" at once, the car was sent the old queue and then the new one, and a Media3 controller crashed merging them; 25 s at most)
     override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<*> {
         val f = com.google.common.util.concurrent.SettableFuture.create<Any?>()
-        val give = Runnable { f.set(null) }
+        val over = turns.take { f.set(null) }
+        val give = Runnable { over() }
         handler.postDelayed(give, 25_000L)
-        c.playBrowse(mediaItems) { handler.removeCallbacks(give); f.set(null) }
+        c.playBrowse(mediaItems) { handler.removeCallbacks(give); over() }
         return f
     }
+    private val turns = CarTurns { finish -> handler.post { finish() } }
 
     companion object {
         private val QUEUE_TITLE: androidx.media3.common.MediaMetadata = androidx.media3.common.MediaMetadata.Builder().setTitle("Up next").build()

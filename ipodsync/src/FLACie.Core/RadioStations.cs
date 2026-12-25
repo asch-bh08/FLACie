@@ -73,7 +73,7 @@ public static class RadioStations
             {
                 if (i >= l.Tracks.Count) continue;
                 var t = l.Tracks[i];
-                if (t.Title.Length == 0) continue;
+                if (t.Title.Length == 0 || SpeedPolicy.IsLong(t.DurationMs)) continue;   // (24 Dec: a recording of an hour of a station stood in a mix as one song)
                 var k = Matching.SongKey(t.Title, t.Artist);
                 if (seen.TryGetValue(k, out var had)) { seen[k] = had with { Count = had.Count + 1 }; continue; }
                 seen[k] = (t, 1, turn++, inLibrary(t.Title, t.Artist));
@@ -107,7 +107,7 @@ public static class RadioStations
         var q = W(query);
         if (q.Length == 0) return null;
         bool Has(string field) { if (field.Length == 0) return false; var f = known.GetOrAdd(field, W); return q.All(w => f.Contains(w)); }
-        var hits = songs.Where(t => Has(t.Artist) || Has(t.AlbumArtist) || Has(t.Genre) || Has(t.Album)).ToList();
+        var hits = songs.Where(t => !SpeedPolicy.IsLong(t.DurationMs)).Where(t => Has(t.Artist) || Has(t.AlbumArtist) || Has(t.Genre) || Has(t.Album)).ToList();
         if (hits.Count == 0) return null;
         // a steady mix: the same order for the same search and library, the artists taking turns
         var mixed = hits.GroupBy(t => t.Artist).Select(g => g.OrderBy(t => (uint)Matching.SongKey(t.Title, t.Artist).GetHashCode()).ToList())

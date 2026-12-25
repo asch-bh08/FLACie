@@ -49,6 +49,8 @@ test.describe.serial('typing in search boxes', () => {
     await box.click(); await page.keyboard.type('abc');
     await page.evaluate(() => (window as any).flacie.textBoxSet(document.querySelector('input[aria-label="Search"]'), 'SERVER'));
     await expect(box).toHaveValue('abc');
+    // (the letters' own search comes back first: its answer writes "abc" once more, and did so over 'SERVER' on a slow PC, 25 Dec)
+    await expect(page.locator('.sbox-drop')).toBeVisible(); await page.waitForTimeout(1200);
     // the box loses the focus (on Home its results now fill the page, so a click at the edge lands on them: the box is left directly)
     await box.evaluate((el) => (el as HTMLInputElement).blur());
     await page.evaluate(() => (window as any).flacie.textBoxSet(document.querySelector('input[aria-label="Search"]'), 'SERVER'));

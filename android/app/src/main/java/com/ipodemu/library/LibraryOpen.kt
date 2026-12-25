@@ -25,4 +25,10 @@ object LibraryOpen {
 
     /** Whether the first pages of a pass ([part] songs) may be put on screen in place of what shows now ([shown] songs): only when they hold more. */
     fun partMayReplace(shown: Int, part: Int): Boolean = part > shown
+
+    /** Whether a list that was put together again says just what is on screen already: then the sorted views and the saved copy of it stay as they are (4i2). */
+    fun same(shown: List<Track>, made: List<Track>): Boolean = shown === made || (shown.size == made.size && shown == made)
+
+    /** [fresh], with every song that is on screen already as that very object: the saved lists are two files with the same songs, and both stayed in memory (4i2). */
+    fun reuse(fresh: List<Track>, shown: Map<String, Track>): List<Track> = if (shown.isEmpty()) fresh else fresh.map { t -> shown[t.path]?.takeIf { it == t } ?: t }
 }

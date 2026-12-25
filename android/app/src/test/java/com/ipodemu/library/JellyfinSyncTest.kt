@@ -172,6 +172,17 @@ class JellyfinSyncTest {
         assertEquals(2, sink.removedFacts.size)
     }
 
+    /** 4i2, 25 Dec: the first songs of an empty app came after a page of 500. */
+    @Test fun anEmptyAppAsksForAFewSongsFirstAndAnAppWithSongsDoesNot() = runBlocking {
+        val s = server(1200); val sink = Sink(); val sync = JellyfinSync(s, JellyfinIndex(), sink, publishGapMs = 0)
+        sync.sync()
+        assertEquals(listOf(0 to 100, 100 to 500, 600 to 500, 1100 to 500), s.pages.map { it.first to it.second })
+        assertEquals("shown at once, then the rest", 100 to false, sink.published.first()); assertEquals(1200, ids(sink.last).size)
+        s.pages.clear(); sync.index.cursor = ""; sync.sync()
+        assertEquals("an older list stays on screen: nobody waits for the first page", listOf(0 to 500, 500 to 500, 1000 to 500), s.pages.map { it.first to it.second })
+        val few = server(60); JellyfinSync(few, JellyfinIndex(), Sink()).sync(); assertEquals("a small library is one page", 1, few.pages.size)
+    }
+
     @Test fun theNextPageIsOnItsWayWhileThisOneIsPutOnScreen() = runBlocking {
         val s = server(35); val asked = ArrayList<Int>(); val all = Sink()
         val sink = object : JfSink by all { override fun publish(tracks: List<Track>, complete: Boolean) { asked += s.pages.size; all.publish(tracks, complete) } }

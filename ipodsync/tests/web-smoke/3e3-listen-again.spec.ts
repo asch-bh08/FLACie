@@ -28,8 +28,10 @@ test('3e3: Listen again lists every played song, newest first, and the history l
   const played = ['Lab 1', 'Lab 2', 'Lab 3', 'Lab 4'];
   for (const n of [0, 1, 2, 3]) {
     await expect(page.locator('.tracks .track').nth(n)).toContainText(played[n]);
+    const before = await page.evaluate(() => (window as any).__flaciePlayingAt || 0);
     await page.locator('.tracks .track-main').nth(n).click();
-    await page.waitForTimeout(2500);   // each a different song, started for real
+    // each a different song, started for real: its sound is waited for (a fixed 2.5 s was too short on a busy PC, and the last song was left before it had begun: 25 Dec)
+    await expect.poll(() => page.evaluate(() => (window as any).__flaciePlayingAt || 0), { timeout: 20_000 }).toBeGreaterThan(before); await page.waitForTimeout(2000);
   }
   await page.goto('/');
   await expect(row).toHaveCount(1, { timeout: 40_000 });

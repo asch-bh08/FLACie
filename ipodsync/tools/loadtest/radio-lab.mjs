@@ -8,9 +8,9 @@ export const freePort = () => new Promise((ok) => { const s = net.createServer()
 /** A station on the clock: every listener hears the same sound at the same moment, a new one gets the last ten seconds at once, then a piece every half second. */
 export class Station {
   t0 = Date.now() - 20_000; heldUntil = 0; joins = 0; joinedAt = 0; on = new Set(); server = null; port = 0;
-  /** [ffmpeg]: the program that makes the sound. [country]: where the station is; Search on the phone names only those of the phone's own country. */
-  constructor(ffmpeg = 'ffmpeg', country = 'GB') {
-    this.country = country;
+  /** [ffmpeg]: the program that makes the sound. [country]: where the station is; Search on the phone names only those of the phone's own country. [names]: more than one station, all with the same sound. */
+  constructor(ffmpeg = 'ffmpeg', country = 'GB', names = ['Lab Drops FM']) {
+    this.country = country; this.names = names;
     this.sound = execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=44100:duration=400', '-f', 'lavfi', '-i', 'anoisesrc=amplitude=0.05:sample_rate=44100:duration=400:seed=3',
       '-filter_complex', 'amix=inputs=2', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', 'pipe:1'], { maxBuffer: 64 << 20 });
   }
@@ -26,8 +26,8 @@ export class Station {
     this.server = http.createServer((req, res) => {
       if (!req.url.startsWith('/live')) {
         res.writeHead(200, { 'content-type': 'application/json' });
-        return res.end(req.url.includes('/stations/') ? JSON.stringify([{ stationuuid: 'lab-drops', name: 'Lab Drops FM', url_resolved: `http://127.0.0.1:${this.port}/live`, favicon: '', tags: 'dance', country: 'The United Kingdom Of Great Britain And Northern Ireland',
-          countrycode: this.country, language: 'english', codec: 'MP3', bitrate: 128, votes: 900, lastcheckok: 1 }]) : '[]');
+        return res.end(req.url.includes('/stations/') ? JSON.stringify(this.names.map((name, i) => ({ stationuuid: `lab-drops${i || ''}`, name, url_resolved: `http://127.0.0.1:${this.port}/live${i || ''}`, favicon: '', tags: 'dance', country: 'The United Kingdom Of Great Britain And Northern Ireland',
+          countrycode: this.country, language: 'english', codec: 'MP3', bitrate: 128, votes: 900 - i, lastcheckok: 1 }))) : '[]');
       }
       this.joins++; this.joinedAt = Date.now(); res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-br': '128' }); res.flushHeaders();
       const l = { res, at: Math.max(0, this.now() - 10 * PER), frozen: false }; this.on.add(l); req.on('close', () => this.on.delete(l)); this.send(l);

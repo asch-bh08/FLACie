@@ -122,13 +122,15 @@ jobs:
         run: |
           A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"; code=0
           # two builds on one emulator: the newest beta beside this branch (3f7)
-          if [ "${W[0]}" = motion-frames-android.mjs ]; then mkdir -p /tmp/two; curl -sfL -o /tmp/two/beta.apk "$(curl -sf -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=5" | grep -oE 'https://[^"]+\.apk' | head -1)"; cp /tmp/apk/*.apk /tmp/two/new.apk; ls -l /tmp/two; export MF_APKS=/tmp/two/beta.apk,/tmp/two/new.apk; fi
+          if [[ "${W[0]}" =~ ^(motion-frames|cold-start)-android ]]; then mkdir -p /tmp/two; curl -sfL -o /tmp/two/beta.apk "$(curl -sf -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=5" | grep -oE 'https://[^"]+\.apk' | head -1)"; cp /tmp/apk/*.apk /tmp/two/new.apk; ls -l /tmp/two; export MF_APKS=/tmp/two/beta.apk,/tmp/two/new.apk; fi
            # (this shell stops at the first error: a failed walk said nothing)
           timeout -k 20 1800 node "ipodsync/tools/loadtest/${W[0]}" --adb "$A" --shots /tmp/shots --out /tmp/shots/result.json "${W[@]:1}" > /tmp/walk.txt 2>&1 || code=$?
           cp /tmp/walk.txt /tmp/shots/walk.txt; tail -40 /tmp/walk.txt | cut -c1-300   # (first: an emulator that no longer answers held the next line for ever, and what the walk said was lost)
           timeout 20 $A get-state > /dev/null 2>&1 || { echo '::warning title=phone walk::the emulator itself stopped, its last words are in emulator.txt'; { tail -60 /tmp/emu.log; sudo dmesg | grep -iE 'out of memory|oom|segfault|traps:|qemu|swiftshader' | tail -8; free -m; } > /tmp/shots/emulator.txt 2>&1 || true; tail -15 /tmp/shots/emulator.txt | cut -c1-240; }
           timeout 60 $A logcat -b crash -d | node ipodsync/tools/loadtest/crash-lines.mjs > /tmp/shots/crash.txt || echo '::warning title=phone walk::the emulator no longer answered at the end'
           ok=$(grep -cE '\bPASS\b' /tmp/walk.txt || true); echo "::notice title=walk::$WALK: $ok passed, exit $code"
+          # what it measured, in one note: a PC without gh can read notes, not logs (24 Dec, 4i2)
+          n=$(grep '^NUMBER' /tmp/walk.txt | cut -c1-160 | head -240 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' || true); if [ -n "$n" ]; then echo "::notice title=walk numbers::$n"; fi
           grep -E '\bFAIL\b' /tmp/walk.txt | head -12 | cut -c1-900 | sed 's/^/::error title=phone walk::/' || true
           if [ -s /tmp/shots/crash.txt ]; then
             sed 's/.*AndroidRuntime: \?//' /tmp/shots/crash.txt > /tmp/shots/crash-real.txt; R=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/retrace 2>/dev/null | head -1)

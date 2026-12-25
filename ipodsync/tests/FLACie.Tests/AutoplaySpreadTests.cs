@@ -48,7 +48,7 @@ public class AutoplaySpreadTests
     {
         var songs = new List<(string T, string A)> { ("Dreamer - Re-Original 7-inch Mix", "Livin' Joy"), ("What Is Love", "Haddaway"), ("Dreamer (Janice Robinson Vocal)", "Livin' Joy"),
             ("What Is Love - 7\" Mix", "Haddaway"), ("Rhythm Of The Night", "Corona") };
-        var next = AutoplaySpread.OneVersion(songs, s => s.T, s => s.A, [Matching.SongKey("Dreamer", "Livin' Joy")]);
+        var next = AutoplaySpread.OneVersion(songs, s => s.T, [Matching.TuneKey("Dreamer")]);
         Assert.Equal(["What Is Love", "Rhythm Of The Night"], next.Select(s => s.T));
     }
 
@@ -70,4 +70,70 @@ public class AutoplaySpreadTests
         Assert.NotEqual(AutoplaySpread.Lead(queue, 30, 31), AutoplaySpread.Lead(queue, 30, 32));
         Assert.Equal("dreamer", AutoplaySpread.Lead(["dreamer", "auto1", "auto2"], 1, 2));
     }
+
+    /// <summary>25 Dec (4j7): what a queue calls one song, however its version is written and whoever it is credited to.</summary>
+    [Theory]
+    [InlineData("Dreamer Extended Mix", "dreamer")]
+    [InlineData("Dreamer (Armin Remix)", "dreamer")]
+    [InlineData("Dreamer - Live at Wembley", "dreamer")]
+    [InlineData("Dreamer Club Edit", "dreamer")]
+    [InlineData("Dreamer 12 Inch Mix", "dreamer")]
+    [InlineData("Ignition Remix", "ignition")]
+    [InlineData("Dreamers", "dreamers")]
+    [InlineData("Long Live", "long live")]
+    [InlineData("Club Can't Handle Me", "club can t handle me")]
+    [InlineData("Remix", "remix")]
+    public void A_queue_knows_a_song_by_its_title_without_the_version(string title, string key) => Assert.Equal(key, Matching.TuneKey(title));
+
+    static Track On(string title, string album) => new($"jf:{album}:{title}", title, "Livin' Joy", album, "Livin' Joy", 1, 1, 200_000, 1994, null, 0, TrackSource.Jellyfin);
+    static string Queue((IReadOnlyList<Track> List, int Index) r) => r.Index + ": " + string.Join(", ", r.List.Select(t => t.Title));
+
+    /// <summary>25 Dec (4j7): one song pressed in a single or an album is not followed by its own remixes; a playlist stays as it was made.</summary>
+    [Fact]
+    public void One_song_pressed_on_an_album_leaves_out_its_own_other_versions()
+    {
+        Track[] single = [On("Dreamer (Radio Edit)", "Dreamer"), On("Dreamer (Club Mix)", "Dreamer"), On("Dreamer Dub", "Dreamer")];
+        Assert.Equal("0: Dreamer (Club Mix)", Queue(AutoplaySpread.Pressed(single, 1)));
+        Track[] album = [On("Follow the Rules", "Don't Stop Movin'"), On("Dreamer (Club Mix)", "Don't Stop Movin'"), On("Dreamer", "Don't Stop Movin'"), On("Don't Stop Movin'", "Don't Stop Movin'"), On("Dreamer - Live", "Don't Stop Movin'")];
+        Assert.Equal("1: Follow the Rules, Dreamer, Don't Stop Movin'", Queue(AutoplaySpread.Pressed(album, 2)));
+        Assert.Same(album, AutoplaySpread.Pressed(album, 3).List);
+        Track[] playlist = [On("Dreamer", "One"), On("Dreamer (Club Mix)", "Two")];
+        Assert.Same(playlist, AutoplaySpread.Pressed(playlist, 0).List);
+        Assert.Same(single, AutoplaySpread.Pressed(single, 7).List);
+        // a list FLACie puts together (A to Z, an artist's songs, a shelf) has the versions side by side: there they are left out too
+        Track[] az = [On("Dream On", "Zero"), On("Dreamer", "One"), On("Dreamer (Club Mix)", "Two"), On("Dreamers", "Three")];
+        Assert.Equal("1: Dream On, Dreamer, Dreamers", Queue(AutoplaySpread.Pressed(az, 1, found: true)));
+        Track[] skits = [On("Interlude", "One"), On("Song", "One"), On("Interlude", "One")];
+        Assert.Same(skits, AutoplaySpread.Pressed(skits, 0).List);
+    }
+
+    /// <summary>25 Dec (4j7): the pieces of one work are not versions of each other. One pressed, the rest of the work follows it.</summary>
+    [Theory]
+    [InlineData("Symphony No. 5 - I. Allegro", "Symphony No. 5 - II. Andante", "Symphony No. 5 - III. Scherzo")]
+    [InlineData("The Wall (Part 1)", "The Wall (Part 2)", "The Wall (Part 3)")]
+    [InlineData("The Book - Chapter 1", "The Book - Chapter 2", "The Book - Chapter 3")]
+    [InlineData("Suite - I. Prelude (Live)", "Suite - II. Dance (Live)", "Suite - III. Finale (Live)")]
+    public void The_parts_of_one_work_follow_each_other(params string[] titles)
+    {
+        var work = titles.Select(t => On(t, "One Work")).ToArray();
+        Assert.Same(work, AutoplaySpread.Pressed(work, 0).List);
+    }
+
+    [Theory]
+    [InlineData("Dreamer - Skrillex Edit", "dreamer")]
+    [InlineData("Dreamer (Sped Up)", "dreamer")]
+    [InlineData("Dreamer [Slowed + Reverb]", "dreamer")]
+    [InlineData("Dreamer (Original)", "dreamer")]
+    [InlineData("Dreamer (Remixed)", "dreamer")]
+    [InlineData("Dreamer – Live", "dreamer")]
+    [InlineData("Dreamer (Janice Robinson Vocal)", "dreamer")]
+    [InlineData("Dreamer (Live at Wembley)", "dreamer")]
+    [InlineData("Song feat. X (Part 2)", "song part 2")]
+    [InlineData("Medley - Live and Let Die", "medley live and let die")]
+    [InlineData("Medley - Club Tropicana", "medley club tropicana")]
+    [InlineData("Sgt. Pepper (Reprise)", "sgt pepper reprise")]
+    [InlineData("Dreamer (feat. Janice) (2009 Remaster)", "dreamer")]
+    [InlineData("The Wall (Part 2) [Live]", "the wall part 2")]
+    [InlineData("!!!", "!!!")]
+    public void An_album_knows_a_piece_by_its_title_and_part(string title, string key) => Assert.Equal(key, Matching.PieceKey(title));
 }

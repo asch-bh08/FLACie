@@ -150,6 +150,19 @@ object SearchLayout {
         return mine + found.filter { copyKey(it.title, it.artist) !in keys }
     }
 
+    /** A pasted link's song leads the catalogue's songs (1d2, 25 Dec; Twin of Search.razor's LinkFirst): the catalogue's own copy of it when there is one (it knows the
+     *  album), with the link's cover if that copy has none and its length (so its row stays the same row), else the link's own; an exact upload is always its own. Without this a song the catalogue doesn't know was nowhere in its own search. */
+    fun linkFirst(link: LinkAnswers.Song?, found: List<WebCatalog.Song>): List<WebCatalog.Song> {
+        if (link == null) return found
+        val key = copyKey(link.title, link.artist)
+        val same = found.firstOrNull { !link.exact && copyKey(it.title, it.artist) == key }?.let { it.copy(artUrl = it.artUrl ?: link.artUrl, durationMs = if (link.durationMs > 0) link.durationMs else it.durationMs) }
+            ?: WebCatalog.Song(link.artist, link.title, "", link.artUrl, link.durationMs, 0, 0)
+        return listOf(same) + found.filter { copyKey(it.title, it.artist) != key }
+    }
+
+    /** What two searches found, the first's before the second's, each thing once by [key] (a pasted link: "title artist", then the title alone, 4l2). */
+    fun <T> once(first: List<T>, then: List<T>, key: (T) -> Any?): List<T> = if (then.isEmpty()) first else (first + then).distinctBy(key)
+
     fun isVersion(title: String) = VERSION_LABEL.containsMatchIn(title)
 
     /** The album a song first came out on, when the library's copy sits on a compilation (owner, 13 Dec, 1d1b; as the web's OriginalAlbum):

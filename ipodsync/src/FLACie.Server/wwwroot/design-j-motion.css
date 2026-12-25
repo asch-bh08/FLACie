@@ -12,6 +12,8 @@
 /* ---- page changes: the page you leave lifts away and fades while the new one fades in (the new page's own rise, design-j.css, plays inside it).
    Only the page area takes part; the side menu, the top bar and the player stay still ---- */
 :root.vt-page main.content { view-transition-name: m-page; }
+/* the live page waits unseen behind the copy of it (motion.js, pages kept as they were left; 4l1) */
+:root.kept-on main.content:not(.kept-page) { position: absolute; margin: 0; visibility: hidden; pointer-events: none; view-transition-name: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .26s; animation-timing-function: var(--m-ease); }
 ::view-transition-group(m-page) { animation-duration: 0s; }
 ::view-transition-old(m-page) { animation: m-page-out var(--m-quick) var(--m-out) both; }
@@ -253,7 +255,7 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 :root[data-theme="light"] .app::before { --glow-now: var(--glow-light, transparent); }
 /* (a song or album found online lies over the page with a ground of its own: the same light on it) */
 .cat-preview { background: radial-gradient(120% 460px at 50% 0, var(--glow, transparent), transparent) var(--bg); }
-.cat-preview > .detail-head { background: none !important; }
+.cat-preview > .detail-head { background: none !important; overflow: visible; }
 :root[data-theme="light"] .cat-preview { background: radial-gradient(120% 460px at 50% 0, var(--glow-light, transparent), transparent) var(--bg); }
 :root.pref-calm .app::before { transition: none; }
 /* (Home's big cover fades into the page by itself: with the light behind it, its foot showed as a line) */

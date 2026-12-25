@@ -170,7 +170,8 @@ static Func<bool> UpgradeQuiet(IServiceProvider sp)
 builder.Services.AddSingleton<AutoplayPlanner>();
 builder.Services.AddSingleton<ImportManager>();
 // "Paste a link" on the Import page: Spotify's embed page wants a browser's name, Deezer's API doesn't mind
-builder.Services.AddHttpClient("playlistlinks", c => { c.Timeout = TimeSpan.FromSeconds(20); c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"); });
+var linkClient = builder.Services.AddHttpClient("playlistlinks", c => { c.Timeout = TimeSpan.FromSeconds(20); c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"); });
+if (CatalogRedirectHandler.Parse(builder.Configuration["FLACIE_CATALOG_REDIRECT"]) is { } linkRedirect) linkClient.AddHttpMessageHandler(() => new CatalogRedirectHandler(linkRedirect, links: true));
 builder.Services.AddHttpClient("linkhops", c => c.Timeout = TimeSpan.FromSeconds(6)).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 builder.Services.AddSingleton<PlaylistLinkReader>();
 builder.Services.AddSingleton<ILinkReader, LinkReader>();
@@ -308,6 +309,7 @@ var app = builder.Build();
     var djEngine = app.Services.GetService<FLACie.Server.Dj.DjAskEngine>();
     RetroHost.ShuffleRules = s => djEngine?.ShuffleBook.For(s.Id) ?? new();
     AppHost.Vibe = vibes.Of;
+    { var goesWith = app.Services.GetRequiredService<RelatedCache>(); AppHost.Related = t => goesWith.Peek(t.Artist, t.Title); }
     AppHost.Imports = new ServerImports(app.Services.GetRequiredService<UserStateStore>());
     // FLACIE_WEB_PLAYLISTS=off: only FLACie's own lists (the web-smoke tests set it, so they never reach Spotify or Deezer)
     if (!string.Equals(app.Configuration["FLACIE_WEB_PLAYLISTS"], "off", StringComparison.OrdinalIgnoreCase)) AppHost.WebPlaylists = app.Services.GetRequiredService<SpotifyPlaylists>();
@@ -376,7 +378,7 @@ app.Use((ctx, next) =>
     return next();
 });
 // no indexing, no framing by other sites, no sniffing, the Content-Security-Policy (SecurityHeaders): on every answer, before anything else can answer
-app.Use((ctx, next) => { SecurityHeaders.Apply(ctx); return next(); });
+app.Use((ctx, next) => { SecurityHeaders.Apply(ctx); if (ctx.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase)) PageUse.Touch(); return next(); });   // (a page opened, not a health check: Memory.cs)
 if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/error", createScopeForErrors: true);
 // an address nothing answers (and not a file or an API call) gets the FLACie "page not found" page instead of the browser's bare 404
 app.UseWhen(c => HttpMethods.IsGet(c.Request.Method) && c.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase)

@@ -126,6 +126,13 @@ async function onThisPC() {
     const held = (d) => { try { fs.closeSync(fs.openSync(path.join(smoke, d, 'FLACie.Server.dll'), 'r+')); return false; } catch (e) { return e.code !== 'ENOENT'; } };
     const pub = ['.pub-smoke', '.pub-smoke-2'].find((d) => !held(d)); if (!pub) throw new Refused('both build folders are held by a server that still runs', 2);
     const stamp = path.join(smoke, pub, '.code-hash'), code = codeHash(), t0 = Date.now();
+    // a new worktree or another PC (accounts move, 4k1) has no Playwright yet: it was only noticed after the whole build (24 Dec). Put there first, the locked versions
+    const lock = createHash('sha256').update(fs.readFileSync(path.join(smoke, 'package-lock.json'))).digest('hex'), had = path.join(smoke, 'node_modules/.lock-hash');
+    if (!fs.existsSync(path.join(smoke, 'node_modules/@playwright/test/cli.js')) || (fs.existsSync(had) && fs.readFileSync(had, 'utf8') !== lock)) {
+      const npm = (c) => spawnSync(c, { cwd: smoke, encoding: 'utf8', windowsHide: true, shell: true }), r = npm('npm ci --no-audit --no-fund'); if (r.status !== 0) throw new Refused(`npm ci failed: ${text(r.stderr || r.stdout).slice(-300)}`, 2);
+      const b = npm('npx playwright install chromium'); if (b.status !== 0) throw new Refused(`the browser could not be put there: ${text(b.stderr || b.stdout).slice(-300)}`, 2);
+      fs.writeFileSync(had, lock);
+    }
     if (!fs.existsSync(stamp) || fs.readFileSync(stamp, 'utf8') !== code) {
       fs.rmSync(stamp, { force: true }); const b = spawnSync('dotnet', ['publish', '../../src/FLACie.Server', '-c', 'Release', '-o', pub, '--nologo', '-v', 'q'], { cwd: smoke, encoding: 'utf8', windowsHide: true });
       if (b.status !== 0) { console.log('FAILED to build:'); for (const l of [...new Set(b.stdout.split('\n').filter((l) => /error/.test(l)).map((l) => text(l).replace(/ \[.*$/, '')))].slice(0, 8)) console.log(`- ${l.slice(0, 260)}`); return 1; }

@@ -24,7 +24,7 @@ else
     <PageTitle>@sh.Name · FLACie</PageTitle>
     <Frame Title="@sh.Name" Hero="true" />
     @* the page wears its cover's colour, as the album and the playlist behind the link do (1o6) *@
-    <div class="pl-page" @ref="pageEl">
+    <div class="pl-page share-page" @ref="pageEl">
     <header class="pl-hero">
         <Cover ArtKey="@(found.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
         <div class="pl-hero-text">

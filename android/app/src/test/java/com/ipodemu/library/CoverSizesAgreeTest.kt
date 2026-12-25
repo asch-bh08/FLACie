@@ -38,4 +38,16 @@ class CoverSizesAgreeTest {
         assertEquals("Fjfa", CoverPlan.newPicture(idx, "jfa"))
         assertTrue(idx.needsFetch("Fjfa", fileExists = false))
     }
+
+    /** 25 Dec: a picture the server no longer has (404) goes from both sizes, not only the one that was asked for. */
+    @Test fun a_picture_the_server_dropped_is_kept_in_neither_size() {
+        for (asked in listOf("jfa", "Fjfa")) {
+            val idx = CoverIndex().apply { saved("jfa", "t1", "e1"); saved("Fjfa", "t1", "e1") }
+            assertEquals(CoverPlan.otherSize(asked), CoverPlan.gone(idx, asked))
+            for (key in listOf("jfa", "Fjfa")) {
+                assertEquals("$key is not remembered as saved", null, idx.entry(key)?.stored)
+                assertFalse("$key is not asked for again on every draw", idx.needsFetch(key, fileExists = false))
+            }
+        }
+    }
 }

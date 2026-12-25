@@ -21,6 +21,7 @@ async function playLab(page: Page) {
     const at = document.querySelector('.player .time-restart')?.textContent?.trim(); if (!at || at === '0:00') return;
     const b = document.querySelector<HTMLElement>('.player button.play'); if (b?.getAttribute('aria-label') === 'Play') { if (Date.now() - last > 600) { clearInterval(t); sessionStorage.setItem('held', '1'); } }
     else if (b && Date.now() - last > 600) { last = Date.now(); b.click(); } }, 40); });
+  await page.addInitScript(() => { const A = window.Audio; (window as any).Audio = function (...a: []) { const el = new A(...a); ((window as any).__audios ||= []).push(el); return el; }; (window as any).Audio.prototype = A.prototype; });   // (the player's sound is not in the page itself)
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await expect(page.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
@@ -83,10 +84,12 @@ test.describe.serial('Up next editing', () => {
     expect(await clock()).toBe(c0);
     await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeVisible();
 
-    // Next goes to the song that was moved to the top, and the list follows
+    // Next goes to the song that was moved to the top, and the list follows. Ten times slower from here: the 3 s songs ended by themselves on a slow machine between
+    // Next and Pause, and the queue had rightly moved on (25 Dec, red twice at GitHub). Not the mock's longer songs: those are for every test that runs beside this one
+    await page.evaluate(() => setInterval(() => (window as any).__audios.forEach((a: HTMLAudioElement) => { a.defaultPlaybackRate = a.playbackRate = .1; }), 50));
     await page.getByRole('button', { name: 'Next' }).first().click();
     await expect.poll(() => nowTitle(page)).toBe('Lab 7');
-    await page.getByRole('button', { name: 'Pause', exact: true }).first().click();   // (3 s songs: hold it here)
+    await page.getByRole('button', { name: 'Pause', exact: true }).first().click();   // (held here, for the reload)
     await expect.poll(() => upNext(page)).toEqual(['Lab 4', 'Lab 2', 'Lab 5', 'Lab 6', 'Lab 8']);
 
     // a reload (a new page over the same browser storage): the last song comes back paused with Up next as it was arranged

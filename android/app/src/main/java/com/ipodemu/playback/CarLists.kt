@@ -19,6 +19,13 @@ class CarLists(private val now: () -> Long = System::currentTimeMillis) {
     /** A radio the driver asked for: it stood in line behind up to sixty lists being read again. */
     val radio = pool("car-radio", 1, Thread.NORM_PRIORITY)
 
+    /** Who answers a list: one that may ask the web (Radio, a search) or must wait for the library gets a thread of its own, so three of them
+     *  can't take every thread the other taps are answered on (3r9, 25 Dec). */
+    fun lane(id: String, libraryLoaded: Boolean): java.util.concurrent.Executor = if (!libraryLoaded || asksWeb(id)) waiting else answers
+
+    /** What the driver asked to play, in the order it was asked: words still being looked up are dropped when something else is picked meanwhile. */
+    val asks = CarPicks()
+
     private class Made(val at: Long, val nodes: List<BrowseNode>)
     private val made = ConcurrentHashMap<String, Made>()
     private val given = ConcurrentHashMap<String, Int>()
@@ -32,6 +39,25 @@ class CarLists(private val now: () -> Long = System::currentTimeMillis) {
         // (a list that changed while this one was being made is not kept)
         if (r == round.get()) { if (made.size >= MAX) made.clear(); made[id] = Made(now(), nodes) }
         return nodes
+    }
+
+    /** A list of the tree. A letter of the albums, or the rest behind Show more, is cut from the kept list, not from one made again for each. The cut itself
+     *  is not kept: with [MAX] of them the whole cache was emptied, the albums with it, and they were sorted again (a library with most letters, 25 Dec). */
+    fun tree(id: String, src: BrowseSource): List<BrowseNode> = all(id) { BrowseTree.all(id, src) { tree(it, src) } }
+
+    private val openIds = LinkedHashSet<String>()
+    /** The car asked for this list: it is among the newest from now on, also when it was opened before. */
+    fun opens(id: String) { synchronized(openIds) { openIds.remove(id); openIds.add(id); if (openIds.size > OPEN_MAX) openIds.remove(openIds.first()) } }
+    /** The lists the car asked for last, oldest first. */
+    fun opened(): List<String> = synchronized(openIds) { openIds.toList() }
+
+    @Volatile private var toLook: List<String> = emptyList()
+    private val looking = java.util.concurrent.atomic.AtomicBoolean()
+    /** Looks at [ids] again behind everything else. During a sync the next look is due before the last is over: they stood in line and the phone was still
+     *  reading old changes long after; at most one waits now, and it takes the newest ids. */
+    fun lookAgain(ids: List<String>, look: (String) -> Unit) {
+        toLook = ids
+        if (looking.compareAndSet(false, true)) slow.execute { looking.set(false); for (id in toLook) look(id) }
     }
 
     /** The car was given this list. */
@@ -55,8 +81,10 @@ class CarLists(private val now: () -> Long = System::currentTimeMillis) {
         const val KEEP_MS = 20_000L
         const val TELL_AT_MOST_MS = 5_000L
         private const val MAX = 24
+        const val OPEN_MAX = 60
+        fun asksWeb(id: String) = id == BrowseTree.RADIO || id.startsWith("search:") || (id.startsWith("more:") && ":search:" in id)
         fun keeps(id: String) = id == BrowseTree.ALBUMS || id == BrowseTree.ARTISTS || id == BrowseTree.PLAYLISTS || id == BrowseTree.FAVORITES || id == BrowseTree.RECENT ||
-            id.startsWith("pl:") || id.startsWith("al:") || id.startsWith("ar:") || id.startsWith("az:") || id.startsWith("search:")
+            id.startsWith("pl:") || id.startsWith("al:") || id.startsWith("ar:") || id.startsWith("search:")
         /** All that the car draws of a list. */
         fun sign(nodes: List<BrowseNode>): Int = nodes.fold(nodes.size) { h, n -> 31 * h + arrayOf(n.id, n.title, n.subtitle, n.artKey, n.offline, n.group).contentHashCode() }
         private fun pool(name: String, n: Int, priority: Int) = Executors.newFixedThreadPool(n) { r -> Thread(r, name).also { it.isDaemon = true; it.priority = priority } }
@@ -76,38 +104,69 @@ internal fun <T> steady(tries: Int = 5, read: () -> T): T {
 }
 
 /** What was tapped in the car, the newest one: an earlier pick still loading is dropped (it used to be the other way round when the first one loaded in the end). */
-class CarPicks {
+class CarPicks(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
     private val last = AtomicInteger()
     fun begin(): Int = last.incrementAndGet()
     fun newest(pick: Int) = last.get() == pick
+
+    // the car sends Play right behind every pick. With the songs still being found, that Play started the queue of last time: the wrong song, until the
+    // picked one was there (up to 20 s when the car had just started FLACie). The pick starts by itself, so that one Play is left out (3r9, 25 Dec)
+    private var loading = 0; private var since = 0L
+    /** The songs of [pick] are being found. On the main thread, as the two below. */
+    fun loads(pick: Int) { loading = pick; since = now() }
+    /** They are in the player, or there are none. */
+    fun ended(pick: Int) { if (loading == pick) loading = 0 }
+    /** Whether this Play is the one that came with a pick still loading; true once for each pick, a second press is the driver's own. */
+    fun takesPlay(): Boolean { val mine = loading != 0 && newest(loading) && now() - since < PLAY_FOLLOWS_MS; loading = 0; return mine }
+
+    companion object { const val PLAY_FOLLOWS_MS = 2_000L }
+}
+
+/**
+ * Media3 shows the car nothing new while a pick is unfinished, and it waited for all of them: a slow first tap kept the song of the second one off the
+ * screen, up to 25 s (3r9, 25 Dec). A new pick finishes the one before it, [later], when the new one is in Media3's hands (else the old queue shows between).
+ */
+class CarTurns(private val later: (() -> Unit) -> Unit) {
+    private var unfinished: (() -> Unit)? = null
+    /** The pick's own [finish], to be called when it is over; it runs once, whoever calls it. */
+    fun take(finish: () -> Unit): () -> Unit {
+        var over = false
+        val mine = { if (!over) { over = true; finish() } }
+        val before = unfinished; unfinished = mine
+        before?.let(later)
+        return mine
+    }
 }
 
 /**
  * Lists from the web for the car, which must never wait for the web long: a list had before is given at once and fetched again behind it, a new one is waited for
- * [waitMs], and when it comes later than that [late] says which, so the car can be told to look again. Nothing is asked with no signal.
+ * [waitMs] from when it was asked (lists asked at the same time are waited for together, not one after the other), and when it comes later than that [late]
+ * says which, so the car can be told to look again. Nothing is asked with no signal.
  */
 class WebLists<T>(private val waitMs: Long, private val freshMs: Long, private val online: () -> Boolean, private val now: () -> Long = System::currentTimeMillis, private val late: (String) -> Unit = {}) {
     private class Kept<T>(val at: Long, val list: List<T>)
     private val kept = ConcurrentHashMap<String, Kept<T>>()
-    private val flying = ConcurrentHashMap<String, java.util.concurrent.CompletableFuture<List<T>>>()
+    private class Flight<T>(val at: Long, val list: java.util.concurrent.CompletableFuture<List<T>>)
+    private val flying = ConcurrentHashMap<String, Flight<T>>()
 
     /** Asks for the list if it is not here or old, without waiting; null when there is nothing to wait for. */
     fun start(key: String, fetch: () -> List<T>): java.util.concurrent.CompletableFuture<List<T>>? {
         val k = kept[key]
         if ((k != null && now() - k.at < freshMs) || !online()) return null
-        return flying.computeIfAbsent(key) { java.util.concurrent.CompletableFuture.supplyAsync({
+        return flying.computeIfAbsent(key) { Flight(now(), java.util.concurrent.CompletableFuture.supplyAsync({
             try {
                 val got = try { fetch() } catch (_: Exception) { emptyList() }
                 if (got.isNotEmpty()) { if (kept.size > 200) kept.clear(); kept[key] = Kept(now(), got) }
                 got
             } finally { flying.remove(key) }
-        }, threads) }
+        }, threads)) }.list
     }
 
     fun get(key: String, fetch: () -> List<T>): List<T> {
         val had = kept[key]?.list
-        val f = start(key, fetch) ?: return had ?: emptyList()
-        if (had == null) try { return f.get(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Exception) { }
+        val f = start(key, fetch) ?: return kept[key]?.list ?: emptyList()
+        val left = (waitMs - (now() - (flying[key]?.at ?: now()))).coerceIn(0L, waitMs)
+        if (had == null) try { return f.get(left, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Exception) { }
         f.thenAccept { if (it.isNotEmpty() && it != had) late(key) }
         return had ?: emptyList()
     }

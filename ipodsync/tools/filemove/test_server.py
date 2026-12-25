@@ -3,6 +3,7 @@
 Run from anywhere:  python -I ipodsync/tools/filemove/test_server.py
 It starts the file mover on a free local port with a temporary music folder; nothing outside that folder is touched.
 """
+import errno
 import importlib.util
 import json
 import os
@@ -148,6 +149,39 @@ class RetireTests(unittest.TestCase):
         code, _ = self.call("POST", "/move", {"from": "inbox/peer/Song.flac", "to": "Artist/Artist - Song.flac"})
         self.assertEqual(200, code)
         self.assertTrue(os.path.exists(os.path.join(self.root, "Artist", "Artist - Song.flac")))
+
+    def other_disk(self, copy=None):
+        """The library on another disk than slskd's downloads: a rename across is refused, and [copy] stands in for the copying."""
+        real_rename, real_copy = os.rename, shutil.copy2
+        def rename(a, b):
+            if "inbox" in a:
+                raise OSError(errno.EXDEV, "Invalid cross-device link")
+            real_rename(a, b)
+        os.rename = rename
+        if copy:
+            shutil.copy2 = copy
+        self.addCleanup(lambda: (setattr(os, "rename", real_rename), setattr(shutil, "copy2", real_copy)))
+
+    def test_a_move_from_another_disk_leaves_the_song_once_and_nothing_else(self):
+        self.put("inbox/peer/Song.flac", b"whole")
+        self.other_disk()
+        code, _ = self.call("POST", "/move", {"from": "inbox/peer/Song.flac", "to": "Artist/Artist - Song.flac"})
+        self.assertEqual(200, code)
+        self.assertEqual(["Artist - Song.flac"], os.listdir(os.path.join(self.root, "Artist")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "inbox", "peer", "Song.flac")))
+
+    def test_a_full_disk_leaves_no_half_song_and_is_said(self):
+        self.put("inbox/peer/Song.flac", b"whole")
+        def half(src, dst):
+            with open(dst, "wb") as f:
+                f.write(b"wh")
+            raise OSError(errno.ENOSPC, "No space left on device")
+        self.other_disk(half)
+        code, j = self.call("POST", "/move", {"from": "inbox/peer/Song.flac", "to": "Artist/Artist - Song.flac"})
+        self.assertEqual(507, code)
+        self.assertIn("no space left", j["error"])
+        self.assertEqual([], os.listdir(os.path.join(self.root, "Artist")))
+        self.assertTrue(os.path.exists(os.path.join(self.root, "inbox", "peer", "Song.flac")))
 
 
 if __name__ == "__main__":

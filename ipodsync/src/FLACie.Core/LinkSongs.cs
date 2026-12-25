@@ -100,6 +100,28 @@ public static partial class LinkSongs
     }
     public sealed record Found(string Artist, string Title, long DurationMs, string? ArtUrl);
 
+    [GeneratedRegex(@"\s+(?:feat\.?|ft\.?|featuring|with|x|&)\s+|,|;", RegexOptions.IgnoreCase)] private static partial Regex Guests();
+    /// <summary>What a song link is searched as: its name and its lead artist, written as the service writes them (twin of LinkAnswers.searchFor on the phone;
+    /// the page said "nova lane" for Nova Lane, 25 Dec, 1d2).</summary>
+    public static string SearchFor(Found f) => $"{TitleOf(f)} {Guests().Split(f.Artist)[0].Trim()}".Trim();
+
+    /// <summary>The song's name as a person would type it, no "(feat. X)" or "- Remastered 2011": what is searched after "name artist" (4l2; the phone's titleOf).</summary>
+    public static string TitleOf(Found f) => WebCatalog.BaseTitle(f.Title);
+
+    /// <summary>What a linked album's or playlist's name is searched as under it (4l2), "" for nothing: an album always (without "(Deluxe)" or "- EP"), a playlist
+    /// only when its name says something ("My playlist" or "Liked songs" would find everything and nothing).</summary>
+    public static string ListSearch(string name, bool album)
+    {
+        var n = ReleaseKind().Replace(WebCatalog.BaseTitle(name.Trim()), "").Trim();
+        var words = Matching.SearchWords(n);
+        if (words.Sum(w => w.Length) < 2) return album && words.Count > 0 ? n : "";
+        return album || words.Any(w => !SaysNothing.Contains(w) && !w.All(char.IsDigit)) ? n : "";
+    }
+    [GeneratedRegex(@"\s+-\s+(?:Single|EP)$", RegexOptions.IgnoreCase)] private static partial Regex ReleaseKind();
+    static readonly HashSet<string> SaysNothing = new(StringComparer.OrdinalIgnoreCase)
+        { "my", "the", "a", "an", "all", "new", "no", "of", "and", "for", "me", "playlist", "playlists", "list", "mix", "mixtape", "song", "songs", "music", "tracks", "liked", "likes", "favorite", "favorites", "favourite", "favourites",
+          "favs", "best", "good", "untitled", "various", "stuff", "random", "watch", "later", "uploads", "spotify", "deezer", "youtube", "soundcloud", "apple" };
+
     /// <summary>Services whose link is the very upload to play (flacie-ytdl reads it); the rest are looked up by name.</summary>
     public static bool ExactUpload(Ask a) => a.Service is not ("Spotify" or "Deezer" or "Apple Music" or "Tidal" or "Amazon Music");
 
@@ -163,7 +185,7 @@ public static partial class LinkSongs
                     var title = (string?)e["name"] ?? (string?)e["title"];
                     var artist = (e["artists"] as JsonArray)?.Select(a => (string?)a?["name"]).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? (string?)e["subtitle"];
                     if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist)) return null;
-                    return new(artist!, title!, (long?)e["duration"] ?? 0, null);
+                    return new(artist!, title!, (long?)e["duration"] ?? 0, Picture(e));
                 }
                 case Kind.OEmbed:
                 {
@@ -181,6 +203,12 @@ public static partial class LinkSongs
         }
         catch (Exception) { return null; }
     }
+
+    /// <summary>YouTube names a 4:3 picture for every video, with black bars over and under the film (1d2, 25 Dec: a pasted link's cover had them). Two others have
+    /// none: the sharp one, which only videos in HD have, and a small one that is always there. Null for any other picture.</summary>
+    public static (string Sharp, string Always)? WithoutBars(string? picture) =>
+        picture is not null && YouTubePicture().Match(picture) is { Success: true } m ? ($"{m.Groups[1].Value}maxresdefault.jpg", $"{m.Groups[1].Value}mqdefault.jpg") : null;
+    [GeneratedRegex(@"^(https://i\d?\.ytimg\.com/vi/[\w-]+/)(?:hq|sd)?default\.jpg(?:\?.*)?$")] private static partial Regex YouTubePicture();
 
     /// <summary>When an upload's own lookup can't be reached: the names in its address ("soundcloud.com/some-dj/dreamer-remix" is "Dreamer Remix" by
     /// "Some Dj"), so the row still shows and plays from the link. Null for an address that names nothing (a YouTube video id).</summary>
@@ -211,6 +239,11 @@ public static partial class LinkSongs
     }
     static string StripBy(string t) { var i = t.LastIndexOf(" by ", StringComparison.OrdinalIgnoreCase); return i > 0 ? t[..i].Trim() : t; }
 
+    /// <summary>The song's cover on Spotify's own page, the biggest one (1d2, 24 Dec: a Spotify link stood there with an empty cover until the catalogue knew it).</summary>
+    static string? Picture(JsonObject track) =>
+        (((track["visualIdentity"] as JsonObject)?["image"] as JsonArray) ?? []).Select(x => (Url: (string?)x?["url"], Size: (int?)x?["maxHeight"] ?? 0))
+        .Concat((((track["coverArt"] as JsonObject)?["sources"] as JsonArray) ?? []).Select(x => (Url: (string?)x?["url"], Size: (int?)x?["height"] ?? 0)))
+        .Where(x => x.Url is { Length: > 0 and <= 400 } u && u.StartsWith("https://", StringComparison.Ordinal)).OrderByDescending(x => x.Size).FirstOrDefault().Url;
     static JsonObject? FindTrack(JsonNode? n)
     {
         if (n is JsonObject o)

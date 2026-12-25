@@ -32,4 +32,12 @@ class ServerSettingsTest {
         assertTrue(s.downloads)
         assertTrue(s.bulk)
     }
+
+    /** The server says it when its music storage is nearly full; with room left (null), or from an older server, nothing is said. */
+    @Test fun aNearlyFullMusicDiskIsSaid() {
+        val nearly = json("").replace("\"diskTotal\":0", "\"diskTotal\":0,\"low\":\"Nearly full\"")
+        assertEquals("Nearly full", FlacieWebClient.parseSettings(nearly).musicLow)
+        assertEquals("", FlacieWebClient.parseSettings(json("").replace("\"diskTotal\":0", "\"diskTotal\":0,\"low\":null")).musicLow)
+        assertEquals("", FlacieWebClient.parseSettings(json("")).musicLow)
+    }
 }

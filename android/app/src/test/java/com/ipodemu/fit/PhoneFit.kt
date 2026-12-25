@@ -57,11 +57,14 @@ object PhoneFit {
                             out += "cut-off | ${c.page} | \"${t.take(40)}\" runs past its box" + (if (DEBUG) " [wide ${wide / c.density} ell ${r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)} tall ${tall / c.density} box ${r.size} para ${r.multiParagraph.width}x${r.multiParagraph.height}]" else "")
                     }
                 }
-                val full = Rect(n.positionInRoot.x, n.positionInRoot.y, n.positionInRoot.x + n.size.width, n.positionInRoot.y + n.size.height)
+                // (as it is drawn: a row near the foot of the screen is a little smaller there, round its middle; its moved left edge plus its whole width
+                // read as past the side, 25 Dec)
+                val (sx, sy) = drawnScale(n)
+                val full = Rect(n.positionInRoot.x, n.positionInRoot.y, n.positionInRoot.x + n.size.width * sx, n.positionInRoot.y + n.size.height * sy)
                 val scrollsX = ancestors(n).any { it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }
                 val scrollsY = ancestors(n).any { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }
                 if (what.isNotEmpty() && (isClickable(n) || text(n) != null)) {
-                    if (isClickable(n) && !scrollsX && (full.left < -1f || full.right > c.widthPx + 1f)) out += "outside | ${c.page} | $what reaches past the screen's side"
+                    if (isClickable(n) && !scrollsX && (full.left < -1f || full.right > c.widthPx + 1f)) out += "outside | ${c.page} | $what reaches past the screen's side${where(n, full, c)}"
                     if (isClickable(n) && !scrollsY && full.bottom > c.heightPx + 1f) out += "outside | ${c.page} | $what goes below the screen"
                     if (!scrollsY && !floating(n) && !isBar(n) && ancestors(n).none { isBar(it) } && bars.any { b -> overlapArea(n.boundsInRoot, b) > 0.3f * area(n.boundsInRoot) })
                         out += "under-bar | ${c.page} | $what is under the player bar or the tabs"
@@ -100,6 +103,12 @@ object PhoneFit {
     // and what the app hides from screen readers on purpose (clearAndSetSemantics: the pages and tabs under the full player) is covered, not shown:
     // the unmerged tree still lists it (the Fold open's covered tab bar showed as cut and under Now Playing's buttons, 21 Dec)
     private fun collect(n: SemanticsNode, into: MutableList<SemanticsNode>) { if (!n.layoutInfo.isPlaced) return; into += n; if (n.config.isClearingSemantics) return; for (k in n.children) collect(k, into) }
+    /** How much smaller or bigger than laid out it is drawn, across and down. */
+    private fun drawnScale(n: SemanticsNode): Pair<Float, Float> {
+        val c = n.layoutInfo.coordinates; if (!c.isAttached || c.size.width == 0 || c.size.height == 0) return 1f to 1f
+        val w = c.size.width.toFloat(); val h = c.size.height.toFloat(); val o = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
+        return (c.localToRoot(androidx.compose.ui.geometry.Offset(w, 0f)).x - o.x) / w to (c.localToRoot(androidx.compose.ui.geometry.Offset(0f, h)).y - o.y) / h
+    }
     private fun ancestors(n: SemanticsNode) = generateSequence(n.parent) { it.parent }
     private fun isAncestor(a: SemanticsNode, b: SemanticsNode) = ancestors(b).any { it.id == a.id }
     private fun visible(n: SemanticsNode) = n.boundsInRoot.width > 1f && n.boundsInRoot.height > 1f &&
@@ -120,6 +129,13 @@ object PhoneFit {
         val t = text(n) ?: n.children.firstNotNullOfOrNull { text(it) }
         val l = n.config.getOrNull(SemanticsActions.OnClick)?.label
         return (d ?: t ?: l ?: "").replace(Regex("\\s+"), " ").trim().take(50).let { if (it.isEmpty()) "" else "\"$it\"" }
+    }
+    /** Where it stands and in what: the run's lists need a sign-in, this line does not. The numbers are dp, so the same finding at two widths still reads as two. */
+    private fun where(n: SemanticsNode, r: Rect, c: Ctx): String {
+        fun dp(v: Float) = (v / c.density).toInt()
+        val inside = ancestors(n).map { name(it) }.filter { it.isNotEmpty() && it != name(n) }.distinct().take(3).joinToString(" in ")
+        val beside = n.parent?.children.orEmpty().filter { it.id != n.id }.map { name(it) }.filter { it.isNotEmpty() }.take(3).joinToString(", ")
+        return " (${dp(r.left)}..${dp(r.right)} of ${dp(c.widthPx)} dp, ${dp(r.top)} down; in ${inside.ifEmpty { "nothing named" }}; beside ${beside.ifEmpty { "nothing named" }})"
     }
     private fun scroller(n: SemanticsNode): Int? = ancestors(n).firstOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null || it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }?.id
     /** The smallest box round [inside] that fills most of the screen: a full-screen view (Now Playing) drawn over the page, which is what is checked there. */

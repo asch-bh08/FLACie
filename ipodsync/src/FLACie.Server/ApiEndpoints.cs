@@ -133,8 +133,8 @@ public static class ApiEndpoints
                 return (await links.SongAsync(ask, ctx.RequestAborted) ?? LinkSongs.FromAddress(ask)) is { } f
                     ? Results.Ok(new { kind = "song", artist = f.Artist, title = f.Title, durationMs = f.DurationMs, artUrl = f.ArtUrl, service = ask.Service, exact = LinkSongs.ExactUpload(ask), url = ask.Url })
                     : Results.NotFound();
-            if (PlaylistLinks.Recognise(url) is not null && await links.ListAsync(s, url, ctx.RequestAborted) is { } list)
-                return Results.Ok(new { kind = "list", name = list.Name, count = list.Tracks.Count, tracks = list.Tracks.Take(200).Select(t => new { artist = t.Artist, title = t.Title, album = t.Album }) });
+            if (PlaylistLinks.Recognise(url) is { } what && await links.ListAsync(s, url, ctx.RequestAborted) is { } list)
+                return Results.Ok(new { kind = "list", name = list.Name, search = LinkSongs.ListSearch(list.Name, what.Kind == "album"), count = list.Tracks.Count, tracks = list.Tracks.Take(200).Select(t => new { artist = t.Artist, title = t.Title, album = t.Album }) });
             return Results.NotFound();
         });
 
@@ -202,7 +202,8 @@ public static class ApiEndpoints
                 charts = new { enabled = st.Charts.Enabled, lists = st.Charts.Lists, perList = st.Charts.PerList, lastRun = st.Charts.LastRun, lastNote = st.Charts.LastNote },
                 available = ChartsService.Available.Select(c => new { id = c.Id, name = c.Name }),
                 forYou = new { enabled = st.ForYou.Enabled, perDay = st.ForYou.PerDay, lastRun = st.ForYou.LastRun, lastNote = st.ForYou.LastNote },
-                storage = new { musicFree = r.Music?.Free ?? -1, musicTotal = r.Music?.Total ?? -1, nasSongs = r.NasSongs, nasBytes = r.NasBytes, diskFree = r.DiskFree, diskTotal = r.DiskTotal },
+                storage = new { musicFree = r.Music?.Free ?? -1, musicTotal = r.Music?.Total ?? -1, nasSongs = r.NasSongs, nasBytes = r.NasBytes, diskFree = r.DiskFree, diskTotal = r.DiskTotal,
+                    low = r.Music is { } m ? StorageService.MusicLow(m.Free, st.MinFreeGb) : null },   // (said on the phone too, 3s4, 24 Dec)
             };
         }
 

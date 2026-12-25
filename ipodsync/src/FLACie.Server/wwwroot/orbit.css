@@ -1235,7 +1235,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
     grid-template-columns: repeat(auto-fit, minmax(min(100%, max(290px, calc(50% - 15px))), 1fr)); gap: 20px 28px; }
   .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 24px); }
   .home-hero ~ .shelf:not(.shelf ~ .shelf) { margin-top: 26px; }
-  .htri-mid { height: calc(var(--h) - var(--trim, 0px) + var(--sink, 0px)); margin-bottom: calc(-1 * var(--sink, 0px)); }   /* (--sink: the last song's words end on the line, the rest of its row under it, 4i0) */
+  .htri-mid { height: calc(var(--h) - var(--trim, 0px) + var(--sink, 0px)); margin-bottom: calc(var(--past, 0px) - var(--sink, 0px)); }   /* (--sink: the last song's words end on the line, the rest of its row under it, 4i0; --past: what of that the gap to the next row has no room for) */
   .home-tri.whole .htri-mid { height: auto; min-height: var(--h); margin-bottom: 0; }
   .htri-sel { height: 100%; }
   .htri-sel > :not(ol) { flex: none; }

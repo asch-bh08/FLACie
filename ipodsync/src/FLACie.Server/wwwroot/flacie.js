@@ -89,7 +89,7 @@ window.flacie = (() => {
   // does the same (ThemeColour.wear).
   // (the least share of a cover's colour that is of one hue and its neighbours, for it to lead; every hue alike is an eighth)
   const LEAD = .2;
-  const PAGE_HEAD = '.detail-head, .pl-page, .radio-station-head', NEAR = 25;
+  const PAGE_HEAD = '.detail-head, .pl-page, .share-page, .radio-station-head', NEAR = 25;
   const theme = { song: null, page: null, head: null, seen: null, home: null, bar: null, plain: null, atHome: null };
   const atHome = () => location.pathname === '/';
   const themeWorn = () => theme.page?.v || (theme.atHome ? theme.song || theme.home : [theme.song, theme.seen, theme.home].find((v) => v?.leads)) || null;
@@ -391,14 +391,16 @@ window.flacie = (() => {
   };
   audio.addEventListener("stalled", () => liveClear());
   const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
+  let liveOff = false;   // the station is paused, or was put back paused (a browser pauses one whose stream ended too: that is not it)
   const liveReconnect = (why) => {
     const src = audio.src;
-    if (!isLive(src) || liveTimer) return;
+    if (!isLive(src) || liveTimer || (liveOff && why !== "resume")) return;   // paused by a person: nothing starts it again but Play (4j6)
     const wait = why === "resume" ? 0 : why === "dead" ? (liveTries++ ? 250 : 0) : ((n) => [0, 500, 1000][n] ?? (n < 29 ? 1500 : 3000))(liveTries++);
     root.classList.add("live-reconnecting");
     const go = () => {
       liveTimer = 0;
       if (audio.src !== src) return;
+      if (liveOff) { root.classList.remove("live-reconnecting"); return; }
       liveComing(); livePlayed = false; liveHoldOff(); liveCame = 0;
       const u = liveBase(src); u.searchParams.set("r", Date.now().toString(36));
       // Play after a pause joins it live; a dropped line goes on from where the sound stopped
@@ -414,8 +416,9 @@ window.flacie = (() => {
   // sound again: a reconnect still waiting to happen is called off (owner, 14 Dec: "…": one queued during a slow start
   // went ahead a moment after the station had begun, and cut it)
   audio.addEventListener("playing", () => { if (!liveHolding) liveTries = 0; livePlayed = true; liveJoined = isLive(audio.src); clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
-  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveHoldOff(); livePausedAt = performance.now(); } });
+  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveOff = !audio.ended; liveHoldOff(); livePausedAt = performance.now(); } });
   audio.addEventListener("play", () => {
+    liveOff = false;
     if (isLive(audio.src) && livePausedAt && performance.now() - livePausedAt > 1500) { livePausedAt = 0; liveTries = 0; liveReconnect("resume"); }
   });
   audio.addEventListener("waiting", () => {
@@ -438,9 +441,13 @@ window.flacie = (() => {
   // the same way every time, so after three tries it is skipped instead of retried forever.
   // Jellyfin not answering a song at all (the server gives it 15 s, then answers 504) is told apart: the player says "Couldn't reach Jellyfin", tries the
   // song once more, then skips it like any failed song; a second song in a row that Jellyfin does not answer stops the music instead of running down the queue.
+  // [brokeAt]: the second a paused song's line broke at. askAgain: a song in error is asked for again when Play is pressed, from there (an element in error
+  // does not load again by itself)
+  let brokeAt = 0, cutOff = false;   // cutOff: the music was stopped by FLACie being away, not by a person: said once the page is back
+  const askAgain = () => { if (!audio.error || !audio.src) return; const at = audio.currentTime || brokeAt; brokeAt = 0; jfTries = 0; audio.src = audio.src; if (at > 0 && !isLive(audio.src)) { selfSeek = true; audio.currentTime = at; } };
   let failures = 0, failedSrc = "", jfTries = 0, jfSrc = "", jfSkips = 0;
   // __flaciePlayingAt: when sound last started, for the song-start timing test (1z-song-start)
-  audio.addEventListener("playing", () => { failures = 0; jfTries = 0; jfSkips = 0; window.__flaciePlayingAt = performance.now(); });
+  audio.addEventListener("playing", () => { failures = 0; jfTries = 0; jfSkips = 0; cutOff = false; window.__flaciePlayingAt = performance.now(); });
   // the music stopped to wait for the line: said once it has lasted 3 s, at most once a minute (3s5). Not live radio, which says so itself
   let slowTimer = 0, slowSaid = -60000;
   const slowOver = () => { clearTimeout(slowTimer); slowTimer = 0; };
@@ -468,9 +475,12 @@ window.flacie = (() => {
     if (!audio.src) return;
     if (isLive(audio.src)) { liveReconnect("error"); return; }
     const at = audio.currentTime, src = audio.src;
+    // paused (or put back paused after a restart): it stays so, not tried again and not skipped. Play asks for it again, from this second (askAgain; 4j6)
+    if (audio.paused) { brokeAt = at || brokeAt; return; }
     // (asked even for a song that had started: its first bytes may have come from the kept start, the rest refused)
     const why = await failedWhy(src);
     if (audio.src !== src) return;
+    if (audio.paused) { brokeAt = at || brokeAt; return; }   // paused while the server was asked
     // Jellyfin dropped this sign-in (a token removed on its side): every song would fail and be skipped one by one (owner, 30 Nov). Stop, and go to
     // the sign-in page saying why; it comes back to this page afterwards
     if (why === "signin") {
@@ -491,9 +501,11 @@ window.flacie = (() => {
     // its kept start played and then Jellyfin did not answer for the rest: said at once, not after four silent tries (22 Dec)
     if (why === "jellyfin" && failures === 1) send("OnStreamProblem", "jellyfin", "retry");
     // (a song that never started says so as it is skipped: owner, 25 Nov, "…")
+    // (nothing to skip to while FLACie itself is away: the song waits, paused, for Play; 4j6)
+    if (failures > 3 && lineDown()) { failures = 0; brokeAt = at; cutOff = true; audio.pause(); return; }
     if (failures > 3) { failures = 0; send("OnStreamProblem", "play", "skip"); return; }
     // the first try again is quick (a passing hiccup should cost a moment, not 1.5 s of silence at the start of a song), then 1.5 s apart
-    setTimeout(() => { if (audio.src !== src) return; audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
+    setTimeout(() => { if (audio.src !== src) return; if (audio.paused) { brokeAt = at || brokeAt; return; } audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
   });
   if ("mediaSession" in navigator) {
     navigator.mediaSession.setActionHandler("play", () => { if (!(stopNext && holdNext())) window.flacie.play(); });
@@ -665,6 +677,7 @@ window.flacie = (() => {
   let actx = null, an = null, anL = null, anR = null, twin = null, vizOn = false, vizStyle = "curve", vs = {}, vh = null, vp = null, cp = null, ctxKey = "", vizCut = 0, vizCutLabel = "";
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const AC = window.AudioContext || window.webkitAudioContext;
+  const auraEars = new Set();   // the Lyrics page's glows listening to the graph (aura)
   const closeGraph = () => {
     if (twin) { try { twin.pause(); twin.removeAttribute("src"); twin.load(); } catch { } twin = null; }
     dropTwinNext(); bus = null;
@@ -1513,6 +1526,9 @@ window.flacie = (() => {
   const closeRowMenu = () => document.querySelector(".track button[aria-expanded=true]")?.click();
   document.addEventListener("pointerdown", e => { if (!e.target.closest(".track .menu, .track button[aria-expanded]")) closeRowMenu(); }, true);
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeRowMenu(); });
+  // the page's More card closes itself on Escape while the focus is in it; after a choice in it the focus comes back a trip to the server later, and an Escape in
+  // between was lost (25 Dec, the red 1z-playlists): then its own button is pressed
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.target?.closest?.(".page-buttons")) document.querySelector(".pb-more > button[aria-expanded=true]")?.click(); });
   // any pop-up or dialog with a "tap outside to close" layer (button.scrim, .modal-scrim: the account menu, More, song menus, pickers) closes with Escape too: the topmost
   // open one, as a tap outside it would (the press-everything test found the account menu stayed open over the page, 3 Dec)
   document.addEventListener("keydown", e => {
@@ -1602,17 +1618,17 @@ window.flacie = (() => {
   let ipod = null, touchOs = null;
   // Search's ask-ahead watchers (aheadWatch), one per group of rows
   const aheads = {};
-  // The next song's first bytes are fetched early (a second audio element, preload=auto), so a skip starts at once. One prefetch at a time, started only
+  // The next song's first bytes are read early by the server and kept there (nothing is sent here: 4l1), so a skip starts at once. One prefetch at a time, started only
   // once the current song can play (the song asked for gets the connection and the server first), and replaced, never added to, when the queue moves on.
   // A song the pointer rests on (150 ms, so a sweep across a shelf fetches nothing) or the keyboard reaches: its start is fetched as an early read, which the
-  // server keeps, so pressing it starts at once instead of after the server's first byte (3 s from Listen again on the owner's server). Once per song, not on
-  // mobile data: one megabyte for a song someone is about to press.
+  // server keeps, so pressing it starts at once instead of after the server's first byte (3 s from Listen again on the owner's server). Once per song;
+  // nothing of it is sent here (4l1), so it costs no data.
   const warmed = new Set(); let warmTimer = 0;
   const warm = (u) => {
-    if (!u || warmed.has(u) || window.flacie?.metered?.()) return;
+    if (!u || warmed.has(u)) return;
     if (warmed.size > 40) warmed.clear();
     warmed.add(u);
-    fetch(u + (u.includes("?") ? "&" : "?") + "pre=1", { credentials: "same-origin", headers: { Range: "bytes=0-1048575" } }).then(r => r.arrayBuffer()).catch(() => { });
+    fetch(u + (u.includes("?") ? "&" : "?") + "pre=1&none=1", { credentials: "same-origin", headers: { Range: "bytes=0-1048575" } }).then(r => r.body?.cancel()).catch(() => { });
   };
   const warmFrom = (e) => { if (e.pointerType === "touch") return; const el = e.target?.closest?.("[data-warm]"); clearTimeout(warmTimer); if (el) warmTimer = setTimeout(() => warm(el.dataset.warm), e.type === "focusin" ? 0 : 150); };
   document.addEventListener("pointerover", warmFrom, { passive: true });
@@ -1620,7 +1636,7 @@ window.flacie = (() => {
   // The press itself (4i2, 24 Dec), on any song in a list too: the server starts reading the song while the finger is still down, and sends the page nothing, so it
   // is done on mobile data as well. A finger that starts to scroll reads nothing: it counts after 40 ms on its place, or when it goes up before that.
   let pressing = null;
-  const ahead = (u) => { if (!audio.src.endsWith(u) && pre?.dataset.u !== u) fetch(u.replace("/stream?", "/stream/ahead?"), { credentials: "same-origin" }).catch(() => { }); };
+  const ahead = (u) => { if (!audio.src.endsWith(u) && pre !== u) fetch(u.replace("/stream?", "/stream/ahead?"), { credentials: "same-origin" }).catch(() => { }); };
   const pressEnd = (go) => { const p = pressing; pressing = null; if (p) { clearTimeout(p.timer); if (go) ahead(p.u); } };
   document.addEventListener("pointerdown", (e) => {
     pressEnd(false); if (e.button || !e.isPrimary) return;
@@ -1633,17 +1649,16 @@ window.flacie = (() => {
   document.addEventListener("pointerup", () => pressEnd(true), { passive: true, capture: true });
   document.addEventListener("pointercancel", () => pressEnd(false), { passive: true });
   let pre = null, preTok = 0, preTimer = 0;
-  const dropPre = () => { if (pre) { try { pre.removeAttribute("src"); pre.load(); } catch { } pre = null; } };
+  const dropPre = () => { pre = null; };
   const prefetch = (u) => {
     const tok = ++preTok; clearTimeout(preTimer);
     if (!u) { dropPre(); return; }
-    if (pre && pre.dataset.u === u) return;
+    if (pre === u) return;
     const go = () => {
       if (tok !== preTok) return;
       preTimer = setTimeout(() => {
-        if (tok !== preTok || (pre && pre.dataset.u === u)) return;
-        dropPre();
-        pre = new Audio(); pre.preload = "auto"; pre.dataset.u = u; pre.src = u + (u.includes("?") ? "&" : "?") + "pre=1";   // pre=1: the server reads only its first megabyte, as background work
+        if (tok !== preTok || pre === u) return;
+        pre = u; fetch(u + (u.includes("?") ? "&" : "?") + "pre=1&none=1", { credentials: "same-origin" }).then(r => r.body?.cancel()).catch(() => { });   // the server reads only its start, as background work
         window.__flaciePrefetches = (window.__flaciePrefetches || 0) + 1;
       }, 400);
     };
@@ -1698,6 +1713,7 @@ window.flacie = (() => {
       const open = () => {
         pendingLoad = 0;
         livePlayed = false; liveHoldOff(); livePos = 0; liveCame = 0; liveJoined = false; clearTimeout(liveTimer); liveTimer = 0; liveTries = 0;
+        liveOff = !pendingPlay; brokeAt = 0;
         audio.src = url;
         liveConnectAt = isLive(url) ? performance.now() : 0;
         autoplay = pendingPlay;
@@ -1735,7 +1751,7 @@ window.flacie = (() => {
       if (!vizOn) { vizOn = true; requestAnimationFrame(vizDraw); }
       return true;
     },
-    vizStop() { vizOn = wallOn = false; wallDrop(); vizFromBox = null; closeGraph(); },
+    vizStop() { vizOn = wallOn = false; wallDrop(); vizFromBox = null; if (!auraEars.size) closeGraph(); },
     // the wall of every graph; false when this browser can't do it
     vizWall(rate) {
       vizOn = false; vizRate = rate | 0; vizMore();
@@ -1766,7 +1782,7 @@ window.flacie = (() => {
       an.getByteFrequencyData(deskFrame.freq); deskFrame.playing = !audio.paused; deskFrame.rate = actx.sampleRate; deskFrame.fileRate = toneRateHint;
       return deskFrame;
     },
-    vizRelease() { if (!vizOn) closeGraph(); },
+    vizRelease() { if (!vizOn && !auraEars.size) closeGraph(); },
     // the song's own clock, read in the page (the iPod desk's journal times its lyrics with it): [position s, length s, paused], the same array each time
     // where the sound is now, for a Jam to line devices up by: the audio clock moves in steps (up to 170 ms), so it is read just as it steps. In ms, with how
     // long that took; [-1, 0] when no sound is moving just now
@@ -1804,10 +1820,10 @@ window.flacie = (() => {
     // a song that failed (Jellyfin did not answer, the music stopped) is asked for again when play is pressed: an element in error does not load again by itself
     toggle() {
       if (pendingSet(!pendingPlay) || holdNext()) return;
-      if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.paused ? audio.play().catch(() => {}) : audio.pause();
+      if (audio.paused) askAgain(); audio.paused ? audio.play().catch(() => {}) : audio.pause();
     },
     play() { if (pendingSet(true)) return; const held = stopNext && inGap(); endedAt = 0; stopNext = false; if (held) { send("OnState", false); return; }   // (repeat one starts the same song again this way)
-      if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },
+      askAgain(); audio.play().catch(() => send("OnState", false)); },
     // [words]: for each line [start, end, start, end ...] of its words in ms, or null; none at all for a song timed by the line
     setLyrics(times, words) {
       // when a line's turn comes. A line is lit a hair early: the eye needs it before it is sung. Timed by the word, the page glides up in the
@@ -2172,8 +2188,8 @@ window.flacie = (() => {
     },
     /**
      * The Lyrics page's background (every other page of the player stands still, 3h3a, 23 Dec): five big soft glows in the cover's colours
-     * (CSS: .ls-aura i, drifting on the GPU). This only makes them swell a little with the music's lows and highs, and only when the EQ's graph is
-     * already running (never a second download): two CSS numbers on [el]'s .ls-aura, 12 times a second at most, nothing while paused, hidden,
+     * (CSS: .ls-aura i, drifting on the GPU). This only makes them swell a little with the music's lows and highs, read beside the playing song
+     * (listen, below: the song itself is never touched): two CSS numbers on [el]'s .ls-aura, 12 times a second at most, nothing while paused, hidden,
      * on battery saver (data-calm) or with reduced motion. Without the graph no script runs at all. (A canvas here crashed Chrome's page after
      * a few Now Playing opens: 10 Dec.) Returns { stop() }.
      */
@@ -2182,15 +2198,22 @@ window.flacie = (() => {
       const root = el.closest(".ls") || el;
       const calm = matchMedia("(prefers-reduced-motion: reduce)");
       let timer = 0, lo = 0, mid = 0, hi = 0, peak = 0, buf = null;
-      // the lyrics page is a visualiser (owner, 10 Dec): with it open while the music plays, the music is read where it is heard (the EQ's own
-      // analyser on the song itself, never a second download). Started only once the page has had a click (sticky activation): a sound graph
-      // started before that would be suspended, and the song with it. Browsers that can't tell (no userActivation) keep the slow drift.
+      // the lyrics page is a visualiser (10 Dec): with it open while the music plays, the glows follow the music. What they read is never the playing
+      // song itself (4j8, 24 Dec: it was moved into a sound graph the first time Lyrics opened, a click in the sound): the graph that is there when the EQ
+      // is on, else the silent copy the Visualisers read. Only once the page has had a click (sticky activation), and never on mobile data, where that
+      // copy would be a second download: there, on an iPhone and in browsers that can't tell, the glows keep their slow drift.
+      let synced = 0, deafTo = false;
+      const ahead = () => { const b = audio.buffered, t = audio.currentTime; for (let i = 0; i < b.length; i++) if (b.start(i) <= t + .1 && b.end(i) >= t) return b.end(i) - t >= 8 || b.end(i) >= audio.duration - 1; return false; };
       const listen = () => {
-        // (the lyrics page only: elsewhere the song stays off Web Audio unless the EQ is on, and the Visualisers read their own copy read ahead;
-        // listening on every tab put every PC's playback through Web Audio for good, 10 Dec evening, 1z-graph-ahead / 1p-mobile-data)
-        if (eqAn || !root.classList.contains("lyrics-tab") || audio.paused || !navigator.userActivation?.hasBeenActive) return;
-        if (toneGraph()) { wake(toneCtx); toneApply(); }
+        if (!root.classList.contains("lyrics-tab") || audio.paused || !navigator.userActivation?.hasBeenActive) return;
+        if (eqF) { wake(toneCtx); return; }
+        if (deafTo || flacie.metered() || !isFinite(audio.duration)) return;   // (a live station's copy would be a second line to it)
+        if (!an && !ahead()) return;   // on a slow line the song comes first: its copy waits until enough of the song itself is here
+        auraEars.add(box);
+        if (!an && !buildGraph(toneRateHint)) { deafTo = true; auraEars.delete(box); return; }
+        const now = performance.now(); if (now - synced > 500) { synced = now; wake(actx); syncTwin(); }
       };
+      const deaf = () => { if (auraEars.delete(box) && !auraEars.size && !vizOn && !wallOn && actx !== toneCtx) closeGraph(); };
       // the cover breathes with the kick (--np-kick on the player; the finished look, 10 Dec night): set by the page-wide glows only
       const breath = el.matches(".ls-fields");
       let kicked = false;
@@ -2199,8 +2222,8 @@ window.flacie = (() => {
         if (!box.isConnected) { stop(); return; }
         if (document.hidden || root.classList.contains("still") || root.hasAttribute("data-calm") || calm.matches || box.clientWidth === 0) { quiet(); return; }
         listen();
-        // what is heard: the song's own analyser (the lyrics page, the EQ). The Visualisers' page is calm (owner, 10 Dec 21:10): nothing moves there
-        const src = eqAn && toneCtx && toneCtx.state === "running" && !root.classList.contains("viz-tab") ? eqAn : null;
+        // the song's own analyser (the EQ) or the silent copy's. The Visualisers' page is calm (owner, 10 Dec 21:10): nothing moves there
+        const src = root.classList.contains("viz-tab") ? null : eqAn ? (toneCtx.state === "running" ? eqAn : null) : an && actx?.state === "running" ? an : null;
         if (!src) { quiet(); return; }
         if (!buf || buf.length !== src.frequencyBinCount) buf = new Uint8Array(src.frequencyBinCount);
         src.getByteFrequencyData(buf);
@@ -2215,9 +2238,9 @@ window.flacie = (() => {
       // no timer behind a page that stands still: it runs only while Lyrics is up and playing (a phone's closed sheet, and the ground hidden there, count as not)
       const sync = () => {
         const on = root.classList.contains("lyrics-tab") && !root.classList.contains("still") && (breath ? box.clientWidth > 0 : root.classList.contains("panel-open"));
-        if (on && !timer) timer = setInterval(tick, 84); else if (!on && timer) { clearInterval(timer); timer = 0; quiet(); }
+        if (on && !timer) timer = setInterval(tick, 84); else if (!on && timer) { clearInterval(timer); timer = 0; quiet(); deaf(); }
       };
-      const seen = new MutationObserver(sync), stop = () => { clearInterval(timer); timer = 0; seen.disconnect(); removeEventListener("resize", sync); };
+      const seen = new MutationObserver(sync), stop = () => { clearInterval(timer); timer = 0; deaf(); seen.disconnect(); removeEventListener("resize", sync); };
       seen.observe(root, { attributes: true, attributeFilter: ["class"] }); addEventListener("resize", sync); sync();
       return { stop };
     },
@@ -2300,9 +2323,10 @@ window.flacie = (() => {
       if (navigator.share) { try { await navigator.share({ title, url }); return "shared"; } catch (e) { if (e && e.name === "AbortError") return "cancelled"; } }
       try { await navigator.clipboard.writeText(url); return "copied"; } catch { return ""; }
     },
-    // the reload after the server comes back: a song that was playing (on what the browser had buffered) plays on from the second it reached
+    // the reload after the server comes back: the song is there again at the second it had reached, paused (4j6, 24 Dec: it began to play by itself).
+    // [playing]: only for a page put back while the server was there all along (autoRecover), whose music never stopped
     recoverReload(playing, at) {
-      try { sessionStorage.setItem("flacie.recover", JSON.stringify({ playing: !!playing, t: +at || 0 })); } catch { }
+      try { sessionStorage.setItem("flacie.recover", JSON.stringify({ playing: !!playing, t: +at || 0, cut: !playing && !!audio.src && (cutOff || !audio.paused) })); } catch { }
       location.reload();
     },
     // read once, after that reload (PlayerState.RestoreAsync)
@@ -2313,8 +2337,9 @@ window.flacie = (() => {
     // wait for the server to answer again and reload, instead of leaving a stuck "Can't reach FLACie" toast
     autoRecover() {
       let polling = false;
-      const poll = async () => {
-        try { const r = await fetch("/healthz", { cache: "no-store" }); if (r.ok) { window.flacie.recoverReload(!audio.paused, audio.currentTime); return; } } catch { }
+      // [still]: the server has answered all the time, so this is no restart: the music goes on. After a restart it never does (4j6)
+      const poll = async (still) => {
+        try { const r = await fetch("/healthz", { cache: "no-store" }); if (r.ok) { window.flacie.recoverReload(still === true && !audio.paused, audio.currentTime); return; } } catch { }
         // every 2 to 3.5 s, at random, so the tabs and phones that lost the server together do not all knock in the same instant when it comes back
         setTimeout(poll, 2000 + Math.random() * 1500);
       };
@@ -2336,7 +2361,7 @@ window.flacie = (() => {
         let times = []; try { times = JSON.parse(sessionStorage.getItem("flacie.died") || "[]").filter(t => Date.now() - t < 120000); } catch { }
         if (times.length >= 3) return;
         try { sessionStorage.setItem("flacie.died", JSON.stringify([...times, Date.now()])); } catch { }
-        polling = true; poll();
+        polling = true; poll(true);
       }).observe(dead, { attributes: true, attributeFilter: ["style"] });
     },
     // iPod mode: fit the device to the window, focus it for the keys, and run the wheel: a drag around the ring becomes degrees (sent a few times a second; the page turns them into
@@ -4328,6 +4353,10 @@ addEventListener("input", (e) => {
     if (!p || p.el.isConnected || !same(p.name)[p.at]?.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
     wait = setTimeout(() => { if (live) again(p); else early = p; }, 80);
   }, true);
+  // a button pressed in a page's copy (motion.js, pages kept as they were left), done once the live page is there. Only one of the page itself: its place
+  // is counted there, the copy being the first of the two
+  window.flacie.pressOf = (b) => name(b) ? { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href, el: b } : null;
+  window.flacie.pressAgain = again;
   window.flacie.live = () => {
     if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
     const p = early; early = null; again(p);
@@ -4479,7 +4508,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
-    for (const p of ["--sink", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t);
+    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
     const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
@@ -4546,6 +4575,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     // every row a little higher or lower, so the last one's words are there and the rows stay even
     let row = at; for (let i = 0; i < 3; i++) { const d = line - ink(text); if (Math.abs(d) < 1) break; row = Math.min(Math.max(row + d / (own - .5), 53), Math.max(at + 14, 78)); for (const l of t.querySelectorAll(".htri-mid ol.tracks")) l.style.setProperty("--row", row.toFixed(2) + "px"); }
     const mid = t.querySelector(".htri-mid"), over = low(last) - low(mid); if (over > 0) t.style.setProperty("--sink", over + "px");
+    // (four songs and nothing beside them: rows of 90 px, and the last one ran up to 5 px into the next row's heading on a low window, 4i0 again, 25 Dec)
+    const head = document.querySelector(".home-hero ~ .shelf .shelf-head"), past = over > 0 && head ? low(last) + 1 - (low(head) - head.offsetHeight) : 0; if (past > 0) t.style.setProperty("--past", past + "px");
   };
   // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
   const cover = (tiles, h) => {

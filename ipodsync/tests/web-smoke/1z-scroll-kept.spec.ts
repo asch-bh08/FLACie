@@ -18,6 +18,7 @@ test('Back to a list comes back to the same place in it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page);
   await page.evaluate(() => (window as any).Blazor.navigateTo('/songs'));
+  await page.locator('main .tracks.virtual .track-main').nth(12).waitFor({ timeout: 20_000 });   // (Songs itself: Home, still there for a moment, is as tall, and was scrolled instead: 25 Dec)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight), { timeout: 20_000 }).toBeGreaterThan(2500);
   await page.evaluate(() => window.scrollTo(0, 1500));
   await page.waitForTimeout(600);

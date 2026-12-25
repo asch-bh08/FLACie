@@ -95,6 +95,30 @@ fun songKey(title: String, artist: String): String {
 }
 val Track.songKey: String get() = songKey(title, artist)
 
+/** What a queue calls one song (4j7, 25 Dec; the server's Matching.TuneKey is the same): the title without brackets, without what follows " - ", and without a
+ *  version written plainly behind it ("Dreamer Extended Mix"), whoever it is credited to: a remix often stands under the remixer's name, so [songKey] took
+ *  it for another song and it was played right after the song itself. Only for what plays next: search and "other versions" go by [songKey]. */
+fun tuneKey(title: String): String {
+    val core = songKey(title, "").substringBeforeLast('|')
+    return core.replace(versionTail, "").ifEmpty { core }
+}
+val Track.tuneKey: String get() = tuneKey(title)
+/** One piece on an album, whatever its version (4j7): as [tuneKey], but only what names a version is left out. "Symphony No. 5 - I. Allegro" and "- II. Andante",
+ *  "Part 1" and "Part 2" and a book's chapters are pieces of their own, and each has to follow the one before it. The server's Matching.PieceKey. */
+fun pieceKey(title: String): String {
+    val left = bracketedPart.replace(title.replace(" – ", " - ").replace(" — ", " - ").replace(featHere, "")) { if (versionNote(it.groupValues[1])) " " else it.value }.split(" - ")
+    val core = normTitle(left.filterIndexed { i, p -> i == 0 || !versionNote(p) }.joinToString(" "))
+    return core.replace(versionTail, "").ifEmpty { core }.ifEmpty { normTitle(title) }.ifEmpty { title }
+}
+private fun versionNote(part: String) = plainNote.matches(part) || pieceNote.containsMatchIn(part)
+// ("Live and Let Die" in a medley, "Club Tropicana" and a "Reprise" are pieces, not notes of a version)
+private val pieceNote = Regex("""\b(?:re?mix(?:ed)?|dub|acoustic|instrumental|extended|rework|bootleg|vip|unplugged|demo|karaoke|a ?cappella|acapella|re-?original|re-?recorded|version|edit|sped[ -]up|slowed|nightcore)\b|\bvocal\s*$|^\s*(?:original|club)\s*$|^\s*live(?:\s+(?:version|session|\d.*))?\s*$|\blive\s+(?:at|in|from|on)\b|\blive\s*$""", RegexOption.IGNORE_CASE)
+private val featHere = Regex("""\s+(?:feat\.?|ft\.?|featuring)\s[^(\[]*?(?=\s*[(\[]|\s-\s|$)""", RegexOption.IGNORE_CASE)
+/** Titles an album gives to several pieces: two interludes are not one song. */
+fun noNameOfItsOwn(pieceKey: String): Boolean = plainPiece.matches(pieceKey)
+private val plainPiece = Regex("""^(?:intro|outro|interlude|skit|prelude|untitled|hidden track|track \d+)$""")
+private val versionTail = Regex("""(?:\s+(?:extended|radio|club|original|single|album|short|video|vocal|dance|house|main|full|long|\d+|inch|dub|mix|remix|instrumental|acoustic))*\s+(?:mix|remix|edit|dub|version|instrumental|acoustic|rework|bootleg|vip)$""")
+
 private val bracketedPart = Regex("""[(\[]([^)\]]*)[)\]]""")
 private val otherRecording = Regex("""\b(?:mix|remix|vocal|dub|live|acoustic|instrumental|club|extended|rework|bootleg|vip|unplugged|demo|karaoke|a ?cappella|acapella|reprise|re-?original|re-?recorded|version)\b""", RegexOption.IGNORE_CASE)
 private val plainNote = Regex("""^\s*(?:\d{4}\s+)?(?:(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+version)?|(?:radio|single|album|original|short|video)\s+(?:edit|mix|version)|7\s*(?:''|"|”|-?\s*inch)\s*(?:single\s+)?(?:mix|edit|version)?|mono|stereo|explicit|clean|edit)(?:\s+\d{4})?\s*$""", RegexOption.IGNORE_CASE)
@@ -171,9 +195,11 @@ fun fixMojibake(s: String): String {
 fun searchWords(query: String): List<String> = searchFold(query).split(' ').map { w -> w.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }
 fun searchHit(words: List<String>, vararg fields: String): Boolean {
     if (words.isEmpty()) return false
-    val hay = searchFold(fields.joinToString(" ")).filter { it.isLetterOrDigit() }
+    val hay = searchHay(fields.joinToString(" "))
     return words.all { it in hay }
 }
+/** The text [searchHit] looks for its words in. */
+fun searchHay(text: String): String = searchFold(text).filter { it.isLetterOrDigit() }
 private fun searchFold(s: String): String =
     java.text.Normalizer.normalize(s.lowercase().replace("&", " and ").replace("+", " and "), java.text.Normalizer.Form.NFD).replace(diacritics, "")
 private val diacritics = Regex("""\p{Mn}+""")

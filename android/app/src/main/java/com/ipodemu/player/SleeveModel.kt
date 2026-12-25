@@ -26,7 +26,7 @@ data class SleeveColours(
     // design I: the ground (the dark colour the cover fades into), the tone (tinted buttons and chips) and the text on the tone, from the second colour where the cover has plenty of it, else the main one
     val ground: Int = argb(22, 58, 63), val tone: Int = argb(36, 82, 90), val toneFg: Int = argb(231, 243, 240),
     // the cover's hue (degrees) and strength (0: a grey), and the glow behind the top of its page (3u8)
-    val hue: Double = 0.0, val sat: Double = 0.0, val glow: Int = argb(47, 93, 98),
+    val hue: Double = 0.0, val sat: Double = 0.0, val glow: Int = argb(44, 87, 92),   // (with 47, 93, 98 the quiet words of a page without a cover read at 4.3 to 1, 25 Dec)
     // how much of the cover's colour is of the one hue (1: all of it): a cover with a bit of every colour has none that leads
     val lead: Double = 1.0,
 ) {

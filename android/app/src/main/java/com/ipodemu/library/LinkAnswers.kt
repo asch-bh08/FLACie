@@ -9,7 +9,9 @@ import org.json.JSONObject
 object LinkAnswers {
     sealed class Answer
     data class Song(val artist: String, val title: String, val durationMs: Long, val artUrl: String?, val service: String, val exact: Boolean, val url: String) : Answer()
-    data class ListOf(val name: String, val count: Int, val tracks: List<Triple<String, String, String>>) : Answer()
+    data class ListOf(val name: String, val count: Int, val tracks: List<Triple<String, String, String>>,
+        /** What its name is searched as under it (4l2): empty for a name that says nothing ("My playlist"), or from a server that doesn't say yet. */
+        val search: String = "") : Answer()
     /** An artist page (owner, 11 Dec): search shows that artist, from the library and the catalog. */
     data class Artist(val name: String) : Answer()
     /** A person's profile: their public playlists, each read like a playlist link. */
@@ -34,9 +36,24 @@ object LinkAnswers {
         return ("https://" + m.value).takeIf(::looksLikeLink)
     }
 
-    /** A song link (not an exact upload) is searched as the song: its name and its lead artist (owner, 13 Dec: "…"). */
+    /** The link in what another app shared, when Search can read it (a music service's, or a list shared from [server]); any other text or address is null. */
+    fun sharedLink(text: String?, server: String): String? = text?.let(::linkIn)?.takeIf { knownService(it) || shareId(it, server) != null }
+
+    /** How long an address stands still before it is read: it can still be coming in (4l2: the name took its place and the late letters landed behind it). */
+    const val STILL_MS = 400L
+
+    /** The field still holds [url]: only then may what the link says take its place. */
+    fun stillHolds(field: String, url: String): Boolean = linkIn(field) == url
+
+    /** Waits until [url] has stood still in the field, and says whether it is to be read. */
+    suspend fun stoodStill(url: String, field: () -> String, wait: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) }): Boolean { wait(STILL_MS); return stillHolds(field(), url) }
+
+    /** A linked song's name as a person would type it: no "(feat. X)", "- Remastered 2011" (4l2; the web's LinkSongs.TitleOf). */
+    fun titleOf(s: Song): String = WebCatalog.baseTitle(s.title)
+
+    /** A song link is searched as the song: its name and its lead artist (owner, 13 Dec: "…"); then its name alone ([titleOf]). */
     fun searchFor(s: Song): String =
-        "${s.title} ${s.artist.split(Regex("""\s+(feat\.?|ft\.?|featuring|with|x|&)\s+|,|;""", RegexOption.IGNORE_CASE)).first().trim()}".trim()
+        "${titleOf(s)} ${s.artist.split(Regex("""\s+(feat\.?|ft\.?|featuring|with|x|&)\s+|,|;""", RegexOption.IGNORE_CASE)).first().trim()}".trim()
 
     /** The id of a FLACie share link on [server] ("https://host/s/AbCd1234"), else null. */
     fun shareId(text: String, server: String): String? {
@@ -62,7 +79,7 @@ object LinkAnswers {
             "list" -> {
                 val a = j.optJSONArray("tracks")
                 val rows = (0 until (a?.length() ?: 0)).map { i -> a!!.getJSONObject(i).let { Triple(it.optString("artist"), it.optString("title"), it.optString("album")) } }
-                ListOf(j.optString("name"), j.optInt("count", rows.size), rows)
+                ListOf(j.optString("name"), j.optInt("count", rows.size), rows, j.optString("search").trim())
             }
             "artist" -> Artist(j.optString("name")).takeIf { it.name.isNotBlank() }
             "profile" -> {

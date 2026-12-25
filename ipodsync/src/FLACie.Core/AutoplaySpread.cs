@@ -23,12 +23,29 @@ public static class AutoplaySpread
         return output;
     }
 
-    /// <summary>One version of each song, and none of a song already heard or queued ([heard] holds their <see cref="Matching.SongKey"/>s): Autoplay played
+    /// <summary>One version of each song, and none of a song already heard or queued ([heard] holds their <see cref="Matching.TuneKey(string)"/>s): Autoplay played
     /// "Dreamer", its 7-inch Mix and its Janice Robinson Vocal one after another (owner, 12 Nov). The order is kept.</summary>
-    public static List<T> OneVersion<T>(IEnumerable<T> songs, Func<T, string> titleOf, Func<T, string> artistOf, IEnumerable<string> heard)
+    public static List<T> OneVersion<T>(IEnumerable<T> songs, Func<T, string> titleOf, IEnumerable<string> heard)
     {
         var seen = heard.ToHashSet();
-        return songs.Where(t => seen.Add(Matching.SongKey(titleOf(t), artistOf(t)))).ToList();
+        return songs.Where(t => seen.Add(Matching.TuneKey(titleOf(t)))).ToList();
+    }
+
+    /// <summary>What plays after one song pressed at [index] in a list: the rest of it, without that song's own other versions (4j7, 25 Dec: a single that holds
+    /// only its remixes played them all). Play on a page plays everything. A mixed list is left as it was made, unless FLACie put it together itself
+    /// ([found]: all songs A to Z, an artist's, a genre's, a shelf on Home): there the versions stand side by side.</summary>
+    public static (IReadOnlyList<Track> List, int Index) Pressed(IReadOnlyList<Track> list, int index, bool found = false)
+    {
+        if (index < 0 || index >= list.Count || list.Count < 2) return (list, index);
+        var on = list[index]; var piece = Matching.PieceKey(on.Title);
+        if (Matching.NoNameOfItsOwn(piece)) return (list, index);
+        if (!found) { var album = Matching.AlbumNorm(on.Album); if (album.Length == 0 || list.Any(t => Matching.AlbumNorm(t.Album) != album)) return (list, index); }
+        // (only a title that starts with the same word can be the same piece: a list can be the whole library)
+        var word = new string(on.Title.TakeWhile(char.IsLetterOrDigit).ToArray());
+        bool Same(Track t) => t.Title.StartsWith(word, StringComparison.OrdinalIgnoreCase) && Matching.PieceKey(t.Title) == piece;
+        var left = new List<Track>(list.Count); var at = 0;
+        for (var i = 0; i < list.Count; i++) { if (i == index) at = left.Count; else if (Same(list[i])) continue; left.Add(list[i]); }
+        return left.Count == list.Count ? (list, index) : (left, at);
     }
 
     /// <summary>How many of the chosen songs Autoplay goes by.</summary>

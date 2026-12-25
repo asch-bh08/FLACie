@@ -89,6 +89,23 @@ class BrowseTreeTest {
             BrowseTree.children(BrowseTree.playlistId("p1"), 0, 50, withFormat).filter { it.id.startsWith("s:") }.map { it.subtitle })
     }
 
+    /** 25 Dec (4j7): in the car too, one song is not followed by its own other versions; its album played whole plays everything. */
+    @Test fun aSongPickedInTheCarIsNotFollowedByItsOwnVersions() {
+        fun v(n: Int, title: String, album: String, artist: String = "Ar") = t(n, album, artist).copy(title = title)
+        val single = listOf(v(1, "Dreamer (Radio Edit)", "Dreamer Single"), v(2, "Dreamer (Club Mix)", "Dreamer Single"), v(3, "Other Side", "Dreamer Single"))
+        val src = Src(songs = single + v(4, "Dreamer (Armin Remix)", "Elsewhere", "Armin") + v(5, "Dreamers Ball", "Elsewhere", "Armin"))
+        val al = BrowseTree.albumId(single[0].albumKey)
+        fun said(r: Resolved?) = "${r!!.index}: " + r.tracks.joinToString { it.title }
+        assertEquals("0: Dreamer (Club Mix), Other Side", said(BrowseTree.resolve(BrowseTree.songId(al, single[1].path), src)))
+        assertEquals("2: Dreamer (Radio Edit), Dreamer (Club Mix), Other Side", said(BrowseTree.resolve(BrowseTree.songId(al, single[2].path), src)))
+        assertEquals(3, BrowseTree.resolve(al, src)!!.tracks.size)
+        assertEquals("0: Dreamer (Radio Edit), Dreamers Ball", said(BrowseTree.searchPlay("dreamer", src)))
+        assertEquals("0: Dreamer (Club Mix), Dreamers Ball", said(BrowseTree.resolve(BrowseTree.songId("search:dreamer", single[1].path), src)))
+        // the parts of one work, asked for by its name, still follow each other
+        val work = Src(songs = listOf(v(6, "Symphony No. 5 - I. Allegro", "Fifth"), v(7, "Symphony No. 5 - II. Andante", "Fifth")))
+        assertEquals(2, BrowseTree.searchPlay("symphony", work)!!.tracks.size)
+    }
+
     @Test fun albumsSortByTheirWordsNotLeadingQuotesOrDots() {
         val src = Src(songs = listOf(t(1, "\"...And Crazy\""), t(2, "Bravo"), t(3, "\"Sugar Hill\"")))
         assertEquals(listOf("\"...And Crazy\"", "Bravo", "\"Sugar Hill\""), BrowseTree.children(BrowseTree.ALBUMS, 0, 50, src).map { it.title })
@@ -237,6 +254,44 @@ class BrowseTreeTest {
         assertEquals(BrowseTree.all("pl:big", src).map { it.id }, reach("pl:big", src).map { it.id })
         val r = BrowseTree.resolve(reach("pl:big", src).last().id, src)!!
         assertEquals(356, r.tracks.size); assertEquals("Song 356", r.tracks[r.index].title)
+    }
+    // 25 Dec: Media3 cuts an answer at 256 KB without a word, "Show more" at its end first
+    @Test fun aListOfVeryLongNamesFitsInOneAnswerAndNothingIsLost() {
+        val songs = (1..300).map { n -> t(n).copy(path = "smb://nas/" + "a deep folder/".repeat(40) + "$n.flac", title = "A very long name ".repeat(30) + n, artKey = "東京/".repeat(40) + n) }
+        for (count in listOf(60, 100, 300)) {
+            val src = Src(pls = mapOf("big" to songs.take(count))); val first = whole("pl:big", src)
+            assertTrue("$count songs: ${first.sumOf { BrowseTree.weigh(it) }}", first.sumOf { BrowseTree.weigh(it) } <= BrowseTree.ANSWER_BYTES)
+            assertEquals("Show more", first.last().title); assertTrue(first.size in 10..99)
+            assertEquals(BrowseTree.all("pl:big", src).map { it.id }, reach("pl:big", src).map { it.id })
+        }
+        assertEquals(CarText.LONGEST, CarText.cut("x".repeat(500)).length); assertEquals("Song 2", CarText.cut("Song 2"))
+    }
+    @Test fun theLettersOfTheAlbumsComeFromOneList() {
+        var made = 0; val base = Src(songs = (1..600).map { t(it, album = "${'A' + it % 26} $it") })
+        val src = object : BrowseSource by base { override fun albums(): List<Group> { made++; return base.albums() } }
+        val c = CarLists { 0L }; val letters = BrowseTree.answer(BrowseTree.ALBUMS, c.tree(BrowseTree.ALBUMS, src), 0, Int.MAX_VALUE)
+        assertEquals(26, letters.size); assertEquals(600, letters.sumOf { c.tree(it.id, src).size })
+        assertEquals("sorted and marked once, not again for each letter", 1, made); c.close()
+    }
+    // Media3 asks for a list by its id before it follows it for the car: an album came back as its first song, so its changes were never told
+    @Test fun aListAskedForByItsIdIsAFolderTheCarCanFollow() {
+        val src = Src(pls = mapOf("p1" to listOf(t(2)))); val album = BrowseTree.all(BrowseTree.ALBUMS, src)[0]
+        for ((id, title) in listOf(BrowseTree.HOME to "Home", BrowseTree.ALBUMS to "Albums", BrowseTree.FAVORITES to "Liked songs", BrowseTree.RECENT to "Recently played", "pl:p1" to "Playlist p1", album.id to "Al", "ar:Ar" to "Ar")) {
+            val n = BrowseTree.item(id, src)!!; assertEquals(id, n.id); assertEquals(title, n.title); assertTrue(id, n.browsable); assertTrue(id, BrowseTree.isFolder(id))
+        }
+        assertTrue(listOf(BrowseTree.ROOT, "az:albums:B", "more:99:pl:p1", BrowseTree.DOWNLOADED_SONGS).all(BrowseTree::isFolder))
+        val song = BrowseTree.songId("pl:p1", t(2).path); assertFalse(BrowseTree.isFolder(song)); assertFalse(BrowseTree.isFolder(BrowseTree.SHUFFLE))
+        assertEquals("Song 2", BrowseTree.item(song, src)!!.title); assertNull(BrowseTree.item("pl:none", src)); assertNull(BrowseTree.item(BrowseTree.RESUME, src))
+    }
+    @Test fun aSongAskedForByItsIdDoesNotSearchAgain() {
+        val base = Src(); val src = object : BrowseSource by base { override fun search(query: String): List<Track> = error("searched again") }
+        assertEquals("Song 3", BrowseTree.item(BrowseTree.songId("search:song", t(3).path), src)!!.title)
+    }
+    @Test fun shuffleAllWithNoSignalStartsWithWhatIsOnThePhone() {
+        val base = Src(songs = (1..3000).map { if (it == 3000) t(it).copy(path = "/Music/own.flac", source = TrackSource.LOCAL) else t(it) })   // the first two are downloaded
+        val src = object : BrowseSource by base { override fun offline() = true }
+        val q = BrowseTree.resolve(BrowseTree.SHUFFLE, src)!!
+        assertEquals(BrowseTree.MAX_QUEUE, q.tracks.size); assertEquals(setOf("Song 1", "Song 2", "Song 3000"), q.tracks.take(3).map { it.title }.toSet()); assertEquals(0, q.index)
     }
     @Test fun aSongThatLeftItsListStillPlaysThenTheListAsItIsNow() {
         val id = BrowseTree.songId(BrowseTree.RECENT, t(5).path)   // the car still shows it; the history moved on
@@ -462,5 +517,15 @@ class BrowseTreeTest {
         assertEquals(listOf("Blur"), BrowseTree.children(BrowseTree.ARTISTS, 0, 50, src).map { it.title })
         list = list + Group("Abba", listOf(t(2, artist = "Abba")), null)
         assertEquals(listOf("Abba", "Blur"), BrowseTree.children(BrowseTree.ARTISTS, 0, 50, src).map { it.title })
+    }
+
+    // the car tells the listening log where a play came from (4j9): Home's shelves, a search, the liked songs; a list with a name of its own is told by that name
+    @Test fun aPickInTheCarSaysWhereItCameFrom() {
+        for (shelf in listOf(BrowseTree.HOME, BrowseTree.QUICK, BrowseTree.RECENT, BrowseTree.POPULAR))
+            for (id in listOf("all:$shelf", "shuf:$shelf", BrowseTree.songId(shelf, "/a.flac"))) assertEquals(id, "home", BrowseTree.listenFrom(id))
+        assertEquals("search", BrowseTree.listenFrom(BrowseTree.voiceId("abba", "/a.flac")))
+        assertEquals("search", BrowseTree.listenFrom(BrowseTree.songId("", "/a.flac")))
+        assertEquals("list:Liked songs", BrowseTree.listenFrom("shuf:" + BrowseTree.FAVORITES))
+        assertEquals(null, BrowseTree.listenFrom(BrowseTree.songId(BrowseTree.albumId("x"), "/a.flac")))
     }
 }

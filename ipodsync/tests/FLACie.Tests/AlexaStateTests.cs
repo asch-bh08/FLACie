@@ -282,7 +282,7 @@ public class AlexaReviewFixTests
             File.WriteAllText(Path.Combine(dir, "alexa.json"), "{ this is not json");
             var s = new AlexaStore(new DataPaths(dir), DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(dir, "k"))), new ConfigurationBuilder().Build());
             s.Update(c => c.Enabled = true);
-            Assert.Single(Directory.GetFiles(dir, "alexa.json.unreadable-*"));
+            Assert.Single(Directory.GetFiles(dir, "alexa.json.damaged-*"));
         }
         finally { Directory.Delete(dir, true); }
     }

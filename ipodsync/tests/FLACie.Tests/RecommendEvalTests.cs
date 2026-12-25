@@ -60,4 +60,27 @@ public class RecommendEvalTests
         Assert.True(old > 0, "the old ranker must hit sometimes, or the comparison proves nothing");
         Assert.True(neu >= 1.5 * old, $"new {neu:0.00} vs old {old:0.00}");
     }
+
+    // ---- Home's rows measured (4j9) ----
+    static ListenEvent Heard(string id, string title, int hour, double heard = 200, string? context = null) =>
+        new(id, ListenKind.Play, 1_700_000_000_000 + hour * 3_600_000L, title, title, "A", heard, 200, context, "phone");
+    static Track Tune(string title) => new(title, title, "A", "LP", "A", 1, 1, 200_000, 2000, null, 0, TrackSource.Jellyfin);
+
+    [Fact]
+    public void Homes_rows_are_measured_by_what_was_played_that_day()
+    {
+        var events = new List<ListenEvent> { Heard("1", "old", 0), Heard("2", "x", 30), Heard("3", "y", 31, heard: 5), Heard("4", "z", 53), Heard("5", "late", 55), Heard("day:6", "w", 56) };
+        var knew = new List<int>();
+        var (rows, chance) = RecEval.HomeRows(events, (before, _) => { knew.Add(before.Count); return [("good", [Tune("x"), Tune("late")]), ("skipped", [Tune("y"), Tune("w")]), ("empty", [])]; }, 30, 100);
+        Assert.Equal([1, 4], knew);   // only what was known before that day began, and never a Home made from nothing
+        Assert.Equal([new("good", 2, 4, 2), new("all", 2, 8, 2), new("skipped", 2, 4, 0)], rows);
+        Assert.Equal(1.5, chance, 6);   // (two songs heard the first day, one the second, of a hundred)
+    }
+
+    [Fact]
+    public void Plays_are_counted_by_where_they_came_from()
+    {
+        var got = RecEval.ByPlace([Heard("1", "a", 0, context: "home"), Heard("2", "b", 1, 10, "home"), Heard("3", "c", 2, 100, "list:Road"), Heard("4", "d", 3), Heard("day:5", "e", 4), Heard("6", "f", 5, context: "import:lastfm")]);
+        Assert.Equal([("phone / home", 2, 1, 1), ("phone / a list", 1, 0, 0), ("phone / not told", 1, 1, 0)], got);
+    }
 }

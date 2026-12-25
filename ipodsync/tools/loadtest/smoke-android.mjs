@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { adb, sh, sleep, setAdb, anrCount, dump, has, find, label, tapNode, tapAt, drag, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { adb, sh, sleep, setAdb, anrCount, dump, has, find, label, tapNode, tapAt, drag, typeText, key, shot, waitUi, mediaSession, noSong } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -90,6 +90,9 @@ async function main() {
   await startMock();
   const ver = /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`, { quiet: true }))?.[1];
   check('installed build', !!ver, ver);
+  // the app stays light (1q4, 25 Dec): 54.0 MB in b149.82, 41.9 MB in b149.113. The limit goes up only on purpose, with the reason here
+  const apk = /package:(\S+base\.apk)/.exec(sh(`pm path ${PKG}`, { quiet: true }))?.[1], mb = Number(apk && sh(`stat -c %s ${apk}`, { quiet: true }).trim()) / 1e6;
+  check('the app is at most 46 MB', mb > 1 && mb <= 46, `${Number.isFinite(mb) ? mb.toFixed(1) : '?'} MB`);
   await requireMock(MOCK); sh('logcat -c', { quiet: true });
 
   // 1. sign in (signin-ui.mjs: the address is read back, and a half typed one never goes on)
@@ -133,7 +136,7 @@ async function main() {
     fs.writeFileSync(path.join(SHOTS, 'why-paused.txt'), part('session', "dumpsys media_session | grep -A28 'package=app.flacie' | head -60") + part('audio', "dumpsys audio | grep -iE 'focus|noisy|piid|event:|muted' | tail -60")
       + part('broadcasts', "dumpsys activity broadcasts history | grep -E 'act=' | grep -iE 'noisy|headset|a2dp|audio' | head -20") + part('app', `logcat -d --pid=$(pidof ${PKG}) | grep -v FLACieGate | tail -250`));
   }
-  check('a song plays (media session PLAYING)', m.state === 3, `${titleOf(m.description)}, state ${m.state} at ${m.position} ms${m.state === 3 ? '' : ' (why-paused.txt)'}`);
+  check('a song plays (media session PLAYING)', m.state === 3, `${titleOf(m.description)}, state ${m.state} at ${m.position} ms${m.state === 3 ? '' : ` (why-paused.txt); ${noSong()}`}`);
   shot(S('04-playing'));
 
   if (runs('skips')) {

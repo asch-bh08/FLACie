@@ -1087,7 +1087,7 @@ else
         if (next is not null) Open(next.Title, next.Rows, next.Kind, "", next.Tracks, next.Groups);
         else if (play is not null)
         {
-            if (play.Shuffle) await Player.ShuffleAll(play.List, "iPod"); else await Player.Play(play.List, play.Index, "iPod");
+            if (play.Shuffle) await Player.ShuffleAll(play.List, "iPod"); else { var (after, at) = AutoplaySpread.Pressed(play.List, play.Index); await Player.Play(after, at, "iPod"); }
             showNow = Player.Current is not null; npMode = 0; if (showNow) Hud();
         }
     }

@@ -83,6 +83,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
 
     public async Task DownloadAsync(string artist, string title, string album, string? artUrl, long durationMs, Action<DownloadStatus> on, CancellationToken ct = default)
     {
+        on = Honest(on);
         on(new(DownloadStage.Requested, $"Requested “{title}”"));
         durationMs = await LengthOf(artist, title, durationMs, ct);
         var sec = (int)(durationMs / 1000);
@@ -109,6 +110,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                 on(new(DownloadStage.Done, win.HiRes ? $"“{title}” is ready to play (Hi-Res)" : $"“{title}” is ready to play", win.Source, [win.Track], HiRes: win.HiRes));
                 return;
             }
+            if (noRoom) { on(new(DownloadStage.Failed, DownloadWords.DiskFull)); return; }
             if (cfg.SoulseekReady) on(new(DownloadStage.Searching, racing ? "No source had a copy it could finish" : "Soulseek had nothing it could finish", "soulseek", null, true));
         }
         // an older file mover: Soulseek had nothing, so the open sources in the user's order, then Lidarr
@@ -134,6 +136,10 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
 
     /// <summary>Set when the YouTube service (the file mover) could not be reached, so a failure says that rather than only "not found": it was not a real "no".</summary>
     string? serviceDown;
+    /// <summary>A source had the song and the music disk had no room for it: that is what a failure says then, not "not found", and nobody else is asked for it.</summary>
+    volatile bool noRoom;
+    void Heard(string? said) { if (DownloadWords.IsFull(said)) noRoom = true; }
+    Action<DownloadStatus> Honest(Action<DownloadStatus> on) => st => on(noRoom && st.Stage == DownloadStage.Failed ? st with { Message = DownloadWords.DiskFull } : st);
     string Unreachable => serviceDown is null ? "" : $". {serviceDown}; try again in a minute";
 
     /// <summary>
@@ -237,6 +243,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     /// service reads the page, names the artist and title, and files it under the library folder.</summary>
     public async Task DownloadLinkAsync(string url, Action<DownloadStatus> on, CancellationToken ct = default)
     {
+        on = Honest(on);
         if (PlaylistLinks.SongLink(url) is not { } link) { on(new(DownloadStage.Failed, "That isn't a song link FLACie can get (SoundCloud, YouTube, Bandcamp, Mixcloud, TikTok and more)")); return; }
         if (cfg.FileMoverUrl.Length == 0) { on(new(DownloadStage.Failed, "Song links need FLACie's download services (the file mover) set up in Server admin")); return; }
         var tag = link.Service == "SoundCloud" ? SoundCloud.Id : "ytdl";
@@ -260,7 +267,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                     on(new(DownloadStage.Done, $"“{title}” by {artist} is ready to play", tag, [OpenTrack(path, title, artist, "", null, secs * 1000L)]));
                     return;
                 }
-                var said = j?["error"]?.GetValue<string>() ?? "";
+                var said = j?["error"]?.GetValue<string>() ?? ""; Heard(said);
                 on(new(DownloadStage.Failed, (int)res.StatusCode == 404 ? $"{link.Service} couldn't find a song at that link. Is it public?" : $"{link.Service} failed: " + (said.Length > 0 ? said : "HTTP " + (int)res.StatusCode)));
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { on(new(DownloadStage.Failed, link.Service + " took too long")); }
@@ -327,9 +334,10 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                             return OpenTrack($"{noExt}.{ext}", title, artist, album, artUrl, durationMs > 0 ? durationMs : secs * 1000L);
                         }
                         // 404 = the search really found nothing usable; anything else is the YouTube service failing, worth one more try
-                        var said = j?["error"]?.GetValue<string>() ?? "";
+                        var said = j?["error"]?.GetValue<string>() ?? ""; Heard(said);
                         if ((int)res.StatusCode == 404) { why = name + " had no matching upload"; break; }
                         why = name + " failed: " + (said.Length > 0 ? said : "HTTP " + (int)res.StatusCode); serviceDown = null;
+                        if (noRoom) break;   // a second try finds the same full disk
                     }
                     catch (OperationCanceledException) when (!ct.IsCancellationRequested) { why = name + " took too long"; serviceDown = null; }
                     catch (OperationCanceledException) { throw; }
@@ -352,6 +360,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         req.Headers.TryAddWithoutValidation("X-Api-Key", cfg.FileMoverKey);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct); limit.CancelAfter(TimeSpan.FromMinutes(4));
         using var res = await (longHttp ?? http).SendAsync(req, limit.Token);
+        if (!res.IsSuccessStatusCode) Heard(await res.Content.ReadAsStringAsync(limit.Token));
         return res.IsSuccessStatusCode;
     }
 
@@ -359,6 +368,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     public async Task DownloadAlbumAsync(CatalogAlbum album, Action<DownloadStatus> on, CancellationToken ct = default)
     {
         var name = album.CleanTitle;
+        on = Honest(on);
         on(new(DownloadStage.Requested, $"Requested “{name}”"));
         var list = await catalog.TracksAsync(album, ct);
         if (cfg.SoulseekReady && list.Count > 0)
@@ -370,7 +380,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                 return;
             }
         }
-        if (!cfg.LidarrReady) { on(new(DownloadStage.Failed, $"“{name}” wasn't found on Soulseek")); return; }
+        if (noRoom || !cfg.LidarrReady) { on(new(DownloadStage.Failed, $"“{name}” wasn't found on Soulseek")); return; }
         if (!await new LidarrFlow(http, cfg).TryAsync(album.Artist, "", name, on, ct)) on(new(DownloadStage.Failed, $"“{name}” wasn't found"));
     }
 
@@ -706,7 +716,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                 req.Headers.TryAddWithoutValidation("X-Api-Key", cfg.FileMoverKey);
                 using var res = await http.SendAsync(req, ct);
                 if (res.IsSuccessStatusCode) { moved = true; break; }
-                var said = await res.Content.ReadAsStringAsync(ct);
+                var said = await res.Content.ReadAsStringAsync(ct); Heard(said);
                 if (!said.Contains("source not found", StringComparison.OrdinalIgnoreCase)) { FileWhy.Value = "the file mover said: " + (said.Length > 160 ? said[..160] : said); return null; }   // any other refusal will not change by waiting
             }
             if (!moved) { FileWhy.Value ??= "the file never showed up in slskd's downloads folder"; return null; }
@@ -782,8 +792,9 @@ public static class Art
         try
         {
             var u = new Uri(Encoding.UTF8.GetString(Convert.FromBase64String(b)));
-            // only public cover hosts, so this can't be pointed at anything on the server's own network (sndcdn.com: SoundCloud's, for a playlist found by name)
-            return u.Scheme == "https" && new[] { "dzcdn.net", "mzstatic.com", "deezer.com", "lidarr.audio", "sndcdn.com", "bauerradio.com" }.Any(h => u.Host == h || u.Host.EndsWith("." + h)) ? u.ToString() : null;
+            // only public cover hosts, so this can't be pointed at anything on the server's own network (sndcdn.com: SoundCloud's, for a playlist found by name;
+            // scdn.co, spotifycdn.com and ytimg.com: Spotify's and YouTube's, for a pasted link, 1d2)
+            return u.Scheme == "https" && new[] { "dzcdn.net", "mzstatic.com", "deezer.com", "lidarr.audio", "sndcdn.com", "bauerradio.com", "scdn.co", "spotifycdn.com", "ytimg.com" }.Any(h => u.Host == h || u.Host.EndsWith("." + h)) ? u.ToString() : null;
         }
         catch (Exception) { return null; }
     }

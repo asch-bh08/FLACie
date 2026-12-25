@@ -17,6 +17,8 @@ object LibraryFixes {
 
     @Volatile private var loaded = false
     fun load(file: File) { try { if (file.exists()) { parse(file.readText()); loaded = true } } catch (_: Exception) { } }
+    /** Read at most once: the library reads them before it is first shown, the pages ask again a moment later. */
+    @Synchronized fun loadOnce(file: File) { if (!loaded) load(file) }
     fun refresh(web: FlacieWebClient, file: File) {
         try { if (web.available) KeptTable(file).refresh(loaded, web::libraryFixes) { parse(it); loaded = true } } catch (_: Exception) { }
     }

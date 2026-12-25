@@ -179,9 +179,12 @@ class ArtCache(private val dir: File) {
         if (r.code == 404) {
             // the server has no picture here: remembered (until its listing reports a tag, or a day passes), not asked for again on every scroll
             // and a picture kept from before goes: the server saying "none" now means what was saved was wrong or is gone (a wrong cover stayed for good)
-            index.noPicture(ik); saveIndexSoon()
-            if (exists) withContext(Dispatchers.IO) { f.delete() }
-            synchronized(this) { mem.remove(ik); mem.remove("t$key") }
+            if (exists) {
+                val other = CoverPlan.gone(index, ik)
+                withContext(Dispatchers.IO) { f.delete(); (if (other.startsWith("F")) fullFile(key) else file(key)).delete() }
+                synchronized(this) { mem.remove(key); mem.remove("t$key"); mem.remove("F$key") }
+            } else { index.noPicture(ik); synchronized(this) { mem.remove(ik); mem.remove("t$key") } }
+            saveIndexSoon()
             return null
         }
         // a picture cut off on the way (or served while the server was still writing it, just after a download) is not kept: asked again later
@@ -377,10 +380,13 @@ class ArtCache(private val dir: File) {
      * disk and brought into memory now, in the background, so they are there when shown instead of loading in.
      */
     fun keepReady(keys: List<Pair<String, Boolean>>) {
-        for ((k, thumb) in keys) {
-            if (peek(k, thumb) != null) continue
-            val bring = { ioScope.launch { try { load(k, thumb, false, Priority.BACKGROUND) } catch (_: Exception) {} }; Unit }
-            if (has(k)) bring() else prefetch(k, done = bring)
+        // looking on the disk for each of them is not for the thread that draws: Home asks this while it is being shown (24 Dec, 4i2)
+        ioScope.launch {
+            for ((k, thumb) in keys) {
+                if (peek(k, thumb) != null) continue
+                val bring = { ioScope.launch { try { load(k, thumb, false, Priority.BACKGROUND) } catch (_: Exception) {} }; Unit }
+                if (has(k)) bring() else prefetch(k, done = bring)
+            }
         }
     }
 
@@ -488,6 +494,9 @@ class ArtCache(private val dir: File) {
             ioScope.launch { try { load(k, thumb, false, Priority.VISIBLE) } catch (_: Exception) {} finally { if (onDisk) firstFrame.ended() } }
         }
     }
+
+    /** Android is short of memory and FLACie is out of sight: the covers used longest ago go, the newest third stays, so what is on the page is still there. */
+    fun trimMemory() { synchronized(this) { mem.trimToSize(mem.maxSize() / 3) } }
 
     @Synchronized fun forgetMisses() { missing.clear(); fetchFailed.clear() }
 

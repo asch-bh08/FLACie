@@ -1,0 +1,59 @@
+{
+ "parts": [
+  {
+   "name": "After one song never another version of it: remixes, edits, live, the same title",
+   "web": "4j7-after-one-song at 1440 and 390 wide: 6 of 6 here 25 Dec, no version of the song in Up next; server rules in EngineTests and AutoplaySpreadTests, unit job of run 51729448146 green",
+   "phone": "GitHub walk run 51757087279, one-song 11 of 11: after Zorvanka (Club Mix) and Long Way Down no other version of them stands in Up next; the rule itself in unit tests"
+  },
+  {
+   "name": "Also from a single that holds only its remixes",
+   "web": "4j7-after-one-song: one song pressed on a single that holds only its remixes is followed by other songs, PC and phone size",
+   "phone": "GitHub walk run 51757087279, one-song 11 of 11: a single that holds only its remixes, one pressed, none of the others follows"
+  },
+  {
+   "name": "Similar but different songs come instead",
+   "web": "EngineTests: tied other songs come; after a club mix no live take (found in the pictures of 25 Dec, repaired); 4j7-after-one-song checks it at 1440 and 390",
+   "phone": "GitHub walk run 51757087279, one-song 11 of 11: Up next is Paper Moon by Nova Lane, another song"
+  },
+  {
+   "name": "A whole album or single started on purpose plays in full",
+   "web": "4j7-after-one-song: Play on that single plays all of its versions; one song of an album goes on with the album",
+   "phone": "GitHub walk run 51757087279, one-song 11 of 11: Play on the page plays the whole single, in order"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "4j7-after-one-song: Autoplay off says nothing comes after it, on again brings other songs; unit: a title of only signs, a place outside the list, the parts of one work",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "looked at 320x568, 390x844, 820x1180, 1440x900 and 2200x1100 on 25 Dec: no sideways scroll, no script error, Up next filled; 1z-np-fits-all and 4g9-small-phone 20 of 20",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "timed 25 Dec: the rule on a 40-song album 0.3 ms, on a list of 30,000 songs 0.03 ms; the new keys of 30,000 songs 130 ms once, then 3 ms",
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "YouTube Music: other versions stand in a place of their own (Other performances), yet its radio mixes in live cuts and remixes; here they stay on the song's own page and out of what plays next",
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "on a phone the line at the foot shows Autoplay's next song when one song stands alone (it showed nothing); works of several parts stay whole; Home and the iPod too",
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "a helper read the pictures and the rule on 25 Dec: lists that are not one album, five version words, medleys, parts and interludes repaired with tests",
+   "phone": null
+  },
+  {
+   "name": "Also from Home and the iPod; the parts of one work still follow each other",
+   "web": "AutoplaySpreadTests: symphony, Part 1/2, chapters, live suite follow each other; Home's song tile and the iPod use the same rule; 82 unit tests and 4j7-after-one-song 6 of 6, 25 Dec",
+   "phone": null
+  }
+ ]
+}

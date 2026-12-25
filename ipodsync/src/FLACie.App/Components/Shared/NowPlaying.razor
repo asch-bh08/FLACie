@@ -174,7 +174,7 @@
                 }
                 else { repeatFor = null; }
                 @* the next song in play order, in the band at the foot that no main control may use (the home gesture's); a tap opens Up next *@
-                @if ((Player.Repeat != 2 || station is not null) && Player.UpNext(1).Select(x => x.Track).FirstOrDefault() is { } nx)
+                @if ((Player.Repeat != 2 || station is not null) && AfterThis is { } nx)
                 {
                     <button type="button" class="ls-peek ls-phone" @onclick='() => Open("queue")' aria-label="Up next: @nx.Title">@PeekOf(nx)<Icon Name="queue" Size="20" /></button>
                 }
@@ -396,7 +396,7 @@
                             <button class="ls-slot ls-slot-info @(tab == "info" ? "on" : "")" @onclick='() => Open("info")' aria-label="Info" title="Info"><Icon Name="info" Size="24" /></button>
                             @MoreMenu("p", t)
                         </div>
-                        @if (tab != "queue" && Player.Repeat != 2 && Player.UpNext(1).Select(x => x.Track).FirstOrDefault() is { } nx2)
+                        @if (tab != "queue" && Player.Repeat != 2 && AfterThis is { } nx2)
                         {
                             <button type="button" class="ls-peek" @onclick='() => Show("queue")' aria-label="Up next: @nx2.Title">@PeekOf(nx2)<Icon Name="queue" Size="20" /></button>
                         }
@@ -437,6 +437,9 @@
     }
 </div>
 @code {
+    /// <summary>The song after this one for the line that opens Up next: the queue's, else the one Autoplay goes on with (4j7: a song alone in its queue showed no line).</summary>
+    Track? AfterThis => Player.UpNext(1).Select(x => x.Track).FirstOrDefault() ?? (Player.Autoplay && Player.Repeat == 0 && !Player.OnStation ? Player.AutoplayNext.FirstOrDefault() : null);
+
     // the cover's double tap (3c1): the first tap waits a moment for a second; a second one skips instead of pausing. The tag is drawn by
     // flacie.js at once (3e1); the cover's width is read on the first tap, so the second one skips without another trip to the browser.
     ElementReference coverBtn; double coverW; CancellationTokenSource? tapWait;

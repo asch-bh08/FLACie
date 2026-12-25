@@ -154,9 +154,12 @@ public static class ServerDeviceId
 {
     public static string Read(string file)
     {
-        if (File.Exists(file) && File.ReadAllText(file).Trim() is { Length: > 0 } kept) return kept;
+        // (4k3) another id signs everyone out at Jellyfin, so the good copy comes first, and one that can't be read is never replaced
+        var (kept, state) = SafeFile.Load(file, s => s.Trim('\0', ' ', '\r', '\n', '\t') is { Length: > 0 } id ? id : null);
+        if (state == KeptState.Unreadable) throw new IOException("The server's device id can't be read.");
+        if (kept is not null) { if (state == KeptState.FromCopy) SafeFile.KeepAside(file); if (state == KeptState.FromCopy || !File.Exists(file + SafeFile.CopyEnd)) SafeFile.WriteKept(file, kept); return kept; }
         var id = Guid.NewGuid().ToString("N");
-        SafeFile.Write(file, id);
+        SafeFile.WriteKept(file, id);
         return id;
     }
 }

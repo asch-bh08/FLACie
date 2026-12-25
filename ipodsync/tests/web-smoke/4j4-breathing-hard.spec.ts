@@ -62,3 +62,13 @@ test('it lays nothing out again and costs little', async ({ page }) => {
   await test.info().attach('cost', { body: JSON.stringify({ off, on }) }); fs.mkdirSync('test-results/shots', { recursive: true }); fs.writeFileSync('test-results/shots/4j4-cost.json', JSON.stringify({ off, on }));
   expect(on.layout - off.layout).toBeLessThan(.02);
 });
+
+for (const [w, h] of [[390, 844], [1440, 900]]) test(`no cover behind the graphs, blurred neither (${w}x${h})`, async ({ page }) => {
+  await player(page, w, h);
+  const washes = () => page.locator('.ls-wash').evaluateAll((e) => e.filter((x) => (x as HTMLElement).checkVisibility({ opacityProperty: true })).length);
+  await page.locator('.ls').getByRole('tab', { name: 'Lyrics' }).or(page.locator('.ls').getByRole('button', { name: 'Lyrics', exact: true })).first().click(); await expect(page.locator('html.lyrics-tab, .ls.lyrics-tab').first()).toBeAttached();
+  if (w > 1100) await expect.poll(washes, { message: 'Lyrics keeps it' }).toBeGreaterThan(0);
+  // on a phone the open page lies over the cover and has the four buttons of its own
+  await (w > 1100 ? page.locator('.ls').getByRole('tab', { name: 'Visualisers' }) : page.locator('.ls-side .ls-actions').getByRole('button', { name: 'Visualisers', exact: true })).click(); await expect(page.locator('.ls.viz-tab')).toBeAttached();
+  await expect.poll(washes).toBe(0);
+});

@@ -53,4 +53,11 @@ class VizCoverTest {
         assertNull(VizCover.opened("breathe")); assertEquals("ribbons", VizCover.opened("ribbons"))
         assertFalse(infoGraphs(0, 2).any { it.first == "breathe" })
     }
+
+    /** 4j0 (24 Dec): its second line says what it does now, to a screen reader too; no word of "behind". */
+    @Test fun theSwitchSaysWhatItDoes() {
+        assertEquals("Breathing cover, on. Moves softly with the music", VizCover.says(true))
+        assertEquals("Breathing cover, off. Moves softly with the music", VizCover.says(false))
+        assertFalse(VizCover.LINE.contains("behind", ignoreCase = true))
+    }
 }

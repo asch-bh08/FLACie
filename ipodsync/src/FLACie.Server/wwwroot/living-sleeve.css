@@ -92,7 +92,7 @@
 /* the phone's row: four equal slots, an icon over its word (as on Android) */
 .ls-slot, .ls-actions .np-more.p .ls-more-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 56px; border: 0; border-radius: 18px;
   background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-label); font-weight: 600; cursor: pointer; }
-.ls-actions .ls-slot, .ls-actions .np-more.p { flex: 1 1 0; min-width: 0; }
+.ls-actions .ls-slot, .ls-actions .np-more.p { flex: 1 1 2px; min-width: 0; } /* (2px: a slot is never narrower than its border, More has none and came out 2px smaller, 25 Dec) */
 /* equal thirds: flex-basis 0 shares the room AFTER padding, so the padded slots came out 18 px wider than More (owner, 1 Dec); the gap from the
    edges lives on the label instead */
 .ls-actions .ls-slot { padding-inline: 0; }
@@ -980,6 +980,19 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-transport .ls-play { width: 84px !important; height: 66px !important; margin: -33px 0 0 -42px !important; border-radius: var(--k-r-slot) !important; }
   .ls .ls-transport { align-items: center; gap: 12px !important; }
 }
+/* the row's columns are its buttons (their sizes come from the tokens, --t-*) and the room between them is shared evenly: in proportional columns each
+   button stood at the left of its own, so the row leaned to one side on every upright screen, and on the smallest they lay over each other (25 Dec, 4g9) */
+@media (max-width: 1100px) and (orientation: portrait) {
+  .ls .ls-stage { grid-template-columns: var(--t-toggle-w) var(--t-skip-w) var(--t-play-w) var(--t-skip-w) var(--t-toggle-w); column-gap: 0; justify-content: space-between; }
+}
+/* and where the buttons alone fill the row, all three widths give way together, as on the phone (LivingSleeve.kt), so there is always room between them:
+ 10 px, and 6 on the smallest, where Shuffle and Repeat stay 40 wide */
+@media (min-width: 360px) and (max-width: 399px) and (min-height: 640px) and (orientation: portrait) {
+  .ls .ls-stage { --np-row: calc((100vw - 88px) / 312); --t-toggle-w: calc(var(--np-row) * 48); --t-skip-w: calc(var(--np-row) * 64); --t-play-w: calc(var(--np-row) * 88); }
+}
+@media (max-width: 343px) and (orientation: portrait) {
+  .ls .ls-stage { --np-row: calc((100vw - 72px) / 272); --t-toggle-w: calc(var(--np-row) * 44); --t-skip-w: calc(var(--np-row) * 56); --t-play-w: calc(var(--np-row) * 72); }
+}
 /* a squarish portrait screen (the Fold open, ~690 x 830) is short for its width: the cover is held by the height, so the frame and the gaps give
    it their room */
 @media (max-width: 1100px) and (orientation: portrait) and (min-aspect-ratio: 3/4) {
@@ -1256,6 +1269,7 @@ body.np-open .dj-bar { display: none; }
    music (GPU-only: scale and opacity, set 12 times a second at most; still when paused, hidden, on battery saver or with reduced motion) */
 .ls .ls-fields > .ls-wash { display: block; opacity: .3; }
 .ls.lyrics-tab .ls-fields > .ls-wash { opacity: .36; }
+.ls.viz-tab .ls-fields > .ls-wash { display: none; }   /* no cover behind a graph, blurred neither: the glows have its colours (4j4, 24 Dec) */
 .ls .ls-wash img { filter: blur(84px) saturate(1.3) brightness(.36); }
 .ls .ls-aura, .ls.lyrics-tab .ls-aura { --aura-mix: 32%; }
 .ls .ls-fields::after { content: ""; position: absolute; inset: 0; pointer-events: none;

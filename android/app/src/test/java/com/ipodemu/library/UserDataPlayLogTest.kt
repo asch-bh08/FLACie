@@ -21,4 +21,11 @@ class UserDataPlayLogTest {
         val ud = UserData(dir()); ud.recordHeard("a", 1.0, 2.0); ud.clearPersonal()
         assertEquals(0, ud.playLog.size)
     }
+
+    /** 25 Dec: ids were the millisecond alone, so lists made right after each other were one list. */
+    @Test fun playlistsMadeInTheSameMomentAreEachTheirOwn() {
+        val ud = UserData(dir()); val made = (1..300).map { ud.createPlaylist("List $it") }
+        assertEquals(300, made.map { it.id }.toSet().size)
+        ud.addToPlaylist(made[0].id, "a"); assertEquals(1, made.count { it.paths.isNotEmpty() })
+    }
 }

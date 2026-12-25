@@ -182,6 +182,16 @@ class PhoneFitTest {
 
     // ---- lyrics ----
 
+    /** 1n7: the first line of the lyrics starts within a tenth of the card, on a low card and a tall one. */
+    @Test fun theFirstLyricStartsNearTheTopOfTheCard() {
+        for (card in 140..1400 step 10) for ((between, most) in listOf(14f to 32f, 8f to 24f)) {
+            val first = LyricsFit.over(card.toFloat(), between, most) + between
+            assertTrue("$card dp: $first", first <= card * .1f)
+        }
+        assertEquals(32f, LyricsFit.over(900f, 14f, 32f))   // a tall card keeps the room it had
+        assertEquals(0f, LyricsFit.over(100f, 14f, 32f))
+    }
+
     @Test fun lyricsAreAsBeforeAtOrdinaryTextAndCappedAtBigText() {
         assertEquals(30f, LyricsFit.sp(big = true, synced = true, fontScale = 1f))
         assertEquals(24f, LyricsFit.sp(big = false, synced = true, fontScale = 1f))

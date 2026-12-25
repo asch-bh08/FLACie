@@ -24,6 +24,10 @@ object PlaySource {
     /** [weakOpus]: the line is weak and Streaming quality is Automatic ([StreamQuality.opusNow]); [opusPossible]: Jellyfin can make the Opus copy. A copy on the phone is never converted. */
     /** [bankedOpus]: the line is weak or gone, the song's small copy was banked ahead whole ([AheadPlan]) and its original was not: it plays from the
      *  bank whatever Streaming quality says (it is on the phone; the original would need the line). */
+    /** File kinds the phone's player has no reader for: these are played through the server's conversion. AIFF, DSD and Musepack were missing
+     *  and went silent; the decode-error fallback never sees them, as the file is turned down before any decoder (24 Dec, 3s4). */
+    private val UNREADABLE = setOf("wma", "asf", "ape", "wv", "tta", "aif", "aiff", "aifc", "dsf", "dff", "mpc")
+    fun cannotRead(path: String): Boolean = path.substringAfterLast('.', "").lowercase() in UNREADABLE
     fun choose(ownAlac: Boolean, local: Boolean, needsTranscode: Boolean, dataSaverPinned: Boolean, hlsPossible: Boolean, weakOpus: Boolean = false, opusPossible: Boolean = false, bankedOpus: Boolean = false): From = when {
         ownAlac -> From.OWN_ALAC
         // a copy on the phone is no use when the phone can't decode it
@@ -72,6 +76,77 @@ object NetPatience {
         attempt <= 4 -> 1_000L shl (attempt - 1)
         attempt == 5 -> 15_000L
         else -> 30_000L
+    }
+}
+
+/**
+ * The server is away (it restarts), which is not a dead zone: the line is there and says so at once, refused or "bad gateway". A song that has been silent for
+ * [HOLD_MS] because of it is paused where it is, and one press on Play goes on: FLACie never starts playing by itself when the server is back (4j6, 24 Dec).
+ * A shorter gap, and a dead zone in the car ([NetPatience]), still carry on by themselves.
+ */
+object ServerAway {
+    const val HOLD_MS = 10_000L
+    /** However it came (a tunnel, a server that takes the call and says nothing, a station that is gone): after this much silence the music waits for Play too,
+     *  or it would start by itself hours later, on the first Wi-Fi (25 Dec). A dead zone in the car is a minute or two. */
+    const val LONG_MS = 180_000L
+    const val SAYS = "The server is away for a moment. Press play to go on."
+    const val SAYS_LONG = "No connection for a while. Press play to go on."
+    /** Such a note stays until Play is pressed or it is tapped away: it alone says why it is quiet, and it was gone in 2.5 s, before anybody had looked (25 Dec). */
+    fun isSaid(text: String?): Boolean = text == SAYS || text == SAYS_LONG
+
+    /** [online]: the phone has a network. Android's own http says only "Failed to connect to /10.0.2.2:8297", without why (it drops the reason): with a
+     *  network that is a server that turned it away, a dead zone times out instead (the walk of 24 Dec: it was never seen as away). */
+    fun says(e: Throwable?, httpCode: Int, online: Boolean = true): Boolean {
+        if (httpCode in 502..504) return true
+        // the line itself is gone, which only the inner cause tells ("Failed to connect to ..." stands around it)
+        if (generateSequence(e) { it.cause }.take(8).any { "unreach" in it.message.orEmpty().lowercase() }) return false
+        var c = e; var n = 0
+        while (c != null && n++ < 8) {
+            if (c is java.net.ConnectException && c.message.orEmpty().let { "ECONNREFUSED" in it || "refused" in it || (online && it.startsWith("Failed to connect to")) }) return true
+            c = c.cause
+        }
+        return false
+    }
+
+    /** What the watch over a song stuck at its start may do while the server is away: nothing of fetching it afresh or going on to the next song, which
+     *  is not there either (each also began the ten seconds again). A song that is on the phone may play. */
+    fun act(act: StartWatch.Act, startedAtMs: Long, awayAtMs: Long): StartWatch.Act =
+        if (awayAtMs >= startedAtMs && (act == StartWatch.Act.FRESH || act == StartWatch.Act.SKIP)) StartWatch.Act.WAIT else act
+
+    /** The ten seconds start as soon as a song both loads and is meant to play, whichever of the two came first; a count that runs is kept. */
+    fun countsFrom(loading: Boolean, wantsToPlay: Boolean, stalledAtMs: Long): Boolean = loading && wantsToPlay && stalledAtMs < 0
+
+    /** [stalledAtMs]: when the sound stopped, -1 when it has not; [awayAtMs]: when the server last said it was away. */
+    fun hold(stalledAtMs: Long, awayAtMs: Long, nowMs: Long, live: Boolean, wantsToPlay: Boolean): Boolean =
+        wantsToPlay && stalledAtMs >= 0 && (nowMs - stalledAtMs >= LONG_MS || !live && nowMs - stalledAtMs >= HOLD_MS && awayAtMs >= stalledAtMs)
+}
+
+/**
+ * What the lock screen, the car and a watch are told while the line is lost. The player stands in error then, idle, and a card for an idle player is taken
+ * away: after a long outage there was nothing left to press Play on, and with the screen off the music lost its place in front (4j6, 25 Dec).
+ * So: still loading while it means to play, paused where it is when it waits for Play.
+ */
+object LostLine {
+    fun shown(empty: Boolean, state: Int, error: Boolean, playWhenReady: Boolean): Int = when {
+        empty -> androidx.media3.common.Player.STATE_IDLE
+        !error || state != androidx.media3.common.Player.STATE_IDLE -> state
+        playWhenReady -> androidx.media3.common.Player.STATE_BUFFERING
+        else -> androidx.media3.common.Player.STATE_READY
+    }
+}
+
+/**
+ * Play or Pause from the car, a headset, the lock screen or a watch. Between two tries to get a lost station or song back the player is in error, which the app
+ * shows as "not playing" while it is still meant to play: a Pause pressed then was dropped, and the sound started by itself when the line was back (4j6, 25 Dec).
+ */
+object RemotePress {
+    enum class Do { TOGGLE, PAUSE, NOTHING }
+
+    /** [wantsToPlay]: what the app's own button shows; [playWhenReady]: whether the player would start as soon as it can. */
+    fun of(play: Boolean, wantsToPlay: Boolean, playWhenReady: Boolean): Do = when {
+        play != wantsToPlay -> Do.TOGGLE
+        !play && playWhenReady -> Do.PAUSE
+        else -> Do.NOTHING
     }
 }
 

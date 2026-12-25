@@ -162,7 +162,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) })
                 // a failed read is tried again and again (every 1-5 s, for over two minutes: NetPatience) while what is buffered plays on, so a dead zone
                 // in the car is a pause at worst and the song carries on from the same place; six tries (about 15 s) gave up inside an ordinary dead zone
-                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy { signalMeter.failed(); handler.post { refreshSignal() } }),
+                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy({ serverAwayAt = android.os.SystemClock.elapsedRealtime() }, { netWatch.online }) { signalMeter.failed(); handler.post { refreshSignal() } }),
         )
         .setLoadControl(StreamSupport.loadControl())
         .setAudioAttributes(
@@ -188,7 +188,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         askDj(words) { a ->
             if (a === DjAskAnswer.SORRY || a.say == "Sorry, I didn't catch that.") browseExec.execute {
                 val r = try { BrowseTree.searchPlay(words.removePrefix("play ").trim(), AppBrowseSource(App.of(ctx))) } catch (_: Exception) { null }
-                if (r != null) handler.post { play(r.tracks, r.index) }
+                if (r != null) handler.post { play(r.tracks, r.index, from = "search") }
             }
         }
     }
@@ -198,6 +198,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** What was tapped in the car has threads of its own: it stood behind every playlist's cover being fetched as the car connected, and one slow radio (3r9). */
     private val carExec = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "car-play").also { it.isDaemon = true } }
     private val picks = CarPicks()
+    /** The Play the car sends right behind a pick whose songs are still being found ([CarPicks.takesPlay]). */
+    internal fun pickTakesPlay() = picks.takesPlay()
     private fun isBrowseId(id: String) = BrowseTree.isPlayId(id) || BrowseTree.parseAsk(id) != null
     /** A controller (Android Auto, a head unit, a voice command) asked to play browse items: the songs of the list they come from are queued here with the normal player, so the queue, history and everything else behave as if it was played in the app. */
     /** [done]: called once the new queue is in the player (or nothing will be), so the car is told about the new queue only when it is there. */
@@ -207,16 +209,25 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // later over the song that was picked since (owner, 14 Dec: "…")
         // (and of two taps the newest one plays, whichever loads first)
         val asked = plays; val askedAt = android.os.SystemClock.elapsedRealtime(); val pick = picks.begin()
+        // words asked for before this are dropped now, not when this one is loaded: their answer came in between, played, and this pick was then thrown away
+        cancelAsk()
         fun stillWanted() = picks.newest(pick) && plays == asked && android.os.SystemClock.elapsedRealtime() - askedAt < 45_000
         // the queue of last time, put back paused; the play that follows carries on with it
         if (id == BrowseTree.RESUME) { restoreQueue(); if (!hasQueue) carNote("Nothing to carry on with yet"); done(); return true }
         // a car voice request: the DJ understands it; when FLACie Web can't be reached, the first song that matches, as before
         BrowseTree.parseAsk(id)?.let { q ->
-            askDj(BrowseTree.askWords(q)) { a ->
+            picks.loads(pick)
+            fun ask() = askDj(BrowseTree.askWords(q)) { a ->
+                picks.ended(pick)
                 if (a === DjAskAnswer.SORRY || a.say == "Sorry, I didn't catch that.") carExec.execute {
                     val r = try { BrowseTree.searchPlay(q, AppBrowseSource(App.of(ctx))) } catch (_: Exception) { null }
                     if (r != null) handler.post { if (stillWanted()) play(r.tracks, r.index) }
                 }
+            }
+            // a car that started FLACie with the words: with no songs loaded nothing it asked for was found
+            if (App.of(ctx).library.loaded) ask() else carExec.execute {
+                CoverWait.until({ App.of(ctx).library.loaded || !picks.newest(pick) }, 20_000)
+                handler.post { if (stillWanted()) ask() }
             }
             done()
             return true
@@ -226,12 +237,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             App.of(ctx).library.requestDownload(c.artist, c.title, c.album, c.durationMs) { t ->
                 // landed while another song plays (it can take minutes on a weak line): it goes next rather than cut that one off (owner, 15 Dec)
                 if (plays != asked) return@requestDownload
-                if (isPlaying) { addNext(t); carNote("Got ${t.title}: it plays next") } else play(listOf(t), 0)
+                if (isPlaying) { addNext(t); carNote("Got ${t.title}: it plays next") } else play(listOf(t), 0, from = "search")
             }
             done()
             return true
         }
         if (!isBrowseId(id)) return false.also { done() }
+        picks.loads(pick)
         carExec.execute {
             // a car that started FLACie cold: wait for the library (as its lists do) before turning a playlist into songs. Asked at once, only the
             // songs a playlist had saved enough about survived: Shuffle on a 54-song playlist queued 20 (owner, 2 Nov)
@@ -245,8 +257,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             val key = BrowseTree.playlistOf(id)?.let { pl -> try { App.of(ctx).userData.playlists.toList().firstOrNull { it.id == pl }?.let { it.jfId ?: it.id } } catch (_: Exception) { null } }
             Diag.add("queue", "car: ${id.take(60)} -> ${r?.tracks?.size ?: 0} songs (library ${if (App.of(ctx).library.loaded) "loaded" else "NOT loaded"})")
             handler.post {
+                picks.ended(pick)
                 if (r != null && r.tracks.isNotEmpty() && !stillWanted()) { if (plays == asked && picks.newest(pick)) carNote("That took too long to load, so it didn't start") }
-                else if (r != null && r.tracks.isNotEmpty()) play(r.tracks, r.index, shuffle = BrowseTree.shuffleFor(id), context = name, contextId = key)
+                else if (r != null && r.tracks.isNotEmpty()) play(r.tracks, r.index, shuffle = BrowseTree.shuffleFor(id), context = name, contextId = key, from = BrowseTree.listenFrom(id))
                 // nothing to play: said on the car's screen, not silence (owner, 25 Nov: the car's buttons "…")
                 else if (picks.newest(pick)) carNote(if (!online()) "No signal, and nothing there is downloaded" else "Nothing to play there yet")
                 done()
@@ -367,7 +380,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     val isPlaying: Boolean get() = exo.isPlaying
     /** Playing, or about to (loading after a seek, reconnecting): what the Play/Pause button shows and toggles. Showing Play
      * while it was only loading made a tap pause the reload instead of resuming. */
-    val wantsToPlay: Boolean get() = exo.playWhenReady && exo.playerError == null && exo.playbackState != Player.STATE_IDLE && exo.playbackState != Player.STATE_ENDED
+    val wantsToPlay: Boolean get() = exo.playWhenReady && exo.mediaItemCount > 0 && (exo.playerError != null || liveRejoin != null ||   // between two tries it still means to play: a pause pressed then was lost (4j6, 25 Dec)
+        exo.playbackState != Player.STATE_IDLE && exo.playbackState != Player.STATE_ENDED)
+    /** Paused, by a person, a call, or because the server was away: not merely silent or at its end. */
+    val heldStill: Boolean get() = !exo.playWhenReady
+    /** Paused because it was silent too long ([ServerAway]): only a press on this phone goes on. A Jam that comes back tells every phone to play (4j6, 25 Dec). */
+    var waitsForPlay = false; private set
+    fun playAsked() { waitsForPlay = false }
     val hasQueue: Boolean get() = exo.mediaItemCount > 0
     val positionMs: Long get() = if (burstTarget >= 0) 0L else exo.currentPosition.coerceAtLeast(0)
     val durationMs: Long get() = current?.durationMs?.takeIf { it > 0 } ?: exo.duration.takeIf { it > 0 } ?: 0L
@@ -1100,6 +1119,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             override fun onIsLoadingChanged(isLoading: Boolean) { schedulePrefetch() }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 meter.playing(isPlaying, android.os.SystemClock.elapsedRealtime())
+                // "Press play to go on" over music that plays: said with the app closed, it was still there when it was opened again
+                if (isPlaying) App.of(ctx).ui.let { u -> if (ServerAway.isSaid(u.snack?.text)) u.snack = null }
                 handler.removeCallbacks(persistTick)
                 if (isPlaying) handler.postDelayed(persistTick, 5_000L) else persistNow()
                 applyFade()
@@ -1130,7 +1151,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (state == Player.STATE_BUFFERING && lastState == Player.STATE_READY && exo.playWhenReady && !seeking && exo.currentPosition > 1000) registerStall()
                 // it got going again: the next dead zone gets the full patience (the count used to last the whole song, so a song with five dead zones in it
                 // gave up at the sixth)
-                if (state == Player.STATE_READY) { seeking = false; retries = 0 }
+                if (state == Player.STATE_READY) { seeking = false; retries = 0; if (silentTooLong()) waitForPlay(); stalledAt = -1L; handler.removeCallbacks(awayCheck) }
+                else if (ServerAway.countsFrom(state == Player.STATE_BUFFERING, exo.playWhenReady, stalledAt)) silentFromNow()
                 liveState(state)
                 logEnd(state)
                 watchStart(state)
@@ -1153,7 +1175,15 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex && reason == Player.DISCONTINUITY_REASON_SEEK) djAsk()
             }
             // a pause from anywhere (the app, the car, a headset, the sleep timer, losing audio focus for good) stops a line; playing again asks ahead
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (playWhenReady) djAsk() else djVoice?.stop() }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady) { waitsForPlay = false; djAsk() } else djVoice?.stop()
+                // "press play to go on" is not left standing once it was pressed (4j6; with the screen off it was still to come up)
+                if (playWhenReady) App.of(ctx).ui.let { if (ServerAway.isSaid(it.snack?.text)) it.snack = null }
+                // a song tapped while the music was paused is loading before it is told to play, so no change of state follows: the count starts here
+                // (4j6, 24 Dec); a pause ends it, and Play gives it a new ten seconds
+                if (!playWhenReady) { stalledAt = -1L; handler.removeCallbacks(awayCheck) }
+                else if (ServerAway.countsFrom(exo.playbackState == Player.STATE_BUFFERING, true, stalledAt)) silentFromNow()
+            }
             // a call or another app's sound holds the music back (focus lost for a while): the DJ, which has no focus of its own, stops too
             override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) { if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) djVoice?.stop() }
             override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEq() }
@@ -1205,11 +1235,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // stopped: the song pauses and carries on, it never jumps ahead or moves to the next song. Only a server that says the song is not there
                 // (or many minutes of nothing) gives up, and says so. A pause pressed meanwhile is kept (prepare only; Play stays as the person left it).
                 val code = ((error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode) ?: 0
+                if (ServerAway.says(error, code, netWatch.online)) serverAwayAt = android.os.SystemClock.elapsedRealtime()
                 val wait = NetPatience.playerRetryDelayMs(retries, NetPatience.hopeless(code))
                 Diag.add("error", "\"${current?.title}\" ${error.errorCodeName}${if (code > 0) " http $code" else ""} try $retries${if (wait == null) ", gave up" else ""} ${current?.path?.substringBefore("/Audio/")}")
                 if (wait == null) {
-                    android.widget.Toast.makeText(ctx, "Couldn't play \"${current?.title ?: "this song"}\" (${error.errorCodeName})", android.widget.Toast.LENGTH_LONG).show()
+                    if (exo.playWhenReady) android.widget.Toast.makeText(ctx, "Couldn't play \"${current?.title ?: "this song"}\" (${error.errorCodeName})", android.widget.Toast.LENGTH_LONG).show()
                     if (NetPatience.skipsWhenGivingUp(NetPatience.hopeless(code), exo.hasNextMediaItem())) { selfSeekTo(exo.nextMediaItemIndex, 0L); exo.prepare() }   // prepare only: a pause pressed meanwhile is kept
+                    else exo.pause()   // given up: it stays quiet until Play, also when a network turns up hours later (4j6, 25 Dec)
                 }
                 else { val at = exo.currentPosition; val idx = exo.currentMediaItemIndex; val meant = current?.path; handler.postDelayed({ if (exo.currentMediaItemIndex == idx && DeferredSeek.stillMeant(meant, current?.path) && exo.playerError != null) { selfSeekTo(idx, at); exo.prepare() } }, wait) }
                 fire()
@@ -1269,10 +1301,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         rememberPlace(tracks[idx], pos)
         // a shuffled queue keeps its play order (a reordered Up next must come back as it was left)
         val order = if (radio == null && exo.shuffleModeEnabled && tracks.size == exo.mediaItemCount) playOrderNow() else null
+        val from = App.of(ctx).queueFrom(); val auto = autoplayPaths.toHashSet()
         writer.execute {
             try {
                 val tmp = File(queueFile.path + ".tmp")
-                tmp.writeText(QueueStore.encode(tracks, idx, pos, order), Charsets.UTF_8)
+                tmp.writeText(QueueStore.encode(tracks, idx, pos, order, from, auto), Charsets.UTF_8)
                 if (!tmp.renameTo(queueFile)) { queueFile.delete(); tmp.renameTo(queueFile) }
             } catch (_: Exception) {}
         }
@@ -1298,21 +1331,25 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** There is something to carry on with: a queue in the player or one saved last time. */
     fun hasSavedQueue(): Boolean = hasQueue || queueFile.exists()
     /** At start-up: the queue, song and position of last time, paused (nothing plays by itself). Songs whose file is gone are dropped. */
-    fun restoreQueue() {
+    /** [ahead]: the saved queue already read in beside the main thread (App.onCreate). [session] false: the media session is started later, by [startSession]. */
+    fun restoreQueue(ahead: com.ipodemu.Ahead<QueueStore.Saved?>? = null, session: Boolean = true) {
         if (hasQueue) return
         try {
-            if (!queueFile.exists()) return
-            val s = QueueStore.decode(queueFile.readText(Charsets.UTF_8)) { QueueStore.stillThere(it) { p -> File(p).exists() } } ?: return
+            val s = (if (ahead != null) ahead.get() else QueueStore.read(queueFile)) ?: return
             queue = s.tracks
             contextId = null; dj.newQueue()
+            listenFrom = s.from; autoplayPaths.clear(); autoplayPaths += s.auto   // its plays still say where they came from (4j9)
             lastStarted = s.tracks[s.index]   // a restore is not a new play (no history entry, no plays report)
-            exo.setMediaItems(s.tracks.map(::item), s.index, s.positionMs)
+            signal()   // asked once, here: the items below are made side by side, and each asks it
+            exo.setMediaItems(com.ipodemu.Ahead.map("start-items", s.tracks) { item(it) }, s.index, s.positionMs)
             // no order saved (or it no longer fits): the songs after this one shuffled, never the player's own order that can put this one last
             setShuffleOrderQuiet(s.shuffleOrder ?: QueueShuffle.on(s.tracks.size, s.index, weight = lean { s.tracks.getOrNull(it) }))
             exo.playWhenReady = false
-            ensureService()   // a paused session, so the media buttons and the notification reach the restored queue
+            if (session) ensureService()   // a paused session, so the media buttons and the notification reach the restored queue
         } catch (_: Exception) {}
     }
+    /** The paused session of the queue the app came back with (see [restoreQueue]); nothing without a queue, or when it runs already. */
+    fun startSession() { if (hasQueue) ensureService() }
 
     /** On a live station its own order plays: shuffle and repeat rest until it is left, and Autoplay adds nothing. */
     @Volatile var onStation = false; private set
@@ -1404,6 +1441,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The songs Autoplay put in this queue, so the log can tell them from the playlist's own (owner, 6 Nov: "…"). */
     private val autoplayPaths = HashSet<String>()
+    /** One Autoplay put in this queue, also after the app was closed and came back with it. */
+    fun addedByAutoplay(path: String) = path in autoplayPaths
     /** Counts the queues started (a playlist, an album, a search, the car): Autoplay's songs chosen for one queue never join the next (owner, 6 Nov: a
      *  playlist started while Autoplay was still choosing for the song before got its recommendations mixed in). */
     var queueGen = 0; private set
@@ -1604,7 +1643,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         exo.stop(); exo.clearMediaItems(); queue = emptyList(); try { queueFile.delete() } catch (_: Exception) {}; fire()
     }
 
-    fun skipTo(index: Int) { if (interceptor?.skipTo(index) == true) return; exo.seekTo(index, 0L); exo.play() }
+    fun skipTo(index: Int) { if (interceptor?.skipTo(index) == true) return; askedAnother(); exo.seekTo(index, 0L); exo.play() }
 
     /**
      * "Start radio from this song" (the car's button; owner, 13 Dec, queue 1d0): [song] carries on where it is and [mix] follows it instead of the rest of
@@ -1791,6 +1830,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (order != null) { setShuffleOrderQuiet(order); adaptUpcoming(); schedulePrefetch() }
         exo.prepare()
         exo.play()
+        askedAnother()   // (not for one the app went on to by itself)
         djAsk()
         // started from a playlist or album: the DJ says so over the first song, "Shuffling Pop" or "Playing Pop" (once per queue start; a shuffle toggled later says nothing)
         // a song played from Search or Home: with First song on the DJ introduces it (owner, 6 Nov: "…")
@@ -1862,6 +1902,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         exo.setMediaItems(list.map(::item), index.coerceIn(0, list.lastIndex), positionMs.coerceAtLeast(0))
         if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueShuffle.start(list.size, index.coerceIn(0, list.lastIndex), weight = lean { list.getOrNull(it) }))
         exo.prepare(); if (paused) exo.pause() else exo.play()
+        askedAnother()
         djAsk()
         ctx.startService(Intent(ctx, PlaybackService::class.java))
     }
@@ -1899,11 +1940,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun next() {
         Diag.add("skip", "next pressed at ${exo.currentMediaItemIndex + 1} of ${exo.mediaItemCount}${if (interceptor != null) " (a Jam or another device plays)" else ""}${if (exo.shuffleModeEnabled) ", shuffle on" else ""}")
         if (interceptor?.next() == true) return
+        askedAnother()
         if (skip(true)) return
         if (exo.hasNextMediaItem()) exo.seekToNextMediaItem() else if (hasQueue) exo.seekTo(0, 0L)
     }
     fun prev() {
         if (interceptor?.prev() == true) return
+        askedAnother()
         if (skip(false)) return
         // live radio: Previous is always the station before (there is no start of a station to go back to; owner, 13 Dec: "…")
         if (liveNow) { if (exo.hasPreviousMediaItem()) exo.seekToPreviousMediaItem(); return }
@@ -2275,6 +2318,26 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         handler.removeCallbacks(dryCheck); handler.postDelayed(dryCheck, 2_000L)
     }
 
+    // the server restarts under a playing song (4j6): after ten silent seconds it is paused where it is, so it does not start by itself later ([ServerAway])
+    private var stalledAt = -1L
+    @Volatile private var serverAwayAt = -1L
+    private fun silentFromNow() { stalledAt = android.os.SystemClock.elapsedRealtime(); handler.removeCallbacks(awayCheck); handler.postDelayed(awayCheck, ServerAway.HOLD_MS) }
+    private fun silentTooLong() = ServerAway.hold(stalledAt, serverAwayAt, android.os.SystemClock.elapsedRealtime(), liveNow, exo.playWhenReady)
+    /** Another song asked for by a person: its own ten seconds. */
+    private fun askedAnother() { if (stalledAt >= 0) silentFromNow() }
+    private fun waitForPlay() {
+        val away = serverAwayAt >= stalledAt; stalledAt = -1L; exo.pause(); waitsForPlay = true
+        val says = if (away) ServerAway.SAYS else ServerAway.SAYS_LONG
+        Diag.add("stall", "${if (away) "the server is away" else "silent for minutes"}: \"${current?.title}\" waits, paused")
+        App.of(ctx).ui.say(says, warn = true); if (carControllers > 0) carNote(says)
+    }
+    private val awayCheck = object : Runnable {
+        override fun run() {
+            if (stalledAt < 0 || !exo.playWhenReady) { stalledAt = -1L; return }
+            if (silentTooLong()) waitForPlay() else handler.postDelayed(this, 1_000L)
+        }
+    }
+
     /** A streamed song (playing or next) is still coming in: the download queue (songs kept offline) holds back meanwhile, so the two don't share a
      *  weak signal ([PrefetchPlan.streamNeedsLine]). Kept up to date on the main thread, read by the download worker's thread. */
     @Volatile var streamNeedsLine = false; private set
@@ -2310,7 +2373,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         return if (alac || forcedUnknown) Uri.parse("$web/api/alac?id=$id") else null
     }
 
-    private fun needsTranscode(t: Track) = t.filePath.substringAfterLast('.', "").lowercase() in setOf("wma", "asf", "ape", "wv", "tta") || t.path in forceHls ||
+    private fun needsTranscode(t: Track) = PlaySource.cannotRead(t.filePath) || t.path in forceHls ||
         (AudioFacts.of(t)?.codec.equals("alac", true) && !hasAlacDecoder)   // Apple lossless: only where the phone has no decoder for it (many have none and stay silent)
 
     /** Songs that failed to decode here and are played through the server's conversion from now on. */
@@ -2353,7 +2416,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val u = (if (i in 0 until exo.mediaItemCount) exo.getMediaItemAt(i).localConfiguration?.uri else null) ?: return false
         if (u.scheme == "file" || u.scheme == "content" || (StreamSupport.cacheable(u) && wholeCached(u.toString()))) return true
         // its banked small copy counts too: the item is switched to it as it comes up ([playReadyNow], [adaptUpcoming])
-        return trackAt(i)?.let { opusUri(it)?.let(::wholeCached) } == true
+        return trackAt(i)?.let { opusUri(it)?.let(::wholeCached) == true } == true
     }
 
     /** The original stream of [t] and its small Opus copy (null when Jellyfin can't make one). */
@@ -2460,7 +2523,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val loading = android.os.SystemClock.elapsedRealtime() - since
         if (loading < 2_500) startSaid = false
         val local = nextLocalIndex()
-        when (StartWatch.act(loading, online(), startFreshTried, exo.hasNextMediaItem(), localAhead = local >= 0, said = startSaid)) {
+        when (ServerAway.act(StartWatch.act(loading, online(), startFreshTried, exo.hasNextMediaItem(), localAhead = local >= 0, said = startSaid), since, serverAwayAt)) {
             StartWatch.Act.LOCAL -> {
                 val lt = exo.getMediaItemAt(local).localConfiguration?.tag as? Track
                 Diag.add("skip", "\"${t.title}\" couldn't load in ${loading / 1000}s (${if (online()) "weak signal" else "no signal"}): playing \"${lt?.title}\" from the phone, then it")
@@ -2652,7 +2715,16 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      * its file (by the server address, songs already downloaded were fetched again over mobile data).
      */
     private var lastPrefetchAsk = ""
+    /** The stream cache has read its folder in. It does so on a thread of its own when the app opens, thousands of pieces after a few weeks, and any question to it
+     *  waits until that is done: the queue of last time asked one on the main thread, before the first frame (24 Dec, 4i2). */
+    private var cacheRead = false
+    private var cacheReading = false
     private fun schedulePrefetch() {
+        if (!cacheRead) {
+            // asked again as soon as it has, for the queue as it is then
+            if (!cacheReading) { cacheReading = true; browseExec.execute { StreamSupport.sizeBytes(ctx); handler.post { cacheRead = true; if (hasQueue) schedulePrefetch() } } }
+            return
+        }
         // the next song's original whole on a good line (lossless as usual), then 40 minutes banked as small Opus copies made by the server ([AheadPlan]):
         // a dead zone plays from the bank. It was two or three FLACs ahead (150 MB+), and on a weak line nothing at all (the Opus copy wasn't cached)
         val sig = signal()
@@ -2687,6 +2759,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The connection came back: an interrupted stream is restarted at once instead of after its timeout. */
     private fun nudge() {
+        if (silentTooLong()) waitForPlay()   // (the phone slept, so the check had not come yet)
         liveRejoin?.let { r -> handler.removeCallbacks(r); r.run(); return }
         if (exo.playbackState == Player.STATE_IDLE && exo.playerError != null && exo.playWhenReady) exo.prepare()
     }
@@ -2722,7 +2795,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private fun sourceOf(t: Track): PlaySource.From {
         val own = ownAlacUri(t) != null
         // (a copy kept offline as Opus is one every phone can play, whatever the server's own file is)
-        val transcode = needsTranscode(t) && (App.of(ctx).offline.peek(t.path)?.let { it.kbps > 0 && it.state == com.ipodemu.library.offline.OfflineState.DONE } != true)
+        // (also one that waits for its better successor: its file tells, as the entry already speaks of the copy to come)
+        val transcode = needsTranscode(t) && (App.of(ctx).offline.peek(t.path)?.let { it.kbps > 0 && it.state == com.ipodemu.library.offline.OfflineState.DONE } != true) &&
+            (t.path in forceHls || App.of(ctx).offline.localFile(t)?.extension.let { it != "ogg" && it != "opus" })
         // a song kept offline plays from its file (unless this phone needs the server to convert it): no network, no data used, no waiting
         val local = !own && !transcode && t.path !in freshPaths && App.of(ctx).offline.localFile(t) != null
         val opusPossible = prefs.accountUserId.isNotBlank() && com.ipodemu.library.JellyfinPaths.idOf(t.path) != null && t.path !in opusFailed

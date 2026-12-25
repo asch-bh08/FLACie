@@ -1,0 +1,34 @@
+{
+ "parts": [
+  {
+   "name": "A pasted song link: that song first, under it songs, artists, albums and playlists as when its name was typed",
+   "web": "4l2-link-results.spec.ts: a song link, and one to a song the library has, 390 and wide; passed here 25 Dec",
+   "phone": "link-search walk on GitHub's phone, 25 Dec (run 51828541225, commit bef208eb8), 37 of 37: the linked song stays Top result, the songs of that name under it"
+  },
+  {
+   "name": "A pasted album link: its first songs, and its name's results within reach",
+   "web": "4l2-link-results.spec.ts: an album link, both widths; passed here 25 Dec",
+   "phone": "link-search walk on GitHub's phone, 25 Dec (run 51828541225, commit bef208eb8), 37 of 37: its first songs with Play and Import, Show more, and a search for its name under it"
+  },
+  {
+   "name": "A pasted playlist link: results for a real name, none for a name that says nothing",
+   "web": "4l2-link-results.spec.ts: a playlist link with a real name and one called My playlist",
+   "phone": null
+  },
+  {
+   "name": "The address itself is never searched for, also when its last letters come in late",
+   "web": "4l2-link-results.spec.ts: late letters stay behind the address; no address among what was asked",
+   "phone": "link-search walk on GitHub's phone, 25 Dec (run 51828541225, commit bef208eb8), 37 of 37: the address never on the page or searched for, on every service"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "4l2-link-results: nothing past the side at 320 x 568, the same with text twice the size, 844 x 390, 800 x 1280 and 1920 x 1080, Play at least 40 px; pictures looked at",
+   "phone": "link-search walk on GitHub's phone, 25 Dec (run 51828541225, commit bef208eb8), 37 of 37: a very long name on 320 dp, text twice as big and a tablet, Play and More stay reachable"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

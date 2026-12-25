@@ -126,6 +126,67 @@
   const first = () => { if (!firstUntil || firstAt || !(firstText = textOf())) return; firstAt = performance.now(); choreo(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", first); else first();
 
+  // ---- pages kept as they were left (4l1, 25 Dec): every tap goes to the server and back before anything new can be drawn, 0.2 to 1.6 s on a phone away
+  // from home. A page left is kept here as it stood; gone to again (a tab, Back) that copy is there in the next frame, moves in as a page always does, and
+  // the live one takes its place, without a motion of its own, once it has come and stands still. A link in the copy works; a button pressed in it is
+  // pressed on the live page as soon as that is there. Kept in memory only, and gone with the page.
+  const KEEP = 14, OLD = 30 * 60e3, BIG = 7000, pages = new Map();
+  const live = () => document.querySelector("main.content:not(.kept-page)"), at = () => location.pathname + location.search;
+  let shown = null, url = at(), high = scrollY;   // url: the whole address (a search is a page of its own to come back to); high: how far down that page is
+  addEventListener("scroll", () => { if (at() === url) high = scrollY; }, { passive: true });
+  const keep = url => {
+    const m = live(); if (shown || !m || retro(url)) return;
+    const n = m.getElementsByTagName("*").length;
+    // (not a page that is still empty, has gone wrong, or is so big that a copy would be felt; nor one with a form half filled in)
+    if (n < 12 || n > BIG || m.querySelector("[data-testid=page-problem], [aria-busy=true].page-wait, canvas, video, iframe, input[type=password], .menu")) { pages.delete(url); return; }
+    const c = m.cloneNode(true), h = m.offsetHeight; c.classList.add("kept-page"); c.removeAttribute("id");
+    for (const e of c.querySelectorAll("[id], .m-ghost, .m-pill")) if (e.id) e.removeAttribute("id"); else e.remove();
+    for (const e of [c, ...c.getElementsByTagName("*")]) for (const a of [...e.attributes]) if (a.name.startsWith("_bl_")) e.removeAttribute(a.name);
+    pages.delete(url); pages.set(url, { copy: c, h, y: high, when: Date.now() }); if (pages.size > KEEP) pages.delete(pages.keys().next().value);
+  };
+  const drop = () => {
+    if (!shown) return; const s = shown; shown = null; s.mo.disconnect(); clearTimeout(s.t); clearTimeout(s.late); s.copy.remove(); root.classList.remove("kept-on"); s.m.removeAttribute("style");
+  };
+  // the live page is in: it goes on where the copy's arrival is, so nothing begins again
+  const swap = () => {
+    const s = shown; if (!s) return;
+    for (const a of s.m.getAnimations({ subtree: true })) if (a.animationName && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+    drop(); M.swapped = performance.now() - s.from;
+    if (on() && performance.now() - s.from < 900) choreo(performance.now() - s.from);
+    if (s.press) window.flacie?.pressAgain?.(s.press);
+  };
+  const offer = (url, back) => {
+    const p = pages.get(url), m = live(); if (shown || !p || !m || Date.now() - p.when > OLD) return false;
+    m.before(p.copy); m.style.cssText = `left:${p.copy.offsetLeft}px;top:${p.copy.offsetTop}px;width:${p.copy.offsetWidth}px`; root.classList.add("kept-on");
+    scrollTo({ top: back ? p.y : 0, behavior: "instant" });
+    const s = shown = { copy: p.copy, m, h: p.h, from: performance.now(), t: 0, late: 0, press: null, mo: null };
+    // ready: as tall as the copy (Home's lower shelves come a moment after its top), or after a while tall enough for what is on the screen; its covers in
+    // sight there, and standing still
+    const ready = () => m.offsetHeight >= (performance.now() - s.from < 1200 ? s.h * .9 : Math.min(s.h * .9, scrollY + innerHeight * 1.1)) && [...m.querySelectorAll("img")].slice(0, 60).every(i => i.complete || i.getBoundingClientRect().top > innerHeight);
+    const look = () => { clearTimeout(s.t); s.t = setTimeout(() => { if (ready()) swap(); else look(); }, 60); };
+    const news = () => { look(); s.late ||= setTimeout(swap, 2500); };
+    s.mo = new MutationObserver(news);   // (a page that has become shorter is not waited for longer than that)
+    s.mo.observe(m, { childList: true, subtree: true, characterData: true });
+    if (came) news();   // (on a quick line the live page is in before the browser has taken its picture of the old one)
+    M.kept = (M.kept || 0) + 1;
+    return true;
+  };
+  document.addEventListener("click", e => {
+    if (!shown || !shown.copy.contains(e.target)) return;
+    const b = e.target.closest("button, [role=button], input"); if (!b || e.target.closest("a[href]")) return;
+    e.stopPropagation(); shown.press = window.flacie?.pressOf?.(b) ?? null;
+  }, true);
+  // a press while a page moves in counts (4l1): the browser lays its picture over the page for that third of a second, and the press landed on nothing. The
+  // move ends at once and what is under the finger gets it (a mouse's press began on the picture, so its click is passed on)
+  let cut = 0;
+  addEventListener("pointerdown", e => { cut = 0; if (M.vt && e.target === root) { cut = performance.now(); M.vt.skipTransition(); } }, { capture: true, passive: true });
+  addEventListener("click", e => {
+    if (!cut || e.target !== root || performance.now() - cut > 900) return; cut = 0;
+    const b = document.elementFromPoint(e.clientX, e.clientY)?.closest("a[href], button, [role=button], input, label"); if (b) { e.stopPropagation(); b.click(); b.matches("input") && b.focus(); }
+  }, true);
+  // the tab pressed is lit at once
+  const lit = () => { const to = document.querySelector(`.rail-main a[href="${CSS.escape(location.pathname)}"]`); if (!to || to.classList.contains("active")) return; for (const a of document.querySelectorAll(".rail-main a")) a.classList.toggle("active", a === to); };
+
   // ---- page changes: around every change of address (a link, NavigationManager, Back / Forward), not the #now-playing that only opens the player ----
   let path = location.pathname, heroFrom = null, heroAt = 0;
   // the menu's pill slides once the new page is in: measured the moment the page was put in, it made the browser lay the whole page out twice (3y8)
@@ -133,21 +194,26 @@
   // Retro (the iPod and its scenes) has its own moving parts, drawn every frame: going into it or out of it is left instant, so its scene is never
   // held behind a snapshot while it starts
   const retro = p => /^\/(retro|ipod)\b/i.test(p);
-  const pageMove = from => {
-    if (retro(from) || retro(location.pathname)) { heroFrom = null; return; }
+  let came = false, coming = null;   // something of the new page is in
+  const pageMove = (from, url, back) => {
+    coming?.disconnect(); came = false; const area = live();
+    if (area) { coming = new MutationObserver(() => { came = true; coming.disconnect(); }); coming.observe(area, { childList: true, subtree: true, characterData: true }); }
+    if (retro(from) || retro(location.pathname)) { heroFrom = null; drop(); return; }
+    lit(); keep(url);
     const hero = heroFrom && performance.now() - heroAt < 1500 && visible(heroFrom) ? heroFrom : null;
     heroFrom = null; firstUntil = 0;
-    if (document.querySelector(".np")) return;
+    if (document.querySelector(".np")) { drop(); return; }
     // no view transitions in this browser: the page's parts arrive as soon as the new page is put in (before it is drawn)
     M.slideFrom?.(from);
-    if (!vtOK()) { if (on()) arriveAt = performance.now(); return; }
+    if (!vtOK()) { drop(); if (offer(at(), back)) { if (on()) choreo(); } else if (on()) arriveAt = performance.now(); return; }
     name(hero, "m-hero");
     const main = document.querySelector("main.content") || document.body, settled = watch(main, 40);
     slides = [];
     const vt = run("page", async () => {
       unname(hero);   // the old page is in the snapshot; the same name must not be on two things in the new one
+      drop(); const ready = offer(at(), back);
       // (it waited up to 0.7 s for the new page to settle, holding the old one still meanwhile, so the slide seemed not to happen: 19 Dec audit, 3b1)
-      await settled(160, 320);
+      if (!ready) await settled(160, 320);
       const waiting = slides ?? []; slides = null;
       for (const a of waiting) if (a[0].isConnected && a[1].isConnected && a[2].isConnected) slide(...a);
       // an album's cover, or a playlist's four-cover square (else its one cover): a playlist opened with no cover flying, unlike an album (owner,
@@ -160,13 +226,13 @@
   for (const k of ["pushState", "replaceState"]) {
     const orig = history[k];
     history[k] = function (...a) {
-      const before = location.pathname, r = orig.apply(this, a);
-      path = location.pathname;
-      if (k === "pushState" && path !== before) pageMove(before);
+      const before = location.pathname, was = at(), r = orig.apply(this, a);
+      path = location.pathname; url = at();
+      if (k === "pushState" && path !== before) pageMove(before, was, false);
       return r;
     };
   }
-  addEventListener("popstate", () => { if (location.pathname !== path) { const was = path; path = location.pathname; pageMove(was); } });
+  addEventListener("popstate", () => { const left = url; url = at(); if (location.pathname !== path) { const was = path; path = location.pathname; pageMove(was, left, true); } });
 
   // ---- Now Playing: the pressed cover flies into the big one. [data-np] marks what opens the player (the player bar's song, the current row, Home's picks) ----
   const npCover = () => [...document.querySelectorAll(".np .np-cover")].find(visible) || [...document.querySelectorAll(".np .ls-cover .cover")].find(visible) || null;
@@ -636,9 +702,16 @@
     }
     el.style.removeProperty('animation');
   };
+  // pressed while the page still comes in: the part it hangs in is at its place at once. While a part moves it holds a fixed sheet too, and the sort list of a
+  // phone stood above the screen until that was over (3f7, 25 Dec). Not what follows the scroll, nor what never ends.
+  const land = (el) => {
+    for (let p = el.parentElement; p && !p.matches('main.content, body'); p = p.parentElement)
+      for (const a of p.getAnimations()) if (a.timeline === document.timeline && a.playState === 'running' && isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
+  };
   new MutationObserver((list) => {
     for (const rec of list) for (const n of rec.addedNodes) {
       if (!(n instanceof Element) || n.classList.contains('m-ghost')) continue;   // (a closing copy keeps its place and its way back: fitted again, it lost both and opened once more, 24 Dec)
+      for (const m of n.matches(MENUS) ? [n] : n.querySelectorAll?.(MENUS) ?? []) land(m);
       if (n.matches('.pb-menu')) fit(n);
       if (n.matches(MENUS)) grow(n); else n.querySelectorAll?.(MENUS).forEach(grow);
     }

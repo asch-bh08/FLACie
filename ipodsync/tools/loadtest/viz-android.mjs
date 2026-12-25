@@ -73,7 +73,7 @@ const bar = hideBtn(await dumpSure());
 check('the bar shows', !!bar); if (!bar) { snapAt('1-no-bar'); done(); }
 const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || label(x).startsWith(name + '.'));
 const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy < 1500);
-const breathing = (u) => u.find((x) => /^Breathing cover, (on|off)$/.test(label(x)));
+const breathing = (u) => u.find((x) => /^Breathing cover, (on|off)\b/.test(label(x)));
 /** Down to the wall's end, where the breathing cover's switch is (4j0): the wall scrolls in its own part of the page, above the song's name. */
 const toSwitch = async () => { let u = await dumpSure(); for (let i = 0; i < 12 && !(breathing(u)?.h > 60); i++) { drag(540, 1100, 540, 480); await sleep(1100); u = await dumpSure(); } return breathing(u); };
 const onWall = (u) => !at(u, 'Ribbons') && u.filter((x) => /^(Ribbons|Round bars|Landscape|Drops|Spectrum|Visualizer|Spectrogram|Loudness|Circle|Waveform|Orbit|Skyline|Dust|Bars|Aura|Stereo)$/.test(label(x))).length >= 2;
@@ -120,15 +120,16 @@ check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum
 for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust'], ['7b', 'Bars'], ['7c', 'Aura'], ['7d', 'Stereo'], ['7e', 'Bit rate']]) {
   u2 = await swipeTo(name, name === 'Dust' ? 7000 : 1800); snapAt(`${n}-${name.toLowerCase().replace(' ', '-')}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
   // 1x0 (owner, 17 Dec: "…"): Dust's dots reach both the top quarter and the bottom quarter of the graph
-  // area, not a thin band across the middle. The area is from under the name and its buttons to the dots, .19 to .556 of the screen: with no big cover over it any more (4j4) the old bands were
-  // the middle and the very edge. And only once the cloud has crossed the page: it flows in with the music, on a slow emulator half of it was there (25 Dec)
+  // area, not a thin band across the middle. The graph runs from the top of the screen to the dots (0 to .555, its middle .28): the two bands lie the same way from that middle, clear of
+  // the page's words, and outside what a thin band would light. Bands counted from under the name had the middle as "top" and the cloud's thin tail as "bottom" (12 dots, 25 Dec).
+  // And only once the cloud has crossed the page: it flows in with the music, on a slow emulator half of it was there (25 Dec)
   if (name === 'Dust') {
     const f = path.join(SHOTS, `${n}-dust.png`);
     const look = () => JSON.parse(String(execFileSync('python', ['-I', '-c', `import sys, json
 from PIL import Image
 im = Image.open(sys.argv[1]).convert('RGB'); W, H = im.size
-def lit(y0, y1, x0=0.3, x1=0.8): return sum(1 for y in range(int(y0*H), int(y1*H), 6) for x in range(int(W*x0), int(W*x1), 6) if sum(im.getpixel((x, y))) > 300)
-print(json.dumps([lit(0.19, 0.282), lit(0.464, 0.556), lit(0.19, 0.556, 0.03, 0.2)]))`, f])));
+def lit(y0, y1, x0=0.2, x1=0.55): return sum(1 for y in range(int(y0*H), int(y1*H), 6) for x in range(int(W*x0), int(W*x1), 6) if sum(im.getpixel((x, y))) > 300)
+print(json.dumps([lit(0.12, 0.19), lit(0.365, 0.435), lit(0.19, 0.556, 0.03, 0.2)]))`, f])));
     let bands = look(); for (let i = 0; i < 12 && bands[2] < 10; i++) { await sleep(3000); snapAt(`${n}-dust`); bands = look(); }
     check('Dust: the cloud crosses the whole page', bands[2] >= 10, `lit dots at the left ${bands[2]}`);
     check('1x0: Dust fills the height of its space', bands[0] > 25 && bands[1] > 25, `lit dots top ${bands[0]}, bottom ${bands[1]}`);
@@ -145,7 +146,7 @@ tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt
 for (let i = 0; i < 8 && !(at(u2 = await dumpSure(), 'Spectrum') && find(u2, 'Full screen')); i++) await sleep(1000);
 check('Back closes the full screen', !!at(u2, 'Spectrum') && !!find(u2, 'Full screen'));
 tapAt(540, 900); for (let i = 0; i < 5; i++) { await sleep(1500); if (onWall(u2 = await dumpSure())) break; } snapAt('9a-after-tap'); check('a tap returns to the wall', onWall(u2) && !at(u2, 'Spectrum'), u2.map(label).filter(Boolean).slice(0, 12).join(' | '));
-{ const m = await toSwitch(), v = await dumpSure(), rate = v.find((x) => /^Bit rate, /.test(label(x))); snapAt('9b-switch'); check('the breathing cover is the last row, under Bit rate, on', !!m && /on$/.test(label(m)) && !!rate && m.cy > rate.cy, m ? `${m.w}x${m.h} at ${m.cy}, Bit rate at ${rate?.cy}` : 'not there'); }
+{ const m = await toSwitch(), v = await dumpSure(), rate = v.find((x) => /^Bit rate, /.test(label(x))); snapAt('9b-switch'); check('the breathing cover is the last row, under Bit rate, on', !!m && /^Breathing cover, on\b/.test(label(m)) && !!rate && m.cy > rate.cy, m ? `${m.w}x${m.h} at ${m.cy}, Bit rate at ${rate?.cy}` : 'not there'); }
 
 }
 
@@ -213,13 +214,13 @@ if (does('off')) {
     return toSwitch();
   };
   let m = await wall(); if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); }
-  check('the breathing cover switches off', !!m && /off$/.test(label(m)));
+  check('the breathing cover switches off', !!m && /^Breathing cover, off\b/.test(label(m)));
   for (let i = 0; i < 8 && !tile(await dumpSure(), 'Ribbons'); i++) { drag(540, 500, 540, 1150); await sleep(1000); }
   const r = tile(await dumpSure(), 'Ribbons'); if (r) { tapNode(r); await sleep(2500); } check('Ribbons opens, no cover behind it', !!at(await dumpSure(), 'Ribbons')); snapAt('10-ribbons-no-cover');
   await sleep(1500); sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   await waitUi((n) => has(n, 'Library'), 60000, 1500); await sleep(4000);
   if (!hideBtn(await dumpSure())) await playSong(0);
-  m = await wall(); snapAt('11-still-off'); check('it is still off after FLACie was closed', !!m && /off$/.test(label(m)));
-  if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); } check('and switches on again', !!m && /on$/.test(label(m)));
+  m = await wall(); snapAt('11-still-off'); check('it is still off after FLACie was closed', !!m && /^Breathing cover, off\b/.test(label(m)));
+  if (m) { tapNode(m); await sleep(1200); m = breathing(await dumpSure()); } check('and switches on again', !!m && /^Breathing cover, on\b/.test(label(m)));
 }
 done();

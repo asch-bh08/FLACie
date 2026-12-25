@@ -24,14 +24,14 @@ public sealed class PublicAddress
         public string? Seen { get; set; }
     }
 
-    readonly string file; readonly IConfiguration conf; readonly object gate = new();
+    readonly KeptFile<Saved> kept; readonly IConfiguration conf; readonly object gate = new();
     Saved saved = new();
 
     public PublicAddress(DataPaths paths, IConfiguration conf)
     {
         this.conf = conf;
-        file = Path.Combine(paths.Root, FileName);
-        try { if (File.Exists(file)) saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(file)) ?? new(); } catch (Exception) { }
+        kept = new(Path.Combine(paths.Root, FileName));
+        saved = kept.Load() ?? new();
     }
 
     string? Env => Normalise(conf["FLACIE_PUBLIC_URL"]);
@@ -82,8 +82,6 @@ public sealed class PublicAddress
         return b[0] == 100 && b[1] >= 64 && b[1] <= 127;
     }
 
-    void Save()
-    {
-        try { SafeFile.Write(file, JsonSerializer.Serialize(saved)); } catch (Exception) { }
-    }
+    // an address only seen gives way to the one the file holds, when that could not be read at the start
+    void Save() => kept.Save(() => saved, adopt: d => { saved.Manual ??= d.Manual; saved.Seen = d.Seen ?? saved.Seen; });
 }

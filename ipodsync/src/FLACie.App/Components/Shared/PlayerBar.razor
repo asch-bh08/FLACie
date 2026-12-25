@@ -220,7 +220,7 @@
         Player.FullScreenRequested += OnFullScreen;
         Player.PageControl = async (what, arg) => { string? say = null; await InvokeAsync(async () => say = await PageControlAsync(what, arg)); return say; };
         Player.DjAskSaid += OnDjSaid;
-        Player.Problem += OnProblem;
+        Player.Problem += OnProblem; Player.ProblemOver += OnProblemOver;
         Session.NewsCame += OnNews;
         Player.CoverAsked += OnCoverAsked;
     }
@@ -228,6 +228,7 @@
     // a song asked for through the mic has landed and is playing
     void OnDjSaid(string line) => _ = InvokeAsync(() => DjToast.Show(line));
     // the music itself failed (Jellyfin did not answer a song): said as a warning, long enough to read
+    void OnProblemOver(string line) { if (DjToast.Current?.Text == line) _ = InvokeAsync(DjToast.Dismiss); }
     void OnProblem(string line) => _ = InvokeAsync(() => DjToast.Show(line, warn: true, seconds: 8));
     // something finished in the background (a download, a better copy of what plays): 3s5
     void OnNews(UserSession.News n) { if (n.SongKey is null || Player.Current is { } on && Matching.MatchKey(on) == n.SongKey) _ = InvokeAsync(() => DjToast.Show(n.Text, icon: n.Icon, seconds: 4)); }
@@ -483,7 +484,7 @@
         var url = AppHost.DjLine?.Invoke(text);
         _ = InvokeAsync(async () => { DjToast.Show(text); try { await PageJs.InvokeVoidAsync("flacie.djPlay", url, text, url is null, 0, 0); } catch (Exception) { } });
     }
-    public override void Dispose() { UnhookPipLyrics(); liveTimer?.Dispose(); if (Session is not null) Session.NewsCame -= OnNews; barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; Player.CoverAsked -= OnCoverAsked; base.Dispose(); }
+    public override void Dispose() { UnhookPipLyrics(); liveTimer?.Dispose(); if (Session is not null) Session.NewsCame -= OnNews; barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; Player.ProblemOver -= OnProblemOver; Player.CoverAsked -= OnCoverAsked; base.Dispose(); }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (Player.Current is { } cur)

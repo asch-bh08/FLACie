@@ -12,10 +12,17 @@
 <LibraryStatus />
 @if (list.Count == 0 && Lib.Songs.Count > 0) { <EmptyState Glyph="search" Line="Nothing matches these filters." Sub="Try fewer, or start again with everything."><button class="btn" @onclick="ClearFilters">Clear filters</button></EmptyState> }
 <div class="tracks virtual">
-    <Virtualize Items="rows" Context="row" ItemSize="60">
-        @* (each song keeps its own row as the list moves: without the key every row on the screen was written over with the next song at every step, 4i2) *@
-        <div @key="row.I" class="track @(Player.Current?.Path == row.T.Path ? "now" : "")" data-song="@row.T.Path">
-            <button class="track-main" @onclick='() => Player.Play(list, row.I, "Songs")' aria-label="Play @row.T.Title by @row.T.Artist">
+    @* (the first screen of songs is in the page itself, in the page as the server draws it too: the list below them only learns what is in sight from the browser, so it
+       stood empty for a trip there and back, 0.2 to 0.3 s, 4i2) *@
+    @foreach (var row in rows.Take(First)) { @SongRow(row) }
+    @* (each song keeps its own row as the list moves: without the key every row on the screen was written over with the next song at every step, 4i2) *@
+    <Virtualize Items="rest" Context="row" ItemSize="62">@SongRow(row)</Virtualize>
+</div>
+@code {
+    const int First = 20;
+    RenderFragment<Row> SongRow => row =>
+        @<div @key="row.I" class="track @(Player.Current?.Path == row.T.Path ? "now" : "")" data-song="@row.T.Path">
+            <button class="track-main" @onclick='() => PlayOne(list, row.I)' aria-label="Play @row.T.Title by @row.T.Artist">
                 <Cover ArtKey="@(row.T.ArtKey)" Size="44" />
                 <span class="track-text"><span class="track-title">@row.T.Title</span><span class="track-sub"><span class="track-src" aria-hidden="true">@SourceLabel.Short(row.T.Source)</span>@row.T.Artist@if (row.T.Album.Length > 0) { <span class="ts-album"> · @row.T.Album</span> }@if (row.T.Year > 0) { <span class="ts-year"> · @row.T.Year</span> }</span><DownloadTag Session="Session" Artist="@row.T.Artist" Title="@row.T.Title" Track="row.T" /></span>
             </button>
@@ -30,19 +37,19 @@
             {
                 <SongMenu Song="row.T" OnClose="() => menu = -1" OnNever="() => Never(row.T)" />
             }
-        </div>
-    </Virtualize>
-</div>
-@code {
+        </div>;
+    /// <summary>One song pressed: not followed by its own other versions, which stand beside it here (4j7).</summary>
+    Task PlayOne(IReadOnlyList<Track> list, int i) { var (after, at) = AutoplaySpread.Pressed(list, i, found: true); return Player.Play(after, at, "Songs"); }
     record Row(Track T, int I);
     int menu = -1;
     List<Track> list = [];
-    List<Row> rows = [];
+    List<Row> rows = [], rest = [];   // rest: those after the first screen
+    void Lay() { rows = list.Select((t, i) => new Row(t, i)).ToList(); rest = rows.Skip(First).ToList(); }
     Library? built; int builtVersion = -1;
-    void Build() { if (ReferenceEquals(built, Lib) && builtVersion == X.Version) return; built = Lib; builtVersion = X.Version; list = X.Songs(Lib); if (gone.Count > 0) list = list.Where(t => !gone.Contains(t.Path)).ToList(); rows = list.Select((t, i) => new Row(t, i)).ToList(); }
+    void Build() { if (ReferenceEquals(built, Lib) && builtVersion == X.Version) return; built = Lib; builtVersion = X.Version; list = X.Songs(Lib); if (gone.Count > 0) list = list.Where(t => !gone.Contains(t.Path)).ToList(); Lay(); }
     // a song thumbed down leaves the list at once
     readonly HashSet<string> gone = [];
-    void Never(Track t) { gone.Add(t.Path); list = list.Where(x => x.Path != t.Path).ToList(); rows = list.Select((x, i) => new Row(x, i)).ToList(); }
+    void Never(Track t) { gone.Add(t.Path); list = list.Where(x => x.Path != t.Path).ToList(); Lay(); }
     void Refresh() { Build(); StateHasChanged(); }
     void ClearFilters() { X.Clear(); Refresh(); }
     /// <summary>/songs?source=jellyfin: the Library page's source tiles open Songs with only that source's songs.</summary>

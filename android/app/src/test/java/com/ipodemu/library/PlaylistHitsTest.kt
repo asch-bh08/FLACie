@@ -35,6 +35,18 @@ class PlaylistHitsTest {
         assertEquals("Has “Stay With Me”", find("stay with me")[0].holds)
     }
 
+    /** 4i2, 25 Dec: every letter typed worked out the title and artist of every playlist song again. */
+    @Test fun typingWorksOutEachNameOnce() {
+        val names = PlaylistHits.Names()
+        for (q in listOf("e", "em", "emi", "emin", "eminem", "with me"))
+            assertEquals(q, find(q), PlaylistHits.find(lists, { it.name }, { it.songs }, q, names = names))
+        assertEquals(names.size, names.worked.get())
+        val texts = lists.flatMap { l -> listOf(l.name) + l.songs.flatMap { listOf(it.title, it.artist) } }.distinct()
+        assertTrue("${names.size} of ${texts.size}", names.size <= texts.size)
+        val g = Group("Beyoncé & JAY-Z", emptyList(), null)
+        assertEquals(SearchRank.words("Beyoncé & JAY-Z"), g.nameWords); org.junit.Assert.assertSame(g.nameWords, g.nameWords)
+    }
+
     @Test fun nothingTypedOrNothingHeldFindsNothing() {
         assertTrue(find("").isEmpty())
         assertTrue(find("aura").isEmpty())

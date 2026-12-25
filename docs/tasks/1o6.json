@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "One cover gives the same colour as an album, a playlist, an album not in the library and a shared link",
+   "web": "1o6-one-colour.spec passed 25 Dec, 390 and 1440 wide: album, shared link and saved playlist wear the very same colour; found online: 3u8-theme-online",
+   "phone": "one-colour 10 of 10 in the same run: album, playlist, album found online and its song all 212,163,246"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

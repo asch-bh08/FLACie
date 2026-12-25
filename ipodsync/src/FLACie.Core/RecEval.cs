@@ -37,4 +37,48 @@ public static class RecEval
         }
         return res;
     }
+
+    /// <summary>One row of Home over the days looked at: how many days it stood there, its songs in all, and how many of those were really played within a day.</summary>
+    public sealed record RowUse(string Id, int Days, int Songs, int Played)
+    {
+        /// <summary>Of a hundred songs the row offered, how many were played.</summary>
+        public double PerHundred => Songs == 0 ? 0 : 100.0 * Played / Songs;
+    }
+
+    /// <summary>
+    /// Home's rows measured (4j9): for each of the last [days] days with listening, the rows as [rowsAt] makes them from what was known just before that day's first play,
+    /// against the songs really played (skips left out) in the 24 hours from there. The row "all" is the whole of Home, each song once; Chance is what as many songs picked blindly from
+    /// a library of [librarySongs] would have scored, per hundred.
+    /// </summary>
+    public static (List<RowUse> Rows, double Chance) HomeRows(IReadOnlyList<ListenEvent> events, Func<IReadOnlyList<ListenEvent>, DateTime, IEnumerable<(string Id, IEnumerable<Track> Songs)>> rowsAt, int days, int librarySongs)
+    {
+        const long day = 86_400_000;
+        var ordered = events.OrderBy(e => e.At).ToList();
+        bool Real(ListenEvent e) => e.Kind == ListenKind.Play && !ListenClass.IsSkip(e) && !e.Id.StartsWith("day:", StringComparison.Ordinal) && !e.Id.StartsWith("seed:", StringComparison.Ordinal) && e.Context?.StartsWith("import:", StringComparison.Ordinal) != true;
+        // the first real play of each stretch of a day; the very first has nothing before it to make a Home from
+        var starts = new List<long>();
+        foreach (var e in ordered) if (Real(e) && (starts.Count == 0 || e.At - starts[^1] >= day)) starts.Add(e.At);
+        var use = new Dictionary<string, (int Days, int Songs, int Played)>(StringComparer.Ordinal); double chance = 0; var looked = 0;
+        foreach (var from in starts.Skip(1).TakeLast(days))
+        {
+            var before = ordered.TakeWhile(e => e.At < from).ToList();
+            var heard = ordered.Where(e => e.At >= from && e.At < from + day && Real(e)).Select(e => Matching.MatchKey(e.Title, e.Artist)).ToHashSet();
+            var all = new HashSet<string>();
+            foreach (var (id, songs) in rowsAt(before, DateTimeOffset.FromUnixTimeMilliseconds(from).UtcDateTime))
+            {
+                var keys = songs.Select(Matching.MatchKey).ToHashSet(); if (keys.Count == 0) continue;
+                Add(id, keys); all.UnionWith(keys);
+            }
+            if (all.Count > 0) Add("all", all);
+            chance += librarySongs > 0 ? 100.0 * Math.Min(heard.Count, librarySongs) / librarySongs : 0; looked++;
+            void Add(string id, HashSet<string> keys) { var u = use.GetValueOrDefault(id); use[id] = (u.Days + 1, u.Songs + keys.Count, u.Played + keys.Count(heard.Contains)); }
+        }
+        return (use.Select(u => new RowUse(u.Key, u.Value.Days, u.Value.Songs, u.Value.Played)).OrderByDescending(r => r.PerHundred).ThenBy(r => r.Id, StringComparer.Ordinal).ToList(), looked == 0 ? 0 : chance / looked);
+    }
+
+    /// <summary>Where plays came from (Home, a list, Autoplay, search, not told) and how they ended: finished (90 % heard), skipped (under 30 seconds), the rest between.</summary>
+    public static List<(string From, int Plays, int Finished, int Skipped)> ByPlace(IEnumerable<ListenEvent> events) => events
+        .Where(e => e.Kind == ListenKind.Play && !e.Id.StartsWith("day:", StringComparison.Ordinal) && !e.Id.StartsWith("seed:", StringComparison.Ordinal) && e.Context?.StartsWith("import:", StringComparison.Ordinal) != true)
+        .GroupBy(e => (e.Surface ?? "?") + " / " + (e.Context switch { null or "" => "not told", "home" or "autoplay" or "search" => e.Context, _ => "a list" }))
+        .Select(g => (g.Key, g.Count(), g.Count(ListenClass.IsFinish), g.Count(ListenClass.IsSkip))).OrderByDescending(g => g.Item2).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
 }

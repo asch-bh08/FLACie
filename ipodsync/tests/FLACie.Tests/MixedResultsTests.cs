@@ -97,4 +97,13 @@ public class MixedResultsTests
         Assert.Single(rows);
         Assert.Equal("Hey Jude", rows[0].Item.Title);
     }
+
+    // 4l2: a pasted link has two searches in one list, "title artist" and then the title alone (the phone: SearchLayoutTest)
+    [Fact]
+    public void what_a_second_search_finds_stands_after_all_that_the_first_finds()
+    {
+        var own = ("Lantern", "Brass Monkeys", ""); var live = ("Lantern (Live)", "Nova Lane", ""); var near = ("Lantern Street", "Mara Quill", "");
+        List<(string, string, string)> Of(string also) => MixedResults.Merge<(string, string, string)>("Lantern Nova Lane", [own], [live, near], x => x, also: also).Select(r => r.Item).ToList();
+        Assert.Equal([live, own, near], Of("Lantern"));
+    }
 }

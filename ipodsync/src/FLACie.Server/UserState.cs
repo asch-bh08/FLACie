@@ -112,33 +112,36 @@ public sealed class UserStateStore(DataPaths paths, Microsoft.AspNetCore.DataPro
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     string FileOf(UserSession s) => Path.Combine(Directory.CreateDirectory(Path.Combine(paths.Root, "users")).FullName, s.Id + ".json");
 
-    public UserState For(UserSession s) => cache.GetOrAdd(s.Id, _ =>
+    readonly ConcurrentDictionary<string, KeptFile<UserState>> files = new();
+    readonly ConcurrentDictionary<string, DateTime> unread = new();
+    readonly object loading = new();
+    KeptFile<UserState> Kept(UserSession s) => files.GetOrAdd(s.Id, _ => new(FileOf(s), Json));
+
+    /// <summary>The account's settings. While its file can't be read (and has no good copy) this is a quiet stand-in: nothing downloads by itself, changes to
+    /// it are not saved over the file, and the file is tried again every few seconds.</summary>
+    public UserState For(UserSession s)
     {
-        var existed = false;
-        try
+        if (cache.TryGetValue(s.Id, out var have)) return have;
+        lock (loading)
         {
-            var f = FileOf(s);
-            if (existed = File.Exists(f))
+            if (cache.TryGetValue(s.Id, out have)) return have;
+            if (unread.TryGetValue(s.Id, out var at) && DateTime.UtcNow - at < TimeSpan.FromSeconds(5)) return UserState.NewAccount();
+            var kept = Kept(s);
+            var st = kept.Load();
+            if (kept.State == KeptState.Unreadable) { unread[s.Id] = DateTime.UtcNow; return UserState.NewAccount(); }
+            if (st is not null)
             {
-                var st = JsonSerializer.Deserialize<UserState>(File.ReadAllText(f)) ?? new();
                 // an account from before 1.0: its switches stay what they were (on, if it never turned them off), now written out so they stay that way
                 if (st.Version < UserState.CurrentVersion)
                 {
                     st.Version = UserState.CurrentVersion;
-                    Write(f, st);
+                    kept.Save(() => st, st);
                 }
-                return st;
             }
+            // a damaged file (kept aside) is an existing account: it keeps working as it did
+            return cache[s.Id] = st ?? (kept.State == KeptState.New ? UserState.NewAccount() : new UserState());
         }
-        catch (Exception)
-        {
-            // kept aside, so what was in it can still be got back: the next save writes the file afresh
-            if (existed) try { File.Copy(FileOf(s), FileOf(s) + $".damaged-{DateTime.UtcNow:yyyyMMddHHmmss}", true); } catch (Exception) { }
-        }
-        // a file that is there but can't be read is an existing account: it keeps working as it did
-        return existed ? new UserState() : UserState.NewAccount();
-    });
-
+    }
 
     /// <summary>Keeps this account's Jellyfin sign-in (encrypted) so the daily chart download can run after a restart.</summary>
     public void Remember(UserSession s)
@@ -160,7 +163,7 @@ public sealed class UserStateStore(DataPaths paths, Microsoft.AspNetCore.DataPro
         {
             try
             {
-                var st = JsonSerializer.Deserialize<UserState>(File.ReadAllText(f));
+                var st = SafeFile.Load<UserState>(f, Json).Value;
                 if (st?.Account is null) continue;
                 var a = JsonSerializer.Deserialize<string[]>(dp.CreateProtector("FLACie.Account").Unprotect(st.Account));
                 if (a is { Length: 4 }) res.Add(new JellyfinAccount(a[0], a[1], a[2], a[3]));
@@ -169,21 +172,10 @@ public sealed class UserStateStore(DataPaths paths, Microsoft.AspNetCore.DataPro
         }
         return res;
     }
-    readonly object gate = new();
     public void Save(UserSession s)
     {
-        var st = For(s);
-        Write(FileOf(s), st);
-    }
-
-    void Write(string file, UserState st)
-    {
-        lock (gate)
-            for (var attempt = 1; ; attempt++)
-                try { string json; lock (st) json = JsonSerializer.Serialize(st, Json); SafeFile.Write(file, json); return; }
-                // a list that changed while it was being written out (an import's songs arrive meanwhile): once more
-                catch (InvalidOperationException) when (attempt < 5) { Thread.Sleep(5 * attempt); }
-                catch (Exception e) { Console.WriteLine($"Saving {Path.GetFileName(file)} failed: {e.Message}"); return; }
+        if (cache.TryGetValue(s.Id, out var st)) Kept(s).Save(() => st, st);
+        else { For(s); if (cache.TryGetValue(s.Id, out st)) Kept(s).Save(() => st, st); }
     }
 }
 

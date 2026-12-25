@@ -159,7 +159,7 @@ class Jam(private val app: App) {
             withContext(Dispatchers.Main) {
                 val p = app.player
                 when (cmd) {
-                    "Unpause" -> { playing = true; p.rawSeek(posMs + late); p.resume() }
+                    "Unpause" -> { playing = true; p.rawSeek(posMs + late); if (!p.waitsForPlay) p.resume() }
                     "Pause", "Stop" -> { playing = false; p.pause(); p.rawSeek(posMs) }
                     "Seek" -> { p.pause(); p.rawSeek(posMs) }
                 }
@@ -197,17 +197,17 @@ class Jam(private val app: App) {
     // ---- this device's buttons go to the group -----------------------------------------------------------------
 
     private val interceptor = object : PlayerController.Interceptor {
-        override fun toggle(): Boolean { send(if (app.player.wantsToPlay) "/SyncPlay/Pause" else "/SyncPlay/Unpause", null); return true }
+        override fun toggle(): Boolean { app.player.playAsked(); send(if (app.player.wantsToPlay) "/SyncPlay/Pause" else "/SyncPlay/Unpause", null); return true }
         override fun seek(ms: Long): Boolean { send("/SyncPlay/Seek", JSONObject().put("PositionTicks", ms * 10_000)); return true }
-        override fun next(): Boolean { playlist.getOrNull(playingIndex)?.let { send("/SyncPlay/NextItem", JSONObject().put("PlaylistItemId", it.playlistItemId)) }; return true }
-        override fun prev(): Boolean { playlist.getOrNull(playingIndex)?.let { send("/SyncPlay/PreviousItem", JSONObject().put("PlaylistItemId", it.playlistItemId)) }; return true }
-        override fun skipTo(index: Int): Boolean { playlist.getOrNull(index)?.let { send("/SyncPlay/SetPlaylistItem", JSONObject().put("PlaylistItemId", it.playlistItemId)) }; return true }
+        override fun next(): Boolean { app.player.playAsked(); playlist.getOrNull(playingIndex)?.let { send("/SyncPlay/NextItem", JSONObject().put("PlaylistItemId", it.playlistItemId)) }; return true }
+        override fun prev(): Boolean { app.player.playAsked(); playlist.getOrNull(playingIndex)?.let { send("/SyncPlay/PreviousItem", JSONObject().put("PlaylistItemId", it.playlistItemId)) }; return true }
+        override fun skipTo(index: Int): Boolean { app.player.playAsked(); playlist.getOrNull(index)?.let { send("/SyncPlay/SetPlaylistItem", JSONObject().put("PlaylistItemId", it.playlistItemId)) }; return true }
         override fun play(list: List<Track>, index: Int): Boolean {
             val ids = list.map { app.library.jellyfinIdOf(it) }
             val picked = ids.getOrNull(index)
             val shared = ids.filterNotNull()
             if (picked == null || shared.isEmpty()) { toast("Only songs on Jellyfin can play in a Jam"); return true }
-            send("/SyncPlay/SetNewQueue", JSONObject().put("PlayingQueue", JSONArray(shared)).put("PlayingItemPosition", shared.indexOf(picked)).put("StartPositionTicks", 0))
+            app.player.playAsked(); send("/SyncPlay/SetNewQueue", JSONObject().put("PlayingQueue", JSONArray(shared)).put("PlayingItemPosition", shared.indexOf(picked)).put("StartPositionTicks", 0))
             return true
         }
         override fun enqueue(t: Track, next: Boolean): Boolean {

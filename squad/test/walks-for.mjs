@@ -23,33 +23,35 @@ export const SCREENS = [
   [/\/player\/ForYou\w*\.kt$|\/(QuickPicks|Recommend|MadeLists)\.kt$/, 'pl dial home-short'],
   [/\/(HomeSnapshot|ListeningWeek|FirstSongs)\.kt$/, 'first-songs home-short'],
   [/\/(ListenQueue|HistorySync|PlayCounts|PlaysReporter)\.kt$/, 'listen-again'],
-  [/\/library\/(DayMixes|ForYouMixes|GenreFamily)\.kt$|\/player\/ShelfUi\.kt$/, 'dial home-short pl'],
-  [/\/library\/(Autoplay\w*|SongVersions)\.kt$/, 'smoke'],
+  [/\/library\/(DayMixes|ForYouMixes|GenreFamily)\.kt$|\/player\/ShelfUi\.kt$/, 'mixes pl dial home-short'],
+  [/\/library\/(Autoplay\w*|SongVersions|Track)\.kt$/, 'one-song smoke'],
   [/\/library\/(Cover\w*|ArtCache|NasCover|WebCovers|RemoteArtFiles)\.kt$/, 'home-cover list-scroll look'],
-  [/\/(Ahead|UiState)\.kt$|\/library\/(AheadQueue|WarmPlan|TapWarm|FirstFrameGate)\.kt$|baseline-prof\.txt$/, 'starts'],
+  [/\/(Ahead|UiState)\.kt$|\/library\/(AheadQueue|WarmPlan|TapWarm|FirstFrameGate)\.kt$|baseline-prof\.txt$/, 'cold-start starts restart'],
   [/\/library\/(Favou?rite\w*|RatingStore|UserData)\.kt$/, 'page:liked-page smoke'],
   // the player, its bar and what lies over it
-  [/\/player\/(ColourSignal|LivingSleeve|SleeveModel|SharedCover|NowPlaying\w*)\.kt$/, 'now-playing wide-tabs motion'],
+  [/\/player\/(ColourSignal|LivingSleeve|SleeveModel|SharedCover|NowPlaying\w*)\.kt$/, 'now-playing np-cards np-edges wide-tabs motion'],
   [/\/player\/(MiniDock|HoldBar|MotionPicks|Lively\w*|AliveMotion)\.kt$/, 'chip-rest dock lively'],
   [/\/player\/(SheetPull|Motion|MotionSpec|Gestures)\.kt$/, 'motion moves night'],
   [/\/player\/(SongMenuGroups|SongVersion|MakeVersionUi|RemixUi)\.kt$/, 'page:song-menu untested'],
   [/\/player\/(UpNextDrawer|QueueSave)\.kt$|\/playback\/Queue\w*\.kt$|\/UpNextMerge\.kt$/, 'smoke wide-tabs'],
+  [/\/player\/(VizCover|JellyfinMark)\.kt$/, 'np-cards np-small viz now-playing'],
   [/\/player\/(VizMore|VizCover|WaveAnalyzer|FlacWave|LevelBar|Dust)\.kt$/, 'viz lyrics-look'],
   [/\/player\/InfoPanel\.kt$/, 'viz lyrics-look info-copy'],
-  [/\/(LyricFill|Lyrics|LyricsTiming)\.kt$/, 'lyrics-timing lyrics-look'],
+  [/\/(LyricFill|Lyrics|LyricsTiming)\.kt$/, 'lyrics-timing lyrics-look np-cards np-edges'],
   [/\/player\/Seek\w*\.kt$|\/player\/ScrubModel\.kt$|\/playback\/DeferredSeek\.kt$/, 'lyrics-timing smoke'],
   // lists and pages
   [/\/player\/(FullPageUi|PlaylistLookUi|PlaylistRecsUi|LibraryCovers)\.kt$/, 'page:liked-page pl page:long-play'],
   [/\/library\/Playlist\w*\.kt$/, 'playlists pl share'],
-  [/\/player\/(ScrollAhead|RowRoom)\.kt$|\/library\/ListSteps\.kt$/, 'list-scroll fit'],
-  [/\/player\/Explore\w*\.kt$|\/library\/(Search\w*|WebCatalog|MixedResults)\.kt$/, 'search link-search untested'],
+  [/\/library\/ListSteps\.kt$/, 'show-more list-scroll fit'],
+  [/\/player\/(ScrollAhead|RowRoom)\.kt$/, 'list-scroll fit'],
+  [/\/player\/Explore\w*\.kt$|\/library\/(Search\w*|WebCatalog|MixedResults)\.kt$/, 'search link-search untested show-more'],
   [/\/(LinkImport\w*|ImportUi|TasteImportWords|LinkAnswers|SongLinks)\.kt$/, 'link-search pages'],
   [/\/library\/(DownloadTags|SongTags|AudioFacts|TrackTitles|LibraryFixes)\.kt$|\/library\/tags\//, 'info-copy smoke'],
   // the DJ, radio, other people, other devices
-  [/\/player\/DjHelperUi\.kt$|\/playback\/DjAsk\w*\.kt$|\/library\/DjPlaylistEdits\.kt$/, 'dj-hold dj-helper dial'],
+  [/\/player\/DjHelperUi\.kt$|\/playback\/DjAsk\w*\.kt$|\/library\/DjPlaylistEdits\.kt$/, 'dj-hold np-small dj-helper dial'],
   [/\/(player|playback)\/(Dj\w*|MicTurn|MicTiming|VoicePlay|PopLook)\.kt$/, 'dj dj-helper dj-hold'],
   [/\/(StationsUi|Stations|StationPlayer)\.kt$/, 'stations invites'],
-  [/\/(RadioUi|RadioTuner|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-drops sweep-radio'],
+  [/\/(RadioUi|RadioTuner|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-places radio-drops sweep-radio'],
   [/\/(TogetherUi|JamUi|Jam)\.kt$/, 'jam-line sweep-jam'],
   [/\/(InviteUi|InviteLine|Invites|InvitePace)\.kt$/, 'invites sweep-jam'],
   [/\/library\/ShareLinks\.kt$/, 'share'],
@@ -58,12 +60,13 @@ export const SCREENS = [
   // settings, looks, signing in, the car
   [/\/player\/CarMode\.kt$|\/autosim\//, 'car'],
   [/\/player\/(HeadphoneTestUi|AudioChecks|EqUi)\.kt$|\/playback\/(Tone\w*|SharedEq|DjEq)\.kt$/, 'audio-test retro'],
-  [/\/(ThemeColour|CoverBand|ContrastClamp)\.kt$/, 'theme-colour now-playing'],
+  [/\/(ThemeColour|CoverBand|ContrastClamp)\.kt$/, 'theme-colour one-colour now-playing'],
   [/\/(Offline\w*|Download\w*|SmartDownload|OnPhone|DownloadsView)\.kt$|\/library\/offline\//, 'offline pages'],
   [/\/(SignalUi|Signal|WeakSignal|NextBuffer|StreamQuality|LosslessSwap|WebRetry|SyncRetry)\.kt$/, 'weak offline'],
   [/\/player\/(LoginUi|JellyfinMark|JellyfinSetup|IpodPicker)\.kt$|\/library\/Jellyfin(Auth|Discovery)\.kt$/, 'signin-steps first-tap first-songs'],
   [/\/(AccountUi|AccountCatcher|PermissionUi|PermissionPlan)\.kt$/, 'night phone-bits'],
   [/\/player\/SettingsUi\.kt$/, 'offline night a11y'],
+  [/\/playback\/(CarActions|CarRadio|PlaybackService)\.kt$/, 'radio-places car'],   // the buttons on the notification
   [/\/playback\/(Car\w*|Browse\w*|AppBrowseSource)\.kt$|\/src\/androidTest\//, 'car playlists'],
   [/\/(theme|input|nav)\/|\/ui\/(RetroActivity|IpodView|Feedback)\.kt$|\/IpodEngine\.kt$/, 'retro'],
   [/\/ui\/CrashActivity\.kt$/, 'pages'],
@@ -79,6 +82,8 @@ export const NOTHING = [/^android\/app\/src\/test\//, /^android\/app\/src\/main\
 
 /** A walk that is run in parts, or needs a word more to start. A push takes the first part, the night all of them. */
 export const PARTS = {
+  'show-more-android.mjs': ['--sizes phone,tablet', '--sizes smallest,smallest-big-text'],   // (all four ran past the half hour)
+  'np-cards-android.mjs': ['--sizes phone,smallest,smallest-big-text', '--sizes tablet,tablet-lying'],   // (five sizes come close to the half hour a walk has)
   'lyrics-timing-android.mjs': ['--part usual', '--part hard', '--part sizes'],
   'page-android.mjs': ['--page song-menu', '--page liked-page', '--page library-page', '--page long-play'],
   'phone-bits-android.mjs': ['--parts profile,search,device,cover', '--parts bar,barhard', '--parts pull'],   // (all in one took over 45 minutes)

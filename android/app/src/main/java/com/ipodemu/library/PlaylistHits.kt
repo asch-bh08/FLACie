@@ -9,20 +9,31 @@ object PlaylistHits {
     data class Song(val title: String, val artist: String)
     data class Hit<P>(val list: P, val holds: String?)
 
-    fun <P> find(lists: List<P>, name: (P) -> String, songs: (P) -> List<Song>, query: String, max: Int = 12): List<Hit<P>> {
+    /** The titles and artists as the search reads them, each worked out once and kept while Search is open: it was done again for every song of every playlist
+     *  at each letter typed, on the main thread (4i2, 25 Dec). */
+    class Names {
+        private val made = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val size: Int get() = made.size
+        /** How often a text was worked out (for the test). */
+        val worked = java.util.concurrent.atomic.AtomicInteger()
+        fun hay(text: String): String = made[text] ?: searchHay(text).also { worked.incrementAndGet(); made[text] = it }
+    }
+
+    fun <P> find(lists: List<P>, name: (P) -> String, songs: (P) -> List<Song>, query: String, max: Int = 12, names: Names = Names()): List<Hit<P>> {
         val words = searchWords(query)
         if (words.isEmpty()) return emptyList()
+        fun hit(text: String) = names.hay(text).let { hay -> words.all { it in hay } }
         val named = ArrayList<Hit<P>>()
         val holding = ArrayList<Pair<Hit<P>, Int>>()
         for (p in lists) {
-            if (searchHit(words, name(p))) { named += Hit(p, null); continue }
+            if (hit(name(p))) { named += Hit(p, null); continue }
             // the title alone or the artist alone: "with me" is a song, "eminem" an artist; the two run together would match far too much
             val all = songs(p)
-            val byTitle = all.filter { searchHit(words, it.title) }
-            val byArtist = all.filter { searchHit(words, it.artist) }
-            val hit = (byTitle + byArtist).distinct()
-            if (hit.isEmpty()) continue
-            holding += Hit(p, label(byTitle, byArtist, hit)) to hit.size
+            val byTitle = all.filter { hit(it.title) }
+            val byArtist = all.filter { hit(it.artist) }
+            val held = (byTitle + byArtist).distinct()
+            if (held.isEmpty()) continue
+            holding += Hit(p, label(byTitle, byArtist, held)) to held.size
         }
         return (named + holding.sortedByDescending { it.second }.map { it.first }).take(max)
     }

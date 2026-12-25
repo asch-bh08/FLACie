@@ -113,6 +113,8 @@ export class Account {
     this.st.wanted = true; this.short = 0;
     if (this.st.state === 'limit' && !this.resetPassed()) { if (text && !/^Carry on with the board/.test(text)) { (this.st.later ??= []).push(String(text)); this.st.later = this.st.later.slice(-20); this.save(); this.say('at its limit: the message is kept and comes first after the reset'); return true; } this.say('at its limit: starts by itself at the reset'); return false; }
     if (!this.child && !await this.checkLogin()) { this.say('not signed in yet'); return false; }
+    // came from another PC: the chat that lies here is about something older, so it is not opened again
+    if (this.a.chatPerTask && !this.child && this.st.sessionId && /^You carry on here from another PC/.test(text ?? '')) { Object.assign(this.st, { sessionId: null, context: 0, chatItem: null }); delete this.st.note; text = `${this.firstPrompt()}\n\n${text}`; }
     this.prompt(`${text ?? this.firstPrompt()}${this.where()}${this.behind()}${this.timeCheck()}`); return true;
   }
   /** Everyone builds on the newest shared code (4b7): said when a chat's branch is well behind it. */

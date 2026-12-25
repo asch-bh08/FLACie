@@ -19,37 +19,41 @@ function make({ item = '3a1', name = 'The web Home page' } = {}) {
   return { w, s: w.s, d: w.s.d, m, b, go, turnOver };
 }
 test('a full PC: the account with web work is asked to save, and goes only once its turn is over', () => {
-  const x = make(); x.go(7, [95, 60], [10, 30]); const a = x.d.accounts.a1;
+  const x = make(); x.go(7, [60, 95], [10, 30]); const a = x.d.accounts.a1;
   assert.equal(a.leave?.to, 'pc2'); assert.equal(a.host, 'pc1'); assert.match(x.w.got('a1', 'prompt').at(-1).text, /commit and push everything/); assert.equal(x.w.got('a1', 'stop').length, 0);
-  x.turnOver('a1'); x.go(2, [95, 60], [10, 30]); assert.equal(a.host, 'pc2'); assert.equal(a.state, 'working'); assert.match(x.w.got('a1', 'prompt').at(-1).text, /Your item is 3a1/);
+  x.turnOver('a1'); x.go(2, [60, 95], [10, 30]); assert.equal(a.host, 'pc2'); assert.equal(a.state, 'working'); assert.match(x.w.got('a1', 'prompt').at(-1).text, /Your item is 3a1/);
   assert.equal(x.d.accounts.a2.host, 'pc1');
+});
+test('a busy processor moves only an account that is between two tasks: one in the middle would lose what its chat knows (25 Dec)', () => {
+  let x = make(); x.go(12, [95, 60], [10, 30]); assert.equal(x.w.s.d.accounts.a1.leave ?? null, null); assert.equal(x.w.s.d.accounts.a1.host, 'pc1');
+  x = make({ item: null }); x.go(12, [95, 60], [10, 30]); assert.ok(x.w.s.d.accounts.a1.leave || x.w.s.d.accounts.a1.host === 'pc2');
 });
 test('a short peak, or both PCs full, moves nobody', () => {
   const x = make(); x.go(6, [40, 40], [10, 30]); x.go(1, [100, 95], [10, 30]); assert.ok(!x.d.accounts.a1.leave); const y = make(); y.go(20, [95, 95], [95, 95]); for (const a of y.s.list) assert.ok(!a.leave && !a.moving);
 });
 test('phone work stays where the emulator is, and one account always stays there', () => {
-  const x = make({ name: 'The phone app: Home' }); x.go(20, [95, 60], [10, 30]); assert.ok(!x.d.accounts.a1.leave && !x.d.accounts.a2.leave);
-  const y = make(); y.go(20, [95, 60], [10, 30], { pc1: [{ name: 'qemu-system-x86_64.exe', cpu: 80, memMb: 4000, account: 'a1' }] }); assert.ok(!y.d.accounts.a1.leave);
-  const z = make(); z.w.set('a2', 'limit'); z.go(20, [95, 60], [10, 30]); assert.ok(!z.d.accounts.a1.leave);
+  const x = make({ name: 'The phone app: Home' }); x.go(20, [60, 95], [10, 30]); assert.ok(!x.d.accounts.a1.leave && !x.d.accounts.a2.leave);
+  const y = make(); y.go(20, [60, 95], [10, 30], { pc1: [{ name: 'qemu-system-x86_64.exe', cpu: 80, memMb: 4000, account: 'a1' }] }); assert.ok(!y.d.accounts.a1.leave);
+  const z = make(); z.w.set('a2', 'limit'); z.go(20, [60, 95], [10, 30]); assert.ok(!z.d.accounts.a1.leave);
 });
 test('never in the middle of its own build: it waits for that to end', () => {
-  const x = make(), top = { pc1: [{ name: 'dotnet.exe', cpu: 60, memMb: 900, account: 'a1' }] }; x.go(7, [95, 60], [10, 30], top); assert.equal(x.d.accounts.a1.leave?.to, 'pc2');
-  x.turnOver('a1'); x.go(3, [95, 60], [10, 30], top); assert.equal(x.d.accounts.a1.host, 'pc1'); x.go(3, [95, 60], [10, 30]); assert.equal(x.d.accounts.a1.host, 'pc2');
+  const x = make(), top = { pc1: [{ name: 'dotnet.exe', cpu: 60, memMb: 900, account: 'a1' }] }; x.go(7, [60, 95], [10, 30], top); assert.equal(x.d.accounts.a1.leave?.to, 'pc2');
+  x.turnOver('a1'); x.go(3, [60, 95], [10, 30], top); assert.equal(x.d.accounts.a1.host, 'pc1'); x.go(3, [60, 95], [10, 30]); assert.equal(x.d.accounts.a1.host, 'pc2');
 });
 test('no going back and forth: an hour after a move at the earliest, then the other way when that PC is full', () => {
-  const x = make(); x.go(7, [95, 60], [10, 30]); x.turnOver('a1'); x.go(2, [95, 60], [10, 30]); const a = x.d.accounts.a1; assert.equal(a.host, 'pc2');
-  x.d.accounts.a3.pinned = true; x.go(30, [10, 30], [95, 60]); assert.ok(!a.leave); assert.equal(a.host, 'pc2');
-  x.go(35, [10, 30], [95, 60]); x.turnOver('a1'); x.go(3, [10, 30], [95, 60]); assert.equal(a.host, 'pc1');
+  const x = make(); x.go(7, [60, 95], [10, 30]); x.turnOver('a1'); x.go(2, [60, 95], [10, 30]); const a = x.d.accounts.a1; assert.equal(a.host, 'pc2');
+  x.d.accounts.a3.pinned = true; x.go(30, [10, 30], [60, 95]); assert.ok(!a.leave); assert.equal(a.host, 'pc2');
+  x.go(35, [10, 30], [60, 95]); x.turnOver('a1'); x.go(3, [10, 30], [60, 95]); assert.equal(a.host, 'pc1');
 });
 test('a PC the owner uses, one that is off and a small PC with two accounts are never chosen', () => {
-  const x = make(); x.d.hosts.pc2.rest = true; x.go(10, [95, 60], [10, 30]); assert.ok(!x.d.accounts.a1.leave && x.d.accounts.a1.host === 'pc1');
-  const y = make(); y.s.d.accounts.a4 = { ...y.d.accounts.a3, id: 'a4' }; y.go(10, [95, 60], [10, 30]); assert.ok(!y.d.accounts.a1.leave);
+  const x = make(); x.d.hosts.pc2.rest = true; x.go(10, [60, 95], [10, 30]); assert.ok(!x.d.accounts.a1.leave && x.d.accounts.a1.host === 'pc1');
+  const y = make(); y.s.d.accounts.a4 = { ...y.d.accounts.a3, id: 'a4' }; y.go(10, [60, 95], [10, 30]); assert.ok(!y.d.accounts.a1.leave);
 });
 test('the owner takes the PC while an account is on its way: it does not go', () => {
-  const x = make(); x.go(7, [95, 60], [10, 30]); assert.ok(x.d.accounts.a1.leave); x.d.hosts.pc2.rest = true; x.turnOver('a1'); x.go(1, [95, 60], [10, 30]); assert.ok(!x.d.accounts.a1.leave); assert.equal(x.d.accounts.a1.host, 'pc1');
+  const x = make(); x.go(7, [60, 95], [10, 30]); assert.ok(x.d.accounts.a1.leave); x.d.hosts.pc2.rest = true; x.turnOver('a1'); x.go(1, [60, 95], [10, 30]); assert.ok(!x.d.accounts.a1.leave); assert.equal(x.d.accounts.a1.host, 'pc1');
 });
 test('an account that is kept here stays, until it is let go', () => {
-  const x = make(); x.b.pin('a1', true); x.go(10, [95, 60], [10, 30]); assert.ok(!x.d.accounts.a1.leave); x.b.pin('a1', false); x.go(1, [95, 60], [10, 30]); assert.equal(x.d.accounts.a1.leave?.to, 'pc2');
+  const x = make(); x.b.pin('a1', true); x.go(10, [60, 95], [10, 30]); assert.ok(!x.d.accounts.a1.leave); x.b.pin('a1', false); x.go(1, [60, 95], [10, 30]); assert.equal(x.d.accounts.a1.leave?.to, 'pc2');
 });
 test('a full disk and full memory count too', () => {
   const x = make(); x.go(7, [20, 95], [10, 30]); assert.match(x.d.accounts.a1.leave.why, /memory/); const y = make(); y.go(7, [20, 40, 1], [10, 30]); assert.match(y.d.accounts.a1.leave.why, /disk/);

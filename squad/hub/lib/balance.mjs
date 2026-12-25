@@ -47,7 +47,8 @@ export class Balance {
       const why = this.may(from) && this.full(from); if (!why) continue;
       const here = this.on(from); if (s.d.hosts[from].can.includes('phone') && here.length < 2) continue; // someone stays where the emulator is
       const homes = (a) => s.homes(a).slice(1).filter((h) => h.on && h.state !== 'signed-out' && this.room(h.pc) && (s.d.hosts[h.pc].can.includes('phone') || !this.phoneWork(a))).map((h) => h.pc);
-      const a = here.filter((x) => !x.pinned && !x.benched && now - x.since.at > this.r.stay && now - (x.asked ?? -Infinity) > this.r.again && !s.pending(x, 'prompt', 'takeover', 'start', 'stop'))
+      // a busy processor only makes it slower: that move waits until a task is done, or the task goes on without what its chat knew (25 Dec)
+      const cpuOnly = /^its processor/.test(why), a = here.filter((x) => !(cpuOnly && s.itemOf(x)) && !x.pinned && !x.benched && now - x.since.at > this.r.stay && now - (x.asked ?? -Infinity) > this.r.again && !s.pending(x, 'prompt', 'takeover', 'start', 'stop'))
         .map((x) => ({ x, to: homes(x).sort((p, q) => this.on(p).length - this.on(q).length)[0] })).find((c) => c.to);
       if (!a) continue;
       a.x.leave = { to: a.to, why, at: now };

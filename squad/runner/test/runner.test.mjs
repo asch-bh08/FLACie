@@ -139,6 +139,10 @@ test('chatPerTask: told in the middle of a turn, once, when it gets long or anot
   x = perTask({ context: 80000, item: '4a1', chatItem: '3u7' }, { busy: true, child: {} }); x.a.chatCheck(); assert.match(x.live[0], /You claimed 4a1: a new task gets a new chat.*4a1\.md/);
   x = perTask({ context: 80000, item: '3u7', chatItem: '3u7' }, { busy: true, child: {} }); x.a.chatCheck(); assert.equal(x.live.length, 0); delete x.a.a.chatPerTask; x.a.st.context = 300000; x.a.chatCheck(); assert.equal(x.live.length, 0, 'only where it is switched on');
 });
+test('chatPerTask: an account that comes from another PC does not open the old chat there', async () => {
+  const x = perTask({ state: 'stopped', context: 366000, item: null }); await x.a.start('You carry on here from another PC; your work is on squad/a1.'); assert.equal(x.a.st.sessionId, null); assert.match(x.sent[0], /^FULL PROMPT\n\nYou carry on here/);
+  const y = perTask({ state: 'stopped', context: 366000, item: null }); await y.a.start('Look at this'); assert.equal(y.a.st.sessionId, 's', 'any other message goes to its chat');
+});
 test('keepFree: the account stops as at a limit with that much of the 5 hours left, and only then', async () => {
   const { cfg } = setup(); cfg.accounts[0].keepFree = 20; const r = new Runner(cfg), a = r.accounts.get(cfg.accounts[0].id), now = Date.parse('2026-12-22T00:00:00Z'); a.now = () => now; a.child = {};
   a.st.usage = { fiveHour: 79, weekly: 99, resetsAt: '2026-12-22T02:00:00Z' }; assert.equal(a.kept(), false); a.st.usage.fiveHour = 80; assert.equal(a.kept(), true);

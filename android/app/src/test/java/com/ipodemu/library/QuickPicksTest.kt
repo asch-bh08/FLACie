@@ -72,4 +72,12 @@ class QuickPicksTest {
     @Test fun withNoHistoryThereAreNoPicksInsteadOfRandomOnes() {
         assertTrue(QuickPicks.pick(songs, none, emptyList(), emptySet(), 1, now, emptySet()).isEmpty())
     }
+
+    @Test fun aRowHoldsOneVersionOfASong() {
+        // 4j9: a hit and its mixes, all played, are one song in the row
+        val versions = listOf("Glow", "Glow (Club Mix)", "Glow Extended Mix", "Glow - Live").mapIndexed { i, t -> song(900 + i, "Aurora", "Glow single $i", t) }
+        val jf = versions.map { JfPlay(idOf(it), 20, now - 10 * 86_400_000L, false) }
+        val picks = QuickPicks.pick(songs + versions, none, jf, emptySet(), 1, now, emptySet())
+        assertEquals(1, picks.count { it.title.startsWith("Glow") }); assertEquals(20, picks.size)
+    }
 }

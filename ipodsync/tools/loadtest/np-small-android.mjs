@@ -63,9 +63,10 @@ async function djWalk(size) {
   await tapNav('Home');
   for (let i = 0; i < 6; i++) { drag(W / 2, H * .35, W / 2, H * .75); await sleep(400); }
   await sleep(1500);
-  const places = [], on = [], seen = new Set(); let last = '', same = 0;
+  const places = [], on = [], seen = new Set(); let last = '', same = 0, mixes = null;
   for (let step = 0; step < 90 && same < 2; step++) {
     const u = await read(), dj = u.find(isDj), plays = u.filter(isPlay);
+    if (!step) mixes = plays.find((p) => /Mixes for you/.test(label(p))) ?? null;   // where it starts: Home at its top
     if (dj) { for (const p of plays) if (overlap(dj, p)) { on.push(`step ${step}: ${label(p)} ${p.x1},${p.y1}-${p.x2},${p.y2} under DJ ${dj.x1},${dj.y1}-${dj.x2},${dj.y2}`); snap(`${size}-dj-over-${on.length}`); }
       places.push({ dj, plays }); }
     const now = u.map((x) => `${label(x)}@${x.cy}`).join(); same = now === last ? same + 1 : 0; last = now;
@@ -80,7 +81,9 @@ async function djWalk(size) {
   const [rx, ry] = [...count].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number), d = places[0].dj, rest = { x1: rx, y1: ry, x2: rx + d.w, y2: ry + d.h };
   for (const { plays } of places) for (const p of plays) if (overlap(rest, p)) seen.add(label(p));
   check(`${size}, 4j1: a Play button did come to the button's own place (else nothing was tried)`, seen.size > 0, [...seen].join(', ') || 'none came there');
-  if (size === 'phone') check(`${size}, 4j1: Mixes for you's Play was one of them`, [...seen].some((s) => /Mixes for you/.test(s)), [...seen].join(', '));
+  // (a scroll only takes Mixes for you's Play up: where it starts above the button's place, as on the tall phone, it can never come there, 25 Dec)
+  if (mixes && mixes.y2 <= rest.y1) console.log(`SKIP ${size}, 4j1: Mixes for you's Play starts above the button's place (${mixes.y2} over ${rest.y1})`);
+  else check(`${size}, 4j1: Mixes for you's Play was one of them`, [...seen].some((s) => /Mixes for you/.test(s)), [...seen].join(', '));
 }
 
 // ---- Now Playing ----
@@ -139,34 +142,47 @@ async function mark(size, must) {
 const GRAPHS = /^(Ribbons|Round bars|Landscape|Drops|Spectrum|Visualizer|Spectrogram|Loudness|Circle|Waveform|Orbit|Skyline|Dust|Bars|Aura|Stereo|Mono)$/;
 const isSwitch = (x) => /^Breathing cover, (on|off)\b/.test(label(x));
 const tiles = (u) => u.filter((x) => GRAPHS.test(label(x)));
+// the whole Ribbons tile: a sliver of it under the top bar passed for the wall's top, was pressed, and nothing opened (25 Dec)
+const wholeRibbons = (u) => tiles(u).find((x) => label(x) === 'Ribbons' && x.h >= 90 * DP);
 const openGraph = (u) => u.map((x) => /^(.+?)\. .*Tap for all the graphs/.exec(x.desc || label(x))?.[1]).find(Boolean);
 /** A finger inside the wall: from its lowest graph up (or down) by a good part of it; the wall is only a part of the screen. */
 const wallDrag = async (u, down = false) => {
-  const t = [...tiles(u), ...u.filter((x) => isSwitch(x) || /^Bit rate, /.test(label(x)))]; if (!t.length) return false;
+  const all = [...tiles(u), ...u.filter((x) => isSwitch(x) || /^Bit rate, /.test(label(x)))]; if (!all.length) return false;
+  const big = all.filter((n) => n.h >= 30 * DP), t = big.length ? big : all;   // (the finger is not put on a sliver at the wall's edge)
   const x = t[0].cx, low = Math.max(...t.map((n) => n.cy)), high = Math.min(...t.map((n) => n.cy)), far = Math.max(low - high, 90 * DP);
   if (down) drag(x, high, x, Math.min(H - 60 * DP, high + far)); else drag(x, low, x, Math.max(60 * DP, low - far));
   await sleep(1100); return true;
 };
+/** Drags the wall until [there] or until two drags in a row moved nothing (one finger now and then does nothing on a slow emulator: the walk took that for the wall's end, 25 Dec). */
+const wallTo = async (u, there, down = false) => {
+  let last = '', same = 0;
+  for (let i = 0; i < 24 && !there(u) && same < 2; i++) {
+    if (!await wallDrag(u, down)) break; u = await read();
+    const now = u.map((x) => `${label(x)}@${x.cy}`).join(); same = now === last ? same + 1 : 0; last = now;
+  }
+  return u;
+};
 async function visualisers(size) {
   let u = await openNowPlaying(); if (!u) { check(`${size}, 4j0: Now Playing opens`, false, words(dump())); return; }
   const button = (v) => v.find((x) => /^(Visuals|Visualisers)$/.test(label(x)));
-  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); u = await read(); } }
+  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); u = await read(); }
+    // with big text on the smallest phone the sheet lists Visualisers below what it shows at first: scrolled to (25 Dec)
+    for (let i = 0; i < 6 && !button(u); i++) { drag(W / 2, H * .85, W / 2, H * .55); await sleep(900); u = await read(); } }
   const b = button(u); if (b) { tapNode(b); await sleep(2500); }
   u = await read(); if (!tiles(u).length && openGraph(u)) { key('KEYCODE_BACK'); await sleep(1500); u = await read(); }
   check(`${size}, 4j0: the visualisers open on their wall`, !!b && tiles(u).length > 0, words(u)); if (!tiles(u).length) return;
-  for (let i = 0; i < 16 && !tiles(u).some((x) => label(x) === 'Ribbons'); i++) { if (!await wallDrag(u, true)) break; u = await read(); }
+  u = await wallTo(u, wholeRibbons, true);
   snap(`${size}-wall-top`);
   { const s = u.find(isSwitch), first = tiles(u)[0]; check(`${size}, 4j0: no switch over the graphs`, !s || (!!first && s.cy > first.cy), s ? `switch at ${s.cy}` : ''); }
-  let last = '';
-  for (let i = 0; i < 24; i++) { const now = u.map((x) => `${label(x)}@${x.cy}`).join(); if (now === last) break; last = now; if (!await wallDrag(u)) break; u = await read(); }
+  u = await wallTo(u, (v) => v.some((x) => isSwitch(x) && x.h >= 58 * DP));
   snap(`${size}-wall-end`);
   const s = u.find(isSwitch), rate = u.find((x) => /^Bit rate, /.test(label(x)));
   check(`${size}, 4j0: the switch is at the wall's end, under Bit rate`, !!s && !!rate && s.cy > rate.cy && tiles(u).every((t) => t.cy < s.cy), s ? `switch ${s.y1}-${s.y2}, Bit rate ${rate ? rate.y2 : 'not in sight'}` : words(u));
   check(`${size}, 4j0: it is whole`, !!s && s.x1 >= 0 && s.x2 <= W && s.h >= 58 * DP, s ? `${s.w}x${s.h} at ${s.x1},${s.y1} on ${W}x${H}` : 'not there');
   check(`${size}, 4j0: on, and its second line says it moves with the music`, !!s && label(s) === 'Breathing cover, on. Moves softly with the music', s ? label(s) : 'not there');
   // 4i8: a few graphs open while the song plays, for the eye
-  for (let i = 0; i < 16 && !tiles(u).some((x) => label(x) === 'Ribbons'); i++) { if (!await wallDrag(u, true)) break; u = await read(); }
-  const r = tiles(u).find((x) => label(x) === 'Ribbons'); if (r) { tapNode(r); await sleep(2000); }
+  u = await wallTo(u, wholeRibbons, true);
+  const r = wholeRibbons(u); if (r) { tapNode(r); await sleep(2000); }
   u = await read(); check(`${size}, 4i8: a graph opens`, openGraph(u) === 'Ribbons', openGraph(u) ?? words(u));
   const live = async (name) => { key('KEYCODE_MEDIA_PLAY'); await sleep(2500); snap(`${size}-graph-${name}`); await pause(); console.log(`LOOK ${size}, 4i8: no cover behind ${name} (${size}-graph-${name}.png)`); };
   if (openGraph(u)) await live('ribbons');

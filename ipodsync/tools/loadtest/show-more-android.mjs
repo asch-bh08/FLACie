@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, label, tapNode, tapAt, typeText, key, waitUi, dump, shot, drag, mediaSession } from './adbui.mjs';
 import { signIn, welcomeAway } from './signin-ui.mjs';
+import { fitsEverywhere } from './sizes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -108,8 +109,13 @@ async function main() {
 
   // 3. a station's own page: three songs, then Show more
   async function station(size, full) {
-    for (let i = 0; i < 40 && !all(/^Find a station or make a mix$/).some(inSight); i++) { up(); await sleep(700); }
-    const f = all(/^Find a station or make a mix$/).filter(inSight).pop(); if (f) tapAt(f.cx, f.cy); await sleep(900); typeText('testmix'); await sleep(1500); await keyboardAway();
+    // the field is at the page's top: all of it under the page's bar (its first edge was enough, the press went beside it, and the letters moved the focus to Back).
+    // Then the word is read back, and typed again when it is not there (25 Dec)
+    const field = () => all(/^Find a station or make a mix$/).filter((x) => inSight(x) && x.y1 > (all(/^Back$/)[0]?.y2 ?? 0)).pop(), typed = () => (dump() ?? []).some((x) => /testmix/.test(x.text ?? ''));
+    for (let i = 0; i < 40 && !field(); i++) { up(); await sleep(700); }
+    for (let i = 0; i < 3 && !typed(); i++) { const f = field(); if (f) tapAt(f.cx, f.cy); await sleep(1500); typeText('testmix'); await sleep(1500); }
+    if (!check(`${size}, the word stands in Radio's search field`, typed())) return;
+    await keyboardAway();
     const r = await reach((u) => u.find((x) => /^testmix Radio$/.test(label(x)) && inSight(x)), 10); if (r) tapNode(r);
     const head = await waitUi((n) => has(n, 'Test Mix One'), 40000, 1200); step(`${size}-3-station`);
     if (!check(`${size}, the station's page opens`, head)) return;
@@ -132,6 +138,9 @@ async function main() {
     tapNode(c); await sleep(1800); const d = await more(20);
     if (!check(`${size}, the station: ...then all of them`, d && label(d) === 'Show all 20', d ? label(d) : 'no button')) return;
     tapNode(d); await sleep(1800); const e = await seen(); step(`${size}-3-station-all`); check(`${size}, the station: ...and no button is left`, !e, e ? label(e) : '');
+    // the same page, from its top, on the sizes the loop below does not have (a common phone with big text, the open fold) and past no side
+    for (let i = 0; i < 12; i++) { up(); await sleep(300); }
+    await fitsEverywhere({ name: 'station', there: /^Song 3\b/, check, shots: SHOTS });
   }
 
   /** FLACie closed whole before the screen or the text size changes. */

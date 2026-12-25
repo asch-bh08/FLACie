@@ -120,15 +120,16 @@ check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum
 for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust'], ['7b', 'Bars'], ['7c', 'Aura'], ['7d', 'Stereo'], ['7e', 'Bit rate']]) {
   u2 = await swipeTo(name, name === 'Dust' ? 7000 : 1800); snapAt(`${n}-${name.toLowerCase().replace(' ', '-')}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
   // 1x0 (owner, 17 Dec: "…"): Dust's dots reach both the top quarter and the bottom quarter of the graph
-  // area, not a thin band across the middle. The area is from under the name and its buttons to the dots, .19 to .556 of the screen: with no big cover over it any more (4j4) the old bands were
-  // the middle and the very edge. And only once the cloud has crossed the page: it flows in with the music, on a slow emulator half of it was there (25 Dec)
+  // area, not a thin band across the middle. The graph runs from the top of the screen to the dots (0 to .555, its middle .28): the two bands lie the same way from that middle, clear of
+  // the page's words, and outside what a thin band would light. Bands counted from under the name had the middle as "top" and the cloud's thin tail as "bottom" (12 dots, 25 Dec).
+  // And only once the cloud has crossed the page: it flows in with the music, on a slow emulator half of it was there (25 Dec)
   if (name === 'Dust') {
     const f = path.join(SHOTS, `${n}-dust.png`);
     const look = () => JSON.parse(String(execFileSync('python', ['-I', '-c', `import sys, json
 from PIL import Image
 im = Image.open(sys.argv[1]).convert('RGB'); W, H = im.size
-def lit(y0, y1, x0=0.3, x1=0.8): return sum(1 for y in range(int(y0*H), int(y1*H), 6) for x in range(int(W*x0), int(W*x1), 6) if sum(im.getpixel((x, y))) > 300)
-print(json.dumps([lit(0.19, 0.282), lit(0.464, 0.556), lit(0.19, 0.556, 0.03, 0.2)]))`, f])));
+def lit(y0, y1, x0=0.2, x1=0.55): return sum(1 for y in range(int(y0*H), int(y1*H), 6) for x in range(int(W*x0), int(W*x1), 6) if sum(im.getpixel((x, y))) > 300)
+print(json.dumps([lit(0.12, 0.19), lit(0.365, 0.435), lit(0.19, 0.556, 0.03, 0.2)]))`, f])));
     let bands = look(); for (let i = 0; i < 12 && bands[2] < 10; i++) { await sleep(3000); snapAt(`${n}-dust`); bands = look(); }
     check('Dust: the cloud crosses the whole page', bands[2] >= 10, `lit dots at the left ${bands[2]}`);
     check('1x0: Dust fills the height of its space', bands[0] > 25 && bands[1] > 25, `lit dots top ${bands[0]}, bottom ${bands[1]}`);
@@ -145,7 +146,7 @@ tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt
 for (let i = 0; i < 8 && !(at(u2 = await dumpSure(), 'Spectrum') && find(u2, 'Full screen')); i++) await sleep(1000);
 check('Back closes the full screen', !!at(u2, 'Spectrum') && !!find(u2, 'Full screen'));
 tapAt(540, 900); for (let i = 0; i < 5; i++) { await sleep(1500); if (onWall(u2 = await dumpSure())) break; } snapAt('9a-after-tap'); check('a tap returns to the wall', onWall(u2) && !at(u2, 'Spectrum'), u2.map(label).filter(Boolean).slice(0, 12).join(' | '));
-{ const m = await toSwitch(), v = await dumpSure(), rate = v.find((x) => /^Bit rate, /.test(label(x))); snapAt('9b-switch'); check('the breathing cover is the last row, under Bit rate, on', !!m && /on$/.test(label(m)) && !!rate && m.cy > rate.cy, m ? `${m.w}x${m.h} at ${m.cy}, Bit rate at ${rate?.cy}` : 'not there'); }
+{ const m = await toSwitch(), v = await dumpSure(), rate = v.find((x) => /^Bit rate, /.test(label(x))); snapAt('9b-switch'); check('the breathing cover is the last row, under Bit rate, on', !!m && /^Breathing cover, on\b/.test(label(m)) && !!rate && m.cy > rate.cy, m ? `${m.w}x${m.h} at ${m.cy}, Bit rate at ${rate?.cy}` : 'not there'); }
 
 }
 

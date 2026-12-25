@@ -18,27 +18,27 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "4j8-pages-sound.spec.ts: on a slow line the glows' silent copy waits until the song has 8 s in hand; a song with no lyrics clean; radio, mobile data and iPhone make no copy at all",
-   "phone": null
+   "phone": "none: the fault is not on the phone (measured, runs 51670546410 and 51675246224), and nothing of the phone app was changed for it"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "none: only what the glows listen to changed, nothing is laid out differently",
-   "phone": null
+   "phone": "none: the fault is not on the phone (measured, runs 51670546410 and 51675246224), and nothing of the phone app was changed for it"
   },
   {
    "name": "Not slower than before, opening and scrolling",
    "web": null,
-   "phone": null
+   "phone": "none: the fault is not on the phone (measured, runs 51670546410 and 51675246224), and nothing of the phone app was changed for it"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": null,
-   "phone": null
+   "phone": "none: the fault is not on the phone (measured, runs 51670546410 and 51675246224), and nothing of the phone app was changed for it"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "the silent copy never competes with the song: a slow line gets it only once the song is well ahead (new test)",
-   "phone": null
+   "phone": "none: the fault is not on the phone (measured, runs 51670546410 and 51675246224), and nothing of the phone app was changed for it"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",

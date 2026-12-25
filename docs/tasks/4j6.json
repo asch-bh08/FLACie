@@ -43,7 +43,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": null,
-   "phone": null
+   "phone": "none: nothing runs on opening or scrolling; one timer of ten seconds, only while a song that should play is silent"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

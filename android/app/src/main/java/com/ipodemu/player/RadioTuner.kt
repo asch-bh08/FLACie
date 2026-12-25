@@ -164,7 +164,7 @@ internal fun RadioTuner(stops: List<DialStop>, on: String?, modifier: Modifier =
         LazyRow(Modifier.fillMaxWidth().nestedScroll(DialKeepsItsDrag).semantics { contentDescription = "Stations: swipe to change station" }, at, contentPadding = PaddingValues(horizontal = side), flingBehavior = rememberSnapFlingBehavior(at, SnapPosition.Center)) {
             itemsIndexed(stops, key = { _, s -> s.id }) { i, st ->
                 fun off(): Float { val l = at.layoutInfo; val v = l.visibleItemsInfo.firstOrNull { it.index == i } ?: return Float.MAX_VALUE; return v.offset + v.size / 2f - (l.viewportStartOffset + l.viewportEndOffset) / 2f }
-                Column(Modifier.width(wide).clickable(remember { MutableInteractionSource() }, null) { byHand = false; onTuned(st.id) }
+                Column(Modifier.lively().width(wide).clickable(remember { MutableInteractionSource() }, null) { byHand = false; onTuned(st.id) }
                     .semantics(mergeDescendants = true) { contentDescription = "Play ${st.name}"; role = Role.Button; selected = st.id == on }
                     .padding(top = if (mini) 9.dp else 16.dp, start = 4.dp, end = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (mini) 2.dp else 6.dp)) {
                     DialFace(st, face, Modifier.graphicsLayer { val z = Dial.zoom(off(), wide.toPx()); scaleX = z; scaleY = z }.then(if (st.id == on) Modifier.border(if (mini) 2.dp else 3.dp, Color.White, if (st.kind == DialKind.MIX) RoundedCornerShape(face * .22f) else CircleShape) else Modifier))
@@ -183,7 +183,7 @@ private fun Modifier.dialGlass() = background(Color(0x8C0B0D0F)).background(Brus
 
 /** ● ON AIR, LIVE or MIX, over a station's name. */
 @Composable
-internal fun AirWord(word: String, dot: Boolean, modifier: Modifier = Modifier, size: Float = 12f) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun AirWord(word: String, dot: Boolean, modifier: Modifier = Modifier, size: Float = 11f) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     if (dot) Box(Modifier.size(8.dp).clip(CircleShape).background(LiveRed))
     KitTxt(word, KitStyle.SMALL, ipod = size, weight = FontWeight.ExtraBold)
 }

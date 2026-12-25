@@ -25,9 +25,7 @@ class ButtonsAnswerTest {
         "LibraryCovers.kt" to 1,  // a playlist card: its cover lifts (pressLift)
         "PlayerUi.kt" to 1,       // the dim ground behind a pop-up
         "Widgets.kt" to 1,        // the helper under the iPod-shared buttons, which carry pressSpring
-        // 25 Dec: being changed by other work; take the line out when they have the press
-        "DjHelperUi.kt" to 2,     // the dim ground, and the tip card
-        "RadioTuner.kt" to 1,     // a station on the dial
+        "DjHelperUi.kt" to 1,     // the dim ground: a tap there only shuts the box, nothing there to press (25 Dec, 3t3)
     )
     private val tap = Regex("""\.(?:clickable|combinedClickable|selectable|toggleable)\b\s*[({]""")
     private val gives = Regex("""\b(?:lively|pressLift|pressSpring)\(""")

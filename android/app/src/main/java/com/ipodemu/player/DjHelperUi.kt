@@ -268,7 +268,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
                 .windowInsetsPadding(keys.add(androidx.compose.foundation.layout.WindowInsets(bottom = 12.dp)).union(androidx.compose.foundation.layout.WindowInsets(bottom = rests)))
         if (open || tip) Column(place, horizontalAlignment = Alignment.End) {
             // (clear of the letters at a list's right side: it lay over W to Z, 25 Dec)
-            if (tip && !open) Column(Modifier.padding(end = 40.dp).widthIn(max = 280.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4F2F6)).clickable { tip = false }.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            if (tip && !open) Column(Modifier.lively().padding(end = 40.dp).widthIn(max = 280.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF4F2F6)).clickable { tip = false }.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 KitTxt("Ask your DJ", KitStyle.SMALL, ipod = 14f, weight = FontWeight.Bold, color = Color(0xFF17171E))
                 KitTxt("Hold Search and ask it how to do anything in FLACie.", KitStyle.SMALL, ipod = 14f, color = Color(0xFF17171E), maxLines = 4)
             }

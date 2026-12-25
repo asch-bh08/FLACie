@@ -27,6 +27,8 @@ test('Settings opens the same box for who can\'t hold a button, and says how to 
     const box = page.getByRole('textbox', { name: 'Ask the DJ how to do something' }); await expect(box).toBeFocused(); await page.waitForTimeout(400);
     const c = (await page.locator('.djh-card').boundingBox())!; expect(c.x).toBeGreaterThanOrEqual(0); expect(c.x + c.width).toBeLessThanOrEqual(width); expect(c.y + c.height).toBeLessThanOrEqual(height);
     await page.screenshot({ path: `test-results/shots/4k8-ask-${width}.jpg`, type: 'jpeg', quality: 80 });
-    await page.getByRole('button', { name: 'Close the DJ helper' }).click(); await expect(box).toHaveCount(0);
+    // asked, closed and opened again: an empty box, never the last question
+    await box.fill('sleep timer'); await page.getByRole('button', { name: 'Close the DJ helper' }).click(); await expect(box).toHaveCount(0);
+    await row.getByRole('button').click(); await expect(box).toHaveValue(''); await page.getByRole('button', { name: 'Close the DJ helper' }).click(); await expect(box).toHaveCount(0);
   }
 });

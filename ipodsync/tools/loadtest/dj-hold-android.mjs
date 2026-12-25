@@ -54,6 +54,11 @@ for (const [name, size, density, font] of [['usual', null, 0, 1], ['small, big t
   check(`${name}: Search held opens the question box`, !!b);
   check(`${name}: ...all on the screen`, !!b && b.cx - b.w / 2 >= 0 && b.cx + b.w / 2 <= w && b.cy > 0 && b.cy < h, b ? `${b.cx},${b.cy} ${b.w}x${b.h}` : '');
   await clear(name, `hold-${size ? 'small' : 'usual'}`);
+  // asked, closed and held again: an empty box, never the last question (4k8)
+  if (!size) {
+    sh('input text timer'); const typed = !!await waitUi((v) => v.some((x) => box(x) && x.text === 'timer'), 6000, 700); await keysAway(); await close(); n = await hold(s);
+    check(`${name}: held again, the box is empty`, typed && !!n?.some((x) => box(x) && x.text !== 'timer'), typed ? '' : 'nothing was typed');
+  }
   await keysAway();
   check(`${name}: closed again`, await close());
 }

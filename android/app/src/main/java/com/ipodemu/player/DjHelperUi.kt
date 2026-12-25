@@ -169,7 +169,8 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     val field = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(DjSpot.asked) {
         if (!DjSpot.asked) return@LaunchedEffect
-        tip = false; open = true
+        tip = false; if (!open) { q = ""; answer = null; doIt = null }   // a new question each time, never the last one (4k8)
+        open = true
         delay(120); try { field.requestFocus() } catch (_: Exception) { }
         DjSpot.asked = false
     }

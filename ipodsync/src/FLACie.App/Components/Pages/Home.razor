@@ -701,7 +701,7 @@ else
 
     // ---- the grid: random picks of every kind, labelled (owner, 12 Dec: "…") ----
     List<Sel> grid = []; long gridFor = -1;
-    sealed record Dealt(int Seed, long At);
+    sealed record Dealt(int Seed, long At, Built Drawn);
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UserSession, Dealt> dealt = new();
     void BuildGrid(bool again = false)
     {
@@ -712,7 +712,7 @@ else
         // the page the server draws and the live one that takes its place a moment later deal the same picks (4i2, 24 Dec): each dealt its own, so the tiles changed as
         // the page went live and both sets of covers were fetched. The drawn page leaves its seed, the live one takes it, once
         var seed = Random.Shared.Next();
-        if (!RendererInfo.IsInteractive) dealt.AddOrUpdate(Session, new Dealt(seed, Environment.TickCount64));
+        if (!RendererInfo.IsInteractive) dealt.AddOrUpdate(Session, new Dealt(seed, Environment.TickCount64, new(default, shelves, moods, RepeatArtists)));
         else if (!again && grid.Count == 0 && dealt.TryGetValue(Session, out var d)) { dealt.Remove(Session); if (Environment.TickCount64 - d.At < 60_000) seed = d.Seed; }
         var rnd = new Random(seed); var picks = new List<Sel>();
         T? OneOf<T>(IReadOnlyList<T> l) => l.Count == 0 ? default : l[rnd.Next(l.Count)];
@@ -815,6 +815,9 @@ else
         // shelves already on screen never change under the person's pointer (Quick picks used to swap two or three times as Home opened: the library loading,
         // then the play counts arriving; owner, 1 Nov): newer ones are kept and show the next time Home opens, as on Android
         built.TryGetValue(Session, out var b);
+        // the live page that takes the drawn one's place keeps its shelves too: newer ones were ready by then after anything was heard, and the same seed dealt
+        // other picks from them (4i2, 25 Dec). They show the next time Home opens, like any newer shelves
+        if (RendererInfo.IsInteractive && shelves.Count == 0 && dealt.TryGetValue(Session, out var d) && d.Drawn.Shelves.Count > 0 && Environment.TickCount64 - d.At < 60_000) (_, shelves, moods, RepeatArtists) = d.Drawn;
         if (b is not null && shelves.Count == 0) { shelves = b.Shelves; moods = b.Moods; RepeatArtists = b.Repeat; }
         if (b is not null && b.Key.Equals(key)) { BuildGrid(); return; }
         // working them out takes a while with a big library and a long listening log, and ran on the thread that answers clicks: pressing Home kept the

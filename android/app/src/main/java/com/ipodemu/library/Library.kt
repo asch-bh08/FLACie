@@ -15,7 +15,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-class Group(val name: String, val tracks: List<Track>, val artKey: String?)
+class Group(val name: String, val tracks: List<Track>, val artKey: String?) {
+    /** The name's search words, worked out once: Search asked them of every artist three times for each letter typed, on the main thread (4i2, 25 Dec). */
+    val nameWords: List<String> by lazy(LazyThreadSafetyMode.PUBLICATION) { SearchRank.words(name) }
+}
 
 class Library(ctx: Context, val art: ArtCache) {
     /** Where [tracks]/[playlists] currently come from. Switching does not forget the other side:

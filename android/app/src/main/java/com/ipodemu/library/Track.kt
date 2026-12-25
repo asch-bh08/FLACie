@@ -171,9 +171,11 @@ fun fixMojibake(s: String): String {
 fun searchWords(query: String): List<String> = searchFold(query).split(' ').map { w -> w.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }
 fun searchHit(words: List<String>, vararg fields: String): Boolean {
     if (words.isEmpty()) return false
-    val hay = searchFold(fields.joinToString(" ")).filter { it.isLetterOrDigit() }
+    val hay = searchHay(fields.joinToString(" "))
     return words.all { it in hay }
 }
+/** The text [searchHit] looks for its words in. */
+fun searchHay(text: String): String = searchFold(text).filter { it.isLetterOrDigit() }
 private fun searchFold(s: String): String =
     java.text.Normalizer.normalize(s.lowercase().replace("&", " and ").replace("+", " and "), java.text.Normalizer.Form.NFD).replace(diacritics, "")
 private val diacritics = Regex("""\p{Mn}+""")

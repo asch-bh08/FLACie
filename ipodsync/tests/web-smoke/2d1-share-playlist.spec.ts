@@ -74,7 +74,7 @@ test('share a playlist: Make public, then people one by one', async ({ browser }
 // 25 Dec (2d1, reopened): no phone anywhere. FLACie on the web takes the playlist to Jellyfin itself, so what one shares the other has on the page that is already open
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 test('shared on the web alone: the other person has it at once, and taken back it is gone', async ({ browser, request }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const g = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await signIn(g, 'guest');
   const s = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(); await signIn(s, 'sharer');
   await g.goto('/playlists'); await g.waitForTimeout(1500);
@@ -98,7 +98,9 @@ test('shared on the web alone: the other person has it at once, and taken back i
   try { await request.get(`${MOCK}/__lists?down=1`); await sheet.getByRole('button', { name: 'Share with guest' }).click(); await expect(sheet.getByTestId('share-late')).toBeVisible({ timeout: 15_000 });
     await s.setViewportSize({ width: 320, height: 568 }); await s.waitForTimeout(400); expect(await sheet.evaluate((e) => e.scrollWidth > e.clientWidth + 1)).toBe(false); await s.screenshot({ path: 'test-results/share-late-320.png' }); await s.setViewportSize({ width: 1280, height: 800 });
   } finally { await request.get(`${MOCK}/__lists?down=0`); }
-  await sheet.getByRole('button', { name: /Shared with guest/ }).click(); await expect(sheet.getByTestId('share-late')).toHaveCount(0, { timeout: 15_000 });
+  // back again: it goes by itself and the words go too, with nothing pressed (it tries again about once a minute)
+  await expect(sheet.getByTestId('share-late')).toHaveCount(0, { timeout: 100_000 }); await expect(theirs).toBeVisible({ timeout: 10_000 });
+  await sheet.getByRole('button', { name: /Shared with guest/ }).click(); await expect(anywhere).toHaveCount(0, { timeout: 15_000 });
   const at = await lists(); const l = at.lists.find((x) => x.Name === name)!; expect(l.OpenAccess).toBe(false); expect(l.Shares).toEqual([]);
   // nobody wrote a playlist that is not their own
   expect(at.writes.filter(([who, , what]) => at.lists.some((x) => x.Name === what && x.owner !== who))).toEqual([]);

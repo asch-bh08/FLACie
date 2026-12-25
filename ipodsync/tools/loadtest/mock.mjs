@@ -202,6 +202,7 @@ const jamPause = (g) => { g.pos = jamAt(g); g.on = false; jamCommand(g, 'Pause',
 const jamJoined = (g, token) => jamTell(token, { GroupId: g.id, Type: 'GroupJoined', Data: { GroupId: g.id, GroupName: g.name, Participants: g.people.map((x) => x.name), State: 'Idle' } });
 
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
+let listsDown = false;
 const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => r(b)); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const authed = (req, u) => isDad(req) || /Token="mock-token"/.test(req.headers.authorization || '') || req.headers['x-emby-token'] === 'mock-token' || u.searchParams.get('ApiKey') === 'mock-token' || u.searchParams.get('api_key') === 'mock-token';
@@ -213,6 +214,9 @@ http.createServer(async (req, res) => {
   if (p === '/__mock') return json(res, 200, { mock: true });   // marker: every test harness checks this before it talks to a Jellyfin
   if (p === '/__stats') return json(res, 200, { ...stats, config: cfg, seconds: (Date.now() - stats.since) / 1000, sockets: sockets.size, libraryCount: songs.length,
     avgLatencyMs: stats.latencyN ? Math.round(stats.latencyMsSum / stats.latencyN) : 0 });
+  // ?down=1: the account and its playlists cannot be saved, as with a server that is away; down=0 it is back (2d1)
+  if (p === '/__playlists' && q.has('down')) listsDown = q.get('down') === '1';
+  if (listsDown && m !== 'GET' && /^\/(Playlists|DisplayPreferences)/.test(p)) { await readBody(req); return json(res, 503, {}); }
   if (p === '/__playlists') return json(res, 200, [...jfLists.values()]);
   // ?drop=tester&hold=ms: that person's line breaks, and a new one is refused for so long (3h2)
   if (p === '/__jam' && q.has('drop')) { const t = 'mock-token' + (q.get('drop') === 'Dad' ? '-dad' : ''); jamShut.set(t, Date.now() + Number(q.get('hold') || 0)); for (const s of jamSocks.get(t) ?? []) s.destroy(); }

@@ -473,7 +473,7 @@ public sealed partial class UserSession
         }
         Exception? failure = null;
         if (Nas is { } na) try { await Task.Run(() => NasClient.WriteText(na, na.ProfilePath, indented), ct); } catch (Exception e) { failure = e; }
-        if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); var saved = JsonNode.Parse(compact)!.AsObject(); lock (listLock) { atAccount = ListsOf(saved); looksAtAccount = LooksOf(saved); } } catch (Exception e) { failure = e; }
+        if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); var saved = JsonNode.Parse(compact)!.AsObject(); lock (listLock) { atAccount = ListsOf(saved); looksAtAccount = LooksOf(saved); } unsaved = false; } catch (Exception e) { if (!ct.IsCancellationRequested) { unsaved = true; ListsBehind = true; } failure = e; }
         if (failure is not null) throw failure;
     }
 

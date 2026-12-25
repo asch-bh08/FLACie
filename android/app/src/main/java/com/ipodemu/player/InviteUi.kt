@@ -279,6 +279,9 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
                     }
                     SwitchPill(pub)
                 }
+                // what is not true yet is said, as on the web, and goes away by itself once the server has it
+                if (app.account.cannotShare) KitTxt("This Jellyfin is too old to share playlists: it needs version 10.9 or newer.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp))
+                else if (app.account.notSent) KitTxt("Jellyfin isn't answering, so nobody sees this change yet. FLACie keeps trying.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 5, modifier = Modifier.padding(top = 10.dp))
                 KitTxt("Or share it with people, one by one:", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 val list = people
                 when {

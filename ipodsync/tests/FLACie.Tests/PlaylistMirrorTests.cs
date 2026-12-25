@@ -18,7 +18,7 @@ public class PlaylistMirrorTests
     sealed class Server : HttpMessageHandler
     {
         public readonly List<List> Lists = []; public readonly ConcurrentDictionary<string, string> Profiles = new(); public readonly List<string> Writes = [];
-        public bool Down; int next;
+        public bool Down, Shut; int next;
         static HttpResponseMessage Say(HttpStatusCode c, string json = "") => new(c) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         public List Add(string owner, string name, bool open = false, string[]? shares = null, params string[] ids) { var l = new List { Id = "pl" + ++next, Name = name, Owner = owner, Open = open, Shares = [.. shares ?? []], Ids = [.. ids] }; Lists.Add(l); return l; }
 
@@ -30,6 +30,7 @@ public class PlaylistMirrorTests
             {
                 if (path.Contains("/DisplayPreferences/"))
                 {
+                    if (Shut && r.Method == HttpMethod.Post) return Say(HttpStatusCode.BadRequest);
                     if (r.Method == HttpMethod.Post) { Profiles[who] = JsonNode.Parse(body!)!["CustomPrefs"]!["ipodplayer.profile"]!.GetValue<string>(); return Say(HttpStatusCode.NoContent); }
                     return Say(HttpStatusCode.OK, new JsonObject { ["CustomPrefs"] = new JsonObject { ["ipodplayer.profile"] = Profiles.GetValueOrDefault(who, "null") } }.ToJsonString());
                 }
@@ -164,6 +165,21 @@ public class PlaylistMirrorTests
         at.Down = true; Assert.False(await dad.SaveSharedAsync(dj, p.Id)); Assert.True(dad.ListsBehind); Assert.True(dad.CarryDue);
         at.Down = false; await dad.CarryAgainAsync(dj);
         Assert.Equal(["sam"], at.Lists.Single().Shares); Assert.False(dad.ListsBehind); Assert.True(await dad.SaveSharedAsync(dj, p.Id));
+    }
+
+    /// <summary>The Share sheet's words follow this: they come when a try failed and go, with the page drawn again, when a later one worked.</summary>
+    [Fact]
+    public async Task What_could_not_go_is_said_until_it_has_gone_and_no_longer()
+    {
+        var at = new Server(); var (dad, dj) = await In(at, "dad");
+        var p = dad.CreatePlaylist("Said"); dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(1))!); Assert.True(await dad.SaveSharedAsync(dj, p.Id)); Assert.False(dad.StillToGo(p.Id));
+        at.Down = true; dad.SharePlaylist(p.Id, "sam", true); Assert.False(await dad.SaveSharedAsync(dj, p.Id)); Assert.True(dad.StillToGo(p.Id));
+        var drawn = 0; dad.Changed += () => drawn++;
+        at.Down = false; await dad.CarryAgainAsync(dj); Assert.False(dad.StillToGo(p.Id)); Assert.True(drawn > 0);
+        // the account itself could not be saved: that is a change nobody has either, and it is saved with the next try
+        at.Shut = true; dad.SharePlaylist(p.Id, "sam", false); Assert.False(await dad.SaveSharedAsync(dj, p.Id)); Assert.True(dad.StillToGo(p.Id));
+        at.Shut = false; await dad.CarryAgainAsync(dj); Assert.False(dad.StillToGo(p.Id));
+        Assert.Empty(JsonNode.Parse(at.Profiles["dad"])!["playlists"]![0]!["with"]!.AsArray()); Assert.Empty(at.Lists.Single().Shares);
     }
 
     /// <summary>A moment's fault of a playlist that is there already was read as "an old Jellyfin": nothing was shared or deleted any more until the next start.</summary>

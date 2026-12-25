@@ -99,14 +99,31 @@ async function main() {
   // at 320 dp nothing is cut off: the people and the switch still read whole
   sh('wm size 720x1560', { quiet: true }); sh('wm density 360', { quiet: true }); await sleep(2500); step('3-320dp');
   t = texts(); check('at 320 dp it all still reads', t.includes('Make public, on') && t.includes('Shared with Dad, tap to stop'), t.slice(0, 20).join(' | '));
-  sh('wm size reset', { quiet: true }); sh('wm density reset', { quiet: true }); await sleep(1500);
-  key('KEYCODE_BACK'); await sleep(800);
+  sh('settings put system font_scale 1.3', { quiet: true }); await sleep(3500); step('3-320dp-big');
+  t = texts(); check('at 320 dp with big text too', t.includes('Make public, on') && t.includes('Shared with Dad, tap to stop'), t.slice(0, 20).join(' | '));
+  sh('settings put system font_scale 1.0', { quiet: true });
+  sh('wm size 1840x2208', { quiet: true }); sh('wm density 360', { quiet: true }); await sleep(3500); step('3-fold');
+  t = texts(); check('on an opened fold too', t.includes('Make public, on') && t.includes('Shared with Dad, tap to stop'), t.slice(0, 20).join(' | '));
+  sh('wm size reset', { quiet: true }); sh('wm density reset', { quiet: true }); await sleep(2500);
   // 3. Jellyfin and the account say so (the next sync carries it)
   jl = await until(async () => { const x = await jfList(); return x && x.IsPublic === true && x.Users.some((u) => u.UserId === 'u2') ? x : null; }, 120000);
   check('the Jellyfin copy is public and shared with Dad (can play, not change)', !!jl && jl.Users.every((u) => u.CanEdit === false), JSON.stringify(await jfList()));
   const prof = await until(async () => { const r = await (await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
     const pl = JSON.parse(r.CustomPrefs?.['ipodplayer.profile'] ?? '{}').playlists?.find((x) => x.n === 'Road trip'); return pl && pl.pub === true && (pl.with ?? []).includes('u2') ? pl : null; }, 60000);
   check('the account keeps it (the web shows the same)', !!prof);
+
+  // the server away: the sheet says that nobody sees the change yet, and it goes by itself once it is back, with nothing pressed (25 Dec, 2d1)
+  const late = () => texts().some((x) => x.startsWith("Jellyfin isn't answering"));
+  check('nothing is said while all went well', !late());
+  await fetch(`${MOCK}/__playlists?down=1`);
+  const stop = (dump() ?? []).find((x) => label(x) === 'Shared with Dad, tap to stop'); if (stop) tapNode(stop);
+  check('the server away: the sheet says nobody sees it yet', !!await until(async () => late(), 30000)); step('5-late');
+  check('and Dad still has it there', (await jfList())?.Users.some((u) => u.UserId === 'u2'));
+  await fetch(`${MOCK}/__playlists?down=0`);
+  check('back again: it goes by itself, Dad no longer has it', !!await until(async () => { const x = await jfList(); return x && x.Users.length === 0; }, 150000), JSON.stringify(await jfList()));
+  check('and the sheet no longer says so', !!await until(async () => !late(), 20000)); step('6-gone');
+  check('one playlist of that name, not two', (await (await fetch(`${MOCK}/__playlists`)).json()).filter((x) => x.Name === 'Road trip').length === 1);
+  key('KEYCODE_BACK'); await sleep(800);
 
   // 4. Dad's playlist shared with you (1y5 gap, 18 Dec): it plays here, and nothing the phone does changes or deletes it in Jellyfin
   const dadList = async () => (await (await fetch(`${MOCK}/__playlists`)).json()).find((x) => x.Id === dadId);

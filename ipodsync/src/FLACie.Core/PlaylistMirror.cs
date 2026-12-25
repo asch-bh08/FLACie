@@ -16,7 +16,14 @@ public sealed partial class UserSession
     public static Action<UserSession, IReadOnlyCollection<string>?>? ListsShared { get; set; }
 
     /// <summary>Something could not be carried to Jellyfin yet (it was away, or the songs were not loaded); it is tried again by itself.</summary>
-    public bool ListsBehind { get; private set; }
+    public bool ListsBehind { get => listsBehind; private set { if (listsBehind == value) return; listsBehind = value; Changed?.Invoke(); } }
+    bool listsBehind;
+    /// <summary>The account itself could not be saved: saved again with the next try, or the phone would not know the Jellyfin copy and make a second one.</summary>
+    bool unsaved;
+    /// <summary>This playlist is not on Jellyfin as it is here, and a try to bring it there failed (the Share sheet says so until it is).</summary>
+    public bool StillToGo(string id) => ListsBehind && (unsaved || (ListNow(id) is { } p && !Done(p)));
+    /// <summary>This Jellyfin cannot share a playlist at all (from before 10.9).</summary>
+    public bool CannotShare => cannotShare;
 
     /// <summary>What each playlist looked like when Jellyfin last had it right.</summary>
     readonly Dictionary<string, string> carried = [];
@@ -34,7 +41,7 @@ public sealed partial class UserSession
     int carrySoon;
 
     /// <summary>There is something to carry that did not go the first time. At most once a minute.</summary>
-    public bool CarryDue => ProfileLoaded && !Loading && Jellyfin is not null && !cannotShare && DateTime.UtcNow >= nextTry && (ListsBehind || thin.Any(t => !ReferenceEquals(t.Value, Library)));
+    public bool CarryDue => ProfileLoaded && !Loading && Jellyfin is not null && (!cannotShare || unsaved) && DateTime.UtcNow >= nextTry && (ListsBehind || thin.Any(t => !ReferenceEquals(t.Value, Library)));
     public Task CarryAgainAsync(JellyfinClient jf, CancellationToken ct = default) { nextTry = DateTime.UtcNow.AddMinutes(1); return looked ? CarryListsAsync(jf, null, ct) : LookAtListsAsync(jf, null, ct); }
 
     /// <summary>Reads all of Jellyfin's playlists and holds the account's against them. [read]: them, when they are being read already.</summary>
@@ -95,11 +102,11 @@ public sealed partial class UserSession
     /// <summary>Saves the playlists and carries them to Jellyfin now: true when Jellyfin has them as they are here (the Share sheet says "Shared" only then).</summary>
     public async Task<bool> SaveSharedAsync(JellyfinClient jf, string id, CancellationToken ct = default)
     {
-        await SaveAsync(jf, ct);
+        try { await SaveAsync(jf, ct); } catch (Exception) when (!ct.IsCancellationRequested) { if (unsaved) return false; }   // (only the drive's copy failed: Jellyfin still gets its own)
         await syncing.WaitAsync(ct);
-        try { if (await CarryAsync(jf, null, ct, looked ? null : id)) await PushAsync(jf, ct); }
+        try { if (await CarryAsync(jf, null, ct, looked ? null : id) || unsaved) await PushAsync(jf, ct); }
         finally { syncing.Release(); }
-        return Jellyfin is null || ListNow(id) is not { } p || Done(p);
+        return Jellyfin is null || ListNow(id) is not { } p || (Done(p) && !unsaved);
     }
 
     /// <summary>Carries what changed in a moment, in the background; many changes together go once.</summary>
@@ -121,12 +128,12 @@ public sealed partial class UserSession
         if (!ProfileLoaded || Jellyfin is null) return;
         using var prio = JellyfinGate.Use(GatePriority.Background);
         await syncing.WaitAsync(ct);
-        try { if (await CarryAsync(jf, server, ct)) await PushAsync(jf, ct); }
+        try { if (await CarryAsync(jf, server, ct) || unsaved) await PushAsync(jf, ct); }
         finally { syncing.Release(); }
     }
 
     /// <summary>The account's copy with the new Jellyfin ids in it.</summary>
-    async Task PushAsync(JellyfinClient jf, CancellationToken ct) { try { await SaveNowAsync(jf, ct, false); } catch (Exception) when (!ct.IsCancellationRequested) { ListsBehind = true; } AccountChanged?.Invoke(); }
+    async Task PushAsync(JellyfinClient jf, CancellationToken ct) { try { await SaveNowAsync(jf, ct, false); } catch (Exception) when (!ct.IsCancellationRequested) { } AccountChanged?.Invoke(); }
 
     /// <summary>A playlist made here gets its Jellyfin copy before the account is saved: the phone hears of the save at once and would make a second one.</summary>
     async Task MakeCopiesAsync(JellyfinClient jf, CancellationToken ct)
@@ -203,7 +210,8 @@ public sealed partial class UserSession
     /// <summary>True when the account's own copy changed (a new Jellyfin id, a playlist made in Jellyfin). Runs with <see cref="syncing"/> held.</summary>
     async Task<bool> CarryAsync(JellyfinClient jf, IReadOnlyList<ServerPlaylist>? server, CancellationToken ct, string? only = null)
     {
-        if (Jellyfin is not { } a || cannotShare) return false;
+        if (Jellyfin is not { } a) return false;
+        if (cannotShare) { ListsBehind = false; return false; }
         bool changed = false, behind = false;
         changed |= await DeleteCopiesAsync(jf, a, ct);
         if (server is not null) changed |= TakeIn(server);

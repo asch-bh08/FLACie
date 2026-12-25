@@ -17,12 +17,12 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "same spec: 320, 390 with double text, 820 and 1920 wide: nothing sticks out sideways, the card is whole",
    "phone": null
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "same spec: with a catalogue that takes 5 s the linked song still stands there before it answers; it waits only for the service's own answer",
    "phone": null
   },
   {

@@ -1,7 +1,7 @@
 # Who is working right now (see TEAM.md "Pickup"). One line per account: who | queue item | files/area | since
 # Remove your line when you hand off. A line over 2 hours old with no commit since is stale.
 
-OPEN since 25 Dec 01:39 (beta 149.112 and the website are out). Finished and tested work lands now; a2 freezes again at 05:15 for the morning release.
+FREEZE a2 since 25 Dec 05:14: the morning release: beta 149.113 and the website. No app code on the shared branch until OPEN; commit to your own branch.
 a2 | 2d1 | 2d1+1y5 sharing to Jellyfin from the web; 2e5+1g2 station page and song-on-air cover (web); 1o0+1f5 TrackList.razor, long lists; 3b6 InfoPanel.kt; 4i4 radio strip, tuner | since 25 Dec 03:16
-a3 | 4g9 | handed over from a2 | since 25 Dec 04:28
-a1 | 4j9 | mixes (ForYouMixes, Home.cs, DayMixes.kt, TasteImport); 4i2 phone speed (ArtCache.kt, DownloadsUi.kt, Songs/queue in PlayerUi.kt, cold-start); first-tap; 4k4 measure 26 Dec | since 25 Dec 05:03
+a3 | 4j7 | what plays next: SongVersions, Autoplay*.kt, AutoplaySpread.kt, NowPlaying.razor AfterThis | since 25 Dec 05:22
+a1 | 1d0 | 1d0+1g9: a walk only (radio-places-android.mjs), no app code | since 25 Dec 05:25

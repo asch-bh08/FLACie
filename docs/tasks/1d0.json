@@ -3,7 +3,7 @@
   {
    "name": "Next station and Save station pressed in the notification: the station changes and is kept",
    "web": "1d0-station-next-save.spec passed 25 Dec, 1440 and 390 wide: Next in the browser's media controls changes the station; browsers have no Save button there, the player's heart keeps it",
-   "phone": null
+   "phone": "GitHub walk run 51753401613, radio-places 16 of 16: the notification's Next station changes the station, Save station keeps it and then says Station saved; seen in its picture"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

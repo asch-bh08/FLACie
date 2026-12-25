@@ -8,7 +8,7 @@
   {
    "name": "A song the catalogue doesn't know is still there on the phone",
    "web": "same spec: the pretend catalogue knows none of the four songs, and each still stands first",
-   "phone": null
+   "phone": "GitHub walk run 51753401613, link-search: the catalogue knows none of the songs, each one is the Top result with cover and Play"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
@@ -18,7 +18,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "same spec: 320, 390 with double text, 820 and 1920 wide: nothing sticks out sideways, the card is whole",
-   "phone": null
+   "phone": "link-search, same run: smallest phone, text 2.0 and tablet with a very long name, Play and More stay; looked at the pictures"
   },
   {
    "name": "Not slower than before, opening and scrolling",
@@ -37,8 +37,8 @@
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "Same round, 25 Dec: 'Nothing in your library matches' no longer stands under a pasted link (1d2-links.spec.ts asserts it)",
+   "phone": "One helper used the pictures of web and phone, 25 Dec: the line that the library lacks the song is gone; the rest was about Search in general"
   }
  ]
 }

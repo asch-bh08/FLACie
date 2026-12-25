@@ -1,7 +1,6 @@
 // The music services a pasted song link leads to, pretended (1d2, 25 Dec): each answers in its own shape, and the catalogue knows none of the songs.
 // FLACie Web asks them here with FLACIE_CATALOG_REDIRECT. For 1d2-links.spec.ts and link-search-android.mjs.
 import http from 'node:http';
-import { pathToFileURL } from 'node:url';
 
 export const LINK_SONGS = [
   { service: 'Spotify', link: 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=abc', title: 'Paper Lanterns', artist: 'Nova Lane', art: 'https://i.scdn.co/image/lanterns' },
@@ -32,16 +31,4 @@ export function linkServices({ art, mood = {} } = {}) {
     if (p.startsWith('/itunes.apple.com/')) return json({ results: [] });
     res.writeHead(404); res.end();
   });
-}
-
-// On its own (node link-lab.mjs --port N --art <address>), for a phone walk: a walk stands still while it reads the phone's screen (seconds each time), and services in
-// its own process stood still with it: an answer meant to take 3 s came after more than the 6 s FLACie waits (run 51753401613, 25 Dec). POST /__mood sets the mood, whole.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? undefined : process.argv[i + 1]; }, mood = {}, services = linkServices({ mood, art: arg('--art') }), [answer] = services.listeners('request');
-  services.removeListener('request', answer);
-  services.on('request', (req, res) => {
-    if (req.url !== '/__mood') return answer(req, res);
-    let body = ''; req.on('data', (c) => (body += c)); req.on('end', () => { for (const k of Object.keys(mood)) delete mood[k]; Object.assign(mood, JSON.parse(body || '{}')); res.end('ok'); });
-  });
-  services.listen(Number(arg('--port')), '127.0.0.1');
 }

@@ -21,7 +21,7 @@ const PORT = await freePort(), WEB = await freePort(), FM = await freePort(), MO
 kids.push(spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '200'], { stdio: 'ignore', windowsHide: true }));
 await waitOk(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
 // the phone fetches the cover itself, from the service: one picture that is really there, for all four
-kids.push(spawn(process.execPath, [path.join(here, 'link-lab.mjs'), '--port', String(FM), '--art', 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'], { stdio: 'ignore', windowsHide: true }));
+kids.push(spawn(process.execPath, [path.join(here, 'link-lab-serve.mjs'), '--port', String(FM), '--art', 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'], { stdio: 'ignore', windowsHide: true }));
 /** How the services are from now on: slowLink, slowCatalogue, down, name ({}: well again). */
 const mood = async (m) => { for (let i = 0; ; i++) try { const res = await fetch(`http://127.0.0.1:${FM}/__mood`, { method: 'POST', body: JSON.stringify(m) }); if (!res.ok) throw new Error(`services: ${res.status}`); return; } catch (e) { if (i > 20) throw e; await sleep(300); } };
 await mood({});

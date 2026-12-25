@@ -81,6 +81,7 @@ export const NOTHING = [/^android\/app\/src\/test\//, /^android\/app\/src\/main\
 export const PARTS = {
   'lyrics-timing-android.mjs': ['--part usual', '--part hard', '--part sizes'],
   'page-android.mjs': ['--page song-menu', '--page liked-page', '--page library-page', '--page long-play'],
+  'theme-colour-android.mjs': ['--part usual', '--part sizes', '--part online'],   // (--part speed is read beside a release, by a person)
   'phone-bits-android.mjs': ['--parts profile,search,device,cover', '--parts bar,barhard', '--parts pull'],   // (all in one took over 45 minutes)
 };
 /** Not run by themselves, and why. A new walk is not here, so it runs every night from its first day. */

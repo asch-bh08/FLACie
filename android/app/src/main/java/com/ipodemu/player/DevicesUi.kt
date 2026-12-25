@@ -112,12 +112,12 @@ fun DevicesScreen() {
     fun carryOn(m: WhereYouWere.Moment) {
         if (carrying[0]?.isActive == true) { if (carryingId[0] == m.id) return; carrying[0]?.cancel() }
         carryingId[0] = m.id
-        ui.say("Finding the songs…")   // (said over the page: under the list it stood out of sight of the row that was pressed)
+        ui.say("Finding the songs…", glyph = Glyph.DEVICES)   // (said over the page: under the list it stood out of sight of the row that was pressed)
         carrying[0] = scope.launch {
             val from = where.firstOrNull { d -> d.moments.any { it.id == m.id } }
             val at = try { c.carryOn(withContext(Dispatchers.IO) { web.whereOne(m.id) }, from?.deviceId, from?.moments?.maxByOrNull { it.at }?.id == m.id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { ui.say("Couldn't carry on just now. Try again in a moment.", warn = true); return@launch }
             if (at != null) picked = null   // it plays here now: this phone stands on top
-            if (at != null) ui.say("Carrying on: ${m.title}, ${WhereYouWere.where(at, m.context)}") else ui.say("“${m.title}” can't be found, so it can't play here", warn = true)
+            if (at != null) ui.say("Carrying on: ${m.title}, ${WhereYouWere.where(at, m.context)}", glyph = Glyph.DEVICES) else ui.say("“${m.title}” can't be found, so it can't play here", warn = true)
         }
     }
 

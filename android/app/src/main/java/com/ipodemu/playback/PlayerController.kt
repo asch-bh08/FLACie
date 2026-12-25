@@ -345,7 +345,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     // shaking the phone in the last stretch of the timer extends it
     private val shake = ShakeDetector {
-        handler.post { extendSleep(); android.widget.Toast.makeText(ctx, "Sleep timer +" + SleepPlan.EXTEND_MIN + " min", android.widget.Toast.LENGTH_SHORT).show() }
+        handler.post { extendSleep(); App.of(ctx).ui.sayAnywhere(ctx, "Sleep timer +" + SleepPlan.EXTEND_MIN + " min", glyph = com.ipodemu.player.Glyph.MOON) }
     }
     private var shaking = false
     private val shakeListener = object : android.hardware.SensorEventListener {
@@ -895,7 +895,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                     offlineVoiceSaid = true
                     val sig = signal()
                     val note = SignalText.djOfflineVoice(sig)
-                    handler.post { Diag.add("dj", note); carNote(note); android.widget.Toast.makeText(ctx, note, android.widget.Toast.LENGTH_LONG).show() }
+                    handler.post { Diag.add("dj", note); carNote(note); sayLine(note, sig) }
                     val spoken = SignalText.djOfflineSpoken(sig) + " " + c.text
                     c.copy(text = spoken, caption = spoken)
                 }
@@ -1248,8 +1248,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 val wait = NetPatience.playerRetryDelayMs(retries, NetPatience.hopeless(code))
                 Diag.add("error", "\"${current?.title}\" ${error.errorCodeName}${if (code > 0) " http $code" else ""} try $retries${if (wait == null) ", gave up" else ""} ${current?.path?.substringBefore("/Audio/")}")
                 if (wait == null) {
-                    if (exo.playWhenReady) android.widget.Toast.makeText(ctx, "Couldn't play \"${current?.title ?: "this song"}\" (${error.errorCodeName})", android.widget.Toast.LENGTH_LONG).show()
-                    if (NetPatience.skipsWhenGivingUp(NetPatience.hopeless(code), exo.hasNextMediaItem())) { selfSeekTo(exo.nextMediaItemIndex, 0L); exo.prepare() }   // prepare only: a pause pressed meanwhile is kept
+                    val skips = NetPatience.skipsWhenGivingUp(NetPatience.hopeless(code), exo.hasNextMediaItem())
+                    if (exo.playWhenReady) sayLine(SignalText.wouldNotPlay(current?.title, skips))
+                    if (skips) { selfSeekTo(exo.nextMediaItemIndex, 0L); exo.prepare() }   // prepare only: a pause pressed meanwhile is kept
                     else exo.pause()   // given up: it stays quiet until Play, also when a network turns up hours later (4j6, 25 Dec)
                 }
                 else { val at = exo.currentPosition; val idx = exo.currentMediaItemIndex; val meant = current?.path; handler.postDelayed({ if (exo.currentMediaItemIndex == idx && DeferredSeek.stillMeant(meant, current?.path) && exo.playerError != null) { selfSeekTo(idx, at); exo.prepare() } }, wait) }
@@ -2509,6 +2510,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (StreamSupport.cacheable(u)) browseExec.execute { if (wholeCached(u.toString())) handler.post { keptRecently(t) } }
     }
 
+    /** What happens to the music and why, in the one place for short messages (3s5), as the web's OnProblem: a warning, eight seconds. */
+    private fun sayLine(text: String, line: SignalState? = null) = App.of(ctx).ui.sayAnywhere(ctx, text, warn = true, ms = com.ipodemu.player.Snack.WARN_MS,
+        glyph = when (line) { SignalState.OFFLINE -> com.ipodemu.player.Glyph.SIGNAL_OFF; SignalState.WEAK -> com.ipodemu.player.Glyph.SIGNAL_WEAK; else -> null })
+
     /** No signal and the song now starting isn't on the phone: the next one that is plays at once (it was a 6 s wait), this one right after it. */
     private fun offlineSkipAhead() {
         if (liveNow) return
@@ -2517,7 +2522,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val r = nextLocalIndex()
         if (r < 0) return
         Diag.add("skip", "no signal: \"${trackAt(r)?.title}\" from the phone before \"${trackAt(i)?.title}\"")
-        android.widget.Toast.makeText(ctx, "No signal: \"${trackAt(r)?.title ?: "a song"}\" from this phone first, then \"${trackAt(i)?.title ?: "this one"}\"", android.widget.Toast.LENGTH_SHORT).show()
+        sayLine(SignalText.phoneFirst(SignalState.OFFLINE, trackAt(r)?.title, trackAt(i)?.title), SignalState.OFFLINE)
         playReadyNow(i, r)
     }
 
@@ -2537,7 +2542,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             StartWatch.Act.LOCAL -> {
                 val lt = exo.getMediaItemAt(local).localConfiguration?.tag as? Track
                 Diag.add("skip", "\"${t.title}\" couldn't load in ${loading / 1000}s (${if (online()) "weak signal" else "no signal"}): playing \"${lt?.title}\" from the phone, then it")
-                android.widget.Toast.makeText(ctx, "${if (online()) "Weak signal" else "No signal"}: \"${lt?.title ?: "a song"}\" from this phone first, then \"${t.title}\"", android.widget.Toast.LENGTH_LONG).show()
+                val sig = if (online()) SignalState.WEAK else SignalState.OFFLINE
+                sayLine(SignalText.phoneFirst(sig, lt?.title, t.title), sig)
                 startLoad = null
                 val stuck = exo.currentMediaItemIndex
                 playReadyNow(stuck, local)
@@ -2548,12 +2554,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 val first = offlineMix(exo.currentMediaItemIndex)
                 if (first != null) {
                     Diag.add("skip", "no signal, nothing queued on the phone: an offline mix from the phone before \"${t.title}\"")
-                    android.widget.Toast.makeText(ctx, "No signal: playing songs on this phone. \"${t.title}\" plays when the signal is back.", android.widget.Toast.LENGTH_LONG).show()
+                    sayLine(SignalText.phoneMix(), SignalState.OFFLINE)
                     startLoad = null
                     return
                 }
                 Diag.add("stuck", "\"${t.title}\" waiting for signal (${loading / 1000}s), nothing in the queue on the phone")
-                android.widget.Toast.makeText(ctx, "No signal: \"${t.title}\" plays when the connection is back. Downloaded songs play without signal.", android.widget.Toast.LENGTH_LONG).show()
+                sayLine(SignalText.waits(t.title), SignalState.OFFLINE)
             }
             StartWatch.Act.FRESH -> {
                 android.util.Log.w("FLACie", "\"${t.title}\" still loading at its start after ${loading}ms: fetching it fresh")
@@ -2575,14 +2581,14 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (!last && KeepPlan.giveUp(times) == KeepPlan.GiveUp.LATER) {
                     putBack[path] = times + 1
                     Diag.add("skip", "\"${t.title}\" never started in ${loading / 1000}s: put back behind the next song (${times + 1})")
-                    android.widget.Toast.makeText(ctx, "Weak signal: \"${t.title}\" plays after the next song", android.widget.Toast.LENGTH_LONG).show()
+                    sayLine(SignalText.later(t.title), SignalState.WEAK)
                     startLoad = null
                     putStuckBack(exo.currentMediaItemIndex)
                     return
                 }
                 android.util.Log.w("FLACie", "\"${t.title}\" never started (${loading}ms): skipped")
                 Diag.add("skip", "\"${t.title}\" never started in ${loading / 1000}s: skipped")
-                android.widget.Toast.makeText(ctx, "Skipped \"${t.title}\": it wouldn't load", android.widget.Toast.LENGTH_LONG).show()
+                sayLine(SignalText.wouldNotPlay(t.title, skipped = true))
                 startLoad = null
                 selfSeekTo(exo.nextMediaItemIndex, 0L); exo.prepare()
                 return

@@ -763,8 +763,8 @@ fun TrackRow(
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
     val tagged = isTagged(t, showNew = !badgeShown && look == null)
     val offlineDim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(t.path, snap.signal) { app.player.onPhone(t) }
-    val right = remember(t, fav, rCode, hw) { if (hw) null else swipeAction(rCode, app, t, fav, ctx) }
-    val left = remember(t, fav, lCode, hw) { if (hw) null else swipeAction(lCode, app, t, fav, ctx) }
+    val right = remember(t, fav, rCode, hw) { if (hw) null else swipeAction(rCode, app, t, fav) }
+    val left = remember(t, fav, lCode, hw) { if (hw) null else swipeAction(lCode, app, t, fav) }
     SwipeRow(right = right, left = left, modifier = modifier) {
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     // tapping the song that is already playing opens the player (or resumes it) instead of starting it over; any tap puts the keyboard away
@@ -893,10 +893,10 @@ private fun SourceBadge(source: com.ipodemu.library.TrackSource, compact: Boolea
     }
 }
 
-private fun swipeAction(code: Int, app: App, t: Track, fav: Boolean, ctx: android.content.Context): SwipeAction? = when (code) {
-    1 -> SwipeAction("Play next", Glyph.QUEUE, { Color(0xFF2A5FB0) }) { app.player.addNext(t); android.widget.Toast.makeText(ctx, "“${t.title}” plays next", android.widget.Toast.LENGTH_SHORT).show() }
+private fun swipeAction(code: Int, app: App, t: Track, fav: Boolean): SwipeAction? = when (code) {
+    1 -> SwipeAction("Play next", Glyph.QUEUE, { Color(0xFF2A5FB0) }) { app.player.addNext(t); app.ui.say("“${t.title}” plays next") }
     2 -> SwipeAction(if (fav) "Remove from liked songs" else "Add to liked songs", if (fav) Glyph.CLOSE else Glyph.HEART_FILLED, { Color(0xFFD9427A) }) { app.userData.toggleFavorite(t) }
-    3 -> SwipeAction("Add to queue", Glyph.PLUS, { Color(0xFF2A5FB0) }) { app.player.addToQueue(t); android.widget.Toast.makeText(ctx, "Added “${t.title}” to the queue", android.widget.Toast.LENGTH_SHORT).show() }
+    3 -> SwipeAction("Add to queue", Glyph.PLUS, { Color(0xFF2A5FB0) }) { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") }
     else -> null
 }
 

@@ -25,21 +25,27 @@ import com.ipodemu.UiState
 import kotlinx.coroutines.delay
 
 /** A short message over the bottom of the screen, with an optional action (Undo). One at a time; a newer one replaces the older. */
-class Snack(val text: String, val actionLabel: String? = null, val action: (() -> Unit)? = null, val warn: Boolean = false) {
+class Snack(val text: String, val actionLabel: String? = null, val action: (() -> Unit)? = null, val warn: Boolean = false, private val sign: Glyph? = null, val ms: Long? = null) {
     /** Short and with nothing to press: Now Playing's chip or the bar's second line says it, with no pop-up (3s5 A). */
-    internal val glyph get() = if (warn) Glyph.INFO else Glyph.CHECK
+    internal val glyph get() = sign ?: if (warn) Glyph.INFO else Glyph.CHECK
     val quiet get() = actionLabel == null && text.length <= MOST
     /** The bar has three lines for it, some 17 letters each on a narrow phone; a longer one is the pop-up's, where nothing is cut. */
     internal val fitsBar get() = quiet && text.length <= BAR
-    internal companion object { const val MOST = 80; const val BAR = 45 }
+    internal companion object { const val MOST = 80; const val BAR = 45
+        /** How long a warning about the music stays, as on the web: long enough to read while the sound is gone. */
+        const val WARN_MS = 8_000L
+        /** Whether a message can be seen in the app: it is on the screen and nothing of its own lies over the place ([over]: car mode, another device's remote, listening). */
+        fun inApp(seen: Boolean, over: Boolean) = seen && !over
+    }
 }
 
 @Composable
 fun SnackHost(ui: UiState, modifier: Modifier = Modifier, covered: Boolean = false) {
+    SeenEffect(ui) { ui.snackSeen = true; try { kotlinx.coroutines.awaitCancellation() } finally { ui.snackSeen = false } }
     val s = ui.snack ?: return
     // short and out of the way: a plain note goes in 2.5 s, one with Undo stays 5 s so there's time to reach it; a tap sends it away (owner, 26 Nov)
     // (longer for who asked Android for more time to read: Settings > Accessibility > Time to take action)
-    val a11y = androidx.compose.ui.platform.LocalAccessibilityManager.current; val ms = Kit.toastMs(s.actionLabel != null)
+    val a11y = androidx.compose.ui.platform.LocalAccessibilityManager.current; val ms = s.ms ?: Kit.toastMs(s.actionLabel != null)
     LaunchedEffect(s) { if (com.ipodemu.playback.ServerAway.isSaid(s.text)) return@LaunchedEffect; delay(a11y?.calculateRecommendedTimeoutMillis(ms, containsIcons = true, containsText = true, containsControls = s.actionLabel != null) ?: ms); if (ui.snack === s) ui.snack = null }
     // said by the chip or the bar already: read aloud here, not drawn
     if (s.quiet && ui.speakers.fits(s.text.length) && !covered) { Box(modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = s.text }); return }

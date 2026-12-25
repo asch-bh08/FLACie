@@ -45,4 +45,10 @@ class SongsFilterTest {
         val some = many + t("x", "", "The Album") + t("y", "a tribe", "An Album")
         assertEquals(some.sortedWith(compareBy({ key(it.artist.ifEmpty { "~" }) }, { key(it.album) }, { it.discNo }, { it.trackNo })), songsByArtist(some))
     }
+
+    @Test fun by_artist_then_album_disc_and_track_as_before_with_the_keys_kept() {
+        val l = listOf(t("b", "The Zutons", "Two").copy(trackNo = 2), t("a", "zutons", "two"), t("none", "", "x"), t("c", "Abba", "The Album").copy(discNo = 2), t("d", "ABBA", "album").copy(trackNo = 9), t("e", "The Zutons", "A One"))
+        assertEquals(listOf("d", "c", "e", "a", "b", "none"), songsByArtist(l).map { it.title })
+        assertEquals(l.sortedWith(compareBy({ com.ipodemu.library.sortKey(it.artist.ifEmpty { "~" }) }, { com.ipodemu.library.sortKey(it.album) }, { it.discNo }, { it.trackNo })), songsByArtist(l))
+    }
 }

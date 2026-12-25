@@ -96,8 +96,9 @@ fun DownloadsScreen() {
 
     val running = (lib.runningDownloads.values.map { RunningLine(it.label, it.kind, it.startedAt, it.message, it.current, it.artKey, "phone") } +
         (server?.running ?: emptyList()).map { RunningLine(it.label, it.kind, it.startedAt, it.message, it.current, it.artKey, "server") }).sortedByDescending { it.startedAt }
-    val log = (lib.downloadLog.all() + (server?.log ?: emptyList())).sortedByDescending { it.finishedAt }
-    val by = log.groupBy { DownloadLogView.sectionOf(it, admin) }
+    // (the page redraws every second for the running times: the log, up to 2,000 lines and the server's, is sorted and divided only when it changed)
+    val phoneLog = lib.downloadLog.all(); val serverLog = server?.log ?: emptyList()
+    val by = remember(phoneLog, serverLog, admin) { (phoneLog + serverLog).sortedByDescending { it.finishedAt }.groupBy { DownloadLogView.sectionOf(it, admin) } }
 
     // ONE APP 1k: a Standard page of the frame (the shared top bar, the tab bar, the mini player); its own header only in the iPod theme's overlay
     val frameNav = LocalPlayerNav.current

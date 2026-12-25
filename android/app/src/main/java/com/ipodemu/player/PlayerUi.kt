@@ -4376,18 +4376,19 @@ private fun DownloadRequestBar(app: App, query: String) {
 private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
     val sc = LocalScheme.current
-    val q = app.player.queueTracks()
+    // the queue is read, and its rows' keys made, once per change of it, not at every redraw (the page redraws with the player; a queue can be the whole library)
+    val q = remember(snap.track?.path, snap.index, snap.count, snap.rev, app.player.exo.mediaItemCount, LocalLibRev.current) { app.player.queueTracks() }
+    val keys = remember(q) { QueueKeys.of(q.map { it.path }) }
     Column(Modifier.fillMaxSize()) {
         TopBar("Up Next", nav, showBack = true) { if (q.isNotEmpty()) GlossPill("Clear", { clearQueueWithUndo(app); nav.pop() }, height = 30.dp) }
         if (q.isEmpty()) { EmptyState("The queue is empty"); return@Column }
         // opens on the song playing now (what already played stays above it)
         val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = snap.index.coerceIn(0, q.size - 1))
         // the songs Autoplay added, and the suggestions it is still fetching (display only, after the queue's own rows)
-        val upcoming = q.withIndex().filter { it.index > snap.index }.map { it.index to it.value }
+        val upcoming = remember(q, snap.index) { q.withIndex().filter { it.index > snap.index }.map { it.index to it.value } }
         val plan = rememberUpNextPlan(upcoming, snap.count, snap.rev, snap.track?.path)
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
             // keyed by the song (not its place), so Move up/down and Remove glide the rows instead of redrawing them
-            val keys = QueueKeys.of(q.map { it.path })
             itemsIndexed(q, key = { i, _ -> keys[i] }) { i, t ->
                 Column(Modifier.fillMaxWidth().glide(this@itemsIndexed)) {
                 if (i == plan.dividerBefore) AutoplayDivider()

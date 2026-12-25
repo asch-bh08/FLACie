@@ -160,6 +160,12 @@ class App : Application() {
         Boot.mark("Application.onCreate end")
     }
 
+    /** In the background and next in line to be closed: a smaller app is closed later, and one that is still there opens at once (24 Dec, 4i2). */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && ::art.isInitialized) art.trimMemory()
+    }
+
     private var settled = false
     /**
      * The first frame is on screen (MainActivity), or none is coming: what it had to wait for and does not show. The media session of last time's queue: making

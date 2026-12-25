@@ -1,0 +1,22 @@
+{
+ "prompt": "A unit test for pathData: the shapes of an SVG icon (path, circle, rect with and without round corners) as path data. In the code, attrs(text) gives the attributes as an object of strings, and n(value) rounds to 3 decimals and drops zeros at the end.",
+ "file": "design/gen-icons.test.mjs",
+ "tests": "design/gen-icons.mjs",
+ "read": [
+  "design/gen-icons.mjs#pathData"
+ ],
+ "check": [
+  "node",
+  "squad/night/check-test.mjs"
+ ],
+ "breaks": [
+  ["(+v).toFixed(3)", "(+v).toFixed(1)"],
+  ["a.rx ?? 0), w / 2, h / 2)", "a.rx ?? 0), w / 2)"],
+  ["a.rx ?? 0), w / 2, h / 2)", "a.rx ?? 0), h / 2)"],
+  ["`M${n(cx - r)} ${n(cy)}", "`M${n(cx)} ${n(cy)}"],
+  ["1 0 ${n(-2 * r)} 0z", "1 0 ${n(2 * r)} 0z"],
+  ["r > 0", "r > 1"],
+  ["`M${n(x)} ${n(y)}h", "`M${n(y)} ${n(x)}h"],
+  ["(path|circle|rect)", "(path|circle)"]
+ ]
+}

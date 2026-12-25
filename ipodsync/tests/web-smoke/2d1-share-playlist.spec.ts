@@ -68,6 +68,22 @@ test('share a playlist: Make public, then people one by one', async ({ browser }
   await expect(box).toBeVisible({ timeout: 5000 });
   await box.fill(name + ' two'); await box.press('Enter');
   await expect(a.locator('.pl-hero h1')).toHaveText(name + ' two');
+  // a very long name, on the smallest phone, with big text, on its side and in a wide window: the sheet stays on the screen, all of it can be reached
+  const long = (name + ' and every other song we ever sang on the way to the seaside in summer').slice(0, 80).trim();   // (the longest the box takes)
+  await a.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click(); await a.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Rename' }).click();
+  await expect(box).toBeVisible({ timeout: 5000 }); await box.fill(long); await box.press('Enter'); await expect(a.locator('.pl-hero h1')).toHaveText(long);
+  const bad: string[] = [];
+  for (const [w, h, zoom] of [[320, 568, 1], [320, 568, 1.3], [740, 340, 1], [1920, 1080, 1]] as const) {
+    await a.setViewportSize({ width: w, height: h }); await a.evaluate((z) => { document.documentElement.style.fontSize = z === 1 ? '' : `${z * 100}%`; }, zoom);
+    const sheetNow = a.getByTestId('share-playlist'), t0 = Date.now();
+    await a.getByRole('button', { name: 'Share', exact: true }).first().click(); await expect(sheetNow.getByRole('button', { name: /guest/ })).toBeVisible(); const took = Date.now() - t0; await a.waitForTimeout(500);
+    const link = sheetNow.getByRole('button', { name: 'Copy a link instead' }); await link.scrollIntoViewIfNeeded();
+    const m = await sheetNow.evaluate((e) => { const r = e.getBoundingClientRect(), l = [...e.querySelectorAll('button')].pop()!.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), side: e.scrollWidth - e.clientWidth, link: Math.round(l.bottom) }; });
+    if (m.top < 0 || m.bottom > h || m.side > 1 || m.link > h) bad.push(`${w}x${h} at ${zoom}: ${JSON.stringify(m)}`);
+    console.log(`share sheet ${w}x${h} text ${zoom}: open with its people after ${took} ms`); await a.screenshot({ path: `test-results/share-long-${w}x${h}-${zoom}.png` });
+    await a.locator('.shr-back').click({ position: { x: 3, y: 3 } }); await expect(sheetNow).toHaveCount(0);
+  }
+  expect(bad.join('\n')).toBe('');
   void id; void lists;
 });
 

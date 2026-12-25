@@ -19,6 +19,8 @@ class App : Application() {
     /** Home's shelves as the last run left them (see HomeSnapshot): what the first frame draws before the library has loaded. */
     @Volatile var homeSnapshot: com.ipodemu.library.HomeSnapshot.Data? = null; private set
     lateinit var userData: com.ipodemu.library.UserData; private set
+    /** Who made the playlists others share with you (4k5). */
+    lateinit var listMakers: com.ipodemu.library.ListMakers; private set
     lateinit var offline: com.ipodemu.library.offline.OfflineManager; private set
     lateinit var mb: com.ipodemu.library.mb.MbService; private set
     lateinit var account: com.ipodemu.library.AccountSync; private set
@@ -83,6 +85,7 @@ class App : Application() {
         mb = com.ipodemu.library.mb.MbService(this, prefs, art)
         Boot.span("restoreQueue") { player.restoreQueue(); player.restoreSleepTimer() }
         userData = com.ipodemu.library.UserData(this)
+        listMakers = com.ipodemu.library.ListMakers(File(filesDir, "list-makers.json"))
         userData.say = { text, undo -> ui.say(text, "Undo") { undo() } }
         // favourites kept offline follow the favourites list (a pause first, so a run of taps is one change)
         userData.onFavoritesChanged = { offlineSyncSoon() }

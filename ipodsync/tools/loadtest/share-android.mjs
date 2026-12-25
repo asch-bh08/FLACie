@@ -164,6 +164,8 @@ async function main() {
   if (!came) { log('in Jellyfin:', JSON.stringify((await (await fetch(`${MOCK}/__playlists`)).json()).map((x) => [x.Id, x.Name, x.Owner, x.IsPublic, x.Users?.map((u) => u.UserId)])));
     log('asked of FLACie Web since:', webLog.slice(logged).join('').split('\n').filter((l) => /Request (starting|finished)|fail|warn|xception/.test(l)).map((l) => l.trim().slice(0, 170)).slice(-25).join('\n')); }
   check('Dad shares on the web: it comes to the open phone by itself', came, `${apart()}, ${Date.now() - said1} ms`); step('8-came');
+  // who made it (4k5): on its card, by the name the account has
+  check('its card says who shared it', !!await until(async () => texts().some((x) => /^From (?!undefined).+ · \d+ songs?$/.test(x)), 20000), texts().filter((x) => /song/.test(x)).join(' | ').slice(0, 300));
   const said2 = Date.now();
   await dadSays((l) => { for (const x of l) if (x.id === 'u-sunday') { x.with = []; x.m = Date.now(); } });
   check('Dad takes it back: gone from the open phone by itself', !!await until(async () => apart() === '1 playlist', 60000), `${apart()}, ${Date.now() - said2} ms`); step('9-went');

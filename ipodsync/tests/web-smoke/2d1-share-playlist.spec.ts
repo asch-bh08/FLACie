@@ -104,6 +104,7 @@ test('shared on the web alone: the other person has it at once, and taken back i
   // by name: on the guest's open page without a reload, under "Shared with you"
   await sheet.getByRole('button', { name: 'Share with guest' }).click();
   const t0 = Date.now(); await expect(theirs).toBeVisible({ timeout: 10_000 }); console.log('seen by the other after', Date.now() - t0, 'ms');
+  await expect(theirs).toContainText(/From \S+ · /);   // who made it (4k5)
   await expect(sheet.getByTestId('share-late')).toHaveCount(0);
   await sheet.getByRole('button', { name: /Shared with guest/ }).click();
   await expect(anywhere).toHaveCount(0, { timeout: 10_000 });

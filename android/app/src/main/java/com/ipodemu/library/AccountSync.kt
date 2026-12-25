@@ -548,6 +548,9 @@ class AccountSync(private val app: App) {
         }
         val since = prefs.accountSyncedAt
         kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe, sharing) }
+        // who made the ones others share (4k5): only asked when there are any, and never worth failing the sync for
+        if (theirs.isNotEmpty() && FlacieWebClient(prefs).available) try { val said = FlacieWebClient(prefs).listMakers(); kotlinx.coroutines.withContext(Dispatchers.Main) { app.listMakers.take(uid, said) } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
     }
 
     /** The people a playlist is shared with, as Jellyfin takes them: they can play it. One who was allowed to change it in Jellyfin ([editors]) still is, as on the web. */

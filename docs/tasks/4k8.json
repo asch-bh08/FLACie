@@ -3,12 +3,12 @@
   {
    "name": "No floating DJ button on any page or size",
    "web": "4k8-no-floating-button.spec: no such button on Home, Songs, Radio, Settings at 320, 390 and 1280; pictures home-phone, home-desktop",
-   "phone": null
+   "phone": "dj-hold walk (GitHub run 51775046095, 17 of 17): no DJ button on Home, Library, Devices, Settings"
   },
   {
    "name": "Search held still opens the question box, whole, closed by its cross, Escape and a press outside",
    "web": "4d1-dj-hold-search.spec and 2g5-dj-helper.spec green: held it opens whole, closes by its cross, Escape and a press outside",
-   "phone": null
+   "phone": "dj-hold walk: Search held opens the box whole above the keyboard; its cross and Back close it, the page stays; a short press still goes to Search"
   },
   {
    "name": "Its setting, hide and move choices and the step-aside code are gone; Settings and a first-time hint say holding Search asks the DJ",
@@ -23,7 +23,7 @@
   {
    "name": "Fits: smallest phone, big text, wide window",
    "web": "4k8 spec and 2g5 at 320, 390 and 1280: the box is whole on the screen",
-   "phone": null
+   "phone": "dj-hold walk and its pictures: 1080x2400, 720x1280 with text at 1.3, and 2208x1840 with Search in the rail"
   },
   {
    "name": "Seen with your own eyes, before and after",
@@ -38,7 +38,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "as 5; also 1280 with Search in the rail, the box beside it",
-   "phone": null
+   "phone": "as 5, looked at all four pictures: box, field and Show me whole, clear of the keyboard"
   },
   {
    "name": "Not slower than before, opening and scrolling",

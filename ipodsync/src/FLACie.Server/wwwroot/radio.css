@@ -145,7 +145,7 @@
 /* 4k7 (25 Dec): the page wears the colour of the station under the needle (--th, flacie.js; --th0 before the script runs), and the dial is glass in it */
 .radio-page.dab, .radio-page.own, .radio-page.mix { --hue: var(--th, var(--th0, 20)); position: relative; isolation: isolate; }
 .radio-page:is(.dab, .own, .mix)::before { content: ""; position: absolute; z-index: -1; inset: -90px -16px auto; height: 760px; background-color: hsl(var(--hue) 62% 34%); opacity: .62; -webkit-mask-image: radial-gradient(75% 100% at 50% 0, #000, #0000); mask-image: radial-gradient(75% 100% at 50% 0, #000, #0000); transition: background-color .5s var(--m-ease, ease); pointer-events: none; }
-@media (min-width: 761px) { .radio-page:is(.dab, .own, .mix)::before { inset-inline: -40px; -webkit-mask-image: radial-gradient(50% 100% at 50% 0, #000, #0000); mask-image: radial-gradient(50% 100% at 50% 0, #000, #0000); } }
+@media (min-width: 761px) { .radio-page:is(.dab, .own, .mix)::before { inset-inline: -24px; -webkit-mask-image: radial-gradient(50% 100% at 50% 0, #000, #0000); mask-image: radial-gradient(50% 100% at 50% 0, #000, #0000); } }
 :root[data-theme="light"] .radio-page:is(.dab, .own, .mix)::before { background-color: hsl(var(--hue) 70% 74%); }
 .radio-page { --rk: #ff9a80; } .radio-page.own { --rk: #73d8e4; } .radio-page.mix { --rk: #cbb0ff; }
 .radio-tune { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

@@ -697,7 +697,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                         QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, if (ai.hiRes) p.main.value else p.tone.value, fg)
                     }
                     // where it plays from: Jellyfin's own mark, no word (4d2)
-                    if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) JellyfinChip(p.main.value)
+                    if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) JellyfinChip(p.main.value, p.tone.value)
                 }
             }
             if (station != null) StationStrip(Ink)

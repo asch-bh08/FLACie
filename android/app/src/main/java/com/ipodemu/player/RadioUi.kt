@@ -360,7 +360,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
 @Composable
 internal fun PopularStationCard(st: LiveRadio.Station, snap: PlayerSnap, modifier: Modifier, onPlay: () -> Unit) {
     val sc = LocalScheme.current
-    val on = snap.track?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
+    val on = stationOn(snap.track, snap.breakOn)?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
     Column(modifier.lively().semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
             .background(Brush.radialGradient(listOf(Color.hsl(radioHue(st.name), .7f, .5f), Color.hsl(radioHue(st.name), .5f, .14f)))), contentAlignment = Alignment.Center) {
@@ -378,7 +378,7 @@ internal fun PopularStationCard(st: LiveRadio.Station, snap: PlayerSnap, modifie
 private fun LiveStationRow(st: LiveRadio.Station, snap: PlayerSnap, onPlay: () -> Unit) {
     val sc = LocalScheme.current
     // the station playing, whether it plays through the server or from its own address
-    val on = snap.track?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
+    val on = stationOn(snap.track, snap.breakOn)?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
     Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = .16f) else Color.Transparent)
         .semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

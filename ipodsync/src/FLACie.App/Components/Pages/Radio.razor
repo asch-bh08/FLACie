@@ -59,7 +59,7 @@
                 <div class="tuner-now" role="status">
                     <div>
                         @if (on is null) { <b>@Lead(busy ?? Under()?.Name ?? "")<i>@Last(busy ?? Under()?.Name ?? "")</i></b> <small>@(busy is null ? "Press Play, or turn the dial" : "Tuning in…")</small> }
-                        else { <span class="tuner-air">@if (kind != "mix" && Player.Playing) { <i class="np-live-dot" aria-hidden="true"></i> }@air</span><b>@Lead(title)<i>@Last(title)</i></b> @if (line.Length > 0) { <small>@line</small> } }
+                        else { <span class="tuner-air">@if (kind != "mix" && Player.Playing && (kind != "dab" || Player.BreakOn is null)) { <i class="np-live-dot" aria-hidden="true"></i> }@air</span><b>@Lead(title)<i>@Last(title)</i></b> @if (line.Length > 0) { <small>@line</small> } }
                     </div>
                     @if (kind == "dab" && on is { } sid && Known(sid) is { } st0)
                     {
@@ -190,7 +190,7 @@
     void FollowWhatPlays()
     {
         if (chosen || Player.Current is not { } t) return;
-        if (LiveRadio.IsLive(t)) kind = "dab"; else if (StationPlayer.For(Player).On) kind = "own"; else if (MixOn() is not null) kind = "mix";
+        if (Station() is not null) kind = "dab"; else if (StationPlayer.For(Player).On) kind = "own"; else if (MixOn() is not null) kind = "mix";
     }
     /// <summary>The stations on the dial: yours, the ones you play most, local ones, then the popular ones; null while the list is still coming.</summary>
     List<RadioTuner.Stop>? Stops() => kind switch
@@ -215,7 +215,9 @@
     static string Lead(string s) { var at = s.TrimEnd().LastIndexOf(' '); return at < 0 ? "" : s[..(at + 1)]; }
     static string Last(string s) { var at = s.TrimEnd().LastIndexOf(' '); return at < 0 ? s : s[(at + 1)..]; }
     LiveRadio.Station? Known(string id) => saved.Concat(frequent).Concat(local ?? []).Concat(popular ?? []).Concat(live ?? []).FirstOrDefault(x => x.Id == id) ?? AppHost.Radio?.Known(id);
-    string? DabOn() => Player.Current is { } t && LiveRadio.IsLive(t) ? Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..]) : null;
+    /// <summary>The station listened to; over its adverts, with a song of your own in their place, it still is that one (25 Dec: the page forgot it, and Stop and Save went away).</summary>
+    Track? Station() => Player.Current is { } t && LiveRadio.IsLive(t) ? t : Player.BreakOn;
+    string? DabOn() => Station() is { } t ? Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..]) : null;
     string? MixOn() => Player.Current is not null && Player.Context is { Length: > 0 } c ? Seeds().FirstOrDefault(x => x.Name == c)?.Query : null;
     string? OnId() => kind switch { "own" => StationPlayer.For(Player).Now?.Id, "mix" => MixOn(), _ => DabOn() };
     (string Air, string Title, string Line) NowLine(string? id)
@@ -225,7 +227,8 @@
         if (kind == "own") { var n = StationPlayer.For(Player).Now; return (Player.Playing ? "LIVE" : "STOPPED", n?.Name ?? "", Song(n?.Song)); }
         if (kind == "mix") return ("MIX", Player.Context ?? "", Song(Player.Current));
         var st = Known(id);
-        return (Player.Playing ? "ON AIR" : "STOPPED", st?.Name ?? LiveRadio.NameOf(Player.Current!) ?? "", string.Join(" · ", new[] { Song(Player.Air), st?.Quality ?? "" }.Where(x => x.Length > 0)));
+        var over = Player.BreakOn is not null;
+        return (!Player.Playing ? "STOPPED" : !over ? "ON AIR" : Player.BreakEnding ? "MUSIC’S BACK" : "AD BREAK", st?.Name ?? LiveRadio.NameOf(Station()!) ?? "", string.Join(" · ", new[] { Song(over ? Player.Current : Player.Air), st?.Quality ?? "" }.Where(x => x.Length > 0)));
     }
     /// <summary>The dial stopped on one (or it was tapped): it plays. A station turned past while another was still being tuned in is not played after it.</summary>
     int tuning;
@@ -397,7 +400,7 @@
     }
     RenderFragment Row(LiveRadio.Station st, IReadOnlyList<LiveRadio.Station> from)
     {
-        var on = Player.Current?.Path == LiveRadio.AsTrack(st).Path;
+        var on = Station()?.Path == LiveRadio.AsTrack(st).Path;
         var isSaved = saved.Any(x => x.Id == st.Id);
         return @<li class="radio-row @(on ? "on" : "")">
             <button class="radio-row-btn" @onclick="() => PlayLive(st, from)" aria-label="Play @st.Name">

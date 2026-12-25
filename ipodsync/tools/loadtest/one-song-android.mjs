@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sleep, setAdb, dump, find, label, tapNode, tapAt, typeText, key, shot, mediaSession, waitUi } from './adbui.mjs';
+import { requireEmulator, sleep, setAdb, dump, find, label, tapNode, tapAt, typeText, key, sh, shot, mediaSession, waitUi } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -27,14 +27,25 @@ const words = (u) => (u || []).map(label).filter(Boolean).slice(0, 40).join(' | 
 const read = async () => { if (mediaSession().state === 3) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); } return (await waitUi((u) => u?.length > 5, 8000, 700)) || dump() || []; };
 const tab = (u, name) => u.find((x) => new RegExp(`^${name}$`, 'i').test(label(x)) && x.cy >= 2000);
 
-/** The page of the album [name], through Search. */
-async function album(name) {
+/** The keyboard put away; without one up Back would leave Search (the emulators at GitHub often show none, 25 Dec: the walk stood on Search's front page and tested nothing). */
+const keysAway = async () => { if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(900); } };
+/** The page of the album [name], through Search: what is typed, then "All results for", then the album itself; [song] is on its page. */
+async function album(name, song) {
   for (let i = 0; i < 5 && !tab(await read(), 'search'); i++) { key('KEYCODE_BACK'); await sleep(1000); }
-  const t = tab(dump() || [], 'search'); if (!t) return false; tapNode(t); await sleep(1200);
-  let u = await read(), f = u.find((x) => /EditText/.test(x.cls)); if (!f) { tapNode(t); await sleep(1200); u = await read(); f = u.find((x) => /EditText/.test(x.cls)); } if (!f) return false;
-  tapAt(f.cx, f.cy); await sleep(700); const clear = find(dump() || [], 'Clear'); if (clear) { tapNode(clear); await sleep(500); } typeText(name); await sleep(2500); key('KEYCODE_BACK'); await sleep(1200);
-  // the album's own row or card: named exactly so (its songs all say more), below the field
-  for (let i = 0; i < 5; i++) { u = await read(); const a = u.filter((x) => label(x).split(/[,·\n]/)[0].trim() === name && !/EditText/.test(x.cls) && x.cy > f.cy + 60)[0]; if (a) { tapNode(a); await sleep(2200); return true; } await sleep(900); }
+  const box = (u) => u?.find((x) => /^Songs, albums/.test(label(x))) ?? u?.find((x) => /EditText/.test(x.cls) && x.cy < 800), all = (u) => u?.find((x) => /^All results for/.test(label(x)));
+  const own = (u) => u?.find((x) => label(x).replace(/^Top result: /, '').split(/[,·\n]/)[0].trim() === name && !/EditText/.test(x.cls) && x.cy > 500 && x.cy < 2050);
+  for (let n = 0; n < 3; n++) {
+    const t = tab(dump() || [], 'search'); if (t) { tapNode(t); await sleep(1500); }
+    const u = await waitUi((x) => !!box(x), 10000, 800), clear = find(u || [], 'Clear search'); if (clear) { tapNode(clear); await sleep(700); }
+    const b = box(clear ? dump() : u); if (!b) { console.log(`(no search field: ${words(u ?? dump())})`); continue; }
+    tapAt(b.cx, b.cy); await sleep(1200); typeText(name); const some = await waitUi((x) => !!all(x) || !!own(x), 15000, 1000); if (!some) { console.log(`(nothing found yet: ${words(dump())})`); continue; }
+    await keysAway(); const a = all(dump()); if (a) { tapNode(a); await sleep(2000); }
+    let hit = await waitUi((x) => !!own(x), 8000, 1000);
+    if (!hit) { const chip = (dump() || []).find((x) => label(x) === 'Albums' && x.cy < 1000); if (chip) { tapNode(chip); hit = await waitUi((x) => !!own(x), 8000, 1000); } }
+    if (!hit) { console.log(`(not among the results: ${words(dump())})`); continue; }
+    tapNode(own(hit)); if (await waitUi((x) => x.some((y) => label(y).startsWith(song)) && !box(x), 10000, 1000)) return true;
+    console.log(`(not its page: ${words(dump())})`);
+  }
   return false;
 }
 /** What comes after the song playing, as Up next shows it. */
@@ -52,18 +63,18 @@ requireEmulator(); await requireMock(MOCK);
 try { await signIn(DEVICE_MOCK); check('signed in', true); } catch (e) { check('signed in', false, e.message); done(); }
 await sleep(4000); { const g = find(dump() || [], 'Got it'); if (g) { tapNode(g); await sleep(800); } }
 
-check('the page of a single with only its remixes opens', await album('Dreamer'), words(dump()));
+check('the page of a single with only its remixes opens', await album('Dreamer', 'Dreamer (Club Mix)'), words(dump()));
 { const r = await songRow(/^Dreamer \(Club Mix\)/); if (r) tapAt(420, r.cy); check('one of its songs is pressed', !!r, words(dump()));
   const n = await upNext(); shot(path.join(SHOTS, 'single-pressed.png')); const other = (n?.page ?? []).filter((x) => /^Dreamer/.test(x) && !/Club Mix/.test(x) && x !== 'Dreamer');
   check('none of its other versions comes after it', !!n && !/Dreamer/.test(n.says) && !other.length, n ? `the line: ${n.says}; its versions: ${other.join(', ') || 'none'}` : words(dump()));
   check('and other songs do', !!n && n.page.some((x) => /^Song \d+/.test(x)), (n?.page ?? []).slice(0, 25).join(' | ')); await home(); }
 
-check('the page of an album opens', await album('Night Roads'), words(dump()));
+check('the page of an album opens', await album('Night Roads', 'Paper Moon'), words(dump()));
 { const r = await songRow(/^Long Way Down$/); if (r) tapAt(420, r.cy); check('one of its songs is pressed', !!r, words(dump()));
   const n = await upNext(); shot(path.join(SHOTS, 'album-pressed.png'));
   check('the album goes on, without that song live', !!n && /Paper Moon/.test(n.says) && !n.page.some((x) => /Long Way Down \(Live\)/.test(x)), n ? n.says : words(dump())); await home(); }
 
-check('the single again', await album('Dreamer'));
+check('the single again', await album('Dreamer', 'Dreamer (Club Mix)'));
 { const p = (await read()).filter((x) => /^Play( |$)/.test(label(x)) && x.cy < 1600)[0]; if (p) tapNode(p); check('Play on the page is pressed', !!p, words(dump()));
   const n = await upNext(); shot(path.join(SHOTS, 'single-played.png')); const all = new Set((n?.page ?? []).filter((x) => /^Dreamer ?(\(Club|\(Loveland|Extended)/.test(x)).map((x) => x.slice(0, 14)));
   check('it plays all of it', !!n && all.size === 3, n ? `${n.says}; ${[...all].join(', ')}` : words(dump())); }

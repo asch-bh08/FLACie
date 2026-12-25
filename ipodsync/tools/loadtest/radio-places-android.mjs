@@ -1,0 +1,83 @@
+// Live radio's other places on the phone, pressed by a finger (25 Dec):
+//   1d0 the notification of a live station has Next station and Save station: the one changes the station, the other keeps it under Your stations
+//   1g9 a station that was played is found again: under Frequently played on Radio, first in Home's radio row, and in Search by its name before the station list answers
+//   node squad/test/check.mjs --walk "radio-places-android.mjs"      FLACie Web is .pub-dj (dotnet publish src/FLACie.Server)
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireMock } from './require-mock.mjs';
+import { Station, freePort } from './radio-lab.mjs';
+import { sh, sleep, setAdb, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, requireEmulator } from './adbui.mjs';
+import { signIn, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const SHOTS = arg('shots', '.'); setAdb(arg('adb', '')); requireEmulator();
+const kids = []; process.on('exit', () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } });
+const waitOk = async (url) => { for (let i = 0; i < 200; i++) { try { if ((await fetch(url)).ok) return; } catch { } await sleep(300); } throw new Error('did not start: ' + url); };
+const PORT = await freePort(), WEB = await freePort(), MOCK = `http://127.0.0.1:${PORT}`, data = path.join(here, '.data-places');
+kids.push(spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '30', '--wavsec', '45'], { stdio: 'ignore', windowsHide: true }));
+await waitOk(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
+const home = /[-_]([A-Z]{2})\b/.exec(String(sh('getprop persist.sys.locale; getprop ro.product.locale', { quiet: true }) ?? ''))?.[1] ?? 'US';
+const FM = 'Lab Drops FM', GOLD = 'Lab Drops Gold', station = new Station('ffmpeg', home, [FM, GOLD]); await station.open();
+await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' },
+  body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify({ services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } }) }, Client: 'ipodplayer' }) });
+fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
+kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: 'ignore', env: { ...process.env, ASPNETCORE_URLS: `http://0.0.0.0:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK,
+  FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off', FLACIE_DOWNLOADS: 'off', FLACIE_HUM_URL: 'off', FLACIE_RADIO_DIRECTORY: `http://127.0.0.1:${station.port}` } }));
+await waitOk(`http://127.0.0.1:${WEB}/healthz`);
+
+let bad = 0, n = 0; const words = (u) => (u || []).map(label).filter(Boolean).slice(0, 30).join(' | ');
+const check = (name, yes, info = '') => { n++; if (!yes) { bad++; shot(path.join(SHOTS, `failed-${n}.png`)); } console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info && !yes ? `  (${info})` : ''}`); return yes; };
+const done = () => { console.log(`radio-places: ${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0); };
+const on = () => mediaSession().description ?? '', plays = async (name) => { for (let i = 0; i < 80; i++) { const m = mediaSession(); if (m.state === 3 && (m.description ?? '').includes(name)) return true; await sleep(500); } return false; };
+/** Search for the stations and give back the row of [name]. */
+async function search(name) {
+  for (let i = 0; i < 3; i++) {
+    tapNav('Search'); await sleep(2500); const u = await dumpSure(), box = u.find((x) => /EditText/.test(x.cls)) ?? u.find((x) => /^Songs, albums/.test(label(x))); if (!box) continue;
+    tapAt(box.cx, box.cy); await sleep(1000); key('KEYCODE_MOVE_END'); key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(14)); typeText('lab drops'); await sleep(1500); key('KEYCODE_BACK');
+    const is = (x) => label(x).includes(name) && !/EditText/.test(x.cls) && x.cy > box.cy + 60, r = (await waitUi((v) => v.some(is), 25000, 1200))?.find(is); if (r) return r;
+  }
+  return null;
+}
+/** Android's shade pulled open, with the button [re] on FLACie's player. */
+async function shade(re) {
+  sh('cmd statusbar expand-notifications'); await sleep(2500);
+  for (let i = 0; i < 4; i++) { const u = dump() ?? [], b = u.find((x) => re.test(label(x))); if (b) return b; if (i === 1) sh('cmd statusbar expand-settings'); await sleep(1500); }
+  return null;
+}
+const shut = async () => { sh('cmd statusbar collapse'); await sleep(1500); };
+/** Down the page to a node; back at the top first. */
+async function down(re, most = 12) { for (let i = 0; i < 4; i++) sh('input swipe 540 700 540 1700 200'); await sleep(1200);
+  for (let i = 0; i < most; i++) { const u = await dumpSure(), x = u.find((v) => re.test(label(v)) && v.cy < 1800); if (x) return { x, u }; sh('input swipe 540 1600 540 900 450'); await sleep(1100); } return null; }
+
+if (!check('signed in', await signIn(`http://10.0.2.2:${PORT}`))) done();
+await dismissGuide(); await sleep(12000);
+const row = await search(FM); if (!check('Search finds the station', !!row, words(dump()))) done(); tapNode(row);
+if (!check('it plays', await plays(FM), on())) done();
+
+// ---- 1d0: the notification ----
+let b = await shade(/^Next station$/); check('the notification has Next station', !!b, words(dump())); shot(path.join(SHOTS, 'shade.png'));
+if (b) { tapNode(b); check('Next station changes the station', await plays(GOLD), on()); }
+b = await shade(/^Save station$/); check('the notification has Save station', !!b, words(dump()));
+if (b) { const kept = on(); tapNode(b); await sleep(2500); check('and then says Station saved', !!await shade(/^Station saved$/), words(dump())); check('saving leaves the station playing', mediaSession().state === 3 && on() === kept, on()); }
+await shut();
+
+// ---- 1g9: where a played station is found again ----
+key('KEYCODE_BACK'); await sleep(1200); tapNav('Home'); await sleep(2500);
+const radio = await down(/^Radio$/); check("Home's radio row", !!radio, words(dump()));
+if (radio) {
+  let u = radio.u; const cards = () => u.filter((x) => /^Play (Lab Drops|.+ Radio)|Radio$/.test(x.desc || '') && x.cy > radio.x.cy + 40).sort((p, q) => p.cx - q.cx);
+  if (!cards().length) { sh('input swipe 540 1500 540 1000 400'); await sleep(1500); u = await dumpSure(); radio.x.cy = 0; }
+  const c = cards()[0]; check('the saved station stands first in it', !!c && (c.desc || '').includes(GOLD), cards().map((x) => x.desc).join(' | ')); shot(path.join(SHOTS, 'home-row.png'));
+  const h = (await down(/^Radio$/))?.x; if (h) { tapNode(h); await sleep(3500); }
+}
+const yours = await down(/^Your stations$/); check('Radio: Your stations, with the one saved from the notification', !!yours && !!(await down(new RegExp(GOLD))), words(dump()));
+const freq = await down(/^Frequently played$/); check('Radio: Frequently played', !!freq, words(dump()));
+if (freq) { sh('input swipe 540 1500 540 1100 400'); await sleep(1200); const u = await dumpSure(), h = u.find((x) => label(x) === 'Frequently played'), end = u.find((x) => /^(Local radio|Popular)/.test(label(x)) && x.cy > (h?.cy ?? 0));
+  const in_ = (name) => u.some((x) => label(x).includes(name) && x.cy > (h?.cy ?? 0) && x.cy < (end?.cy ?? 9999)); check('both stations that were played are in it', in_(FM) && in_(GOLD), words(u)); shot(path.join(SHOTS, 'frequent.png')); }
+
+// the station list is gone: Search still knows the stations that were played
+key('KEYCODE_BACK'); await sleep(1000); station.names = []; const again = await search(FM); check('Search finds a played station by its name when the list has it no more', !!again, words(dump()));
+if (again) { tapNode(again); check('and it plays', await plays(FM), on()); }
+done();

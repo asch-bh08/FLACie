@@ -25,4 +25,16 @@ class SleeveGroundTest {
         assertTrue(grounds.toString(), grounds.all { "SleeveGround." in it || "wholeGround" in it })
         assertFalse("SleeveHero(" in body)
     }
+
+    /** 4j4: no cover behind a graph at any size. The Visualisers' ground is the calm one, and the calm ground draws no picture of the cover. */
+    @Test fun noCoverOnTheGroundBehindAGraph() {
+        assertFalse(SleeveGround.moves("viz", true))   // so it is asked for as calm
+        val src = File("src/main/java/com/ipodemu/player/LivingSleeve.kt").readText()
+        val ground = src.substringAfter("internal fun SleeveLyricsGround(").substringBefore("internal fun LyricsSyncButton(")
+        val pictures = ground.lines().filter { "ArtImage(" in it }
+        assertEquals(1, pictures.size)
+        assertTrue(pictures[0], pictures[0].trim().startsWith("if (!calm) ArtImage("))
+        val calls = Regex("SleeveLyricsGround\\(.*").findAll(src).map { it.value }.filter { "t: Track" !in it && "\"viz\"" in it }.toList()
+        assertTrue(calls.toString(), calls.isNotEmpty() && calls.all { "calm = true" in it })
+    }
 }

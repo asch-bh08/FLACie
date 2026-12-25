@@ -258,6 +258,10 @@ object LyricsFit {
         val cap = if (big) PANE_MAX else CARD_MAX
         return min(base, cap / fontScale.coerceAtLeast(.85f))
     }
+
+    /** The room in dp over the first line, on a list [card] dp high with [between] dp between its items: the line starts 8 % down, where the fade
+     *  at the top ends, so within a tenth of the card (1n7); never more than [most], the room a tall card has. */
+    fun over(card: Float, between: Float, most: Float): Float = (card * .08f - between).coerceIn(0f, most)
 }
 
 /**

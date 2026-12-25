@@ -29,15 +29,15 @@ export const SCREENS = [
   [/\/(Ahead|UiState)\.kt$|\/library\/(AheadQueue|WarmPlan|TapWarm|FirstFrameGate)\.kt$|baseline-prof\.txt$/, 'cold-start starts restart'],
   [/\/library\/(Favou?rite\w*|RatingStore|UserData)\.kt$/, 'page:liked-page smoke'],
   // the player, its bar and what lies over it
-  [/\/player\/(ColourSignal|LivingSleeve|SleeveModel|SharedCover|NowPlaying\w*)\.kt$/, 'now-playing np-edges wide-tabs motion'],
+  [/\/player\/(ColourSignal|LivingSleeve|SleeveModel|SharedCover|NowPlaying\w*)\.kt$/, 'now-playing np-cards np-edges wide-tabs motion'],
   [/\/player\/(MiniDock|HoldBar|MotionPicks|Lively\w*|AliveMotion)\.kt$/, 'chip-rest dock lively'],
   [/\/player\/(SheetPull|Motion|MotionSpec|Gestures)\.kt$/, 'motion moves night'],
   [/\/player\/(SongMenuGroups|SongVersion|MakeVersionUi|RemixUi)\.kt$/, 'page:song-menu untested'],
   [/\/player\/(UpNextDrawer|QueueSave)\.kt$|\/playback\/Queue\w*\.kt$|\/UpNextMerge\.kt$/, 'smoke wide-tabs'],
-  [/\/player\/(VizCover|JellyfinMark)\.kt$/, 'np-small viz now-playing'],
+  [/\/player\/(VizCover|JellyfinMark)\.kt$/, 'np-cards np-small viz now-playing'],
   [/\/player\/(VizMore|VizCover|WaveAnalyzer|FlacWave|LevelBar|Dust)\.kt$/, 'viz lyrics-look'],
   [/\/player\/InfoPanel\.kt$/, 'viz lyrics-look info-copy'],
-  [/\/(LyricFill|Lyrics|LyricsTiming)\.kt$/, 'lyrics-timing lyrics-look np-edges'],
+  [/\/(LyricFill|Lyrics|LyricsTiming)\.kt$/, 'lyrics-timing lyrics-look np-cards np-edges'],
   [/\/player\/Seek\w*\.kt$|\/player\/ScrubModel\.kt$|\/playback\/DeferredSeek\.kt$/, 'lyrics-timing smoke'],
   // lists and pages
   [/\/player\/(FullPageUi|PlaylistLookUi|PlaylistRecsUi|LibraryCovers)\.kt$/, 'page:liked-page pl page:long-play'],
@@ -82,6 +82,7 @@ export const NOTHING = [/^android\/app\/src\/test\//, /^android\/app\/src\/main\
 
 /** A walk that is run in parts, or needs a word more to start. A push takes the first part, the night all of them. */
 export const PARTS = {
+  'np-cards-android.mjs': ['--sizes phone,smallest,smallest-big-text', '--sizes tablet,tablet-lying'],   // (five sizes come close to the half hour a walk has)
   'lyrics-timing-android.mjs': ['--part usual', '--part hard', '--part sizes'],
   'page-android.mjs': ['--page song-menu', '--page liked-page', '--page library-page', '--page long-play'],
   'phone-bits-android.mjs': ['--parts profile,search,device,cover', '--parts bar,barhard', '--parts pull'],   // (all in one took over 45 minutes)

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
-import { adb, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+import { adb, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, drag, onScreen } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -55,10 +55,15 @@ async function main() {
   const open = async (name) => {
     const nav = find(dump() ?? [], /^library$/i, { minY: 2000 }); if (nav) tapNode(nav); await sleep(1500);
     const row = await waitUi((n) => has(n, 'Playlists'), 10000, 800); const r = row && find(row, 'Playlists'); if (r) tapNode(r); await sleep(1500);
-    const lists = await waitUi((n) => has(n, name), 15000, 1000);
+    let lists = await waitUi((n) => has(n, name), 15000, 1000);
     if (!lists) return false;
-    tapNode(find(lists, name)); await sleep(2000);
-    return true;
+    // low on the page the player bar and the tabs lie over a card: the tap went to them and the playlist never opened (the third one, 25 Dec)
+    const low = Math.max(...lists.map((n) => n.y2 ?? n.cy)) * 0.7;
+    for (let i = 0; i < 3 && find(lists, name)?.cy > low; i++) { drag(540, low, 540, low * 0.5); await sleep(1200); lists = dump() ?? lists; }
+    const row2 = find(lists, name); if (!row2) return false;
+    tapNode(row2); await sleep(2000);
+    // open: its page has a Play of its own
+    return !!await waitUi((n) => has(n, name) && n.some((x) => ['Play', 'Pause', 'Shuffle'].includes(label(x))), 8000, 800);
   };
   const press = async (button) => {
     const u = await waitUi((n) => n.some((x) => label(x) === button), 10000, 800);
@@ -92,7 +97,7 @@ async function main() {
   const movedOpen = await open('Car Test Moved');
   shot(path.join(SHOTS, 'pl-shot-moved.png'));
   now = movedOpen ? await press('Play') : null;
-  check('a playlist whose songs moved still plays them (found by title)', titles(S).includes(now), now ?? 'no Play button: none of its songs found');
+  check('a playlist whose songs moved still plays them (found by title)', titles(S).includes(now), now ?? `${movedOpen ? 'its page is open, nothing plays' : 'its page did not open'}; ${JSON.stringify(mediaSession())}; ${onScreen()}`);
   sh('input keyevent KEYCODE_MEDIA_PAUSE', { quiet: true });
 
   // ---- the car ----

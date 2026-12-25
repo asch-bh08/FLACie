@@ -26,6 +26,8 @@ const done = () => { const f = results.filter((r) => !r).length;
   if (f) console.log('the player said:\n' + (sh('logcat -d -v time -s FLACieDiag', { quiet: true }) ?? '').split('\n').slice(-30).map((l) => '  ' + l.slice(0, 220)).join('\n'));
   console.log(`restart: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 const until = async (ok, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) if (ok()) return true; return ok(); };
+/** What a person reads on the screen at that moment, in the run's notes: a PC without gh can't fetch its pictures (25 Dec). */
+const reads = (when) => { const u = dump(); const all = u ? u.map(label).filter(Boolean) : []; console.log(`NUMBER ${when}: ${[...new Set(all)].join(' / ').slice(0, 130)}`); return all; };
 const plays = () => mediaSession().state === 3;
 /** Taps a song far down the list, which is not on the phone yet. Read with the music paused or silent: the screen has to stand still. */
 const tapFar = async () => { drag(500, 1700, 500, 500); await sleep(1500); const r = (dump() || []).filter((x) => /^Song \d+$/.test(label(x)) && x.cy > 700 && x.cy < 1800); if (!r.length) return ''; const n = r[r.length >> 1]; tapAt(500, n.cy); return label(n); };
@@ -49,10 +51,14 @@ check('a short restart is waited out: it plays by itself', await until(plays, 90
 key('KEYCODE_MEDIA_PAUSE'); await until(() => mediaSession().state === 2, 5000);
 await down(); song = await tapFar(); const waits = await until(() => mediaSession().state === 2, 20000); check('after ten silent seconds it waits, paused', !!song && waits, `${song}, state ${mediaSession().state}`);
 shot(path.join(SHOTS, 'waits.png'));
+{ const said = reads('waits, Songs'); const n = said.find((x) => /server is away/i.test(x)); console.log(`NUMBER the notice: ${n ?? 'none'}`);
+  check('the screen says why it is quiet and that Play goes on', /press play/i.test(n ?? ''), n ?? 'not on the screen'); }
 await up(); let began = false; for (let i = 0; i < 80 && !began; i++) { began = plays(); await sleep(250); }
 check('the server is back: nothing plays by itself', !began);
 key('KEYCODE_MEDIA_PLAY'); check('one press on Play goes on', await until(plays, 12000), `state ${mediaSession().state}`);
 shot(path.join(SHOTS, 'plays.png'));
+key('KEYCODE_MEDIA_PAUSE'); await until(() => mediaSession().state === 2, 5000);   // (the screen has to stand still to be read)
+check('and the notice is gone once it played', !reads('played, Songs').some((x) => /server is away/i.test(x)));
 
 // Pause pressed while the song is still being tried for (25 Dec): it counts
 key('KEYCODE_MEDIA_PAUSE'); await until(() => mediaSession().state === 2, 5000);

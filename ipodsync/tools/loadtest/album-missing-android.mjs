@@ -78,9 +78,13 @@ async function main() {
   check('Search opens', await tapWord(/^Search$/, 1900)); await sleep(1500);
   { const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
     const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls)); if (box) tapAt(box.cx, box.cy); }
+  // the best result's Play keeps its shape on every size (25 Dec)
+  await sleep(800); typeText('contact daft punk'); await sleep(1500); key('KEYCODE_BACK'); await waitUi((n) => n.some((x) => /^Play Contact$/.test(label(x))), 15000, 900);
+  await fitsEverywhere({ name: 'top-result', there: /^Play Contact$/, round: /^Play Contact$/, check, shots: SHOTS });
+  await tapWord(/^Clear search$/); await sleep(800); { const b = (dump() ?? []).find((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)); if (b) tapAt(b.cx, b.cy); }
   await sleep(800); typeText('random access memories'); await sleep(1500); key('KEYCODE_BACK'); await sleep(4000); step('1-search');
   asked.length = 0;   // (from here on nothing is tapped but the album itself)
-  let al = null; for (let i = 0; i < 8 && !al; i++) { al = (dump() ?? []).find((x) => /^(Album, )?Random Access Memories/i.test(label(x)) && !/EditText/.test(x.cls) && x.cy > 350 && x.cy < 2050); if (!al) { sh('input swipe 540 1700 540 900 500'); await sleep(900); } }
+  let al = null; for (let i = 0; i < 8 && !al; i++) { { const u = dump() ?? [], h = u.find((x) => label(x) === 'Albums' && x.cy > 500); /* under its own heading: a suggestion and a song carry the same name */ al = h && u.find((x) => /^(Album, )?Random Access Memories/.test(label(x)) && x.cy > h.cy && x.cy < 2050); } if (!al) { sh('input swipe 540 1700 540 900 500'); await sleep(900); } }
   if (al) tapNode(al); const page = await waitUi((n) => has(n, 'Contact') || has(n, 'Get Lucky'), 20000, 900); check('the album opens', !!page);
   const until = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(700)) if (f()) return true; return false; };
   const got = await until(() => new Set(asked).size >= 8, 60000); step('2-album');

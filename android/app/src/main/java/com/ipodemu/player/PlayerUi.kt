@@ -4189,10 +4189,13 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (hiRes) HiResBadge(compact = true) else FormatChip(fmt)
-            Label(if (kept) "Downloaded" else "In your library", color = sc.onBg.copy(alpha = .75f), maxLines = 1)
-            DownloadedMark(t.path, 15.dp)
-            Spacer(Modifier.weight(1f))
+            // the words take what the buttons leave, and wrap: at 320 dp Play was squashed, with big text it was gone (25 Dec)
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                if (hiRes) HiResBadge(compact = true) else FormatChip(fmt)
+                Label(if (kept) "Downloaded" else "In your library", Modifier.align(Alignment.CenterVertically), color = sc.onBg.copy(alpha = .75f), maxLines = 2)
+                DownloadedMark(t.path, 15.dp)
+            }
             IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
             Box(Modifier.djMakesWay().lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
                 .semantics { contentDescription = "Play ${t.title}"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {

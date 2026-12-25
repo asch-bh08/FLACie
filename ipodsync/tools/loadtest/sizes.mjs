@@ -13,20 +13,23 @@ export function sideways(ui, w) {
   return ui.filter((n) => label(n) && (n.x1 < -1 || n.x2 > w + 1) && !inRow(n)).map((n) => `"${label(n).slice(0, 40)}" ${n.x1}-${n.x2} of ${w}`);
 }
 
-export async function fitsEverywhere({ name, there, check, shots }) {
+// at: where to swipe, from and to as parts of the height (a panel of its own scrolls only under the finger). before(n): what the page needs at that size first.
+// round: a button that must keep its shape: as wide as it is high, 44 dp or more (25 Dec: Search's Play was squashed at 320 dp, and gone with big text)
+export async function fitsEverywhere({ name, there, check, shots, at = [0.7, 0.4], before, round }) {
   try {
     for (const [n, w, h, dens, font] of SIZES) {
       sh(`wm size ${w}x${h}`, { quiet: true }); sh(`wm density ${dens}`, { quiet: true }); sh(`settings put system font_scale ${font}`, { quiet: true }); await sleep(4000);
       const swipe = (from, to) => sh(`input swipe ${w / 2} ${Math.round(h * from)} ${w / 2} ${Math.round(h * to)} 400`, { quiet: true });
-      let ui = dump() ?? [], found = false; const past = new Set();
+      if (before) await before(n); let ui = dump() ?? [], found = false; const past = new Set();
       for (let i = 0; i < 6; i++) {
         sideways(ui, w).forEach((x) => past.add(x));
         if (i === 0) try { shot(path.join(shots, `size-${n}-${name}-top.png`)); } catch { }
         if ((found = ui.some((x) => there.test(label(x))))) break;
-        swipe(0.7, 0.4); await sleep(1000); ui = dump() ?? [];
+        swipe(...at); await sleep(1000); ui = dump() ?? [];
       }
       try { shot(path.join(shots, `size-${n}-${name}.png`)); } catch { }
       check(`${n}: ${name} is there`, found, found ? '' : ui.map(label).filter(Boolean).slice(0, 14).join(' | '));
+      if (round) { const b = ui.find((x) => round.test(label(x))), bw = b ? b.x2 - b.x1 : 0, bh = b ? b.y2 - b.y1 : 0; check(`${n}: ${name}, its button is whole`, bw >= 44 * dens / 160 - 2 && Math.abs(bw - bh) <= 4, `${bw} x ${bh}`); }
       check(`${n}: ${name}, nothing past a side`, !past.size, [...past].slice(0, 5).join(' | '));
     }
   } finally {

@@ -1,5 +1,5 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
-//   node squad/shots/web-shot.mjs --page /albums|playlist --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--light] [--css "<rules>"] [--rects "<css>;;<css>"] [--mark "<css>|Two or three words"]
+//   node squad/shots/web-shot.mjs --page /albums|/playlist|/shared --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--light] [--css "<rules>"] [--rects "<css>;;<css>"] [--mark "<css>|Two or three words"]
 // --css: more rules on the page (a mockup's "gone"). --rects: prints where these are, for a mockup's labels.
 // It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
 // Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
@@ -124,6 +124,11 @@ await cli(async () => {
         await live('/playlists'); await p.getByLabel('New playlist name').fill('Late Night Drive'); await p.getByRole('button', { name: 'Create' }).click(); await p.waitForURL(/\/playlist\//); at = new URL(p.url()).pathname;
         await live('/albums'); const albums = await p.locator('main a[href^="/album/"]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')))].slice(0, 4));
         for (const a of albums) { await live(a); await p.getByRole('button', { name: /^More for / }).first().click(); await p.getByRole('menuitem', { name: 'Add to playlist' }).first().click(); await p.getByRole('menuitem', { name: 'Add to Late Night Drive' }).click(); await p.waitForTimeout(400); }
+      }
+      if (page === '/shared') {   // a playlist somebody shared with a link (1o6)
+        const all = (await (await fetch(`${mock}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=60`, { headers: { authorization: 'MediaBrowser Token="mock-token"' } })).json()).Items;
+        const made = await (await ctx.request.post('/api/share', { data: { kind: 'playlist', name: 'Late Night Drive', entries: [0, 9, 18, 27, 36, 45].map((i) => all[i % all.length]).map((x) => ({ p: 'x', t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist })) } })).json();
+        at = '/s/' + String(made.url ?? made.id).split('/').pop();
       }
       if (page === '/favorites') {   // nobody has liked anything here: six songs of different albums, or the page shows none of what it is about (4e1)
         const ws = p.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 15000 }).catch(() => null); await p.goto('/songs'); await ws; await p.waitForTimeout(1200);

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4b8** [DONE: by a3, in force: phone-walk.yml, run 51596609481] (owner, 22 Dec ~22:48): So: Phone emulators when the fast PCs are off: GitHub's machines first, and the home server, NUC and main PC between midnight and 7 when nobody uses them
 - [x] **4b7** [DONE: by a3, in force: runner.mjs, squad/setup/keep.mjs] (owner, 22 Dec ~22:42): So: Every account builds and tests on the same version of the code and tools; old builds are cleared by themselves so every machine keeps space free
 - [x] **4b6** [DONE: by a3, in force: ACCOUNT-RULES.md, NEVER A WORSE BETA] (owner, 22 Dec ~22:42): So: Betas: never a broken one or one worse than the last; a broken piece is fixed properly or queued first to be fixed
 - [x] **4b5** [DONE: by a3, in force: ACCOUNT-RULES.md, task.mjs --small with its test] (owner, 22 Dec ~22:32): So: Workflow: small asks take a fast lane, big jobs start now and run side by side, tests never hold up the next piece, smaller releases more often

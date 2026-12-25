@@ -33,6 +33,8 @@ Asks: 4j7, 4j9, 1r1, 1y5, 2d1, 1o0, 1o6, 3g4, 3j7, 1h7, 1d2, 4k3, 3k1, 3h2, 3s4
 
 Mostly built: prove, finish, close.
 
+Also, found 25 Dec and seen in the code: phone Autoplay.kt, `added` is a HashSet, so past 400 marked songs `takeLast(200)` keeps any 200 instead of the newest; songs Autoplay chose then count as the listener's own. A LinkedHashSet, with a test.
+
 Written at the end: 
 
 ## 3. Now Playing and Lyrics

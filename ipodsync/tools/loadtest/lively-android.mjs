@@ -68,7 +68,8 @@ if (want('search')) { sh('input keyevent 4'); await sleep(600); launch(); await 
   typeText('Song 1'); await sleep(2500); { const all = await node(/^All results/); if (all) { tapNode(all); await sleep(2000); } } sh('input keyevent 4'); await sleep(900); shot(S('search')); await reel('sift', async () => { typeText('2'); await sleep(2200); sh('input keyevent 67'); }, { secs: 7, rows: 6 });
   check('the search still answers', !!(await node(/Song 1/))); sh('input keyevent 4'); await sleep(500); sh('input keyevent 4'); await sleep(900); }
 if (want('chip')) { tapNav('Home'); await sleep(1000); await top(); const pl = await node(/^Play /, (x) => x.cy > 500 && x.cy < 2000);   /* (the big cover's middle is at 834 since the half circle of 4b1: from 900 down nothing was pressed, nothing played, and there was no bar) */ shot(S('home-2')); if (pl && !(await dumpSure()).some((x) => /^(Next|.*Open Now Playing.*)$/.test(x.desc || ''))) { await reel('sparks', async () => { tapNode(pl); }, { fps: 16 }); await sleep(2500); }
-  const next = async () => (await dumpSure()).find((x) => x.desc === 'Next' && x.cy > 1600); const mini = await next(); const chipUp = !!(await dumpSure()).find((x) => x.cy < 420 && /Open Now Playing/i.test(x.desc || ''));
+  // (the bar by its own words: Home's big cover has a Next of its own under it while a song plays, and low on the page it was taken for the bar's, so the swipe never touched the bar; 25 Dec)
+  const next = async () => (await dumpSure()).find((x) => /\. Open Now Playing$/.test(x.desc || '') && x.cy > 1600); const mini = await next(); const chipUp = !!(await dumpSure()).find((x) => x.cy < 420 && /Open Now Playing/i.test(x.desc || ''));
   if (mini || chipUp) { if (mini) { sh(`input swipe 250 ${mini.cy} 1000 ${mini.cy} 140`); await sleep(1800); } shot(S('chip-up')); check('swiped away it is the chip', !(await next()));
     const pull = async (name, far) => { const chip = { cx: Number(size[1]) - 230, cy: 220 };
       const c = (await dumpSure()).find((x) => x.cy < 420 && /playing|paused/i.test(x.desc || '')); if (c) { chip.cx = c.cx; chip.cy = c.cy; } console.log('  chip', c?.desc, chip.cx, chip.cy);
@@ -77,11 +78,20 @@ if (want('chip')) { tapNav('Home'); await sleep(1000); await top(); const pl = a
       await reel(name, async () => { sh(`input swipe ${chip.cx} ${chip.cy} ${Math.round(chip.cx - far / 8)} ${chip.cy + far} 1500`); }, { secs: 5, rows: 6 }); await sleep(800); };
     await pull('chip-short', 240); check('let go early it is still the chip', !(await next()) && !(await node(/^Repeat$/)), (await node(/^Repeat$/)) ? 'the hold\'s menu is open: the press counted as a hold' : '');
     await pull('chip-down', 1100); check('pulled down it is the bar again', !!(await next())); } else check('the bar is there', false, pl ? `pressed ${label(pl)}` : 'no Play to press on Home'); }
-if (want('np')) { const n2 = (await dumpSure()).find((x) => x.desc === 'Next' && x.cy > 1600), bar = n2 && { cx: 280, cy: n2.cy }; if (bar) { await reel('np', async () => { tapNode(bar); }, { fps: 14 }); await sleep(800); shot(S('np')); sh('input keyevent 4'); await sleep(900); } }
-// 8F, the wait: signed in afresh at a server that takes 8 s to answer, the songs' page has the circle of covers, and as the songs come it throws them into their places
-if (want('wait')) { await fetch(`${MOCK}/__config?latency=8000`); const inn = await signIn(DEVICE_MOCK).catch(() => false); tapNav('Library'); await sleep(900); let s = await node(/^Songs$/);
+if (want('np')) { const n2 = (await dumpSure()).find((x) => /\. Open Now Playing$/.test(x.desc || '') && x.cy > 1600), bar = n2 && { cx: 280, cy: n2.cy }; if (bar) { await reel('np', async () => { tapNode(bar); }, { fps: 14 }); await sleep(800); shot(S('np')); sh('input keyevent 4'); await sleep(900); } }
+// 8F, the wait: signed in afresh at a server that keeps its songs back until this walk has looked, the songs' page has the circle of covers, and as the songs come it throws
+// them into their places (8 s for every answer was over before a slow emulator had the page open; 25 Dec)
+if (want('wait')) { await fetch(`${MOCK}/__songshold?hold=1`); const inn = await signIn(DEVICE_MOCK).catch(() => false); tapNav('Library'); await sleep(900); let s = await node(/^Songs$/);
   for (let i = 0; i < 4 && !s; i++) { sh('input swipe 540 1600 540 900 300'); await sleep(700); s = await node(/^Songs$/); }
-  if (s) tapNode(s); await sleep(500); const waits = !!(await node(/^Loading your library/i)); shot(S('wait-still')); check('8F: the songs page waits with the circle of covers', inn && waits);
-  await reel('wait', async () => { await fetch(`${MOCK}/__config?latency=0`); }, { secs: 14, fps: 6, rows: 10 }); await fetch(`${MOCK}/__config?latency=0`); }
+  if (s) tapNode(s); await sleep(500);
+  // (after ten seconds the page says in words that the server is slow; its Try again asks anew, and the circle is back)
+  if (await node(/taking a long time/i)) { const t = await node(/^Try again$/); check('8F: a slow server is said on the songs page, with Try again', !!t); if (t) { tapNode(t); await sleep(700); } }
+  const waits = !!(await node(/^Loading your (library|music)/i)); shot(S('wait-still')); check('8F: the songs page waits with the circle of covers', inn && waits);
+  await reel('wait', async () => { await fetch(`${MOCK}/__songshold?hold=0`); }, { secs: 14, fps: 6, rows: 10 }); await fetch(`${MOCK}/__songshold?hold=0`);
+  check('8F: and then the songs are there', !!(await node(/^Song \d+/)) && !(await node(/^Loading your (library|music)/i)));
+  // a word that matches nothing keeps the search box, with Clear filters under it (the box went away with the songs, and there was no way back; 25 Dec)
+  const box = await node(/^Search songs/); if (box) { tapNode(box); await sleep(900); typeText('zzqx'); await sleep(1800); }
+  const clear = await node(/^Clear filters$/); shot(S('none')); check('Songs: a word that matches nothing keeps its box, with Clear filters', !!clear && !!(await node(/zzqx/)));
+  if (clear) { tapNode(clear); await sleep(1500); check('Clear filters brings the songs back', !!(await node(/^Song \d+/))); } }
 const alive = sh(`pidof ${PKG}`, { quiet: true }).trim(); check('the app is still running', !!alive);
 const f = results.filter((r) => !r[1]).length; console.log(`lively: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0);

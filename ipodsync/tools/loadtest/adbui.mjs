@@ -3,7 +3,7 @@
 //   node adbui.mjs tap "Sign in"        tap the first node whose text or content-desc contains the string
 //   node adbui.mjs shot out.png         screenshot
 //   node adbui.mjs text "http://10.0.2.2:8296"
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -132,8 +132,19 @@ export async function waitUi(fn, timeoutMs = 60000, every = 1500) {
 }
 
 // ---- playback state, from the media session (works while music plays: uiautomator does not) ----
-export function mediaSession() {
-  const t = sh('dumpsys media_session', { quiet: true, timeout: 30000 });
+/** What the player says, looked at about once a second by a program of its own while the walk does other things: a walk that reads the screen for seconds misses a name that stood
+ *  there only shortly. [each] gets every reading and when it was so (this PC's clock, also when the walk only gets to it later); answers how to stop it. */
+export function watchSession(each) {
+  const ahead = Number(sh('date +%s%N').trim().slice(0, 13)) - Date.now();
+  // (only the lines that are read: a pipe that fills up while the walk stands still would stop the watching)
+  const p = spawn(ADB, ['shell', "while true; do dumpsys media_session | grep -E 'package=|PlaybackState|description=|queueTitle='; echo T=$(date +%s%N) ==END==; sleep 0.7; done"], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  let buf = ''; p.stdout.setEncoding('utf8');
+  p.stdout.on('data', (d) => { buf += d; for (let i; (i = buf.indexOf('==END==')) >= 0; buf = buf.slice(i + 7)) { const one = buf.slice(0, i); each(readSession(one), Number((/T=(\d{13})/.exec(one) ?? [0, Date.now() + ahead])[1]) - ahead); } });
+  return () => { try { p.kill('SIGKILL'); } catch { } };
+}
+
+export function mediaSession() { return readSession(sh('dumpsys media_session', { quiet: true, timeout: 30000 })); }
+function readSession(t) {
   const pkg = /package=(?:app\.flacie|com\.ipodemu)[\s\S]{0,2500}/.exec(t)?.[0] ?? '';
   const st = /PlaybackState \{state=(?:\w+\()?(\d+)/.exec(pkg), md = /metadata:.*?description=([^\n]*)/.exec(pkg), q = /queueTitle=([^\n]*)/.exec(pkg);
   const pos = /position=(\d+)/.exec(pkg);

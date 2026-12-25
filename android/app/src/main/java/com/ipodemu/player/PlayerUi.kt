@@ -1239,15 +1239,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
             kotlinx.coroutines.delay(if (webDown) 15_000L else 60_000L)
         }
     }
-    val signedIn = app.prefs.jellyfinUrl.isNotBlank() && app.prefs.jellyfinApiKey.isNotBlank() && !app.account.refused
-    val waiting by androidx.compose.runtime.produceState<String?>(null, LocalLibRev.current, signedIn, online) {
-        val since = lib.firstAskedAt.takeIf { it > 0 } ?: android.os.SystemClock.elapsedRealtime()
-        while (true) {
-            value = com.ipodemu.library.FirstSongs.words(lib.tracks.size, signedIn && online, lib.jellyfinAnswered, lib.firstLoadFailed, android.os.SystemClock.elapsedRealtime() - since)
-            if (value != com.ipodemu.library.FirstSongs.LOADING) break
-            delay(1_000)
-        }
-    }
+    val waiting = rememberFirstWait(online)
     // the chips and the first shelves come in with a short rise as Home opens (as the web's page does), not again on scrolling
     val entrance = rememberEntrance()
     // Artists on repeat and the mood covers: worked out once per library or history change, not on every redraw of the list (it froze the app, 12 Nov)
@@ -1293,8 +1285,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 }
             }
             // no song yet after signing in: what it waits for, and that it is still trying when the server is slow (3w6, as on the web)
-            waiting?.let { w -> item(key = "first-songs") { if (w == com.ipodemu.library.FirstSongs.LOADING) LoadingRows(w) else Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
-                verticalArrangement = Arrangement.spacedBy(12.dp)) { Body(w, maxLines = 6); GlossPill("Try again", { lib.tryFirstSongsAgain() }, height = 40.dp) } } }
+            waiting?.let { w -> item(key = "first-songs") { FirstWait(w) } }
             // the first visit: where things are, once (as on the web); Got it puts it away for good
             if (modern && !welcomed(app).value) item(key = "welcome") { WelcomeCard { welcomed(app).value = true; app.prefs.welcomed = true } }
             // the first run for a server's admin (item 39, the web's AdminGuide): the setup, step by step, until Done
@@ -1752,6 +1743,9 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
     app.userData.rev
     Column(Modifier.fillMaxSize()) {
         TopBar(OneLibrary.title(kind), nav, showBack = true) { TopAction(Glyph.SEARCH, "Search") { nav.push(Screen.Search) } }
+        // not one song yet, and they are on their way: that is not an empty library ("Nothing here yet" stood here until the server had answered)
+        val first = rememberFirstWait()
+        if (kind != LibKind.MEMOS && kind != LibKind.PLAYLISTS && lib.tracks.isEmpty() && (first != null || !lib.loaded)) { FirstWait(first ?: com.ipodemu.library.FirstSongs.LOADING); return@Column }
         when (kind) {
             // one library with source tags (ONE APP consolidate): Jellyfin, Plex and NAS open Songs with that source's chip on
             LibKind.SONGS, LibKind.JELLYFIN, LibKind.PLEX, LibKind.NAS -> {
@@ -1773,7 +1767,7 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
                 // no letter rows between the songs (owner, 13 Dec, 1b7: "…"); the A-Z sort stays
                 SongList(songs, nav, snap, showArt = true, sections = 0,
                     header = {
-                        ShuffleHeader(songs, nav, null) { }
+                        if (songs.isNotEmpty()) ShuffleHeader(songs, nav, null) { }
                         // the web's filter card (owner, 13 Dec, 1b7: "…"): search this list, SORT, and Filters (Offline only,
                         // the sources) folded inside it
                         SongsFilterCard(query, { query = it }, SORTS[sort], { sort = (sort + 1) % SORTS.size }, (if (offlineOnly) 1 else 0) + (if (sourceFilter != null) 1 else 0)) {
@@ -1782,7 +1776,11 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
                             if (app.offline.doneCount == 0 && allSongs.groupingBy { it.source }.eachCount().size <= 1)
                                 KitTxt("No filters yet: Offline only shows once songs are kept on this phone.", KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), maxLines = 3)
                         }
-                    })
+                    },
+                    whenEmpty = if (allSongs.isEmpty()) null else ({
+                        EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", fill = false,
+                            onAction = { query = ""; offlineOnly = false; sourceFilter = null })
+                    }))
             }
             LibKind.MEMOS -> { val memos = lib.memos; SongList(memos, nav, snap, showArt = false) }
             LibKind.ALBUMS -> AlbumGrid(lib.albums(), nav)
@@ -1917,9 +1915,11 @@ fun SongList(
     cascade: Cascade = Cascade.LIST,
     /** The list's scroll, for a full page's sticky bar (FullPageUi.kt). */
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    /** Under the header when no song is left: a list with its own search box keeps the box, or there was no way back from a word that matches nothing (25 Dec). */
+    whenEmpty: (@Composable () -> Unit)? = null,
 ) {
     val app = LocalApp.current
-    if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) { EmptyState("Nothing here yet"); return }
+    if (whenEmpty == null && tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) { EmptyState("Nothing here yet"); return }
     // a full page (0z, owner 13 Dec: option C): songs edge to edge, its chips the one set's 32 dp ones
     val full = LocalFullPage.current
     val sc = LocalScheme.current
@@ -1973,7 +1973,8 @@ fun SongList(
             }
             missingBefore[tracks.size]?.let { last -> item { Column { last.forEach { (mt, ma) -> missingRow(mt, ma) } } } }
         }
-        item { CountFooter(songCount(tracks.size) + totalTime(tracks)) }
+        if (whenEmpty != null && tracks.isEmpty() && missing.isEmpty()) item(contentType = "none") { whenEmpty() }
+        else item { CountFooter(songCount(tracks.size) + totalTime(tracks)) }
         if (missing.isNotEmpty()) {
             item { SectionHeader("More from this playlist") }
             item {
@@ -2350,6 +2351,29 @@ enum class ListLoad {
     companion object { fun of(empty: Boolean, filtering: Boolean, loaded: Boolean) = if (!empty) LIST else if (!filtering && !loaded) PLACEHOLDERS else EMPTY }
 }
 
+/** What is said while a fresh sign-in has not brought one song yet ([com.ipodemu.library.FirstSongs]), or null: one answer for Home and every list of the library. */
+@Composable
+internal fun rememberFirstWait(online: Boolean = rememberOnline()): String? {
+    val app = LocalApp.current; val lib = app.library
+    val signedIn = app.prefs.jellyfinUrl.isNotBlank() && app.prefs.jellyfinApiKey.isNotBlank() && !app.account.refused
+    fun words() = com.ipodemu.library.FirstSongs.words(lib.tracks.size, signedIn && online, lib.jellyfinAnswered, lib.firstLoadFailed,
+        lib.firstAskedAt.let { if (it > 0) android.os.SystemClock.elapsedRealtime() - it else 0L })
+    // (its first value is worked out at once: a list that opened empty said "Nothing here yet" for a frame)
+    val said by androidx.compose.runtime.produceState(words(), LocalLibRev.current, signedIn, online) {
+        while (true) { value = words(); if (value != com.ipodemu.library.FirstSongs.LOADING) break; delay(1_000) }
+    }
+    return said
+}
+
+/** The first songs are on their way: grey rows under the circle of covers, or in words that the server is slow, with Try again (3w6; the lists too since 25 Dec, 8F). */
+@Composable
+internal fun FirstWait(words: String) {
+    val lib = LocalApp.current.library
+    if (words == com.ipodemu.library.FirstSongs.LOADING) LoadingRows(words)
+    else Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(12.dp)) { Body(words, maxLines = 6); GlossPill("Try again", { lib.tryFirstSongsAgain() }, height = 40.dp) }
+}
+
 /** Grey shapes where song rows will be, while the library loads (the web's Skeleton.razor): still, never shimmering, with the words for TalkBack. */
 @Composable
 fun LoadingRows(text: String = "Loading your library…") {
@@ -2581,7 +2605,7 @@ private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, na
             askQuality(app, nav, tracks.size) { k -> val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline") }
         })
         // its own page, so it is plain you are editing (owner, 26 Nov)
-        if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
+        if (kind == DetailKind.USER && userId != null && !isTheirs(app, userId)) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
         // your own playlist: Make public and people (2d1); anything else: a link
         add(PageAction("Share", Glyph.SHARE) { sharePlaylistOrLink(app, userId.takeIf { kind == DetailKind.USER }, title, tracks) })
         // an imported playlist: what came in and what is still to come, as the web's button
@@ -2598,6 +2622,8 @@ private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, na
         // the DJ on this playlist, its word says its state (in More as on the web, 3j9); keeping new songs is in Save offline
         if (userId != null && djKey != null && app.player.djAvailable) SheetItem(dj.label, Glyph.DJ, selected = dj.on != null) { dj.tap() } else null,
         if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { startRadio(app, radioFrom, title) } else null,
+        // somebody else's has no Edit page to delete it on: it only goes from this person's own Library
+        if (kind == DetailKind.USER && userId != null && isTheirs(app, userId)) takeOff(app, nav, title, userId) else null,
         if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
     return actions to more
 }
@@ -2972,13 +2998,21 @@ internal fun downloadOptions(app: App, nav: PlayerNav, tracks: List<Track>, list
     ))
 }
 
+private fun isTheirs(app: App, id: String) = app.userData.playlists.any { it.id == id && it.theirs }
+private fun takeOff(app: App, nav: PlayerNav, title: String, id: String) = SheetItem("Remove from my Library", Glyph.CLOSE) {
+    nav.sheet = SheetSpec("Remove “$title” from your Library?", "Its owner keeps it, and so does everyone else.", listOf(SheetItem("Remove", Glyph.CLOSE) { app.userData.deletePlaylist(id); nav.pop() }, SheetItem("Keep it", Glyph.BACK) {}))
+}
+
 /** Share on a playlist: your own opens Make public and the people; somebody else's is theirs to share, so a link to its songs, as on the web (it said "Shared" and nothing was sent; 25 Dec, 2d1). */
 private fun sharePlaylistOrLink(app: App, id: String?, title: String, tracks: List<Track>) {
-    if (id != null && app.userData.playlists.none { it.id == id && it.theirs }) app.ui.sharingPlaylist = id else shareSongs(app, "playlist", title, tracks)
+    // (without a Jellyfin account nothing carries it to the others, and the sheet said everyone sees it: the link then)
+    if (id != null && app.prefs.hasJellyfinAccount && !isTheirs(app, id)) app.ui.sharingPlaylist = id else shareSongs(app, "playlist", title, tracks)
 }
 
 /** A playlist's More: Rename, Remove duplicates, Delete (and Share where the page has no Share button of its own). */
-private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = SheetSpec(title, "Playlist", listOfNotNull(
+private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = if (isTheirs(app, playlistId)) SheetSpec(title, "Playlist", listOfNotNull(
+    if (withShare) SheetItem("Share", Glyph.SHARE) { sharePlaylistOrLink(app, playlistId, title, tracks) } else null, takeOff(app, nav, title, playlistId)))
+else SheetSpec(title, "Playlist", listOfNotNull(
     if (withShare) SheetItem("Share", Glyph.SHARE) { sharePlaylistOrLink(app, playlistId, title, tracks) } else null,
     // (somebody else's is theirs to rename or tidy, as on the web; Delete stays: it only takes it off this phone)
     if (isTheirs(app, playlistId)) null else SheetItem("Rename", Glyph.NOTE) { nav.nameDialogRename = title; nav.nameDialog = { n -> app.userData.rename(playlistId, n); app.ui.say("Renamed to “$n”") } },
@@ -3059,7 +3093,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     PlTool("Shuffle") { IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, it) }
                     // Favourites gets Share too (13 Dec plan D2, as the web)
                     if (isList || kind == "Liked songs") PlTool("Share") { IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, if (isList) "playlist" else "songs", title, tracks) }, it) }
-                    if (kind == "Playlist" && playlistId != null) PlTool("Edit") { IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, it) }
+                    if (kind == "Playlist" && playlistId != null && !isTheirs(app, playlistId)) PlTool("Edit") { IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, it) }
                     // the download options behind ⋯ as "Keep on this phone" (13 Dec plan D2: one ⋯ menu, as the web's)
                     if (isList) PlTool("More") { IconMain(Glyph.MORE, "More", toolBg, toolFg, { nav.sheet = SheetSpec(title, "Playlist", listOfNotNull(
                         SheetItem("Keep on this phone", Glyph.DOWNLOADED) { nav.sheet = downloadOptions(app, nav, tracks, listId, title) },
@@ -3109,7 +3143,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f))
             if (isList) IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { sharePlaylistOrLink(app, playlistId.takeIf { kind == "Playlist" }, title, tracks) }, Modifier.weight(1f))
             // its own page, so it is plain you are editing (owner, 26 Nov: "…")
-            if (kind == "Playlist" && playlistId != null) IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
+            if (kind == "Playlist" && playlistId != null && !isTheirs(app, playlistId)) IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
             // Save offline and the DJ on the same row (owner, 2 Dec: the offline button sat alone on a row of its own)
             if (isList) KeepOfflineChip(tracks, nav, listId, title, slot = Modifier.weight(1f))
             if (playlistId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, slot = Modifier.weight(1f), accent = look.accent)
@@ -4664,6 +4698,8 @@ private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, o
  * folder/m3u-derived groups only while browsing an iPod in Sync mode. */
 fun shownPlaylists(app: com.ipodemu.App): List<com.ipodemu.library.UserPlaylist> =
     app.prefs.hiddenPlaylists.let { hidden -> app.userData.playlists.toList().filter { it.id !in hidden } }
+/** The ones a song can be put in: somebody else's is theirs to change (2d1). */
+fun ownPlaylists(app: com.ipodemu.App) = shownPlaylists(app).filter { !it.theirs }
 fun shownFolderPlaylists(app: com.ipodemu.App): List<com.ipodemu.library.Group> =
     if (app.library.source == com.ipodemu.library.Library.Source.SYNC) app.library.playlists() else emptyList()
 

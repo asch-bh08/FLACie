@@ -175,6 +175,7 @@ const takeSlot = (cap) => new Promise((resolve) => { if (working < cap) { workin
 function releaseSlot() { if (cfg.capacity <= 0) return; const next = waiting.shift(); if (next) next(); else working = Math.max(0, working - 1); }
 
 const sockets = new Set();
+let songsHeld = false;   // the song list is kept back until it is let go (lively-android.mjs, 8F)
 let lyr = { asked: 0 }, noWords = false, lyricsMoved = 0, lyricsOn = false, qcHold = false;
 const remix = { on: false, asked: [], at: 0 };
 let mixesAsked = 0, mixes = null;   // null: no FLACie Web with mixes; else the number its songs start at (/__mixes?from=)
@@ -278,6 +279,7 @@ http.createServer(async (req, res) => {
       LastActivityDate: new Date().toISOString(), PlayState: { PositionTicks: otherPlays === 'song' ? Math.round(otherSince ? otherNow() * 1e7 : 80880000) : 80880000000, IsPaused: otherPaused }, ...(item ? { NowPlayingItem: item } : {}) }]);
   }
   if (m === 'POST' && p === '/Sessions/other1/Playing') { sentThere.push(q.get('PlayCommand')); return json(res, 204, null); }   // the music sent there (3s5)
+  if (p === '/__songshold') { songsHeld = q.get('hold') === '1'; return json(res, 200, { held: songsHeld }); }
   if (p === '/__quick') { qcHold = q.get('hold') === '1'; return json(res, 200, { hold: qcHold }); }   // the code is not approved yet (3r2)
   if (p === '/__reset') { resetStats(); return json(res, 200, { ok: true }); }
   if (p === '/__config') { for (const k of Object.keys(cfg)) if (q.has(k)) cfg[k] = Number(q.get(k)); return json(res, 200, cfg); }
@@ -335,6 +337,7 @@ http.createServer(async (req, res) => {
   if (cfg.capacity > 0) { await takeSlot(cfg.capacity); }
   if (cfg.latency || cfg.jitter) await sleep(cfg.latency + Math.random() * cfg.jitter);
   const finish = () => { };
+  if (songsHeld && /\/Items$/.test(p) && /Audio/.test(q.get('IncludeItemTypes') ?? '')) while (songsHeld && !res.destroyed) await sleep(200);
   if (cfg.flaky > 0 && Math.random() < cfg.flaky) { stats.failed++; finish(); return json(res, 503, { error: 'flaky' }); }
 
   // Quick Connect: the mock approves a code as soon as it is asked about (so no password is ever typed on a test device)

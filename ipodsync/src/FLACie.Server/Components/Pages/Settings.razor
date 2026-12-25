@@ -103,7 +103,7 @@
     @* 1y7 (owner, 17 Dec: "…"): your listening from another app; the phone's Settings says the same words (TasteImportWords.kt) *@
     <div class="taste-import" data-testid="taste-import">
         <p><b>Your listening from another app</b></p>
-        <p class="hint">Spotify, YouTube Music, Last.fm or Apple Music: choose the listening history you downloaded from it (the file or its zip). The songs you have here count as played, so Home, the DJ and the radio know your taste.</p>
+        <p class="hint">Spotify, YouTube Music, Last.fm or Apple Music: choose the listening history you downloaded from it (the file or its zip). The songs you have here count as played, so Home, the DJ and the radio know your taste. The more you play here, the less they count.</p>
         <div class="row-actions"><InputFile OnChange="TasteFile" accept=".json,.csv,.zip" aria-label="Choose a listening history file" disabled="@tasteBusy" /></div>
         @if (tasteBusy) { <p class="hint" role="status">Reading…</p> }
         else if (tasteSays is not null) { <p class="hint" role="status">@tasteSays</p> }

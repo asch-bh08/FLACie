@@ -61,7 +61,7 @@ main.content:has(.dv-fade) { position: relative; isolation: isolate; }   /* the 
 .dv-more:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .dv-from { display: block; margin-top: 10px; overflow-wrap: anywhere; }
 .dv-how { margin: 0 0 12px; }
-.dv-what small svg { margin: 0 7px -2px 0; }
+.dv-what small svg { display: inline-block; margin: 0 7px -2px 0; }
 
 /* ---- Listen together: two boxes ---- */
 .dv-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 640px; }

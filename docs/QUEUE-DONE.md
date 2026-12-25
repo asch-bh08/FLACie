@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4h9** [DONE: by a3, 0a87d08c7, live in the Hub] (owner, 24 Dec ~11:24): So: The Hub's Tools: buttons to release the website and a beta, with a confirm step, only when the tests passed on that very code (follows 4h1)
 - [x] **3g2** [DONE: by a3, in force: ACCOUNT-RULES.md, ship-beta.ps1] (owner, 20 Dec ~14:55): So: run the web deploy and the phone beta at the same time, and make the phone smoke run only the checks a change touches (like affected-specs on web) instead of all 29 every time
 - [x] **4c6** [DONE: by a3, in force: newest.test.mjs, labels.test.mjs] (owner, 23 Dec ~00:30): So: Look for things like outdated pictures on the Hub by ourselves and fix them
 - [x] **3e7** [DONE: by a3, check.mjs, smoke-groups.mjs with its test] [20 Dec re-check: PART web picks pages/specs from the change (fit --changed, affected-specs); phone smoke still runs all 29 (3g2)] (owner, 20 Dec ~10:55): So: tests should pick themselves from what changed - a change to Home or Now Playing runs only the Home/NP checks and sizes, not iPod, Jam, playlists, search (fit tool + specs + ship scripts)

@@ -222,7 +222,7 @@ slow as the rest (the browser's own throttle leaves it out). From the finger to 
 |---|---|---|---|
 | Back to Library / to Albums | 160 / 183 ms | **76 / 58 ms** | the page left is kept in the browser as it stood, and shows in the next frame; the live one takes its place unseen |
 | Home, gone to again | 1,643 ms | **135 ms** | the same |
-| A letter in Search | 673 ms | not measured yet on a quiet PC | the box waited 300 ms before it asked: 110 now; only the online half still waits for a pause |
+| A letter in Search | 673 ms (busy HS-1) | **388 ms** (383 to 488; NUC, nothing else running, so not the same PC) | the box waited 300 ms before it asked: 110 now; only the online half still waits for a pause |
 | Next, to sound | 0.15 to 5 s | **0.15 to 0.4 s** | see below |
 
 - **Next.** The next song's start is read ahead so Next is quick. The server also sent it to the browser, which never played it (the song itself has another address): 1 to 8 MB of someone's

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4a0** [DONE: by a3, replaced by 4k1 (24 Dec)] (owner, 22 Dec ~21:09): So: Extra chats on the same accounts: account 1 stays on HS-1, account 3 on the NUC, two chats with helpers on the gaming PC and one on the streaming PC, all at the same time
 - [x] **4c3** [DONE: by a3, the night is over; beta 149.111] (owner, 23 Dec ~00:19): So: Tonight: account 1 works too, the owner is away, and only the home server, the main PC and the NUC are on
 - [x] **3q1** [DONE: by a3, in force: ACCOUNT-RULES.md] (owner, 21 Dec ~20:41): So: Watchdog checks less often, and when an account is working its reply/status is at most 5 words (keeps usage tiny).
 - [x] **3z9** [DONE: by a3, 163a2d24a, squad/setup/setup-pc.ps1] (owner, 22 Dec ~20:58): So: The PC setup finds old phone emulators and Android tools, shows their sizes and removes them after one Y, so only the new tools are left

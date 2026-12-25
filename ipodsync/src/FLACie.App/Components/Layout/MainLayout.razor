@@ -15,7 +15,7 @@
         <div class="rail-group rail-main">
             @* the lit tab is the frame's (PageFrame.TabFor): a page under a tab keeps it lit (Songs and an album: Library; Jam: Devices; Account: Settings) *@
             <a href="/" data-help="home" class="@On("Home")"><Icon Name="home" />Home</a>
-            @* held: the DJ helper (4d1, flacie.js djBtn) *@
+            @* held: the DJ helper (4d1, flacie.js djHold) *@
             <a href="/search" data-dj-hold draggable="false" title="Search. Hold to ask the DJ" class="@On("Search")"><Icon Name="search" />Search</a>
             <a href="/library" class="@On("Library")"><Icon Name="playlists" />Library</a>
             @if (AppHost.Server) { <a href="/devices" data-help="devices" class="rail-tab @On("Devices")"><Icon Name="devices" />Devices</a> }

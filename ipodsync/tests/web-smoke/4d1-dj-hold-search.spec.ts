@@ -1,15 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 
-// 4d1 (23 Dec): Search, always there, held down opens the DJ's question box; also while the DJ's own button is off. A short press still goes to Search.
+// 4d1 (23 Dec): Search, always there, held down opens the DJ's question box; a short press still goes to Search.
 for (const [width, height] of [[390, 844], [320, 568], [1280, 900]] as const) {
   test(`Search held asks the DJ at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await signIn(page);
     await page.goto('/songs');
     const search = page.locator('.rail-main a[data-dj-hold]'), box = page.getByRole('textbox', { name: 'Ask the DJ how to do something' }), dj = page.getByTestId('dj-helper');
-    await expect(page.locator('.djh-btn')).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('html')).toHaveAttribute('data-live', '');
+    await expect(page.locator('html')).toHaveAttribute('data-live', '', { timeout: 20_000 });
     const at = async () => { const b = (await search.boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
     const hold = async () => { const [x, y] = await at(); await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up(); };
     await hold();
@@ -23,11 +22,9 @@ for (const [width, height] of [[390, 844], [320, 568], [1280, 900]] as const) {
     const [x, y] = await at(); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 60, { steps: 4 }); await page.waitForTimeout(600); await page.mouse.up();
     await expect(box).toHaveCount(0);
 
-    // the button off: the hold still asks, and closed again nothing is left on the page
-    await page.evaluate(() => (window as any).flacie.djBtn.set('off')); await expect(dj).toBeHidden();
+    // closed again nothing is left on the page: there is no floating button (4k8, 25 Dec)
     await hold(); await expect(box).toBeFocused();
-    await page.keyboard.press('Escape'); await expect(dj).toBeHidden();
-    await page.evaluate(() => (window as any).flacie.djBtn.set('on'));
+    await page.keyboard.press('Escape'); await expect(box).toHaveCount(0); await expect(dj.locator(':scope > *:not(.djh-tip)')).toHaveCount(0);
 
     await search.click(); await expect(page).toHaveURL(/\/search/);
   });
@@ -39,8 +36,7 @@ test('The search box at the top held asks the DJ too', async ({ page }) => {
   await signIn(page);
   await page.goto('/songs');
   const field = page.locator('.top-search input'), box = page.getByRole('textbox', { name: 'Ask the DJ how to do something' });
-  await expect(page.locator('.djh-btn')).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('html')).toHaveAttribute('data-live', '');
+  await expect(page.locator('html')).toHaveAttribute('data-live', '', { timeout: 20_000 });
   const hold = async (sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up(); };
   for (const sel of ['.top-search input', '.top-search > svg']) {
     await hold(sel); await expect(box, sel).toBeFocused(); await expect(page).toHaveURL(/\/songs$/);
@@ -58,7 +54,7 @@ test('Search in the left menu held by a hand that is not quite still: the questi
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page); await page.goto('/songs');
   const box = page.getByRole('textbox', { name: 'Ask the DJ how to do something' }), search = page.locator('.rail-main a[data-dj-hold]');
-  await expect(page.locator('.djh-btn')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('html')).toHaveAttribute('data-live', '');
+  await expect(page.locator('html')).toHaveAttribute('data-live', '', { timeout: 20_000 });
   const b = (await search.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
   const hold = async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 3, y + 2); await page.mouse.move(x + 6, y + 3); await page.waitForTimeout(650); await page.mouse.up(); };
   await hold(); await expect(box).toBeFocused(); await expect(page).toHaveURL(/\/songs$/);
@@ -68,16 +64,15 @@ test('Search in the left menu held by a hand that is not quite still: the questi
   const f = (await page.locator('.top-search').boundingBox())!; await page.mouse.move(f.x + 120, f.y + f.height / 2); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up();
   await expect(box).toBeFocused(); await page.waitForTimeout(400); const u = (await page.locator('.djh-card').boundingBox())!;
   expect(u.y - (f.y + f.height), 'under the search box').toBeGreaterThan(0); expect(u.y - (f.y + f.height)).toBeLessThan(24);
-  await page.keyboard.press('Escape'); await page.locator('.djh-btn').click(); await expect(box).toBeFocused(); await page.waitForTimeout(400);
-  expect((await page.locator('.djh-card').boundingBox())!.x, 'the DJ button still opens it above itself').toBeGreaterThan(900);
 });
 
 // 24 Dec: a touch keyboard lies over the page's foot, where the question box opens (on the phone app it lay over the whole box)
 test('The question box stands above a touch keyboard, and goes back when it is away', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page); await page.goto('/songs');
-  await expect(page.locator('.djh-btn')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('html')).toHaveAttribute('data-live', '');
-  await page.locator('.djh-btn').click(); await expect(page.getByRole('textbox', { name: 'Ask the DJ how to do something' })).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('data-live', '', { timeout: 20_000 });
+  { const b = (await page.locator('.rail-main a[data-dj-hold]').boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up(); }
+  await expect(page.getByRole('textbox', { name: 'Ask the DJ how to do something' })).toBeFocused();
   const foot = async () => { const b = (await page.locator('.djh').boundingBox())!; return b.y + b.height; }, rest = await foot();
   const keys = (up: number) => page.evaluate((h) => { Object.defineProperty(visualViewport!, 'height', { configurable: true, get: () => innerHeight - h }); visualViewport!.dispatchEvent(new Event('resize')); }, up);
   await keys(340); await expect.poll(foot).toBeLessThanOrEqual(844 - 340); expect((await page.locator('.djh-card').boundingBox())!.y).toBeGreaterThanOrEqual(0);

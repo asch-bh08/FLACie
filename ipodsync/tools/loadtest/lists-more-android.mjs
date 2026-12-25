@@ -34,7 +34,8 @@ async function main() {
   const STN = Number(arg('station', 5397 + Number(process.env.FLACIE_PORT_SHIFT || 0)));
   const list = Array.from({ length: 40 }, (_, i) => ({ stationuuid: 'lab-' + i, name: `Lab Wave ${i + 1}`, url_resolved: `http://127.0.0.1:${STN}/live`, favicon: '', tags: 'dance', country: 'The United States Of America', countrycode: 'US',
     language: 'english', codec: 'MP3', bitrate: 128, votes: 900 - i, lastcheckok: 1 }));
-  const dir = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(list)); }).listen(STN, '127.0.0.1');
+  const dir = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(list.filter((x) => x.name.toLowerCase().includes((new URL(req.url, 'http://x').searchParams.get('name') ?? '').toLowerCase())))); })   // (by name, as the real one: with every station under any word, Make a mix was far below them)
+   .listen(STN, '127.0.0.1');
   kids.push({ kill: () => dir.close() });
   const lib = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=20`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const mix = [{ Id: 'test-one', Name: 'Test Mix One', Lists: 1, Songs: lib.map((x) => ({ Title: x.Name, Artist: (x.Artists ?? [x.AlbumArtist])[0], DurationMs: 0 })) }];

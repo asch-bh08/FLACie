@@ -122,6 +122,7 @@ async function main() {
   await fetch(`${MOCK}/__playlists?down=1`);
   const stop = (dump() ?? []).find((x) => label(x) === 'Shared with Dad, tap to stop'); if (stop) tapNode(stop);
   check('the server away: the sheet says nobody sees it yet', !!await until(async () => late(), 30000)); step('5-late');
+  check('...and does not say above it that everyone sees it', !texts().includes('Everyone on this server can see it'));
   check('and Dad still has it there', (await jfList())?.Users.some((u) => u.UserId === 'u2'));
   await fetch(`${MOCK}/__playlists?down=0`);
   check('back again: it goes by itself, Dad no longer has it', !!await until(async () => { const x = await jfList(); return x && x.Users.length === 0; }, 150000), JSON.stringify(await jfList()));
@@ -131,6 +132,7 @@ async function main() {
   await fetch(`${MOCK}/__playlists?refuse=1`);
   const again = (dump() ?? []).find((x) => label(x) === 'Share with Dad'); if (again) tapNode(again);
   check('refused: the sheet says Jellyfin turned it down', !!await until(async () => texts().some((x) => x.startsWith('Jellyfin turned this change down')), 30000) && !late()); step('7-refused');
+  check('...nor that everyone sees it', !texts().includes('Everyone on this server can see it'));
   await fetch(`${MOCK}/__playlists?refuse=0`);
   const off = (dump() ?? []).find((x) => label(x) === 'Shared with Dad, tap to stop'); if (off) tapNode(off);
   check('taken again: those words go', !!await until(async () => !texts().some((x) => x.startsWith('Jellyfin turned this change down')), 30000));

@@ -83,7 +83,8 @@ test('a song in a list is on its way from the press, not from the click', async 
   await request.get(`${MOCK}/__tunes?on=1`);
   await page.goto('/artist/Brass%20Monkeys');
   await page.getByRole('link', { name: /Brass Album/ }).first().click();
-  const row = page.locator('.tracks .track-main').last(); await row.waitFor(); await page.waitForTimeout(1500);
+  const row = page.locator('.tracks .track:not(.coming) .track-main').last(); await row.waitFor();   // (a song the library has: after 1o0-album-whole on the same server this album's last row is one it lacks, and nothing is read ahead for that)
+  await page.waitForTimeout(1500);
   await request.get(`${MOCK}/__stream?first=1500`);
   const asked = page.waitForResponse((r) => r.url().includes('/stream/ahead'));
   await row.hover(); await page.mouse.down();

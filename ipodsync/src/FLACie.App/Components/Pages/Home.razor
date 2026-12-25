@@ -393,7 +393,7 @@ else
     static string Warm(Track t) => "/stream?p=" + Uri.EscapeDataString(t.Path);
     /// <summary>One song pressed on a shelf: not followed by its own other versions (4j7).</summary>
     Task PlayOne(IReadOnlyList<Track> list, int i, string? context) { var (after, at) = AutoplaySpread.Pressed(list, i, found: true); return PlayFull(after, at, context); }
-    async Task PlayFull(IReadOnlyList<Track> list, int index, string? context) { if (list.Count == 0) return; await Player.Play(list, index, context, listenContext: "home"); Player.RequestFullScreen(); }
+    async Task PlayFull(IReadOnlyList<Track> list, int index, string? context) { if (list.Count == 0) return; var on = Player.Play(list, index, context, listenContext: "home"); Player.RequestFullScreen(); await on; }   // (the player opens with the song on its way: it waited until all of it was set, four trips to the browser and back, 4i2)
     // a shelf's one round Play (3u2): the whole row, one after another; pressed again while it plays, it pauses
     bool ShelfOn(string name) => Player.Playing && Player.Context == name;
     async Task PlayShelf(IEnumerable<Track> songs, string name)
@@ -416,7 +416,7 @@ else
     static string StationName(string s) => (s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : s) + " Radio";
     IReadOnlyList<Track> StationSongs(string s) => AppHost.Radio?.Peek(s) is { Count: > 0 } st && RadioStations.Queue(st[0].Songs.Take(40), (a, b) => Lib.Find(a, b), false) is { Count: > 0 } q ? q
         : Lib.Songs.Where(t => t.Genre.Equals(s, StringComparison.OrdinalIgnoreCase) || t.Artist.Contains(s, StringComparison.OrdinalIgnoreCase)).OrderBy(_ => Random.Shared.Next()).Take(40).ToList();
-    async Task ShuffleFull(IReadOnlyList<Track> list, string? context) { if (list.Count == 0) return; await Player.ShuffleAll(list, context, listenContext: "home"); Player.RequestFullScreen(); }
+    async Task ShuffleFull(IReadOnlyList<Track> list, string? context) { if (list.Count == 0) return; var on = Player.ShuffleAll(list, context, listenContext: "home"); Player.RequestFullScreen(); await on; }
 
     // a title in the serif with its last word in italics ("Listen <i>again</i>")
     static RenderFragment Serif(string title) => b =>

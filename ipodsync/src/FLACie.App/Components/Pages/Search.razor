@@ -583,7 +583,7 @@ else
         pending?.Cancel();
         var link = LinkIn(next);
         linkMode = link is not null; linkWords = null; linkSong = null; linkList = null; linkRows = []; linkAsk = null; linkTitle = null; profileLists = [];
-        stations = []; webSongs = []; webAlbums = []; webPaused = false; pinned = []; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
+        stations = linkMode ? [] : StationsHere(next); webSongs = []; webAlbums = []; webPaused = false; pinned = []; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
         var cts = pending = new CancellationTokenSource();
         if (linkMode)
         {
@@ -635,17 +635,19 @@ else
 
     IReadOnlyList<LiveRadio.Station> stations = [];
     string? homeCountry;
+    static bool Named(LiveRadio.Station st, string query) => st.Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+    List<LiveRadio.Station> MyStations(string query) => AppHost.Radio is not { } r || query.Length < 2 ? [] : r.SavedFor(Session).Concat(r.FrequentFor(Session, 30)).Where(x => Named(x, query)).DistinctBy(x => x.Id).ToList();
+    /// <summary>The stations known without asking the directory: your own, and those on the page that still fit the words (4i2, 25 Dec: the row went away at every letter and came
+    /// back up to a second later, and pushed the songs down each time).</summary>
+    List<LiveRadio.Station> StationsHere(string query) => query.Length < 2 ? [] : MyStations(query).Concat(stations.Where(x => Named(x, query))).DistinctBy(x => x.Id).Take(12).ToList();
     async Task LoadStations(string query, CancellationToken ct)
     {
-        stations = [];
         if (AppHost.Radio is not { } r || query.Length < 2) return;
         try
         {
             homeCountry ??= LiveRadio.HomeCountry(await Js.InvokeAsync<string>("flacie.deviceZone"), await Js.InvokeAsync<string>("flacie.deviceLocale"));
-            bool Named(LiveRadio.Station st) => st.Name.Contains(query, StringComparison.OrdinalIgnoreCase);
-            var mine = r.SavedFor(Session).Concat(r.FrequentFor(Session, 30)).Where(Named).DistinctBy(x => x.Id).ToList();
             var near = homeCountry.Length == 0 ? [] : (await r.Live(homeCountry, "", query, ct)).Where(x => LiveRadio.LikelyCountry(x) == homeCountry);
-            var all = mine.Concat(near).DistinctBy(x => x.Id).Take(12).ToList();
+            var all = MyStations(query).Concat(near).DistinctBy(x => x.Id).Take(12).ToList();
             if (!ct.IsCancellationRequested) { stations = all; StateHasChanged(); }
         }
         catch (Exception e) when (e is OperationCanceledException or HttpRequestException or JSException or TaskCanceledException or InvalidOperationException) { }

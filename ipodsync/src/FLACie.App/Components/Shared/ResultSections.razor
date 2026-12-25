@@ -511,9 +511,8 @@ else
     {
         if (list.Count == 0) return;
         // already the current song (or a song of this album / artist): keep it going, just resume if paused, and open the player
-        if (Current(list)) { if (!Player.Playing) await Player.Toggle(); }
-        else await Player.Play(list, 0, context);
-        Player.RequestFullScreen();
+        var on = !Current(list) ? Player.Play(list, 0, context) : Player.Playing ? Task.CompletedTask : Player.Toggle();
+        Player.RequestFullScreen(); await on;   // (at once, with the song on its way: 4i2)
     }
     /// <summary>The round play button: just play, stay on the page.</summary>
     async Task PlayOnly(IReadOnlyList<Track> list, string context)

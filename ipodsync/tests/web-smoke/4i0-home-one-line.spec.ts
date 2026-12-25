@@ -30,6 +30,13 @@ test('4i0: the three columns of a wide Home end on one line, and Play is there o
     }
   }
   expect(bad.join('\n')).toBe('');
+  // a pick of four songs with nothing beside them (its rows are the highest there are) stays clear of the heading under it; it depended on what was dealt (25 Dec)
+  for (const [w, h] of [[1280, 800], [1440, 900], [1280, 720]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.locator('.htri-dial').waitFor();
+    await page.evaluate(() => { document.querySelector('.htri-mid .htri-rest')?.remove(); const l = document.querySelector('.htri-sel > ol.tracks')!; while (l.children.length > 4) l.lastElementChild!.remove(); });
+    await page.waitForTimeout(900); const a = await ends(page); expect(a.rows, `${w}x${h}`).toBe(4); expect(a.over, `${w}x${h}: ${JSON.stringify(a)}`).toBeLessThanOrEqual(0);
+  }
+  await page.goto('/'); await expect(page.locator('.htri-acts.under .primary')).toBeVisible({ timeout: 20_000 });   // (the list was cut by hand)
   await page.setViewportSize({ width: 1440, height: 900 }); await page.locator('.htri-dial .odial-play').click(); await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
   await page.setViewportSize({ width: 390, height: 844 }); await expect(page.locator('.odial-play-mark')).toBeVisible();
 });

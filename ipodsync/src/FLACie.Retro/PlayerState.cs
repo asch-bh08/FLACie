@@ -388,6 +388,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         var djCueNow = DjTake(t);
         self ??= DotNetObjectReference.Create(this);
         if (startAt <= 0) startAt = ResumeFor(t);   // a long item (audiobook, podcast, long mix) starts where it was left
+        // (before the song is asked for: a player opened with the press must not show the time of the song before)
+        Position = startAt; Duration = t.DurationMs / 1000.0;
         // a tap-to-ear song (not in the library yet) carries its stream address as its path
         await audio.LoadAsync(self, t, StreamLabel.IsDirect(t) ? LiveRadio.IsLive(t) ? t.Path + "?p=" + LiveKey : t.Path : "/stream?p=" + Uri.EscapeDataString(t.Path), t.Title, t.Artist, t.Album,
             t.ArtKey is null ? null : "/art/" + Uri.EscapeDataString(CoverOverrides.Map(t.ArtKey)!) + "?v=3", autoplay, t.DurationMs / 1000.0, startAt, PrefetchUrl());

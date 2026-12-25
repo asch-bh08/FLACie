@@ -4508,7 +4508,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
-    for (const p of ["--sink", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t);
+    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
     const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
@@ -4575,6 +4575,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     // every row a little higher or lower, so the last one's words are there and the rows stay even
     let row = at; for (let i = 0; i < 3; i++) { const d = line - ink(text); if (Math.abs(d) < 1) break; row = Math.min(Math.max(row + d / (own - .5), 53), Math.max(at + 14, 78)); for (const l of t.querySelectorAll(".htri-mid ol.tracks")) l.style.setProperty("--row", row.toFixed(2) + "px"); }
     const mid = t.querySelector(".htri-mid"), over = low(last) - low(mid); if (over > 0) t.style.setProperty("--sink", over + "px");
+    // (four songs and nothing beside them: rows of 90 px, and the last one ran up to 5 px into the next row's heading on a low window, 4i0 again, 25 Dec)
+    const head = document.querySelector(".home-hero ~ .shelf .shelf-head"), past = over > 0 && head ? low(last) + 1 - (low(head) - head.offsetHeight) : 0; if (past > 0) t.style.setProperty("--past", past + "px");
   };
   // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
   const cover = (tiles, h) => {

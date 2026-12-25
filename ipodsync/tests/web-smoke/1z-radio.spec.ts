@@ -283,6 +283,11 @@ test.describe('radio in Search', () => {
       const at = els.findIndex((e) => e.classList.contains('sr-stations'));
       return els.slice(0, at).filter((e) => !e.closest('.sr-top-pair')).length;
     })).toBe(0);
+    // 4i2 (25 Dec): one more letter keeps the stations that still fit; the row went away at every letter and pushed the songs down as it came back
+    await page.evaluate(() => { const w = window as any; w.__away = 0; new MutationObserver(() => { if (!document.querySelector('main.content:not(.kept-page) .sr-stations')) w.__away++; }).observe(document.body, { childList: true, subtree: true }); });
+    const box = page.locator('.topbar input[type=search], input[type=search]').locator('visible=true').first(); await box.click(); await page.keyboard.press('End'); await page.keyboard.type(' FM', { delay: 200 });
+    await expect(page).toHaveURL(/q=Lab(%20|\+)FM/); await page.waitForTimeout(1500); await expect(sec).toContainText('Lab FM London');
+    expect(await page.evaluate(() => (window as any).__away)).toBe(0);
     await page.screenshot({ path: 'test-results/search-stations.png' });
     await sec.getByRole('button', { name: 'Play Lab FM London' }).click();
     await expect(page.locator('.player .live-heart > button').first()).toBeVisible({ timeout: 15_000 });

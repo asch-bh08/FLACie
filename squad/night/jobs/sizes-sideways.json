@@ -1,0 +1,23 @@
+{
+ "prompt": "A unit test for sideways: which named things on a phone screen reach past its left or right side, and that rows which scroll sideways do not count.",
+ "file": "ipodsync/tools/loadtest/sizes-sideways.test.mjs",
+ "tests": "ipodsync/tools/loadtest/sizes.mjs",
+ "read": [
+  "ipodsync/tools/loadtest/sizes.mjs#sideways",
+  "ipodsync/tools/loadtest/adbui.mjs#label"
+ ],
+ "check": [
+  "node",
+  "squad/night/check-test.mjs"
+ ],
+ "breaks": [
+  ["n.x1 < -1", "n.x1 < 0"],
+  ["n.x2 > w + 1)", "n.x2 > w)"],
+  ["n.x2 - n.x1 > n.y2 - n.y1", "true"],
+  ["r !== n && ", ""],
+  ["n.cy <= r.y2", "n.cy < r.y2"],
+  ["n.cy >= r.y1 && ", ""],
+  ["slice(0, 40)", "slice(0, 80)"],
+  ["label(n) && (", "("]
+ ]
+}

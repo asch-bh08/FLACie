@@ -1,0 +1,34 @@
+{
+ "parts": [
+  {
+   "name": "Jobs in batches, one file each, marked by their own check; two failed tries go to Claude",
+   "web": "squad/night/test/night.test.mjs 13 of 13 against a pretend model server, 25 Dec",
+   "phone": "squad/night/test/night.test.mjs 13 of 13 against a pretend model server, 25 Dec"
+  },
+  {
+   "name": "Only at night, only while nobody uses the PC, off at once when somebody is back",
+   "web": "squad/night/test/night.test.mjs 13 of 13 against a pretend model server, 25 Dec",
+   "phone": "squad/night/test/night.test.mjs 13 of 13 against a pretend model server, 25 Dec"
+  },
+  {
+   "name": "Claude reads only what passed; a report of what it saves and costs",
+   "web": "squad/night/test/night.test.mjs 13 of 13 against a pretend model server, 25 Dec",
+   "phone": "squad/night/test/night.test.mjs 13 of 13 against a pretend model server, 25 Dec"
+  },
+  {
+   "name": "Three real nights measured: kept or dropped",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

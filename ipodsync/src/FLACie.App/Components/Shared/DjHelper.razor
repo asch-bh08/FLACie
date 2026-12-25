@@ -50,7 +50,7 @@
     bool tip;
 
     /// <summary>Search was held (4d1): the question box.</summary>
-    [JSInvokable] public Task Asked() { tip = false; open = true; focus = true; StateHasChanged(); return Task.CompletedTask; }
+    [JSInvokable] public Task Asked() { tip = false; if (!open) { q = ""; answer = null; act = null; } open = true; focus = true; StateHasChanged(); return Task.CompletedTask; }
     /// <summary>Escape, or a press anywhere else, while the question box is up.</summary>
     [JSInvokable] public Task Closed() { if (open) { Toggle(); StateHasChanged(); } return Task.CompletedTask; }
     /// <summary>The first-time note has been up long enough.</summary>

@@ -31,8 +31,10 @@ const tab = (u, name) => u.find((x) => new RegExp(`^${name}$`, 'i').test(label(x
 async function album(name) {
   for (let i = 0; i < 5 && !tab(await read(), 'search'); i++) { key('KEYCODE_BACK'); await sleep(1000); }
   const t = tab(dump() || [], 'search'); if (!t) return false; tapNode(t); await sleep(1200);
-  let u = await read(), f = u.find((x) => /EditText/.test(x.cls)); if (!f) { tapNode(t); await sleep(1200); u = await read(); f = u.find((x) => /EditText/.test(x.cls)); } if (!f) return false;
-  tapAt(f.cx, f.cy); await sleep(700); const clear = find(dump() || [], 'Clear'); if (clear) { tapNode(clear); await sleep(500); } typeText(name); await sleep(2500); key('KEYCODE_BACK'); await sleep(1200);
+  // the box is only a text field once it was tapped, and shows its hint only while it is empty: what the last search left is cleared first
+  let u = await read(); const clear = find(u, 'Clear search'); if (clear) { tapNode(clear); await sleep(900); u = await read(); }
+  const f = u.find((x) => /^Songs, albums/.test(label(x))) ?? u.find((x) => /EditText/.test(x.cls)); if (!f) return false;
+  tapAt(f.cx, f.cy); await sleep(1000); typeText(name); await sleep(2500); key('KEYCODE_BACK'); await sleep(1200);
   // the album's own row or card: named exactly so (its songs all say more), below the field
   for (let i = 0; i < 5; i++) { u = await read(); const a = u.filter((x) => label(x).split(/[,·\n]/)[0].trim() === name && !/EditText/.test(x.cls) && x.cy > f.cy + 60)[0]; if (a) { tapNode(a); await sleep(2200); return true; } await sleep(900); }
   return false;

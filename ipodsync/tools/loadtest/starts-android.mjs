@@ -14,8 +14,11 @@ for (let i = 0; i < 15; i++) {
   sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true }); sh('logcat -c', { quiet: true });
   const said = (sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }) || '').trim().replace(/\s+/g, ' ');
   await sleep(i % 2 ? 4000 : 9000);
-  const f = front(), good = f.includes(`${PKG}/com.ipodemu.ui.MainActivity`); good ? ok++ : bad++;
-  console.log(`${good ? 'PASS' : 'FAIL'} start ${i + 1} (in front: ${f})`);
+  // Android can say "nothing" for a moment between two screens, or while it is still busy starting: asked again for ten seconds. An app that is gone stays gone.
+  let f = front(), late = 0; for (; late < 10 && f === 'nothing'; late++) { await sleep(1000); f = front(); }
+  const good = f.includes(`${PKG}/com.ipodemu.ui.MainActivity`); good ? ok++ : bad++;
+  const alive = good ? '' : `; FLACie ${(sh(`pidof ${PKG}`, { quiet: true }) || '').trim() ? 'is running' : 'is not running'}; ${/FATAL EXCEPTION[\s\S]{0,300}/.exec(sh('logcat -d -b crash', { quiet: true }) || '')?.[0].replace(/\s+/g, ' ') ?? 'no crash written'}; am: ${said.slice(0, 160)}`;
+  console.log(`${good ? 'PASS' : 'FAIL'} start ${i + 1} (in front: ${f}${late ? `, ${late} s later` : ''}${alive})`);
   if (!good) {
     shot(path.join(SHOTS, `start-${i + 1}.png`));
     const log = sh('logcat -d', { quiet: true }) || ''; fs.writeFileSync(path.join(SHOTS, `start-${i + 1}.txt`), log);

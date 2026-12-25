@@ -56,6 +56,8 @@ test('a tap, the arrow keys, Stop and Next all keep the needle on what plays', a
   await expect.poll(async () => (await needle(page)).off).toBeLessThan(2);
   await now(page).getByRole('button', { name: 'Stop' }).click();
   await expect(now(page).getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 10_000 });
+  // (stopped: neither the page nor the bar says it is on the air, 25 Dec)
+  await expect(now(page)).toContainText('STOPPED'); await expect(now(page)).not.toContainText('ON AIR'); await expect(page.locator('.player .bar-live')).toHaveText('STOPPED');
   await now(page).getByRole('button', { name: 'Play', exact: true }).click();
   await expect(now(page).getByRole('button', { name: 'Stop' })).toBeVisible({ timeout: 15_000 });
   // the next station from Home's strip and from the dial in Now Playing: the needle goes with it

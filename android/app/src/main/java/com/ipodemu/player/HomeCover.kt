@@ -67,6 +67,9 @@ object HomeCoverPlan {
 internal object HomeCoverSpot {
     var item: LayoutCoordinates? = null
     val foot = mutableIntStateOf(0)
+    /** How far the dial's item starts under the page's top, from the last time Home was open: forgotten, every opening drew the picture at a guessed height and
+     *  laid it out again at the right one a frame later (25 Dec, 4g9). */
+    var gap: Int? = null
     fun placed(cover: LayoutCoordinates) {
         val i = item?.takeIf { it.isAttached } ?: return
         if (cover.isAttached) foot.intValue = i.localPositionOf(cover, Offset(0f, cover.size.height.toFloat())).y.roundToInt()
@@ -82,10 +85,10 @@ internal fun HomeCover(artKey: String?, list: LazyListState) {
     val dens = LocalDensity.current; val conf = LocalConfiguration.current
     val bar = WindowInsets.statusBars.getTop(dens)
     // how far the dial's item starts under the page's top, seen while both are on screen (at the top of the page)
-    var gap by remember { mutableStateOf<Int?>(null) }
+    var gap by remember { mutableStateOf(HomeCoverSpot.gap) }
     LaunchedEffect(list) {
         snapshotFlow { list.layoutInfo.visibleItemsInfo.let { seen -> val hero = seen.firstOrNull { it.key == "hero" }; val dial = seen.firstOrNull { it.key == "infinity" }; if (hero != null && dial != null) dial.offset - hero.offset else null } }
-            .collect { if (it != null) gap = it }
+            .collect { if (it != null) { gap = it; HomeCoverSpot.gap = it } }
     }
     val foot = gap?.let { g -> HomeCoverSpot.foot.intValue.takeIf { it > 0 }?.let { (g + it) / dens.density } }
     val height = with(dens) { bar.toDp() } + HomeCoverPlan.height(conf.screenWidthDp.toFloat(), conf.screenHeightDp.toFloat(), foot).dp

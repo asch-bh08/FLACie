@@ -29,14 +29,14 @@ export const SCREENS = [
   [/\/(Ahead|UiState)\.kt$|\/library\/(AheadQueue|WarmPlan|TapWarm|FirstFrameGate)\.kt$|baseline-prof\.txt$/, 'cold-start starts restart'],
   [/\/library\/(Favou?rite\w*|RatingStore|UserData)\.kt$/, 'page:liked-page smoke'],
   // the player, its bar and what lies over it
-  [/\/player\/(ColourSignal|LivingSleeve|SleeveModel|SharedCover|NowPlaying\w*)\.kt$/, 'now-playing wide-tabs motion'],
+  [/\/player\/(ColourSignal|LivingSleeve|SleeveModel|SharedCover|NowPlaying\w*)\.kt$/, 'now-playing np-edges wide-tabs motion'],
   [/\/player\/(MiniDock|HoldBar|MotionPicks|Lively\w*|AliveMotion)\.kt$/, 'chip-rest dock lively'],
   [/\/player\/(SheetPull|Motion|MotionSpec|Gestures)\.kt$/, 'motion moves night'],
   [/\/player\/(SongMenuGroups|SongVersion|MakeVersionUi|RemixUi)\.kt$/, 'page:song-menu untested'],
   [/\/player\/(UpNextDrawer|QueueSave)\.kt$|\/playback\/Queue\w*\.kt$|\/UpNextMerge\.kt$/, 'smoke wide-tabs'],
   [/\/player\/(VizMore|VizCover|WaveAnalyzer|FlacWave|LevelBar|Dust)\.kt$/, 'viz lyrics-look'],
   [/\/player\/InfoPanel\.kt$/, 'viz lyrics-look info-copy'],
-  [/\/(LyricFill|Lyrics|LyricsTiming)\.kt$/, 'lyrics-timing lyrics-look'],
+  [/\/(LyricFill|Lyrics|LyricsTiming)\.kt$/, 'lyrics-timing lyrics-look np-edges'],
   [/\/player\/Seek\w*\.kt$|\/player\/ScrubModel\.kt$|\/playback\/DeferredSeek\.kt$/, 'lyrics-timing smoke'],
   // lists and pages
   [/\/player\/(FullPageUi|PlaylistLookUi|PlaylistRecsUi|LibraryCovers)\.kt$/, 'page:liked-page pl page:long-play'],

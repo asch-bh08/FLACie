@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "Mix page: no button for own songs only, no library count, no words about streaming, no Streaming label on rows; Play plays the whole mix",
-   "web": null,
+   "web": "3v2-station-search.spec: Play plays every song of the mix, no second button, no count, no Streaming label; 4 passed 25 Dec; RadioStationsTests 9 passed",
    "phone": null
   },
   {
    "name": "A song that is not in the library plays from the mix, also from Start a radio",
-   "web": null,
+   "web": "3v2-station-search.spec: a press on a row plays the whole mix, songs that are no file here included; RadioStationsTests Queue with and without files",
    "phone": null
   },
   {
@@ -22,12 +22,12 @@
   },
   {
    "name": "The other pages: search, playlists, albums, shared links, What's this song say nothing about in or not in your library",
-   "web": null,
+   "web": "Search, playlist, album, artist, shared link and song finding: 1i, 1z-search-top, 1z-recognise-fetch, 3r3 and 1z-share specs green 25 Dec",
    "phone": null
   },
   {
    "name": "A word test keeps such words out of both apps",
-   "web": null,
+   "web": "WordsTests.No_page_says_which_songs_are_in_the_library_and_which_are_not: 40 passed 25 Dec",
    "phone": null
   },
   {
@@ -72,7 +72,7 @@
   },
   {
    "name": "A song of a playlist, an album or a shared link that is no file here plays at a tap, like any other row",
-   "web": null,
+   "web": "1z-share.spec: a shared song that is no file here plays at a tap; same code in Playlist.razor",
    "phone": null
   }
  ]

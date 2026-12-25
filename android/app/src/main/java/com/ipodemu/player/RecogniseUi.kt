@@ -442,7 +442,7 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
     }
 }
 
-/** R3, found: the huge cover, the serif title, "From your library · heard at 1:42", Carry on as the main button, and the other versions you have. */
+/** R3, found: the huge cover, the serif title, when it was heard, Carry on as the main button, and the other versions you have. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Found(h: Recognise.Hit, t: Track, sinceClipMs: Long, onCarryOn: () -> Unit, onClose: (Boolean) -> Unit) {
@@ -458,7 +458,6 @@ private fun Found(h: Recognise.Hit, t: Track, sinceClipMs: Long, onCarryOn: () -
         Body(t.artist, color = sc.onBgDim, maxLines = 2, align = TextAlign.Center)
     }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RecChip("From your library", Glyph.CHECK, on = true)
         RecChip("Heard at ${Recognise.clock(h.atSec)}")
     }
     val from = Recognise.clock(Recognise.carryOnMs(h.atSec, sinceClipMs, t.durationMs) / 1000.0)
@@ -592,15 +591,13 @@ private fun Learning(r: Recognise.Reply, onAgain: () -> Unit) {
     MainButton("Listen again", onAgain, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
 }
 
-/** The mockup's chip: a tag on glass, lit (the cover's colour) for "From your library". */
+/** A tag on glass. (No lit one for songs that are files here: one catalog, 4l0.) */
 @Composable
-private fun RecChip(text: String, icon: Glyph? = null, on: Boolean = false) {
+private fun RecChip(text: String) {
     val sc = LocalScheme.current
-    val fg = if (on) Color(DesignColour.readableOn(sc.accent.toArgbInt())) else sc.onBg
-    Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(if (on) sc.accent else Color(0x1FFFFFFF)).padding(horizontal = 12.dp, vertical = 6.dp),
+    Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(Color(0x1FFFFFFF)).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) GlyphIcon(icon, Modifier.size(14.dp), fg)
-        Small(text, color = fg, weight = FontWeight.SemiBold)
+        Small(text, color = sc.onBg, weight = FontWeight.SemiBold)
     }
 }
 

@@ -39,6 +39,15 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     expect(await page.evaluate(() => (window as any).__again)).toBe(0);
   });
 
+  // tapped while the page still comes in: the bar rose, and what is fixed inside something that moves hangs from it, 67 px above the screen (red at GitHub, 25 Dec)
+  if (name === 'phone') test('the sort list opened while the page still comes in is on the screen', async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h }); await signIn(page); await page.goto('/songs'); await page.locator('html[data-live]').waitFor({ state: 'attached' });
+    // the bar's own coming in, again, and held half way
+    expect(await page.locator('.x-bar').evaluate((e: HTMLElement) => { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; const a = e.getAnimations().filter((x) => 'animationName' in x); for (const x of a) { x.pause(); x.currentTime = 60; } return a.length; }), 'the bar comes in').toBeGreaterThan(0);
+    await page.locator('.x-sort button').first().click(); const dd = '.dd-menu:not(.m-ghost)'; await expect(page.locator(dd)).toBeVisible(); await still(page, dd);
+    const b = (await page.locator(dd).boundingBox())!; expect(b.y).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeCloseTo(h, 0);
+  });
+
   // the bar goes away as the page is scrolled down, and took its open list with it (24 Dec)
   test(`the open sort list stays while the page is scrolled (${name})`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h }); await signIn(page); await page.goto('/songs'); await page.locator('html[data-live]').waitFor({ state: 'attached' });

@@ -392,6 +392,8 @@ window.flacie = (() => {
   audio.addEventListener("stalled", () => liveClear());
   // every silence goes into the server's radio log with its cause, once it is over and the line works again (1h4, 25 Dec)
   let liveQuietAt = 0, liveQuietOf = "", liveQuietPos = 0;
+  // (after a restart of the server the page loads again in the middle of it: the silence goes on from where the old page had got)
+  try { const v = JSON.parse(sessionStorage.getItem("flacie.quiet") || "null"); sessionStorage.removeItem("flacie.quiet"); if (v && Date.now() - v.at < 60000) { liveQuietAt = performance.now() - (Date.now() - v.at); liveQuietOf = v.of; liveQuietPos = v.pos; } } catch { }
   const liveQuiet = () => { if (!liveQuietAt && liveJoined && isLive(audio.src)) { liveQuietAt = performance.now(); liveQuietOf = new URL(audio.src, location.href).pathname; liveQuietPos = livePos; } };
   const liveHeardAgain = () => {
     if (!liveQuietAt) return;
@@ -399,7 +401,7 @@ window.flacie = (() => {
     if (u.pathname !== liveQuietOf) { liveQuietAt = 0; return; }
     if (liveHolding || audio.paused || audio.muted || audio.readyState < 3 || !(audio.currentTime > 0)) return;
     const secs = (performance.now() - liveQuietAt) / 1000; liveQuietAt = 0;
-    if (secs >= 0.3) fetch(`${u.pathname}/silent?p=${encodeURIComponent(u.searchParams.get("p") ?? "")}&secs=${secs.toFixed(2)}&at=${liveQuietPos.toFixed(1)}`, { method: "POST", credentials: "same-origin", keepalive: true }).catch(() => { });
+    if (secs >= 0.3 && secs < 3600) fetch(`${u.pathname}/silent?p=${encodeURIComponent(u.searchParams.get("p") ?? "")}&secs=${secs.toFixed(2)}&at=${liveQuietPos.toFixed(1)}`, { method: "POST", credentials: "same-origin", keepalive: true }).catch(() => { });
   };
   audio.addEventListener("timeupdate", liveHeardAgain);
   const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); u.searchParams.delete("at"); u.searchParams.delete("of"); return u; };
@@ -2300,6 +2302,7 @@ window.flacie = (() => {
     // the reload after the server comes back: a song that was playing (on what the browser had buffered) plays on from the second it reached
     recoverReload(playing, at) {
       try { sessionStorage.setItem("flacie.recover", JSON.stringify({ playing: !!playing, t: +at || 0 })); } catch { }
+      if (playing) { liveQuiet(); if (liveQuietAt) try { sessionStorage.setItem("flacie.quiet", JSON.stringify({ at: Date.now() - (performance.now() - liveQuietAt), of: liveQuietOf, pos: liveQuietPos })); } catch { } }
       location.reload();
     },
     // read once, after that reload (PlayerState.RestoreAsync)

@@ -55,4 +55,11 @@ class JamDriftTest {
         assertTrue(line.look(20_000, 18_000, 300_000) != null)
     }
     @Test fun no_seek_as_the_song_ends() = assertNull(JamLine(0, 0).look(99_000, 90_000, 100_000))
+
+    @Test fun a_look_that_works_takes_away_only_its_own_failure() {
+        org.junit.Assert.assertNull(JamStatus.afterList("Jam failed: offline", "Jam failed: offline"))
+        org.junit.Assert.assertEquals("That Jam is over.", JamStatus.afterList("That Jam is over.", "Jam failed: offline"))
+        org.junit.Assert.assertEquals("That Jam is over.", JamStatus.afterList("That Jam is over.", null))
+        org.junit.Assert.assertNull(JamStatus.afterList(null, null))
+    }
 }

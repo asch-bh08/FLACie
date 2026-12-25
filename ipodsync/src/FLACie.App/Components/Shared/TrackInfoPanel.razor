@@ -214,7 +214,6 @@
                 @if (Track.AddedMs > 0) { <dt>Added</dt><dd>@DateTimeOffset.FromUnixTimeMilliseconds(Track.AddedMs).ToLocalTime().ToString("d MMM yyyy")</dd> }
                 @if (Listens is { } ls) { <dt>Played</dt><dd>@PlayedLine(ls)</dd> }
                 @if (Track.GainDb is { } g) { <dt>Loudness</dt><dd>@(g >= 0 ? "+" : "")@g.ToString("0.0") dB to match your other songs</dd> }
-                @if (OnRadio) { <dt>In your library</dt><dd>@(Track.Source == TrackSource.Cloud ? "No" : "Yes")</dd> }
                 @if (LyricsSource is { Length: > 0 } lsrc) { <dt>Lyrics</dt><dd>@lsrc</dd> }
             </dl>
         </section>

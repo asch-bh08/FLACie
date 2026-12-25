@@ -442,7 +442,7 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
     }
 }
 
-/** R3, found: the huge cover, the serif title, "From your library · heard at 1:42", Carry on as the main button, and the other versions you have. */
+/** R3, found: the huge cover, the serif title, when it was heard, Carry on as the main button, and the other versions you have. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Found(h: Recognise.Hit, t: Track, sinceClipMs: Long, onCarryOn: () -> Unit, onClose: (Boolean) -> Unit) {
@@ -458,7 +458,6 @@ private fun Found(h: Recognise.Hit, t: Track, sinceClipMs: Long, onCarryOn: () -
         Body(t.artist, color = sc.onBgDim, maxLines = 2, align = TextAlign.Center)
     }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RecChip("From your library", Glyph.CHECK, on = true)
         RecChip("Heard at ${Recognise.clock(h.atSec)}")
     }
     val from = Recognise.clock(Recognise.carryOnMs(h.atSec, sinceClipMs, t.durationMs) / 1000.0)
@@ -569,12 +568,12 @@ private fun NotInLibrary(heard: Recognise.Hit?, onAgain: () -> Unit, onSearch: (
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SerifTitle("Not in your library", Modifier.semantics { heading() }, size = 46f, maxLines = 3, italicWords = 2)
+        SerifTitle(heard?.title?.ifBlank { null } ?: "Didn't catch that", Modifier.semantics { heading() }, size = 46f, maxLines = 3, italicWords = 2)
         // named by Shazam (the web's chip, parity list): it is already being fetched (RecogniseListen.fetch), and a notification says when it is here
-        if (heard != null && heard.outside && heard.title.isNotBlank()) KitTxt("Not in your library · named by Shazam", KitStyle.LABEL, ipod = 12f, color = LocalScheme.current.accent)
-        Body(if (heard != null && heard.outside && heard.title.isNotBlank()) "It's ${heard.title} by ${heard.artist}." + (if (com.ipodemu.App.of(androidx.compose.ui.platform.LocalContext.current).library.downloadsConfigured()) " It's on its way to your library: a notification says when it's here." else "")
-            else if (heard != null && heard.title.isNotBlank()) "FLACie Web heard ${heard.title} by ${heard.artist}, but this phone's library doesn't have it yet."
-            else "It isn't one of your songs, or it was too quiet to hear.", maxLines = 6)
+        if (heard != null && heard.outside && heard.title.isNotBlank()) KitTxt("Named by Shazam", KitStyle.LABEL, ipod = 12f, color = LocalScheme.current.accent)
+        Body(if (heard != null && heard.outside && heard.title.isNotBlank()) "By ${heard.artist}." + (if (com.ipodemu.App.of(androidx.compose.ui.platform.LocalContext.current).library.downloadsConfigured()) " It's on its way: a notification says when it's here." else "")
+            else if (heard != null && heard.title.isNotBlank()) "By ${heard.artist}."
+            else "It was too quiet to hear, or it's a song nobody has named yet.", maxLines = 6)
     }
     // TODO(recognise stage 2, plan §1.2): songs that aren't in the library need an online recogniser (AudD or ACRCloud, once the owner OKs the price);
     //  then the song is downloaded straight away (owner's answer, 6 Dec) and this banner shows its progress and Play. Until then: Search.
@@ -592,15 +591,13 @@ private fun Learning(r: Recognise.Reply, onAgain: () -> Unit) {
     MainButton("Listen again", onAgain, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
 }
 
-/** The mockup's chip: a tag on glass, lit (the cover's colour) for "From your library". */
+/** A tag on glass. (No lit one for songs that are files here: one catalog, 4l0.) */
 @Composable
-private fun RecChip(text: String, icon: Glyph? = null, on: Boolean = false) {
+private fun RecChip(text: String) {
     val sc = LocalScheme.current
-    val fg = if (on) Color(DesignColour.readableOn(sc.accent.toArgbInt())) else sc.onBg
-    Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(if (on) sc.accent else Color(0x1FFFFFFF)).padding(horizontal = 12.dp, vertical = 6.dp),
+    Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(Color(0x1FFFFFFF)).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) GlyphIcon(icon, Modifier.size(14.dp), fg)
-        Small(text, color = fg, weight = FontWeight.SemiBold)
+        Small(text, color = sc.onBg, weight = FontWeight.SemiBold)
     }
 }
 

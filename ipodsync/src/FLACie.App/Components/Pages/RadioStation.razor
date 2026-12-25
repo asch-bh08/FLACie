@@ -7,14 +7,14 @@
 @inject Toasts Toast
 @using FLACie.Core
 @* One themed station (owner, 12 Dec: the canvas's page 3, approved): the cover, "…", Play, Save as playlist,
-   Only songs I have, then what's coming up. Your library's songs play from the file; the rest stream and save in lossless where this server downloads. *@
+   Save files, then what's coming up. One catalog (4l0): every song is just a song and Play plays them all; nothing here says where one comes from. *@
 <PageTitle>@(st?.Name ?? Seed + " Radio") · FLACie</PageTitle>
 <Frame Title="@(st?.Name ?? "Radio")" Hero="true" />
 <div class="radio-page radio-one">
     @if (stations is null) { <Skeleton Label="Making the mix…" /> }
     else if (st is null)
     {
-        <EmptyState Glyph="radio" Line="@($"No mix for “{Seed}” yet.")" Sub="Nothing in your library matches it and no playlists were found for it."><a class="btn" href="/radio">Back to Radio</a></EmptyState>
+        <EmptyState Glyph="radio" Line="@($"No mix for “{Seed}” yet.")" Sub="No songs or playlists were found for it."><a class="btn" href="/radio">Back to Radio</a></EmptyState>
     }
     else
     {
@@ -23,16 +23,15 @@
             <StationArt Query="@Seed" Name="@st.Name" Songs="st.Songs" Big="true" />
             <div class="radio-station-text">
                 <h1 class="k-title">@st.Name</h1>
-                <p class="radio-about">@About(st, have)</p>
+                <p class="radio-about">@About(st)</p>
                 <div class="radio-actions">
-                    <button class="k-btn primary radio-play" @onclick="() => Play(false)" aria-label="@(Playing ? "Playing" : "Play") @st.Name">
+                    <button class="k-btn primary radio-play" @onclick="Play" aria-label="@(Playing ? "Playing" : "Play") @st.Name">
                         <Icon Name="@(Playing ? "wave" : "play")" Size="22" /><span>@(Playing ? "Playing" : "Play")</span>
                     </button>
                     @if (savedIds.TryGetValue(st.Id, out var sid)) { <a class="k-btn" href="/playlist/@sid" role="status"><Icon Name="check" Size="20" /><span>Saved</span></a> }
                     else { <button class="k-btn" @onclick="Save"><Icon Name="plus" Size="20" /><span>Save as playlist</span></button> }
-                    @if (have > 0) { <button class="k-btn" @onclick="() => Play(true)"><Icon Name="check" Size="20" /><span>Only songs I have</span></button> }
-                    @* 2e5: the files of the songs you have, as one zip, as on every other page of songs *@
-                    @if (have > 0) { <button class="k-btn" data-testid="station-save-files" title="Save the files of the songs you have to this computer, as one zip" @onclick="SaveFiles"><Icon Name="download" Size="20" /><span>Save files</span></button> }
+                    @* 2e5: the songs' files, as one zip, as on every other page of songs *@
+                    @if (have > 0) { <button class="k-btn" data-testid="station-save-files" title="Save the songs' files to this computer, as one zip" @onclick="SaveFiles"><Icon Name="download" Size="20" /><span>Save files</span></button> }
                 </div>
             </div>
         </header>
@@ -46,11 +45,11 @@
             </nav>
         }
         <section aria-label="Coming up">
-            <h2 class="k-label radio-up">Coming up</h2>
+            <h2 class="k-h2 radio-up">Coming up</h2>
             @* (owner, 13 Dec: "…": the same song rows as everywhere, heart, +, format label and ⋯; no "…" pill) *@
             @* three first, then Show more, as every list inside a page (1f5); a press on a row still plays on through the whole mix *@
-            @{ var all = RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a), false); var rows = Math.Min(all.Count, shown ?? ListSteps.First(all.Count)); }
-            <TrackList Tracks="all.Take(rows).ToList()" All="all" PlayContext="@st.Name" />
+            @{ var all = RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a)); var rows = Math.Min(all.Count, shown ?? ListSteps.First(all.Count)); }
+            <TrackList Tracks="all.Take(rows).ToList()" All="all" PlayContext="@st.Name" Plain="true" />
             @if (all.Count > rows) { var step = ListSteps.Next(rows, all.Count); <button class="btn radio-more" data-testid="station-more" @onclick="() => shown = step.Count">@step.Label</button> }
         </section>
     }
@@ -87,24 +86,24 @@
 
     bool Playing => st is not null && Player.Context == st.Name && Player.Playing;
 
-    static string About(RadioStations.Station s, int have) =>
-        (s.Lists == 1 ? "From 1 playlist" : s.Lists > 0 ? $"From {s.Lists} playlists" : "From your library") + $", {s.Songs.Count} songs. " + (have > 0 && s.Lists > 0 ? $"{have} you have play first from your files; the rest stream at once. " : "") + "A mix is only yours and never ends: every song once.";
+    static string About(RadioStations.Station s) =>
+        (s.Lists == 1 ? "From 1 playlist, " : s.Lists > 0 ? $"From {s.Lists} playlists, " : "") + $"{s.Songs.Count} songs. A mix is only yours and never ends: every song once.";
 
-    async Task Play(bool onlyMine)
+    async Task Play()
     {
         if (st is null) return;
-        var q = RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a), onlyMine);
+        var q = RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a));
         if (q.Count > 0) await Player.Play(q, 0, st.Name);
     }
 
     async Task SaveFiles()
     {
         if (st is null) return;
-        var mine = RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a), true);
+        var mine = st.Songs.Select(w => Lib.Find(w.Title, w.Artist)).OfType<Track>().DistinctBy(t => t.Path).ToList();
         if (mine.Count == 0) return;
         await Js.InvokeVoidAsync("flacieSaveFile", "/api/save/" + Saves.Make(Session.Id, st.Name, mine.Select(t => t.Path).ToList()));
-        // the mix's other songs are streamed: there is no file of yours to save, and it says so
-        Toast.Show($"Saving {(mine.Count < st.Songs.Count ? $"the {mine.Count} you have" : mine.Count.ToString())} {(mine.Count == 1 ? "song" : "songs")} as one zip: your browser shows it as it downloads");
+        // (a song without a file here yet cannot be in the zip: it says how many are)
+        Toast.Show($"Saving {(mine.Count < st.Songs.Count ? $"{mine.Count} of {st.Songs.Count}" : mine.Count.ToString())} {(st.Songs.Count == 1 ? "song" : "songs")} as one zip: your browser shows it as it downloads");
     }
 
     void Save()

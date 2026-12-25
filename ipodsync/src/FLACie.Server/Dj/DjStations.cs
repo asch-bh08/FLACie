@@ -1,4 +1,5 @@
 using FLACie.Core;
+using FLACie.Server.Alexa;
 
 namespace FLACie.Server.Dj;
 
@@ -7,6 +8,25 @@ public sealed partial class DjAskEngine
 {
     // while the songs for a station are gathered nothing is downloaded: the station is made of what is there
     static readonly AsyncLocal<bool> gathering = new();
+    /// <summary>When the ask being answered began (Environment.TickCount64), however many asks it is cut into.</summary>
+    static readonly AsyncLocal<long?> began = new();
+    /// <summary>How long a whole ask may take, inside the phone's own wait (DjAskGate.ASK_DEADLINE_MS, 6 s): past it the phone answers for itself, and the
+    /// server's answer would go nowhere (24 Dec, 4i7).</summary>
+    public TimeSpan AskTime { get; set; } = TimeSpan.FromSeconds(5.2);
+    const string TooSlow = "I can't get through to look for that just now. Try again in a moment.";
+    /// <summary>What is left of <see cref="AskTime"/>, a second and a half at the least.</summary>
+    TimeSpan Left() => TimeSpan.FromMilliseconds(Math.Max(Math.Min(1500, AskTime.TotalMilliseconds), AskTime.TotalMilliseconds - (Environment.TickCount64 - (began.Value ?? Environment.TickCount64))));
+
+    /// <summary>Looks [words] up to be fetched, for as long as the ask still has. Slow: it did not answer in time.</summary>
+    async Task<(AlexaRequested? Got, bool Slow)> SearchAsync(IDjAskUser u, string words, CancellationToken ct)
+    {
+        if (gathering.Value) return (null, false);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct); limit.CancelAfter(Left());
+        try { return (await u.RequestDownloadAsync(words, limit.Token).WaitAsync(limit.Token), false); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (null, true); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { return (null, false); }
+    }
 
     async Task<DjAskAnswer?> StationAsync(IDjAskUser u, StationSaid w, string? current, IReadOnlyList<string> recent, CancellationToken ct, int? hour)
     {

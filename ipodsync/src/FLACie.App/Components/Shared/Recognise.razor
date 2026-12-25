@@ -60,7 +60,7 @@
             @* a song FLACie doesn't have, named by Shazam's catalogue (owner, 7 Dec: "…") *@
             @if (o.Cover.Length > 0) { <img class="rec-cover" src="@o.Cover" alt="" referrerpolicy="no-referrer" /> }
             <h2 class="rec-title">@o.Title</h2><p class="rec-sub">@o.Artist</p>
-            <p class="rec-chip">Not in your library · named by Shazam</p>
+            <p class="rec-chip">Named by Shazam</p>
             @* downloaded straight away, as the phone has since 8 Dec (owner: "…"); once it is in the library, Play. Without download services, or when it couldn't be got: Find it, as before *@
             <div class="rec-actions">
                 @if (Lib.Find(o.Title, o.Artist) is { } got) { <button type="button" class="k-btn primary" @onclick="() => PlayAt(got, 0)"><Icon Name="play" Size="20" /> Play</button> }
@@ -72,7 +72,7 @@
         else
         {
             @* big and clear (owner, 6 Dec: "…") *@
-            <div class="rec-none"><b>Not in your library</b><span>It isn't one of your songs, or it was too quiet to hear.</span></div>
+            <div class="rec-none"><b>Didn't catch that</b><span>It was too quiet to hear, or it's a song nobody has named yet.</span></div>
             <div class="rec-actions"><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Listen again</button><button type="button" class="k-btn" @onclick="Hum">Hum it</button><a class="k-btn" href="/search" @onclick="Close">Search for it</a></div>
         }
     </div>

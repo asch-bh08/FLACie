@@ -2,15 +2,22 @@ import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 import { setupDone } from './setup-done';
 
-// 3v2 (22 Dec), controls no test pressed: a station's Save, Only songs I have and its other stations; "Did you mean" and a filter's x; Home's New picks.
+// 3v2 (22 Dec), controls no test pressed: a station's Save, its Play and its other stations; "Did you mean" and a filter's x; Home's New picks.
 test.use({ actionTimeout: 10_000 });
 
-test('a station: each of its stations is saved by itself, and Only songs I have plays', async ({ page }) => {
+test('a station: each of its stations is saved by itself, and Play plays every song of it', async ({ page }) => {
   await signIn(page);
   await page.goto('/radio/station/teststation');
   const head = page.locator('.radio-station-head h1'), others = page.locator('.radio-others button');
   await expect(head).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Only songs I have' }).click();
+  // 4l0: one catalog. This mix is partly in the library; nothing on the page says which part, and a song that is not in it plays like any other
+  await page.getByTestId('station-more').click(); await page.getByTestId('station-more').click(); const one = page.locator('.radio-one'); await expect(one.locator('.tracks .track')).toHaveCount(12);
+  await expect(one).not.toContainText(/in (my|your) library|stream|songs (I|you) have|Jellyfin/i); await expect(one.locator('.badge.cloud, .badge.jellyfin, .track-tag.cloud')).toHaveCount(0);
+  // (a file that did come in just now may say so; a song that never was downloaded may not)
+  await expect(one.locator('.tracks .track[data-song^="/api/stream"]').first()).toBeVisible(); await expect(one.locator('.tracks .track[data-song^="/api/stream"] .dl-tag')).toHaveCount(0);
+  const far = one.locator('.tracks .track[data-song^="/api/stream"] .track-main').first(), name = (await far.locator('.track-title').textContent())!.trim(); await far.click();
+  await expect(page.locator('.player .bar-text b')).toHaveText(name, { timeout: 20_000 });
+  await one.locator('.radio-play').click();
   await expect(page.locator('.player button[aria-label^="Pause"]').first()).toBeVisible();
   await page.getByRole('button', { name: 'Save as playlist' }).click();
   const saved = page.locator('.radio-actions a', { hasText: 'Saved' });
@@ -25,6 +32,23 @@ test('a station: each of its stations is saved by itself, and Only songs I have 
   await expect(saved).toHaveAttribute('href', first!);
   await saved.click();
   await expect(page.locator('.tracks .track').first()).toBeVisible();
+});
+
+// 4l0 (25 Dec): the mix page on every size, and a mix there is not, with a name far too long for one line
+test('a mix fits every size, and one that cannot be made says so', async ({ page }) => {
+  await signIn(page);
+  const inside = () => page.evaluate(() => ({
+    wide: document.documentElement.scrollWidth - innerWidth,
+    out: [...document.querySelectorAll('.radio-one h1, .radio-one h2, .radio-one p, .radio-one button, .radio-one a, .radio-one .track-title')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.left < -1 || b.right > innerWidth + 1); }).map((e) => e.textContent!.trim()),
+    cut: [...document.querySelectorAll('.radio-one h1, .radio-one p, .radio-actions .k-btn span')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent!.trim()),
+  }));
+  const sizes = [[320, 568], [390, 844], [820, 1180], [1280, 720], [1920, 1080]] as const;
+  await page.goto('/radio/station/teststation'); await expect(page.locator('.radio-one .tracks .track')).toHaveCount(3, { timeout: 30_000 });
+  for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await expect.poll(inside, { message: `${width}` }).toEqual({ wide: expect.any(Number), out: [], cut: [] }); expect((await inside()).wide, `${width}`).toBeLessThanOrEqual(1); }
+  const long = 'zzqx' + 'averyveryverylongwordwithoutaspace'.repeat(3);
+  await page.goto('/radio/station/' + long); await expect(page.locator('.radio-one')).toContainText('No mix for', { timeout: 30_000 });
+  await expect(page.getByRole('link', { name: 'Back to Radio' })).toBeVisible();
+  for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await expect.poll(async () => (await inside()).wide, { message: `${width} long` }).toBeLessThanOrEqual(1); expect((await inside()).out, `${width} long`).toEqual([]); }
 });
 
 // 1f5 (24 Dec): the page drew forty rows and then only said how many more there were. Three first, then Show more, as every list inside a page

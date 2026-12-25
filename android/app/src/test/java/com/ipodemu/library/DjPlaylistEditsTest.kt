@@ -41,4 +41,13 @@ class DjPlaylistEditsTest {
         assertEquals(emptyList<String>(), u.playlists.first { it.name == "Empty" }.paths)
         assertNull(u.playlists.firstOrNull { it.name == "Other" })
     }
+
+    @Test fun somebodyElsesOfThatNameIsLeftAlone() {
+        val u = ud(); val e = DjPlaylistEdits(u)
+        val dads = UserPlaylist("jfdad", "Pop", mutableListOf("a"), theirs = true); u.playlists.add(dads)
+        e.add("Pop", listOf("b"))
+        e.remove("Pop", listOf("a"))
+        assertEquals(listOf("a"), dads.paths)
+        assertEquals(listOf("b"), u.playlists.first { !it.theirs }.paths)
+    }
 }

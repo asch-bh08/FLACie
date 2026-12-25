@@ -95,6 +95,8 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
         pausedByMic = false
     }
     lateinit var listenRef: (Long) -> Unit
+    // the words written down so far in this turn, for one that ends without any
+    val partial = remember { arrayOfNulls<String>(1) }
 
     fun heard(text: String) {
         // "thanks", "bye": in a conversation the DJ says "Anytime." (a fixed reply, made ahead in its voice) and the music comes back up. First thing in
@@ -129,11 +131,12 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
         if (waitMs > 0) timing.press()
         val r = MicSpeech.create(ctx) ?: run { app.ui.say("Speech recognition isn't available here"); return }
         rec.value = r
+        partial[0] = null
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
                 // a recogniser already let go (a newer turn, a limit, a press) says nothing more
                 if (rec.value !== r) return
-                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().let { MicTurn.words(it, partial[0]) }.orEmpty()
                 stop()
                 if (text.isEmpty()) { val first = turn == 0; state = MicState.IDLE; end(DjTurn.END); if (first) DjStatus.now.result(MicTurn.NOTHING_HEARD) } else heard(text)
             }
@@ -142,6 +145,8 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
                 if (rec.value !== r) return
                 // the on-device recogniser failed at once: the same turn again with the online one
                 if (!MicSpeech.onDeviceBroken && MicSpeech.retryOnline(error)) { MicSpeech.useOnline(ctx); listen(waitMs); return }
+                // it gave up (the line dropped, no clear end) with words already written down: those are used
+                MicTurn.words(null, partial[0])?.let { stop(); heard(it); return }
                 val first = turn == 0
                 stop(); state = MicState.IDLE; end(DjTurn.END)
                 if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { app.ui.say(MicTurn.NOT_CAUGHT); DjStatus.now.result(MicTurn.NOT_CAUGHT) }
@@ -152,7 +157,7 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
             override fun onRmsChanged(rmsdB: Float) { DjStatus.now.level(rmsdB) }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) { partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { partial[0] = it } }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         state = MicState.LISTENING; gate.listening(clock(), app.player.isPlaying)
@@ -177,6 +182,7 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
                     // effect starts again for the new state); nothing back soon after gives up and says so
                     try { r.stopListening() } catch (_: Exception) { }
                     delay(MicTurn.RESULT_GRACE_MS)
+                    if (rec.value === r) MicTurn.words(null, partial[0])?.let { stop(); heard(it); return@LaunchedEffect }
                     if (rec.value === r) { stop(); state = MicState.IDLE; end(DjTurn.END); DjStatus.now.result(MicTurn.NOT_CAUGHT); app.ui.say(MicTurn.NOT_CAUGHT) }
                     break
                 }
@@ -362,6 +368,7 @@ object MicSpeech {
     fun intent(ctx: Context): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline(try { com.ipodemu.App.of(ctx).player.online() } catch (_: Exception) { false }))
         .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
         // about 1.2 s of quiet after the person stops talking is the end of their turn (the recogniser's own default is shorter and cuts people off mid-thought)

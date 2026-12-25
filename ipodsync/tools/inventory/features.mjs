@@ -63,7 +63,7 @@ export const FEATURES = {
   ],
   'Search and explore': [
     ['Search', 'Songs, artists, albums and playlists while you type; forgives typing mistakes', 'page:/search + SearchBox:Clear search', 'screen:Search'],
-    ['Music you do not have yet', 'Search also finds songs outside your library and plays or fetches them', 'SearchBox:Not in your library + CatalogPreview:Download the rest + job:PreMatchService', 'screen:CatalogSong + screen:CatalogAlbum'],
+    ['Music you do not have yet', 'Search also finds songs outside your library and plays or fetches them', 'CatalogPreview:Download the rest + job:PreMatchService', 'screen:CatalogSong + screen:CatalogAlbum'],
     ['Paste a link', 'A Spotify, YouTube, Tidal or other link in the search field opens that song or list', 'Search:PlaylistLinks.Recognise + api:/api/link', 'LinkAnswers:api/link + LinkImportUi:"Import'],
     ['Explore', 'Filter by genre, codec, bit rate, bit depth, sample rate, first letter', 'page:/explore + ExploreBar:Custom audio specs', 'ExploreUi:"Custom audio specs'],
     ['Recent searches', '', 'SearchBox:recent', 'PlayerUi:"Clear recent searches'],

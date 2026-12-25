@@ -5,7 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
-import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, missing, mediaSession, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -82,15 +82,17 @@ async function main() {
   const on = async (title, ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(400)) if (hear().title === title) return true; return false; };
 
   const ask = async (words) => {
-    if (!texts().includes('Close the DJ helper')) { if (!await tapWord(/^Ask the DJ how$/)) return false; await sleep(1200); }
+    if (!texts().includes('Close the DJ helper')) { const s = (dump() ?? []).filter((x) => label(x) === 'Search').sort((a, b) => b.cy - a.cy)[0]; if (!s) return false; sh(`input swipe ${s.cx} ${s.cy} ${s.cx} ${s.cy} 1000`); await sleep(1500); }
     const f = (await waitUi((x) => x.some((y) => label(y) === 'Ask the DJ how to do something' || /EditText/.test(y.cls) && y.cy > 600), 8000, 600) ?? []).filter((y) => label(y) === 'Ask the DJ how to do something' || /EditText/.test(y.cls)).sort((m, n) => n.cy - m.cy)[0];   // the helper's field is the lowest; Search's is at the top
     if (!f) return false;
-    tapNode(f); await sleep(500); key('KEYCODE_MOVE_END'); for (let k = 0; k < 4; k++) key('KEYCODE_DEL '.repeat(12)); typeText(words); await sleep(600);
+    tapNode(f); await sleep(500); key('KEYCODE_MOVE_END'); for (let k = 0; k < 4; k++) key('KEYCODE_DEL '.repeat(12)); typeText(words);
+    // (a busy emulator still types when the command is back, and can lose the end: the question was sent as "where is the lyri", 25 Dec)
+    for (let i = 0, was = null; i < 12; i++) { const rest = missing(words, (dump() ?? []).map((y) => y.text || '')); if (rest === '') break; if (rest && rest === was) { typeText(rest); was = null; } else was = rest; await sleep(400); }
     key('KEYCODE_BACK'); await sleep(700);
     return await tapWord(/^Show me$/);
   };
-  // 1. its button is on Home, above the tabs
-  check('the DJ button is on Home', !!(await waitUi((x) => has(x, 'Ask the DJ how'), 20000, 800)));
+  // 1. no button of its own on Home: Search held asks it (4k8, 25 Dec)
+  check('Home is there with Search, without a DJ button', !!(await waitUi((x) => x.some((y) => label(y) === 'Search'), 20000, 800)) && !texts().includes('Ask the DJ how'));
   step('1-home');
   // 2. something it can't show: it says what it can
   check('asked', await ask('what is the meaning of life')); await sleep(2500);
@@ -113,7 +115,7 @@ async function main() {
   step('3-sleep');
   // 5. closing it takes the light away
   check('it closes', await tapWord(/^Close the DJ helper$/)); await sleep(1500);
-  check('closed: its button is back', texts().includes('Ask the DJ how'));
+  check('closed: nothing of it stays', !texts().some((t) => /^(Ask the DJ how|Close the DJ helper)/.test(t)));
   // 6. the lit button pressed: the light and the question box go, they lay over what it opened (23 Dec, 3z5)
   const away = () => { const t = texts(); return !t.some((x) => /^Shown here:/.test(x)) && !t.includes('Close the DJ helper'); };
   check('asked for a playlist again', await ask('how do I make a playlist')); await sleep(3500);
@@ -151,6 +153,8 @@ async function main() {
   key('KEYCODE_BACK'); await sleep(1200); key('KEYCODE_BACK'); await sleep(1200);
   { let v = dump() ?? []; if (!v.some((x) => /^Song \d+$/.test(label(x)) && x.cy > 500 && x.cy < 1800)) { const lib = v.find((x) => label(x).toLowerCase() === 'library' && x.cy >= 1900); if (lib) { tapNode(lib); await sleep(2000); }
       for (let i = 0; i < 6; i++) { v = dump() ?? []; const n = v.find((x) => /^Songs(,|$)/.test(label(x)) && x.cy > 300 && x.cy < 1800); if (n) { tapNode(n); await sleep(2500); break; } sh('input swipe 540 1500 540 800 400'); await sleep(900); } v = dump() ?? []; }
+    // (a song whose words have times: the library here had no words, and once that is known More rightly has no such row, 25 Dec)
+    await fetch(`${MOCK}/__lyrics?on=1`);
     const song = v.find((x) => /^Song \d+$/.test(label(x)) && x.cy > 500 && x.cy < 1800); if (song) { tapNode(song); await sleep(5000); }
     check('3z5: a song plays', hear().playing); check('3z5: asked where the lyrics timing is', await ask('where is the lyrics timing')); await sleep(4000); step('5-lyrics-timing');
     const u2 = dump() ?? [], lit = u2.find((y) => label(y) === 'Shown here: More: Lyrics timing');
@@ -161,7 +165,8 @@ async function main() {
   const usual = () => { sh('wm size reset; wm density reset', { quiet: true }); }; process.on('exit', usual);
   sh(`am force-stop ${PKG}`); sh('wm size 720x1000'); sh('wm density 320'); await sleep(4000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000);
   { check('3z5: 360 x 500 dp, asked where the lyrics timing is', await ask('where is the lyrics timing'), texts().slice(0, 20).join(' | ')); await sleep(4000); step('7-short');
-    const v = dump() ?? [], lit = v.find((y) => label(y) === 'Shown here: More: Lyrics timing'), more = v.find((y) => label(y) === 'More options'); check('3z5: 360 x 500 dp, More beside the heart is lit', !!lit && !!more && Math.abs(lit.cx - more.cx) < 12 && Math.abs(lit.cy - more.cy) < 12, v.map(label).filter(Boolean).slice(0, 25).join(' | ')); }
+    const v = dump() ?? [], lit = v.find((y) => label(y) === 'Shown here: More: Lyrics timing'), more = v.find((y) => label(y) === 'More options'), heart = v.find((y) => /liked songs$/.test(label(y)));   // (the light's own node lies over More, which is then not in the tree; what the box covers is taken off its height, 25 Dec)
+    check('3z5: 360 x 500 dp, More beside the heart is lit', !!lit && (!more || (Math.abs(lit.cx - more.cx) < 12 && Math.abs(lit.cy - more.cy) < 12)) && lit.h >= 80 && !!heart && Math.abs(lit.cy - heart.cy) < 12 && lit.cx > heart.cx, v.map(label).filter(Boolean).slice(0, 25).join(' | ')); }
   sh(`am force-stop ${PKG}`); usual();
   const failed = results.filter((x) => !x).length; console.log(`dj-helper: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

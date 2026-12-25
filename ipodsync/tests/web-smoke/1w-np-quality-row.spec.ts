@@ -49,14 +49,18 @@ test('the artist has its own line, the quality its own chip under it', async ({ 
     expect(await chips.evaluate((e) => { const f = parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = `${f * 1.03}px`; const ok = e.scrollWidth <= e.clientWidth + 1; e.style.fontSize = ''; return ok; }), `${at}: whole with wider letters`).toBe(true);
   }
   // 4j3 (24 Dec): the mark wears the page's theme colour, and reads on its chip whatever that colour is
-  for (const [accent, own] of [['rgb(232, 119, 79)', true], ['rgb(20, 24, 90)', false], ['rgb(60, 0, 0)', false], ['rgb(250, 240, 200)', true], ['rgb(0, 0, 0)', false]] as const) {
-    const r = await page.locator('.ls-chips .ls-from').evaluate(async (e, a) => {
-      let pl = e as HTMLElement; while (!pl.style.getPropertyValue('--np-accent')) pl = pl.parentElement!; pl.style.setProperty('--np-accent', a); await new Promise((ok) => setTimeout(ok, 1200));   // (a new colour glides in)
+  const grounds = new Set<string>();
+  for (const [accent, own, tone] of [['rgb(232, 119, 79)', false, 'rgb(36, 82, 90)'], ['rgb(20, 24, 90)', false, 'rgb(45, 50, 110)'], ['rgb(60, 0, 0)', false, 'rgb(96, 34, 34)'], ['rgb(250, 240, 200)', true, 'rgb(90, 84, 60)'], ['rgb(0, 0, 0)', false, 'rgb(50, 50, 56)']] as const) {
+    const r = await page.locator('.ls-chips .ls-from').evaluate(async (e, [a, t]) => {
+      let pl = e as HTMLElement; while (!pl.style.getPropertyValue('--np-accent')) pl = pl.parentElement!; pl.style.setProperty('--np-accent', a); pl.style.setProperty('--tone', t); await new Promise((ok) => setTimeout(ok, 1200));   // (a new colour glides in)
       const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!, px = (v: string) => { c.fillStyle = '#000'; c.fillRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
       const L = (v: number[]) => { const [x, y, z] = v.map((n) => n / 255).map((n) => (n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)); return .2126 * x + .7152 * y + .0722 * z; };
       const mark = px(getComputedStyle(e.querySelector('path')!).fill), chip = px(getComputedStyle(e).backgroundColor), p = L(mark), q = L(chip);
-      return { mark, same: mark.every((n, i) => Math.abs(n - px(a)[i]) <= 3), contrast: (Math.max(p, q) + .05) / (Math.min(p, q) + .05) };
-    }, accent);
+      const q0 = e.parentElement!.querySelector('.fmt'); if (q0) { q0.classList.remove('hires'); await new Promise((ok) => setTimeout(ok, 400)); }
+      return { label: q0 && px(getComputedStyle(q0).backgroundColor).join(','), ground: chip.join(','), mark, same: mark.every((n, i) => Math.abs(n - px(a)[i]) <= 3), contrast: (Math.max(p, q) + .05) / (Math.min(p, q) + .05) };
+    }, [accent, tone] as const);
+    grounds.add(r.ground); if (r.label) expect(r.label, 'the plain quality label stands on the same tone').toBe(r.ground); expect(r.ground, 'the page’s tone, as the quality beside it').toBe(tone.slice(4, -1).replaceAll(' ', ''));
     expect(r.contrast, `${accent}: ${r.mark}`).toBeGreaterThan(4.5); if (own) expect(r.same, `${accent} as it is: ${r.mark}`).toBe(true);
   }
+  expect(grounds.size, 'its ground follows the colour as well (4k9, 25 Dec)').toBe(5);
 });

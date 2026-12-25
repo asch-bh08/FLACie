@@ -129,7 +129,7 @@ public static class ForYouMixes
                         {
                             if (got.Count >= take) break;
                             var have = used.GetValueOrDefault(a.Lead); if (have >= round || have >= Math.Min(MostPerArtist, cap(a) + extra)) continue;
-                            var s = list.FirstOrDefault(x => !taken.Has(x.T) && (pass == 1 || worth is not null || (x.IsNew ? got.Count(y => y.IsNew) < wantNew : got.Count(y => !y.IsNew) < take - wantNew)));
+                            var s = list.FirstOrDefault(x => !got.Contains(x) && !taken.Has(x.T) && (pass == 1 || worth is not null || (x.IsNew ? got.Count(y => y.IsNew) < wantNew : got.Count(y => !y.IsNew) < take - wantNew)));
                             if (s is null) continue;
                             taken.Add(s.T); got.Add(s); used[a.Lead] = have + 1;
                         }

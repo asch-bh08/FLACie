@@ -163,4 +163,61 @@ public class DjConversationWebTests
         Assert.Equal("Firework", p.Current!.Title);   // Up next, then Next (shuffle after it leaves the current song alone)
         Assert.True(DjConversation.AskedBack(answer));
     }
+
+    // ---- 4i7: late answers, songs that land later, one voice at a time ----
+
+    static async Task Until(Func<bool> ok) { for (var i = 0; i < 200 && !ok(); i++) await Task.Delay(10); Assert.True(ok()); }
+
+    [Fact]
+    public async Task An_answer_that_comes_late_or_after_something_else_was_started_is_not_carried_out()
+    {
+        var (p, s) = Rig(); long at = 0; p.AskGate = new(() => at);
+        var toxic = s.Extra["/p/Britney Spears/Toxic"]; var roads = s.Extra["/p/Portishead/Roads"];
+        TaskCompletionSource<DjAskAnswer> answer = new();
+        RetroHost.DjAsk = (_, _, _, _, _, _) => answer.Task;
+        await p.Play([toxic], 0);
+        // started something else meanwhile
+        var asking = p.AskDjAsync("play firework"); await p.Play([roads], 0);
+        answer.SetResult(new(DjAskDo.Play, "Firework.", ["/p/Katy Perry/Firework"], "Firework"));
+        Assert.Null(await asking); Assert.Equal("Roads", p.Current!.Title);
+        // too late
+        answer = new(); asking = p.AskDjAsync("play firework"); at += DjAskGate.StaleMs + 1;
+        answer.SetResult(new(DjAskDo.Play, "Firework.", ["/p/Katy Perry/Firework"], "Firework"));
+        Assert.Null(await asking); Assert.Equal("Roads", p.Current!.Title);
+        // in time
+        answer = new(); asking = p.AskDjAsync("play firework"); answer.SetResult(new(DjAskDo.Play, "Firework.", ["/p/Katy Perry/Firework"], "Firework"));
+        Assert.NotNull(await asking); Assert.Equal("Firework", p.Current!.Title);
+    }
+
+    [Theory]
+    [InlineData(20_000, false, "Firework", 0)]       // soon: played
+    [InlineData(120_000, false, "Toxic", 1)]         // later: up next
+    [InlineData(20_000, true, "Roads", 0)]           // something else was started: left alone
+    public async Task A_fetched_song_plays_only_when_it_lands_soon(int after, bool startedOther, string playing, int upNext)
+    {
+        var (p, s) = Rig(); long at = 0; p.AskGate = new(() => at);
+        var step = new TaskCompletionSource(); var said = new List<string>(); p.DjAskSaid += said.Add;
+        p.DjWait = (_, _) => step.Task;
+        RetroHost.DjLanded = (_, _, _) => "/p/Katy Perry/Firework";
+        RetroHost.DjAsk = (_, _, _, _, _, _) => Task.FromResult(new DjAskAnswer(DjAskDo.None, "Getting it.", Wait: new("Katy Perry", "Firework")));
+        await p.Play([s.Extra["/p/Britney Spears/Toxic"]], 0);
+        await p.AskDjAsync("play firework");
+        if (startedOther) await p.Play([s.Extra["/p/Portishead/Roads"]], 0);
+        at += after; step.SetResult();
+        await Until(() => p.DjState != DjBarState.Downloading);
+        Assert.Equal(playing, p.Current!.Title); Assert.Equal(upNext, p.Queue.Count - 1 - p.Index);
+        if (upNext == 1) Assert.Equal("Firework", p.Queue[p.Index + 1].Title);
+        Assert.Equal(startedOther ? 0 : 1, said.Count);
+    }
+
+    [Fact]
+    public async Task A_fetched_song_still_goes_into_the_playlist_it_was_asked_for()
+    {
+        var (p, s) = Rig(); var step = new TaskCompletionSource(); p.DjWait = (_, _) => step.Task;
+        RetroHost.DjLanded = (_, _, _) => "/p/Portishead/Roads";
+        RetroHost.DjAsk = (_, _, _, _, _, _) => Task.FromResult(new DjAskAnswer(DjAskDo.None, "Getting it.", Wait: new("Portishead", "Roads", "Pop")));
+        await p.AskDjAsync("add roads to pop"); await p.Play([s.Extra["/p/Britney Spears/Toxic"]], 0);
+        step.SetResult(); await Until(() => p.DjState != DjBarState.Downloading);
+        Assert.Contains("Roads", Pop(s)); Assert.Equal("Toxic", p.Current!.Title);
+    }
 }

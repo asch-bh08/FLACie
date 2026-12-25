@@ -46,9 +46,6 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
@@ -124,7 +121,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
             else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedName(t, nav, snap, spins, cur.open, true) { picked = null }; PickedActions(t, nav, snap, cur.open) { picked = null } }
         }
     } }
-    if (bare) { centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing, corners = if (PHONE_HELLO) { w, h -> CornerHello(snap.track?.path, w, h) } else null) { words(c, false) } }; return }
+    if (bare) { centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing) { words(c, false) } }; return }
     // an unfolded phone or a tablet: the dial and the pick side by side, as the web's Home at that width (owner, 15 Dec: "…")
     if (wide) {
         var held by remember { mutableStateOf<Pair<InfinityItem, Boolean>?>(null) }
@@ -146,7 +143,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         return
     }
     InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
-        centre = centre, corners = if (PHONE_HELLO) { w, h -> CornerHello(snap.track?.path, w, h) } else null, playing = m is HomeTop.Middle.Now && snap.playing,
+        centre = centre, playing = m is HomeTop.Middle.Now && snap.playing,
         onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
         below = { cur, spins -> Column { words(cur, spins) } })
 }
@@ -357,7 +354,7 @@ private fun Actions(content: @Composable androidx.compose.foundation.layout.RowS
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Act(g: Glyph, word: String, says: String = word, primary: Boolean = false, on: Boolean = false, off: Boolean = false, onClick: () -> Unit) {
     val sc = LocalScheme.current; val lit = primary || on
-    Column(Modifier.weight(1f, fill = false).widthIn(max = 76.dp).fillMaxWidth().alpha(if (off) .4f else 1f).lively().clip(RoundedCornerShape(16.dp)).clickable(enabled = !off, onClick = onClick)
+    Column(Modifier.weight(1f, fill = false).widthIn(max = 76.dp).fillMaxWidth().faintUnless(!off).lively().clip(RoundedCornerShape(16.dp)).clickable(enabled = !off, onClick = onClick)
         .semantics(mergeDescendants = true) { role = Role.Button; if (on) selected = true }.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(Modifier.size(if (primary) 58.dp else 48.dp).clip(RoundedCornerShape(if (primary) 20.dp else 16.dp)).background(if (lit) sc.accent else sc.onBg.copy(alpha = .1f)), contentAlignment = Alignment.Center) {
             GlyphIcon(g, Modifier.size(if (primary) 24.dp else 20.dp), tint = if (lit) Color(0xFF111111) else sc.onBg)
@@ -366,18 +363,15 @@ private fun androidx.compose.foundation.layout.RowScope.Act(g: Glyph, word: Stri
     }
 }
 
-/** Whether a phone says the greeting beside the half circle: off until its place is chosen (4j5, 24 Dec). A tablet and an open Fold have theirs beside the songs. */
-private const val PHONE_HELLO = false
-
 /** "Good afternoon, Sam" with the part of the day in italics. */
-private fun greetingTitle(hi: String) = androidx.compose.ui.text.buildAnnotatedString {
+internal fun greetingTitle(hi: String) = androidx.compose.ui.text.buildAnnotatedString {
     val end = hi.indexOf(',').let { if (it < 0) hi.length else it }; val from = hi.indexOf(' ') + 1
     append(hi); addStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), from, end)
 }
 
 /** The greeting and the week's listening; the week is read again as [playing] changes (a play ended). */
 @Composable
-private fun helloWords(playing: String?): Pair<String, String> {
+internal fun helloWords(playing: String?): Pair<String, String> {
     val app = LocalApp.current; val lib = app.library
     // (kept while the app is open: Home opened again has the line at once)
     var line by HomeTopState.week
@@ -403,32 +397,6 @@ private fun Hello(playing: String?) {
     }
 }
 
-/**
- * The same on a phone (4j5): in the two free corners beside the half circle's top cover, the greeting at the left and the week at the right, each [wide] by
- * [high] dp. It has no height of its own, so nothing on Home moves for it; what would not fit in its corner (very big letters) is left out, never cut.
- */
-@Composable
-private fun CornerHello(playing: String?, wide: Float, high: Float) {
-    val sc = LocalScheme.current; val (hi, line) = helloWords(playing)
-    val big = androidx.compose.ui.platform.LocalDensity.current.fontScale
-    // the letters grow with the phone's text size as far as two lines (the week: three) stand in the corner
-    val title = minOf(18f, high / 2.3f / big); val small = minOf(12.5f, high / 3.7f / big)
-    Box(Modifier.fillMaxWidth()) {
-        Box(Modifier.padding(start = 12.dp).width(wide.dp).fits(high).testTag("hello").clearAndSetSemantics { contentDescription = "$hi. $line"; testTag = "hello" }) {
-            androidx.compose.foundation.text.BasicText(remember(hi) { greetingTitle(hi) }, style = TextStyle(color = sc.onBg, fontSize = title.sp, lineHeight = (title * 1.1f).sp, fontFamily = DesignFonts.serif))
-        }
-        val week = com.ipodemu.library.ListeningWeek.short(line)
-        if (week.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(end = 12.dp).width(wide.dp).fits(high).clearAndSetSemantics { testTag = "week" }) {
-            androidx.compose.foundation.text.BasicText(week, Modifier.fillMaxWidth(), style = TextStyle(color = sc.onBgDim, fontSize = small.sp, lineHeight = (small * 1.2f).sp, fontFamily = DesignFonts.sans, textAlign = TextAlign.End))
-        }
-    }
-}
-/** Not drawn at all when it is higher than [high] dp. */
-private fun Modifier.fits(high: Float) = layout { m, c ->
-    val p = m.measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
-    if (p.height > high.dp.roundToPx()) layout(p.width, 0) { } else layout(p.width, p.height) { p.place(0, 0) }
-}
-
 /** The name in the middle, its songs' list at the left, Shuffle at the right where Spin was. Whole names, wrapped, never cut. */
 @Composable
 private fun NameRow(title: String, about: List<String>, spins: Boolean, key: String, list: (() -> Unit)?, shuffle: (() -> Unit)?, shuffleOn: Boolean = false, wide: Boolean = false) {
@@ -436,18 +404,15 @@ private fun NameRow(title: String, about: List<String>, spins: Boolean, key: Str
     // said once, in the line that is there anyway, so nothing moves: then what it is again
     var hint by remember { mutableStateOf(spins && !app.prefs.spinKnown) }
     if (hint) LaunchedEffect(Unit) { kotlinx.coroutines.delay(HINT_MS); app.prefs.spinKnown = true; hint = false }
-    // the floating DJ button stays off these two, on whichever side it is
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DjSpot.keepClear.remove("home-list"); DjSpot.keepClear.remove("home-shuffle") } }
-    val clear = { k: String -> Modifier.onGloballyPositioned { DjSpot.keepClear[k] = it.boundsInWindow() } }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (list != null) RoundButton(Glyph.QUEUE, "Its songs", list, clear("home-list")) else Spacer(Modifier.size(FullPage.ROUND.dp))
+        if (list != null) RoundButton(Glyph.QUEUE, "Its songs", list) else Spacer(Modifier.size(FullPage.ROUND.dp))
         val side = TextAlign.Center
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             SerifTitle(title, size = if (title.length > 19) 21f else 26f, maxLines = 3, align = side, italicWords = 0)
             KitTxt(if (hint && !app.prefs.spinKnown) HINT else about.filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = if (hint) sc.accent else sc.onBgDim, maxLines = 2, align = side)
         }
         // (on a wide screen Shuffle is one of the buttons under it)
-        if (shuffle != null && !wide) RoundButton(Glyph.SHUFFLE, "Shuffle", shuffle, clear("home-shuffle"), on = shuffleOn) else Spacer(Modifier.size(FullPage.ROUND.dp))
+        if (shuffle != null && !wide) RoundButton(Glyph.SHUFFLE, "Shuffle", shuffle, on = shuffleOn) else Spacer(Modifier.size(FullPage.ROUND.dp))
     }
 }
 private const val HINT = "Tap to play, tap twice to spin"

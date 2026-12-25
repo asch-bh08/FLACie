@@ -110,8 +110,10 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 /* Jellyfin's mark: as tall as the quality beside it, never taller (the row's height is the cover's), and on its line on the narrowest phone too (4d2) */
 /* Jellyfin's mark in the page's theme colour (4j3); a dark one is lifted until it reads on the chip */
 .badge.ls-chip.ls-from { color: var(--np-accent); }
-@supports (color: oklch(from red max(l, .7) c h)) { .badge.ls-chip.ls-from { color: oklch(from var(--np-accent) max(l, .68) c h); } }
-.badge.ls-chip.ls-from { background: #0d0f12e6; padding-block: 0; align-self: stretch; min-height: 19px; flex: none; }
+@supports (color: oklch(from red max(l, .7) c h)) { .badge.ls-chip.ls-from { color: oklch(from var(--np-accent) max(l, .86) c h); } }
+/* its ground is the page's tone, as the quality's beside it (4k9); --tone itself: --k-tone is worked out at the root, so both kept the first teal on every cover */
+.ls-chips > .badge.fmt.ls-chip:not(.hires) { background: var(--tone, var(--k-tone)); color: var(--tonefg, var(--k-tone-fg)); }
+.badge.ls-chip.ls-from { background: var(--tone, var(--k-tone)); padding-block: 0; align-self: stretch; min-height: 19px; flex: none; }
 .jf-mark { display: block; flex: none; }
 /* beside the mark in the smallest windows the letters stand closer, so the quality is whole (its last letter ran out of its chip, 23 Dec) */
 @media (max-width: 360px), (max-height: 430px) { .ls-chips:has(> .ls-from) > .badge.ls-chip.fmt { letter-spacing: 0; } }
@@ -129,7 +131,7 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .k-empty, .empty-state { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 52ch; margin: 0 auto; padding: 40px 16px 24px; text-align: center; }
 .k-empty-glyph { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--k-glass); border: 1px solid var(--k-rim); color: var(--dim); }
 .k-empty-glyph svg { width: 28px; height: 28px; }
-.k-empty .status, .empty-state .status { margin: 0; padding: 0; font: var(--k-body)/1.5 var(--k-sans); color: var(--ink); }
+.k-empty .status, .empty-state .status { max-width: 100%; overflow-wrap: anywhere; margin: 0; padding: 0; font: var(--k-body)/1.5 var(--k-sans); color: var(--ink); }
 .k-empty .status small, .empty-state .status small { display: block; margin-top: 4px; font-size: var(--k-small); color: var(--dim); }
 /* the button is the main button in its secondary tone (the cover colour stays for a page's one big action, Play) */
 .empty-state > .btn, .k-empty > .btn { display: inline-flex; align-items: center; justify-content: center; height: var(--k-btn); min-height: 44px; padding: 0 26px; border: 0;

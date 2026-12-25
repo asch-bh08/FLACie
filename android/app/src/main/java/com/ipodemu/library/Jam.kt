@@ -40,6 +40,8 @@ class Jam(private val app: App) {
     private val prefs get() = app.prefs
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val main = Handler(Looper.getMainLooper())
+    /** What the last failed look for Jams said (main thread), so that one that works takes its own words away. */
+    private var listProblem: String? = null
     private var playlist: List<Entry> = emptyList()
     private var playingIndex = 0
     private var playing = false
@@ -55,15 +57,16 @@ class Jam(private val app: App) {
     // ---- joining ----------------------------------------------------------------------------------------------
 
     fun loadGroups() = scope.launch {
-        val arr = try { JSONArray(get("/SyncPlay/List")) } catch (e: Exception) { setStatus(problem(e)); return@launch }
+        val arr = try { JSONArray(get("/SyncPlay/List")) } catch (e: Exception) { val p = problem(e); main.post { listProblem = p; status = p }; return@launch }
         val out = (0 until arr.length()).map { arr.getJSONObject(it) }.map { o ->
             Group(o.optString("GroupId"), o.optString("GroupName"), o.optJSONArray("Participants")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList())
         }
-        withContext(Dispatchers.Main) { groups = out }
+        withContext(Dispatchers.Main) { groups = out; status = JamStatus.afterList(status, listProblem); listProblem = null }
     }
 
     /** Starts a Jam with what plays here (if it's on Jellyfin), so the others hear it as soon as they join. */
     fun start() = scope.launch {
+        setStatus(null)   // (an old word about something else: the web clears it too)
         try { post("/SyncPlay/New", JSONObject().put("GroupName", "${prefs.accountUserName.ifBlank { "FLACie" }}'s Jam")) } catch (e: Exception) { setStatus(problem(e)); return@launch }
         delay(800)
         val (ids, idx, pos) = withContext(Dispatchers.Main) {
@@ -77,7 +80,7 @@ class Jam(private val app: App) {
         } catch (_: Exception) {}
     }
 
-    fun join(g: Group) = scope.launch { try { post("/SyncPlay/Join", JSONObject().put("GroupId", g.id)) } catch (e: Exception) { setStatus(problem(e)) } }
+    fun join(g: Group) = scope.launch { setStatus(null); try { post("/SyncPlay/Join", JSONObject().put("GroupId", g.id)) } catch (e: Exception) { setStatus(problem(e)) } }
 
     /** The line to Jellyfin broke and is back: what the group did meanwhile (a pause, another song) was not heard. Joining the group this phone is already in makes
      *  Jellyfin tell its queue and place again (22 Dec, 3h2; the web's Jam.BackInJam). */
@@ -265,6 +268,12 @@ class Jam(private val app: App) {
         val r = JellyfinNet.send("POST", prefs.accountServer.trimEnd('/') + path, mapOf("Authorization" to auth()), (body?.toString() ?: "").toByteArray(), "application/json", Priority.PLAYING, "jam")
         if (!r.ok) throw java.io.IOException("HTTP ${r.code}")
     }
+}
+
+/** The red line on the Jam page. */
+object JamStatus {
+    /** After the list of Jams was read: the words of a failed read go (they stood for good after one blip), anything else stays. */
+    fun afterList(status: String?, listProblem: String?): String? = if (status == listProblem) null else status
 }
 
 /** After the group unpauses: where the group is now, and the seek that puts this phone back in line when it is off by more than a little (the web's

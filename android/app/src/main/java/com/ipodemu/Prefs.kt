@@ -340,6 +340,10 @@ class Prefs(ctx: Context) {
     var accountSyncedAt: Long
         get() = sp.getLong("acctsynced", 0L)
         set(v) = sp.edit().putLong("acctsynced", v).apply()
+    /** Playlists (their id here) still to reach Jellyfin, so their Share sheet goes on saying so after a restart (1y5). */
+    var playlistsLate: Set<String>
+        get() = sp.getStringSet("listslate", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("listslate", v).apply()
     /** The account (Jellyfin user id, or "nas:<user>") the favourites, playlists and history on this device belong to; "" when nobody's. */
     var dataOwner: String
         get() = sp.getString("dataowner", "") ?: ""
@@ -348,19 +352,10 @@ class Prefs(ctx: Context) {
     var welcomed: Boolean
         get() = sp.getBoolean("welcomed", false)
         set(v) = sp.edit().putBoolean("welcomed", v).apply()
-    /** The DJ button (3s6): off for good, hidden until a time (ms), on the left side, its first-time note shown. */
-    var djOff: Boolean
-        get() = sp.getBoolean("djoff", false)
-        set(v) = sp.edit().putBoolean("djoff", v).apply()
-    var djHiddenUntil: Long
-        get() = sp.getLong("djuntil", 0L)
-        set(v) = sp.edit().putLong("djuntil", v).apply()
-    var djLeft: Boolean
-        get() = sp.getBoolean("djleft", false)
-        set(v) = sp.edit().putBoolean("djleft", v).apply()
-    var djTipSeen: Boolean
-        get() = sp.getBoolean("djtip", false)
-        set(v) = sp.edit().putBoolean("djtip", v).apply()
+    /** It was said once that holding Search asks the DJ (4k8). */
+    var djHoldTip: Boolean
+        get() = sp.getBoolean("djholdtip", false)
+        set(v) = sp.edit().putBoolean("djholdtip", v).apply()
     /** The server admin's setup guide on Home was put away with Done (item 39). */
     var adminGuided: Boolean
         get() = sp.getBoolean("adminGuided", false)

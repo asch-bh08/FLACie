@@ -50,6 +50,9 @@ object TapToEar {
     fun playLate(askedAtMs: Long, nowMs: Long, latestTapAtMs: Long, fileLanded: Boolean): Boolean =
         !fileLanded && latestTapAtMs == askedAtMs && nowMs - askedAtMs <= LATE_MS
 
+    /** A song that plays by its artist and title, with no file of its own ([track]). */
+    fun byName(t: Track): Boolean = "/api/stream?" in t.path
+
     /** The temporary song that plays the stream; its path is the proxy address, so the player sends the account's token with it. */
     fun track(webUrl: String, artist: String, title: String, album: String, durationMs: Long, url: String = ""): Track = Track(
         path = "${webUrl.trimEnd('/')}/api/stream?${query(artist, title, durationMs, url)}", title = title, artist = artist, album = album, albumArtist = artist,

@@ -29,7 +29,7 @@ async function homeMix() {
   console.log('  ' + words(u)); return null;
 }
 /** The songs on the open mix's page, top to bottom: what stands there, then what comes up after one swipe (a tall head leaves room for one row only). */
-const rows = (u) => (u || []).filter((x) => /^Song \d+$/.test(label(x)) && x.cy < 1850).sort((a, b) => a.cy - b.cy).map((x) => label(x));
+const rows = (u) => (u || []).filter((x) => /^Song \d+$/.test(label(x)) && x.cy < 2100).sort((a, b) => a.cy - b.cy).map((x) => label(x));
 const songsOf = async () => {
   const first = rows(await waitUi((v) => v.some((x) => /^Song \d+$/.test(label(x))), 15000, 500));
   sh('input swipe 540 1500 540 700 600'); await sleep(1300);

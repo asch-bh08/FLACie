@@ -89,6 +89,9 @@ public interface IRadio
     (string Artist, string Title)? NowOn(string id);
     /// <summary>The cover of the song on air (an art key); null until the catalog has found it.</summary>
     string? NowArt(string id);
+    /// <summary>The country and its popular stations this account had on Radio last: on the page at once the next time, before the browser has said where it is (4i4, 25 Dec).</summary>
+    (string Country, IReadOnlyList<LiveRadio.Station> Popular)? LastLook(UserSession s) => null;
+    void Looked(UserSession s, string country, IReadOnlyList<LiveRadio.Station> popular) { }
     /// <summary>This account's saved live stations, newest first.</summary>
     IReadOnlyList<LiveRadio.Station> SavedFor(UserSession s);
     /// <summary>Saves a live station for this account, or ([on] false) takes it off.</summary>

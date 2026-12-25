@@ -204,6 +204,12 @@ public static class LiveRadio
             s.Favicon.Length > 0 ? Art.ExternalKey(s.Favicon) : null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud, Genre: s.Tags.FirstOrDefault() ?? "");
 
     /// <summary>The name to draw a station's picture by; null for a song.</summary>
+    /// <summary>How many of the first stations stand left of the needle when nothing plays (4k7): the dial has stations on both sides from the start.</summary>
+    public const int Left = 6;
+    /// <summary>The place of the [n]th station on the dial: the first under the needle (0), then right and left by turns, and the rest to the right. The phone's Dial.seat.</summary>
+    public static int Seat(int n) => n > Left * 2 ? n - Left : n % 2 == 1 ? (n + 1) / 2 : -(n / 2);
+    /// <summary>[l] in the order of their places; its first one is then at most [Left] from the left.</summary>
+    public static List<T> Seated<T>(IReadOnlyList<T> l) => l.Select((x, n) => (x, n)).OrderBy(p => Seat(p.n)).Select(p => p.x).ToList();
     public static string? NameOf(Track t) => IsLive(t) ? t.Title : null;
     public static bool IsLive(Track t) => t.Path.StartsWith(Prefix, StringComparison.Ordinal);
     /// <summary>A station's name as a presenter says it: without its slogan, its town or "24/7", and not shouted (owner, 16 Dec: "…"). "…" is "…".</summary>

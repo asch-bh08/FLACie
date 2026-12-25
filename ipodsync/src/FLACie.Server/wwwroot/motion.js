@@ -91,10 +91,11 @@
     if (gone) for (const a of main.getAnimations({ subtree: true })) if (a.animationName && ENTER.test(a.animationName)) a.cancel();
     if (gone && landed) return;
     if (landed = !!M.land?.(main)) { M.arrivals++; return; }   // (a page with a big cover: moves.js lands its name, buttons and songs)
-    const units = [], walked = [];
+    const units = [], walked = [], at1 = [];
     const walk = (el, depth) => {
       const kids = [...el.children].filter(c => !c.matches("script, style, template, link, .m-ghost, .m-pill"));
       for (const c of kids) {
+        if (c.matches("[data-at-once]")) { at1.push(c); continue; }   // (what the page is for, whole in the server's first answer: drawn at once, Radio's dial, 25 Dec)
         if (c.matches(COLL)) { walked.push(c); for (const k of [...c.children].slice(0, 60)) units.push([k, 1]); continue; }
         // into a wrapper that holds a grid or a list, or a page that is one wrapper round all its parts (Settings, Library, Devices)
         if (depth < 3 && c.childElementCount > 1 && !c.matches("header, form, .detail-head, .pl-hero, .panel, .x-bar, nav") && (kids.length === 1 || c.querySelector(COLL))) { walked.push(c); walk(c, depth + 1); continue; }
@@ -107,7 +108,7 @@
     const H = innerHeight, shown = units.filter(([el]) => { if (named.size && [...named].some(n => el.contains(n))) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < H; });
     if (!shown.length) return;
     // then writes
-    for (const el of [...main.children, ...walked]) quiet(el);
+    for (const el of [...main.children, ...walked, ...at1]) quiet(el);
     let t = 0; const ms = time("--m-page", 300);
     for (const [el, item] of shown) {
       quiet(el);

@@ -70,7 +70,7 @@ object DownloadTags {
      *  its bar said "Downloaded · 1m ago" (1g9, 25 Dec). */
     fun cloudAdded(t: Track): Long? = if (isCloud(t) && t.mtime > 0) t.mtime else null
     /** Whether this song is a Cloud (new download) track. */
-    fun isCloud(t: Track): Boolean = t.source == TrackSource.CLOUD && !LiveRadio.isLive(t)
+    fun isCloud(t: Track): Boolean = t.source == TrackSource.CLOUD && !LiveRadio.isLive(t) && !TapToEar.byName(t)   // (a song played by its name was never downloaded: it said "Recently downloaded", 4l0)
 
     /** The stage text of a running job: the request itself reads as "Starting...", the rest is the job's own message. */
     fun stageText(stage: DownloadStage, message: String): String =

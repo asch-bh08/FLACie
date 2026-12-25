@@ -67,6 +67,9 @@ object ThemeColour {
     /** The fixed colour as a cover's would be, for the buttons of a page that has nothing else to wear. */
     fun fixed(accent: Int): SleeveColours = SleeveColours(accent, Palette.surface3.toArgb(), false, Palette.bg.toArgb(), Palette.surface3.toArgb(), Palette.ink.toArgb())
 
+    /** The colours of a page's own buttons: its cover's when they lead, else what is worn around it, else the fixed colour. */
+    fun buttons(own: SleeveColours?, worn: SleeveColours?, fixed: () -> SleeveColours): SleeveColours = own?.takeIf { it.leads } ?: worn ?: fixed()
+
     /** What the bar and the chip wear for a [song] on a [page] (null: a page with no colour of its own). */
     fun bar(page: SleeveColours?, song: SleeveColours): SleeveColours = if (page != null && near(page, song)) page else song
 
@@ -128,7 +131,7 @@ private const val RETRIES = 6
 /** The colours for the buttons of a page showing the cover [art]: its own when they lead, else what the page wears, so nothing on it clashes. */
 @Composable
 internal fun rememberPageColours(art: String?): SleeveColours =
-    coverColoursOrNull(art)?.takeIf { it.leads } ?: LocalPlayerNav.current?.worn?.cols ?: ThemeColour.fixed((Tweaks.accent ?: Palette.pink).toArgb())
+    ThemeColour.buttons(coverColoursOrNull(art), LocalPlayerNav.current?.worn?.cols) { ThemeColour.fixed((Tweaks.accent ?: Palette.pink).toArgb()) }
 
 /** The glow itself: widest and strongest at the middle of the screen's top edge, gone 460 dp down. [at]: where this drawing sits in the screen. */
 fun DrawScope.drawPageGlow(colour: Color, at: Offset, screenWidth: Float) {

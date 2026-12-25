@@ -274,4 +274,21 @@ public class DjServiceTests : IDisposable
         Assert.NotEqual(a, DjClips.IdOf("aura-1:luna", "Here's Yellow by Coldplay"));
         Assert.False(DjClips.IsId("../../keys/key.xml"));
     }
+
+    // 4i7: two songs on repeat
+    [Fact]
+    public async Task A_short_list_on_repeat_does_not_bring_the_same_line_every_round()
+    {
+        var r = Make(voice: false); TurnOn(r, device: true); var st = r.Dj.Settings(me); st.Chatty = DjChatty.Every; r.Dj.Save(me, st);
+        var said = new List<string>();
+        for (var round = 0; round < 6; round++)
+        {
+            foreach (var (next, prev) in new[] { (B, A), (A, B) })
+            {
+                if (await r.Dj.PrepareAsync(me, new DjRequest(DjSurface.Web, next, prev)) is { } cue) said.Add(cue.Text);
+                now += TimeSpan.FromMinutes(3.5);
+            }
+        }
+        Assert.True(said.Count >= 8, $"{said.Count}"); Assert.Equal(said.Count, said.Distinct().Count());
+    }
 }

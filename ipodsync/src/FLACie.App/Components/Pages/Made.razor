@@ -30,7 +30,7 @@ else
             @if (web is not null && web.Tracks.Count > songs.Count)
             {
                 @* F23: the songs the library lacks are fetched as you go (opening the list asks for them, in play order) *@
-                <p class="detail-facts made-missing" role="status">@(web.Tracks.Count - songs.Count) more @(web.Tracks.Count - songs.Count == 1 ? "song is" : "songs are") @(Downloads.Ready(Session) ? "being fetched; they join the list as they arrive" : "not in your library")</p>
+                <p class="detail-facts made-missing" role="status">@(web.Tracks.Count - songs.Count) more @(web.Tracks.Count - songs.Count == 1 ? "song is" : "songs are") @(Downloads.Ready(Session) ? "being fetched; they join the list as they arrive" : "not here yet")</p>
             }
             <PageButtons Changed="StateHasChanged" OnPlay="Played" SaveWord="@(web is not null ? "Save whole playlist" : "Save this mix")" Songs="songs" Context="@m.Name" RadioFrom="@(songs.FirstOrDefault()?.Artist ?? "")" Have="songs.Count" Of="songs.Count" />
             <div class="k-slots detail-slots">

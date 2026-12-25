@@ -27,6 +27,7 @@ export async function fitsEverywhere({ name, there, check, shots, at = [0.7, 0.4
         if ((found = ui.some((x) => there.test(label(x))))) break;
         swipe(...at); await sleep(1000); ui = dump() ?? [];
       }
+      found ||= ui.some((x) => there.test(label(x)));   // (what the last swipe brought was never looked at: it said the word it then listed was not there, 25 Dec)
       try { shot(path.join(shots, `size-${n}-${name}.png`)); } catch { }
       check(`${n}: ${name} is there`, found, found ? '' : ui.map(label).filter(Boolean).slice(0, 14).join(' | '));
       if (round) { const b = ui.find((x) => round.test(label(x))), bw = b ? b.x2 - b.x1 : 0, bh = b ? b.y2 - b.y1 : 0; check(`${n}: ${name}, its button is whole`, bw >= 44 * dens / 160 - 2 && Math.abs(bw - bh) <= 4, `${bw} x ${bh}`); }

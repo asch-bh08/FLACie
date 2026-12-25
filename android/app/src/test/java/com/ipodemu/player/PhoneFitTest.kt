@@ -83,7 +83,7 @@ class PhoneFitTest {
     @Test fun miniWordsFitTheBarAtBigText() {
         for (fs in scales) for (short in listOf(false, true)) {
             val p = MiniFit.modern(360f, fs, short, dj = false, devices = false)
-            val text = p.titleSp * 1.05f * fs + fitLine(12.5f, fs) + (if (p.tag) fitLine(11f, fs) else 0f)
+            val text = p.titleSp * 1.05f * fs + fitLine(KitTokens.TYPE_META, fs) + (if (p.tag) fitLine(11f, fs) else 0f)
             assertTrue("$fs short=$short: $p", text <= p.height - 6f)
             assertTrue(p.height <= (if (short) 58f else 66f) + MiniFit.GROW)
         }
@@ -92,6 +92,17 @@ class PhoneFitTest {
         assertEquals(66f, p.height); assertTrue(p.tag)
         assertTrue(MiniFit.modern(480f, 1f, false, dj = false, devices = false).chip)
         assertFalse(MiniFit.modern(412f, 1.5f, false, dj = false, devices = false).tag)
+    }
+
+    // 3t3: the bar at the hard settings: the smallest phone, the biggest text and a low window
+    @Test fun miniWordsFitTheBarAtTheBiggestText() {
+        for (w in listOf(320f, 360f, 673f)) for (short in listOf(false, true)) {
+            val p = MiniFit.modern(w, 2f, short, dj = true, devices = true)
+            val text = p.titleSp * 1.05f * 2f + fitLine(KitTokens.TYPE_META, 2f) + (if (p.tag) fitLine(11f, 2f) else 0f)
+            assertTrue("$w short=$short: $p", text <= p.height - 6f); assertTrue("$w: $p", modernTitleRoom(w, p, short) >= MiniFit.MIN_TITLE)
+        }
+        // on a low window with a little bigger text the title keeps its 20
+        assertEquals(20f, MiniFit.modern(360f, 1.3f, true, dj = false, devices = false).titleSp)
     }
 
     @Test fun classicMiniGrowsForBigTextAndKeepsTheTitle() {

@@ -43,6 +43,9 @@ class Autoplay(private val app: App) {
     fun queueLow() {
         if (!app.prefs.autoplay || working == app.player.queueGen || app.player.interceptor != null) return
         val cur = app.player.current ?: return
+        // a station never ends, so nothing follows it, nor the song played over its adverts (25 Dec, 1d0): songs added after your last station
+        // were what Next station played, instead of going round to your first
+        if (LiveRadio.isLive(cur) || app.player.breakOn != null) return
         // what the person chose leads, not the Autoplay song playing (owner, 12 Nov: Voodoo People, then Party In The USA)
         val q = app.player.queueTracks(); val at = q.indexOfFirst { it.path == cur.path }
         val seed = AutoplaySpread.lead(q, at, ::isAutoplay) ?: cur

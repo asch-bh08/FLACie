@@ -1,5 +1,6 @@
 package com.ipodemu.playback
 
+import com.ipodemu.library.HomeShelves
 import com.ipodemu.library.Track
 import com.ipodemu.library.primaryArtist
 import java.text.Normalizer
@@ -32,9 +33,9 @@ object OfflineAsk {
         fun isDownloaded(path: String): Boolean
     }
 
-    private val lead = Regex("^(?:(?:hey |ok |okay )?dj |please |can you |could you |would you |will you |i want to hear |i want to listen to |i would like to hear |i'd like to hear |id like to hear |put on |listen to |start playing |play )")
+    private val lead = Regex("^(?:(?:hey |ok |okay )?dj |please |can you |could you |would you |will you |i want to hear |i want to listen to |i would like to hear |i'd like to hear |id like to hear |possibly |put on |listen to |start playing |play )")
     private val playLed = Regex("^(?:(?:hey |ok |okay )?dj )?(?:please |can you |could you |would you |will you )*(?:play|put on|listen to|start playing|shuffle|i want to hear|i'd like to hear)\\b")
-    private val next = Regex("^(?:skip|next|skip (?:this|it)|(?:skip )?(?:the )?(?:this )?next(?: song| track| one)?|skip (?:this )?(?:song|track|one))$")
+    private val next = Regex("^(?:skip|next|skip (?:this|it)|(?:skip )?(?:the )?(?:this )?next(?: song| track| one)?|skip (?:this )?(?:song|track|one)|(?:skip|go) to the next (?:song|track|one))$")
     private val pause = Regex("^(?:pause|stop)(?: (?:the )?(?:music|song|it|this))?$")
     private val resume = Regex("^(?:|resume|carry on|keep (?:playing|going)|continue|unpause|go on)(?: (?:the )?(?:music|song|it))?$")
     private val louder = Regex("\\b(?:louder|volume up|turn (?:it |the music |the volume )?up)\\b")
@@ -48,22 +49,79 @@ object OfflineAsk {
     private val byArtist = Regex("^(?:songs?|music|tracks?|something|anything|stuff)\\s+by\\s+(.+)$")
     private val titleBy = Regex("^(.+?)\\s+by\\s+(.+)$")
 
-    fun answer(words: String, why: Why, lib: Lib): DjAskAnswer {
+    // (24 Dec, 4i7) the same everyday words as the server's rules: a word said while thinking, a first sound the mic missed, a song not wanted, a like, more of the
+    // same artist, a mood or a genre
+    private val filler = Regex("\\b(?:um+|uh+|uhm+|erm+|hmm+) (?!(?:huh|oh)\\b)(?=\\S)")
+    private val clipped = Regex("^(?:lay|ay|pay|ley) (?=\\S)")
+    private val notThis = Regex("^(?:(?:nah|nope|no|ugh) )*not (?:this|that)(?: one| song| again)*$")
+    private val likeIt = Regex("^(?:i )?(?:(?:really )?(?:like|love)|save|heart|favou?rite) (?:this|it|that)(?: (?:song|track|one|tune))?$|^(?:add|put|save) (?:this|it|that)(?: (?:song|track|one))? (?:to|in|into) (?:my |the )?(?:liked songs|likes|favou?rites|favs)$")
+    private val moreOfThem = Regex("^(?:some )?(?:more|something else|another|another one|another song|something) (?:from|by|of) (?:them|him|her|theirs|his|hers|this artist|that artist|the same artist)$|^(?:their|his|her) (?:(?:other|best|top) )?(?:songs|stuff|music|tracks|tunes|hits)$")
+    private val moodAsk = Regex("^(?:(?:something|some|anything|a bit of|songs|music) )*(?:for (?:the |a )?|to )?(.+?)(?: (?:music|songs|tunes|vibes|stuff))?$")
+    // (25 Dec, 4i7) the server's rules for politeness after a name, noise or a change of mind before an ask, other words for "play", and the buttons
+    private val manners = Regex("(?<!^play|^put on)(?: (?:please|thanks|thank you|mate|bruv|if you can|or whatever))+$")
+    private val noise = Regex("^(?:(?:eh|yo|oh|yeah|so|like|no|nah|nope|actually|wait|sorry) )+(?=(?:play|put on|i meant|i said|skip|next|stop|pause|bang|whack|chuck|stick|gimme)\\b)")
+    private val slangPlay = Regex("^(?:(?:bang|whack|chuck|sling) on|i meant|i said|gimme|hit me with|lets have|let's have|i fancy) (?!(?:this|that|it)\\b)(?=\\S)")
+    private val slangOn = Regex("^(?:stick|bang|whack|chuck|sling) (?!(?:this|that|it)\\b)(.+) on$")
+    private val djOff = Regex("^(?:(?:dj )?(?:shut up|shush|hush)(?: dj)?|be quiet|stop talking|no more talking|dj off)$")
+    private val previous = Regex("^(?:go back(?: a| one)?(?: song| track)?|previous(?: song| track)?|(?:(?:the|that) )?(?:previous|last) (?:song|track|one)(?: again)?)$")
+    private val againFromTop = Regex("^(?:(?:this|that|it)(?: (?:song|track|one))? again|start (?:it |this )?again)$")
+    private val whatever = Regex("^(?:whatever|surprise me|you pick)$")
+
+    private val nothingNamed = Regex("^(?:(?:the|my|a|an|some|of|by|to|for|from|that|me|and)(?: |$))+$")
+    /** A mood said, and Home's shelf for it (the server's DjAskRules.MoodWords and Feelings). */
+    private val moods = listOf(
+        "Relax" to "chill chilled relaxing relax calm mellow sleepy quiet soft easy sleep bedtime unwind", "Late night" to "sad moody dark rainy romantic night late",
+        "Workout" to "upbeat gym workout running energetic hype hyped pumped loud exercise run", "Party" to "party dance dancing bangers banging bouncy", "Feel good" to "happy cheerful summery sunny morning cooking bbq barbecue",
+        "Focus" to "focus study studying concentrate work",
+    ).flatMap { (shelf, w) -> w.split(' ').map { it to shelf } }.toMap() + mapOf("feel good" to "Feel good", "late night" to "Late night", "laid back" to "Relax", "high energy" to "Workout", "working out" to "Workout", "wake me up" to "Workout")
+    private val genres = setOf("hip hop", "r&b", "rnb", "rock", "pop", "jazz", "rap", "metal", "punk", "indie", "alternative", "soul", "blues", "country", "classical", "electronic", "folk", "reggae", "grunge",
+        "techno", "house", "funk", "disco", "ambient", "soundtrack", "edm", "lo-fi", "lofi", "acoustic", "garage", "drum and bass", "trance")
+
+    private fun plainGenre(s: String) = s.lowercase().replace(" and ", "n").replace("&", "n").replace("-", "").replace(" ", "")
+    /** The tag is the genre said, or the other name for it (rap and hip hop). */
+    private fun saysGenre(tag: String, said: String): Boolean {
+        if (tag.isBlank()) return false
+        val t = plainGenre(tag); val g = plainGenre(said)
+        return t.contains(g) || (g == "rap" && t.contains("hiphop")) || (g == "hiphop" && tag.split(';', ',', '/', '|').any { it.trim().equals("rap", true) })
+    }
+
+    /** The same songs, no artist twice in a row wherever that can be (FLACie.Core's DjMix.Spread). */
+    fun spread(songs: List<Track>): List<Track> {
+        val left = songs.map { it to primaryArtist(it.artist) }.toMutableList(); val counts = left.groupingBy { it.second }.eachCount().toMutableMap()
+        val out = ArrayList<Track>(left.size); var last: String? = null
+        while (left.isNotEmpty()) {
+            val most = counts.maxByOrNull { it.value }!!
+            val i = (if (most.value * 2 > left.size && most.key != last) left.indexOfFirst { it.second == most.key } else left.indexOfFirst { it.second != last }).coerceAtLeast(0)
+            val (t, a) = left.removeAt(i); counts[a] = counts.getValue(a) - 1; out.add(t); last = a
+        }
+        return out
+    }
+
+    /** [playing]: the song on now, for "like this" and "more by them". */
+    fun answer(words: String, why: Why, lib: Lib, playing: Track? = null): DjAskAnswer {
         var s = words.trim().lowercase().replace('’', '\'').replace(Regex("[.,!?;:\"]+"), " ").replace(Regex("\\s+"), " ").trim()
+        s = noise.replace(filler.replace(s, ""), "")
+        s = slangOn.matchEntire(s)?.let { "play " + it.groupValues[1] } ?: slangPlay.replace(s, "play ")
         val asked = playLed.containsMatchIn(s)
-        s = s.removeSuffix(" please").trim()
+        s = manners.replace(s, "")
         while (true) { val t = lead.replace(s, "").trim(); if (t == s) break; s = t }
+        // ("lay the prodigy"; "lay lady lay" is a title, so only when nothing is called what was said)
+        val cut = !asked && clipped.containsMatchIn(s) && lib.songs().none { fold(it.title) == fold(s) }
+        if (cut) s = clipped.replace(s, "")
+        if (asked && s.isNotEmpty() && nothingNamed.matches(s) && lib.songs().none { fold(it.title) == fold(s) }) return said(DjAskDo.NONE, MicTurn.NOT_CAUGHT)
         var shuffle = false
         if (s == "shuffle" || s.startsWith("shuffle ")) { shuffle = true; s = s.removePrefix("shuffle").trim().removePrefix("up ").trim() }
 
         // the plain controls first: they need nothing but the player
         if (!shuffle) {
+            // two buttons in one breath ("turn it up and skip")
+            val parts = s.split(Regex(" and (?:then )?"))
+            if (parts.size > 1) parts.map(::button).let { found -> if (found.all { it != null }) return DjAskAnswer(found[0]!!, "", intent = INTENT, steps = found.map { DjAskStep(it!!) }) }
+            button(s)?.let { return said(it, "") }
+            if (previous.matches(s)) return control("previous", "")
+            if (asked && againFromTop.matches(s)) return control("seek", "0")
             when {
-                next.matches(s) -> return said(DjAskDo.NEXT, "")
-                pause.matches(s) -> return said(DjAskDo.PAUSE, "")
-                resume.matches(s) -> return said(DjAskDo.RESUME, "")
-                s.split(' ').size <= 6 && louder.containsMatchIn(s) -> return said(DjAskDo.VOLUMEUP, "")
-                s.split(' ').size <= 6 && quieter.containsMatchIn(s) -> return said(DjAskDo.VOLUMEDOWN, "")
+                playing != null && likeIt.matches(s) -> return DjAskAnswer(DjAskDo.FAVOURITE, "${playing.title} is in your liked songs.", listOf(songOf(playing)), intent = INTENT)
             }
         }
 
@@ -84,13 +142,32 @@ object OfflineAsk {
                 weak -> "Weak signal: shuffling your liked songs, downloaded ones first."
                 else -> "I couldn't reach the server: shuffling your liked songs." })
         }
-        if (downloads.matches(s) || (shuffle && s.isEmpty()) || everything.matches(s)) {
+        if (downloads.matches(s) || (shuffle && s.isEmpty()) || everything.matches(s) || whatever.matches(s)) {
             val list = if (downloads.matches(s)) all.filter { lib.isDownloaded(it.path) } else pool
             return if (list.isEmpty()) said(DjAskDo.NONE, if (offline) "No signal, and nothing is downloaded on this phone." else "I couldn't reach the server, and there's nothing on this phone to play.")
             else play(localFirst(list.shuffled()), if (offline || downloads.matches(s)) "Downloads" else "Your library", true,
                 if (offline) "No signal: shuffling your downloads." else if (weak) "Weak signal: shuffling your library, downloaded songs first." else "I couldn't reach the server: shuffling your library.")
         }
         if (s.isEmpty()) return generic(why)
+        // the opening of the line: why the phone answered
+        val because = if (offline) "No signal: " else if (weak) "Weak signal: " else "I couldn't reach the server: "
+
+        // more of whoever is playing, that song itself left out
+        if (playing != null && moreOfThem.matches(s)) {
+            val who = primaryArtist(playing.artist)
+            val more = pool.filter { it.path != playing.path && primaryArtist(it.artist) == who }
+            return if (more.isEmpty()) said(DjAskDo.NONE, "${because}there's no more ${primaryArtistName(playing.artist)} ${if (offline) "in your downloads" else "on this phone"}.")
+                else play(localFirst(more.shuffled()), primaryArtistName(playing.artist), true, "${because}more ${primaryArtistName(playing.artist)}.")
+        }
+        // a mood or a genre, unless something of theirs is called exactly that
+        moodAsk.matchEntire(s)?.groupValues?.get(1)?.let { feel ->
+            val g = feel.takeIf { it in genres }; val shelf = moods[feel]?.let { n -> HomeShelves.moods.first { it.name == n } }
+            if (g == null && shelf == null) return@let
+            if (feel == s && (findPlaylist(s, lib, exact = true) != null || findArtist(s, all, exact = true) != null || all.any { fold(it.title) == fold(s) })) return@let
+            val fits = pool.filter { t -> if (g != null) saysGenre(t.genre, g) else shelf!!.genres.any { t.genre.contains(it, true) } }.shuffled()
+            if (fits.isEmpty()) return said(DjAskDo.NONE, "${because}I can't find anything $feel ${if (offline) "in your downloads" else "on this phone"}.")
+            return play(localFirst(spread(fits.take(60))), feel.replaceFirstChar { it.uppercase() }, false, "${because}something $feel${if (offline) " from your downloads." else "."}")
+        }
 
         // what kind of thing was named, when the words say ("my pop playlist", "the album X", "the song X by Y", "songs by X", "X by Y"); else a bare
         // name: a playlist or artist called exactly that, a song with that title (before an album of the same name: a single is "Heads Will Roll" too),
@@ -104,16 +181,18 @@ object OfflineAsk {
             { titleBy.matchEntire(s)?.let { m -> findSong(m.groupValues[1], m.groupValues[2], all, offline, lib) } },
             { findSong(s, "", all, offline, lib) }, { findAlbum(s, "", all, exact = true) },
             { findPlaylist(s, lib, exact = false) }, { findArtist(s, all, exact = false) }, { findAlbum(s, "", all, exact = false) },
+            // written as it was heard: what sounds like it, as the server does (DjAskEngine.HeardAs)
+            { heardAs(s, all, offline, lib) },
         )
         var found: Found? = null
         for (f in tries) { val x = f() ?: continue; if (found == null) found = x; if (can(x.tracks).isNotEmpty()) { found = x; break } }
 
-        if (found == null) return if (asked) said(DjAskDo.NONE, if (offline) "No signal, and I can't find $s in your downloads." else "I couldn't reach the server, and I can't find $s on this phone.")
+        if (found == null) return if (asked || cut) said(DjAskDo.NONE, if (offline) "No signal, and I can't find $s in your downloads." else "I couldn't reach the server, and I can't find $s on this phone.")
             else generic(why)
         val playable = can(found.tracks)
         if (playable.isEmpty()) return said(DjAskDo.NONE, "No signal, and ${found.name} isn't downloaded.")
         val from = if (offline) " from your downloads." else "."
-        val opening = if (offline) "No signal: " else if (weak) "Weak signal: " else "I couldn't reach the server: "
+        val opening = because
         return when (found.kind) {
             Kind.SONG -> {
                 // the song, then the rest of what is on the phone shuffled, so the music doesn't stop in a dead zone
@@ -126,13 +205,25 @@ object OfflineAsk {
         }
     }
 
+    private fun button(s: String): DjAskDo? = when {
+        next.matches(s) || notThis.matches(s) -> DjAskDo.NEXT
+        pause.matches(s) -> DjAskDo.PAUSE
+        resume.matches(s) -> DjAskDo.RESUME
+        djOff.matches(s) -> DjAskDo.DJOFF
+        s.split(' ').size <= 6 && louder.containsMatchIn(s) -> DjAskDo.VOLUMEUP
+        s.split(' ').size <= 6 && quieter.containsMatchIn(s) -> DjAskDo.VOLUMEDOWN
+        else -> null
+    }
+    private fun control(what: String, arg: String) = DjAskAnswer(DjAskDo.CONTROL, "", intent = INTENT, steps = listOf(DjAskStep(DjAskDo.CONTROL, title = what, playlist = arg)))
+
     private enum class Kind { SONG, ALBUM, PLAYLIST, ARTIST }
     private class Found(val kind: Kind, val name: String, val tracks: List<Track>)
 
+    private fun songOf(t: Track) = DjAskSong(t.path, t.filePath, t.title, t.artist, t.album)
     private fun said(d: DjAskDo, say: String) = DjAskAnswer(d, say, intent = INTENT)
     private fun generic(why: Why) = said(DjAskDo.NONE, if (why == Why.NO_SIGNAL) "No signal. I can play your downloads: say play and a song, album, artist or playlist." else "I couldn't reach the server.")
     private fun play(list: List<Track>, title: String, shuffle: Boolean, say: String) = DjAskAnswer(DjAskDo.PLAY, say,
-        list.take(MAX).map { DjAskSong(it.path, it.filePath, it.title, it.artist, it.album) }, title, shuffle, intent = INTENT)
+        list.take(MAX).map(::songOf), title, shuffle, intent = INTENT)
 
     /** Lower case, no accents, "&" is "and", no punctuation, no leading "the": how a name is compared with what was heard. */
     fun fold(s: String): String {
@@ -181,6 +272,19 @@ object OfflineAsk {
         return Found(Kind.ARTIST, list.groupingBy { primaryArtistName(it.artist) }.eachCount().maxBy { it.value }.key, list)
     }
 
+    /** The artist or the song that sounds like what was said ("SD kid", "billy eyelash"), the artist's own songs first when "by" was said. */
+    private fun heardAs(s: String, all: List<Track>, offline: Boolean, lib: Lib): Found? {
+        val by = titleBy.matchEntire(s)
+        if (by != null) {
+            val who = findArtist(by.groupValues[2], all, exact = false) ?: byEar(by.groupValues[2], all) ?: return null
+            val title = DjSoundsLike.nearest(by.groupValues[1], who.tracks.map { it.title.substringBefore(" - ") }.distinct(), 0.7) ?: by.groupValues[1]
+            return findSong(title, "", who.tracks, offline, lib)
+        }
+        return byEar(s, all) ?: DjSoundsLike.nearest(s, all.map { it.title.substringBefore(" - ") }.distinct(), 0.84)?.let { findSong(it, "", all, offline, lib) }
+    }
+    private fun byEar(name: String, all: List<Track>): Found? =
+        DjSoundsLike.nearest(name, all.map { primaryArtist(it.artist) }.distinct(), 0.77)?.let { findArtist(it, all, exact = true) }
+
     private fun primaryArtistName(a: String) = a.split(Regex("\\s*(;|,|&|/|\\s+(feat\\.?|ft\\.?|featuring)\\s+)\\s*", RegexOption.IGNORE_CASE)).firstOrNull { it.isNotBlank() }?.trim() ?: a
 
     private fun findAlbum(name: String, artist: String, all: List<Track>, exact: Boolean = false): Found? {
@@ -194,7 +298,8 @@ object OfflineAsk {
     private fun findPlaylist(name: String, lib: Lib, exact: Boolean): Found? {
         val q = fold(name); if (q.isEmpty()) return null
         val lists = lib.playlists()
-        val p = lists.firstOrNull { fold(it.first) == q } ?: if (exact) null else lists.maxByOrNull { like(q, fold(it.first)) }?.takeIf { like(q, fold(it.first)) >= 0.8 }
+        val p = lists.firstOrNull { fold(it.first) == q } ?: if (exact) null else (lists.maxByOrNull { like(q, fold(it.first)) }?.takeIf { like(q, fold(it.first)) >= 0.8 }
+            ?: DjSoundsLike.key(name).takeIf { it.length >= 3 }?.let { k -> lists.filter { DjSoundsLike.key(it.first) == k }.singleOrNull() })
         return p?.let { Found(Kind.PLAYLIST, it.first, it.second) }
     }
 }

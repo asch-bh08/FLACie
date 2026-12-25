@@ -13,6 +13,14 @@ class RadioTunerTest {
         for ((name, face) in listOf("Capital FM" to "CF", "Radio 1" to "R1", "Heart 80s" to "H80", "Kiss" to "KI", "Radio 100.7" to "R10", "(Jazz) FM" to "JF", "!!!" to "FM", "" to "FM")) assertEquals(name, face, Dial.short(name))
     }
 
+    @Test fun aSongOverTheAdvertsLeavesTheStationOn() {
+        val station = LiveRadio.asTrack(st("a"), "http://web"); val other = LiveRadio.asTrack(st("b"), "http://web"); val song = station.copy(path = "/music/own.flac", album = "Own", durationMs = 180_000)
+        assertEquals("a", dabOn(stationOn(station, null))); assertEquals("a", dabOn(stationOn(song, station)))
+        assertEquals("b", dabOn(stationOn(other, station))); assertEquals(null, dabOn(stationOn(song, null)))
+        assertEquals(listOf("ON AIR", "AD BREAK", "MUSIC’S BACK", "STOPPED", "DAB RADIO"),
+            listOf(airWord(true, false, false), airWord(true, true, false), airWord(true, true, true), airWord(false, true, false), airWord(false, false, false, still = "DAB RADIO")))
+    }
+
     @Test fun homesStripMakesWayOnAShortScreenOnly() {
         for ((height, under) in listOf(568 to true, 616 to true, 699 to true, 700 to false, 756 to false, 891 to false)) assertEquals("$height dp", under, Dial.stripUnder(height))
     }
@@ -26,10 +34,17 @@ class RadioTunerTest {
         assertEquals(1f, Dial.zoom(0f, 100f), .001f); assertEquals(.7f, Dial.zoom(1000f, 100f), .001f); assertTrue(Dial.zoom(60f, 100f) in .7f..1f)
     }
 
+    /** 4k7: the first one starts under the needle with stations on both sides. */
+    @Test fun stationsStandOnBothSidesOfTheNeedle() {
+        assertEquals(listOf(0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, 8), (0..14).map(Dial::seat))
+        for (n in 1..40) { val l = (0 until n).toList(); val s = Dial.seated(l); assertEquals(l, s.sorted()); assertEquals("$n", 0, s[Dial.startOf(n)]) }
+    }
+
     @Test fun stationsKeepTheirPlaceWhenMoreComeIn() {
         val places = HashMap<String, Int>()
         assertEquals(listOf("a", "b"), Dial.keepPlaces(listOf(st("a"), st("b")), places).map { it.id })
-        // a star puts it first in the list, and local ones come in between: what is on the dial stays where it is
-        assertEquals(listOf("a", "b", "c"), Dial.keepPlaces(listOf(st("b"), st("c"), st("a"), st("b")), places).map { it.id })
+        // a star puts it first in the list, and local ones come in between: what is on the dial stays where it is, the new one joins at an end
+        assertEquals(listOf("c", "a", "b"), Dial.keepPlaces(listOf(st("b"), st("c"), st("a"), st("b")), places).map { it.id })
+        assertEquals(listOf("c", "a", "b", "d"), Dial.keepPlaces(listOf(st("d"), st("c"), st("a"), st("b")), places).map { it.id })
     }
 }

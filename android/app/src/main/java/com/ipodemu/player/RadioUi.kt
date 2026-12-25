@@ -222,9 +222,10 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             }
         }
     fun androidx.compose.foundation.lazy.LazyListScope.head(key: String, title: String, sub: String? = null) =
-        item(key) { Column(Modifier.padding(top = 12.dp)) { KitTxt(title, KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold); if (sub != null) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3) } }
+        item(key) { Column(Modifier.padding(top = 12.dp)) { Section(title, maxLines = 2); if (sub != null) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3) } }
     // Radio reworked (queue 1c9, night of 13-14 Dec; the web's /radio the same): one box finds a live station or makes a mix; then your stations,
     // local radio, popular near you, mixes for you, and everything else under Browse all. Every earlier control is kept.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { nav.glowHue = null } }
     FramePage(nav, "Radio") {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -264,12 +265,12 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 return@LazyColumn
             }
             // the tuner (4i4, 24 Dec): pick a kind, turn the dial, and the station under the needle plays. Everything the page had stands under it
-            item("tune") { RadioTune(dial, own, seeds, snap) { listsAgain++ } }
+            item("tune") { RadioTune(dial, own, seeds, places.entries.firstOrNull { it.value == 0 }?.key, snap, onHue = { nav.glowHue = it }) { listsAgain++ } }
             // FLACie's own live stations (owner, 16 Dec, 1v1): the ones people are on first
             if (!own.isNullOrEmpty()) {
                 item("own-h") { Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        KitTxt("Live stations", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
+                        Section("Live stations", maxLines = 2)
                         KitTxt("Your library, always on. Everyone hears the same second.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
                     }
                     SmallButton("See all ${own.size}", { nav.push(Screen.Stations) })
@@ -359,7 +360,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
 @Composable
 internal fun PopularStationCard(st: LiveRadio.Station, snap: PlayerSnap, modifier: Modifier, onPlay: () -> Unit) {
     val sc = LocalScheme.current
-    val on = snap.track?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
+    val on = stationOn(snap.track, snap.breakOn)?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
     Column(modifier.lively().semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
             .background(Brush.radialGradient(listOf(Color.hsl(radioHue(st.name), .7f, .5f), Color.hsl(radioHue(st.name), .5f, .14f)))), contentAlignment = Alignment.Center) {
@@ -377,7 +378,7 @@ internal fun PopularStationCard(st: LiveRadio.Station, snap: PlayerSnap, modifie
 private fun LiveStationRow(st: LiveRadio.Station, snap: PlayerSnap, onPlay: () -> Unit) {
     val sc = LocalScheme.current
     // the station playing, whether it plays through the server or from its own address
-    val on = snap.track?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
+    val on = stationOn(snap.track, snap.breakOn)?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
     Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = .16f) else Color.Transparent)
         .semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -392,20 +393,24 @@ private fun LiveStationRow(st: LiveRadio.Station, snap: PlayerSnap, onPlay: () -
     }
 }
 
-/** The songs of [st] the library has, in the station's order, each once. */
-internal fun radioQueue(st: RadioStations.Station?, find: (String, String) -> Track?): List<Track> = st?.songs.orEmpty().mapNotNull { find(it.title, it.artist) }.distinctBy { it.path }
+/** Every song of [st] in its order, each once: the library's file, else [other] finds it (one catalog, 4l0); with no connection [other] is null and what is saved plays. */
+internal fun radioQueue(st: RadioStations.Station?, other: ((RadioStations.Song) -> Track?)? = null, find: (String, String) -> Track?): List<Track> =
+    st?.songs.orEmpty().mapNotNull { find(it.title, it.artist) ?: other?.invoke(it) }.distinctBy { it.path }
+/** How a song that is no file here plays: through FLACie Web; null without it or without a connection. */
+internal fun otherSongs(app: com.ipodemu.App): ((RadioStations.Song) -> Track?)? =
+    if (!FlacieWebClient(app.prefs).available || !app.player.online()) null else { s -> TapToEar.track(app.prefs.flacieWebUrl, s.artist, s.title, "", s.durationMs) }
 
 private var radioAsk: kotlinx.coroutines.Job? = null
 
 /** "Start a radio" plays at once, as on the web (it opened the station's page, 23 Dec, 4d7): the station kept on the phone, else the server's, else one made
- *  from the library, so it also works without a connection. The songs are the library's own; the Radio page offers the rest. A second tap replaces the first. */
+ *  from the library, so it also works without a connection. Every song of it plays (4l0). A second tap replaces the first. */
 internal fun startRadio(app: com.ipodemu.App, from: String, name: String, playAs: String? = null) {
     app.ui.say("Starting a radio from “$name”…")
     radioAsk?.cancel()
     radioAsk = kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
         val (st, queue) = withContext(Dispatchers.IO) {
-            val cache = radioCache(app); val web = FlacieWebClient(app.prefs)
-            fun songs(s: RadioStations.Station?) = s to radioQueue(s) { t, a -> app.library.findSong(t, a) }
+            val cache = radioCache(app); val web = FlacieWebClient(app.prefs); val other = withContext(Dispatchers.Main.immediate) { otherSongs(app) }
+            fun songs(s: RadioStations.Station?) = s to radioQueue(s, other) { t, a -> app.library.findSong(t, a) }
             val kept = cache.get(from)
             val fresh = if (kept != null && cache.fresh(kept)) kept.stations
                 else (if (web.available) try { web.radioStations(from) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() } else emptyList())
@@ -417,7 +422,7 @@ internal fun startRadio(app: com.ipodemu.App, from: String, name: String, playAs
     }
 }
 
-/** One themed station, the web's /radio/station/{search} (canvas page 3): cover, Play, Save as playlist, Only songs I have, Coming up. */
+/** One themed station, the web's /radio/station/{search} (canvas page 3): cover, Play, Coming up. One catalog (4l0): nothing on it says where a song comes from. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: PlayerSnap) {
@@ -447,19 +452,15 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
             }
             return@FramePage
         }
-        if (st == null) { Box(Modifier.fillMaxSize().padding(24.dp)) { KitTxt("No mix for “${screen.query}” yet. Nothing in your library matches it and no playlists were found for it.", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 4) }; return@FramePage }
-        fun pairs(onlyMine: Boolean): List<Pair<RadioStations.Song, Track>> = st.songs.mapNotNull { s ->
-            (app.library.findSong(s.title, s.artist) ?: if (onlyMine || !web.available) null else TapToEar.track(app.prefs.flacieWebUrl, s.artist, s.title, "", s.durationMs))?.let { s to it }
-        }
-        fun queue(onlyMine: Boolean): List<Track> = pairs(onlyMine).map { it.second }
+        if (st == null) { Box(Modifier.fillMaxSize().padding(24.dp)) { KitTxt("No mix for “${screen.query}” yet. No songs or playlists were found for it.", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 4) }; return@FramePage }
+        fun pairs(): List<Pair<RadioStations.Song, Track>> { val other = otherSongs(app); return st.songs.mapNotNull { s -> (app.library.findSong(s.title, s.artist) ?: other?.invoke(s))?.let { s to it } } }
         // a tap on a song plays the station from that song on
         fun playFrom(s: RadioStations.Song) {
-            val all = pairs(false)
+            val all = pairs()
             val i = all.indexOfFirst { it.first == s }
-            if (i < 0) { app.ui.say("“${s.title}” isn't in your library, and streaming needs FLACie Web"); return }
+            if (i < 0) { app.ui.say("“${s.title}” needs a connection to play"); return }
             app.player.play(all.map { it.second }, i, context = st.name)
         }
-        val have = remember(st) { st.songs.count { app.library.findSong(it.title, it.artist) != null } }
         val headCovers = remember(st, app.library.tracks.size) { stationCovers(app, st.songs) }
         BackdropArt(nav, headCovers.firstOrNull())
         val playing = snap.playing && app.player.contextName == st.name
@@ -477,11 +478,10 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
                 Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RadioCover(st.name, Modifier.width(220.dp).graphicsLayer { scaleX = s; scaleY = s; rotationZ = (1f - s) * -20f }, big = true, covers = headCovers)
                     SerifTitle(st.name, maxLines = 3)
-                    KitTxt((if (st.lists > 0) (if (st.lists == 1) "From 1 playlist" else "From ${st.lists} playlists") else "From your library") + ", ${st.songs.size} songs. A mix is only yours and never ends: every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
-                    // (they wrap: at 320 dp with big text the second one was cut at the side; the DJ button keeps off them)
-                    androidx.compose.foundation.layout.FlowRow(Modifier.djMakesWay(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton(if (playing) "Playing" else "Play", { queue(false).takeIf { it.isNotEmpty() }?.let { app.player.play(it, 0, context = st.name) } }, selected = true, icon = if (playing) Glyph.WAVE else Glyph.PLAY)
-                        if (have > 0) SmallButton("Only songs I have", { queue(true).takeIf { it.isNotEmpty() }?.let { app.player.play(it, 0, context = st.name) } }, icon = Glyph.CHECK)
+                    KitTxt((if (st.lists == 1) "From 1 playlist, " else if (st.lists > 1) "From ${st.lists} playlists, " else "") + "${st.songs.size} songs." + " A mix is only yours and never ends: every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 6)
+                    // (they wrap: at 320 dp with big text the second one was cut at the side)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallButton(if (playing) "Playing" else "Play", { pairs().map { it.second }.let { if (it.isEmpty()) app.ui.say("This mix needs a connection to play") else app.player.play(it, 0, context = st.name) } }, selected = true, icon = if (playing) Glyph.WAVE else Glyph.PLAY)
                     }
                     if (list.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         list.forEachIndexed { i, o -> DesignChip(o.name, i == pick, { pick = i }) }
@@ -489,14 +489,10 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
                     MonoLabel("COMING UP", size = 11f, color = sc.onBgDim, modifier = Modifier.padding(top = 8.dp))
                 }
             }
-            // the same rows as search (owner, 13 Dec: "…"): a song you have is the library's row (cover with its format mark, heart, +, ⋯),
-            // one you don't is search's catalog row with its catalog cover, played by streaming
+            // the app's own song row for every song (cover, heart, length, menu), file here or not: a radio mix is one catalog (4l0)
             items(coming.take(comingShown), key = { "s-" + it.title.lowercase() + "|" + it.artist.lowercase() }) { s ->
-                val mine = remember(s, app.library.tracks.size) { app.library.findSong(s.title, s.artist) }
-                if (mine != null) TrackRow(mine, nav, snap, onPlay = { playFrom(s) }, kind = "Song", owned = true)
-                else WebRow(s.title, "Song · ${s.artist}", null, null, null, onPlay = { playFrom(s) }, onDownload = { playFrom(s) },
-                    artKey = remember(s) { com.ipodemu.library.CoverLookup.key(s.artist, "", s.title) },
-                    onHiRes = { catalogSongSheet(app, nav, s.artist, s.title, "", s.durationMs) })
+                val song = remember(s, app.library.tracks.size) { app.library.findSong(s.title, s.artist) ?: com.ipodemu.library.TapToEar.track(app.prefs.flacieWebUrl, s.artist, s.title, "", s.durationMs) }
+                TrackRow(song, nav, snap, onPlay = { playFrom(s) }, kind = "Song", owned = true)
             }
             com.ipodemu.library.ListSteps.label(comingShown, coming.size)?.let { w -> item("coming-more") {
                 Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { SmallButton(w, { picked = com.ipodemu.library.ListSteps.next(comingShown, coming.size).first }) }

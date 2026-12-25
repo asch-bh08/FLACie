@@ -1,5 +1,6 @@
 // The radio tuner on the phone (4i4, 24 Dec), end to end on the emulator beside a real FLACie Web and pretend DAB stations: the strip at the top of Home, the dial on
 // the Radio page (a swipe, a tap, Stop, the three kinds), ON AIR in the mini bar, the dial in Now Playing; with shots, and at 320 dp, with big text and unfolded.
+// Needs 'ffmpeg' (the workflow installs it when a walk names it so): Lab Sync UK sends real MP3, and without it the pretend server fell over (25 Dec).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -25,20 +26,27 @@ const log = (...a) => console.error('[tuner]', ...a);
 
 async function waitOk(url, tries = 150) { for (let i = 0; i < tries; i++) { try { if ((await fetch(url)).ok) return true; } catch { } await sleep(400); } return false; }
 
+const songNames = [];
 async function main() {
   // 1. the mock Jellyfin: 200 songs, their sound as long as they say, its shared profile naming the local FLACie Web
-  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '200', '--wavsec', '345'], { stdio: 'ignore', windowsHide: true }));
+  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '200', '--covers', '--wavsec', '345'], { stdio: 'ignore', windowsHide: true }));
   if (!await waitOk(`${MOCK}/System/Info/Public`)) throw new Error('mock did not start');
   await requireMock(MOCK);
   const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } };
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
 
   // 2. the station directory and the stations themselves: the web specs' own
-  kids.push(spawn('node', [path.join(here, '..', '..', 'tests', 'web-smoke', 'mock-jellyfin.mjs')], { stdio: 'ignore', windowsHide: true, env: { ...process.env, PORT: String(DIR) } }));
+  kids.push(spawn('node', [path.join(here, '..', '..', 'tests', 'web-smoke', 'mock-jellyfin.mjs')], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, PORT: String(DIR) } }));
+  // (25 Dec: near the end every station refused its connection, and nothing said why: its last words are kept, and that it stopped)
+  const dirLog = [], dir = kids.at(-1); for (const s of [dir.stdout, dir.stderr]) s.on('data', (d) => dirLog.push(String(d))); dir.on('exit', (code, sig) => dirLog.push(`STOPPED: ${code ?? sig}`));
   if (!await waitOk(`http://127.0.0.1:${DIR}/System/Info/Public`)) throw new Error('the station directory did not start');
 
   // 3. FLACie Web, its own data folder
   const data = path.join(here, `.data-tuner${Number(process.env.FLACIE_PORT_SHIFT) ? '-' + process.env.FLACIE_PORT_SHIFT : ''}`); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
+  // a mix of 8 songs of the library and 40 that are not in it, one of those second (4l0)
+  const songs = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items.filter((x, i, l) => l.findIndex((y) => y.Name === x.Name) === i).slice(0, 8);
+  songNames.push(...songs.map((x) => x.Name));
+  fs.writeFileSync(path.join(data, 'radio-stations.json'), JSON.stringify({ evening: { At: new Date().toISOString(), List: [{ Id: 'evening', Name: 'Evening Radio', Lists: 3, Songs: ((mine, far) => [mine[0], far[0], ...mine.slice(1), ...far.slice(1)])(songs.map((x) => ({ Title: x.Name, Artist: x.Artists?.[0] ?? x.AlbumArtist, DurationMs: 0 })), Array.from({ length: 40 }, (_, i) => ({ Title: `Lantern ${i + 1}`, Artist: 'Nobody Here', DurationMs: 0 }))) }] } }));
   const web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
     ASPNETCORE_URLS: `http://0.0.0.0:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
     FLACIE_DOWNLOADS: 'off', FLACIE_RADIO_DIRECTORY: `http://127.0.0.1:${DIR}/__radio`, Logging__LogLevel__Default: 'Information', 'Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics': 'Information' } });
@@ -81,7 +89,15 @@ async function main() {
   const crashed = () => new RegExp('Process: ' + PKG.replace('.', '\\.')).test(sh('logcat -d -s AndroidRuntime:E', { quiet: true }));
   const pic = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } };
   // the bar's words, not its middle: with a station on, the DJ button is there (25 Dec: the walk opened the DJ instead)
-  const openPlayer = async () => { const n = (dump() ?? []).filter((x) => /Open Now Playing/.test(label(x))).pop(); if (n) tapAt(Math.round(n.x1 + n.w * .3), n.cy); return !!n; };
+  const openPlayer = async () => { const n = (dump() ?? []).filter((x) => /Open Now Playing/.test(label(x))).pop(); if (n) tapAt(Math.round(n.x1 + n.w * .3), Math.round(n.cy - n.h * .28)); return !!await waitUi((v) => has(v, 'Close Now Playing'), 8000, 700); };   // (its title, not its middle: the word WEAK or WAITING stands there and opens a note, 25 Dec)
+  // Back until Home stands there: after typing, one Back is for the keyboard and one only takes the cursor out of the box (25 Dec)
+  // and it looks where it is before the next Back: one too many left FLACie, and everything after it looked at the phone's own home screen (25 Dec, 13:47)
+  const inApp = () => sh('dumpsys activity activities', { quiet: true }).split('\n').some((l) => /ResumedActivity/.test(l) && l.includes(PKG));
+  const onHome = (v) => !v.some((x) => /EditText/.test(x.cls) && x.cy > 400) && !v.some((x) => /^Stations: swipe|^COMING UP$/.test(label(x))) && (!!strip(v) || v.some((x) => /^(Playlists|Quick picks|Mixes for you)$/.test(label(x))));
+  const toHome = async () => { for (let i = 1; i <= 4; i++) { key('KEYCODE_BACK'); const v = await waitUi(onHome, 12000, 700); if (v) { log('Home after', i, 'x Back'); return !!strip(await stripBelow()); }
+    if (!inApp()) { log('left FLACie after', i, 'x Back'); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi(onHome, 20000, 900); return false; } log('not Home after', i, 'x Back:', (dump() ?? []).map(label).filter(Boolean).slice(0, 10).join(' | ')); } return false; };
+  // a station in its adverts, a song of the library over them, is still the station on: AD BREAK or MUSIC'S BACK stands where ON AIR did (25 Dec)
+  const AIR = /^(ON AIR|AD BREAK|MUSIC.S BACK)$/;
   // on a short screen the strip stands under the half circle: down to it
   // (all of it on the screen: Home keeps its place when the size changes, and a strip half under the status bar cannot be pressed)
   const whole = (n) => { const s = strip(n); return !!s && s.cy > 260; };
@@ -94,34 +110,48 @@ async function main() {
 
   // Home: the strip is there before anything was played, and opens Radio
   ui = await waitUi((n) => !!strip(n), 40000, 1200); check('Home has the radio at its top', !!strip(ui), label(strip(ui) ?? {})); pic('1-home');
-  if (strip(ui)) tapNode(strip(ui)); ui = await waitUi((n) => has(n, 'Turn the dial'), 30000, 1200);
+  if (strip(ui)) tapNode(strip(ui)); ui = await waitUi((n) => has(n, 'urn the dial'), 30000, 1200);
   check('the strip opens Radio with its dial', !!ui); pic('2-radio');
   for (const k of ['DAB radio', 'Live stations', 'Mixes']) check(`a kind: ${k}`, has(ui, k));
   // the dial: a swipe to the left goes on to a later station, which plays
   const dialY = () => { const n = dump() ?? []; const s = n.find((x) => /^Stations: swipe/.test(label(x))) ?? stops(n)[0]; return s?.cy ?? 900; };
   let y = dialY(); await sleep(1500);
-  drag(700, y, 380, y); ui = await waitUi((n) => has(n, 'ON AIR') && !has(n, 'Turn the dial'), 20000, 700);
+  drag(700, y, 380, y); ui = await waitUi((n) => has(n, 'ON AIR') && !has(n, 'urn the dial'), 20000, 700);
   check('a swipe along the dial starts the station it stops on', !!ui); await sleep(2500); pic('3-tuned'); const first = hear();
   check('and it is heard', first.playing, JSON.stringify(first));
-  const nowName = () => { const n = dump() ?? [], air = n.find((x) => label(x) === 'ON AIR' && x.cy > y); return label(n.filter((x) => air && x.cy > air.cy && x.cy < air.cy + 120 && x.cx < 700)[0] ?? {}); };
+  const nowName = () => { const n = dump() ?? [], air = n.find((x) => AIR.test(label(x)) && x.cy > y); return label(n.filter((x) => air && x.cy > air.cy && x.cy < air.cy + 220 && x.cx < 700)[0] ?? {}); };
   const a = nowName(); drag(700, y, 380, y); await sleep(4000); const b = nowName(); check('another swipe, another station', !!b && a !== b, `${a} > ${b}`);
   ui = dump(); const stop = (ui ?? []).find((x) => label(x) === `Stop ${b}`); check('Stop is there', !!stop); if (stop) { tapNode(stop); await sleep(2500); check('Stop stops it', !hear().playing); }
   // the other kinds
-  if (await tapWord(/^Live stations$/)) { await sleep(2500); pic('4-live-stations'); check('Live stations says what it is', has(dump(), 'Everyone hears the same second')); }
+  { const k = (dump() ?? []).filter((x) => label(x) === 'Live stations').sort((m, n) => m.cy - n.cy)[0]; if (k) tapNode(k); await sleep(2500);   // (the kind at the top: the heading further down has the same words, 25 Dec)
+    pic('4-live-stations'); check('Live stations says what it is', has(dump(), 'always playing')); }
   if (await tapWord(/^Mixes$/)) { await sleep(2000); pic('5-mixes'); check('Mixes says what it is', has(dump(), 'only for you')); }
+  // a mix's page (4l0): one catalog. Nothing on it says which songs are files here, Play plays the mix, and a song that is no file here is played like any other
+  { const f = (dump() ?? []).find((x) => /EditText/.test(x.cls)); if (f) { tapNode(f); await sleep(800); typeText('evening'); await sleep(2500); key('KEYCODE_BACK'); await sleep(1000); }
+    // (the mix stands under the stations found, and GitHub's phone finds real ones: down to it, 25 Dec)
+    const row = (n) => (n ?? []).find((x) => /^evening Radio$/i.test(label(x)) && x.cy < 1850); await waitUi((n) => row(n) || has(n, 'Play '), 15000, 800);
+    let n = dump(); for (let i = 0; i < 25 && !row(n); i++) { drag(60, 1700, 60, 700); await sleep(700); n = dump(); }
+    const card = row(n); if (card) tapNode(card); ui = await waitUi((v) => has(v, 'COMING UP') && has(v, 'Lantern 1'), 25000, 900); await sleep(2500); pic('5-station'); ui = dump() ?? [];
+    check('the mix opens, with a song that is no file here among its first', !!card && has(ui, 'COMING UP') && has(ui, 'Lantern 1'), ui.map(label).filter(Boolean).slice(0, 12).join(' | '));
+    const words = ui.map(label).filter((x) => /in (my|your) library|stream|songs (I|you) have|Recently downloaded/i.test(x)); check('nothing on it says which songs are here and which are not', ui.length > 0 && !words.length, words.join(' | '));
+    const go = (dump() ?? []).filter((x) => label(x) === 'Play').sort((m, n) => m.cy - n.cy)[0]; if (go) tapNode(go);   // (the page's own: the bar at the foot has a Play too, 25 Dec)
+    if (go) { await sleep(3500); check('Play plays it from its first song', hear().playing && hear().title === songNames[0], JSON.stringify(hear())); } else check('Play plays it from its first song', false, 'no Play');
+    if (await tapWord(/^Lantern 1$/)) { let t = ''; for (let i = 0; i < 12 && t !== 'Lantern 1'; i++) { await sleep(500); t = hear().title; } check('a song that is no file here is played too', t === 'Lantern 1', t); } else check('a song that is no file here is played too', false, 'no row');
+    key('KEYCODE_BACK'); await waitUi((v) => v.some((x) => /EditText/.test(x.cls)), 8000, 700); for (let i = 0; i < 25 && !(dump() ?? []).some((x) => /EditText/.test(x.cls)); i++) { drag(60, 700, 60, 1700); await sleep(500); }
+    const x = (dump() ?? []).find((q) => /EditText/.test(q.cls)); if (x) { tapNode(x); await sleep(500); key('KEYCODE_MOVE_END'); key('KEYCODE_DEL '.repeat(12)); await sleep(800); key('KEYCODE_BACK'); await sleep(1500); } }
   await tapWord(/^DAB radio$/); await sleep(1500);
   drag(380, y, 700, y); await sleep(4500); const c = nowName();
   // Home again: the strip has the station, ON AIR in it and in the bar
-  key('KEYCODE_BACK'); ui = await waitUi((n) => !!strip(n), 20000, 900); await sleep(1500); pic('6-home-on-air'); ui = dump();
+  check('Back goes Home', await toHome()); await sleep(1500); pic('6-home-on-air'); ui = dump();
   check('the strip shows the station on air', !!c && label(strip(ui) ?? {}).includes(c), `${label(strip(ui) ?? {})} / ${c}`);
-  check('ON AIR in the strip and in the bar', (ui ?? []).filter((x) => /ON AIR/.test(label(x))).length >= 1 || /ON AIR/.test((ui ?? []).map(label).join('|')));
+  check('the strip says it is on the air', (ui ?? []).some((x) => AIR.test(label(x))));
   let pk = playKey(ui); check('one tap stops it', /^Stop /.test(label(pk ?? {})), label(pk ?? {})); if (pk) { tapNode(pk); await sleep(2500); check('it stopped', !hear().playing); pk = playKey(dump()); if (pk) tapNode(pk); await sleep(3500); check('and one tap plays it again', hear().playing); }
   const before = label(strip(dump()) ?? {}); const next = find(dump(), 'Next station'); check('Next station is on the strip', !!next); if (next) { tapNode(next); await sleep(4500); check('it goes to another station', label(strip(dump()) ?? {}) !== before && hear().playing, `${before} > ${label(strip(dump()) ?? {})}`); }
   // Now Playing: the small dial
-  await calm(); await openPlayer(); await sleep(3500); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
+  await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
   if (dial) {
     // (the station's name stands as LIVE, or in the line of its ad break; at the last one there is no next, so the other way)
-    const name = () => { for (const x of (dump() ?? []).map(label)) { const m = /^(?:LIVE|Ad break) · (.+)$/.exec(x); if (m) return m[1]; } return null; };
+    const name = () => { for (const x of (dump() ?? []).map(label)) { const m = /^(?:LIVE|DAB RADIO|Ad break|Music.s back) · (.+)$/i.exec(x); if (m) return m[1]; } return null; };
     const was = name(); drag(700, dial.cy, 420, dial.cy); await sleep(4500); let is = name();
     if (is === was) { drag(420, dial.cy, 700, dial.cy); await sleep(4500); is = name(); }
     check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next');
@@ -139,6 +169,8 @@ async function main() {
   }
   sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1.0');
   check('nothing stopped the app', !crashed(), sh('logcat -d -s AndroidRuntime:E', { quiet: true }).slice(0, 500));
+  // why a station waited: what the app thought of the line, and what the server said (25 Dec)
+  if (!results.every(Boolean)) { log('app:', sh('logcat -d', { quiet: true }).split('\n').filter((l) => /FLACieDiag/.test(l)).slice(-40).join('\n').slice(-6000)); log('stations:', dirLog.join('').slice(-1200)); log('server:', webLog.join('').split('\n').filter((l) => /radio|fail|error/i.test(l)).slice(-12).join('\n').slice(-1800)); }
   console.log(`${results.filter(Boolean).length} of ${results.length}`); stopAll(); process.exit(results.every(Boolean) ? 0 : 1);
 }
 main().catch((e) => { log(e.stack || e); stopAll(); process.exit(1); });

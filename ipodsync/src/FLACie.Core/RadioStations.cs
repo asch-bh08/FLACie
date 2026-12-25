@@ -83,17 +83,15 @@ public static class RadioStations
     }
 
     /// <summary>A station's songs as the player's queue: the library's file where it has the song (it plays at once, in lossless), the rest streamed
-    /// through this server (/api/stream finds each one as it comes up); [onlyMine]: the library's songs alone ("Only songs I have").</summary>
-    public static List<Track> Queue(IEnumerable<WebTrack> songs, Func<string, string, Track?> find, bool onlyMine)
+    /// through this server (/api/stream finds each one as it comes up).</summary>
+    public static List<Track> Queue(IEnumerable<WebTrack> songs, Func<string, string, Track?> find)
     {
         var res = new List<Track>();
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         foreach (var w in songs)
         {
             if (find(w.Title, w.Artist) is { } mine) { res.Add(mine); continue; }
-            if (onlyMine) continue;
             var path = $"{StreamLabel.Prefix}artist={Uri.EscapeDataString(w.Artist)}&title={Uri.EscapeDataString(w.Title)}&dur={w.DurationMs / 1000}";
-            res.Add(new Track(path, w.Title, w.Artist, "", w.Artist, 0, 0, w.DurationMs, 0, null, now, TrackSource.Cloud));
+            res.Add(new Track(path, w.Title, w.Artist, "", w.Artist, 0, 0, w.DurationMs, 0, null, 0, TrackSource.Cloud));   // (no time added: it said "Recently downloaded" of a song that never was, 4l0)
         }
         return res;
     }

@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "The greeting takes no height of its own: dial and page stand where they stood without it",
-   "web": null,
+   "web": "none: the greeting on the web stays as it is, this is the phone only",
    "phone": null
   },
   {
    "name": "It fits on every phone width and with large text, never over a cover",
-   "web": null,
+   "web": "none: phone only",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "none: phone only",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "none: phone only, the web greeting is unchanged",
    "phone": null
   }
  ]

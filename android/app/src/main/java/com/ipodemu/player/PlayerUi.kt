@@ -93,6 +93,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
@@ -310,6 +311,8 @@ class PlayerNav {
     var nameDialogRename by mutableStateOf<String?>(null)
     /** Cover whose colours should tint the background (set by detail screens); null = the playing track's cover. */
     var overrideArt by mutableStateOf<String?>(null)
+    /** The colour a page without a cover glows in, as a hue (Radio: the station under the needle, 4k7). */
+    var glowHue by mutableStateOf<Float?>(null)
     /** The colours of the cover of the page on screen (null: it has none of its own), for the bar and the chip (3u8). */
     internal var pageLook by mutableStateOf<SleeveColours?>(null)
     /** What the page on screen wears (null: the fixed colour), for its buttons and its menus (3u8). AppRoot sets it. */
@@ -540,7 +543,7 @@ fun PlayerHost(nav: PlayerNav) {
                     val back = remember { move == PageMove.BACK }
                     val p = remember { androidx.compose.animation.core.Animatable(if (start == PageMove.NONE.start) 1f else 0f) }
                     LaunchedEffect(Unit) { if (p.value < 1f) p.animateTo(1f, pageSpring()) }
-                    Box(Modifier.fillMaxSize().nestedScroll(DjSpot.watch).graphicsLayer {
+                    Box(Modifier.fillMaxSize().graphicsLayer {
                         val left = 1f - p.value
                         translationX = left * start.slide0 * size.width + (if (leaving) -slide.at.value else 1f - slide.at.value) * slide.way * size.width
                         translationY = left * start.rise0 * density
@@ -793,7 +796,7 @@ fun TrackRow(
                 // the tick only for a song kept on this phone, in its format's colour (owner, 13 Dec, 1b6: "…"); the label says the codec
                 val mark = remember(t, AudioFacts.version, app.offline.stateRev) { libraryMarkColour(t)?.takeIf { app.offline.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE } }
                 if (mark != null) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(18.dp).clip(CircleShape).background(sc.bottom).padding(2.dp)
-                    .clip(CircleShape).background(mark).semantics { contentDescription = "In your library" }, contentAlignment = Alignment.Center) {
+                    .clip(CircleShape).background(mark).semantics { contentDescription = "Downloaded" }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.CHECK, Modifier.size(10.dp), Color(0xFF0F1014))
                 }
             } else if (index != null) {
@@ -1028,7 +1031,7 @@ internal fun playlistPicker(app: App, nav: PlayerNav, t0: Track): SheetSpec {
     // on the kit (owner, 26 Nov: the old list was outdated): New playlist first, then each playlist as a list row with its cover and its size;
     // one that already has the song says so and is ticked
     items += SheetItem("New playlist…", Glyph.PLUS, tile = true) { nav.nameDialog = { name -> val p = ud.createPlaylist(name, t.path); app.ui.say("Added “${t.title}” to $name", "Undo") { ud.removeFromPlaylist(p.id, t.path) } } }
-    shownPlaylists(app).forEach { p ->
+    com.ipodemu.library.SharedWithYou.editable(shownPlaylists(app)).forEach { p ->
         // the cover from the first few songs only: this list is built on the tap that opens it
         val cover = com.ipodemu.playback.BrowseTree.playlistCover(p.paths.asSequence().take(8).mapNotNull { app.library.resolve(it, ud.meta[it]) }.toList())
         val has = t.path in p.paths
@@ -1532,11 +1535,11 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
 }
 
 /** Home's top line: the search box (a tap opens the keyboard, the results show as you type) and the account; the half circle starts right under it
- *  (3r4 and 3s7, 22 Dec: no greeting). */
+ *  (3r4 and 3s7, 22 Dec). The greeting is said inside the box for a few seconds, so nothing on the page moves for it (4j5). */
 @Composable
 private fun HomeHero(nav: PlayerNav, account: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        HeaderWithChip(Modifier.weight(1f), title = false) { HomeSearchField(nav, Modifier.fillMaxWidth()) }
+        HeaderWithChip(Modifier.weight(1f), title = false) { HomeSearchField(nav, Modifier.fillMaxWidth(), greets = true) }
         account()
     }
 }
@@ -1547,8 +1550,9 @@ private fun HomeHero(nav: PlayerNav, account: @Composable () -> Unit) {
  * (the field moves between the hero and the results' top, and the person is mid-word).
  */
 @Composable
-private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus: Boolean = false, onSubmit: () -> Unit = {}) {
+private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus: Boolean = false, greets: Boolean = false, onSubmit: () -> Unit = {}) {
     val app = LocalApp.current
+    var typing by remember { mutableStateOf(false) }
     val fr = remember { FocusRequester() }
     if (focus) LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
     var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(app.ui.searchQuery, androidx.compose.ui.text.TextRange(app.ui.searchQuery.length))) }
@@ -1566,12 +1570,17 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
         GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), Color.White.copy(alpha = .8f))
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
             // whole words that fit, never cut off (owner, 7 Dec): the long line, then "Search", then nothing as the box narrows beside the song's chip
-            if (app.ui.searchQuery.isEmpty()) androidx.compose.foundation.layout.BoxWithConstraints {
-                val words = if (maxWidth >= 205.dp) "Search songs, albums, artists" else if (maxWidth >= 52.dp) "Search" else ""
-                if (words.isNotEmpty()) KitTxt(words, KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
+            if (app.ui.searchQuery.isEmpty()) {
+                val hint: @Composable () -> Unit = {
+                    androidx.compose.foundation.layout.BoxWithConstraints {
+                        val words = if (maxWidth >= 205.dp) "Search songs, albums, artists" else if (maxWidth >= 52.dp) "Search" else ""
+                        if (words.isNotEmpty()) KitTxt(words, KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
+                    }
+                }
+                if (greets) SearchHello(quiet = typing || app.ui.homeSearching, hint) else hint()
             }
             androidx.compose.foundation.text.BasicTextField(field, { field = it; app.ui.searchQuery = it.text; if (it.text.isNotEmpty()) app.ui.homeSearching = true },
-                Modifier.fillMaxWidth().focusRequester(fr).semantics { contentDescription = "Search" },
+                Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { typing = it.isFocused }.semantics { contentDescription = "Search" },
                 singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 // the keyboard's search key opens all the results, as "All results" does (owner, 6 Dec: it only hid the keyboard)
@@ -1655,7 +1664,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
                 webTop?.let { w ->
                     if (webOwned != null) DropRow({ app.ui.homeSearching = false; app.player.play(listOf(webOwned), 0, null, from = "search") }, "Play ${webOwned.title} by ${webOwned.artist}",
                         { ArtImage(webOwned.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp) }, webOwned.title, "Song · ${webOwned.artist}")
-                    else DropRow({ app.ui.homeSearching = false; nav.push(Screen.CatalogSong(w, webMore)) }, "${w.title} by ${w.artist}, not in your library yet",
+                    else DropRow({ app.ui.homeSearching = false; nav.push(Screen.CatalogSong(w, webMore)) }, "${w.title} by ${w.artist}",
                         { RemoteArtImage(w.artUrl, Modifier.size(40.dp), corner = 8.dp) }, w.title, "Song · ${w.artist}")
                 }
                 artists.forEach { a -> DropRow({ app.ui.homeSearching = false; nav.push(Screen.Detail(DetailKind.ARTIST, a.name)) }, "Artist ${a.name}", { ArtImage(a.artKey, Modifier.size(40.dp), thumb = true, corner = 20.dp) }, a.name, "Artist") }
@@ -1917,9 +1926,13 @@ fun SongList(
     // a playlist's page: its rows on glass cards (PlaylistLookUi.kt)
     val look = LocalPlaylistLook.current
     // a song the library lacks looks like any other song: no "Finding" or "Fetch" word, the same ink; it comes down quietly (an album's first songs
-    // fetch themselves), and a tap asks for it now (owner, 15 Dec: "…")
+    // fetch themselves), and a tap plays it, with the rest of them after it (4l0); with no way to reach it, it is asked for (owner, 15 Dec: "…")
     val missingRow: @Composable (String, String) -> Unit = { t, a ->
-        IpodRow({ app.library.requestDownload(a, t, "", 0) }, height = 56.dp) {
+        IpodRow({
+            val from = missing.indexOfFirst { it.first == t && it.second == a }
+            val queue = otherSongs(app)?.let { other -> (if (from < 0) listOf(t to a) else missing.drop(from)).mapNotNull { (mt, ma) -> other(com.ipodemu.library.RadioStations.Song(mt, ma, 0)) } }.orEmpty()
+            if (queue.isEmpty()) app.library.requestDownload(a, t, "", 0) else app.player.play(queue, 0, context = nav.playContext)
+        }, height = 56.dp) {
             Column { KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = if (full) 2 else 1); KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1) }
         }
     }
@@ -1962,7 +1975,7 @@ fun SongList(
         }
         item { CountFooter(songCount(tracks.size) + totalTime(tracks)) }
         if (missing.isNotEmpty()) {
-            item { SectionHeader("Not in your library") }
+            item { SectionHeader("More from this playlist") }
             item {
                 val getAll = { missing.forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { if (full) PageChip("Download all ${missing.size}", false, getAll, icon = Glyph.DOWNLOADED) else GlossPill("Download all ${missing.size}", getAll, icon = Glyph.DOWNLOADED, height = 34.dp) }
@@ -2000,7 +2013,7 @@ private fun SelectBar(songs: List<Track>, nav: PlayerNav, modifier: Modifier, al
             DesignChip("Add to queue", false, { if (songs.isNotEmpty()) { songs.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${n(songs.size)} to the queue"); done() } })
             DesignChip("Add to playlist", false, {
                 if (songs.isEmpty()) return@DesignChip
-                nav.sheet = SheetSpec("Add ${n(songs.size)} to", null, shownPlaylists(app).map { pl ->
+                nav.sheet = SheetSpec("Add ${n(songs.size)} to", null, com.ipodemu.library.SharedWithYou.editable(shownPlaylists(app)).map { pl ->
                     SheetItem(pl.name, Glyph.LIST) { songs.forEach { app.userData.addToPlaylist(pl.id, it.path) }; app.ui.say("Added ${n(songs.size)} to ${pl.name}"); done() }
                 })
             })
@@ -2315,13 +2328,7 @@ private fun PlaylistsList(nav: PlayerNav) {
             // a cover already on disk, else one a server can supply; a local key with no file behind it shows nothing
             val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || com.ipodemu.library.Library.fromWeb(it) }
             IpodRow({ nav.push(Screen.Detail(DetailKind.USER, p.id)) },
-                onLong = { nav.sheet = SheetSpec(p.name, songCount(p.paths.size), listOfNotNull(
-                    // share the Jellyfin copy with someone else on the same server (it then shows in their Jellyfin and FLACie)
-                    SheetItem("Share", Glyph.SHARE) { app.ui.sharingPlaylist = p.id },
-                    SheetItem("Delete playlist", Glyph.CLOSE) {
-                    nav.sheet = SheetSpec("Delete “${p.name}”?", if (p.jfId != null) "It is also deleted from your account" else null, listOf(
-                        SheetItem("Delete", Glyph.CLOSE) { ud.deletePlaylist(p.id) }, SheetItem("Keep it", Glyph.CHECK) {}))
-                })) },
+                onLong = { nav.sheet = playlistSheet(app, nav, p) },
                 height = 56.dp, leading = { ArtImage(first, Modifier.size(44.dp), thumb = true, corner = 10.dp) },
                 trailing = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { DownloadedListMark(p.paths); CountChevron(p.paths.size) } }) { hi ->
                 KitTxt(p.name, KitStyle.BODY, ipod = 17f, color = if (hi) Color.White else sc.onBg, weight = FontWeight.Medium)
@@ -2389,8 +2396,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     var title by page::title; var subtitle by page::subtitle; var art by page::art
     // (the mixes Home shows, there at once; opened some other way they are worked out off the main thread. An open mix stays as it is)
     val mix = if (d.kind == DetailKind.MIX) androidx.compose.runtime.produceState(remember(d.id) { com.ipodemu.library.DayMixes.have(app).firstOrNull { it.id == d.id } }, d.id, libRev) {
-        if (value == null) value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app).firstOrNull { it.id == d.id } } catch (_: Exception) { null } }
-    }.value else null
+        if (value?.id != d.id) value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app).firstOrNull { it.id == d.id } } catch (_: Exception) { null } }
+    }.value?.takeIf { it.id == d.id } else null
     var tracks by page::tracks
     var userId by page::userId
     // a hand-made playlist's songs, worked out once per change of the library or the playlists (not on every redraw), with the ones this library hasn't got
@@ -2400,7 +2407,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         else ud.visiblePaths(pl.id).mapNotNull { p -> lib.resolve(p, ud.meta[p]) } to
             (if (lib.loaded) pl.paths.filter { lib.resolve(it, ud.meta[it]) == null }.mapNotNull { ud.meta[it] }.filter { it.first.isNotBlank() } else emptyList())
     }
-    if (!page.filled) { page.filled = true; when (d.kind) {
+    // (a mix still being worked out fills its page when it is there, not with nothing before)
+    if (!page.filled && !(d.kind == DetailKind.MIX && mix == null)) { page.filled = true; when (d.kind) {
         DetailKind.ALBUM -> lib.albums().firstOrNull { it.tracks.firstOrNull()?.albumKey == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey; subtitle = it.tracks.firstOrNull()?.artist ?: "" }
         DetailKind.ARTIST -> lib.artists().firstOrNull { it.name == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey }
         DetailKind.GENRE -> lib.genres().firstOrNull { it.name == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey }
@@ -2418,10 +2426,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     val total = tracks.sumOf { it.durationMs }
     // the web's facts line: the year (an album's), how many songs, how long, and the file formats in it ("2020 · 8 songs · 16 min · FLAC / MP3")
     val info = if (d.kind == DetailKind.ARTIST) DetailFacts.artist(tracks.map { it.albumKey }.distinct().size, tracks.size, total)
-        else DetailFacts.line(if (d.kind == DetailKind.ALBUM) tracks.firstOrNull()?.year ?: 0 else 0, tracks.size, total,
+        else DetailFacts.line(if (d.kind == DetailKind.ALBUM) tracks.firstOrNull()?.year ?: 0 else 0, tracks.size + if (d.kind == DetailKind.USER) userSongs.second.size else 0, total,
             if (d.kind == DetailKind.ALBUM) tracks.map { it.filePath.ifEmpty { it.path } } else emptyList())
-        // a playlist with songs this library hasn't got says how many, as the web's facts line does
-        .let { if (d.kind == DetailKind.USER && userSongs.second.isNotEmpty()) "$it (${userSongs.second.size} not in this library)" else it }
         .let { if (userId != null) madeByLine(app, ud.playlists.firstOrNull { p -> p.id == userId }, it) else it }
     // a hand-made playlist's key for the DJ's per-playlist switch: its Jellyfin id when it is mirrored there (the web and Windows know it by that), else the app's own
     val djKey = userId?.let { id -> ud.playlists.firstOrNull { it.id == id }?.let { it.jfId ?: it.id } }
@@ -2486,8 +2492,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
                 DetailKind.FAVORITES -> EmptyState("No liked songs yet.", glyph = Glyph.HEART, detail = "Tap the heart beside any song and it waits for you here.", action = "Browse songs", onAction = songsPage)
                 DetailKind.RECENT -> EmptyState("Nothing played yet.", detail = "Songs you play show up here.", action = "Browse songs", onAction = songsPage)
                 DetailKind.DOWNLOADS -> EmptyState("Nothing new yet.", detail = "Search for something you don't have and it shows up here once it's in your library.", action = "Search", onAction = { nav.push(Screen.Search) })
-                DetailKind.ARTIST -> EmptyState("This artist isn't in your library.", action = "All artists", onAction = { nav.push(Screen.Lib(LibKind.ARTISTS)) })
-                DetailKind.ALBUM -> EmptyState("This album isn't in your library.", action = "All albums", onAction = { nav.push(Screen.Lib(LibKind.ALBUMS)) })
+                DetailKind.ARTIST -> EmptyState("This artist couldn't be found.", action = "All artists", onAction = { nav.push(Screen.Lib(LibKind.ARTISTS)) })
+                DetailKind.ALBUM -> EmptyState("This album couldn't be found.", action = "All albums", onAction = { nav.push(Screen.Lib(LibKind.ALBUMS)) })
                 DetailKind.GENRE -> EmptyState("No songs with this genre.", action = "All genres", onAction = { nav.push(Screen.Lib(LibKind.GENRES)) })
                 // somebody else's: only they can add to it (4k5, as the web's)
                 else -> if (ud.playlists.firstOrNull { it.id == userId }?.theirs == true) EmptyState("Nothing in this playlist yet.", glyph = Glyph.LIST,
@@ -2497,7 +2503,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             return@Column
         }
         // "Recommended songs" below the songs, only on the person's own playlists (PlaylistRecsUi.kt)
-        val recs: (@Composable () -> Unit)? = userId?.takeIf { d.kind == DetailKind.USER }?.let { id -> @Composable { PlaylistRecsSection(id, tracks, title) } }
+        val recs: (@Composable () -> Unit)? = userId?.takeIf { d.kind == DetailKind.USER && !isTheirs(app, it) }?.let { id -> @Composable { PlaylistRecsSection(id, tracks, title) } }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // two panes from 560 dp (a landscape phone beside the rail), the header's column scrolling: it was cut off at the bottom (DetailFit)
             val wide = DetailFit.twoPane(maxWidth.value, maxHeight.value)
@@ -2615,8 +2621,7 @@ private fun DetailFullPage(
     val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) com.ipodemu.library.SearchLayout.listCovers(tracks) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
         if (!isList) info
-        else FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }) +
-            (if (notHere > 0) " ($notHere not in this library)" else "")
+        else FullPage.statsLine(tracks.size + notHere, tracks.sumOf { it.durationMs })   // every song of the list counts, file here or not (4l0)
     }
     // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
     val artistName = remember(tracks, kind) { if (kind == DetailKind.ALBUM) tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
@@ -2674,6 +2679,12 @@ private fun ArtistAlbums(artist: String, tracks: List<Track>, nav: PlayerNav) {
  *  once it is here), and its other versions, each opening its own page. Nothing downloads until Download is pressed. */
 @Composable
 private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerSnap) {
+    // it wears its cover's colour the way an album of the library does (3u8): [CatalogSongPage] reads the scheme from inside
+    CoverColouredIf(LocalStyle.current.modern, d.song.artUrl) { CatalogSongPage(d, nav, snap) }
+}
+
+@Composable
+private fun CatalogSongPage(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val s = d.song
@@ -2698,11 +2709,11 @@ private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: Playe
                     val busy = status != null && status.stage != DownloadStage.DONE && status.stage != DownloadStage.FAILED
                     Box(Modifier.padding(top = 8.dp)) {
                         when {
-                            owned != null -> GlossPill("Play", { app.player.play(listOf(owned), 0, null, from = "search") }, height = 40.dp)
+                            owned != null -> GlossPill("Play", { app.player.play(listOf(owned), 0, null, from = "search") }, primary = true, height = 40.dp)
                             busy -> KitTxt(com.ipodemu.library.DownloadTags.runningText(com.ipodemu.library.DownloadTags.stageText(status!!.stage, status.message)), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
                             else -> GlossPill(if (status?.stage == DownloadStage.FAILED) "Try again" else "Download", {
                                 app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…")
-                            }, icon = Glyph.DOWNLOADED, height = 40.dp)
+                            }, icon = Glyph.DOWNLOADED, primary = true, height = 40.dp)
                         }
                     }
                 }
@@ -2724,6 +2735,12 @@ private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: Playe
 
 @Composable
 private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: PlayerSnap) {
+    // it wears its cover's colour the way an album of the library does (3u8): [CatalogAlbumPage] reads the scheme from inside
+    CoverColouredIf(LocalStyle.current.modern, d.album.artUrl) { CatalogAlbumPage(d, nav, snap) }
+}
+
+@Composable
+private fun CatalogAlbumPage(d: Screen.CatalogAlbum, nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val a = d.album
@@ -2751,15 +2768,14 @@ private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Pla
                     val busy = status != null && status.stage != DownloadStage.DONE && status.stage != DownloadStage.FAILED
                     // once its songs are in the library it says so and plays them (owner, 10 Dec: it still offered Download after the download)
                     val owned = remember(tracks, libRev) { tracks.orEmpty().mapNotNull { app.library.findSong(it.title, it.artist) }.distinctBy { it.path } }
-                    if (owned.isNotEmpty()) KitTxt(if (owned.size == tracks?.size) "In your library" else "${owned.size} of ${tracks?.size} in your library", KitStyle.SMALL, ipod = 14f, color = sc.accent)
                     Box(Modifier.padding(top = 8.dp)) {
                         if (busy) KitTxt(status!!.message, KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
-                        else if (owned.isNotEmpty()) GlossPill("Play", { app.player.play(owned, 0, context = a.cleanTitle); nav.nowPlaying = true }, icon = Glyph.PLAY, height = 40.dp)
+                        else if (owned.isNotEmpty()) GlossPill("Play", { app.player.play(owned, 0, context = a.cleanTitle); nav.nowPlaying = true }, icon = Glyph.PLAY, primary = true, height = 40.dp)
                         // Play (owner, 10 Dec: no download buttons): its first song streams at once, the album is saved as it plays
                         else GlossPill("Play", {
                             app.library.requestAlbum(a)
                             tracks?.firstOrNull()?.let { f -> app.library.downloadAndStream(f.artist, f.title, a.cleanTitle, f.durationMs, a.artUrl) { t -> app.player.play(listOf(t), 0, context = a.cleanTitle); nav.nowPlaying = true } }
-                        }, Modifier.semantics { contentDescription = "Play ${a.kind.lowercase()}" }, icon = Glyph.PLAY, height = 40.dp)
+                        }, Modifier.semantics { contentDescription = "Play ${a.kind.lowercase()}" }, icon = Glyph.PLAY, primary = true, height = 40.dp)
                     }
                 }
             }
@@ -2964,14 +2980,18 @@ private fun sharePlaylistOrLink(app: App, id: String?, title: String, tracks: Li
 /** A playlist's More: Rename, Remove duplicates, Delete (and Share where the page has no Share button of its own). */
 private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = SheetSpec(title, "Playlist", listOfNotNull(
     if (withShare) SheetItem("Share", Glyph.SHARE) { sharePlaylistOrLink(app, playlistId, title, tracks) } else null,
-    SheetItem("Rename", Glyph.NOTE) { nav.nameDialogRename = title; nav.nameDialog = { n -> app.userData.rename(playlistId, n); app.ui.say("Renamed to “$n”") } },
-    SheetItem("Remove duplicates", Glyph.CHECK) {
+    // (somebody else's is theirs to rename or tidy, as on the web; Delete stays: it only takes it off this phone)
+    if (isTheirs(app, playlistId)) null else SheetItem("Rename", Glyph.NOTE) { nav.nameDialogRename = title; nav.nameDialog = { n -> app.userData.rename(playlistId, n); app.ui.say("Renamed to “$n”") } },
+    if (isTheirs(app, playlistId)) null else SheetItem("Remove duplicates", Glyph.CHECK) {
         val ud = app.userData
         val n = ud.removeDuplicates(playlistId) { p -> app.library.resolve(p, ud.meta[p])?.matchKey ?: p }
         app.ui.say(if (n == 0) "No duplicates in this playlist" else "Removed $n duplicate${if (n == 1) "" else "s"}", warn = n == 0)
     },
     SheetItem("Delete playlist", Glyph.CLOSE) { nav.sheet = SheetSpec("Delete “$title”?", null, listOf(SheetItem("Delete", Glyph.CLOSE) { app.userData.deletePlaylist(playlistId); nav.pop() }, SheetItem("Keep it", Glyph.BACK) {})) },
 ))
+
+/** A playlist somebody else made (shared with you, or public): its songs and name are not changed from here (they were back, or gone, at the next sync; 1y5). */
+private fun isTheirs(app: App, id: String) = app.userData.playlists.any { it.id == id && it.theirs }
 
 /**
  * A playlist's or Favourites' hero, the web's .pl-hero (design-i-playlists.css): a glass card with the cover blurred behind it, the cover, a mono kind label,
@@ -3568,7 +3588,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         // a link has its own answer below, never the "nothing matches" words or a Download of the address (queue item 3)
         else if (nothingAtAll && linkUrl == null) {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) { EmptyState("Nothing in your library matches “$q”.") }
+                Box(Modifier.weight(1f)) { EmptyState("Nothing matches “$q”.") }
                 if (!app.ui.guest) DownloadRequestBar(app, q)
             }
         }
@@ -3745,9 +3765,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         val st = dl[app.library.songKey(s.artist, s.title)]
                         val more = w.versions[versionKey(s)].orEmpty()
                         val line = st?.takeIf { it.stage != DownloadStage.DONE }?.let { x -> if (x.stage == DownloadStage.FAILED) x.message else com.ipodemu.library.DownloadTags.runningText(com.ipodemu.library.DownloadTags.stageText(x.stage, x.message)) }
-                            ?: listOfNotNull("In your library".takeIf { owned != null }, s.album.takeIf { it.isNotBlank() }).joinToString(" · ")
+                            ?: s.album
                         val upload = uploadOf(s)
-                        CatalogTopCard(s.title, s.artist, s.artUrl, line, owned != null,
+                        CatalogTopCard(s.title, s.artist, s.artUrl, line,
                             onOpen = { searchFocus.clearFocus(); if (upload != null) playUpload(upload) else nav.push(Screen.CatalogSong(s, more)) },
                             onAct = { searchFocus.clearFocus()
                                 if (owned != null) app.player.play(listOf(owned), 0, null, from = "search")
@@ -4076,7 +4096,7 @@ private fun AlbumCard(a: WebCatalog.Album, owned: Boolean, status: DownloadStatu
     val failed = status?.stage == DownloadStage.FAILED
     // a tap opens the album (its page when the library lacks it); only the badge on the cover downloads (owner, 6 Nov: a tap downloaded it)
     Column(Modifier.lively().width(132.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpen)
-        .semantics { contentDescription = "${a.cleanTitle}, ${a.kind} by ${a.artist}" + if (owned) ". In your library" else "" }) {
+        .semantics { contentDescription = "${a.cleanTitle}, ${a.kind} by ${a.artist}" }) {
         Box {
             RemoteArtImage(a.artUrl, Modifier.size(132.dp), corner = 6.dp)
             // 40 dp (it was 32): the one place on the card that downloads, so easy to hit and hard to miss for the cover's own tap
@@ -4269,7 +4289,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(cols.main).copy(alpha = .55f), Color(cols.ground).copy(alpha = .85f))))
             .border(1.dp, sc.onBg.copy(alpha = .12f), shape)
             .clickable(onClick = onPlay).padding(16.dp)
-            .semantics { contentDescription = "Top result: ${t.title} by ${t.artist}, ${if (kept) "downloaded" else "in your library"}" },
+            .semantics { contentDescription = "Top result: ${t.title} by ${t.artist}${if (kept) ", downloaded" else ""}" },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (t.artKey == null && fallbackArtUrl != null) RemoteArtImage(fallbackArtUrl, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
@@ -4284,11 +4304,11 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                 if (hiRes) HiResBadge(compact = true) else FormatChip(fmt)
-                Label(if (kept) "Downloaded" else "In your library", Modifier.align(Alignment.CenterVertically), color = sc.onBg.copy(alpha = .75f), maxLines = 2)
+                if (kept) Label("Downloaded", Modifier.align(Alignment.CenterVertically), color = sc.onBg.copy(alpha = .75f), maxLines = 2)
                 DownloadedMark(t.path, 15.dp)
             }
             IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
-            Box(Modifier.djMakesWay().lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
+            Box(Modifier.lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
                 .semantics { contentDescription = "Play ${t.title}"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(cols.main)))
             }
@@ -4301,7 +4321,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
  * doing and a big Download (owner, 3 Dec: it was a plain row in a thin box).
  */
 @Composable
-private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line: String, owned: Boolean, onOpen: () -> Unit, onAct: () -> Unit, onMore: () -> Unit, onPress: (() -> Unit)? = null) {
+private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line: String, onOpen: () -> Unit, onAct: () -> Unit, onMore: () -> Unit, onPress: (() -> Unit)? = null) {
     val sc = LocalScheme.current
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val cover = if (cfg.fontScale >= 1.3f || cfg.screenWidthDp < 340) 96.dp else 124.dp
@@ -4311,21 +4331,20 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(sc.accent.copy(alpha = .28f), Kit.surface2)))
             .border(1.dp, sc.onBg.copy(alpha = .12f), shape)
             .clickable(onClick = onOpen).padding(16.dp)
-            .semantics { contentDescription = "Top result: $title by $artist" + (if (owned) ", in your library" else "") },
+            .semantics { contentDescription = "Top result: $title by $artist" },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RemoteArtImage(artUrl, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // one catalog (owner, 10 Dec night: "not 'download'"): a tap plays it whether or not it is in the library, as the web's card
                 SerifTitle(title, size = if (title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
-                // "In your library" too, as the web's top result (parity list, 11 Dec), after the artist
-                KitTxt(artist + if (owned) " · In your library" else "", KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 2)
+                KitTxt(artist, KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 2)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBg.copy(alpha = .75f), maxLines = 2, modifier = Modifier.weight(1f))
             IconAction(Glyph.MORE, "More for $title", onMore, size = Kit.touch)
-            Box(Modifier.djMakesWay().lively().size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
+            Box(Modifier.lively().size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
                 .semantics { contentDescription = "Play $title"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(sc.accent.toArgb())))
             }
@@ -4665,7 +4684,7 @@ fun recentDownloads(app: com.ipodemu.App): List<Track> {
 /** Per-song actions on a playlist page: move it up/down/to the top, or take it out (with Undo). */
 private fun playlistSongItems(app: App, id: String, t: Track): List<SheetItem> {
     val ud = app.userData; val lib = app.library
-    val p = ud.playlists.firstOrNull { it.id == id } ?: return emptyList()
+    val p = ud.playlists.firstOrNull { it.id == id && !it.theirs } ?: return emptyList()
     val i = p.paths.indexOfFirst { it == t.path || lib.resolve(it, ud.meta[it])?.path == t.path }
     if (i < 0) return emptyList()
     val items = ArrayList<SheetItem>()
@@ -4984,6 +5003,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
     val sc = LocalScheme.current
     val libRev = rememberLibRev(lib)
     val pl = ud.playlists.firstOrNull { it.id == id }
+    val theirs = pl?.theirs == true
     val tracks = remember(id, libRev, ud.rev) { ud.visiblePaths(id).mapNotNull { p -> lib.resolve(p, ud.meta[p]) } }
     // a copy of the order that follows the finger, keyed by song so the row being dragged keeps its gesture as it changes place
     var order by remember(tracks) { mutableStateOf(tracks.withIndex().map { (k, t) -> "${t.path}#$k" to t }) }
@@ -5010,9 +5030,9 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         KitTxt(pl.name, KitStyle.SECTION, ipod = 20f, weight = FontWeight.SemiBold, maxLines = 3)
-                        KitTxt("${songCount(tracks.size)} · hold ≡ and drag to move a song", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
+                        KitTxt(if (theirs) "${songCount(tracks.size)} · only its maker can change it" else "${songCount(tracks.size)} · hold ≡ and drag to move a song", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
                     }
-                    SmallButton("Rename", { nav.nameDialogRename = pl.name; nav.nameDialog = { n -> ud.rename(id, n) } }, icon = Glyph.PENCIL)
+                    if (!theirs) SmallButton("Rename", { nav.nameDialogRename = pl.name; nav.nameDialog = { n -> ud.rename(id, n) } }, icon = Glyph.PENCIL)
                 }
             }
             // the playlist's own settings and actions, which used to hide behind More on its page
@@ -5020,7 +5040,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                 Column(Modifier.padding(start = 4.dp, end = 8.dp, bottom = 12.dp)) {
                     if (tracks.isNotEmpty()) KeepNewSongsSwitch(tracks, id)
                     androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DesignChip("Remove duplicates", false, {
+                        if (!theirs) DesignChip("Remove duplicates", false, {
                             val n = ud.removeDuplicates(id) { p -> lib.resolve(p, ud.meta[p])?.matchKey ?: p }
                             app.ui.say(if (n == 0) "No duplicates in this playlist" else "Removed $n duplicate${if (n == 1) "" else "s"}", warn = n == 0)
                         }, icon = Glyph.CHECK)
@@ -5052,7 +5072,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                         when { order.size == 1 -> RoundedCornerShape(18.dp); i == 0 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp); i == order.lastIndex -> RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp); else -> RoundedCornerShape(0.dp) })
                     .drawBehind { if (i > 0 && !dragging) drawLine(sc.onBg.copy(alpha = .08f), androidx.compose.ui.geometry.Offset(12.dp.toPx(), 0f), androidx.compose.ui.geometry.Offset(size.width - 12.dp.toPx(), 0f), 1.dp.toPx()) }
                     .onSizeChanged { rowH = it.height.toFloat() }
-                    .semantics { customActions = listOfNotNull(
+                    .semantics { if (!theirs) customActions = listOfNotNull(
                         if (i > 0) androidx.compose.ui.semantics.CustomAccessibilityAction("Move up") { step(-1) } else null,
                         if (i < order.lastIndex) androidx.compose.ui.semantics.CustomAccessibilityAction("Move down") { step(1) } else null) }
                     .padding(start = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -5061,7 +5081,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                         KitTxt(t.title, KitStyle.BODY, ipod = 16f, weight = FontWeight.SemiBold, maxLines = 1)
                         KitTxt(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 2)
                     }
-                    PlaylistEditButtons(downloaded = done, handle = Modifier.pointerInput(k) {
+                    PlaylistEditButtons(downloaded = done, editable = !theirs, handle = Modifier.pointerInput(k) {
                         detectDragGestures(
                             onDragStart = { dragKey = k; dragDy = 0f; dragFrom = order.indexOfFirst { it.first == k } },
                             onDragEnd = { drop() }, onDragCancel = { drop() },

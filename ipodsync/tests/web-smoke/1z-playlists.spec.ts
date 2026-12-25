@@ -101,6 +101,8 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       await expect(pbCard.getByRole('alert')).toContainText('Delete “');
       await pbCard.getByRole('menuitem', { name: 'Keep it' }).click();
       await expect(pbCard.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+      // Escape closes it wherever the focus is: on a busy server it was not back in the card yet, and Escape did nothing (25 Dec)
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await page.keyboard.press('Escape');
       await expect(pbCard).toHaveCount(0);
       // pressed while the focus is not in the card yet (it comes back a trip to the server after each choice): it was lost, on a slow line every time (25 Dec)

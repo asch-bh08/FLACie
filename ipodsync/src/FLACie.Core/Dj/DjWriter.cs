@@ -189,6 +189,15 @@ public static partial class DjWriter
 
     static readonly string[] Cheesy = ["vibe", "vibes", "banger", "bangers", "epic", "lit", "fire", "slaps", "certified", "legendary", "iconic", "buckle up", "get ready"];
 
+    /// <summary>Things said about a song that only a fact could tell.</summary>
+    static readonly string[] Claims =
+    [
+        "number one", "chart", "charts", "chart-topping", "chart-topper", "biggest hit", "smash hit", "hit single", "debut", "award", "awards", "award-winning", "platinum", "best-selling",
+        "million", "millions", "billion", "sampled", "samples", "cover of", "written by", "produced by", "recorded in", "recorded at", "their first", "his first", "her first", "their last", "his last", "her last",
+    ];
+    static readonly string[] Calm = ["calm", "calmer", "gentle", "gentler", "mellow", "soft", "softer", "slow", "slower", "quiet", "quieter", "chilled", "relaxing", "easy-going", "wind down", "winding down"];
+    static readonly string[] Lively = ["lively", "livelier", "loud", "louder", "fast", "faster", "upbeat", "energetic", "energy", "big one", "pumping", "bouncy", "high-energy", "pick things up"];
+
     /// <summary>The engine picked this song (it has a reason): the only case where the DJ may speak of a skip, a change of direction or steering the mood.</summary>
     static bool Picked(DjFacts f) => f.Why.Length > 0 || f.Source.StartsWith("you picked", StringComparison.Ordinal);
 
@@ -265,6 +274,11 @@ public static partial class DjWriter
             f.Genre, f.ReleaseType, f.Label, f.Feel, f.Colour, f.FirstName, f.Request, f.Context, f.QueueName }).ToLowerInvariant();
         static bool Word(string text, string w) => Regex.IsMatch(text, @"(?<![\p{L}])" + Regex.Escape(w) + @"(?![\p{L}])");
         if (Cheesy.Any(c => Word(low, c) && !Word(known, c))) return null;
+        // (24 Dec, 4i7) a part of the day or a weekday that is not now; a claim no fact holds, in small letters as well; a feel the song is known not to have
+        if (timeWords.Any(w => !(w is "tonight" or "evening" ? Word(known, "tonight") || Word(known, "evening") || Word(known, "night") : Word(known, w)))) return null;
+        if (Claims.Any(c => Word(low, c) && !Word(known, c))) return null;
+        var against = f.Feel switch { "a calmer one" or "slowing it down" or "a gentle one" => Lively, "a livelier one" or "picking up the pace" or "a big one" => Calm, _ => [] };
+        if (against.Any(c => Word(low, c) && !Word(known, c))) return null;
         foreach (Match m in Number().Matches(s))
         {
             var d = m.Value;

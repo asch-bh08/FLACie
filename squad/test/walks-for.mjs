@@ -17,7 +17,7 @@ export const WALK = /^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$/;
 /** [files, the walks that look at them]: the closest walk first. The first row that knows a file is the one that counts, so the narrow rows stand above the wide ones. */
 export const SCREENS = [
   // Home
-  [/\/player\/(HomeTop\w*|Carousel|Infinity)\.kt$/, 'home-short dial look'],
+  [/\/player\/(HomeTop\w*|SearchHello|Carousel|Infinity)\.kt$/, 'home-short dial look'],
   [/\/player\/HomeCover\.kt$/, 'home-cover home-short'],
   [/\/player\/HomeAll\w*\.kt$/, 'listen-again home-short'],
   [/\/player\/ForYou\w*\.kt$|\/(QuickPicks|Recommend|MadeLists)\.kt$/, 'pl dial home-short'],
@@ -54,7 +54,7 @@ export const SCREENS = [
   [/\/(RadioUi|RadioTuner|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-places radio-drops sweep-radio'],
   [/\/(TogetherUi|JamUi|Jam)\.kt$/, 'jam-line sweep-jam'],
   [/\/(InviteUi|InviteLine|Invites|InvitePace)\.kt$/, 'invites sweep-jam'],
-  [/\/library\/ShareLinks\.kt$/, 'share'],
+  [/\/library\/(ShareLinks|ListsLate)\.kt$/, 'share'],
   [/\/(DevicesUi|RemoteUi|WhereReporter|WhereYouWere)\.kt$/, 'devices phone-bits'],
   [/\/(Recognise\w*|TapToEar|HeardMatch)\.kt$/, 'recognise'],
   // settings, looks, signing in, the car
@@ -86,6 +86,7 @@ export const PARTS = {
   'np-cards-android.mjs': ['--sizes phone,smallest,smallest-big-text', '--sizes tablet,tablet-lying'],   // (five sizes come close to the half hour a walk has)
   'lyrics-timing-android.mjs': ['--part usual', '--part hard', '--part sizes'],
   'page-android.mjs': ['--page song-menu', '--page liked-page', '--page library-page', '--page long-play'],
+  'theme-colour-android.mjs': ['--part usual', '--part sizes', '--part online'],   // (--part speed is read beside a release, by a person)
   'phone-bits-android.mjs': ['--parts profile,search,device,cover', '--parts bar,barhard', '--parts pull'],   // (all in one took over 45 minutes)
 };
 /** Not run by themselves, and why. A new walk is not here, so it runs every night from its first day. */

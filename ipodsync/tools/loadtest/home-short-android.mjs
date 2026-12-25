@@ -1,6 +1,7 @@
 // Home as picked on 22 Dec (4b1), on a real phone screen: one tap on the big cover plays, two spin the half circle, nothing touches the cover, Shuffle and the
 // song list beside the name, two short songs, then the row of picks. Pictures in --shots, also at 360x800, 320 wide, big text and unfolded.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, sh, sleep, setAdb, dump, drag, label, tapNode, shot, key, mediaSession } from './adbui.mjs';
@@ -55,22 +56,30 @@ await signIn(`http://10.0.2.2:${PORT}`); await dismissGuide(); await sleep(5000)
 let u = await look(), m = big(u); pic('home'); check('the big cover is there', !!m, u.map(label).filter(Boolean).slice(0, 14).join(' | ')); if (!m) process.exit(1);
 { const r = by(u, 'Random picks'), first = r && u.filter((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && x.cy > r.cy).sort((a, b) => a.cx - b.cx)[0]; check('the row of picks starts at its first tile, whole', !!first && first.cx - first.w / 2 >= 8 && first.w > 200, `${first && Math.round(first.cx - first.w / 2)}, ${first?.w} px`); }
 const dp = Number((String(sh('wm density')).match(/(\d+)\s*$/) || [0, 420])[1]) / 160;
-// (24 Dec: a phone says no greeting until its place is chosen, 4j5)
-check('nothing stands over the tabs', !u.some((x) => /^Good (morning|afternoon|evening)/.test(label(x))));
-// 4j1: wherever Home is scrolled to, the DJ button lies on no Play button (at rest too: it lay on the one beside Mixes for you)
-async function djClear(when) {
-  const on = []; let met = 0;
-  for (let i = 0; i < 14; i++) {
-    const v = await look(), dj = v.find((x) => /\bDJ\b/.test(label(x)) && x.clickable && x.w < 200), plays = v.filter((x) => /^(Play|Pause) /.test(label(x)) && x.clickable && x.w < 200 && x.cy > 300 && x.cy < 2100);
-    if (dj) for (const p of plays) { if (Math.abs(p.cy - dj.cy) < 130 && p.x2 > 850) met++; if (gap(p, dj) < 0) on.push(`${label(p)} at ${p.cy}`); }
-    if (i === 0 && !dj) on.push('no DJ button found');
-    drag(300, 1500, 300, 1420); await sleep(500);
-  }
-  check(`the DJ button lies on no Play button, ${when}`, !on.length, on.join('; ') || `${met} came past it`);
-  // (a swipe that a slow emulator turned into a tap picked the cover under it, 25 Dec: a drag always moves)
-  for (let i = 0; i < 3; i++) drag(300, 900, 300, 1700); await sleep(1500);
-}
-await djClear('nothing playing');
+// 4j5 (25 Dec): the greeting is said inside the search box for a few seconds as the app opens, then the week, then it is the search box again. Nothing on the page
+// stands lower for it. Read from pictures, not from the screen reader's list: that list waits until nothing moves any more, and the greeting had gone by then (three
+// tries, nothing seen, 25 Dec). A picture with the greeting has other words in the box and the same page under it.
+{ const HI = /^Good (morning|afternoon|evening)/, hint = (x) => /^Search( songs, albums, artists)?$/.test(x.text || ''), PY = `
+import sys, json
+from PIL import Image, ImageChops
+after = Image.open(sys.argv[1]).convert('L'); x1, x2, y1, y2, p1, p2 = map(int, sys.argv[2:8]); out = []
+part = lambda im, b: sum(im.crop(b).point(lambda v: 255 if v > 40 else 0).histogram()[255:]) / ((b[2] - b[0]) * (b[3] - b[1]))
+for n in sys.argv[8:]:
+    im = Image.open(n).convert('L')
+    if im.size != after.size: continue
+    d = ImageChops.difference(im, after); ink = im.crop((x1, y1, x2, y2)).point(lambda v: 255 if v > 150 else 0).getbbox()
+    out.append({'n': n, 'box': round(part(d, (x1, y1, x2, y2)), 4), 'page': round(part(d, (0, p1, after.size[0], p2)), 4), 'end': ink[2] + x1 if ink else 0, 'high': ink[3] - ink[1] if ink else 0})
+print(json.dumps(out))`;
+  sh(`am force-stop ${PKG}`); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); const t0 = Date.now(), shots = [];
+  while (Date.now() - t0 < 20000) { const n = path.join(SHOTS, `hello-${String(Date.now() - t0).padStart(5, '0')}.png`); shot(n); shots.push(n); await sleep(250); }
+  await sleep(6000); u = await look(); m = big(u); pic('hello-after'); check('after it the search box is itself again', u.some(hint) && !u.some((x) => HI.test(label(x)))); if (!m) process.exit(1);
+  const h = u.find(hint), box = u.find((x) => /^What's this song/.test(label(x))), end = box?.x1 ?? 820;
+  const got = JSON.parse(execFileSync('python', ['-I', '-c', PY, path.join(SHOTS, 'hello-after.png'), h.x1, end, h.y1 - 14, h.y2 + 14, h.y2 + 60, Math.round(m.y2), ...shots].map(String), { encoding: 'utf8' }));
+  const said = got.filter((x) => x.box > .01 && x.page < .02 && x.high > 0), all = got.map((x) => `${path.basename(x.n, '.png').slice(6)} ${x.box}/${x.page}`).join(', ');
+  check('the greeting is said when the app opens, and nothing on the page moves for it', said.length > 0, all);
+  check('...inside the search box, whole', said.length > 0 && said.every((x) => x.end < end - 4), said.map((x) => x.end).join(', ') + ` of ${end}`);
+  for (const x of got) if (x !== said[0] && x !== said.at(-1)) fs.rmSync(x.n, { force: true }); }
+check('no DJ button floats over Home (4k8)', !u.some((x) => /^Ask the DJ how$/.test(label(x))));
 check('no Play and no Spin button', !u.some((x) => /^(Play|Spin|Spinning)$/.test(label(x)) && x.cy < 1500));
 check('nothing touches the big cover', ring(u, m).length >= 3 && [...ring(u, m), by(u, 'Its songs'), by(u, 'Shuffle')].every((x) => x && gap(m, x) >= 7 * dp), `${ring(u, m).map((x) => Math.round(gap(m, x) / dp)).join(', ')} dp`);
 { const l = by(u, 'Its songs'), s = by(u, 'Shuffle'); check('the list at the left, Shuffle at the right, one line', !!l && !!s && l.cx < m.cx && s.cx > m.cx && Math.abs(l.cy - s.cy) < 8); }
@@ -102,7 +111,6 @@ for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720
   sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(5000); for (let i = 0; i < 3; i++) drag(300, 500, 300, 1100); await sleep(1500);
   const v = await look(), b = big(v), W = Number(size.split('x')[0]), d = dens / 160; pic(name); const l = by(v, 'Its songs'), s = by(v, 'Shuffle');
   check(`${name}: whole, nothing touching`, !!b && !!l && !!s && [l, s, ...ring(v, b)].every((x) => gap(b, x) >= 7 * d && x.cx - x.w / 2 >= 0 && x.cx + x.w / 2 <= W), b ? `${[l, s, ...ring(v, b)].map((x) => x ? Math.round(gap(b, x) / d) : '?').join(', ')} dp` : 'no big cover');
-  { const dj = by(v, 'Ask the DJ how'), on = dj && [l, s].filter((x) => x && Math.abs(x.cx - dj.cx) < (x.w + dj.w) / 2 && Math.abs(x.cy - dj.cy) < (x.h + dj.h) / 2); check(`${name}: the DJ button lies on neither the list nor Shuffle`, !dj || !on.length, dj ? `DJ at ${dj.cx},${dj.cy}, Shuffle at ${s?.cx},${s?.cy}` : 'no DJ button'); }
   // 4e8: an unfolded phone or a tablet, as the web: the buttons in one row under the half circle, Play too, and the name with more songs beside it
   if (name === 'unfolded') { const w = ['Shuffle', 'Play', 'Pause', 'Previous', 'Next', 'Play next', 'Album', 'See all', 'Playing now', 'Open player'].map((t) => v.find((x) => label(x) === t && b && x.cy > b.cy && x.cx < W / 2 + 20 && x.cy < b.cy + 900)).filter(Boolean);
     check('unfolded: a row of buttons under the half circle', w.length >= 4 && Math.max(...w.map((x) => x.cy + x.h / 2)) - Math.min(...w.map((x) => x.cy + x.h / 2)) < 60 && w.some((x) => /^(Play|Pause)$/.test(label(x))), w.map((x) => `${label(x)} ${Math.round(x.cx)},${Math.round(x.cy)}`).join(' | '));
@@ -111,7 +119,8 @@ for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720
     { const n = b && v.find((x) => x.text && b.desc.endsWith(' ' + x.text) && x.cy > b.cy && x.x2 < W / 2 + 20), top = Math.min(...w.map((x) => x.y1)); check('unfolded: the name stands over the buttons', !!n && !!l && l.cy > b.y2 && l.x2 <= n.x1 && n.y1 >= b.y2 && n.y2 <= top && Math.abs(n.cx - b.cx) < 6 * d, n ? `${n.text} at ${n.y1}-${n.y2}, cover to ${b.y2}, buttons from ${top}` : 'not there'); }
     // 4h5: the top right greets and says how the week went; the picked one's songs start under it
     const hi = v.find((x) => /Good (morning|afternoon|evening)/.test(label(x))); check('unfolded: the top right greets, over the picked one', !!hi && hi.cx > W / 2 && /this week/.test(label(hi)) && hi.h < 130 * d, hi ? `${label(hi)}, ${Math.round(hi.h / d)} dp high` : 'not there');
-    await level(W, d); }
+    // (nothing plays under it: a song that ends puts what plays back in the middle, and the picked playlist was gone from under the check, 25 Dec)
+    if (playing()) key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); await level(W, d); }
 }
 sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); sh(`am force-stop ${PKG}`);
 console.log(ok ? 'home-short: all passed' : 'home-short: FAILED'); process.exit(ok ? 0 : 1);

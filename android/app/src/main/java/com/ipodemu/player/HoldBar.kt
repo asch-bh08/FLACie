@@ -135,7 +135,7 @@ internal fun HoldBarPanel(open: Boolean, snap: PlayerSnap, main: Color, tone: Co
                             else -> { { onClose(); app.player.clearQueue() } }
                         }
                         Column(
-                            Modifier.weight(1f).height(86.dp).cascadeIn(i, "holdbar").clip(RoundedCornerShape(18.dp))
+                            Modifier.weight(1f).lively().height(86.dp).cascadeIn(i, "holdbar").clip(RoundedCornerShape(18.dp))
                                 .background(if (tile.on) main else Color.White.copy(alpha = .08f))
                                 .semantics { contentDescription = "${tile.label}, ${tile.sub}"; role = Role.Button }
                                 .clickable(onClick = tap),
@@ -197,7 +197,7 @@ internal fun ChipHoldPanel(open: Boolean, snap: PlayerSnap, main: Color, onClose
                             else -> { { onClose(); app.player.clearQueue() } }
                         }
                         Column(
-                            Modifier.weight(1f).fillMaxHeight().cascadeIn(i, "chiphold").clip(RoundedCornerShape(18.dp))
+                            Modifier.weight(1f).lively().fillMaxHeight().cascadeIn(i, "chiphold").clip(RoundedCornerShape(18.dp))
                                 .background(if (tile.on) main else Color.White.copy(alpha = .08f))
                                 .semantics { contentDescription = if (tile.sub.isEmpty()) tile.label else "${tile.label}, ${tile.sub}"; role = Role.Button }.clickable(onClick = tap),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,

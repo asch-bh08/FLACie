@@ -19,7 +19,7 @@ else {
     adb(['uninstall', 'app.flacie'], { quiet: true }); if (/Failure/.test(String(adb(['install', '-r', apk], { timeout: 180000 }) ?? ''))) { console.log(`FAIL the ${which} build does not install`); process.exit(1); }
     await new Promise((ok) => setTimeout(ok, 15000)); const mine = path.join(shots, which); fs.mkdirSync(mine, { recursive: true });
     const args = process.argv.slice(2).filter((a, i, l) => !['--old', '--run'].includes(a) && !['--old', '--run'].includes(l[i - 1])).map((a, i, l) => l[i - 1] === '--shots' ? mine : a);
-    const w = spawnSync(process.execPath, [other ? path.join(path.dirname(fileURLToPath(import.meta.url)), other) : fileURLToPath(import.meta.url), ...args], { encoding: 'utf8', timeout: 14 * 60000 });
+    const w = spawnSync(process.execPath, [other ? path.join(path.dirname(fileURLToPath(import.meta.url)), other) : fileURLToPath(import.meta.url), ...args], { encoding: 'utf8', timeout: 14 * 60000, env: { ...process.env, WALK_BUILD: which } });   /* (a walk that judges by the two writes on 'old' and reads on 'new') */
     for (const l of (w.stdout + w.stderr).split('\n').filter(Boolean)) console.log(`${which}: ${which === 'old' ? l.replace(/^FAIL /, 'LACKS ') : l}`); /* what the last release cannot do yet is no failure of this build (24 Dec) */ if (which === 'new') code = w.status ?? 1;
   }
   process.exit(code);

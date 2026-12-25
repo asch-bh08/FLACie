@@ -435,7 +435,7 @@ public sealed class Connect : IDisposable
         if (slow is not null && await Task.WhenAny(finding, Task.Delay(500)) != finding) slow();
         var resolved = await finding; var tracks = resolved.Select(x => x.Track).ToList(); var kept = resolved.Select(x => x.Id).ToList();
         if (tracks.Count == 0 && !await AnswersAsync()) return $"Couldn’t reach your music server, so {s.Device} keeps playing";
-        if (tracks.Count == 0) return $"“{s.Title}” isn't in this library, so it can't play here";
+        if (tracks.Count == 0) return $"“{s.Title}” can't be found, so it can't play here";
         // the other device may have gone to its next song meanwhile: the old one began here again at its last second (24 Dec). Asked again only when that can be
         if (DateTime.UtcNow - began > TimeSpan.FromSeconds(1) || s.DurationMs > 0 && Handover.StartAt(s.PositionMs, s.Paused, Ms(asOf), Ms(DateTime.UtcNow), s.DurationMs) >= s.DurationMs)
             await Task.WhenAny(LoadSessionsAsync(), Task.Delay(1500));
@@ -452,7 +452,7 @@ public sealed class Connect : IDisposable
         foreach (var wait in (int[])[500, 1500, 4000, 0]) { if (stopped = await PostSafe($"/Sessions/{s.Id}/Playing/Stop", null)) break; await Task.Delay(wait); }
         if (!stopped) return $"Couldn’t reach {s.Device}. It may still be playing there.";
         await Task.Delay(800); await LoadSessionsAsync();
-        return kept[idx] == s.ItemId ? null : $"“{s.Title}” isn't in this library, so another song of that queue plays";
+        return kept[idx] == s.ItemId ? null : $"“{s.Title}” can't be found, so another song of that queue plays";
     }
 
     /// <summary>Sends what plays here to <paramref name="s"/> (same song, same second) and pauses it here. False when it could not be sent: it plays on here.</summary>

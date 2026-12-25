@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "The ground behind the Jellyfin mark follows the theme and the mark stays readable",
+   "web": "1w-np-quality-row.spec: five theme colours give five grounds, mark at least 4.5 to 1 on each",
+   "phone": null
+  },
+  {
+   "name": "No sign left of the quality words",
+   "web": "looked at Now Playing at 390 and 1280: the quality's words start the row, no sign before them",
+   "phone": null
+  },
+  {
+   "name": "New before and after",
+   "web": "Now Playing at desktop size, before and after on the Hub, 25 Dec",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "fit.mjs, Now Playing at 11 sizes from 320x568 to 1920x1080: no problem found; looked at the sheet",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "looked at 390 and 1440: the mark stands on the page's own tone, no sign before FLAC",
+   "phone": null
+  }
+ ]
+}

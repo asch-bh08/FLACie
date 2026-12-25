@@ -234,7 +234,7 @@ else
             Track? t = (m.ItemId is { } id ? Lib.ByJellyfinId(id) : null) ?? (m.Path is { } p ? Lib.ByPath(p) : null);
             if (t is null && m.ItemId is { } id2 && Live is { } l2) { try { t = await l2.Connect.ResolveAsync(id2); } catch (Exception) { } }
             if (mine != carrying) return;
-            if (t is null) { Toast.Show($"“{m.Title}” isn't in this library, so it can't play here", warn: true); return; }
+            if (t is null) { Toast.Show($"“{m.Title}” can't be found, so it can't play here", warn: true); return; }
             tracks.Insert(0, t); at = 0;
         }
         if (mine != carrying) return;   // another moment was picked while this one's songs were looked up (3v2, 22 Dec: the slower one took the music over)

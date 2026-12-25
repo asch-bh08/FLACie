@@ -23,12 +23,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "2d1-share-playlist.spec.ts: card and page at 320 with 130% text, 390, 844x390, 1440 and 1920: nothing sideways, the line whole",
-   "phone": null
+   "phone": "share-android 56/56 in run 51760568086: 320, 320 with big text, S22 with big text and unfolded; looked at all eight pictures, name and count whole"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at before and after, 390, 320 and 1440, 25 Dec; an empty one from somebody else no longer asks you to add songs",
-   "phone": null
+   "phone": "looked at the page and the Library card at four sizes: From and the name on both; the release before said only the song count"
   }
- ]
+ ],
+ "done": true
 }

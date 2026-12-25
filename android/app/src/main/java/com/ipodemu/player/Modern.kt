@@ -183,6 +183,13 @@ fun BottomNav(nav: PlayerNav) {
     }
 }
 
+/** How far a tab's word grows with the phone's text size: never past the room its tab has. Pure, unit-tested. */
+internal object TabWord {
+    /** A bold sans letter is about this much of its size wide. */
+    private const val LETTER = .58f
+    fun scale(room: Float, letters: Int, size: Float, asked: Float): Float = if (asked <= 1f) asked else minOf(asked, room.coerceAtMost(76f) / (letters * size * LETTER)).coerceAtLeast(1f)
+}
+
 /** When the rail replaces the tab bar. The web's rule (28 Nov): held upright, even a tablet is a tall phone with the tab bar; only an
  *  upright screen wider than 1100 dp keeps the rail. */
 object NavRailRule {
@@ -234,8 +241,11 @@ private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, dockRoom: Boo
             // their tracking and step down to 10 sp, so "SETTINGS" needs ~48 dp
             val narrow = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - (if (dockRoom) 72 else 0)) / shownTabs().size < 76
             // the web's bottom row (owner, 13 Dec, 1b7: "…"): the word as written ("Home"), in the plain sans, not caps
-            if (narrow && LocalStyle.current.modern) NoCutText(t.label, Modifier.padding(top = 4.dp),
-                style = KitText.small(col, if (selected) FontWeight.SemiBold else FontWeight.Medium, TextAlign.Center).copy(fontSize = 11.sp, letterSpacing = 0.sp))
+            // and with the phone's biggest letters they grow as far as the longest of them stays whole (25 Dec: "Searc", "orary" at 320 dp)
+            val big = androidx.compose.ui.platform.LocalDensity.current.fontScale; val base = if (narrow) 11f else 12.5f
+            val grown = TabWord.scale((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f) / shownTabs().size - 4f, shownTabs().maxOf { it.label.length }, base, big)
+            if ((narrow || grown < big) && LocalStyle.current.modern) NoCutText(t.label, Modifier.padding(top = 4.dp),
+                style = KitText.small(col, if (selected) FontWeight.SemiBold else FontWeight.Medium, TextAlign.Center).copy(fontSize = (base * grown / big).sp, letterSpacing = 0.sp))
             else KitTxt(t.label, KitStyle.SMALL, ipod = 12.5f, modifier = Modifier.padding(top = 4.dp), color = col, weight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, align = TextAlign.Center)
         }
     }

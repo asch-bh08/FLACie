@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 fun ShelfLine(title: String, sub: String = "", playing: Boolean = false, onOpen: (() -> Unit)? = null, onPlay: (() -> Unit)? = null) {
     val sc = LocalScheme.current
     Row(Modifier.fillMaxWidth().padding(start = if (onOpen == null) 12.dp else 2.dp, end = 12.dp, top = 18.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        val open = if (onOpen == null) Modifier else Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClickLabel = "See all", role = Role.Button, onClick = onOpen)
+        val open = if (onOpen == null) Modifier else Modifier.lively().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClickLabel = "See all", role = Role.Button, onClick = onOpen)
             .padding(start = 10.dp)   // (its round corner cut the foot of the lower line's first letter, 24 Dec)
         Column(Modifier.weight(1f).then(open).heightIn(min = 48.dp).semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -45,7 +45,7 @@ fun ShelfLine(title: String, sub: String = "", playing: Boolean = false, onOpen:
             }
             if (sub.isNotBlank()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2)
         }
-        if (onPlay != null) Box(Modifier.djMakesWay().lively(sparks = true).size(48.dp).clip(CircleShape).background(if (playing) sc.accent else sc.onBg.copy(alpha = .08f))
+        if (onPlay != null) Box(Modifier.lively(sparks = true).size(48.dp).clip(CircleShape).background(if (playing) sc.accent else sc.onBg.copy(alpha = .08f))
             .clickable(role = Role.Button, onClick = rememberTick()(onPlay)).semantics { contentDescription = (if (playing) "Pause " else "Play ") + title }, contentAlignment = Alignment.Center) {
             GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(20.dp), if (playing) sc.accent.readableInk() else sc.onBg)
         }

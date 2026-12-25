@@ -413,6 +413,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (list.Count == 0) return;
         // another song picked brings a bar closed with its ✕ back (owner, 7 Dec; the phone app the same)
         BarTucked = false;
+        // something else was started by hand: an answer or a fetched song still on its way is dropped, as on the phone (4i7)
+        if (!carryingOut) AskGate.Cancel();
         if (Interceptor?.Play(list, index) == true) return;
         await StartAsync(list, index, 0, false, context, contextId, listenContext: listenContext);
     }
@@ -1302,6 +1304,12 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>A line that comes later (a song asked for has landed and is playing): the page shows it as a toast.</summary>
     public event Action<string>? DjAskSaid;
 
+    /// <summary>One request at a time, answered once and in time (<see cref="DjAskGate"/>); a test gives it its own clock.</summary>
+    public DjAskGate AskGate { get; set; } = new();
+    /// <summary>An answer is being carried out: its own new queue is not "something else was started".</summary>
+    bool carryingOut;
+
+    /// <summary>The answer to [text], carried out; null when there is nobody to ask, or when it came too late or something else was asked or started meanwhile (nothing is done then).</summary>
     public async Task<DjAskAnswer?> AskDjAsync(string text, CancellationToken ct = default)
     {
         if (RetroHost.DjAsk is not { } ask || session is not { } s || string.IsNullOrWhiteSpace(text)) return null;
@@ -1309,15 +1317,18 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         // the listener's hour and this player, as the phone sends them: "good evening", night-time requests and car requests read the same on both
         int? hour = null;
         try { hour = DjSwitches.LocalTime(DateTime.UtcNow, await BrowserOffsetAsync()).Hour; } catch (Exception) { }
+        var ticket = AskGate.Begin();
         var a = await ask(s, text, Current?.Path, recent.ToList(), new DjAskPlace(hour, DjSurface), ct);
+        if (!AskGate.Answer(ticket)) return null;
         var hands = new AskPlayer(this, s); MovedAway = false;
-        await DjAskRunner.RunAsync(hands, a);
+        carryingOut = true;
+        try { await DjAskRunner.RunAsync(hands, a); } finally { carryingOut = false; }
         // what only this player knows (the next song, the speaker it found) is said with the rest
         if (hands.Said.Count > 0) { a = a with { Say = string.Join(" ", hands.Said.Prepend(a.Say).Where(x => x.Length > 0)) }; a = RetroHost.DjVoice?.Invoke(s, a) ?? a; }
         await DjAnswerAsync(s, a);
         // a question in the steps that the answer's own line did not say: shown, as the phone says it in its own voice
         if (a.AllSteps.FirstOrDefault(x => x.Do == DjAskDo.Ask)?.Say is { Length: > 0 } q && !q.Trim().Equals(a.Say.Trim(), StringComparison.OrdinalIgnoreCase)) DjAskSaid?.Invoke(q);
-        if (a.Wait is { } w) _ = WaitForDownloadAsync(s, w);
+        if (a.Wait is { } w) _ = WaitForDownloadAsync(s, w, ticket);
         return a;
     }
 
@@ -1328,6 +1339,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     async Task DjAnswerAsync(UserSession s, DjAskAnswer a)
     {
         if (a.Say.Length == 0) return;
+        // one voice at a time: a line still being made for the song or the queue is not said over the answer, or after it (4i7)
+        djGen++; DjCaptionOff();
         try
         {
             var captions = false;
@@ -1347,32 +1360,38 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         catch (Exception) { }
     }
 
-    /// <summary>A song fetched for a request: played as soon as it lands (looked for every 5 s, for 10 minutes at most).</summary>
-    async Task WaitForDownloadAsync(UserSession s, DjAskWait w)
+    /// <summary>A song fetched for a request (looked for every 5 s, for 10 minutes at most): played when it lands soon, put up next when it took longer, and left alone
+    /// once something else was asked for or started (4i7: it used to cut into whatever was playing by then). A playlist it was asked into gets it all the same.</summary>
+    async Task WaitForDownloadAsync(UserSession s, DjAskWait w, int ticket)
     {
         SetDjState(DjBarState.Downloading, doing: $"Downloading {w.Title}…");
         try
         {
             for (var i = 0; i < 120; i++)
             {
-                await Task.Delay(5000);
+                await DjWait(5000, CancellationToken.None);
+                if (AskGate.OnLanded(ticket) == DjAskGate.Landed.Drop && w.AddTo is not { Length: > 0 }) return;
                 if (RetroHost.DjLanded?.Invoke(s, w.Artist, w.Title) is { } path && s.FindByPath(path) is { } t)
                 {
+                    var how = AskGate.OnLanded(ticket);
+                    var now = how == DjAskGate.Landed.PlayNow || how == DjAskGate.Landed.UpNext && Current is null;
                     // "... and add it to pop (and shuffle pop)": added now it is here, then that playlist shuffled with it first
                     if (w.AddTo is { Length: > 0 } list)
                     {
                         var ask = new AskPlayer(this, s);
                         await ask.AddToPlaylistAsync(list, [t.Path]);
-                        if (w.Shuffle && s.Playlists.FirstOrDefault(x => x.Name.Equals(list, StringComparison.OrdinalIgnoreCase)) is { } pl)
+                        if (now && w.Shuffle && s.Playlists.FirstOrDefault(x => x.Name.Equals(list, StringComparison.OrdinalIgnoreCase)) is { } pl)
                         {
                             var rest = pl.Entries.Select(e => s.FindByPath(e.Path)).OfType<Track>().Where(x => x.Path != t.Path).OrderBy(_ => Random.Shared.Next());
-                            await Play([t, .. rest], 0, pl.Name);
+                            await ByAnswer(() => Play([t, .. rest], 0, pl.Name));
                             DjAskSaid?.Invoke($"Here it is: {t.Title}, by {t.Artist}, in {pl.Name}.");
                             return;
                         }
                     }
-                    await Play([t], 0, t.Title);
-                    DjAskSaid?.Invoke($"Here it is: {t.Title}, by {t.Artist}.");
+                    var into = w.AddTo is { Length: > 0 } l ? $" It's in {l}." : "";
+                    if (now) { await ByAnswer(() => Play([t], 0, t.Title)); DjAskSaid?.Invoke($"Here it is: {t.Title}, by {t.Artist}.{into}"); }
+                    else if (how == DjAskGate.Landed.UpNext) { SetUpNext([t], false); DjAskSaid?.Invoke($"{t.Title} is here. It's up next.{into}"); }
+                    else DjAskSaid?.Invoke($"{t.Title} is here.{into}");
                     return;
                 }
             }
@@ -1380,6 +1399,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             DjAskSaid?.Invoke($"Couldn't get {w.Title} in time, sorry. If it comes in later it'll be in your library.");
         }
         finally { if (DjState == DjBarState.Downloading) SetDjState(DjBarState.None); }
+
+        async Task ByAnswer(Func<Task> play) { carryingOut = true; try { await play(); } finally { carryingOut = false; } }
     }
 
     // ---- F26.5: what the DJ is doing, for the bar above the player: listening, what it heard, thinking, finding, downloading ----

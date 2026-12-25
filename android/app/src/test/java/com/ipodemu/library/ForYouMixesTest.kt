@@ -41,6 +41,32 @@ class ForYouMixesTest {
         "genre:trance: o16-0 o14-0 o4-2 o12-2 o4-1 o2-1 o0-1 o2-2 o6-0 o8-2 o10-2 o6-2 o4-0 o10-0 o16-1 o0-2 o16-2 o14-2 o18-2 o8-0 o18-1 o14-1 o18-0 o0-0 o6-1 o12-0 o8-1 o12-1 o10-1 o2-0",
         "decade:1990: o8-0 o12-0 o10-0 o6-0 o0-1 o14-0 o4-1 o17-2 o3-1 o5-0 o15-0 o19-1 o11-0 o5-1 o15-1 o11-2 o19-2 o9-0 o7-1 o13-2 o7-0 o17-0 o1-0 o2-1 o6-2 o18-1 o10-2 o12-1 o16-2 o18-2 o16-0 o2-2 o4-0 o0-2 o14-1 o13-1 o9-2 a4 o3-0 a0",
     )
+    /** The web's HardLibrary, song for song: versions named without brackets, under the remixer, by two artists; a guest in half the credits; no tag, a rare one. */
+    private fun hardLibrary(): List<Track> =
+        (0 until 24).map { song("s$it", "Glow $it", if (it % 3 == 0) "Star feat. Guest" else "Star", "Hyperflip", 2004) } +
+            (0 until 6).flatMap { listOf(song("e$it", "Glow $it Extended Mix", "Star", "Hyperflip", 2004), song("m$it", "Glow $it (Junior Remix)", "Junior & Star", "", 2005), song("v$it", "Glow $it - Live", "Star", "", 2006)) } +
+            (0 until 12).flatMap { n -> (0 until 3).map { k -> song("q$n-$k", "Hush $n $k", "Quiet $n") } } +
+            (0 until 14).flatMap { n -> (0 until 3).map { k -> song("t$n-$k", "Pulse $n $k", "Tekno $n", if (n % 2 == 0) "Techno" else "House", 1998 + n) } } +
+            listOf(song("x", "Glow 1", "Somebody Else", "Techno", 2001), song("blank", "", "Nameless", "Techno", 2001))
+    @Test fun thePhoneMakesTheSameMixesOfAHardLibrary() {
+        val near = (0 until 8).map { "quiet $it" }.toSet()
+        val got = ForYouMixes.build(hardLibrary(), mapOf("s0" to 12, "e1" to 20, "m2" to 7, "s9" to 3, "t1-0" to 6, "t4-1" to 5, "q3-0" to 2), listOf("s5", "t2-2"), listOf("e1", "s0", "t1-0"), 20446,
+            { a, b -> if (a == "star" && b in near) 0.9 else 0.0 }, 0.5)
+        assertEquals(HARD_TWIN, got.map { m -> m.id + ": " + m.tracks.joinToString(" ") { it.path } })
+        assertEquals("Star and similar", daily(got).subtitle)   // (not "Star feat. Guest")
+    }
+    private val HARD_TWIN = listOf(
+        "daily0: q0-0 q2-2 q3-0 blank t1-0 t0-2 s12 q4-1 q5-0 q1-2 q7-2 m2 s10 q5-1 q6-2 t2-2 t4-1 t13-2 t6-1 t5-0 s9 q6-1 q1-1 q4-0 q0-2 q2-0 q3-2 q9-2 t3-0 q7-0",
+        "daily1: t5-2 t3-2 t7-2 t11-2 t10-1 t12-0 t10-0 t8-1 t6-0 t4-0 t0-0 t4-2 t0-1 t8-2 t12-1 t2-0 t1-2 t3-1 t5-1 t7-0 t9-1 t11-1 t13-1 t9-2 t13-0 t1-1 t2-1 x t6-2 s0",
+        "daily2: s4 q5-2 t10-2 t7-1 q10-1 q9-0 q10-2 q11-0 q10-0 q8-0 q1-0 q0-1 q11-2 q8-2 q6-0 t12-2 t8-0 t11-0 s6 q7-1 e1 q4-2 q8-1 q9-1 q3-1 q11-1 t9-0 s5 q2-1",
+        "suggested: q6-1 t3-2 t7-1 t9-0 t11-2 t6-0 blank x t8-0 t10-1 t4-1 m2 t0-1 t1-2 t5-0 s5 q4-1 q8-1 q3-0 q1-1 q11-0 q2-1 q7-0 q0-0 t13-2 t12-1 t2-2 s9 q5-1 q10-2",
+        "repeat: e1 s0 m2 t1-0 t4-1 s9 q3-0",
+        "rediscover: t2-2 t4-1 s9 q3-0 m2 s5",
+        "discover: t2-1 blank t4-2 t7-2 t9-1 t11-0 t13-2 t1-2 t3-1 x t0-0 t10-0 t6-1 s10 q3-1 q1-0 q0-2 q6-1 q10-1 q4-0 q5-2 q7-2 q11-2 s11 q2-2 q9-2 t5-1 t8-0 t12-1 q8-2",
+        "genre:techno: t6-0 t4-1 blank t4-0 x t6-1 t8-2 t6-2 t8-1 t10-1 t12-1 t10-0 t12-2 t10-2 t8-0 t12-0 t4-2 t2-2 t0-1 t2-0 t0-2 t2-1 t0-0",
+        "genre:house: t11-2 t9-0 t7-0 t5-0 t3-2 t1-2 t3-1 t1-1 t5-1 t7-2 t5-2 t7-1 t9-1 t11-1 t13-0 t11-0 t13-1 t9-2 t13-2 t3-0 t1-0",
+        "decade:2000: t3-2 t5-1 t7-2 t5-0 t9-1 t11-2 t5-2 t4-2 x t2-2 t6-0 t8-2 t10-1 t4-1 t2-0 t4-0 t10-2 t11-1 t9-2 t7-1 t3-0 t7-0 t8-0 t10-0 blank t2-1 t6-2 t3-1 t9-0 t11-0 s5 t6-1 s0 m2 s9 t8-1 s14",
+    )
     @Test fun aDailyMixIsFullLengthWideAndHasOneVersionOfASong() {
         val t = daily(ForYouMixes.build(oneArtistManyVersions(), mapOf("a0" to 30, "r1" to 9, "a1" to 12), emptyList(), listOf("a0"), 20442)).tracks
         assertEquals(ForYouMixes.LENGTH, t.size); assertTrue(t.count { it.artist == "Star" } <= ForYouMixes.PER_LEAD); assertEquals(t.size, t.map { it.songKey }.distinct().size)

@@ -579,7 +579,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                             val live = com.ipodemu.library.LiveRadio.isLive(t)
                             if (live) AirWord(if (snap.playing) "ON AIR" else "STOPPED", dot = snap.playing, size = 11f)
-                            Txt((if (live) airLine(app) else "").ifEmpty { t.artist.ifEmpty { t.album } }, size = 13f, weight = FontWeight.SemiBold, color = sc.onBgDim)
+                            Txt((if (live) airLine(app) else "").ifEmpty { t.artist.ifEmpty { t.album } }, size = KitTokens.TYPE_META, weight = FontWeight.SemiBold, color = sc.onBgDim)
                         }
                     }
                     // a weak line's chip takes the format's place: on a line of its own it hung over the bar's edge (22 Dec)

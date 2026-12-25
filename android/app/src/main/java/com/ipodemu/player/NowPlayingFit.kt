@@ -59,6 +59,9 @@ object NowPlayingFit {
     const val WIDE_MIN_W = 600f
     const val WIDE_MIN_H = 480f
 
+    /** Whether a frame [side] dp wide has a cover in it worth showing, once its two bands are off. */
+    fun coverShows(side: Float, compact: Boolean): Boolean = side - 2 * (if (compact) COMPACT_BAND.toFloat() else normalBand(side).toFloat()) >= 24f
+
     /** The band of bars for a frame of this side, as the frame has always drawn it. */
     fun normalBand(side: Float): Float = if (side < 300f) 18f else if (side < 420f) 24f else 30f   // thinner since 28 Nov: the cover has the room
 
@@ -166,13 +169,13 @@ object NowPlayingFit {
     fun strip(actions: Actions, bottom: Float): Float =
         (if (actions == Actions.MORE_ONLY) 0f else 6f + (if (actions == Actions.FULL) SLOT_H else 44f)) + max(bottom + 10f, 18f)
 
-    fun tipHeight(fs: Float): Float = 2 * line(12.5f, fs) + 16f
+    fun tipHeight(fs: Float): Float = 2 * line(13f, fs) + 16f
 
     /** The title, the artist, the quality's chip on the line under it (3t2) and the download line, beside the 52 dp favourite button.
      *  [chip]: the chip without the download line (a wide screen always shows it). */
     fun titleBlock(width: Float, fs: Float, sp: Float, lines: Int, chips: Boolean, chip: Boolean = chips): Float {
         var col = lines * sp * .98f * fs
-        val artist = line(17f, fs)
+        val artist = line(16f, fs)
         col += 8f + artist
         if (chip) col += 8f + line(12f, fs) + 8f
         if (chips) col += 8f + line(13f, fs)

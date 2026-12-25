@@ -174,7 +174,7 @@
         try
         {
             var st = (await r.Themed(Session, Lib, RadioFrom, CancellationToken.None)).FirstOrDefault();
-            var q = st is null ? [] : RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a), true);
+            var q = st is null ? [] : RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a));
             if (q.Count > 0) { await Player.Play(q, 0, st!.Name); Toast.Show($"Radio from {Context}"); }
             else Toast.Show($"No radio for {Context} yet", warn: true);
         }

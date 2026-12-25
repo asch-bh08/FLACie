@@ -394,7 +394,7 @@ fun HeadphoneTestScreen() {
                     if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Kit.line))
                     val turn by animateFloatAsState(if (on) 180f else 0f, tween(if (Tweaks.motion) 200 else 0), label = "turn")
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics(mergeDescendants = true) { role = Role.Button; stateDescription = if (on) "Open" else "Closed" }
+                        Modifier.lively().fillMaxWidth().heightIn(min = 60.dp).semantics(mergeDescendants = true) { role = Role.Button; stateDescription = if (on) "Open" else "Closed" }
                             .clickable(onClick = tick { open = if (on) "" else id }).padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

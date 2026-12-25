@@ -443,4 +443,6 @@ data class DownloadEntry(val artist: String, val title: String, val album: Strin
 object SharedWithYou {
     class Groups(val mine: List<UserPlaylist>, val shared: List<UserPlaylist>)
     fun split(all: List<UserPlaylist>): Groups = all.partition { !(it.theirs && it.toMe) }.let { (m, s) -> Groups(m.sortedBy { it.theirs }, s) }
+    /** The ones whose songs and name can be changed here. Somebody else's are theirs to change: a song added to one was gone again at the next sync (1y5). */
+    fun editable(all: List<UserPlaylist>): List<UserPlaylist> = all.filter { !it.theirs }
 }

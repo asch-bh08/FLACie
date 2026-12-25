@@ -74,7 +74,7 @@ public sealed class StationPlayer : IPlayInterceptor
             return;
         }
         var made = radio.Peek(id) is { Count: > 0 } kept ? kept : await radio.Themed(s, s.Library, id, CancellationToken.None);
-        var q = made.Count > 0 ? RadioStations.Queue(made[0].Songs, (t, a) => s.Library.Find(t, a), false) : [];
+        var q = made.Count > 0 ? RadioStations.Queue(made[0].Songs, (t, a) => s.Library.Find(t, a)) : [];
         if (q.Count > 0) await p.Play(q, 0, made[0].Name); else For(p).Notice?.Invoke($"No songs found for {id}");
     }
 

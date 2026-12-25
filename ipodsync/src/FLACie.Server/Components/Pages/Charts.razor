@@ -18,7 +18,8 @@ else
 {
     @* a list of what's popular: the daily download and the Download buttons only appear where the server downloads at all *@
     var mine = songs.Select(s => Lib.Find(s.Title, s.Artist) ?? Lib.FindLoose(s.Title, s.Artist)).ToArray();
-    <p class="hint">@mine.Count(t => t is not null) of @songs.Count are in your library.@(!Downloads.Allowed ? "" : State.Charts.Enabled ? " New ones are added to your library every day." : AdminAccess.Is(Session, Conf) ? " Daily downloads are off (Server admin > Background downloads)." : "")</p>
+    var daily = !Downloads.Allowed ? "" : State.Charts.Enabled ? "New ones are added to your library every day." : AdminAccess.Is(Session, Conf) ? "Daily downloads are off (Server admin > Background downloads)." : "";
+    @if (daily.Length > 0) { <p class="hint">@daily</p> }
     <ol class="chart-list">
         @for (var i = 0; i < songs.Count; i++)
         {
@@ -28,8 +29,9 @@ else
                 <Cover ArtKey="@(s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl))" Size="48" />
                 <span class="chart-text"><b>@s.Title</b><small>@s.Artist</small>@if (jb is not null && have is null) { <span class="track-dl @(jb.Stage == DownloadStage.Failed ? "bad" : jb.Stage == DownloadStage.Done ? "ok" : "")"><i aria-hidden="true"></i>@jb.Message@(jb.Current is { } c && !jb.Finished ? " · " + OpenSourceSettings.Name(c) : jb.Source is { } src ? " · from " + OpenSourceSettings.Name(src) : "")</span> }
                     else if (have is not null) { <DownloadTag Session="Session" Artist="@have.Artist" Title="@have.Title" Track="have" /> }</span>
-                @if (have is not null) { <button class="btn" @onclick="() => Player.Play([have], 0, current_name)"><Icon Name="play" Size="16" />Play</button> }
-                else if (Downloads.Allowed) { <button class="btn" disabled="@(!Session.Services.Any || jb is { Finished: false })" @onclick="() => Downloads.Song(Session, s)"><Icon Name="download" Size="16" />@(jb is { Finished: false } ? "Downloading…" : jb is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button> }
+                @* one catalog (4l0): every song plays, the rest of the chart after it; its file can still be asked for *@
+                @if (have is null && Downloads.Allowed) { <button class="btn" disabled="@(!Session.Services.Any || jb is { Finished: false })" @onclick="() => Downloads.Song(Session, s)"><Icon Name="download" Size="16" />@(jb is { Finished: false } ? "Downloading…" : jb is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button> }
+                <button class="btn" aria-label="@($"Play {s.Title}")" @onclick="() => PlayFrom(s)"><Icon Name="play" Size="16" />Play</button>
             </li>
         }
     </ol>
@@ -41,6 +43,9 @@ else
     UserState State => States.For(Session);
     int current; bool loading = true; List<CatalogSong> songs = [];
     string current_name => ChartsService.Available.FirstOrDefault(c => c.Id == current).Name ?? "Chart";
+
+    Task PlayFrom(CatalogSong s) =>
+        Player.Play(RadioStations.Queue(songs.Select(x => new WebTrack(x.Title, x.Artist, x.DurationMs)), (t, a) => Lib.Find(t, a) ?? Lib.FindLoose(t, a)), Math.Max(0, songs.IndexOf(s)), current_name);
 
     Action? onJobs;
     protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); onJobs = () => InvokeAsync(StateHasChanged); Downloads.Subscribe(Session, onJobs); await Pick(0); }

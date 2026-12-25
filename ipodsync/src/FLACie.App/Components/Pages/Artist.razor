@@ -4,7 +4,7 @@
 @{ var a = Lib.ArtistNamed(Uri.UnescapeDataString(Name)); }
 @if (a is null)
 {
-    @if (Session.Loading) { <Skeleton Label="Loading…" /> } else { <EmptyState Glyph="songs" Line="This artist isn't in your library."><a class="btn" href="/artists">All artists</a></EmptyState> }
+    @if (Session.Loading) { <Skeleton Label="Loading…" /> } else { <EmptyState Glyph="songs" Line="This artist couldn't be found."><a class="btn" href="/artists">All artists</a></EmptyState> }
 }
 else
 {

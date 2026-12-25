@@ -96,6 +96,15 @@ test('the phone app makes a share through /api/share and gets the link back', as
   expect(empty.status()).toBe(400);
 });
 
+test('a shared song that is no file here is a song like any other: it plays at a tap, and nothing says it is not here', async ({ page }) => {   // 4l0
+  await signIn(page);
+  const r = await page.request.post('/api/share', { data: { kind: 'playlist', name: 'Half and half', entries: [{ p: 'x', t: 'Lab 2', a: 'Hires Lab' }, { p: 'y', t: 'Lantern Nowhere', a: 'Nobody Here' }] } });
+  await page.goto((await r.json()).url);
+  const far = page.locator('.track', { has: page.locator('.track-title', { hasText: /^Lantern Nowhere$/ }) }); await expect(far).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('main')).not.toContainText(/in your library|you don't have/i);
+  await far.locator('.track-main').click(); await expect(page.locator('.player .bar-text b')).toHaveText('Lantern Nowhere', { timeout: 20_000 });
+});
+
 test('the phone opens a share link through /api/share/{id}: the shared songs as a list; a made-up id is 404', async ({ page }) => {
   await signIn(page);
   const r = await page.request.post('/api/share', { data: { kind: 'playlist', name: 'Read back', entries: [{ p: 'x', t: 'Lab 2', a: 'Hires Lab' }] } });

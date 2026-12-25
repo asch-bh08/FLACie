@@ -69,21 +69,14 @@ public class RadioStationsTests
     public void a_station_plays_the_library_file_where_there_is_one_and_streams_the_rest()
     {
         var songs = new List<WebTrack> { new("One", "X", 180_000), new("Two & Three", "Y Z", 0), new("Four", "W") };
-        var q = RadioStations.Queue(songs, (t, a) => t == "Four" ? Lib(t, a) : null, onlyMine: false);
+        var q = RadioStations.Queue(songs, (t, a) => t == "Four" ? Lib(t, a) : null);
         Assert.Equal(3, q.Count);
         Assert.Equal("/api/stream?artist=X&title=One&dur=180", q[0].Path);
         Assert.Equal(TrackSource.Cloud, q[0].Source);
         Assert.Equal(180_000, q[0].DurationMs);
         Assert.Equal("/api/stream?artist=Y%20Z&title=Two%20%26%20Three&dur=0", q[1].Path);
         Assert.Equal("/lib/Four", q[2].Path);
-    }
-
-    [Fact]
-    public void only_songs_i_have_leaves_the_streams_out()
-    {
-        var songs = new List<WebTrack> { new("One", "X"), new("Four", "W") };
-        var q = RadioStations.Queue(songs, (t, a) => t == "Four" ? Lib(t, a) : null, onlyMine: true);
-        Assert.Equal(["/lib/Four"], q.Select(t => t.Path));
+        Assert.All(q, t => Assert.Equal(0, t.AddedMs));   // no time of its own: a row said "Recently downloaded" of a song that never was (4l0)
     }
 
     [Fact]

@@ -188,7 +188,14 @@ public sealed class DjAskService(DjAskEngine engine, DjService dj, DjClips clips
         if (a.Title is { } t) o["title"] = t;
         if (a.Shuffle) o["shuffle"] = true;
         if (a.Replace) o["replace"] = true;
-        if (a.Wait is { } w) o["wait"] = new JsonObject { ["artist"] = w.Artist, ["title"] = w.Title };
+        if (a.Wait is { } w) 
+        {
+            // the playlist it goes into and the shuffle after it too: left out, the phone fetched the song and never added it (4i7)
+            var wait = new JsonObject { ["artist"] = w.Artist, ["title"] = w.Title };
+            if (w.AddTo is { Length: > 0 } to) wait["addTo"] = to;
+            if (w.Shuffle) wait["shuffle"] = true;
+            o["wait"] = wait;
+        }
         if (a.Steps is { } steps) o["steps"] = new JsonArray(steps.Select(x => (JsonNode)Json(x)).ToArray());
         return o;
     }
@@ -212,6 +219,11 @@ public static class DjAskEndpoints
         services.AddSingleton<DjAskService>();
     }
 
+    /// <summary>The songs a player says it played lately, as this library's own paths: the phone keeps its songs under other addresses, so its list told the
+    /// picks nothing (24 Dec, 4i7). By path, else by the Jellyfin item in the address; the ones not known here are left out.</summary>
+    public static List<string> Known(IEnumerable<string> paths, Func<string, Track?> byPath, Func<string, Track?> byItem) =>
+        paths.Select(p => (byPath(p) ?? (Matching.JellyfinIdIn(p) is { } id ? byItem(id) : null))?.Path).OfType<string>().ToList();
+
     public static void MapDjAsk(this WebApplication app)
     {
         // the DJ helper (2g5): "how do I ..." -> the line, the page and the button to light; the same answers on the web and the phone. Only
@@ -231,6 +243,7 @@ public static class DjAskEndpoints
             if (current is null && body["currentSong"] is JsonObject cs && cs["title"] is JsonValue ctv && ctv.TryGetValue<string>(out var ct) && cs["artist"] is JsonValue cav && cav.TryGetValue<string>(out var ca))
                 current = ask.UserOf(s).FindSong(ca, ct)?.Path;
             var recent = body["recent"] is JsonArray ra ? ra.OfType<JsonValue>().Select(v => v.TryGetValue<string>(out var x) ? x : null).OfType<string>().TakeLast(20).ToList() : [];
+            recent = Known(recent, s.FindByPath, s.Library.ByJellyfinId);
             // the search box's mic: words that are not a request are searched for on the phone (one parser, here)
             if (body["search"] is JsonValue sb && sb.TryGetValue<bool>(out var search) && search && DjAskRules.Parse(text) is null)
                 return Results.Text("{\"do\":\"search\",\"say\":\"\"}", "application/json");

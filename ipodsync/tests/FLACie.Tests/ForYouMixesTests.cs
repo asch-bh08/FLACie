@@ -244,6 +244,49 @@ public class ForYouMixesTests
         "genre:trance: o16-0 o14-0 o4-2 o12-2 o4-1 o2-1 o0-1 o2-2 o6-0 o8-2 o10-2 o6-2 o4-0 o10-0 o16-1 o0-2 o16-2 o14-2 o18-2 o8-0 o18-1 o14-1 o18-0 o0-0 o6-1 o12-0 o8-1 o12-1 o10-1 o2-0" + "\n" +
         "decade:1990: o8-0 o12-0 o10-0 o6-0 o0-1 o14-0 o4-1 o17-2 o3-1 o5-0 o15-0 o19-1 o11-0 o5-1 o15-1 o11-2 o19-2 o9-0 o7-1 o13-2 o7-0 o17-0 o1-0 o2-1 o6-2 o18-1 o10-2 o12-1 o16-2 o18-2 o16-0 o2-2 o4-0 o0-2 o14-1 o13-1 o9-2 a4 o3-0 a0";
 
+    /// <summary>Hard cases together: versions named without brackets, under the remixer, by two artists; a guest in half the credits; no tag, a rare one; one artist
+    /// with most of the library. The phone's test (thePhoneMakesTheSameMixesOfAHardLibrary) has the same songs, plays and answer.</summary>
+    static List<Track> HardLibrary()
+    {
+        var l = new List<Track>();
+        foreach (var n in Enumerable.Range(0, 24)) l.Add(Song($"s{n}", $"Glow {n}", n % 3 == 0 ? "Star feat. Guest" : "Star", "Hyperflip", 2004));
+        foreach (var n in Enumerable.Range(0, 6)) { l.Add(Song($"e{n}", $"Glow {n} Extended Mix", "Star", "Hyperflip", 2004)); l.Add(Song($"m{n}", $"Glow {n} (Junior Remix)", "Junior & Star", "", 2005)); l.Add(Song($"v{n}", $"Glow {n} - Live", "Star", "", 2006)); }
+        foreach (var n in Enumerable.Range(0, 12)) foreach (var k in Enumerable.Range(0, 3)) l.Add(Song($"q{n}-{k}", $"Hush {n} {k}", $"Quiet {n}"));
+        foreach (var n in Enumerable.Range(0, 14)) foreach (var k in Enumerable.Range(0, 3)) l.Add(Song($"t{n}-{k}", $"Pulse {n} {k}", $"Tekno {n}", n % 2 == 0 ? "Techno" : "House", 1998 + n));
+        l.Add(Song("x", "Glow 1", "Somebody Else", "Techno", 2001)); l.Add(Song("blank", "", "Nameless", "Techno", 2001));
+        return l;
+    }
+    static List<ForYouMix> HardMixes() => ForYouMixes.Build(HardLibrary(), new Dictionary<string, int> { ["s0"] = 12, ["e1"] = 20, ["m2"] = 7, ["s9"] = 3, ["t1-0"] = 6, ["t4-1"] = 5, ["q3-0"] = 2 }, ["s5", "t2-2"], ["e1", "s0", "t1-0"], 20446,
+        new(Together: (a, b) => a == "star" && b.Length == 7 && b.StartsWith("quiet ") && b[6] < '8' ? 0.9 : 0, NewShare: 0.5));
+
+    [Fact]
+    public void The_phone_makes_the_same_mixes_of_a_hard_library() => Assert.Equal(HardTwin, string.Join("\n", HardMixes().Select(m => m.Id + ": " + string.Join(" ", m.Tracks.Select(t => t.Path)))));
+    const string HardTwin =
+        "daily0: q0-0 q2-2 q3-0 blank t1-0 t0-2 s12 q4-1 q5-0 q1-2 q7-2 m2 s10 q5-1 q6-2 t2-2 t4-1 t13-2 t6-1 t5-0 s9 q6-1 q1-1 q4-0 q0-2 q2-0 q3-2 q9-2 t3-0 q7-0" + "\n" +
+        "daily1: t5-2 t3-2 t7-2 t11-2 t10-1 t12-0 t10-0 t8-1 t6-0 t4-0 t0-0 t4-2 t0-1 t8-2 t12-1 t2-0 t1-2 t3-1 t5-1 t7-0 t9-1 t11-1 t13-1 t9-2 t13-0 t1-1 t2-1 x t6-2 s0" + "\n" +
+        "daily2: s4 q5-2 t10-2 t7-1 q10-1 q9-0 q10-2 q11-0 q10-0 q8-0 q1-0 q0-1 q11-2 q8-2 q6-0 t12-2 t8-0 t11-0 s6 q7-1 e1 q4-2 q8-1 q9-1 q3-1 q11-1 t9-0 s5 q2-1" + "\n" +
+        "suggested: q6-1 t3-2 t7-1 t9-0 t11-2 t6-0 blank x t8-0 t10-1 t4-1 m2 t0-1 t1-2 t5-0 s5 q4-1 q8-1 q3-0 q1-1 q11-0 q2-1 q7-0 q0-0 t13-2 t12-1 t2-2 s9 q5-1 q10-2" + "\n" +
+        "repeat: e1 s0 m2 t1-0 t4-1 s9 q3-0" + "\n" +
+        "rediscover: t2-2 t4-1 s9 q3-0 m2 s5" + "\n" +
+        "discover: t2-1 blank t4-2 t7-2 t9-1 t11-0 t13-2 t1-2 t3-1 x t0-0 t10-0 t6-1 s10 q3-1 q1-0 q0-2 q6-1 q10-1 q4-0 q5-2 q7-2 q11-2 s11 q2-2 q9-2 t5-1 t8-0 t12-1 q8-2" + "\n" +
+        "genre:techno: t6-0 t4-1 blank t4-0 x t6-1 t8-2 t6-2 t8-1 t10-1 t12-1 t10-0 t12-2 t10-2 t8-0 t12-0 t4-2 t2-2 t0-1 t2-0 t0-2 t2-1 t0-0" + "\n" +
+        "genre:house: t11-2 t9-0 t7-0 t5-0 t3-2 t1-2 t3-1 t1-1 t5-1 t7-2 t5-2 t7-1 t9-1 t11-1 t13-0 t11-0 t13-1 t9-2 t13-2 t3-0 t1-0" + "\n" +
+        "decade:2000: t3-2 t5-1 t7-2 t5-0 t9-1 t11-2 t5-2 t4-2 x t2-2 t6-0 t8-2 t10-1 t4-1 t2-0 t4-0 t10-2 t11-1 t9-2 t7-1 t3-0 t7-0 t8-0 t10-0 blank t2-1 t6-2 t3-1 t9-0 t11-0 s5 t6-1 s0 m2 s9 t8-1 s14";
+
+    [Fact]
+    public void No_mix_of_a_hard_library_is_one_artist_or_one_song()
+    {
+        var mixes = HardMixes(); Assert.Equal("Star and similar", Daily(mixes).Subtitle);   // (not "Star feat. Guest")
+        Assert.All(Enumerable.Range(0, 8), n => Assert.Contains(Daily(mixes).Tracks, t => t.Artist == $"Quiet {n}"));   // no scene knows the tag: listening says who goes with them
+        foreach (var m in mixes)
+        {
+            Assert.Equal(m.Tracks.Count, m.Tracks.Select(t => t.Path).Distinct().Count());   // (a song without a title is no exception)
+            Assert.All(Enumerable.Range(0, 24), n => Assert.True(m.Tracks.Count(t => t.Artist != "Somebody Else" && SongVersions.Of(t) == $"glow {n}") <= 1, $"{m.Id}: Glow {n}"));
+            if (m.Id != "repeat") Assert.True(m.Tracks.Count(t => t.Artist.StartsWith("Star")) <= ForYouMixes.MostPerArtist, m.Id);
+        }
+        Assert.Equal(ForYouMixes.Length, Daily(mixes).Tracks.Count);
+    }
+
     [Fact]
     public void How_much_new_comes_next_and_on_Home_follows_the_person()
     {

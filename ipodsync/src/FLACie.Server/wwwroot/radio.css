@@ -1,9 +1,9 @@
 /* Radio (owner, 12 Dec, canvas page 3): station covers are a soft glow of one colour per name with a RADIO tag and the name big at the bottom */
 .radio-page { display: flex; flex-direction: column; gap: 28px; padding-bottom: 24px; }
-.radio-head .k-title { margin: 2px 0 14px; }
+.radio-head { margin-top: 2px; }
 .radio-make { display: flex; align-items: center; gap: 10px; max-width: 620px; padding: 10px 14px; border-radius: 14px; background: var(--k-glass-fill, #ffffff12); border: 1px solid var(--k-glass-rim, #ffffff24); }
 .radio-make input { flex: 1; min-width: 0; background: none; border: 0; color: inherit; font: inherit; font-size: 16px; outline: none; }
-.radio-sec .k-h2 { margin: 0; }
+.radio-sec .k-h2, .radio-one .radio-up { margin: 0; font: 400 clamp(26px, 2.6vw, 34px)/1.05 var(--k-serif); letter-spacing: 0; }
 .radio-sub { margin: 4px 0 14px; opacity: .72; font-size: var(--k-type-meta); }
 .radio-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 18px; }
 .radio-tile { display: flex; flex-direction: column; gap: 4px; color: inherit; text-decoration: none; min-width: 0; }
@@ -142,14 +142,20 @@
 .mix-tile .radio-tile-sub { padding: 0 2px; }
 
 /* 4i4 (24 Dec, mockup J): the tuner, its three kinds and what is on under it */
+/* 4k7 (25 Dec): the page wears the colour of the station under the needle (--th, flacie.js; --th0 before the script runs), and the dial is glass in it */
+.radio-page.dab, .radio-page.own, .radio-page.mix { --hue: var(--th, var(--th0, 20)); position: relative; isolation: isolate; }
+.radio-page:is(.dab, .own, .mix)::before { content: ""; position: absolute; z-index: -1; inset: -90px -16px auto; height: 760px; background-color: hsl(var(--hue) 62% 34%); opacity: .62; -webkit-mask-image: radial-gradient(75% 100% at 50% 0, #000, #0000); mask-image: radial-gradient(75% 100% at 50% 0, #000, #0000); transition: background-color .5s var(--m-ease, ease); pointer-events: none; }
+@media (min-width: 761px) { .radio-page:is(.dab, .own, .mix)::before { inset-inline: -24px; -webkit-mask-image: radial-gradient(50% 100% at 50% 0, #000, #0000); mask-image: radial-gradient(50% 100% at 50% 0, #000, #0000); } }
+:root[data-theme="light"] .radio-page:is(.dab, .own, .mix)::before { background-color: hsl(var(--hue) 70% 74%); }
 .radio-page { --rk: #ff9a80; } .radio-page.own { --rk: #73d8e4; } .radio-page.mix { --rk: #cbb0ff; }
 .radio-tune { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .radio-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; border-radius: 16px; background: var(--k-glass-fill, #ffffff12); }
 .radio-kinds button { min-height: 44px; padding: 4px; border: 0; border-radius: 13px; background: none; color: inherit; font: inherit; font-weight: 650; line-height: 1.15; cursor: pointer; transition: background .2s, color .2s; }
 .radio-kinds button.on { background: var(--rk); color: #121212; }
 .radio-say { display: flex; gap: 10px; align-items: flex-start; margin: 0 2px; line-height: 1.35; } .radio-say > :first-child { flex: none; color: var(--rk); }
-.tuner { position: relative; overflow: hidden; border-radius: 24px; border: 1px solid #ffffff1f; background: linear-gradient(#16191c, #0c0e10); color: #fff; box-shadow: inset 0 14px 34px #000a; }
-.tuner::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: #ff5a4d; box-shadow: 0 0 14px #ff5a4d; pointer-events: none; }
+.tuner { position: relative; overflow: hidden; border-radius: 24px; border: 1px solid #ffffff26; background: linear-gradient(#ffffff17, #ffffff08), #0b0d0f8c; color: #fff; box-shadow: inset 0 1px 0 #ffffff1f; }
+/* the needle: a mark at the top and one through the scale, so it crosses no face and no name */
+.tuner::before, .tuner::after { content: ""; position: absolute; z-index: 2; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: #ff5a4d; box-shadow: 0 0 12px #ff5a4d; pointer-events: none; } .tuner::before { top: 0; height: 12px; border-radius: 0 0 2px 2px; } .tuner::after { bottom: 0; height: 28px; border-radius: 2px 2px 0 0; }
 .tuner-reel { position: relative; z-index: 1; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 calc(50% - 64px); cursor: grab; user-select: none; -webkit-user-select: none; overscroll-behavior-x: contain; }
 .tuner-reel::-webkit-scrollbar { display: none; } .tuner-reel.drag { scroll-snap-type: none; cursor: grabbing; }
 .tuner-reel:focus-visible { outline: 3px solid var(--rk, #fff); outline-offset: -3px; border-radius: 24px; }
@@ -161,17 +167,17 @@
 .tuner-face.mix { border-radius: 22%; background: linear-gradient(145deg, hsl(var(--rt-h) 62% 48%), hsl(var(--rt-h) 55% 18%)); }
 .tuner-face b { font-size: calc(var(--s) * .3); font-weight: 800; letter-spacing: -.03em; }
 .tuner-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 15%; background: #fff; }
-/* (its own dark ground: the needle went between its letters) */
-.tuner-name { position: relative; padding: 0 5px; border-radius: 6px; background: #0e1113; font-size: var(--k-type-meta); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; opacity: var(--o, .55); text-shadow: 0 0 5px #0c0e10, 0 0 8px #0c0e10; }
+.tuner-stop.on .tuner-face { box-shadow: 0 8px 24px #0009, 0 0 0 3px #fff; }
+.tuner-name { padding: 0 5px; font-size: var(--k-type-meta); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; opacity: var(--o, .55); }
 .tuner.mini .tuner-stop { padding: 9px 4px 26px; } .tuner.mini .tuner-face { --s: 48px; }
 .tuner-empty p { margin: 0; }
-.tuner-empty { min-height: 170px; display: grid; place-items: center; align-content: center; gap: 14px; padding: 20px; text-align: center; border-radius: 24px; border: 1px solid #ffffff1f; background: linear-gradient(#16191c, #0c0e10); color: #fffc; }
+.tuner-empty { min-height: 170px; display: grid; place-items: center; align-content: center; gap: 14px; padding: 20px; text-align: center; border-radius: 24px; border: 1px solid #ffffff26; background: linear-gradient(#ffffff17, #ffffff08), #0b0d0f8c; color: #fffc; }
 .tuner-now { display: flex; align-items: center; gap: 12px; } .tuner-now > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.tuner-now b { font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; } .tuner-now small { font-size: var(--k-type-meta); opacity: .78; overflow-wrap: anywhere; }
+.tuner-now b { font: 400 clamp(30px, 3.4vw, 44px)/1.04 var(--k-serif); overflow-wrap: anywhere; text-wrap: balance; } .tuner-now b i { font-style: italic; } .tuner-now small { font-size: var(--k-type-meta); opacity: .78; overflow-wrap: anywhere; }
 .tuner-air { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 750; letter-spacing: .02em; color: var(--rk); }
 .tuner-btn { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--k-glass-fill, #ffffff17); color: inherit; cursor: pointer; transition: transform .12s; }
-.tuner-btn:active { transform: scale(var(--k-press)); } .tuner-btn.on { color: var(--accent, #4ee0a1); } .tuner-btn.go { background: var(--accent, #4ee0a1); color: var(--on-accent, #17100a); }
-@media (prefers-reduced-motion: reduce) { .radio-kinds button, .tuner-btn { transition: none; } }
+.tuner-btn:active { transform: scale(var(--k-press)); } .tuner-btn.on { color: var(--accent, #4ee0a1); } .tuner-btn.go { background: var(--accent, #4ee0a1); color: var(--on-accent, #17100a); } .tuner-now .tuner-btn.go { width: 60px; height: 60px; border-radius: 18px; }
+@media (prefers-reduced-motion: reduce) { .radio-kinds button, .tuner-btn, .radio-page::before { transition: none !important; } }
 /* the station on air at the top of Home (4i4) */
 .onair { flex: none; width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 66px; margin-bottom: 14px; padding: 8px 9px 8px 11px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--ink, #fff) 14%, transparent); background: var(--k-glass-fill, #ffffff14); }
 .onair-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; border-radius: 12px; }

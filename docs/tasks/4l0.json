@@ -1,0 +1,79 @@
+{
+ "parts": [
+  {
+   "name": "Mix page: no button for own songs only, no library count, no words about streaming, no Streaming label on rows; Play plays the whole mix",
+   "web": "3v2-station-search.spec: Play plays every song of the mix, no second button, no count, no Streaming label; 4 passed 25 Dec; RadioStationsTests 9 passed",
+   "phone": null
+  },
+  {
+   "name": "A song that is not in the library plays from the mix, also from Start a radio",
+   "web": "3v2-station-search.spec: a press on a row plays the whole mix, songs that are no file here included; RadioStationsTests Queue with and without files",
+   "phone": null
+  },
+  {
+   "name": "Without a connection the mix plays what is saved",
+   "web": "none: the website itself needs the connection; the bar says so when it is lost",
+   "phone": null
+  },
+  {
+   "name": "A row never says Streaming and Recently downloaded at once",
+   "web": "RadioStationsTests: a streamed row carries no added date, so Recently downloaded cannot show; 3v2 spec finds no Streaming on a row",
+   "phone": null
+  },
+  {
+   "name": "The other pages: search, playlists, albums, shared links, What's this song say nothing about in or not in your library",
+   "web": "Search, playlist, album, artist, shared link and song finding: 1i, 1z-search-top, 1z-recognise-fetch, 3r3 and 1z-share specs green 25 Dec",
+   "phone": null
+  },
+  {
+   "name": "A word test keeps such words out of both apps",
+   "web": "WordsTests.No_page_says_which_songs_are_in_the_library_and_which_are_not: 40 passed 25 Dec",
+   "phone": null
+  },
+  {
+   "name": "New before and after",
+   "web": "Mix page and search, phone and desktop size, before and after on the Hub, looked at 25 Dec",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "3v2-station-search.spec 'a mix fits every size': 320x568, 390, 820, 1280, 1920, nothing past a side, nothing cut; passed 25 Dec",
+   "phone": null
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "3v2 spec: a mix that cannot be made says so with a way back; search with nothing found says so while albums load; long names",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "same spec: five sizes, also with a name of 103 letters without a space (it ran off the screen: fixed)",
+   "phone": null
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "A song of a playlist, an album or a shared link that is no file here plays at a tap, like any other row",
+   "web": "1z-share.spec: a shared song that is no file here plays at a tap; same code in Playlist.razor",
+   "phone": null
+  }
+ ]
+}

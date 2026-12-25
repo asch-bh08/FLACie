@@ -73,10 +73,10 @@
     if (more is not null) { albums = [.. albums, .. more.Albums]; artists = [.. artists, .. more.Artists]; }
     var moreSongs = more?.Songs ?? [];
 }
-@if (ranked && fuzzy && Link is null)
+@if (ranked && fuzzy && Link is null && (ShowEmpty || songs.Count + albums.Count + artists.Count > 0))
 {
     <p class="x-hint" role="status">
-        @if (songs.Count + albums.Count + artists.Count == 0) { <span>Nothing in your library matches “@q”@(X.AnyFilter ? " with these filters" : "").</span> }
+        @if (songs.Count + albums.Count + artists.Count == 0) { <span>Nothing matches “@q”@(X.AnyFilter ? " with these filters" : "").</span> }
         else
         {
             <span>No exact match for “@q”@(suggestion.Length > 0 ? "." : ", so these are the closest.")&nbsp;</span>
@@ -206,7 +206,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
                 <div class="sr-hero-text">
                     <a class="sr-hero-title" href="/artist/@Uri.EscapeDataString(topArtist.Name)" @onclick="Noop" @onclick:stopPropagation>@topArtist.Name</a>
                     <span class="sr-hero-sub">Artist</span>
-                    <span class="pills"><span class="badge plain">@Count(topArtist) @(Count(topArtist) == 1 ? "song" : "songs")</span><span class="sr-have">In your library</span></span>
+                    <span class="pills"><span class="badge plain">@Count(topArtist) @(Count(topArtist) == 1 ? "song" : "songs")</span></span>
                 </div>
                 <button class="sr-play" aria-label="@(On(topArtist.Tracks) ? "Pause" : "Play") @topArtist.Name" @onclick="() => PlayOnly(topArtist.Tracks.Where(X.Allows).ToList(), topArtist.Name)" @onclick:stopPropagation title="@(On(topArtist.Tracks) ? "Pause" : "Play") @topArtist.Name"><Icon Name="@(On(topArtist.Tracks) ? "pause" : "play")" Size="22" /></button>
             </div>
@@ -233,7 +233,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
                 <div class="sr-hero-text">
                     <a class="sr-hero-title" href="@AlbumLink(topAlbum)" @onclick="Noop" @onclick:stopPropagation>@topAlbum.Name</a>
                     <span class="sr-hero-sub">Album · @(ht.AlbumArtist.Length > 0 ? ht.AlbumArtist : ht.Artist)@(hy > 0 ? " · " + hy : "")</span>
-                    <span class="pills"><span class="badge plain">@Count(topAlbum) @(Count(topAlbum) == 1 ? "song" : "songs")</span><span class="sr-have">In your library</span></span>
+                    <span class="pills"><span class="badge plain">@Count(topAlbum) @(Count(topAlbum) == 1 ? "song" : "songs")</span></span>
                 </div>
                 <button class="sr-play" aria-label="@(On(topAlbum.Tracks) ? "Pause" : "Play") @topAlbum.Name" @onclick="() => PlayOnly(topAlbum.Tracks.Where(X.Allows).ToList(), topAlbum.Name)" @onclick:stopPropagation title="@(On(topAlbum.Tracks) ? "Pause" : "Play") @topAlbum.Name"><Icon Name="@(On(topAlbum.Tracks) ? "pause" : "play")" Size="22" /></button>
             </div>
@@ -245,14 +245,14 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
         else if (heroSong is not null)
         {
             @* the song itself, big, in Now Playing's look: its cover's colours, the serif title with the last word in italics, the format chip, what it is
-               to you ("In your library"), Play and the song's menu (owner, 25 Nov) *@
+               to you, Play and the song's menu (owner, 25 Nov) *@
             var hs = heroSong; var fmt = QuickFormats.Of(hs); var facts = FormatIndex.Current?.Get(hs);
             var hsArtist = hs.AlbumArtist.Length > 0 ? hs.AlbumArtist : hs.Artist;
             <div class="sr-hero song sr-best sr-tint" data-tint="@HeroArt" @ref="heroEl" @onclick="() => PlayFull([hs], context)">
                 <button class="sr-art sr-cover" aria-label="Play @hs.Title and open the player" @onclick='() => PlayFull([hs], context)' @onclick:stopPropagation><Cover ArtKey="@(Art.KeyFor(hs))" Size="232" Class="square" Eager="true" /></button>
                 <div class="sr-hero-text">
                     <span class="sr-hero-title">@Lead(hs.Title)<i>@Last(hs.Title)</i></span>
-                    <span class="sr-hero-sub"><a href="/artist/@Uri.EscapeDataString(hsArtist)" @onclick="Noop" @onclick:stopPropagation>@hs.Artist</a>@(FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is { } orig ? " · " + orig : hs.Album.Length > 0 ? " · " + hs.Album : "")@(hs.Year > 0 && FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is null ? " · " + hs.Year : "")<span aria-hidden="true"> · </span><span class="sr-have">In your library</span></span>
+                    <span class="sr-hero-sub"><a href="/artist/@Uri.EscapeDataString(hsArtist)" @onclick="Noop" @onclick:stopPropagation>@hs.Artist</a>@(FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is { } orig ? " · " + orig : hs.Album.Length > 0 ? " · " + hs.Album : "")@(hs.Year > 0 && FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is null ? " · " + hs.Year : "")</span>
                     <span class="pills">
                         @if (fmt.Length > 0) { <span class="badge fmt @(fmt == "HI-RES" ? "hires" : FLACie.Core.MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "")">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)</span> }
                         @if (facts is { Depth: > 0, Rate: > 0 }) { <span class="badge plain">@facts.Depth-bit / @((facts.Rate / 1000.0).ToString("0.#")) kHz</span> }
@@ -320,7 +320,7 @@ else
 }
 @if (ShowEmpty && songs.Count == 0 && albums.Count == 0 && artists.Count == 0 && plays.Count == 0 && genres.Count == 0 && !(ranked && fuzzy))
 {
-    <p class="status">@(!ranked ? "Nothing in your library yet." : X.AnyFilter ? "Nothing in your library matches “" + q + "” with these filters." : "Nothing in your library matches “" + q + "”.")</p>
+    <p class="status">@(!ranked ? "Nothing in your library yet." : X.AnyFilter ? "Nothing matches “" + q + "” with these filters." : "Nothing matches “" + q + "”.")</p>
 }
 @code {
     /// <summary>The one Songs list (owner, 11 Dec: never Songs + More songs): the found songs (the catalog's mixed in by the page), then more of

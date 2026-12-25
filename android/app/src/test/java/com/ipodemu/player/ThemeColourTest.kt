@@ -105,6 +105,14 @@ class ThemeColourTest {
         assertEquals("green", plain(null, null, null, gr, r)); assertEquals("red", plain(null, null, null, null, r)); assertEquals("the fixed colour", null, plain())
     }
 
+    @Test fun a_pages_buttons_wear_its_own_cover_or_what_is_around_it() {
+        // an album of the library and one found online alike
+        assertSame(blue, ThemeColour.buttons(blue, red) { yellow })
+        assertSame("a grey cover leaves the colour around it", red, ThemeColour.buttons(grey, red) { yellow })
+        assertSame("no cover yet", red, ThemeColour.buttons(null, red) { yellow })
+        assertSame(yellow, ThemeColour.buttons(grey, null) { yellow })
+    }
+
     @Test fun a_grey_cover_is_passed_over() {
         assertEquals("blue", plain(g, b)); assertEquals("yellow", plain(g, g, y)); assertEquals("yellow", plain(null, g, y)); assertEquals(null, plain(g, g, g, g, g))
     }

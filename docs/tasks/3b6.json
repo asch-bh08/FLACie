@@ -13,12 +13,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "fit check on this code, 25 Dec: every width 300 to 2000 px in 20 px steps, short and tall, bar, chip and Now Playing: 0 new problems (Now Playing's Info)",
-   "phone": null
+   "phone": "Song info looked at in 320, 320 big text and S22 big text: album and year whole"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at the pictures its test keeps, 1440 and 390, 25 Dec: right; no before picture, it was built before pictures were kept",
-   "phone": null
+   "phone": "looked at Song info of a copy without tags and of a song with no album at all, run 51760568086: album 2011 Quiet Album from the match, and no empty line where nothing is known; before it said nothing"
   }
- ]
+ ],
+ "done": true
 }

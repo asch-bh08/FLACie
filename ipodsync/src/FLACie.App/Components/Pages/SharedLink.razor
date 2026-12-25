@@ -30,7 +30,7 @@ else
         <div class="pl-hero-text">
             @{ var (head, last) = SplitTitle(sh.Name); }
             <h1>@head<i>@last</i></h1>
-            <p class="sub pl-facts"><KindMark Kind="@(sh.Kind == "song" ? "Song" : "Playlist")" Mark="@(sh.Kind == "song" ? "note" : "playlists")" />Shared by @sh.By · @(sh.Entries.Count == 1 ? "1 song" : sh.Entries.Count + " songs")@(Session.Loading ? " · finding them in your library…" : missing.Count > 0 ? $" · {found.Count} in your library" : "")</p>
+            <p class="sub pl-facts"><KindMark Kind="@(sh.Kind == "song" ? "Song" : "Playlist")" Mark="@(sh.Kind == "song" ? "note" : "playlists")" />Shared by @sh.By · @(sh.Entries.Count == 1 ? "1 song" : sh.Entries.Count + " songs")@(Session.Loading ? " · finding them…" : "")</p>
             <div class="chips">
                 <button class="btn primary pl-play" @onclick="() => Player.PlayInOrder(found, sh.Name)" disabled="@(found.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /></button>
                 @if (found.Count > 1) { <button class="btn pl-shuffle" @onclick="() => Player.ShuffleAll(found, sh.Name)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button> }
@@ -43,20 +43,20 @@ else
         </div>
     </header>
     <div class="pl-main">
-        @if (!Session.Loading && found.Count == 0 && missing.Count == 0) { <p class="status">None of these songs are in your library yet.</p> }
+        @if (!Session.Loading && found.Count == 0 && missing.Count == 0) { <p class="status">None of these songs could be found.</p> }
         <TrackList Tracks="found" PlayContext="@sh.Name" />
         @if (missing.Count > 0)
         {
-            <section class="shelf missing-list" aria-label="Not in your library">
+            <section class="shelf missing-list" aria-label="More songs">
                 @* Download all is for administrators, or everyone when the Dashboard lets them; single songs for anyone, and nothing at all while the server doesn't download *@
-                <div class="shelf-head"><div><h2>Not in your library</h2><small>@(missing.Count == 1 ? "1 song" : missing.Count + " songs") you don't have yet</small></div>
+                <div class="shelf-head"><div><h2>More songs</h2><small>@(missing.Count == 1 ? "1 song" : missing.Count + " songs")</small></div>
                     @if (Downloads.MayBulk(Session)) { <button class="btn" disabled="@(!Session.Services.Any)" @onclick="() => Get(missing)"><Icon Name="download" Size="16" />Download all</button> }</div>
                 @if (Downloads.Allowed && !Session.Services.Any) { <p class="hint">Downloads aren't set up on this server, so these can't be fetched from here.</p> }
                 <ul class="tracks">
                     @foreach (var m in missing)
                     {
                         var e = m;
-                        <li class="track gone"><span class="track-main"><Cover Size="44" /><span class="track-text"><span class="track-title">@e.Title</span><span class="track-sub">@e.Artist</span><DownloadTag Session="Session" Artist="@e.Artist" Title="@e.Title" /></span></span>
+                        <li class="track"><button class="track-main" @onclick="() => PlayMore(missing, e, sh.Name)"><Cover Size="44" /><span class="track-text"><span class="track-title">@e.Title</span><span class="track-sub">@e.Artist</span><DownloadTag Session="Session" Artist="@e.Artist" Title="@e.Title" /></span></button>
                             @if (Downloads.Allowed) { <button class="btn" disabled="@(!Session.Services.Any || asked.Contains(Key(e)))" @onclick="() => Get([e])">@(asked.Contains(Key(e)) ? "Requested" : "Download")</button> }</li>
                     }
                 </ul>
@@ -97,6 +97,10 @@ else
         if (sh is null && !guessing) limits?.TryTake("share-miss", me, out _);
     }
     static (string, string) SplitTitle(string n) { n = n.Trim(); var i = n.LastIndexOf(' '); return i < 0 ? ("", n) : (n[..(i + 1)], n[(i + 1)..]); }
+    /// <summary>One catalog (4l0): a song that is no file here plays at a tap like any other, the rest of them after it.</summary>
+    Task PlayMore(IReadOnlyList<PlaylistEntry> songs, PlaylistEntry from, string name) =>
+        Player.Play(RadioStations.Queue(songs.Select(x => new WebTrack(x.Title, x.Artist)), (t, a) => Lib.Find(t, a)), songs.TakeWhile(x => !ReferenceEquals(x, from)).Count(), name);
+
     static string Key(PlaylistEntry e) => Matching.MatchKey(e.Title, e.Artist);
 
     // kept as the person's own playlist (named as shared, numbered when that name is taken), with the songs their library has

@@ -95,6 +95,16 @@ fun songKey(title: String, artist: String): String {
 }
 val Track.songKey: String get() = songKey(title, artist)
 
+/** What a queue calls one song (4j7, 25 Dec; the server's Matching.TuneKey is the same): the title without brackets, without what follows " - ", and without a
+ *  version written plainly behind it ("Dreamer Extended Mix"), whoever it is credited to: a remix often stands under the remixer's name, so [songKey] took
+ *  it for another song and it was played right after the song itself. Only for what plays next: search and "other versions" go by [songKey]. */
+fun tuneKey(title: String): String {
+    val core = songKey(title, "").substringBeforeLast('|')
+    return core.replace(versionTail, "").ifEmpty { core }
+}
+val Track.tuneKey: String get() = tuneKey(title)
+private val versionTail = Regex("""(?:\s+(?:extended|radio|club|original|single|album|short|video|vocal|dance|house|main|full|long|\d+|inch|dub|mix|remix|instrumental|acoustic))*\s+(?:mix|remix|edit|dub|version|instrumental|acoustic|rework|bootleg|vip)$""")
+
 private val bracketedPart = Regex("""[(\[]([^)\]]*)[)\]]""")
 private val otherRecording = Regex("""\b(?:mix|remix|vocal|dub|live|acoustic|instrumental|club|extended|rework|bootleg|vip|unplugged|demo|karaoke|a ?cappella|acapella|reprise|re-?original|re-?recorded|version)\b""", RegexOption.IGNORE_CASE)
 private val plainNote = Regex("""^\s*(?:\d{4}\s+)?(?:(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+version)?|(?:radio|single|album|original|short|video)\s+(?:edit|mix|version)|7\s*(?:''|"|”|-?\s*inch)\s*(?:single\s+)?(?:mix|edit|version)?|mono|stereo|explicit|clean|edit)(?:\s+\d{4})?\s*$""", RegexOption.IGNORE_CASE)

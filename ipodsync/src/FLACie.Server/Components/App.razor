@@ -63,10 +63,13 @@
         reconnectionOptions: { maxRetries: 200, retryIntervalMilliseconds: n => Math.min(1000 + n * 500, 5000) },
         // two questions before the connection, a round trip each, are left out (4i2): which libraries hook into the start (none: LookBundles), and how to connect.
         // The second only where a WebSocket has worked before in this browser: the note is taken away for each try and put back when it opens, so behind a proxy
-        // that stops letting WebSockets through the next try asks again, as ever, and finds another way
+        // that stops letting WebSockets through the next try asks again, as ever, and finds another way. Only for the page's first connection: a lost line's tries
+        // always ask first, because Blazor quietly tries again when the asking fails, but calls the page dead when anything after it does, and the page was then
+        // loaded anew with the music stopped (25 Dec, 4j6; 1h-lost-line.spec.ts)
         @((MarkupString)(Look.NoInitializers ? "initializers: { beforeStart: [], afterStarted: [] }," : ""))
         configureSignalR: b => {
-          const key = "flacie.ws"; let direct = false; try { direct = localStorage.getItem(key) === "1"; localStorage.removeItem(key); } catch { }
+          const key = "flacie.ws", first = !window.flacieLine; window.flacieLine = true; let direct = false;
+          if (first) try { direct = localStorage.getItem(key) === "1"; localStorage.removeItem(key); } catch { }
           const Socket = class extends WebSocket { constructor(...a) { super(...a); this.addEventListener("open", () => { try { localStorage.setItem(key, "1"); } catch { } }); } };
           b.withUrl("_blazor", direct ? { WebSocket: Socket, skipNegotiation: true, transport: 1 } : { WebSocket: Socket });
           b.withServerTimeout(90000); b.withKeepAliveInterval(10000);

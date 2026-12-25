@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Old emulators and Android tools shown with their sizes, removed after one Y",
+   "web": "squad/setup/setup-pc.ps1 (163a2d24a); setup-pc.yml checks on a clean machine that nothing old is touched without the Y",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

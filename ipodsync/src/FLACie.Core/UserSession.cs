@@ -669,10 +669,8 @@ public sealed class UserSession
         public readonly JsonArray? Favs, Rates; public readonly int FavCount, RateCount;
         readonly HashSet<string> favPaths = [], favKeys = [];
         readonly Dictionary<string, (int At, int Stars)> ratePaths = [], rateKeys = [];
-        public readonly Func<Track, int> Boost;
         public OwnSongs(JsonArray? favs, JsonArray? rates)
         {
-            Boost = t => (Favourite(t) ? 30 : 0) + (Stars(t) >= 4 ? 10 : 0);
             Favs = favs; Rates = rates; FavCount = favs?.Count ?? 0; RateCount = rates?.Count ?? 0;
             foreach (var f in (favs ?? []).OfType<JsonObject>()) { favPaths.Add(S(f, "p")); favKeys.Add(Matching.MatchKey(S(f, "t"), S(f, "a"))); }
             var at = 0;   // the newest first: of two entries for a song, the first in the list is the one meant
@@ -701,9 +699,16 @@ public sealed class UserSession
     }
 
     /// <summary>How far a search lifts this person's own song among close matches (<see cref="SearchRank.MaxBoost"/>): a favourite most, a good rating some.
-    /// The lists are gone through once, not once per song (<see cref="OwnSongs"/>).
-    /// One and the same function until a heart or a rating changes: the library keeps a search's answer by it.</summary>
-    public Func<Track, int> SearchBoost() => Own.Boost;
+    /// The lists are gone through once, not once per song (<see cref="OwnSongs"/>).</summary>
+    public Func<Track, int> SearchBoost()
+    {
+        // (the same one each time while the hearts and ratings are the same: Library.Search keeps its answers by it)
+        var mine = Own; if (boost is { } b && ReferenceEquals(b.For, mine)) return b.Boost;
+        Func<Track, int> now = t => (mine.Favourite(t) ? 30 : 0) + (mine.Stars(t) >= 4 ? 10 : 0);
+        boost = new(mine, now); return now;
+    }
+    sealed record BoostOf(object For, Func<Track, int> Boost);
+    volatile BoostOf? boost;
     /// <summary>This person's own song for search's Top result: a favourite, rated well, or played (the phone also counts one kept offline).</summary>
     public bool IsOwnSong(Track t) => SearchBoost()(t) > 0 || (t.JellyfinId is { } id && PlayStats.Any(p => p.Plays > 0 && string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)));
     public bool IsFavorite(Track t) => Own.Favourite(t);

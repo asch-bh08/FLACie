@@ -69,7 +69,8 @@ public sealed class AlexaStore
     public IReadOnlyList<AlexaLink> Links { get { lock (gate) return links.Select(l => new AlexaLink { Id = l.Id, Name = l.Name, Owner = l.Owner, LinkedAt = l.LinkedAt, LastSeen = l.LastSeen, CanNotify = l.CanNotify, Locale = l.Locale }).ToList(); } }
 
     // a file that could not be read at the start is taken in before the first change: its links are people's, and its settings count over the ones nobody set
-    void Take(State s) { cfg = s.Config ?? cfg; foreach (var l in s.Links ?? []) if (links.All(x => x.Id != l.Id)) links.Add(l); }
+    bool allRevoked;   // every link was taken back while the file could not be read: the ones in it do not come back with it
+    void Take(State s) { cfg = s.Config ?? cfg; if (!allRevoked) foreach (var l in s.Links ?? []) if (links.All(x => x.Id != l.Id)) links.Add(l); }
     void Save() => kept.Save(() => new State { Config = cfg, Links = links }, adopt: Take);
 
     public static string OwnerOf(JellyfinAccount a) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("flacie-owner|" + a.Server + "|" + a.UserId)))[..16];
@@ -183,11 +184,11 @@ public sealed class AlexaStore
     /// <summary>A person revokes their own link (owner must match); null owner = an administrator, any link.</summary>
     public bool Revoke(string linkId, string? owner)
     {
-        int n; lock (gate) { n = links.RemoveAll(l => l.Id == linkId && (owner is null || l.Owner == owner)); if (n > 0) Save(); }
+        int n; lock (gate) { if (kept.Late() is { } s) Take(s); n = links.RemoveAll(l => l.Id == linkId && (owner is null || l.Owner == owner)); if (n > 0) Save(); }
         if (n > 0) LinksChanged?.Invoke();
         return n > 0;
     }
 
     public bool Revoke(string linkId) => Revoke(linkId, null);
-    public int RevokeAll() { int n; lock (gate) { n = links.Count; links.Clear(); Save(); } LinksChanged?.Invoke(); return n; }
+    public int RevokeAll() { int n; lock (gate) { if (kept.Late() is { } s) Take(s); n = links.Count; links.Clear(); allRevoked = kept.State == KeptState.Unreadable; Save(); } LinksChanged?.Invoke(); return n; }
 }

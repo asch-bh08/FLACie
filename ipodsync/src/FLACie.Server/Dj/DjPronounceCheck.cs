@@ -193,9 +193,21 @@ public sealed class DjPronounceCheck
 
     void Record(string voice, DjNameCheck n) { lock (gate) Of(voice).Names[n.Written.ToLowerInvariant()] = n; }
 
+    // what was checked before joins what was checked while the file could not be read (4k3)
+    void Add(DjPronounceFile old)
+    {
+        lock (gate)
+        {
+            if (data.Artists.Count == 0) data.Artists = old.Artists;
+            foreach (var (voice, was) in old.Voices)
+                if (!data.Voices.TryGetValue(voice, out var now)) data.Voices[voice] = was;
+                else foreach (var (name, check) in was.Names) now.Names.TryAdd(name, check);
+        }
+    }
+
     void Save()
     {
-        if (!kept.Save(() => data, gate)) log.LogWarning("Saving the DJ's pronunciation checks failed");
+        if (!kept.Save(() => data, gate, Add)) log.LogWarning("Saving the DJ's pronunciation checks failed");
     }
 
     /// <summary>The checked table for [voice] as <see cref="DjPronounce"/> takes it: the written name → the respelling kept, or null to say it as written.

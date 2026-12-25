@@ -33,6 +33,30 @@ class KeptTextTest {
         assertFalse("there again: the next start takes it in", k.write("{}")); assertEquals(one, kept().read())
     }
 
+    @Test fun readableAgainItIsTakenInAndNothingOfEitherIsLost() {
+        kept().write(one); broken = setOf(file, copy)
+        val k = kept(); k.read(); var got = ""; k.late = { got = it; k.adopted(); k.write(two) }
+        assertFalse(k.write("{}")); assertEquals("still away: not asked", "", got)
+        broken = emptySet(); assertFalse(k.write("{}")); assertEquals(one, got); assertEquals("what the owner joined is saved", two, kept().read())
+    }
+
+    @Test fun onlyTheCopyReadableTheFileIsPutAsideBeforeItIsWrittenOver() {
+        kept().write(one); file.writeText(two); broken = setOf(file); val k = kept(); assertEquals(one, k.read())
+        assertTrue(k.write("""{"n":3}""")); assertTrue(k.setAside); assertEquals(two, File(dir, "a.json.damaged").readText())
+    }
+
+    @Test fun likesOfBeforeJoinTheOnesMadeWhileTheFileWasAway() {
+        val saved = """{"fav":["/m/a.flac"],"plays":{"/m/a.flac":3},"lists":[{"id":"u1","n":"pop","p":["/m/a.flac"],"m":1,"jf":""}]}"""
+        val f = File(dir, "userdata.json"); f.mkdir()   // a folder in its place: it can't be read
+        val ud = UserData(dir); ud.toggleFavorite("/m/b.flac"); f.delete(); f.writeText(saved)
+        ud.toggleFavorite("/m/c.flac")
+        val until = System.currentTimeMillis() + 5_000   // written beside the main thread
+        while ("/m/a.flac" !in ud.favorites && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertEquals(setOf("/m/a.flac", "/m/b.flac", "/m/c.flac"), ud.favorites.toSet()); assertEquals("pop", ud.playlists.single().name)
+        while (UserData(dir).favorites.size < 3 && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertEquals("and saved so", 3, UserData(dir).favorites.size)
+    }
+
     @Test fun neverReadableAgainItIsMovedAsideSoThatSavingGoesOn() {
         kept().write(one); broken = setOf(file, copy); val k = kept(); k.read(); clock = 2 * MINUTE
         assertTrue(k.write(two)); broken = emptySet(); assertEquals(two, kept().read()); assertTrue(File(dir, "a.json.damaged").exists())

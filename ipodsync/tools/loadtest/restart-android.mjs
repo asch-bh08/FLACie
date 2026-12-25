@@ -3,7 +3,6 @@
 //   node squad/test/check.mjs --walk "restart-android.mjs"
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, sleep, setAdb, dump, find, label, tapNode, tapAt, key, shot, mediaSession, openSongs, drag, sh } from './adbui.mjs';
@@ -55,12 +54,9 @@ check('the server is back: nothing plays by itself', !began);
 key('KEYCODE_MEDIA_PLAY'); check('one press on Play goes on', await until(plays, 12000), `state ${mediaSession().state}`);
 shot(path.join(SHOTS, 'plays.png'));
 
-// a PC that is off or starting up says nothing at all, it does not refuse (25 Dec): after three silent minutes the song waits too
+// Pause pressed while the song is still being tried for (25 Dec): it counts
 key('KEYCODE_MEDIA_PAUSE'); await until(() => mediaSession().state === 2, 5000);
-await down(); const calls = new Set(), mute = net.createServer((s) => { calls.add(s); s.on('error', () => { }); s.on('close', () => calls.delete(s)); });
-await new Promise((ok, no) => { mute.on('error', no); mute.listen(PORT, '127.0.0.1', ok); });
-song = await tapFar(); await sleep(30000); check('a server that says nothing: half a minute is waited out', !!song && mediaSession().state !== 2, `${song}, state ${mediaSession().state}`);
-check('after three silent minutes it waits, paused', await until(() => mediaSession().state === 2, 200000), `state ${mediaSession().state}`);
-for (const s of calls) s.destroy(); await new Promise((r) => mute.close(r)); await up(); began = false; for (let i = 0; i < 80 && !began; i++) { began = plays(); await sleep(250); }
-check('it answers again: nothing plays by itself', !began);
-key('KEYCODE_MEDIA_PLAY'); check('one press on Play goes on then too', await until(plays, 12000), `state ${mediaSession().state}`); done();
+await down(); song = await tapFar(); await sleep(4000); key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); await up();
+began = false; for (let i = 0; i < 60 && !began; i++) { began = plays(); await sleep(250); }
+check('paused while it was being tried for: it stays paused when the server is back', !!song && !began, `${song}, state ${mediaSession().state}`);
+done();

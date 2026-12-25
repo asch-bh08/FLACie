@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "A daily look at where the time goes, with a tool built from it",
+   "web": ".claude/skills/save-time, runner.test.mjs: the daily time check is asked for once a day; docs/TIME-SAVERS.md has the tools of 22 and 23 Dec",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

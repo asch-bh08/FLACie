@@ -23,12 +23,23 @@ public static class AutoplaySpread
         return output;
     }
 
-    /// <summary>One version of each song, and none of a song already heard or queued ([heard], left as it is): Autoplay played
+    /// <summary>One version of each song, and none of a song already heard or queued ([heard] holds their <see cref="Matching.TuneKey(string)"/>s): Autoplay played
     /// "Dreamer", its 7-inch Mix and its Janice Robinson Vocal one after another (owner, 12 Nov). The order is kept.</summary>
-    public static List<T> OneVersion<T>(IEnumerable<T> songs, Func<T, string> titleOf, Func<T, string> artistOf, SongVersions? heard = null)
+    public static List<T> OneVersion<T>(IEnumerable<T> songs, Func<T, string> titleOf, IEnumerable<string> heard)
     {
-        var seen = new SongVersions();
-        return songs.Where(t => heard?.Has(titleOf(t), artistOf(t)) != true && seen.Add(titleOf(t), artistOf(t))).ToList();
+        var seen = heard.ToHashSet();
+        return songs.Where(t => seen.Add(Matching.TuneKey(titleOf(t)))).ToList();
+    }
+
+    /// <summary>What plays after one song pressed at [index] in the list of an album or single: the rest of it, without that song's own other versions (4j7,
+    /// 25 Dec: a single that holds only its remixes played them all). Play on the album plays everything, and a playlist is left as it was made.</summary>
+    public static (IReadOnlyList<Track> List, int Index) Pressed(IReadOnlyList<Track> list, int index)
+    {
+        if (index < 0 || index >= list.Count || list.Count < 2) return (list, index);
+        var on = list[index]; var album = Matching.AlbumNorm(on.Album); var tune = Matching.TuneKey(on);
+        if (album.Length == 0 || list.Any(t => Matching.AlbumNorm(t.Album) != album)) return (list, index);
+        var left = list.Where((t, i) => i == index || Matching.TuneKey(t) != tune).ToList();
+        return left.Count == list.Count ? (list, index) : (left, list.Take(index).Count(t => Matching.TuneKey(t) != tune));
     }
 
     /// <summary>How many of the chosen songs Autoplay goes by.</summary>

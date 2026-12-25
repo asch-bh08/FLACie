@@ -1249,7 +1249,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
     // the For You mixes (Daily Mix 1-3, Suggested, On Repeat, Rediscover, Discover, genre and decade mixes: library/Recommend.kt), back on Home as a row
     // of covers (owner, 19-20 Dec, 3d3: "…"); worked out off the main thread, as they read the whole library
     val forYou = androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeRev, historyRev) {
-        value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app) } catch (_: Exception) { emptyList() } }
+        value = kotlinx.coroutines.withContext(Dispatchers.Default) { try { com.ipodemu.library.Recommender.mixes(lib, app.userData) } catch (_: Exception) { emptyList() } }
     }.value
     val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeRev, moodList) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) } }
@@ -1881,9 +1881,8 @@ fun SongList(
         val c = chosen
         Box((if (LocalFullPage.current) Modifier.landsSong(entrance, i) else Modifier.entranceRise(entrance, i, cascade)).tipsIn(i)) {
         TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
-            // a single that holds one song and its remixes: the one pressed plays, then other songs that go with it (4j7). Its Play button still plays all of it
-            val alone = com.ipodemu.library.SongVersions.oneSingle(tracks)
-            app.player.play(if (alone) listOf(t) else tracks, if (alone) 0 else i, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
+            val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(tracks, i)
+            app.player.play(after, at, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
         }
     }
@@ -2336,10 +2335,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     // player; an album page searched every album each time)
     val page = remember(d.kind, d.id, libRev, ud.rev) { DetailPage() }
     var title by page::title; var subtitle by page::subtitle; var art by page::art
-    // (the mixes Home shows, there at once; opened some other way they are worked out off the main thread. An open mix stays as it is)
-    val mix = if (d.kind == DetailKind.MIX) androidx.compose.runtime.produceState(remember(d.id) { com.ipodemu.library.DayMixes.have(app).firstOrNull { it.id == d.id } }, d.id, libRev) {
-        if (value == null) value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app).firstOrNull { it.id == d.id } } catch (_: Exception) { null } }
-    }.value else null
+    val mix = if (d.kind == DetailKind.MIX) remember(d.id, libRev) { com.ipodemu.library.Recommender.find(d.id, lib, ud) } else null
     var tracks by page::tracks
     var userId by page::userId
     // a hand-made playlist's songs, worked out once per change of the library or the playlists (not on every redraw), with the ones this library hasn't got

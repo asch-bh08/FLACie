@@ -344,22 +344,34 @@ class UserData(dir: File) {
 
     private fun load() {
         try {
-            val o = JSONObject(kept.read() ?: return)
-            ratings.load(o.optJSONArray("ratings"))
-            o.optJSONArray("fav")?.let { a -> for (i in 0 until a.length()) favorites.add(a.getString(i)) }
-            o.optJSONObject("favat")?.let { m -> m.keys().forEach { k -> favAt[k] = m.optLong(k) } }
+            // could not be read at the start and now it can (4k3): taken in on the main thread, where everything here is changed, then saved together with
+            // what was changed meanwhile
+            kept.late = { text -> val join = { take(text, late = true); kept.adopted(); refreshFavStates(); changed() }; main?.post(join) ?: join() }
+            take(kept.read() ?: return, late = false)
+        } catch (_: Exception) {}
+    }
+
+    /** What was saved, put into the empty lists at the start, or ([late]) joined to what is there: what was changed or taken away meanwhile stays so. */
+    private fun take(saved: String, late: Boolean) {
+        try {
+            val o = JSONObject(saved)
+            if (late) ratings.merge(ratings.parse(o.optJSONArray("ratings"))) else ratings.load(o.optJSONArray("ratings"))
+            val goneNow = favGone.mapTo(HashSet()) { it.p }; val listsNow = playlists.mapTo(HashSet(deletedPlaylists)) { it.id }; val downNow = downloads.mapTo(HashSet()) { it.path to it.time }
+            o.optJSONArray("fav")?.let { a -> for (i in 0 until a.length()) a.getString(i).let { if (it !in goneNow) favorites.add(it) } }
+            o.optJSONObject("favat")?.let { m -> m.keys().forEach { k -> if (k !in goneNow) favAt[k] = maxOf(m.optLong(k), favAt[k] ?: 0L) } }
             o.optJSONArray("favgone")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { g -> favGone.add(FavoriteSync.Fav(g.optString("p"), g.optString("t"), g.optString("a"), g.optLong("w"))) } }
-            o.optJSONObject("plays")?.let { p -> p.keys().forEach { k -> plays[k] = p.optInt(k) } }
-            o.optJSONArray("playlog")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { r -> playLog.add(PlayRecord(r.optString(0), r.optDouble(1), r.optDouble(2), r.optLong(3))) } }
-            o.optJSONArray("recent")?.let { a -> for (i in 0 until a.length()) recents.add(a.getString(i)) }
-            o.optJSONObject("recentat")?.let { m -> m.keys().forEach { k -> recentAt[k] = m.optLong(k) } }
-            o.optJSONArray("dl")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { d -> downloads.add(DownloadEntry(d.optString("a"), d.optString("t"), d.optString("al"), d.optString("p"), d.optLong("w"), d.optString("s"))) } }
-            o.optJSONObject("meta")?.let { m -> m.keys().forEach { k -> m.optJSONArray(k)?.let { v -> meta[k] = v.optString(0) to v.optString(1) } } }
+            o.optJSONObject("plays")?.let { p -> p.keys().forEach { k -> plays[k] = p.optInt(k) + (plays[k] ?: 0) } }
+            o.optJSONArray("playlog")?.let { a -> synchronized(playLog) { playLog.addAll(0, List(a.length()) { a.optJSONArray(it) }.filterNotNull().map { r -> PlayRecord(r.optString(0), r.optDouble(1), r.optDouble(2), r.optLong(3)) }) } }
+            o.optJSONArray("recent")?.let { a -> val have = recents.toHashSet(); for (i in 0 until a.length()) a.getString(i).let { if (it !in have) recents.add(it) } }
+            o.optJSONObject("recentat")?.let { m -> m.keys().forEach { k -> recentAt[k] = maxOf(m.optLong(k), recentAt[k] ?: 0L) } }
+            o.optJSONArray("dl")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { d -> if (d.optString("p") to d.optLong("w") !in downNow) downloads.add(DownloadEntry(d.optString("a"), d.optString("t"), d.optString("al"), d.optString("p"), d.optLong("w"), d.optString("s"))) } }
+            o.optJSONObject("meta")?.let { m -> m.keys().forEach { k -> m.optJSONArray(k)?.let { v -> if (k !in meta) meta[k] = v.optString(0) to v.optString(1) } } }
             o.optJSONArray("deleted")?.let { a -> for (i in 0 until a.length()) deletedPlaylists.add(a.getString(i)) }
             o.optJSONArray("deljf")?.let { a -> for (i in 0 until a.length()) deletedPlaylistJf.add(a.getString(i)) }
             o.optJSONArray("lists")?.let { a ->
                 for (i in 0 until a.length()) {
                     val p = a.getJSONObject(i)
+                    if (p.getString("id") in listsNow) continue
                     val paths = ArrayList<String>()
                     p.getJSONArray("p").let { pa -> for (j in 0 until pa.length()) paths.add(pa.getString(j)) }
                     playlists.add(UserPlaylist(p.getString("id"), p.getString("n"), paths, p.optLong("m", 0L), p.optString("jf").ifBlank { null },

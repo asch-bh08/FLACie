@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Website and beta apart; the phone smoke only what a change touches",
+   "web": "ACCOUNT-RULES.md: a web deploy and a beta do not wait for each other; ship-beta.ps1 with smoke-groups.mjs, test 9 of 9",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

@@ -39,7 +39,7 @@ public static class SafeFile
             UnixFileMode? rights = null;
             if (!OperatingSystem.IsWindows())
             {
-                var like = File.Exists(path) ? path : path.EndsWith(CopyEnd, StringComparison.Ordinal) && File.Exists(path[..^CopyEnd.Length]) ? path[..^CopyEnd.Length] : null;
+                var like = path.EndsWith(CopyEnd, StringComparison.Ordinal) && File.Exists(path[..^CopyEnd.Length]) ? path[..^CopyEnd.Length] : File.Exists(path) ? path : null;
                 if (like is not null) how.UnixCreateMode = rights = File.GetUnixFileMode(like);
             }
             using (var f = new FileStream(tmp, how))

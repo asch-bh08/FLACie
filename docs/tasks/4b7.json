@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Everyone on the newest code; old builds go by themselves",
+   "web": "runner.mjs behind() with runner.test.mjs: a chat far behind is told to merge (it told this account on 25 Dec); squad/setup/keep.mjs runs twice a day from runner.mjs",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ],
+ "done": true
+}

@@ -52,7 +52,8 @@ public sealed class Notifier
     string Protect(string s) { try { return protector.Protect(new string(s.Where(c => !char.IsControl(c)).ToArray()).Trim()); } catch (Exception) { return ""; } }
     string Unprotect(string s) { try { return s.Length == 0 ? "" : protector.Unprotect(s); } catch (Exception) { return ""; } }
 
-    public NotifyConfig Current { get { lock (gate) return JsonSerializer.Deserialize<NotifyConfig>(JsonSerializer.Serialize(cfg))!; } }
+    // (a file that could not be read at the start shows its settings as soon as it can: saving the form then does not write defaults over them, 4k3)
+    public NotifyConfig Current { get { lock (gate) { if (kept.Late() is { } late) cfg = late; return JsonSerializer.Deserialize<NotifyConfig>(JsonSerializer.Serialize(cfg))!; } } }
     public bool HasToken => Current.Token.Length > 0;
 
     /// <summary>Saves the settings. A null [newToken] keeps the saved one; an empty one removes it.</summary>

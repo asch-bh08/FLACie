@@ -53,6 +53,8 @@ class OfflineIndex {
     var file: com.ipodemu.library.KeptText? = null
 
     val entries: List<OfflineEntry> get() = map.values.toList()
+    /** The songs of [old] this list does not have yet. */
+    fun join(old: OfflineIndex) { for (e in old.map.values) map.putIfAbsent(e.key, e) }
     val size: Int get() = map.size
     // a bigger copy still on its way (3j7): the finished older copy answers for its address until then
     operator fun get(key: String): OfflineEntry? = map[key]?.takeIf { it.replaces == null || it.state == OfflineState.DONE }

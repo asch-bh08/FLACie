@@ -58,14 +58,12 @@ class Autoplay(private val app: App) {
         val lib = app.library
         val queued = withContext(Dispatchers.Main) { app.player.queueTracks() }
         val seen = HashSet<String>()
-        // song keys: another version of a song queued or heard is the same song (owner, 12 Nov: "Dreamer", its 7-inch Mix and its Janice Robinson Vocal in a row)
-        queued.forEach { seen.add(it.songKey) }
-        seen.add(seed.songKey)
+        // (tuneKey) another version of a song queued or heard is the same song (owner, 12 Nov: "Dreamer", its 7-inch Mix and its Janice Robinson Vocal in a row)
+        queued.forEach { seen.add(it.tuneKey) }
+        seen.add(seed.tuneKey)
         val by = lib.byPath()
-        app.userData.recents.take(40).forEach { p -> by[p]?.let { seen.add(it.songKey) } }
+        app.userData.recents.take(40).forEach { p -> by[p]?.let { seen.add(it.tuneKey) } }
         synchronized(disliked) { seen.addAll(disliked) }
-        // and one named without brackets, or filed under its remixer (4j7)
-        val versions = SongVersions(queued + seed + app.userData.recents.take(40).mapNotNull { by[it] })
 
         val signal = withContext(Dispatchers.Main) { app.player.signal() }
         fun local(t: Track) = t.source == TrackSource.LOCAL || app.offline.isDownloaded(t.path)
@@ -73,8 +71,8 @@ class Autoplay(private val app: App) {
         val picked = queued.filter { !isAutoplay(it) }.associateBy { it.path }
         if (FavouritesFill.applies(picked.keys.toList()) { p -> picked[p]?.let { app.userData.isFavorite(it) } == true }) {
             val favs = app.userData.favorites.toList().mapNotNull { lib.resolve(it, app.userData.meta[it]) }.filter { it.isMusic }
-            val played = app.userData.recents.take(40).mapNotNull { by[it]?.songKey }.toSet()
-            val picks = FavouritesFill.pick(favs, { it.songKey }, seen, ::local, signal, 20, justPlayed = played + queued.takeLast(5).map { it.songKey })
+            val played = app.userData.recents.take(40).mapNotNull { by[it]?.tuneKey }.toSet()
+            val picks = FavouritesFill.pick(favs, { it.tuneKey }, seen, ::local, signal, 20, justPlayed = played + queued.takeLast(5).map { it.tuneKey })
             android.util.Log.d("FLACie", "autoplay: favourites queue, ${picks.size} more favourites (${signal.name.lowercase()} signal)")
             withContext(Dispatchers.Main) { if (picks.isNotEmpty() && gen == app.player.queueGen) { mark(picks); app.player.appendAutoplay(picks, gen) } }
             return
@@ -85,7 +83,7 @@ class Autoplay(private val app: App) {
         if (web.available) {
             // the songs the person chose, the lead one last (not what Autoplay itself played)
             val session = (chosen.ifEmpty { app.userData.recents.take(9).reversed() }.filter { it != seed.path } + seed.path)
-            val plan = AutoplaySource.choose({ web.recommendNext(session, 10) }, { p -> lib.resolve(p.path ?: "", p.title to p.artist) }, seen, versions)
+            val plan = AutoplaySource.choose({ web.recommendNext(session, 10) }, { p -> lib.resolve(p.path ?: "", p.title to p.artist) }, seen)
             if (plan != null) {
                 val tracks = spreadArtists(plan.tracks.filter { it.isMusic }, seed, queued).take(6)
                 synchronized(reasons) { tracks.forEach { t -> plan.why[t.path]?.let { reasons[t.path] = it } } }
@@ -100,15 +98,15 @@ class Autoplay(private val app: App) {
             ?: try { WebCatalog.related(seed.artist, seed.title) } catch (e: Exception) { android.util.Log.w("FLACie", "related failed: $e", e); emptyList() }.also { synchronized(related) { related[key] = System.currentTimeMillis() to it } }
 
         android.util.Log.d("FLACie", "autoplay: ${suggestions.size} suggestions for ${seed.title}")
-        val pick = ArrayList<Track>(); val taken = SongVersions()
+        val pick = ArrayList<Track>(); val taken = HashSet<String>()
         fun take(src: Sequence<Track>, max: Int) {
             var n = 0
             for (t in src) {
                 if (n >= max || pick.size >= 6) return
-                if (!t.isMusic || (t.durationMs in 1..40_000) || t.songKey in seen || versions.has(t)) continue
+                if (!t.isMusic || (t.durationMs in 1..40_000) || t.tuneKey in seen) continue
                 // with no signal only what is on the phone can play (it added songs that then wouldn't load)
                 if (signal == com.ipodemu.playback.SignalState.OFFLINE && !local(t)) continue
-                if (!taken.add(t)) continue
+                if (!taken.add(t.tuneKey)) continue
                 pick.add(t); n++
             }
         }
@@ -129,7 +127,7 @@ class Autoplay(private val app: App) {
         {
             // one version of each song, at most two of the seed's own artist fetched
             val once = HashSet(seen)
-            request(AutoplaySpread.spread(suggestions.filter { lib.findSong(it.title, it.artist) == null && once.add(songKey(it.title, it.artist)) && versions.add(it.title, it.artist) }, { it.artist }, seed.artist).take(5), ahead, gen)
+            request(AutoplaySpread.spread(suggestions.filter { lib.findSong(it.title, it.artist) == null && once.add(tuneKey(it.title)) }, { it.artist }, seed.artist).take(5), ahead, gen)
         }
     }
 
@@ -165,7 +163,7 @@ class Autoplay(private val app: App) {
 
     /** Thumbs down: the song leaves Autoplay's list of songs being fetched, and Autoplay does not pick it again this run. */
     fun dislike(t: Track) {
-        synchronized(disliked) { disliked.add(t.songKey) }
+        synchronized(disliked) { disliked.add(t.tuneKey) }
         if (synchronized(waiting) { waiting.remove(t.matchKey) } != null) rev++
     }
     private val disliked = HashSet<String>()
@@ -224,14 +222,13 @@ class RecPick(val path: String?, val title: String, val artist: String, val albu
 object AutoplaySource {
     class Plan(val tracks: List<Track>, val fresh: List<RecPick>, val why: Map<String, String>)
 
-    fun choose(fetch: () -> List<RecPick>, resolve: (RecPick) -> Track?, seen: Set<String>, versions: SongVersions = SongVersions()): Plan? {
+    fun choose(fetch: () -> List<RecPick>, resolve: (RecPick) -> Track?, seen: Set<String>): Plan? {
         val picks = try { fetch() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; return null }
-        val tracks = ArrayList<Track>(); val fresh = ArrayList<RecPick>(); val why = HashMap<String, String>(); val taken = HashSet<String>(seen); val songs = SongVersions()
-        fun first(title: String, artist: String) = taken.add(songKey(title, artist)) && !versions.has(title, artist) && songs.add(title, artist)
+        val tracks = ArrayList<Track>(); val fresh = ArrayList<RecPick>(); val why = HashMap<String, String>(); val taken = HashSet<String>(seen)
         for (p in picks) {
-            if (p.isNew) { if (first(p.title, p.artist)) fresh.add(p); continue }
+            if (p.isNew) { if (taken.add(tuneKey(p.title))) fresh.add(p); continue }
             val t = resolve(p) ?: continue
-            if (!first(t.title, t.artist)) continue
+            if (!taken.add(t.tuneKey)) continue
             tracks.add(t); p.why?.let { why[t.path] = it }
         }
         return if (tracks.isEmpty() && fresh.isEmpty()) null else Plan(tracks, fresh, why)

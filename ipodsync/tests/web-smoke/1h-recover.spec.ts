@@ -66,6 +66,9 @@ test('Now Playing opened after a restart says why it is quiet', async ({ page })
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   // the page's own chip says it, where it can be seen (the bar, which said it first, is under the page now)
   await expect(page.locator('.np .says').filter({ hasText: 'FLACie was away for a moment' })).toBeInViewport({ timeout: 3000 });
+  // and is gone once Play was pressed, not 8 s later (25 Dec, found by walking through it)
+  await page.locator('.np').getByRole('button', { name: 'Play', exact: true }).first().click();
+  await expect(page.getByText('FLACie was away for a moment')).toHaveCount(0, { timeout: 2500 });
 });
 test('the server restarts while a song is paused: it stays paused where it was', async ({ page }) => {
   await playing(page); await button(page, 'Pause').click(); await sl(700); const at = (await song(page))!.at;

@@ -108,7 +108,7 @@ class RoutingDataSource(private val cached: DataSource, private val plain: DataS
  * allowed) and a broken file fail at once, as before.
  */
 @UnstableApi
-class PatientLoadErrorPolicy(private val onServerAway: () -> Unit = {}, private val onNetFailure: () -> Unit = {}) : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(NetPatience.LOADER_RETRIES) {
+class PatientLoadErrorPolicy(private val onServerAway: () -> Unit = {}, private val online: () -> Boolean = { true }, private val onNetFailure: () -> Unit = {}) : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(NetPatience.LOADER_RETRIES) {
     override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val code = (info.exception as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
         if (NetPatience.hopeless(code)) return C.TIME_UNSET
@@ -120,7 +120,7 @@ class PatientLoadErrorPolicy(private val onServerAway: () -> Unit = {}, private 
         // the line failed (a timeout, a dropped connection, a busy server): the signal meter hears of it, so the next songs come smaller ([SignalState])
         // (a server's own error answer is the server, not the line: it doesn't make a good Wi-Fi "weak", 15 Dec)
         if (SignalMeter.lineError(info.exception)) try { onNetFailure() } catch (_: Exception) { }
-        if (ServerAway.says(info.exception, code)) try { onServerAway() } catch (_: Exception) { }
+        if (ServerAway.says(info.exception, code, online())) try { onServerAway() } catch (_: Exception) { }
         return NetPatience.loaderDelayMs(info.errorCount)
     }
 }

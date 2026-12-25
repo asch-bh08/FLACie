@@ -97,6 +97,8 @@
     [Inject] IJSRuntime Js { get; set; } = default!;
     public override void Dispose() { base.Dispose(); self?.Dispose(); }
     [Parameter] public IReadOnlyList<Track> Tracks { get; set; } = [];
+    /// <summary>The whole list when <see cref="Tracks"/> is only its first rows (Show more under it): a press plays on into the rest (1f5).</summary>
+    [Parameter] public IReadOnlyList<Track>? All { get; set; }
     /// <summary>F26.6: songs of an import not in the library yet, greyed in their place with their live state; they can't be played.</summary>
     [Parameter] public IReadOnlyList<WaitingSong>? Waiting { get; set; }
     [Parameter] public Action<WaitingSong>? OnRetry { get; set; }
@@ -114,7 +116,13 @@
     </ol></li>;
     /// <summary>A song of a playlist found online that is not fetched yet: its Download button fetches it first (owner, 12 Nov).</summary>
     [Parameter] public Action<WaitingSong>? OnFetch { get; set; }
-    RenderFragment WaitingRow(WaitingSong w) => @<li class="track pending @(w.Failed ? "failed" : "")" data-testid="pending-song" aria-disabled="true">
+    /// <summary>An album's missing songs look like its others: no word, no button, they come by themselves, and a click asks for one now (1o0, as on the phone).</summary>
+    [Parameter] public bool QuietWaiting { get; set; }
+    RenderFragment WaitingRow(WaitingSong w) => QuietWaiting ? QuietRow(w) : LoudRow(w);
+    RenderFragment QuietRow(WaitingSong w) => @<li class="track coming" data-testid="coming-song">
+        <button class="track-main" @onclick="() => (w.Failed ? OnRetry ?? OnFetch : OnFetch)?.Invoke(w)">@if (Numbered) { <span class="track-no">@(w.Before + Waiting!.TakeWhile(x => x != w).Count() + 1)</span> } else { <Cover Size="@ThumbSize" /> }<span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span></span></button>
+    </li>;
+    RenderFragment LoudRow(WaitingSong w) => @<li class="track pending @(w.Failed ? "failed" : "")" data-testid="pending-song" aria-disabled="true">
         <span class="track-main"><Cover Size="@ThumbSize" /><span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span>
             <span class="pending-state" data-testid="pending-state">@w.Status@if (w.Percent is { } pc) {<span class="pending-bar" aria-hidden="true"><i style="width:@(pc)%"></i></span>}</span></span></span>
         @if (w.Failed && OnRetry is not null) { <button class="btn" @onclick="() => OnRetry(w)">Try again</button> }
@@ -181,7 +189,8 @@
         if (Player.Current?.Path == Tracks[i].Path) { if (!Player.Playing) return Player.Toggle(); Player.RequestFullScreen(); return Task.CompletedTask; }
         if (Single) return Player.Play([Tracks[i]], 0, PlayContext, PlayContextId);
         // songs thumbed down here are not queued behind the one pressed
-        var list = gone.Count == 0 ? Tracks : Tracks.Where(x => !gone.Contains(x.Path)).ToList();
+        var whole = All ?? Tracks;
+        var list = gone.Count == 0 ? whole : whole.Where(x => !gone.Contains(x.Path)).ToList();
         // one song of an album or single: its own other versions do not come after it (4j7); Play on the page plays them all
         var (after, at) = AutoplaySpread.Pressed(list, gone.Count == 0 ? i : list.ToList().IndexOf(Tracks[i]), found: Found);
         return Player.Play(after, at, PlayContext, PlayContextId);

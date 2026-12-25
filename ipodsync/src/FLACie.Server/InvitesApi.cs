@@ -33,6 +33,21 @@ public static class InvitesApi
         return known.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    /// <summary>[from] shared a playlist or took one back: the people it is about ([people], or everyone on that Jellyfin) have it in their open pages and phones at once.</summary>
+    public static void LookAgain(UserSession from, IReadOnlyCollection<string>? people, IEnumerable<UserSession> active, JellyfinClient jf)
+    {
+        static string N(string id) => id.Replace("-", "").ToLowerInvariant();
+        var who = people?.Select(N).ToHashSet();
+        foreach (var s in active.Where(s => !ReferenceEquals(s, from) && s.Jellyfin is { } j && j.Server == from.Jellyfin?.Server && (who is null || who.Contains(N(j.UserId)))).ToList())
+            // (many at once, an account's first look at its playlists: they look once)
+            if (looking.TryAdd(s.Id, 0)) _ = Task.Run(async () =>
+            {
+                await Task.Delay(500); looking.TryRemove(s.Id, out _);
+                try { if (await s.RefreshSharedAsync(jf)) s.NotifyAccountChanged(); } catch (Exception) { /* they see it when their library is next read */ }
+            });
+    }
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> looking = new();
+
     static (DateTime At, List<JellyfinAccount> List) known = (DateTime.MinValue, []);
     static List<JellyfinAccount> Cached(UserStateStore states)
     {

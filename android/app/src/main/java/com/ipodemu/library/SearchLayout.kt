@@ -155,7 +155,7 @@ object SearchLayout {
     /** The album a song first came out on, when the library's copy sits on a compilation (owner, 13 Dec, 1d1b; as the web's OriginalAlbum):
      *  the catalog's copy of the same song by the same artist on an album that is not a compilation. Null when the album is its own. Shown only. */
     fun originalAlbum(t: Track, catalog: List<Triple<String, String, String>>): String? {
-        if (!isCompilation(t)) return null
+        if (!isCompilation(t) && t.album.isNotEmpty()) return null
         val key = copyKey(t.title, t.artist)
         // each catalog copy as (title, artist, album)
         return catalog.firstOrNull { (ti, ar, al) -> al.isNotEmpty() && copyKey(ti, ar) == key && !isCompilation(t.copy(album = al, albumArtist = ar)) }?.third

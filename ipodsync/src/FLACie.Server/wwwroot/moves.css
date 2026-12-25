@@ -62,8 +62,8 @@
     /* ... with the Play on its corner (4e9): the corner's own way under the same movement */
     @keyframes mv-tuck-play { to { transform: translate(calc(var(--hd) * -.66), calc(var(--hd) * -.28)) scale(.5); } }
     :root:not(.pref-calm) main.content .page-c .pb-play { transform-origin: calc(100% - 8px) calc(100% - 8px); animation: mv-tuck-play linear forwards; animation-timeline: scroll(root); animation-range: 40px 380px; }
-    /* ... and on Liked songs Play is one of the four squares: it stays in its place among them as they shrink together (4i6) */
-    @keyframes mv-tuck-four { to { transform: translate(calc((var(--hd) - var(--sq)) * -.66), calc(var(--hd) * .38)) scale(.34); } }
+    /* ... and on Liked songs Play is in the last of the four squares: it stays in its place there as they shrink together (4i6, 4k2) */
+    @keyframes mv-tuck-four { to { transform: translate(calc(var(--at) * -.66), calc(var(--hd) * .38 - var(--at) * .66)) scale(.34); } }
     :root:not(.pref-calm) main.content .page-c .liked-hero:has(> .liked-four) .pb-play { transform-origin: 0 0; animation-name: mv-tuck-four; }
     /* 9F, the rows that scroll sideways: the cover at the front is big and hands its size on to the next */
     /* (2f0, owner 18 Dec: "…": every cover but the first sat at 84% even with the row still, so the first looked

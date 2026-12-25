@@ -200,6 +200,14 @@ object DjSpot {
     }.timeInMillis
 }
 
+/** On every round Play that can scroll to the edge the floating DJ button rests at: the button makes way for it (4j1). Only one kind told its place at first, and the DJ button lay on the others. */
+@Composable
+internal fun Modifier.djMakesWay(): Modifier {
+    val me = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(me) { onDispose { DjSpot.playButtons.remove(me) } }
+    return onGloballyPositioned { DjSpot.playButtons[me] = it.boundsInWindow() }
+}
+
 /** One of the button's options. */
 @Composable
 private fun DjOption(word: String, onClick: () -> Unit) {

@@ -668,6 +668,8 @@ window.flacie = (() => {
   // output (no Web Audio in its path, so the browser never resamples it to a fixed rate). The graphs read a silent twin of the same stream
   // through an AudioContext opened at the file's own sample rate, so the spectrum reaches the file's real Nyquist. Not done on iOS.
   // Once the music itself goes through Web Audio (the EQ or Mega Bass is on), the graphs read that instead, and the twin (a second download) is let go.
+  let breathing = true; try { breathing = localStorage.getItem('flacie.vizCover') !== '0'; } catch { }
+  const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let npWaveRaf = 0, npWaveBusy = false, waveChain = Promise.resolve(), waveNow = '', pressAt = -1e9;
   document.addEventListener('click', () => { pressAt = performance.now(); }, { capture: true, passive: true });
   const waveCache = new Map(), waveAsking = new Map();   // shapes kept for the songs about to play, and the ones being asked for
@@ -1222,20 +1224,7 @@ window.flacie = (() => {
     if (!vizCtx) vizCtx = cv.getContext("2d");
     vizF.g = vizCtx; vizF.w = w; vizF.h = h; vizF.dpr = dpr; vizF.ts = ts; vizF.playing = !audio.paused; vizF.c = vizCol;
     vizStep(vizF); views[vizStyle]?.(vizF);
-    // the breathing cover over or beside it (4d6), on its own canvas with its own memory and size: the graph is never drawn across it
-    const back = document.getElementById("viz-behind");
-    if (back && views.breathe) {
-      if (backCv !== back || nowMs - backAt > 100) { backBox = [back.clientWidth, back.clientHeight]; backAt = nowMs; }
-      const s = Math.min(window.devicePixelRatio || 1, 2), bw = Math.round(backBox[0] * s), bh = Math.round(backBox[1] * s), mine = vs;
-      if (!bw || !bh) return;
-      if (back.width !== bw || back.height !== bh) { back.width = bw; back.height = bh; backMem = {}; }
-      if (backCv !== back) { backCv = back; backF.g = back.getContext("2d"); }
-      backF.w = bw; backF.h = bh; backF.dpr = s; backF.ts = ts; backF.playing = vizF.playing; backF.c = vizCol;
-      vs = backMem; vizStep(backF); views.breathe(backF); vs = mine;
-    }
   };
-  let backCv = null, backMem = {}, backBox = [0, 0], backAt = 0;
-  const backF = {};
   // ---- the wall (owner, 17 Dec, 2a5): every graph at once, small, each in its own canvas. The drawings keep what they remember (peaks, the trail) in the
   // variables above, so each tile's own are put in their place while it draws. Half the tiles are drawn each frame: thirty times a second each ----
   let wallOn = false, wallTiles = [], wallTurn = 0, wallCol = null, wallColAt = 0, vizFromBox = null, vizFromId = "";
@@ -1258,7 +1247,7 @@ window.flacie = (() => {
       const w = Math.round(t.box[0] * dpr), h = Math.round(t.box[1] * dpr);
       if (t.cv.width !== w || t.cv.height !== h) { t.cv.width = w; t.cv.height = h; t.mem = null; }
       [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT] = t.mem || [{}, null, null, null, null, 0, 0, performance.now()];
-      wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused && !t.cv.parentElement.dataset.rest; wallF.c = wallCol;
+      wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused; wallF.c = wallCol;
       try { vizStep(wallF); views[t.id](wallF); } catch { }
       t.mem = [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT];
     });
@@ -1268,7 +1257,7 @@ window.flacie = (() => {
   const wallDrop = () => { if (wallRo) wallRo.disconnect(); if (wallIo) wallIo.disconnect(); wallRo = wallIo = null; wallTiles = []; };
   // the tiles on the page now (looked at again five times a second: the page may have drawn them anew)
   const wallFind = () => {
-    const cvs = [...document.querySelectorAll(".viz-tile canvas, .viz-cover canvas")];
+    const cvs = [...document.querySelectorAll(".viz-tile canvas")];
     if (cvs.length === wallTiles.length && cvs.every((c, i) => wallTiles[i].cv === c)) return;
     wallDrop();
     wallTiles = cvs.map(cv => {
@@ -1881,6 +1870,7 @@ window.flacie = (() => {
     // round the cover (bars standing out from a rounded square just outside the picture). The shape stays still; only the played part moves.
     // A press or drag on the bars seeks: the range input in the ring gets the value (input while dragging, change on release).
     // Redrawn four times a second while the player is open and the tab is shown, and at once when the size changes or while dragging.
+    coverBreathes(on) { breathing = !!on; try { localStorage.setItem('flacie.vizCover', on ? '1' : '0'); } catch { } },
     npWave(cv, url, box, fcv, fbox) {
         flacie.npWaveStop();
         if (!cv) return;
@@ -1971,6 +1961,17 @@ window.flacie = (() => {
             }
             g.restore();
         };
+        // the big cover breathes (4j4, 24 Dec): a slow swell, deeper where the song is loud (the same loudness the bars show, so no sound is read for it). Ten steps a
+        // second, and the browser moves it between them; still while paused, with less motion asked for, and with the switch under the visualisers off
+        const cover = np?.querySelector('.ls-cover'); let breathAt = 0, breathT = 0, breathWas = -1;
+        const breathe = (now, played) => {
+            if (!cover || now - breathAt < 100) return;
+            const dt = Math.min(.2, (now - breathAt) / 1000); breathAt = now;
+            const on = !flacie.clock()[2] && breathing && !np.classList.contains('still') && !np.hasAttribute('data-calm') && !lessMotion.matches && cover.offsetParent;
+            let v = 0;
+            if (on) { breathT += dt; const n = 200, x = Math.min(n - 1, played * n), a = Math.floor(x), l = levelAt(a, n) + (levelAt(Math.min(n - 1, a + 1), n) - levelAt(a, n)) * (x - a); v = (.5 - .5 * Math.cos(breathT * 2 * Math.PI / 3.6)) * (.008 + .016 * Math.min(1, Math.max(0, l))); } else breathT = 0;
+            if (Math.abs(v - breathWas) < .0002) return; breathWas = v; cover.style.setProperty('--np-breath', v.toFixed(4));
+        };
         const draw = (now) => {
             npWaveRaf = requestAnimationFrame(draw);
             const frame = !!(fcv && fcv.offsetParent), key = (frame ? 'f' : 'r') + (frame ? fcv.clientWidth : cv.clientWidth) + '|' + ((frame ? fbox : box)?.dataset.mark ?? '');
@@ -1982,6 +1983,7 @@ window.flacie = (() => {
             const t = c[2] ? c[0] : c[0] + Math.min(.5, (now - ctAt) / 1000);
             const played = drag ?? (c[1] > 0 ? Math.min(1, t / c[1]) : 0), dpr = devicePixelRatio || 1;
             if (key !== lastKey) { lastKey = key; lastPlayed = -1; }
+            breathe(now, played);
             if (played === lastPlayed && lastPlayed >= 0) return; lastPlayed = played;
             // (the cover's colour is read twice a second, not on every frame: reading it makes the page work out its styles)
             if (now - onAt > 500) { onAt = now; on = getComputedStyle(np).getPropertyValue('--np-accent').trim() || '#e8774f'; }
@@ -2229,7 +2231,7 @@ window.flacie = (() => {
         peak = Math.max(peak * .86, l > lo * 1.12 ? l : 0);   // a kick: the lows jumping above their own average, fading out
         const st = box.style;
         st.setProperty("--aura-lo", lo.toFixed(2)); st.setProperty("--aura-mid", mid.toFixed(2)); st.setProperty("--aura-hi", hi.toFixed(2)); st.setProperty("--aura-kick", peak.toFixed(2));
-        if (breath) { root.style.setProperty("--np-kick", peak.toFixed(2)); kicked = true; }
+        if (breath && breathing) { root.style.setProperty("--np-kick", peak.toFixed(2)); kicked = true; } else if (breath) quiet();
       };
       // no timer behind a page that stands still: it runs only while Lyrics is up and playing (a phone's closed sheet, and the ground hidden there, count as not)
       const sync = () => {
@@ -3423,7 +3425,7 @@ addEventListener("dragstart", (e) => {
 // tabs, the circle selector on a narrow window) follows a mouse drag, glides on with the drag's speed when let go, and settles on its snap points.
 // A drag never counts as a click on what it started on; a click without moving still is one. Touch and pens scroll as they always did.
 (() => {
-  const SKIP = "input, textarea, select, [contenteditable], [draggable=true], .pe-handle, .seek, .vol";
+  const SKIP = "input, textarea, select, [contenteditable], [draggable=true], .pe-handle, .seek, .vol, .tuner-reel";   // (the tuner has its own: it stops on a station)
   const scroller = (el) => {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
       const cs = getComputedStyle(e);
@@ -3452,7 +3454,7 @@ addEventListener("dragstart", (e) => {
     document.body.classList.remove("drag-scrolling");
     if (!moved) return;
     // the glide: the drag's speed (px per ms), slowing each frame; then the row's own snapping takes over again
-    let speed = -v * 16;
+    let speed = performance.now() - lastT > 80 ? 0 : -v * 16;   // (held still before it was let go: it stays there)
     const glide = () => {
       if (Math.abs(speed) < 0.5) { b.style.scrollSnapType = snap; return; }
       b.scrollLeft += speed; speed *= 0.92; requestAnimationFrame(glide);
@@ -4401,6 +4403,26 @@ flacie.djBtn = (() => {
     on(document, "contextmenu", (e) => { if (spot(e) && (asked || from)) e.preventDefault(); }, { capture: true });   // (a right click keeps the browser's own menu)
     on(document, "click", (e) => { if (asked && spot(e)) { asked = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
     on(document, "scroll", quiet, { capture: true, passive: true });
+    // the round Play of a row scrolls past it (4j1, 24 Dec): the nearer one is, the further aside the button stands, and all the way out of its column before the two
+    // are level; it follows from the places alone, so they lie clear of each other at every scroll place. The phone's DjSpot.aside is the same
+    let due = 0;
+    const aside = () => {
+      due = 0; let by = 0; const left = root.classList.contains("djb-left"), S = 48, G = 8;
+      if (!el.classList.contains("open") && el.offsetParent !== undefined && el.offsetWidth) {
+        const x = left ? el.offsetLeft : el.offsetLeft + el.offsetWidth - S, y = el.offsetTop + el.offsetHeight - S;
+        for (const p of document.querySelectorAll("main .shelf-play, main .orbit-play, main .onair-keys")) {   // (Home's radio strip on a short phone stands low enough to meet it, 25 Dec)
+          const r = p.getBoundingClientRect(); if (!r.width || r.right + G <= x || r.left - G >= x + S) continue;
+          const near = Math.min(1, Math.max(0, (G + S - Math.max(r.top - y - S, y - r.bottom)) / S));
+          by = Math.max(by, near * near * (3 - 2 * near) * (left ? r.right + G - x : x + S - r.left + G));
+        }
+      }
+      const t = by ? `${(left ? by : -by).toFixed(1)}px` : ""; if (el.style.translate !== t) el.style.translate = t;
+    };
+    const look = () => { due ||= requestAnimationFrame(aside); };
+    on(document, "scroll", look, { capture: true, passive: true }); on(window, "resize", look);
+    const grown = new ResizeObserver(look), state = new MutationObserver(look);   // (rows that came in, another page; the box opened, the other side)
+    grown.observe(document.body); state.observe(el, { attributes: true, attributeFilter: ["class"] }); state.observe(root, { attributes: true, attributeFilter: ["class"] });
+    stop.signal.addEventListener("abort", () => { grown.disconnect(); state.disconnect(); cancelAnimationFrame(due); });
     on(document, "pointerdown", (e) => { if (el.contains(e.target)) return; if (el.querySelector(".djh-menu")) tell("Shut"); else if (el.dataset.at && el.classList.contains("open") && !document.querySelector(".djh-spot.on")) tell("Closed"); }, { capture: true });   // (its X is far from a box that opened by Search; while a button is lit that one is pressed)
     // a touch keyboard covers the page's foot without making the page shorter: how much, so the open box stands on it (4d1, 24 Dec). Zoomed in with two fingers is no keyboard
     const vv = window.visualViewport, keys = () => el.style.setProperty("--kb", `${vv.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`);
@@ -4524,6 +4546,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   };
   // where the words of an element end, as laid out: the covers and rows rise and turn into their places, and that is not counted
   const low = e => { let y = e.offsetHeight; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };
+  // ... and where the letters themselves end: their boxes leave another 1 to 3 px under them in each column, so lines that ended together looked uneven (1280x720, 25 Dec)
+  const ink = e => { const r = document.createRange(); r.selectNodeContents(e); const a = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return low(e) + (a.height ? a.bottom - b.bottom : 0); };
   // two columns (a tablet): the songs' one is as high as the half circle with its buttons, or their last words stood up to 150 px apart (4i0)
   const trim = t => {
     const dial = t.querySelector(".htri-dial"), mid = t.querySelector(".htri-mid"); if (!dial || !mid || t.classList.contains("whole") || matchMedia("(max-width: 760px), (min-width: 1280px)").matches || dial.offsetTop !== mid.offsetTop) return;
@@ -4533,17 +4557,17 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const foot = t => {
     if (!matchMedia("(min-width: 761px)").matches || t.classList.contains("whole")) return;
     const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act > span"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
-    const labels = () => Math.max(...words.map(low)); let line = words.length ? labels() : 0;
+    const labels = () => Math.max(...words.map(ink)); let line = words.length ? labels() : 0;
     if (matchMedia("(min-width: 1280px)").matches) {
-      const lines = seen(".htri-tile-line"); if (!lines.length) return; const put = () => { line = Math.max(...lines.map(low)); return words.length ? labels() - line : 0; };
+      const lines = seen(".htri-tile-line"); if (!lines.length) return; const put = () => { line = Math.max(...lines.map(ink)); return words.length ? labels() - line : 0; };
       t.style.setProperty("--acts", put() + "px");
       // on a low window the half circle is as small as it gets, so the room under the buttons did not lift them: the block grows by what is left (1280x720, 24 Dec)
-      const left = put(); if (left > 0) t.style.setProperty("--grow", Math.ceil((parseFloat(t.style.getPropertyValue("--grow")) || 0) + left) + "px"), put();
+      const left = put(); if (left > .5) t.style.setProperty("--grow", Math.ceil((parseFloat(t.style.getPropertyValue("--grow")) || 0) + left) + "px"), put();
     }
     if (!last || !line) return;
     const text = [...last.querySelectorAll(".track-title, .track-sub, .dl-tag")].filter(x => x.offsetParent && x.offsetHeight).at(-1) ?? last, list = last.parentElement, at = parseFloat(list.style.getPropertyValue("--row")) || last.offsetHeight, own = rows.length;
     // every row a little higher or lower, so the last one's words are there and the rows stay even
-    let row = at; for (let i = 0; i < 3; i++) { const d = line - low(text); if (Math.abs(d) < 1) break; row = Math.min(Math.max(row + d / (own - .5), 53), Math.max(at + 14, 78)); for (const l of t.querySelectorAll(".htri-mid ol.tracks")) l.style.setProperty("--row", row.toFixed(2) + "px"); }
+    let row = at; for (let i = 0; i < 3; i++) { const d = line - ink(text); if (Math.abs(d) < 1) break; row = Math.min(Math.max(row + d / (own - .5), 53), Math.max(at + 14, 78)); for (const l of t.querySelectorAll(".htri-mid ol.tracks")) l.style.setProperty("--row", row.toFixed(2) + "px"); }
     const mid = t.querySelector(".htri-mid"), over = low(last) - low(mid); if (over > 0) t.style.setProperty("--sink", over + "px");
   };
   // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
@@ -4726,4 +4750,76 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   document.addEventListener("load", (e) => { const b = of(e); if (b) paint(b); }, true);
   document.addEventListener("error", (e) => { of(e)?.style.removeProperty("--soft"); }, true);
   new MutationObserver(look).observe(root, { childList: true, subtree: true }); look();
+})();
+
+// The tuner (4i4, 24 Dec; RadioTuner.razor): a row of stations that scrolls sideways under a needle. The scroll is the browser's own, with its snap, so a finger or a
+// trackpad moves it without a round trip; a mouse drags it here. The station it comes to rest on is told to the page once, and only when a person moved it.
+(() => {
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
+  const middle = (r) => { const b = r.getBoundingClientRect(); return b.left + b.width / 2; };
+  const off = (r, e, m) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2 - m; };
+  const nearest = (r) => { const m = middle(r); let at = null, d = 1e9; for (const e of r.children) { const o = Math.abs(off(r, e, m)); if (o < d) { d = o; at = e; } } return at; };
+  // (all the places first, then all the writing: read and written by turns, sixty stations were laid out sixty times a frame)
+  function paint(r) {
+    const m = middle(r), l = [...r.children], w = r.clientWidth, o = l.map((e) => Math.abs(off(r, e, m)));
+    l.forEach((e, i) => { if (o[i] > w) return; const k = Math.min(1, o[i] / 150); e.style.setProperty("--z", (1 - k * .38).toFixed(3)); e.style.setProperty("--o", (1 - k * .45).toFixed(2)); });
+  }
+  const goTo = (r, e, smooth) => { if (r._tuner) r._tuner.to = e; r.scrollTo({ left: r.scrollLeft + off(r, e, middle(r)), behavior: smooth && !still() ? "smooth" : "instant" }); };
+  function bind(r, net) {
+    const d = r._tuner = { net, byHand: false, told: null, on: null, to: null, used: false };
+    let t = 0, q = 0, from = null, x0 = 0, moved = false, over = null, lastX = 0, lastT = 0, v = 0;
+    const rest = () => {
+      if (from === null) d.to = null;
+      if (from !== null || !d.byHand) return; d.used = true;
+      d.byHand = false; const e = nearest(r), id = e && e.dataset.stop; if (!id || id === d.on || id === d.told) return;
+      d.told = id; if (navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
+      d.net.invokeMethodAsync("Tuned", id).catch(() => { });
+    };
+    const later = () => { clearTimeout(t); t = setTimeout(rest, 140); };
+    r.addEventListener("scroll", () => {
+      if (!q) q = requestAnimationFrame(() => { q = 0; paint(r); const n = nearest(r); if (d.byHand && n !== over) { if (over && navigator.vibrate) { try { navigator.vibrate(2); } catch { } } over = n; } });
+      later();
+    }, { passive: true });
+    r.addEventListener("touchstart", () => { d.byHand = true; d.told = null; }, { passive: true });
+    r.addEventListener("touchend", later, { passive: true });
+    r.addEventListener("wheel", (e) => { if (Math.abs(e.deltaX) > 2 || e.shiftKey) { d.byHand = true; d.told = null; } }, { passive: true });
+    r.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.button > 0) return; from = r.scrollLeft; x0 = lastX = e.clientX; lastT = performance.now(); v = 0; moved = false; });
+    r.addEventListener("pointermove", (e) => {
+      if (from === null) return; const dx = e.clientX - x0;
+      if (!moved) { if (Math.abs(dx) < 6) return; moved = true; d.byHand = true; d.told = null; r.classList.add("drag"); try { r.setPointerCapture(e.pointerId); } catch { } }
+      r.scrollLeft = from - dx * 1.2;
+      const n = performance.now(); v = (e.clientX - lastX) / Math.max(1, n - lastT); lastX = e.clientX; lastT = n;
+    });
+    const up = () => {
+      if (from === null) return; from = null; if (!moved) return;
+      // a flick goes on along the dial, up to eight stations; held still before it was let go, it stops here
+      const l = [...r.children], n = nearest(r), far = performance.now() - lastT > 80 ? 0 : Math.max(-8, Math.min(8, Math.round(-v * 220 / (n ? n.offsetWidth || 128 : 128))));
+      const e = n && l[Math.max(0, Math.min(l.length - 1, l.indexOf(n) + far))]; if (e) goTo(r, e, true);
+      // (the snap comes back once the dial stands: at once it would jump there)
+      setTimeout(() => r.classList.remove("drag"), still() ? 0 : 320); later();
+    };
+    r.addEventListener("pointerup", up); r.addEventListener("pointercancel", up);
+    // the end of a drag is not a tap on the station under the mouse
+    r.addEventListener("click", (e) => { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); return; } const s = e.target.closest(".tuner-stop"); if (s) { d.byHand = false; goTo(r, s, true); } }, true);
+    r.addEventListener("keydown", (e) => {
+      // (from where the dial is going, so two quick presses are two stations)
+      const l = [...r.children], i = l.indexOf(d.to && d.to.isConnected ? d.to : nearest(r)); let to = null;
+      if (e.key === "ArrowRight") to = l[i + 1]; else if (e.key === "ArrowLeft") to = l[i - 1]; else if (e.key === "Home") to = l[0]; else if (e.key === "End") to = l[l.length - 1]; else return;
+      e.preventDefault(); if (to) { d.byHand = true; d.told = null; goTo(r, to, true); later(); }
+    });
+    d.size = new ResizeObserver(() => { const e = d.on && [...r.children].find((x) => x.dataset.stop === d.on); if (e && !d.byHand) goTo(r, e, false); paint(r); }); d.size.observe(r);
+  }
+  // the needle on station [on] (what plays, whoever chose it); not while a hand has the dial
+  window.flacie.tuner = (r, net, on, ride) => {
+    if (!r || !r.isConnected) return; if (!r._tuner) bind(r, net);
+    const d = r._tuner; d.on = on || null; d.told = null;
+    const e = on && [...r.children].find((x) => x.dataset.stop === on);
+    if (e && !d.byHand) goTo(r, e, ride);
+    // nothing on and never touched: it stands on the first one (with more stations coming in the browser had kept it on another)
+    else if (!on && !d.byHand && !d.used && r.firstElementChild) goTo(r, r.firstElementChild, false);
+    paint(r);
+  };
+  /** The station under the needle. */
+  window.flacie.tunerAt = (r) => { const e = r && nearest(r); return e ? e.dataset.stop : null; };
+  window.flacie.tunerGone = (r) => { if (r && r._tuner) { r._tuner.size.disconnect(); r._tuner = null; } };
 })();

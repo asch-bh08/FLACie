@@ -235,7 +235,7 @@ fun DownloadsScreen(nav: PlayerNav) {
             leading = { ArtImage(s.list.artKey, Modifier.size(48.dp), thumb = true, corner = 8.dp) },
             trailing = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // plays what is on the phone straight from here: the list's page needs the server for the songs not downloaded
-                Box(Modifier.lively(sparks = true).size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(sc.accent).semantics { contentDescription = "Play ${s.list.name}" }
+                Box(Modifier.djMakesWay().lively(sparks = true).size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(sc.accent).semantics { contentDescription = "Play ${s.list.name}" }
                     .clickable { val t = tracksOf(s); if (t.isNotEmpty()) app.player.play(t, 0, context = s.list.name) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Modifier.size(20.dp), androidx.compose.ui.graphics.Color.Black) }
                 Box(Modifier.lively().size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).semantics { contentDescription = "More for ${s.list.name}" }.clickable { rowSheet(s) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.MORE, Modifier.size(20.dp), rowDim()) }
             } }) { hi ->

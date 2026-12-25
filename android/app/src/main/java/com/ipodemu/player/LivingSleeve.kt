@@ -511,6 +511,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 } else Modifier), thumb = true, corner = if (big) 12.dp else 8.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) { Body(t.title, color = Ink, weight = FontWeight.SemiBold); Small(t.artist, color = InkDim) }
             }
+            if (card == null && !cramped && h >= 640.dp) PlayerTuner(snap, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
             Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp))
             // the card's header names the song, so the big title steps aside for it
@@ -677,7 +678,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
             }, size = 16f, weight = FontWeight.Bold)
-            // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it), only Jellyfin's mark (4d2). On a
+            // the quality under it, one chip; no source word (Song info has it), only Jellyfin's mark (4d2). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.
             if (chips && said != null) SaysChip(said.text, said.glyph, if (said.warn) Kit.amber else p.main.value, if (said.warn) Kit.onAmber else onMain)
@@ -696,7 +697,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                         QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, if (ai.hiRes) p.main.value else p.tone.value, fg)
                     }
                     // where it plays from: Jellyfin's own mark, no word (4d2)
-                    if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) JellyfinChip()
+                    if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) JellyfinChip(p.main.value)
                 }
             }
             if (station != null) StationStrip(Ink)
@@ -749,13 +750,10 @@ private fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.uni
 @Composable
 private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg = bg, fg = fg)
 
-/** The quality's chip ("HI-RES 24-BIT / 48 KHZ"): the same look, with the sound wave before the words, as on the web. */
+/** The quality's chip ("HI-RES 24-BIT / 48 KHZ"): the same look, words only (4j3), as on the web. */
 @Composable
 private fun QualityMark(text: AnnotatedString, bg: Color, fg: Color) =
-    Row(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(bg) }, verticalAlignment = Alignment.CenterVertically) {
-        GlyphIcon(Glyph.WAVE, Modifier.padding(start = 7.dp).size(13.dp), fg)
-        FormatTag(text, bg = Color.Transparent, fg = fg)
-    }
+    Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(bg) }) { FormatTag(text, bg = Color.Transparent, fg = fg) }
 
 // ---- the ring: the song's loudness round the play button -----------------------------------------------------------------
 
@@ -1085,11 +1083,25 @@ private fun CoverFrame(
             for (k in played.coerceAtLeast(i - 2) until i) if (kotlin.math.abs(k - gold) > 1) bar(k, 1f)
             if (full > 0f) bar(i, full)
         }
+        // it breathes with the music (4j4): only its layer is scaled, nothing is measured or drawn again, and it rests while paused, unseen, on battery saver or switched off
+        val swell = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        val breathes = playing && Tweaks.ambient && VizCover.on(LocalApp.current.prefs)
+        SeenEffect(breathes, heights) {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            while (breathes) {
+                val x = fraction() * (n - 1); val i = x.toInt().coerceIn(0, n - 1); val a = heights[i]; val b = heights[minOf(n - 1, i + 1)]
+                swell.floatValue = VizCover.swell((android.os.SystemClock.elapsedRealtime() - t0) / 1000f, a + (b - a) * (x - i))
+                kotlinx.coroutines.delay(VizCover.STEP_MS)
+            }
+            // back to rest softly, not in one jump
+            while (swell.floatValue > .0004f) { swell.floatValue *= .8f; kotlinx.coroutines.delay(16) }
+            swell.floatValue = 0f
+        }
         // the cover, rounded, with a soft shadow; a tap on it is play / pause (handled above, so a press on the frame never reaches it)
         ArtImage(
             artKey,
             // the cover that opened the player (the mini player's, or a row's) flies into this one and back (SharedCover.kt)
-            Modifier.size(cover).coverFlightEnd(artKey, home = false, into = CoverFlights.PLAYER).then(if (shared) Modifier.sharedCover(corner) else Modifier).shadow(24.dp, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            Modifier.size(cover).graphicsLayer { val k = 1f + swell.floatValue; scaleX = k; scaleY = k }.coverFlightEnd(artKey, home = false, into = CoverFlights.PLAYER).then(if (shared) Modifier.sharedCover(corner) else Modifier).shadow(24.dp, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                 .semantics { contentDescription = if (playing) "Pause" else "Play"; role = Role.Button },
             corner = corner, full = true,
         )

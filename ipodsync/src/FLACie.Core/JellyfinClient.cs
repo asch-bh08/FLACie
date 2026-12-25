@@ -324,30 +324,47 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
         return res;
     }
 
-    /// <summary>Playlists someone else made and shared with this account, or made public (owner, 18 Dec, 2g2). Read only. The public ones are listed with
-    /// your own; only the ones shared with you by name stay under "…" (3d2, 19-20 Dec).</summary>
-    public async Task<List<Playlist>> SharedPlaylistsAsync(JellyfinAccount a, CancellationToken ct = default)
+    /// <summary>Every playlist this account can see, whose it is and who else may see it: its own, those shared with it by name and the public ones. [named]: only those of this name.</summary>
+    public async Task<List<ServerPlaylist>> ServerPlaylistsAsync(JellyfinAccount a, string? named = null, CancellationToken ct = default)
+    {
+        var res = new List<ServerPlaylist>();
+        var lists = await Send(HttpMethod.Get, $"{a.Server}/Users/{a.UserId}/Items?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName", a.Token, null, ct);
+        foreach (var p in lists?["Items"]?.AsArray() ?? [])
+        {
+            if (p?["Id"]?.GetValue<string>() is not { } id || (p["MediaType"]?.GetValue<string>() is { Length: > 0 } mt && mt != "Audio")) continue;
+            var name = p["Name"]?.GetValue<string>() is { Length: > 0 } n ? n : "Playlist";
+            if (named is null || named == name) res.Add(await DetailsAsync(a, id, name, ct) ?? new ServerPlaylist(id, name, false, false, false, [], [], []));
+        }
+        return res;
+    }
+
+    /// <summary>One playlist as it is now; null when Jellyfin has no such playlist (any more, or not for this account).</summary>
+    public async Task<ServerPlaylist?> ServerPlaylistAsync(JellyfinAccount a, string id, CancellationToken ct = default)
+    {
+        if (await DetailsAsync(a, id, null, ct, orThrow: true) is { } known) return known;
+        // a Jellyfin from before 10.9 has no address for a playlist and says "not found" of each: is it listed?
+        static string N(string? x) => (x ?? "").Replace("-", "").ToLowerInvariant();
+        var lists = await Send(HttpMethod.Get, $"{a.Server}/Users/{a.UserId}/Items?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName", a.Token, null, ct);
+        return (lists?["Items"]?.AsArray() ?? []).Any(p => N(p?["Id"]?.GetValue<string>()) == N(id)) ? new ServerPlaylist(id, null, false, false, false, [], [], []) : null;
+    }
+
+    async Task<ServerPlaylist?> DetailsAsync(JellyfinAccount a, string id, string? name, CancellationToken ct, bool orThrow = false)
     {
         async Task<(int Code, JsonNode? Body)> Get(string url)
         {
             try { return (200, await Send(HttpMethod.Get, url, a.Token, null, ct)); }
-            catch (HttpRequestException e) { return ((int?)e.StatusCode ?? 0, null); }
+            // (not there, or not for this account, is an answer; anything else is none: a moment's fault read as "an old Jellyfin" ended all sharing, 2d1)
+            catch (HttpRequestException e) when (!orThrow || e.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Forbidden) { return ((int?)e.StatusCode ?? 0, null); }
         }
-        var res = new List<Playlist>();
-        var lists = await Send(HttpMethod.Get, $"{a.Server}/Users/{a.UserId}/Items?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName", a.Token, null, ct);
-        foreach (var p in lists?["Items"]?.AsArray() ?? [])
-        {
-            if (p?["Id"]?.GetValue<string>() is not { } id) continue;
-            if (p["MediaType"]?.GetValue<string>() is { Length: > 0 } mt && mt != "Audio") continue;
-            var (pc, pl) = await Get($"{a.Server}/Playlists/{id}");
-            var (uc, us) = pc is >= 200 and <= 299 ? await Get($"{a.Server}/Playlists/{id}/Users/{a.UserId}") : (0, null);
-            if (PlaylistOwner.OwnedByMe(pc, pl, uc, us, a.UserId)) continue;
-            var (ic, items) = await Get($"{a.Server}/Playlists/{id}/Items?userId={a.UserId}");
-            if (ic is < 200 or > 299) continue;
-            var ids = (items?["Items"]?.AsArray() ?? []).Where(i => i?["Type"]?.GetValue<string>() == "Audio").Select(i => i!["Id"]!.GetValue<string>());
-            res.Add(PlaylistOwner.AsShared(a.Server, id, p["Name"]?.GetValue<string>() is { Length: > 0 } n ? n : "Playlist", ids, isPublic: !PlaylistOwner.SharedToMe(pc, pl, a.UserId)));
-        }
-        return res;
+        var (pc, pl) = await Get($"{a.Server}/Playlists/{id}");
+        if (pc != 200 || pl is not JsonObject) return null;
+        var (uc, us) = await Get($"{a.Server}/Playlists/{id}/Users/{a.UserId}");
+        if (uc is not (200 or 403 or 404)) return null;   // (whose it is, is not known: neither theirs nor ours)
+        var shares = (pl["Shares"] as JsonArray ?? []).OfType<JsonObject>().Where(x => x["UserId"]?.GetValue<string>() is { Length: > 0 }).ToList();
+        var ids = pl["ItemIds"] is JsonArray given ? given.Select(i => i?.GetValue<string>() ?? "")
+            : ((await Get($"{a.Server}/Playlists/{id}/Items?userId={a.UserId}")).Body?["Items"] as JsonArray ?? []).Where(i => i?["Type"]?.GetValue<string>() == "Audio").Select(i => i!["Id"]!.GetValue<string>());
+        return new ServerPlaylist(id, name, true, PlaylistOwner.OwnedByMe(pc, pl, uc, us, a.UserId), pl["OpenAccess"] is JsonValue o && o.TryGetValue<bool>(out var open) && open,
+            shares.Select(x => x["UserId"]!.GetValue<string>()).ToList(), shares.Where(x => x["CanEdit"] is JsonValue e && e.TryGetValue<bool>(out var can) && can).Select(x => x["UserId"]!.GetValue<string>()).ToList(), ids.Where(i => i.Length > 0).ToList());
     }
 
     public string StreamUrl(JellyfinAccount a, string itemId) => $"{a.Server}/Audio/{itemId}/stream?static=true";

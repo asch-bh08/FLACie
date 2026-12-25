@@ -1,6 +1,6 @@
 // Signs the app on the emulator in to the mock Jellyfin with Quick Connect, from a freshly cleared app. The address is typed, read back, and typed
 // again until it is right: a busy emulator drops letters (22 Dec: "ht" was all that arrived, and the run waited at the sign-in for ever).
-import { sh, sleep, has, onScreen, find, label, tapNode, tapAt, typeText, key, waitUi, dump, requireEmulator } from './adbui.mjs';
+import { sh, sleep, drag, has, onScreen, find, label, tapNode, tapAt, typeText, key, waitUi, dump, requireEmulator } from './adbui.mjs';
 
 const PKG = 'app.flacie';
 
@@ -86,7 +86,7 @@ export async function welcomeAway() {
     const u = dump() || [], b = u.find((x) => /^(Got it|Done)$/.test(label(x)) && x.cy > 150 && x.cy < 1950);
     if (b) { tapNode(b); await sleep(900); continue; }
     if (!u.some((x) => /^(Welcome to FLACie|Setting up FLACie|Your music|Getting new songs|Who can do what|The DJ and Alexa|Devices and Jams)$/.test(label(x)))) break;
-    sh('input swipe 540 1500 540 900 400'); down++; await sleep(900);
+    drag(540, 1500, 540, 900); down++; await sleep(900);
   }
-  for (let i = 0; i < down + 1; i++) { sh('input swipe 540 700 540 1700 250'); await sleep(500); }
+  for (let i = 0; i < down + 1; i++) { drag(540, 700, 540, 1700); await sleep(500); }
 }

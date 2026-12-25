@@ -72,7 +72,7 @@ test('very long names keep inside their column, every size', async ({ page }) =>
       const m = await page.evaluate(() => {
         for (const x of document.getAnimations()) if (x.effect?.getComputedTiming().iterations !== Infinity) try { x.finish(); } catch { }   // (its places, not where it rises from: on a busy PC the first size was read 13 px into that, 24 Dec)
         const b = (e: Element) => e.getBoundingClientRect(), mid = b(document.querySelector('.htri-mid')!), rows = [...document.querySelectorAll('.htri-mid li.track')].filter((e) => (e as HTMLElement).offsetParent);
-        const last = rows.length ? b(rows.at(-1)!).bottom : 0, tri = b(document.querySelector('.home-tri')!), next = document.querySelector('.home-hero ~ .shelf');
+        const last = rows.length ? b(rows.at(-1)!).bottom : 0, block = document.querySelector('.home-tri')!, tri = b(getComputedStyle(block).display === 'contents' ? block.parentElement! : block) /* (a short phone's block has no box of its own, so the radio strip can stand inside it: its bottom read 0, 25 Dec) */, next = document.querySelector('.home-hero ~ .shelf');
         return { side: document.documentElement.scrollWidth - innerWidth, title: b(document.querySelector('.htri-title')!).right - b(document.querySelector('.htri-dial')!).right, rows: rows.length, over: last - (next ? b(next).top : 1e9), foot: last - tri.bottom };
       });
       if (m.side > 1 || m.title > 1 || m.rows < 1 || m.over > 0 || Math.round(m.foot) > 20)   /* (4i0: the last song's words end on the line, its row hangs under it) */ bad.push(`${name.slice(0, 5)} ${w}: ${JSON.stringify(m)}`);

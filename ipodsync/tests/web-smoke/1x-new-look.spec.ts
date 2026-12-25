@@ -56,6 +56,19 @@ test.describe('phone (390 x 844)', () => {
     await expect(line.locator('.beads i.now')).toHaveText('2', { timeout: 15_000 });
   });
 
+  // 25 Dec (4j4's fresh eyes): the card was 46 px wide with its words one under the other and the rounds over them
+  test('the On repeat card is as wide as the buttons over it, its words on one line, clear of the rounds', async ({ page }) => {
+    const rep = page.locator('.ls-transport .ls-rep'); await rep.click(); await rep.click(); await expect(rep).toHaveAttribute('aria-label', /Repeat one/);
+    for (const [w, h] of [[390, 844], [360, 780], [320, 640], [412, 915], [820, 1180]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(800);
+      const r = await page.evaluate(() => { const e = document.querySelector('.ls-onrepeat:not(.in-dock)')!, q = (s: string) => { const b = e.querySelector(s)!.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height }; }, c = getComputedStyle(e), o = e.getBoundingClientRect(), a = document.querySelector('.ls-actions.ls-phone')!.getBoundingClientRect();
+        return { shown: c.display !== 'none', l: o.left, r: o.right, t: o.top, b: o.bottom, al: a.left, ar: a.right, words: q('b'), beads: q('.beads')}; });
+      if (!r.shown) continue;
+      const at = `${w}x${h}: ${JSON.stringify(r)}`;
+      expect(r.r - r.l, at).toBeGreaterThan((r.ar - r.al) * .9); expect(r.words.h, at).toBeLessThan(26); expect(r.words.r, at).toBeLessThanOrEqual(r.beads.l + 1); expect(r.beads.r, at).toBeLessThanOrEqual(r.r); expect(r.b, at).toBeLessThanOrEqual(h);
+    }
+  });
+
   test('no picture is behind the player: the cover\'s own colour sinks into the ground (3h3a, 23 Dec)', async ({ page }) => {
     await expect(page.locator('.ls-hero')).toHaveCount(0);
     expect(await page.locator('.ls').evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('linear-gradient');

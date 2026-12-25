@@ -20,6 +20,9 @@ public sealed class ProfileSyncService(SessionStore sessions, ClientRegistry pag
                 try { if (await s.RefreshProfileAsync(jf, ct)) { s.NotifyAccountChanged(); log.LogInformation("profile of {user} updated from another device", s.DisplayName); } }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception e) { log.LogDebug(e, "profile refresh failed"); }
+            // playlists that could not be carried to Jellyfin when they were changed (2d1)
+            foreach (var s in sessions.Active.Where(s => s.CarryDue).ToList())
+                try { await s.CarryAgainAsync(jf, ct); } catch (OperationCanceledException) { throw; } catch (Exception e) { log.LogDebug(e, "carrying playlists failed"); }
         }
     }
 }

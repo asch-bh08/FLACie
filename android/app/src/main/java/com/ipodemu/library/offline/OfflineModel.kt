@@ -265,6 +265,9 @@ object OfflineMath {
         else -> null
     }
 
+    /** A spoilt copy that still plays a part of its song: there is something in it, and it is not a saved error page. */
+    fun playsMeanwhile(f: java.io.File): Boolean = try { f.length() > 4096 && f.inputStream().use { it.read() }.let { it != '<'.code && it != '{'.code } } catch (_: Exception) { false }
+
     fun orphans(files: List<String>, index: OfflineIndex): List<String> {
         val owned = HashSet<String>()
         for (e in index.entries) { owned += stem(fileName(e.key, "x")) }

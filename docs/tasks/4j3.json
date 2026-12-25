@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "The Jellyfin mark wears the page's theme colour, readable on every colour",
+   "web": "1w-np-quality-row.spec: with five theme colours, from black to cream, the mark has contrast over 4.5 on its chip, and is the colour itself where that reads",
+   "phone": null
+  },
+  {
+   "name": "No wave sign before the quality",
+   "web": "same spec: no sign inside the quality label",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "same spec at 1440, 1024, 844x390, 390 and 320 wide, also with letters 3 percent wider",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "before and after on the Hub, looked at: green mark on the green page",
+   "phone": null
+  }
+ ]
+}

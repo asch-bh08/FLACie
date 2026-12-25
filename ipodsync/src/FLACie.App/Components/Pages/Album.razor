@@ -10,7 +10,7 @@
 else
 {
     var head = g.Tracks[0];
-    // the whole tracklist (owner, 13 Nov: Random Access Memories showed 3 of 13): the catalog's songs in order, the missing ones greyed in their place
+    // the whole tracklist (owner, 13 Nov: Random Access Memories showed 3 of 13): the catalog's songs in order, the missing ones in their place
     var (rows, waiting) = AlbumRows.Build(listed ?? [], g.Tracks, (a, t) => Downloads.JobFor(Session, a, t));
     var missing = waiting.Count(w => !w.Failed && w.Status == "Not downloaded yet");
     <PageTitle>@g.Name · FLACie</PageTitle>
@@ -30,7 +30,7 @@ else
                          After="@([new("-", "-", () => Task.CompletedTask), new("artists", $"Go to {head.AlbumArtist}", () => { Nav.NavigateTo("/artist/" + Uri.EscapeDataString(head.AlbumArtist)); return Task.CompletedTask; })])" />
         </div>
     </header>
-    <TrackList Tracks="rows" Waiting="waiting" OnFetch="@(Downloads.Ready(Session) ? Fetch : null)" PlayContext="@g.Name" Numbered="true" ShowAlbum="false" />
+    <TrackList Tracks="rows" Waiting="waiting" QuietWaiting="true" OnFetch="@(Downloads.Ready(Session) ? Fetch : null)" PlayContext="@g.Name" Numbered="true" ShowAlbum="false" />
 }
 @code {
     [Parameter] public string Key { get; set; } = "";
@@ -74,8 +74,8 @@ else
         }
     }
     string? fetchedFor;
-    /// <summary>How many of an album's missing songs opening it asks for at once (the rest with Fetch all, or when it is opened again).</summary>
-    const int AutoFetchMax = 20;
+    /// <summary>How many of an album's missing songs opening it asks for at once: any album whole; only a box set has its rest asked for the next time (1o0).</summary>
+    const int AutoFetchMax = 60;
     void Fetch(WaitingSong w) => Fetch(w, quiet: false);
     void Fetch(WaitingSong w, bool quiet)
     {

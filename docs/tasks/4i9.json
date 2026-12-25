@@ -1,0 +1,64 @@
+{
+ "parts": [
+  {
+   "name": "Told when the home server, the music server or the web app is down, within minutes",
+   "web": "runs on the NUC every 30 s; all three answer 'fine' in a live look at 00:07, told after 2 to 3 min (watch.test: down for two minutes)",
+   "phone": "none: a server job; the phone only receives the message"
+  },
+  {
+   "name": "Told when a disk freezes, turns read-only, fills up or gives errors",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "The watcher runs on another machine",
+   "web": "flacie-watch is active on the NUC with linger on, so it starts by itself after a restart",
+   "phone": "none: a server job; the phone only receives the message"
+  },
+  {
+   "name": "The alert is sent by another machine too",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "A disk's own failing health score is told",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "A safe pretend outage proves it",
+   "web": "watch.test 'a pretend outage': the web app hangs, the first sender is gone with it, the second one tells; 11 of 11 pass",
+   "phone": "none: a server job; the phone only receives the message"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "watch.test: no internet here blames nobody, whole server down is one message, short restart silent, nobody takes it = kept and sent late, older web app no false alarm",
+   "phone": "none: a server job; the phone only receives the message"
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "none: no page, only a message",
+   "phone": "none: no page, only a message"
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "none: no page; the disk look is one small write at most every 10 s, on its own thread",
+   "phone": "none: nothing in the app"
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

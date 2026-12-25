@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Save files on a radio station's page",
+   "web": "2e5-save-all: a station's zip at 1440 and 320, button's words fit",
+   "phone": "none: the phone keeps songs offline itself; the queue line says web only"
+  },
+  {
+   "name": "Playlist, artist and Liked songs save theirs, at 320 px too",
+   "web": null,
+   "phone": "none: the phone keeps songs offline itself"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

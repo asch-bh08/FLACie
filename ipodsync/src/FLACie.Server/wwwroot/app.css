@@ -95,7 +95,7 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .track:hover { background: var(--surface); }
 .track.now .track-title { color: var(--accent-text); }
 .track-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; background: none; border: 0; padding: 9px 4px; text-align: left; }
-.track-no { width: 28px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+.track-no { flex: none; width: 28px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
 .track-text { min-width: 0; display: flex; flex-direction: column; }
 /* a song's name and its artist line wrap to more lines when they don't fit, never cut with "…" (owner, 7 Dec: "…"); words that must stay on one line roll slowly instead (flacie.js, the rolling words) */
 .track-title { font-weight: 600; white-space: normal; overflow-wrap: break-word; }

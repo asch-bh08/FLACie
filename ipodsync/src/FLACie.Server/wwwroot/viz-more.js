@@ -1,4 +1,4 @@
-// The five visualisers picked on 22 Dec (3t1): Breathing cover (since 4d6 a switch: behind the others), Ribbons, Round bars, Landscape and Drops. flacie.js fetches this file the
+// The five visualisers picked on 22 Dec (3t1): Breathing cover (car mode's; in the player the big cover itself breathes, 4j4), Ribbons, Round bars, Landscape and Drops. flacie.js fetches this file the
 // first time the graphs are opened and hands over how it reads the sound. The phone's are the same (VizMore.kt); keep the two alike.
 // In a drawing, f: g (the canvas), w, h, dpr, k (sixtieths of a second since the last one), m (what this graph remembers), c (the cover's colours), playing.
 window.flacieViews = ({ freq, nyq, bandOf, rgba, hueSteps, still, art }) => {
@@ -86,11 +86,13 @@ window.flacieViews = ({ freq, nyq, bandOf, rgba, hueSteps, still, art }) => {
     }
   };
 
-  // ---- round bars: the cover small in the middle, fine bars in a ring round it, tall where the sound is loud ----
+  // ---- round bars: fine bars in a ring, tall where the sound is loud, round a light that swells with the beat (no cover in it since 4j4) ----
   const halo = (f) => {
     const { g, w, h, dpr, c } = f, n = 48, lev = levels(f, n), e = beat(f), box = Math.min(w, h), cx = w / 2, cy = h / 2, s = box * .4, R = s * .79, room = box / 2 - R - 4 * dpr, cols = hueSteps(c, n);
     g.clearRect(0, 0, w, h);
-    cover(f, cx, cy, s, Math.min(22 * dpr, s * .1), 1 + (still() ? 0 : .02 * e));
+    const lr = R * (.62 + (still() ? .1 : .3) * e), gr = g.createRadialGradient(cx, cy, 0, cx, cy, lr);
+    gr.addColorStop(0, rgba(c.pal[0], .5 + .4 * e)); gr.addColorStop(.6, rgba(c.pal[1], .2 + .2 * e)); gr.addColorStop(1, rgba(c.pal[1], 0));
+    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, lr, 0, 7); g.fill();
     g.lineCap = "round"; g.lineWidth = Math.max(1.6 * dpr, Math.PI * R / n * .5);
     for (let i = 0; i < n; i++) {
       const l = 3 * dpr + lev[i] * (room - 3 * dpr); g.strokeStyle = cols[i]; g.beginPath();

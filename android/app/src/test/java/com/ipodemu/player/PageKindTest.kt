@@ -13,7 +13,7 @@ class PageKindTest {
     @Test fun anArtistSaysSo() = assertEquals("Artist", PageKind.label(DetailKind.ARTIST, 0))
 }
 
-/** Liked songs' square is the heart, Play and two of its songs' covers (4i6, 24 Dec; before that the heart was a mark on four covers, 4i3): every top of the page draws it. */
+/** Liked songs' square is the heart, two of its songs' covers and the pages' round Play in the last one (4i6, 4k2, 24 Dec; before that the heart was a mark on four covers, 4i3): every top of the page draws it. */
 class LikedHeartCoverTest {
     /** 4e0 (23 Dec): on a phone on its side the big cover is drawn before the top bar, so it lies behind it; under the bar it began with an edge and cut the account's circle in half. */
     @Test fun theBigCoverLiesBehindTheBar() {
@@ -26,6 +26,8 @@ class LikedHeartCoverTest {
         // the upright page and both wide ones draw the four squares, each of them a Play button for a finger and a screen reader (4i6)
         org.junit.Assert.assertEquals(2, page.split("LikedFour(").size - 1); org.junit.Assert.assertTrue("LikedFour(mosaic, art, playFill, playInk, play.on, play.press," in cover)
         val four = cover.substringAfter("fun LikedFour(").substringBefore("\n}"); org.junit.Assert.assertTrue("Glyph.HEART_FILLED" in four && "Glyph.PLAY" in four && "arts.take(2)" in four && "role = Role.Button" in four)
+        // the button is the round one, after both covers: bottom right (4k2)
+        org.junit.Assert.assertTrue("clip(CircleShape).background(fill)" in four && four.indexOf("Glyph.PLAY") > four.indexOf("covers.getOrNull(1)"))
         org.junit.Assert.assertTrue(cover.substringAfter("fun LikedHeart(").substringBefore("\n}").contains("GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f)"))
     }
 }

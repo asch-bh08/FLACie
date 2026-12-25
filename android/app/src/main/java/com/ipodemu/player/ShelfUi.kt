@@ -45,7 +45,7 @@ fun ShelfLine(title: String, sub: String = "", playing: Boolean = false, onOpen:
             }
             if (sub.isNotBlank()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2)
         }
-        if (onPlay != null) Box(Modifier.lively(sparks = true).size(48.dp).clip(CircleShape).background(if (playing) sc.accent else sc.onBg.copy(alpha = .08f))
+        if (onPlay != null) Box(Modifier.djMakesWay().lively(sparks = true).size(48.dp).clip(CircleShape).background(if (playing) sc.accent else sc.onBg.copy(alpha = .08f))
             .clickable(role = Role.Button, onClick = rememberTick()(onPlay)).semantics { contentDescription = (if (playing) "Pause " else "Play ") + title }, contentAlignment = Alignment.Center) {
             GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(20.dp), if (playing) sc.accent.readableInk() else sc.onBg)
         }

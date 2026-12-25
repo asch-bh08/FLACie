@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "An album's missing songs carry no word and no button",
+   "web": "1o0-album-whole: rows look like the others at 320, 390 and 1440, no word, no button",
+   "phone": "album-missing-android at GitHub (run 51721512594, commit 4498909bc): the missing songs carry no word and no button"
+  },
+  {
+   "name": "They are asked for by themselves as the album opens",
+   "web": "1o0-album-whole: the server is asked for both missing songs without a click",
+   "phone": "album-missing-android at GitHub (run 51721512594, commit 4498909bc): asked for as the album opens, nothing tapped"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

@@ -21,6 +21,14 @@ public static class DjSwitches
     /// <summary>Sets a playlist's switch (null takes its entry away).</summary>
     public static void SetPlaylist(DjSettings s, string key, bool? on) { if (on is { } v) s.Playlists[key] = v; else s.Playlists.Remove(key); }
 
+    /// <summary>A playlist made here has its Jellyfin copy now, and [KeyOf] is another one: its switch goes along (null: it had none, or that one has its own already). The old
+    /// entry stays for the queue that is playing from it; the phone takes it away.</summary>
+    public static DjSettings? Linked(DjSettings s, string id, string jfId)
+    {
+        if (OfPlaylist(s, id) is not { } on || s.Playlists.ContainsKey(jfId)) return null;
+        var c = Copy(s); c.Playlists[jfId] = on; return c;
+    }
+
     /// <summary>The playlist chip's next choice, one tap each: Auto, On, Off, then Auto again.</summary>
     public static bool? NextChoice(bool? now) => now switch { null => true, true => false, false => null };
 

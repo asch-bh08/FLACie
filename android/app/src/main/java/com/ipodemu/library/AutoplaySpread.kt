@@ -68,6 +68,8 @@ object AutoplaySpread {
 
 /** Opening an album asks for its missing songs once per album while the app runs (not on every visit). */
 object AlbumAutoFetch {
+    /** How many at once, as the web's Album page: any album whole; only a box set has its rest asked for the next time (1o0). */
+    const val MAX = 60
     private val asked = HashSet<String>()
     @Synchronized fun first(albumKey: String): Boolean = asked.add(albumKey)
 }

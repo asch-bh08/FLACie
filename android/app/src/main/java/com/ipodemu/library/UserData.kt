@@ -147,7 +147,9 @@ class UserData(dir: File) {
 
     fun createPlaylist(name: String, first: String? = null): UserPlaylist {
         // new playlists are the person's own until they share them (owner, 17 Dec, 1y5)
-        val p = UserPlaylist("u" + System.currentTimeMillis().toString(36), name.trim().ifEmpty { "New Playlist" }, ArrayList(), pub = false)
+        // named by the moment, and the next one free: two made in the same millisecond had one id between them, and showed each other's songs (25 Dec)
+        var at = System.currentTimeMillis(); while (playlists.any { it.id == "u" + at.toString(36) }) at++
+        val p = UserPlaylist("u" + at.toString(36), name.trim().ifEmpty { "New Playlist" }, ArrayList(), pub = false)
         if (first != null) p.paths.add(first)
         playlists.add(p); changed(); return p
     }

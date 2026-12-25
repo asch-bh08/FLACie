@@ -91,4 +91,10 @@ class SpoiltCopyTest {
         val now = song("d", "Good One")
         repeat(2) { m.syncFavorites(listOf(now)); assertEquals(0, m.pendingCount); assertEquals(1, m.doneCount); assertNotNull(m.localFile(now)) }
     }
+
+    /** 25 Dec: the look could be over before the app had set its own fields, and what it found was gone: now and then, so asked many times. */
+    @Test fun whatTheLookFoundIsAlwaysThere() {
+        saved(song("a", "Good One") to whole); val p = prefs()
+        repeat(60) { val m = OfflineManager(ctx, p); until("the look, start $it") { m.checkedLine.isNotEmpty() } }
+    }
 }

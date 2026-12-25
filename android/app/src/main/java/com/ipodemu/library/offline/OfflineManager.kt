@@ -96,26 +96,6 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
 
     private val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
-    init {
-        // a crash can leave files no entry owns, and entries marked "downloading": clean up once, in the background
-        scope.launch {
-            try {
-                // (a list that could not be read owns nothing: every saved song would go as nobody's, 4k3; nor does one begun anew after the old one was put
-                // aside, now or in an earlier run: some room lost is better than somebody's songs)
-                val files = if (keptIndex.unreadable || keptIndex.setAside) emptyList() else dir.list()?.toList() ?: emptyList()
-                // (looked at in place: writing the whole list out and reading it back for its names held the lock the first page waits for, 4i2)
-                for (f in synchronized(lock) { OfflineMath.orphans(files, index) }) File(dir, f).delete()
-            } catch (_: Exception) {}
-            recheckAll()
-        }
-        try {
-            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) { kick() } })
-        } catch (_: Exception) {}
-        // a notice left by an earlier run of the app (it can outlive the process) goes; the worker posts a fresh one if there is work
-        try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTE_ID) } catch (_: Exception) {}
-        if (index.pendingCount > 0) kick()
-    }
-
     // ---- what the rest of the app asks -----------------------------------------------------------------------------------------------
 
     val entries: List<OfflineEntry> get() { rev; return synchronized(lock) { index.entries } }
@@ -559,6 +539,28 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
 
     private fun startService() { try { ContextCompat.startForegroundService(ctx, Intent(ctx, DownloadService::class.java)) } catch (_: Exception) {} }
     private fun stopService() { try { ctx.stopService(Intent(ctx, DownloadService::class.java)) } catch (_: Exception) {} }
+
+    // last in the class, after every field above: begun earlier, the look at the saved songs could be done before [checkedLine] and [checkedFile] were set,
+    // and what it had found was wiped again (25 Dec)
+    init {
+        // a crash can leave files no entry owns, and entries marked "downloading": clean up once, in the background
+        scope.launch {
+            try {
+                // (a list that could not be read owns nothing: every saved song would go as nobody's, 4k3; nor does one begun anew after the old one was put
+                // aside, now or in an earlier run: some room lost is better than somebody's songs)
+                val files = if (keptIndex.unreadable || keptIndex.setAside) emptyList() else dir.list()?.toList() ?: emptyList()
+                // (looked at in place: writing the whole list out and reading it back for its names held the lock the first page waits for, 4i2)
+                for (f in synchronized(lock) { OfflineMath.orphans(files, index) }) File(dir, f).delete()
+            } catch (_: Exception) {}
+            recheckAll()
+        }
+        try {
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) { kick() } })
+        } catch (_: Exception) {}
+        // a notice left by an earlier run of the app (it can outlive the process) goes; the worker posts a fresh one if there is work
+        try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTE_ID) } catch (_: Exception) {}
+        if (index.pendingCount > 0) kick()
+    }
 
     companion object {
         const val CHANNEL = "downloads"

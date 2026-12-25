@@ -74,6 +74,11 @@ class ThemePagesTest {
             album(gone); assertEquals("a cover that doesn't come (offline)", "theme-red", worn())
             // a song found online: its cover is an address, and its page wears it like any other
             open(Screen.CatalogSong(WebCatalog.Song("Nova $long", "Teal $long", "Roads $long", ONLINE, 200_000, 1, 1, year = "2003"), emptyList())); assertEquals("a song found online wears its own", ONLINE, worn())
+            // one cover, one colour (1o6): the album found online and the library's own, with the same picture, look exactly alike
+            fun looks() = FitHooks.nav!!.worn!!.cols.let { Triple(it.main, it.ground, it.hue) }
+            val twin = "https://covers.example/theme-red-online.jpg"; know(twin, 0xFFC81E1E.toInt())
+            open(Screen.CatalogAlbum(WebCatalog.Album(0, "Nova $long", "Roads $long", twin, 12, "2003"))); assertEquals("an album found online wears its own", twin, worn()); val online = looks()
+            album(red); assertEquals("as the same cover does in the library", online, looks())
             album(red); assertEquals("and the next page its own again", "theme-red", worn())
             // a song on: it leads everywhere but on a page with a colour
             rule.runOnUiThread { app.player.play(songs, 2); app.player.pause() }

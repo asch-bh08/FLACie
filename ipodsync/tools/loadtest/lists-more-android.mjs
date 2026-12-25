@@ -126,7 +126,7 @@ async function main() {
 
   // 4. the same page on every size, from its top (25 Dec)
   for (let i = 0; i < 12; i++) { sh('input swipe 540 700 540 1900 200', { quiet: true }); await sleep(300); }
-  await fitsEverywhere({ name: 'station', there: /^(Test Mix One|COMING UP)$/, check, shots: SHOTS });
+  await fitsEverywhere({ name: 'station', there: /^Song 3\b/, check, shots: SHOTS });
 
   const failed = results.filter((x) => !x).length; console.log(`lists-more: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

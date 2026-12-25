@@ -138,6 +138,14 @@ export function mediaSession() {
   return { found: !!pkg, state: st ? Number(st[1]) : null, description: md ? md[1].trim() : null, position: pos ? Number(pos[1]) : null, queueTitle: q ? q[1].trim() : null };
 }
 
+/** Why there is no song: what Android itself answered about its media sessions, and what stands on the screen, in one line (a run's pictures need a sign-in, a red line does not). */
+export function noSong() {
+  const t0 = Date.now(), t = sh('dumpsys media_session', { quiet: true, timeout: 30000 }) || '', ms = Date.now() - t0;
+  const whose = [...new Set([...t.matchAll(/package=(\S+)/g)].map((m) => m[1]))], own = /package=(app\.flacie|com\.ipodemu)/.exec(t)?.[1];
+  const app = ['app.flacie', 'com.ipodemu'].map((p) => sh(`pidof ${p}`, { quiet: true })?.trim()).filter(Boolean).join(' ');
+  return `sessions: ${t.length} letters in ${ms} ms, of ${whose.join(', ') || 'nobody'}${own ? '' : `; ${t.trim().slice(0, 80).replace(/\s+/g, ' ')}`}; the app ${app ? 'runs' : 'does not run'}; ${onScreen()}`;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === 'dump') { const n = dump(); if (!n) console.log('(no dump)'); else for (const x of n) if (x.text || x.desc || x.clickable) console.log(`${x.clickable ? 'C' : ' '} [${x.x1},${x.y1}][${x.x2},${x.y2}] ${JSON.stringify(x.text)} ${x.desc ? 'desc=' + JSON.stringify(x.desc) : ''} ${x.cls.split('.').pop()}`); }

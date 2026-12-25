@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { adb, sh, sleep, setAdb, anrCount, dump, has, find, label, tapNode, tapAt, drag, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { adb, sh, sleep, setAdb, anrCount, dump, has, find, label, tapNode, tapAt, drag, typeText, key, shot, waitUi, mediaSession, noSong } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -136,7 +136,7 @@ async function main() {
     fs.writeFileSync(path.join(SHOTS, 'why-paused.txt'), part('session', "dumpsys media_session | grep -A28 'package=app.flacie' | head -60") + part('audio', "dumpsys audio | grep -iE 'focus|noisy|piid|event:|muted' | tail -60")
       + part('broadcasts', "dumpsys activity broadcasts history | grep -E 'act=' | grep -iE 'noisy|headset|a2dp|audio' | head -20") + part('app', `logcat -d --pid=$(pidof ${PKG}) | grep -v FLACieGate | tail -250`));
   }
-  check('a song plays (media session PLAYING)', m.state === 3, `${titleOf(m.description)}, state ${m.state} at ${m.position} ms${m.state === 3 ? '' : ' (why-paused.txt)'}`);
+  check('a song plays (media session PLAYING)', m.state === 3, `${titleOf(m.description)}, state ${m.state} at ${m.position} ms${m.state === 3 ? '' : ` (why-paused.txt); ${noSong()}`}`);
   shot(S('04-playing'));
 
   if (runs('skips')) {

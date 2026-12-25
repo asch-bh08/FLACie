@@ -2,7 +2,7 @@
 // a song to its sound, and memory. One line per number, "NUMBER <build> | <what> | <middle> <unit> | <all of them>", so two builds lie side by side.
 //   A page: from the first frame after the tap to the last new one in the second after it (the phone's animations are off, so the last one is the page with its covers).
 //   A song: Android's own media session says where the song is and when that was, so the moment it began is known to a few ms however slowly it is asked.
-import { sh, sleep, dump, label, tapAt, tapNode, key, onScreen } from './adbui.mjs';
+import { sh, sleep, dump, label, tapAt, tapNode, key, onScreen, noSong } from './adbui.mjs';
 
 /** The frames of `dumpsys gfxinfo <app> framestats`, in ms: when each was due, when it was done. */
 export function frames(text) {
@@ -50,7 +50,7 @@ const tab = (name) => there(new RegExp(`^${name}$`), 2000, 9999);
 
 /** All of it for the app as it is open now, with a queue and the song paused. A part that fails is said and the rest goes on; returns how many failed. */
 export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log } = {}) {
-  let bad = 0; const part = async (what, f) => { try { await f(); } catch (e) { bad++; say(`FAIL ${name}: ${what}: ${String(e.message).slice(0, 260)}`); } };
+  let bad = 0; const part = async (what, f) => { try { await f(); } catch (e) { bad++; say(`FAIL ${name}: ${what}: ${String(e.message).slice(0, 420)}`); } };
   const mem = (when) => { const m = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics}, code ${m.code})`); };
   const bar = /\. Open Now Playing/, library = async () => { const n = await tab('Library'); tapNode(n); await sleep(700); tapNode(n); await sleep(900); };   // (the second tap: from a page inside it back to its own first page)
   mem('after opening');
@@ -93,8 +93,9 @@ export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log }
     for (let i = 0; i < taps; i++) {
       key('KEYCODE_MEDIA_PAUSE'); sh('input swipe 540 1700 540 600 180; sleep 0.6; input swipe 540 1700 540 600 180; sleep 1.2');
       const n = await there(SONG, 700, 1700);
-      const said = sh(`cat /proc/uptime; input tap 500 ${n.cy}; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 0.25; dumpsys media_session | grep -A 40 'package=${pkg}' | grep -m 1 'PlaybackState {'; done`, { quiet: true }).split('\n');
-      got.push(sound(Number(said[0].split(' ')[0]), said.slice(1))); last = `tapped ${label(n)} at ${said[0].split(' ')[0]} s, the player says: ${said.at(-1).trim().slice(0, 130)}`;
+      const said = sh(`cat /proc/uptime; input tap 500 ${n.cy}; for i in $(seq 24); do sleep 0.25; dumpsys media_session | grep -A 40 'package=${pkg}' | grep -m 1 'PlaybackState {'; done`, { quiet: true }).split('\n');
+      got.push(sound(Number(said[0].split(' ')[0]), said.slice(1))); last = `tapped ${label(n)} at ${said[0].split(' ')[0]} s, ${said.length} answers, the player says: ${said.at(-1).trim().slice(0, 90)}`;
+      if (got.at(-1) == null) last += `; ${noSong()}`;
     }
     key('KEYCODE_MEDIA_PAUSE'); say(line(name, 'tap to sound', got, 'ms'));
     if (got.every((x) => x == null)) throw new Error(`no song was heard to start; ${last}`);

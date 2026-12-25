@@ -2,6 +2,7 @@
 //   - one song link each of Spotify, Apple Music, YouTube and SoundCloud: that very song as the Top result, with its cover, also when the catalogue doesn't know it
 //   - an address FLACie can't read says so, and nothing else shows: no kind chips, no result rows (an address searched as text showed junk)
 //   - the hard cases, as 1d2-links.spec.ts on the web: a slow catalogue, a slow service, one that is down, a very long name on the smallest phone, with big text and on a tablet
+//   - under the song or the album stand the results of a search for its name (4l2), and the address is read only once all of it is in: no late letters behind the name
 //   node squad/test/check.mjs --walk "link-search-android.mjs"      FLACie Web is .pub-dj (dotnet publish src/FLACie.Server)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapAt, tapNode, t
 import { PKG, signIn, seedProfile, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
 import { requireMock } from './require-mock.mjs';
 import { freePort } from './radio-lab.mjs';
-import { LINK_SONGS } from './link-lab.mjs';
+import { LINK_ALBUM, LINK_SONGS } from './link-lab.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const SHOTS = arg('shots', '.'); setAdb(arg('adb', '')); requireEmulator(); fs.mkdirSync(SHOTS, { recursive: true });
@@ -55,6 +56,7 @@ for (const s of LINK_SONGS) {
   const is = (x) => label(x).startsWith(`Top result: ${s.title} by ${s.artist}`);
   await paste(s.link); const u = await waitUi((v) => v.some(is), 30000, 1000), top = u?.find(is);
   if (!check(`${s.service}: that very song is the Top result`, !!top, words())) continue;
+  const field = (dump() ?? []).find((x) => /EditText/.test(x.cls)); check(`${s.service}: the field says the song's name, no letters of the address behind it`, !field || (field.text || label(field)) === `${s.title} ${s.artist}`, field?.text || (field && label(field)));
   let many = 0; for (let i = 0; i < 8 && many < 12; i++) { await sleep(1500); const c = (dump() ?? []).find(is) ?? top, y = c.cy - 60; many = Math.max(many, colours(90, y - 90, 330, y + 90)); }
   shot(path.join(SHOTS, `link-${s.service.toLowerCase().replace(/ /g, '-')}.png`)); check(`${s.service}: with its cover`, many >= 12, `${many} colours where the cover is`);
   const now = dump() ?? []; check(`${s.service}: the address is not searched for`, !now.some((x) => /couldn't read that link/i.test(label(x)) || (label(x).includes(new URL(s.link).hostname) && !/EditText/.test(x.cls))), now.map(label).filter(Boolean).slice(0, 14).join(' | '));
@@ -64,6 +66,19 @@ for (const s of LINK_SONGS) {
 { const s = LINK_SONGS[0]; tapNav('Home'); await sleep(1500);
   sh(`am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Listen to this: ${s.link}' -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   check('a song shared from another app is the Top result too', !!await waitUi((v) => v.some((x) => label(x).startsWith(`Top result: ${s.title} by ${s.artist}`)), 30000, 1000), words()); shot(path.join(SHOTS, 'shared.png')); }
+
+// ---- what stands under it, as if its name had been typed (4l2) ----
+await mood({ name: 'Song 12', artist: 'Nova Lane' });
+{ await paste(LINK_SONGS[0].link); const seen = new Set(), look = () => (dump() ?? []).map((x) => label(x)), is = (t) => /^Top result: Song 12 by Nova Lane/.test(t);
+  await waitUi((v) => v.some((x) => is(label(x))), 30000, 1000); await sleep(4000); for (const t of look()) seen.add(t); check("a link's song stays the Top result when the results are in", [...seen].some(is), words()); shot(path.join(SHOTS, 'results-under.png'));
+  for (let i = 0; i < 4; i++) { sh('input swipe 540 1600 540 800 400', { quiet: true }); await sleep(1200); for (const t of look()) seen.add(t); }
+  const own = [...seen].filter((t) => !/Nova Lane/.test(t) && /\bSong 12\d?\b/.test(t)); check('and under it the songs of that name', own.length > 0, [...seen].filter(Boolean).slice(0, 30).join(' | ')); }
+await mood({ name: 'Out of Space', artist: 'The Prodigy' });
+{ await paste(LINK_SONGS[0].link); check('a song the library has: its own copy is the Top result', !!await waitUi((v) => v.some((x) => /^Top result: Out of Space by The Prodigy, (in your library|downloaded)/.test(label(x))), 30000, 1000), words()); shot(path.join(SHOTS, 'own-copy.png')); }
+await mood({});
+{ await paste(LINK_ALBUM.link); const u = await waitUi((v) => v.some((x) => label(x) === 'Import') && v.some((x) => /Season Song 3$|^Season Song 3\b/.test(label(x))), 30000, 1000);
+  check('an album link: its first songs, with Play and Import', !!u && u.some((x) => label(x) === LINK_ALBUM.name) && !u.some((x) => /^Season Song 4\b/.test(label(x))), words());
+  check('the rest a step at a time, and a search for its name under it', !!u && u.some((x) => /^Show more/.test(label(x))) && !!await waitUi((v) => v.some((x) => label(x) === 'All'), 15000, 1000), words()); shot(path.join(SHOTS, 'album-link.png')); }
 
 // ---- the hard cases (25 Dec) ----
 const S = LINK_SONGS[0], CANT = /couldn't read that link/i, isTop = (t) => (x) => label(x).startsWith(`Top result: ${t}`);

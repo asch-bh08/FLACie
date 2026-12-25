@@ -6,21 +6,27 @@ package com.ipodemu.library
  * library's carries its play-count boost, a catalog's its own relevance): the two are merged head to head by [SearchRank.score], a tie going
  * to the library's song. An outside song the library has already is left out. Rows that were on screen before more results came ([keep], by
  * [Row.key]) stay first in their order, so nothing jumps. Outside songs whose names miss the words come after every match, in their order.
+ * [also]: a second search in the same list, its rows after the first's (4l2).
  * The web's FLACie.Core/MixedResults.cs, line for line.
  */
 object MixedResults {
     data class Row<T>(val item: T, val local: Boolean, val score: Int, val key: String)
 
+    private const val FIRST = 1_000_000
+
     /** Which recording: the song ([songKey]) and its version ([recording]: "" for the song itself, a remaster or a radio edit). The web's RecordingKey. */
     fun recordingKey(title: String, artist: String) = songKey(title, artist) + "#" + recording(title)
 
     fun <T> merge(query: String, local: List<T>, outside: List<T>, names: (T) -> Triple<String, String, String>, keep: Collection<String> = emptyList(),
-                  durationMs: ((T) -> Long)? = null): List<Row<T>> {
-        val q = SearchRank.Query(query)
+                  durationMs: ((T) -> Long)? = null, also: String = ""): List<Row<T>> {
+        val q = SearchRank.Query(query); val q2 = SearchRank.Query(also)
         fun make(t: T, isLocal: Boolean): Row<T> {
             val (title, artist, album) = names(t)
             val d = SearchRank.Doc(title, artist, album)
-            var s = SearchRank.score(q, d, false); if (s == 0) s = SearchRank.score(q, d, true)
+            var s = SearchRank.score(q, d, false)
+            // two searches in one list (a pasted link, 4l2): all that matches the first stands above what only the second finds
+            if (!q2.empty) s = if (s > 0) s + FIRST else maxOf(SearchRank.score(q2, d, false), SearchRank.score(q2, d, true))
+            if (s == 0) s = SearchRank.score(q, d, true)
             return Row(t, isLocal, s, (if (isLocal) "l|" else "o|") + recordingKey(title, artist) + "|" + (durationMs?.invoke(t) ?: 0L) / 1000)
         }
         val mine = local.map { make(it, true) }.toMutableList()

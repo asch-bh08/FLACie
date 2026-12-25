@@ -6,6 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
+import { fitsEverywhere } from './sizes.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -184,6 +185,22 @@ async function main() {
   await sleep(3000);
   const after = await dadList(), dels = await (await fetch(`${MOCK}/__listdeletes`)).json();
   check("Dad's playlist is still in Jellyfin, untouched", !!after && after.writes === 0 && !dels.includes(dadId), JSON.stringify({ after, dels }));
+
+  // 6. who made it (4k5): on its page too, not on your own, there after a restart, and on every size (25 Dec)
+  await dadSays((l) => { const s = l.find((x) => x.id === 'u-sunday'); s.with = ['u1']; s.m = Date.now() + 1; });
+  const FROM = /^From (?!undefined)\S.* · \d+ songs?/;
+  const toLibrary = async () => { for (let i = 0; i < 4 && !(dump() ?? []).some((x) => /^Library$/.test(label(x)) && x.cy > 1900); i++) { key('KEYCODE_BACK'); await sleep(1200); } await tapWord(/^Library$/, 1900); await sleep(2000); };
+  // (each playlist's card: its name, and the line under it)
+  const cards = async () => { const m = new Map(); for (let k = 0; k < 5; k++) { const t = texts(); t.forEach((x, i) => { if (/^(Road trip|Sunday songs)$/.test(x)) m.set(x, t[i + 1] ?? ''); }); if (m.size === 2) break; sh('input swipe 540 1700 540 1100 400', { quiet: true }); await sleep(900); } return m; };
+  await toLibrary(); let c = new Map(); await until(async () => { c = await cards(); return FROM.test(c.get('Sunday songs') ?? ''); }, 60000);
+  check('shared again: its card says From and the name', FROM.test(c.get('Sunday songs') ?? ''), JSON.stringify([...c]));
+  check('your own says nobody', c.has('Road trip') && !/From /.test(c.get('Road trip')), JSON.stringify([...c]));
+  sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi((n) => n.some((x) => /^Library$/.test(label(x))), 60000, 900);
+  await toLibrary(); c = await cards(); check('there after a restart', FROM.test(c.get('Sunday songs') ?? ''), JSON.stringify([...c])); step('10-restart');
+  await fitsEverywhere({ name: 'from-card', there: FROM, check, shots: SHOTS });
+  await toLibrary(); await cards(); check('its page opens', await tapWord(/^Sunday songs$/)); await sleep(2500);
+  check('its page says who made it', texts().some((x) => /From (?!undefined)\S/.test(x)), texts().slice(0, 14).join(' | ')); step('11-page');
+  await fitsEverywhere({ name: 'from-page', there: /From (?!undefined)\S/, check, shots: SHOTS });
 
   const failed = results.filter((x) => !x).length; console.log(`share: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

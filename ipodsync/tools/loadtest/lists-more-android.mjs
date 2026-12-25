@@ -6,6 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
+import { fitsEverywhere } from './sizes.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -122,6 +123,10 @@ async function main() {
     if (a.b) { tapNode(a.b); await sleep(1800); const c = await more(); step('3-mix-more'); check('...then Show even more', !!c && label(c) === 'Show even more', c ? label(c) : 'no button');
       if (c) { tapNode(c); await sleep(1800); const d = await more(); check('...then all of them', !!d && label(d) === 'Show all 20', d ? label(d) : 'no button');
         if (d) { tapNode(d); await sleep(1800); const e = await seen(); step('3-mix-all'); check('...and no button is left', !e.b, e.b ? label(e.b) : ''); } } } }
+
+  // 4. the same page on every size, from its top (25 Dec)
+  for (let i = 0; i < 12; i++) { sh('input swipe 540 700 540 1900 200', { quiet: true }); await sleep(300); }
+  await fitsEverywhere({ name: 'station', there: /^(Test Mix One|COMING UP)$/, check, shots: SHOTS });
 
   const failed = results.filter((x) => !x).length; console.log(`lists-more: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

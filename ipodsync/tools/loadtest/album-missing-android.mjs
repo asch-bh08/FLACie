@@ -6,6 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
+import { fitsEverywhere } from './sizes.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -89,6 +90,10 @@ async function main() {
   step('3-album-end');
   check('the whole track list is there', ['Get Lucky', 'Contact', 'Within', 'Motherboard'].every((t) => [...seen].some((x) => x.startsWith(t))), [...seen].slice(0, 40).join(' | '));
   check('no word and no button on them', words.length === 0, [...new Set(words)].join(' | '));
+
+  // the page on every size, from its top (25 Dec)
+  for (let i = 0; i < 8; i++) { sh('input swipe 540 700 540 1900 200', { quiet: true }); await sleep(300); }
+  await fitsEverywhere({ name: 'album', there: /^(Get Lucky|Contact|Within|Motherboard)/, check, shots: SHOTS });
 
   const failed = results.filter((x) => !x).length; console.log(`album-missing: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

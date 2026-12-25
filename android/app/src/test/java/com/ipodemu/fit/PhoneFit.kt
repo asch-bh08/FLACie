@@ -61,7 +61,7 @@ object PhoneFit {
                 val scrollsX = ancestors(n).any { it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }
                 val scrollsY = ancestors(n).any { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }
                 if (what.isNotEmpty() && (isClickable(n) || text(n) != null)) {
-                    if (isClickable(n) && !scrollsX && (full.left < -1f || full.right > c.widthPx + 1f)) out += "outside | ${c.page} | $what reaches past the screen's side"
+                    if (isClickable(n) && !scrollsX && (full.left < -1f || full.right > c.widthPx + 1f)) out += "outside | ${c.page} | $what reaches past the screen's side${where(n, full, c)}"
                     if (isClickable(n) && !scrollsY && full.bottom > c.heightPx + 1f) out += "outside | ${c.page} | $what goes below the screen"
                     if (!scrollsY && !floating(n) && !isBar(n) && ancestors(n).none { isBar(it) } && bars.any { b -> overlapArea(n.boundsInRoot, b) > 0.3f * area(n.boundsInRoot) })
                         out += "under-bar | ${c.page} | $what is under the player bar or the tabs"
@@ -120,6 +120,13 @@ object PhoneFit {
         val t = text(n) ?: n.children.firstNotNullOfOrNull { text(it) }
         val l = n.config.getOrNull(SemanticsActions.OnClick)?.label
         return (d ?: t ?: l ?: "").replace(Regex("\\s+"), " ").trim().take(50).let { if (it.isEmpty()) "" else "\"$it\"" }
+    }
+    /** Where it stands and in what: the run's lists need a sign-in, this line does not. The numbers are dp, so the same finding at two widths still reads as two. */
+    private fun where(n: SemanticsNode, r: Rect, c: Ctx): String {
+        fun dp(v: Float) = (v / c.density).toInt()
+        val inside = ancestors(n).map { name(it) }.filter { it.isNotEmpty() && it != name(n) }.distinct().take(3).joinToString(" in ")
+        val beside = n.parent?.children.orEmpty().filter { it.id != n.id }.map { name(it) }.filter { it.isNotEmpty() }.take(3).joinToString(", ")
+        return " (${dp(r.left)}..${dp(r.right)} of ${dp(c.widthPx)} dp, ${dp(r.top)} down; in ${inside.ifEmpty { "nothing named" }}; beside ${beside.ifEmpty { "nothing named" }})"
     }
     private fun scroller(n: SemanticsNode): Int? = ancestors(n).firstOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null || it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }?.id
     /** The smallest box round [inside] that fills most of the screen: a full-screen view (Now Playing) drawn over the page, which is what is checked there. */

@@ -85,9 +85,9 @@ if (Number(arg('untagged', 0)) !== 0) {
     bare(2, 'Lone Tagless', {}),
   );
 }
-// --versions 1 (4j7, one-song-android.mjs): a single that holds only its own versions, one under the remixer's name, and an album with one song twice. The web's mock has the same.
+// --versions 1 (4j7, one-song-android.mjs): a single that holds only its own versions, one under the remixer's name, and an album with one song twice. The web's mock has the same under other names: these are words no real song has, or Search, which asks the internet on GitHub's machines, opens a real one (25 Dec).
 if (Number(arg('versions', 0)) !== 0) {
-  let j = 0; for (const [n, by, album, titles] of [[0, 'Lab Joy', 'Dreamer', ['Dreamer (Radio Edit)', 'Dreamer (Club Mix)', 'Dreamer Extended Mix', 'Dreamer (Loveland Remix)']], [1, 'Nova Lane', 'Night Roads', ['Signals', 'Long Way Down', 'Long Way Down (Live)', 'Paper Moon']]])
+  let j = 0; for (const [n, by, album, titles] of [[0, 'Lab Joy', 'Zorvanka', ['Zorvanka (Radio Edit)', 'Zorvanka (Club Mix)', 'Zorvanka Extended Mix', 'Zorvanka (Loveland Remix)']], [1, 'Nova Lane', 'Quillbarrow', ['Signals', 'Long Way Down', 'Long Way Down (Live)', 'Paper Moon']]])
     titles.forEach((t, i) => songs.push({ Id: hex(N + 200 + j++), Name: t, Artists: [t.includes('Loveland') ? 'Loveland' : by], AlbumArtist: by, Album: album, AlbumId: hex(2_000_200 + n), IndexNumber: i + 1, ParentIndexNumber: 1, RunTimeTicks: (200 + i * 11) * 10_000_000,
       ProductionYear: 1994, Path: `/music/${by}/${album}/0${i + 1} ${t}.flac`, Genres: ['Electronic'], DateCreated: new Date(base + i * 60_000).toISOString(), DateLastSaved: new Date(base + i * 60_000).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio', Type: 'Audio', _kind: kinds[0] }));
 }

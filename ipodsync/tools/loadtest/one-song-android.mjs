@@ -63,19 +63,19 @@ requireEmulator(); await requireMock(MOCK);
 try { await signIn(DEVICE_MOCK); check('signed in', true); } catch (e) { check('signed in', false, e.message); done(); }
 await sleep(4000); { const g = find(dump() || [], 'Got it'); if (g) { tapNode(g); await sleep(800); } }
 
-check('the page of a single with only its remixes opens', await album('Dreamer', 'Dreamer (Club Mix)'), words(dump()));
-{ const r = await songRow(/^Dreamer \(Club Mix\)/); if (r) tapAt(420, r.cy); check('one of its songs is pressed', !!r, words(dump()));
-  const n = await upNext(); shot(path.join(SHOTS, 'single-pressed.png')); const other = (n?.page ?? []).filter((x) => /^Dreamer/.test(x) && !/Club Mix/.test(x) && x !== 'Dreamer');
-  check('none of its other versions comes after it', !!n && !/Dreamer/.test(n.says) && !other.length, n ? `the line: ${n.says}; its versions: ${other.join(', ') || 'none'}` : words(dump()));
+check('the page of a single with only its remixes opens', await album('Zorvanka', 'Zorvanka (Club Mix)'), words(dump())); if (!results.at(-1)) done();   // (nothing after it could say anything)
+{ const r = await songRow(/^Zorvanka \(Club Mix\)/); if (r) tapAt(420, r.cy); check('one of its songs is pressed', !!r, words(dump()));
+  const n = await upNext(); shot(path.join(SHOTS, 'single-pressed.png')); const other = (n?.page ?? []).filter((x) => /^Zorvanka/.test(x) && !/Club Mix/.test(x) && x !== 'Zorvanka');
+  check('none of its other versions comes after it', !!n && !/Zorvanka/.test(n.says) && !other.length, n ? `the line: ${n.says}; its versions: ${other.join(', ') || 'none'}` : words(dump()));
   check('and other songs do', !!n && n.page.some((x) => /^Song \d+/.test(x)), (n?.page ?? []).slice(0, 25).join(' | ')); await home(); }
 
-check('the page of an album opens', await album('Night Roads', 'Paper Moon'), words(dump()));
+check('the page of an album opens', await album('Quillbarrow', 'Paper Moon'), words(dump())); if (!results.at(-1)) done();   // (nothing after it could say anything)
 { const r = await songRow(/^Long Way Down$/); if (r) tapAt(420, r.cy); check('one of its songs is pressed', !!r, words(dump()));
   const n = await upNext(); shot(path.join(SHOTS, 'album-pressed.png'));
   check('the album goes on, without that song live', !!n && /Paper Moon/.test(n.says) && !n.page.some((x) => /Long Way Down \(Live\)/.test(x)), n ? n.says : words(dump())); await home(); }
 
-check('the single again', await album('Dreamer', 'Dreamer (Club Mix)'));
+check('the single again', await album('Zorvanka', 'Zorvanka (Club Mix)')); if (!results.at(-1)) done();   // (nothing after it could say anything)
 { const p = (await read()).filter((x) => /^Play( |$)/.test(label(x)) && x.cy < 1600)[0]; if (p) tapNode(p); check('Play on the page is pressed', !!p, words(dump()));
-  const n = await upNext(); shot(path.join(SHOTS, 'single-played.png')); const all = new Set((n?.page ?? []).filter((x) => /^Dreamer ?(\(Club|\(Loveland|Extended)/.test(x)).map((x) => x.slice(0, 14)));
+  const n = await upNext(); shot(path.join(SHOTS, 'single-played.png')); const all = new Set((n?.page ?? []).filter((x) => /^Zorvanka ?(\(Club|\(Loveland|Extended)/.test(x)).map((x) => x.slice(0, 14)));
   check('it plays all of it', !!n && all.size === 3, n ? `${n.says}; ${[...all].join(', ')}` : words(dump())); }
 done();

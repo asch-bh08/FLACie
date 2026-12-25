@@ -65,7 +65,7 @@ async function djWalk(size) {
   await sleep(1500);
   const places = [], on = [], seen = new Set(); let last = '', same = 0, mixes = null;
   for (let step = 0; step < 90 && same < 2; step++) {
-    const u = await read(), dj = u.find(isDj), plays = u.filter(isPlay);
+    const u = await read(), dj = u.find(isDj), plays = u.filter(isPlay).filter((p) => p.h >= 24 * DP);   // (most of it in sight: 11 px of one at the edge counted, 25 Dec)
     if (!step) mixes = plays.find((p) => /Mixes for you/.test(label(p))) ?? null;   // where it starts: Home at its top
     if (dj) { for (const p of plays) if (overlap(dj, p)) { on.push(`step ${step}: ${label(p)} ${p.x1},${p.y1}-${p.x2},${p.y2} under DJ ${dj.x1},${dj.y1}-${dj.x2},${dj.y2}`); snap(`${size}-dj-over-${on.length}`); }
       places.push({ dj, plays }); }

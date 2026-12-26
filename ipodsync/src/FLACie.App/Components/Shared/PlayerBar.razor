@@ -471,7 +471,7 @@
         var played = new HashSet<string>();
         foreach (var e in AppHost.ListenLog(Session) ?? []) { played.Add(e.Path); if (e.At > since && Lib.ByPath(e.Path) is { } t) lately.Add(Matching.MatchKey(t)); }
         var tags = AppHost.Radio?.Known(IdOf(station))?.Tags;
-        return BreakSong.Pick(Lib, airSongs, lately, secs, kind: station.Title + ", " + string.Join(", ", tags ?? []), played: played);
+        return BreakSong.PickFresh(Lib, airSongs, covered, lately, secs, kind: station.Title + ", " + string.Join(", ", tags ?? []), played: played);
     }
     // the break's song and the DJ's words for it, with the voice asked for now so it is ready when the break is heard
     void PlanCover(Track cur, bool again = false)

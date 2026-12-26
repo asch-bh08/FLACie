@@ -111,6 +111,9 @@ class AdBreakTest {
     @Test fun a_song_played_in_the_last_hours_is_not_played_again() {
         val b = breaks(setOf(com.ipodemu.library.matchKey("17", "MK"))); b.heard(station, on("Choice"), 50.0); b.heard(station, ad, 100.2)
         assertEquals("Body 2 Body", b.plan!!.song.title)
+        // few songs, and every one played in the last hours: one of them all the same (26 Dec)
+        val all = breaks(lib.map { com.ipodemu.library.matchKey(it.title, it.artist) }.toSet()); all.heard(station, on("Choice"), 50.0)
+        assertEquals(AdBreak.Act.COVER, all.heard(station, ad, 100.2)); assertEquals("17", all.plan!!.song.title)
     }
 
     @Test fun adverts_still_on_as_the_song_ends_bring_another_song_not_the_station() {

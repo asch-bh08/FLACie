@@ -6,13 +6,15 @@ import path from 'node:path';
 import { Refused, line, para } from './squad.mjs';
 import { JsonFile, dict, writeAtomic } from './store.mjs';
 
-const QID = /^[0-9][a-z][0-9][a-z]?$/, SAYS = { good: 'GOOD AS IT IS', change: 'CHANGE IT', old: 'PUT THE OLD ONE BACK', say: 'SAYS' };
+const QID = /^[0-9][a-z][0-9][a-z]?$/, SAYS = { good: 'GOOD AS IT IS', change: 'CHANGE IT', old: 'PUT THE OLD ONE BACK', say: 'SAYS', gone: 'TAKEN OUT OF REVIEW, nothing to build or repair for it' };
+// Good is for good, and what was taken out stays out until its ask is built: new pictures alone bring neither back (4o2, 4o4).
+const again = (x, m, done) => !m || (m.what === 'good' ? !!m.late : m.what === 'gone' ? !!m.open && done && x.at > m.seen : x.at > m.seen);
 export const NOTE = 4000, QUIET = 45_000, LONGEST = 5 * 60_000, SIZE = 7000, PICS = 6;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, KEEP = 30 * 86400_000, ALL = 200;
 const no = (m) => { throw new Refused(m); };
 const HEAD = 'The owner went through the before and after pictures on the Hub and says:';
 const TAIL = 'For each one: put it on the board first as an ask of its own, short, in your own words and with nothing private (never copy the owner\'s words into the repo). Then do it on web and phone both, and send a new before (how it looks now) and after: it then shows on the Review page again by itself. If another chat has that page in hand, agree in the room who does it.';
-const AGAIN = 'These pages were changed after their picture on the Hub was taken, so the Review page would show an old one. Merge the shared code, look at each page as it is now and send a new after with squad/shots/change.mjs: same item, kind and name, the before can stay. Is the change itself gone by now? Then say so in one line and leave the picture.';
+const AGAIN = 'These pages were changed after their picture on the Hub was taken, so the Review page would show an old one. Merge the shared code, look at each page as it is now and send a new after with squad/shots/change.mjs: same item, kind and name, the before can stay. Is the thing itself gone from the app by now? Then repair nothing, take no picture and say so in one line.';
 const SHOTS = 'The owner\'s own screenshots, look at every one:';
 
 const AWAY = 10 * 60_000; // a PC that has been quiet for longer is off
@@ -75,7 +77,7 @@ export class Review {
     const ticked = new Map((b?.recent ?? []).filter((r) => !r.dropped).map((r) => [r.id, r])); // the list's own ticks, also ones the report never saw
     return this.#fresh().map((x) => {
       const m = this.d.mine[x.id], f = done.get(x.id) ?? ticked.get(x.id);
-      return { ...x, pics: x.pics.map((p) => ({ ...p, changed: this.#stale(p, x.id)?.at ?? null, asked: !!this.d.asked?.[p.after] })), name: names.get(x.id) ?? f?.name ?? null, where: f?.where ?? null, done: !!f, waiting: !m || x.at > m.seen, answer: m ? { what: m.what, note: m.note, shots: m.shots?.length ?? 0, at: m.at, sent: !this.d.out.some((o) => o.item === x.id) } : null };
+      return { ...x, pics: x.pics.map((p) => ({ ...p, changed: this.#stale(p, x.id)?.at ?? null, asked: !!this.d.asked?.[p.after] })), name: names.get(x.id) ?? f?.name ?? null, where: f?.where ?? null, done: !!f, waiting: again(x, m, !!f), answer: m ? { what: m.what, why: m.why ?? null, note: m.note, shots: m.shots?.length ?? 0, at: m.at, sent: !this.d.out.some((o) => o.item === x.id) } : null };
     });
   }
   /** The owner asked for a change to these pages (4d1): pictures from before that wait until newer ones come. "album", "phone:home", "web:home". */
@@ -96,6 +98,7 @@ export class Review {
   // seen: how new the pictures were that the owner had on screen. Newer ones bring the change back.
   // id null: not about one of the changes, just something to say. to: the chat, helper: one of its helpers.
   answer({ id, what, note, pic, seen, to, helper, shots = [] }) {
+    if (what === 'back' && typeof id === 'string' && Object.hasOwn(this.d.mine, id)) { delete this.d.mine[id]; this.d.out = this.d.out.filter((o) => o.item !== id); this.#changed(); return {}; }
     const free = id === null && what === 'say', x = !free && typeof id === 'string' && QID.test(id) && this.#items().find((i) => i.id === id); if (!x && !free) no('Those pictures are not there any more.');
     if (!Object.hasOwn(SAYS, what ?? '') || (x && what === 'say')) no('Choose one of the buttons.');
     if (note !== undefined && (typeof note !== 'string' || note.length > NOTE)) no(`Keep it under ${NOTE} characters.`);
@@ -105,11 +108,11 @@ export class Review {
     const h = helper && this.squad.d.accounts[who]?.helpers?.find((y) => y.id === helper), p = x && x.pics.find((q) => q.name === pic?.name && q.kind === pic?.kind), now = this.now(), key = x ? id : randomUUID();
     if (x) {
       if (what === 'change' && p) this.hold([`${p.kind}:${samePage(p)?.split('|')[1]}`], Math.min(typeof seen === 'number' && seen > 0 ? seen : now, now) + 1, id); // older pictures of that page in other changes go too
-      this.d.mine[id] = { what, note: words, shots, at: now, seen: typeof seen === 'number' && seen > 0 ? Math.min(seen, x.at) : x.at };
+      this.d.mine[id] = { what, note: words, shots, at: now, seen: typeof seen === 'number' && seen > 0 ? Math.min(seen, x.at) : x.at, ...(what === 'good' && seen > 0 && seen < x.at && { late: true }), ...(what === 'gone' && { open: !this.view().find((i) => i.id === id)?.done }) };
       this.d.out = this.d.out.filter((o) => o.item !== id); // changed your mind before it went out
     }
-    if (what !== 'good' || words || shots.length) this.d.out.push({ item: key, to: who, at: now, shots, text: `${x ? `${id}${this.#name(id)}${p ? `, looking at the ${p.kind} picture "${p.name}"` : ''}: ` : ''}${free ? '' : SAYS[what]}${words ? `${free ? '' : '. '}${words}` : ''}${h ? ` (meant for your helper "${line(h.name, 80)}": pass it on, or do it yourself if that one is finished)` : ''}` });
-    this.squad.say('you', x ? `You looked at ${id}${this.#name(id)}: ${{ good: 'good', change: 'change it', old: 'the old one back' }[what]}.` : 'You wrote from the Review page.'); this.#changed(); return {};
+    if (!['good', 'gone'].includes(what) || words || shots.length) this.d.out.push({ item: key, to: who, at: now, shots, text: `${x ? `${id}${this.#name(id)}${p ? `, looking at the ${p.kind} picture "${p.name}"` : ''}: ` : ''}${free ? '' : SAYS[what]}${words ? `${free ? '' : '. '}${words}` : ''}${h ? ` (meant for your helper "${line(h.name, 80)}": pass it on, or do it yourself if that one is finished)` : ''}` });
+    this.squad.say('you', x ? `You looked at ${id}${this.#name(id)}: ${{ good: 'good', change: 'change it', old: 'the old one back', gone: 'taken out' }[what]}.` : 'You wrote from the Review page.'); this.#changed(); return {};
   }
   #name(id) { const n = this.view().find((x) => x.id === id)?.name; return n ? ` (${line(n, 100)})` : ''; }
   // The chat that made it. If that one is gone, not chosen to work or its PC is off: who has that item now, the same account on another PC, or any that works.

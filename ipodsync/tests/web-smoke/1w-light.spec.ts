@@ -133,6 +133,8 @@ for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'PC', wi
     expect(await scan(page)).toEqual([]);
     await page.locator('.tracks .track-main').first().click();
     await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
+    // the one-time line over the bar comes 1.5 s after the first song and fades away 4.5 s later: read in the middle of that fade it was pale (2.15, 26 Dec)
+    const tip = page.locator('.bar-swipe-hint'); await tip.waitFor({ timeout: 6000 }).catch(() => { }); await expect(tip).toHaveCount(0, { timeout: 10_000 });
     if (size.name === 'PC') await page.screenshot({ path: 'test-results/light-bar.png' });
     expect(await scan(page)).toEqual([]);
     await page.getByRole('button', { name: 'Open Now Playing' }).click();

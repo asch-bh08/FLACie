@@ -8,7 +8,7 @@
     <div class="tuner-reel" data-start="@Start" @ref="reel" role="listbox" tabindex="0" aria-label="@(Label): drag, or use the arrow keys, to change station">
         @foreach (var s in Stops)
         {
-            <button type="button" class="tuner-stop @(s.Id == On ? "on" : "")" role="option" tabindex="-1" aria-selected="@(s.Id == On ? "true" : "false")" data-stop="@s.Id" @key="s.Id" @onclick="() => Tuned(s.Id)">
+            <button type="button" class="tuner-stop @(s.Id == On ? "on" : "") @(s.Id == (On is not null && Stops.Any(x => x.Id == On) ? On : Start) ? "first" : "")" role="option" tabindex="-1" aria-selected="@(s.Id == On ? "true" : "false")" data-stop="@s.Id" @key="s.Id" @onclick="() => Tuned(s.Id)">
                 <span class="tuner-face @s.Kind" style="@($"--rt-h:{Radio.Hue(s.Name)}")" aria-hidden="true">
                     <b>@Short(s.Name)</b>
                     @if (s.Logo.Length > 0) { <img src="@s.Logo" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }

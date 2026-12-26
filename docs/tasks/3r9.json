@@ -2,68 +2,68 @@
  "parts": [
   {
    "name": "Quick: no tap in the car waits behind work nobody asked for, nor behind the network",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "car walk 51869998561 green: every tab under 2 s with 10,000 songs; car tests of run 51870027743 green: a tap goes ahead of slow work, a cold start answers at once"
   },
   {
    "name": "Reliable: no list is cut short, comes up empty, or fails because it changed meanwhile",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "car walk 51869998561 green: every album and artist can be reached; run 51870027743 green: a list that changed while it was made is made again"
   },
   {
    "name": "Reliable: what is tapped plays, also from a list that changed since, and the newest tap wins",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "car walk 51869998561 green: a queue item tapped plays; run 51870027743 (work/a3-car): its car tests green: the newest tap wins, the play behind a pick does not start the old queue"
   },
   {
    "name": "Covers never hold the car up, also with no signal",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "car walk 51869998561 green: albums come with covers; run 51870027743 green: no signal waits for nothing, a slow cover gives up, a missed one comes back"
   },
   {
    "name": "Search and voice: an answer within seconds on a weak line, once per search; play with no words plays something",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "car walk 51869998561 green: search in groups; run 51870027743 green: asked once per search, a server away is waited for once, no words plays (VoicePlayTest)"
   },
   {
    "name": "Now Playing in the car: a new line of text does not send the whole queue again",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "run 51870027743: CarQueueRowTest green, a new line changes the text and leaves the queue"
   },
   {
    "name": "Added: long lists by letter, and Play next and Add to queue on songs",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "car walk 51869998561 green: Play next and Add to queue on songs, Play next puts the song after this one, long lists by letter; Recently added is new (CarRadioTreeTest green)"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "run 51870027743: no signal, a server that is away, songs missing, very long names (CarListsTest, CarReadyTest, CarTextTest) green"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "none: the car draws the lists itself, in its own sizes; FLACie only sends rows, icons and covers"
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "car walk 51869998561 green: each tab under 2 s with 10,000 songs; CarReadyTest: a cold start no longer waits for the library's second reading"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "Spotify in the car (from its known behaviour, not run beside it): has no lists by letter and no Recently added; FLACie has both, and Play next on songs"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "Recently added albums in the car's Library, CarRadioTreeTest green in run 51870027743"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: Android Auto is part of the phone app, the website has no car screen",
+   "phone": "none: the rules since 25 Dec have no second reviewer; the car walk 51869998561 used every tab, search, the queue and Continue"
   }
  ]
 }

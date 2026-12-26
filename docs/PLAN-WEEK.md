@@ -48,7 +48,7 @@ Mostly built: prove, finish, close.
 
 Also, found 25 Dec and seen in the code: phone Autoplay.kt, `added` is a HashSet, so past 400 marked songs `takeLast(200)` keeps any 200 instead of the newest; songs Autoplay chose then count as the listener's own. Built 26 Dec with AutoplayMarksTest, on squad/a3, lands after the beta.
 
-Written at the end: (25 Dec, not finished) every part done: 4j7, 1r1, 3j7, 1h7, 4k3, 2d1, 1y5, 3h2; they close once the release is on the shared branch. 3k1 closed 25 Dec. Open on the phone: 1d2 parts 3 and 5 (link walk), 3s4 part 9, 3g4 part 4 (size test again), 1o0 part 4, 1o6 part 3 (pictures). For the main PC: 4j9 parts 8 and 9, which need a copy of the server's data.
+Written at the end: (25 Dec, not finished) every part done: 4j7, 1r1, 3j7, 1h7, 4k3, 2d1, 1y5, 3h2; they close once the release is on the shared branch. 3k1 closed 25 Dec. Open on the phone: 1d2 parts 3 and 5 (link walk), 3s4 part 9, 3g4 part 4 (size test again), 1o0 part 4, 1o6 part 3 (pictures). Queue lines read again against their proofs, 26 Dec: nothing missing beside these. For the main PC: 4j9 parts 8 and 9, which need a copy of the server's data.
 
 ## 3. Now Playing and Lyrics
 27 to 28 Dec · a1

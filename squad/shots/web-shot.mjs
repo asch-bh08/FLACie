@@ -120,7 +120,7 @@ await cli(async () => {
         await p.locator('#user').fill('tester'); await p.locator('#password').fill('pw');
         await p.locator('#jf-form button[type="submit"]').click(); await p.waitForURL((u) => !u.pathname.startsWith('/login')); await p.waitForLoadState('load');
         // the first visit's guide and welcome would cover Home (4c0)
-        for (const [where, name, ms] of [['.admin-guide', 'Done', 4000], ['section.welcome', 'Got it', 2000]]) { const b = p.locator(where).getByRole('button', { name }); if (await b.waitFor({ timeout: ms }).then(() => true, () => false)) { await b.click(); await b.waitFor({ state: 'detached', timeout: 5000 }).catch(() => { }); } }
+        for (const [where, name, ms] of [['.admin-guide', 'Done', 4000], ['section.welcome', 'Got it', 2000]]) { const b = p.locator(where).getByRole('button', { name }); if (await b.waitFor({ timeout: ms }).then(() => true, () => false)) for (let i = 0; i < 4 && await b.isVisible().catch(() => false); i++) { await b.click({ timeout: 6000 }).catch(() => { }); await b.waitFor({ state: 'detached', timeout: 5000 }).catch(() => { }); } }   // again when the page was drawn anew under the press
       }
       let at = page;
       if (page === '/playlist') {   // the test library has no playlists: make one with a song from each of four albums, so its cover is the four

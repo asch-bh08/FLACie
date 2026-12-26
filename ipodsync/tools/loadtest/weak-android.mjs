@@ -47,6 +47,10 @@ async function waitSignal(re, ms) {
 async function skipLands(limitMs) {
   const was = mediaSession().description, t0 = Date.now(); key('KEYCODE_MEDIA_NEXT');
   for (let k = 0; k < limitMs / 100; k++) { const m = mediaSession(); if (m.state === 3 && m.description && m.description !== was) return Date.now() - t0; await sleep(100); }
+  // a skip that did not land says what the player, the phone and the server were doing: "-1" alone told nothing (26 Dec, runs 51941252866, 51958787507)
+  const m = mediaSession(), diag = (sh('logcat -d -v time -s FLACieDiag', { quiet: true }) ?? '').split('\n').filter((l) => /FLACieDiag/.test(l)).slice(-10).map((l) => l.trim().slice(6, 180)).join(' | ');
+  let served = ''; try { served = JSON.stringify(await (await fetch(`${MOCK}/__stats`)).json()).slice(0, 700); } catch { }
+  console.error(`[weak] a skip did not land in ${Math.round((Date.now() - t0) / 1000)} s: was "${was}", now state ${m.state} at ${m.position} ms "${m.description}"\n    ${diag}\n    server: ${served}`);
   return -1;
 }
 

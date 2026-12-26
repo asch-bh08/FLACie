@@ -399,7 +399,7 @@ public static class MediaEndpoints
             var me = RateKey.Of(s.Id);
             if (limits.Over("share-miss", me)) return Results.NotFound();
             if (shares.Get(id) is not { } sh) { limits.TryTake("share-miss", me, out _); return Results.NotFound(); }
-            return Results.Json(new { kind = "list", name = sh.Name, by = sh.By, count = sh.Entries.Count, tracks = sh.Entries.Select(e => new { artist = e.Artist, title = e.Title, album = "" }) });
+            return Results.Json(new { kind = "list", name = sh.Name, by = sh.By, of = sh.Kind, count = sh.Entries.Count, tracks = sh.Entries.Select(e => new { artist = e.Artist, title = e.Title, album = "" }) });
         }).RateLimited("share");
 
         // the iPod desk's disc pictures: a release's own "Medium" picture from the Cover Art Archive, fetched here (the browser only ever asks FLACie) and kept for

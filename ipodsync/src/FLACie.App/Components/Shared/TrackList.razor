@@ -21,14 +21,14 @@
                 <span class="track-text">
                     <span class="track-title">@Lib.DisplayTitle(t)</span>
                     @* the meaningful tags again, before the artist: a playlist on a phone shows them here instead of beside the time (design-i-playlists.css), as the phone app does *@
-                    <span class="track-sub">@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud && !Plain) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud && !Owned && !Plain) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@if (ShowAlbum && t.Album.Length > 0) { <span class="ts-album"> · @t.Album</span> }@if (t.Year > 0) { <span class="ts-year"> · @t.Year</span> }</span>
-                    <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" />
+                    <span class="track-sub">@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud && !Plain && !QuietWaiting) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud && !Owned && !Plain) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@if (ShowAlbum && t.Album.Length > 0) { <span class="ts-album"> · @t.Album</span> }@if (t.Year > 0) { <span class="ts-year"> · @t.Year</span> }</span>
+                    @if (!QuietWaiting) { <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /> }
                 </span>
             </button>
             <span class="pills">
                 @* search is one catalog (owner, 11 Dec): no "Jellyfin" chip on its rows, only "…" *@
                 @* a streamed song says so; a library song's mark is its format with a tick, ONE pill in the format's colour (owner, 12 Dec: "…", "…", the same colour on every page, platform and theme: --k-fmt-*). Search has no "Jellyfin" chip (11 Dec). *@
-                @if (!Owned && !Plain) { <span class="badge @t.Source.ToString().ToLowerInvariant()" title="@(t.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@SourceLabel.Short(t.Source)</span> }
+                @if (!Owned && !Plain && !(QuietWaiting && t.Source == TrackSource.Cloud)) { <span class="badge @t.Source.ToString().ToLowerInvariant()" title="@(t.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@SourceLabel.Short(t.Source)</span> }
                 @if (fmt.Length > 0)
                 {
                     var fk = fmt == "HI-RES" ? "hires" : MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "lossy";
@@ -119,8 +119,13 @@
     /// <summary>An album's missing songs look like its others: no word, no button, they come by themselves, and a click asks for one now (1o0, as on the phone).</summary>
     [Parameter] public bool QuietWaiting { get; set; }
     RenderFragment WaitingRow(WaitingSong w) => QuietWaiting ? QuietRow(w) : LoudRow(w);
-    RenderFragment QuietRow(WaitingSong w) => @<li class="track coming" data-testid="coming-song">
-        <button class="track-main" @onclick="() => (w.Failed ? OnRetry ?? OnFetch : OnFetch)?.Invoke(w)">@if (Numbered) { <span class="track-no">@(w.Before + Waiting!.TakeWhile(x => x != w).Count() + 1)</span> } else { <Cover Size="@ThumbSize" /> }<span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span></span></button>
+    /// <summary>The stream a missing song of an album can be heard from, once one is found (4l8): its row says so and a click plays it.</summary>
+    [Parameter] public Func<WaitingSong, string?>? Heard { get; set; }
+    [Parameter] public Action<WaitingSong>? OnHear { get; set; }
+    /// <summary>The group its rows are watched under while they are on screen (<see cref="StreamAhead"/>).</summary>
+    [Parameter] public string? AheadGroup { get; set; }
+    RenderFragment QuietRow(WaitingSong w) => @<li class="track coming" data-testid="coming-song" data-ahead="@AheadGroup" data-ahead-key="@(AheadGroup is null ? null : StreamAhead.Key(w.Artist, w.Title))">
+        <button class="track-main" @onclick="() => { if (Heard?.Invoke(w) is not null) OnHear?.Invoke(w); else (w.Failed ? OnRetry ?? OnFetch : OnFetch)?.Invoke(w); }">@if (Numbered) { <span class="track-no">@(w.Before + Waiting!.TakeWhile(x => x != w).Count() + 1)</span> } else { <Cover Size="@ThumbSize" /> }<span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@if (Heard?.Invoke(w) is { } url) { <span class="track-hear" title="@SourceLabel.StreamingHint">@StreamLabel.Row(url)</span> }@w.Artist</span></span></button>
     </li>;
     RenderFragment LoudRow(WaitingSong w) => @<li class="track pending @(w.Failed ? "failed" : "")" data-testid="pending-song" aria-disabled="true">
         <span class="track-main"><Cover Size="@ThumbSize" /><span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span>

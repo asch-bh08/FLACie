@@ -4,7 +4,8 @@ import { signIn } from './sharp-helpers';
 
 // 1o0 (24 Dec): an album with songs the library lacks shows them like its other songs, numbered in their place, with no word and no button; the server is asked for them as
 // the page opens. The stand-in catalogue and download stack run in here (as in 1i-download-tags.spec.ts): nothing is ever found, so the rows stay.
-const FM = Number(process.env.FM_PORT || 8197), asked: string[] = []; let away = false;   // away: the catalogue answers nothing
+const FM = Number(process.env.FM_PORT || 8197), asked: string[] = []; let away = false, streams = false;   // streams: the helper finds Copper Rain to listen to
+const AAC = () => `http://127.0.0.1:${FM}/song.m4a`;      // away: the catalogue answers nothing
 const song = (n: number, title: string) => ({ id: 8800 + n, title, duration: 200, track_position: n, disk_number: 1, artist: { name: 'Brass Monkeys' }, album: { id: 8800, title: 'Brass Album 1' } });
 const SONGS = ['Velvet 9', 'Copper Rain', 'Orbit 10', 'Harbour 11', 'Lantern 12', 'Tin Parade'].map((t, i) => song(i + 1, t));
 const server = http.createServer((req, res) => {
@@ -12,6 +13,7 @@ const server = http.createServer((req, res) => {
     const u = new URL(req.url!, 'http://x'), p = u.pathname, json = (o: unknown) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (p === '/slskd/api/v0/searches' && req.method === 'POST') { asked.push(String(JSON.parse(body || '{}').searchText)); return json({}); }
     if (p.startsWith('/slskd/api/v0/searches/')) return json(u.searchParams.get('includeResponses') ? { responses: [] } : { isComplete: true, state: 'Completed', responseCount: 0 });
+    if (p === '/fm/resolve') { const b = JSON.parse(body || '{}'); return streams && b.title === 'Copper Rain' ? json({ streamUrl: AAC(), source: 'youtube', format: 'AAC', bitrate: 131, durationSec: 200, bytes: 4000 }) : (res.writeHead(404), res.end()); }
     if (away && !p.startsWith('/slskd')) { res.writeHead(503); return res.end(); }
     if (p === '/api.deezer.com/search/album' && /brass album/i.test(u.searchParams.get('q') ?? '')) return json({ data: [{ id: 8800, title: 'Brass Album 1', artist: { name: 'Brass Monkeys' }, nb_tracks: 6, record_type: 'album', cover_xl: '' }] });
     if (p === '/api.deezer.com/album/8800/tracks') return json({ data: SONGS });
@@ -57,4 +59,22 @@ test('missing songs of an album look like the others and are asked for without a
     expect(await look('.track.coming'), `${w}`).toEqual(await look('.tracks > .track:not(.coming):not(.now)'));
     await page.screenshot({ path: `test-results/shots/1o0-${w}.png` });
   }
+});
+
+// 4l8 (26 Dec): once a missing song can be heard its row says Streaming with the format and kbps, and a press plays it; the one nothing is found for says no word
+test('a missing song of an album says Streaming with its format once it can be heard', async ({ page }) => {
+  test.setTimeout(90_000); streams = true;
+  try {
+    await signIn(page); await services(page, true); await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 1' }).first().click();
+    const coming = page.getByTestId('coming-song'); await expect(coming).toHaveCount(2, { timeout: 30_000 });
+    await expect(coming.nth(0).locator('.track-hear')).toHaveText('Streaming · AAC 131k', { timeout: 20_000 });
+    await expect(coming.nth(1).locator('.track-hear')).toHaveCount(0); await expect(page.locator('main')).not.toContainText(/Not downloaded yet|Searching|Recently downloaded/);
+    for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+      expect(await coming.nth(0).locator('.track-sub').evaluate((e) => e.scrollWidth - e.clientWidth), `${w} cut off`).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: `test-results/shots/4l8-${w}.png` });
+    }
+    const played = page.waitForRequest((r) => r.url().includes('/api/stream?') && r.url().includes('Copper'), { timeout: 20_000 });
+    await coming.nth(0).locator('button').click(); await played;
+  } finally { streams = false; }
 });

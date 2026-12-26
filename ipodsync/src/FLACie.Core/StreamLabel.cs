@@ -12,13 +12,23 @@ public static class StreamLabel
     /// <summary>A song played from this server's own address as it is (a stream, a live radio station), not a library file through /stream.</summary>
     public static bool IsDirect(Track t) => t.Path.StartsWith("/api/", StringComparison.Ordinal);
 
+    /// <summary>What a row of an album says of a song that is not here yet but can be heard: "Streaming · AAC 131k" (4l8).</summary>
+    public static string Row(string path)
+    {
+        if (!path.StartsWith(Prefix, StringComparison.Ordinal)) return SourceLabel.NewDownload;
+        var fmt = Format(System.Web.HttpUtility.ParseQueryString(path[Prefix.Length..]));
+        return fmt.Length > 0 ? "Streaming · " + fmt : "Streaming";
+    }
+    static string Format(System.Collections.Specialized.NameValueCollection q) =>
+        string.Join(" ", new[] { q["fmt"] ?? "", int.TryParse(q["kbps"], out var k) && k > 0 ? k + "k" : "" }.Where(x => x.Length > 0));
+
     public static string Of(Track t)
     {
         if (LiveRadio.IsLive(t)) return "DAB radio · on air";
         if (!IsStream(t)) return SourceLabel.NewDownload;
         var q = System.Web.HttpUtility.ParseQueryString(t.Path[Prefix.Length..]);
         var src = (q["src"] ?? "").ToLowerInvariant() switch { "youtube" => "YouTube", "soundcloud" => "SoundCloud", "" => null, var s => s };
-        var fmt = string.Join(" ", new[] { q["fmt"] ?? "", int.TryParse(q["kbps"], out var k) && k > 0 ? k + "k" : "" }.Where(x => x.Length > 0));
+        var fmt = Format(q);
         return string.Join(" · ", new[] { "Streaming", src, fmt.Length > 0 ? fmt : null }.Where(x => x is not null));
     }
 }

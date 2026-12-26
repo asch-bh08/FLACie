@@ -30,7 +30,7 @@ else
                          After="@([new("-", "-", () => Task.CompletedTask), new("artists", $"Go to {head.AlbumArtist}", () => { Nav.NavigateTo("/artist/" + Uri.EscapeDataString(head.AlbumArtist)); return Task.CompletedTask; })])" />
         </div>
     </header>
-    <TrackList Tracks="rows" Waiting="waiting" QuietWaiting="true" OnFetch="@(Downloads.Ready(Session) ? Fetch : null)" PlayContext="@g.Name" Numbered="true" ShowAlbum="false" />
+    <TrackList Tracks="rows" Waiting="waiting" QuietWaiting="true" Heard="w => heard.GetValueOrDefault(StreamAhead.Key(w.Artist, w.Title))" OnHear="w => Hear(rows, waiting, w)" AheadGroup="@Ahead.Group" OnFetch="@(Downloads.Ready(Session) ? Fetch : null)" PlayContext="@g.Name" Numbered="true" ShowAlbum="false" />
 }
 @code {
     [Parameter] public string Key { get; set; } = "";
@@ -74,6 +74,51 @@ else
         }
     }
     string? fetchedFor;
+
+    // the album's missing songs that can be heard already (4l8): each is looked up while its row is on screen, as Search's are, and its row says Streaming with
+    // the format and kbps once a stream is found. A slow look-up runs on at the server: asked again a moment later, it is there
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> heard = new();
+    StreamAhead? ahead; StreamAhead Ahead => ahead ??= new StreamAhead(Js, "album"); bool watching; string askedAhead = "";
+    [Inject] IServiceProvider Provider { get; set; } = default!;
+    ITapToEar? Tap => Downloads.Allowed && Session.Services.Any ? Provider.GetService(typeof(ITapToEar)) as ITapToEar : null;
+    async Task LookAhead(FLACie.Core.Group g)
+    {
+        var wait = listed is { Count: > 0 } l && Tap is not null ? AlbumRows.Build(l, g.Tracks, (_, _) => null).Waiting : [];
+        var asked = string.Join('\n', wait.Select(w => StreamAhead.Key(w.Artist, w.Title)));
+        if (asked == askedAhead) return;
+        askedAhead = asked;
+        if (!watching) { watching = true; await Ahead.Watch(); }
+        Ahead.Rows(wait.Select(w => (StreamAhead.Key(w.Artist, w.Title), (Func<CancellationToken, Task>)(ct => Find(w, ct)))));
+    }
+    async Task Find(WaitingSong w, CancellationToken ct)
+    {
+        for (var i = 0; i < 3 && !ct.IsCancellationRequested; i++)
+        {
+            if (i > 0) await Task.Delay(1500, ct);
+            if (Tap is not { } tap || await tap.StreamUrl(Session, w.Artist, w.Title, 0, "", ct) is not { } url) continue;
+            heard[StreamAhead.Key(w.Artist, w.Title)] = url;
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+    }
+    /// <summary>A missing song that can be heard, pressed: the album from there on, the songs here and the ones that stream, in its order.</summary>
+    async Task Hear(IReadOnlyList<Track> rows, IReadOnlyList<WaitingSong> waiting, WaitingSong from)
+    {
+        var g = Lib.AlbumOf(Uri.UnescapeDataString(Key)); if (g is null) return;
+        Track? Of(WaitingSong w) => heard.GetValueOrDefault(StreamAhead.Key(w.Artist, w.Title)) is { } u ? new Track(u, w.Title, w.Artist, g.Name, g.Tracks[0].AlbumArtist, 0, 0, 0, 0, g.ArtKey, 0, TrackSource.Cloud) : null;
+        var queue = new List<Track>(); var at = 0;
+        for (var i = 0; i <= rows.Count; i++)
+        {
+            foreach (var w in waiting.Where(w => i < rows.Count ? w.Before == i : w.Before >= i)) { if (w == from) at = queue.Count; if (Of(w) is { } t) queue.Add(t); }
+            if (i < rows.Count) queue.Add(rows[i]);
+        }
+        if (Of(from) is not { } stream) return;
+        if (Downloads.Ready(Session) && Downloads.JobFor(Session, from.Artist, from.Title) is null or { Stage: DownloadStage.Failed }) Fetch(from, quiet: true);
+        await Player.Play(queue, at, g.Name);
+        if (Tap is { } tap) _ = Search.SwapWhenHere(tap, from.Artist, from.Title, 0, "", stream, Player, Session, InvokeAsync);
+    }
+    public override void Dispose() { _ = ahead?.DisposeAsync().AsTask(); base.Dispose(); }
+
     /// <summary>How many of an album's missing songs opening it asks for at once: any album whole; only a box set has its rest asked for the next time (1o0).</summary>
     const int AutoFetchMax = 60;
     void Fetch(WaitingSong w) => Fetch(w, quiet: false);
@@ -113,6 +158,6 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         var g = Lib.AlbumOf(Uri.UnescapeDataString(Key));
-        if (g is not null) await Tint(g.ArtKey);
+        if (g is not null) { await Tint(g.ArtKey); await LookAhead(g); }
     }
 }

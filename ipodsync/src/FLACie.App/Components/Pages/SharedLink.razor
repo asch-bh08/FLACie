@@ -22,24 +22,30 @@ else
     var found = sh.Entries.Select(Session.ResolveEntry).OfType<Track>().DistinctBy(t => t.Path).ToList();
     var missing = Session.Loading || Lib.Songs.Count == 0 ? [] : sh.Entries.Where(e => Session.ResolveEntry(e) is null && e.Title.Length > 0).ToList();
     <PageTitle>@sh.Name · FLACie</PageTitle>
-    <Frame Title="@sh.Name" Hero="true" />
+    // the page of a playlist, with the round Play on its cover, Shuffle, Share and More (4l7, 26 Dec); with none of its songs here they stream (one catalog, 4l0)
+    var plays = found.Count > 0 ? found : Session.Loading ? [] : RadioStations.Queue(missing.Select(x => new WebTrack(x.Title, x.Artist)), (t, a) => Lib.Find(t, a));
+    var band = PageBand.Covers(found); var mosaic = PageBand.Square(band);
+    var art = found.Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
+    <Frame Title="@sh.Name" Hero="true"><Actions><PageCBar Songs="plays" Context="@sh.Name" ArtKey="@art" /></Actions></Frame>
+    <PageBand Arts="band" />
     @* the page wears its cover's colour, as the album and the playlist behind the link do (1o6) *@
-    <div class="pl-page share-page" @ref="pageEl">
-    <header class="pl-hero">
-        <Cover ArtKey="@(found.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
+    <div class="pl-page page-c page-playlist share-page" @ref="pageEl">
+    <header class="pl-hero @PageBand.Of(band.Count, sh.Name)">
+        @if (mosaic.Count == 4) { <div class="pl-mosaic" aria-hidden="true">@foreach (var mk in mosaic) { <Cover ArtKey="@mk" /> }</div> }
+        <Cover ArtKey="@art" Class="pl-cover" />
         <div class="pl-hero-text">
             @{ var (head, last) = SplitTitle(sh.Name); }
             <h1>@head<i>@last</i></h1>
             <p class="sub pl-facts"><KindMark Kind="@(sh.Kind == "song" ? "Song" : "Playlist")" Mark="@(sh.Kind == "song" ? "note" : "playlists")" />Shared by @sh.By · @(sh.Entries.Count == 1 ? "1 song" : sh.Entries.Count + " songs")@(Session.Loading ? " · finding them…" : "")</p>
-            <div class="chips">
-                <button class="btn primary pl-play" @onclick="() => Player.PlayInOrder(found, sh.Name)" disabled="@(found.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /></button>
-                @if (found.Count > 1) { <button class="btn pl-shuffle" @onclick="() => Player.ShuffleAll(found, sh.Name)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button> }
-                @if (sh.Kind != "song" || found.Count > 0)
-                {
-                    <button class="btn ghost" disabled="@(saved is not null || found.Count == 0)" @onclick="() => Save(sh, found)"><Icon Name="plus" Size="16" />@(saved is null ? "Save to my playlists" : "Saved")</button>
-                }
-            </div>
-            @if (saved is not null) { <p class="hint">Saved as <a href="/playlist/@saved.Id">@saved.Name</a>.</p> }
+            <PageButtons Changed="StateHasChanged" SaveWord="@(sh.Kind == "song" ? "Save this song" : "Save whole playlist")" Songs="plays" Context="@sh.Name" RadioFrom="@(plays.FirstOrDefault()?.Artist ?? "")"
+                         Have="found.Count" Of="found.Count + missing.Count" OnShare="() => Sharing.SendAsync(sh.Name, Id)" />
+            @if (sh.Kind != "song" || found.Count > 0)
+            {
+                <div class="share-save">
+                    @if (saved is null) { <button class="btn ghost" disabled="@(found.Count == 0)" @onclick="() => Save(sh, found)"><Icon Name="plus" Size="16" />Save to my playlists</button> }
+                    else { <p class="hint">Saved as <a href="/playlist/@saved.Id">@saved.Name</a>.</p> }
+                </div>
+            }
         </div>
     </header>
     <div class="pl-main">
@@ -67,6 +73,7 @@ else
 }
 @code {
     [Parameter] public string Id { get; set; } = "";
+    [Inject] Sharing Sharing { get; set; } = default!;
     [Inject] ShareStore Shares { get; set; } = default!;
     [Inject] IDownloads Downloads { get; set; } = default!;
     [Inject] IServiceProvider Provider { get; set; } = default!;

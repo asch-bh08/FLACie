@@ -16,6 +16,12 @@ public sealed class Sharing(ShareStore store, NavigationManager nav, IJSRuntime 
         var entries = songs.Select(t => new PlaylistEntry(t.Path, t.Title, t.Artist)).ToList();
         if (entries.Count == 0) { toast.Show("Nothing to share", warn: true); return; }
         var id = store.Create(kind, name, session.Jellyfin?.UserName ?? session.Nas?.User ?? "Someone", entries);
+        await SendAsync(name, id);
+    }
+
+    /// <summary>Hands on the link of a share that exists already (the page behind a shared link, 4l7).</summary>
+    public async Task SendAsync(string name, string id)
+    {
         var link = nav.BaseUri.TrimEnd('/') + "/s/" + id;
         string how;
         try { how = await js.InvokeAsync<string>("flacie.shareLink", name, link); } catch (Exception) { how = ""; }

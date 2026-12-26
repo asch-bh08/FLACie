@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn as spawnP, spawnSync } from 'node:child_process';
-import { adb, requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { adb, requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs, onScreen } from './adbui.mjs';
 import { signIn, welcomeAway } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -86,7 +86,7 @@ swipeAway(bar); await sleep(2500);
     snapAt('7c-chip-pulled-far'); finger('UP', chip.cx, chip.cy + 1100); await sleep(2000);
     const b2 = await dumpSure(); check('the chip pulled down is the bar again', !isNp(b2) && !!hideBtn(b2));
     swipeAway(bar); await sleep(2500);
-    tapAt(chip.cx, chip.cy); check('a tap on the chip opens Now Playing', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
+    const c2 = cover(await dumpSure()) || chip; tapAt(c2.cx, c2.cy); { const on = !!await waitUi(isNp, 12000, 700); check('a tap on the chip opens Now Playing', on, on ? '' : `chip at ${c2.cx},${c2.cy}, first at ${chip.cx},${chip.cy}; ${onScreen()}`); } await sleep(1500);
     finger('DOWN', 540, 700); for (const y of [760, 900, 1100, 1300, 1500]) finger('MOVE', 540, y);
     await sleep(500); snapAt('7d-pulled-from-the-chip');
     for (const y of [1700, 1900, 2001]) finger('MOVE', 540, y); finger('UP', 540, 2001); await sleep(2500);

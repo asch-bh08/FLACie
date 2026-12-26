@@ -65,5 +65,9 @@
    "mockup": "docs/mockups/radio-page-2/j.html"
   }
  ],
- "recommend": "J"
+ "recommend": "J",
+ "built": {
+  "at": "2026-12-26T06:45:38.985Z",
+  "commit": "c6f7cca1a"
+ }
 }

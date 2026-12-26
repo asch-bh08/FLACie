@@ -29,5 +29,9 @@
    "mockup": "docs/mockups/devices/d.html"
   }
  ],
- "recommend": "A"
+ "recommend": "A",
+ "built": {
+  "at": "2026-12-26T06:45:38.619Z",
+  "commit": "ee8af88c1"
+ }
 }

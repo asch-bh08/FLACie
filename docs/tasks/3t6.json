@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "Web and phone have the same pages, names and actions",
-   "web": null,
+   "web": "Page by page beside the phone: Home, Search, Library, Devices, Settings, Now Playing, the four page kinds, menus; same names and actions",
    "phone": null
   },
   {
    "name": "Same colours, text sizes and motion",
-   "web": null,
+   "web": "Theme colour (3u8), text sizes (3t3) and motion times (3r6) come from the same numbers on both, held by tests",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Web size check at five sizes (1z-fit-everywhere)",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Web and phone pictures side by side under 3h9, 4d0, 4k9, 3t0",
    "phone": null
   }
  ]

@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "Settings as in the picked mockup",
-   "web": null,
+   "web": "The web's Settings page has the same groups and order as the phone's",
    "phone": null
   },
   {
    "name": "Every phone page looked at and repaired where it was weak",
-   "web": null,
+   "web": "Phone app only; the web's pages were looked at under 3v2 and 3s1",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Web size check: every page at 320, 390, big text, tablet and wide (1z-fit-everywhere)",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Seen beside the phone's; pictures of 3h9 and 4d0",
    "phone": null
   }
  ]

@@ -980,6 +980,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     private fun djSayWhenAnswered(t: Track, body: String, waitMs: Long) {
         val askedAt = android.os.SystemClock.uptimeMillis(); val answers = askGate.said
+        // "Device voice": the engine starts while the line is asked for, so the session's first line is not lost to its waking up
+        if (djSettings.deviceVoice) try { voice().wake() } catch (_: Exception) { }
         djExec.execute {
             var why = ""
             val cue = try { djWeb.djNext(body) } catch (e: Exception) { why = e.message ?: e.javaClass.simpleName; null }

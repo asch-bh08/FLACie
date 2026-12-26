@@ -759,6 +759,8 @@ fun TrackRow(
     val tapDp = if (full) FullPage.ROW_TAP.dp else 44.dp; val iconDp = if (full) FullPage.ROW_ICON.dp else 18.dp
     // the 48 dp taps take more of the row: there the time steps aside sooner, so the name keeps its room (it is in the song's menu and on Now Playing)
     val timeRoom = !full || FullPage.rowTime(RowRoom.width(room, cfg.screenWidthDp).toFloat(), cfg.fontScale)
+    // a song that is no file here is just a song: its row says nothing about that, as the web's (4l0)
+    @Suppress("NAME_SHADOWING") val owned = owned || com.ipodemu.library.TapToEar.byName(t)
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
     val tagged = isTagged(t, showNew = !badgeShown && look == null)
     val offlineDim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(t.path, snap.signal) { app.player.onPhone(t) }

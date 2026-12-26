@@ -88,7 +88,7 @@ async function main() {
   await sleep(800); typeText('daft punk discovery'); await sleep(1500); key('KEYCODE_BACK'); await sleep(4000);
   let on = null; for (let i = 0; i < 9 && !on; i++) { on = (dump() ?? []).find((x) => /^Discovery, Album by Daft Punk$/.test(label(x)) && x.cy > 350 && x.cy < 2050); if (!on) { sh('input swipe 540 1700 540 900 500'); await sleep(900); } }
   if (on) tapAt(on.cx, on.y1 + 60);
-  const theirs = await waitUi((n) => n.some((x) => /^One More Time/.test(label(x))) && has(n, 'Shuffle'), 30000, 900); step('4-online-album');
+  const theirs = await waitUi((n) => n.some((x) => /^One More Time/.test(label(x))) && has(n, 'Shuffle'), 30000, 900); step('4-online-album'); check('an online album: its songs carry no word either', !(dump() ?? []).some((x) => /^Streaming$/.test(label(x))));
   if (check('an album that is not in the library opens as an album page', !!theirs, texts().slice(0, 30).join(' | '))) {
     const u = theirs; check('with Share and More', has(u, 'Share') && has(u, 'More')); check('its songs have a heart and their length', u.some((x) => /^(Like|Add to liked)/i.test(label(x))) && u.some((x) => /^\d:\d\d$/.test(label(x))), u.map(label).filter(Boolean).slice(0, 40).join(' | '));
     await fitsEverywhere({ name: 'online-album', there: /^(One More Time|Aerodynamic|Digital Love)/, check, shots: SHOTS });

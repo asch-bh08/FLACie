@@ -95,6 +95,8 @@ object PhoneFit {
                         val reach = Rect(minOf(b.left, b.center.x - half), minOf(b.top, b.center.y - half), maxOf(b.right, b.center.x + half), maxOf(b.bottom, b.center.y + half))
                         // (a floating note drawn OVER the button covers it for its few seconds: that is the note's place, not a neighbour taking its taps)
                         val crowd = clickable.firstOrNull { o -> o.id != n.id && !isAncestor(o, n) && !isAncestor(n, o) && overlapArea(reach, o.boundsInRoot) > (4 * c.density) * (4 * c.density)
+                            // (and one drawn under it takes nothing from it: the finger meets the upper one first; the signal chip's reach under Shuffle, 26 Dec)
+                            && !(half == 0f && clickable.indexOf(o) < clickable.indexOf(n))
                             && !(floating(o) && !floating(n) && overlapArea(b, o.boundsInRoot) > 0f)
                             && !(closes(n) && (closes(o) || scroller(o) != scroller(n))) }   // (a menu's handle: beside its own X, or over rows that scroll away under it)
                         if (crowd != null) out += "small-tap | ${c.page} | $what (${(n.size.width / c.density).toInt()} x ${(n.size.height / c.density).toInt()} dp) next to ${name(crowd)}"

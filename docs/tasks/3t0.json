@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "The listening screen (What's this song?) looks like the rest of the app",
-   "web": null,
+   "web": "The listening screen in the app's own colours, with its name on top, seen at phone and PC size, light and dark (6bb193f35)",
    "phone": null
   },
   {
    "name": "Import music is there and works",
-   "web": null,
+   "web": "Import page opened at phone and PC size; its spec 1y7-taste-import runs in every full run",
    "phone": null
   },
   {
    "name": "A pasted Spotify link finds its song or album in Search",
-   "web": null,
-   "phone": null
+   "web": "1d2: one link each of Spotify, Apple, YouTube and SoundCloud gives that very song first (1d2-links.spec)",
+   "phone": "1d2: the pasted-link walk, four services, that very song first with its cover (link-search-android)"
   },
   {
    "name": "Every page, pop-up and menu is in the size check, also ones nobody named",
@@ -22,7 +22,7 @@
   },
   {
    "name": "Seen with own eyes",
-   "web": null,
+   "web": "Looked at What's this song, Import and a pasted link's answer, phone and PC size",
    "phone": null
   },
   {
@@ -32,7 +32,7 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Before and after of What's this song sent",
    "phone": null
   }
  ]

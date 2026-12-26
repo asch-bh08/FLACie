@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Web and phone have the same pages, names and actions",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Same colours, text sizes and motion",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

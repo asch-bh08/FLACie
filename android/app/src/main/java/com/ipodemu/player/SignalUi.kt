@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -44,7 +46,7 @@ fun signalShown(snap: PlayerSnap): Boolean = snap.track != null && snap.signal !
  * quality, under it. Nothing on a good line. Never "…": too long for the room, the words drop and the bars stay.
  */
 @Composable
-fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11f, align: TextAlign = TextAlign.Start) {
+fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11f, align: TextAlign = TextAlign.Start, tall: Boolean = false) {
     if (!signalShown(snap)) return
     val app = LocalApp.current
     val local = app.player.currentPlaysLocal(); val low = app.player.currentLowQuality()
@@ -53,7 +55,8 @@ fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11
     var open by remember(snap.signal, words) { mutableStateOf(false) }
     var bare by remember(words) { mutableStateOf(false) }
     Column(modifier, horizontalAlignment = if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
-        Row(Modifier.lively().clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = .16f)).clickable(onClickLabel = "What this means") { open = !open }
+        val tap = Modifier.clickable(onClickLabel = "What this means") { open = !open }
+        Row((if (tall) Modifier.lively().fingerBelow().then(tap).wrapContentHeight(Alignment.Top).chipBottom() else Modifier.lively()).clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = .16f)).then(if (tall) Modifier else tap)
             .padding(horizontal = 6.dp, vertical = 2.dp).semantics(mergeDescendants = true) { contentDescription = (SignalText.short(snap.signal) ?: "") + ", " + words },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (!bare) NoCutText(words, Modifier,
@@ -72,11 +75,20 @@ fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11
  *  on a weak signal (4j3, 25 Dec; the web's stays). [mark] null: no mark. */
 @Composable
 internal fun SignalWithSource(snap: PlayerSnap, mark: Color?, tone: Color, modifier: Modifier = Modifier, size: Float = 11f) {
-    if (mark == null || !signalShown(snap)) { SignalLine(snap, modifier, size); return }
+    if (mark == null || !signalShown(snap)) { SignalLine(snap, modifier, size, tall = true); return }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SignalLine(snap, Modifier.weight(1f, fill = false), size)
+        SignalLine(snap, Modifier.weight(1f, fill = false), size, tall = true)
         JellyfinChip(mark, tone)
     }
+}
+
+private val ChipBottom = androidx.compose.ui.layout.HorizontalAlignmentLine { a, b -> maxOf(a, b) }
+private fun Modifier.chipBottom(): Modifier = layout { m, c -> val p = m.measure(c); layout(p.width, p.height, mapOf(ChipBottom to p.height)) { p.place(0, 0) } }
+
+/** A small chip right under another button: its taps reach down to a finger's height, away from the one above it; it is drawn, and takes room, as it is. */
+private fun Modifier.fingerBelow(): Modifier = layout { m, c ->
+    val p = m.measure(c.copy(minHeight = 44.dp.roundToPx(), maxHeight = maxOf(c.maxHeight, 44.dp.roundToPx())))
+    layout(p.width, p[ChipBottom].takeIf { it != androidx.compose.ui.layout.AlignmentLine.Unspecified } ?: p.height) { p.place(0, 0) }
 }
 
 object SignalUi {

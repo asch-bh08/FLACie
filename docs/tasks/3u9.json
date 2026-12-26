@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "A page wears the colour of its cover, artist or station; Home follows what plays",
+   "web": "3u8-theme-colour and 3u8-theme-online: an album wears its own colour, Home the playing song's",
+   "phone": null
+  },
+  {
+   "name": "A plain page takes the playing song's colour, else the last cover's, else one calm colour",
+   "web": "3u8-theme-colour: grey and colourless covers: the song's, else the cover seen last",
+   "phone": null
+  },
+  {
+   "name": "One set of motion on web and phone",
+   "web": "3r6-motion-set: menus, pages and rows move in the one shared set of times",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Web size check opens every page, menu and pop-up at 320, 390, big text, tablet and wide: nothing cut, covered or hard to tap (1z-fit-everywhere, 1z-no-cut-text)",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Pages looked at one by one at phone and PC size in batch 6 and 7; pictures on the Hub under 3r5, 3g7, 3h9, 4d0, 3t0",
+   "phone": null
+  }
+ ]
+}

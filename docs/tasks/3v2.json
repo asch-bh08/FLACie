@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "Every page, pop-up and menu is opened by the size check and looked at",
+   "web": "The size check opens every page, menu and pop-up at five sizes; pages looked at one by one",
+   "phone": null
+  },
+  {
+   "name": "The actions named in the ask each run in a walk or a browser test",
+   "web": "1zz-press-everything (4 files) and the 3v2 specs press them: play, skip, DJ, like, devices, radio, Jam, import, car, audio test, admin",
+   "phone": null
+  },
+  {
+   "name": "What the sweep found is repaired",
+   "web": "Ten 3v2 specs hold what the sweep found and was repaired (early tap, Escape, private session, admin forms, station search)",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Web size check opens every page, menu and pop-up at 320, 390, big text, tablet and wide: nothing cut, covered or hard to tap (1z-fit-everywhere, 1z-no-cut-text)",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Pages looked at one by one at phone and PC size in batch 6 and 7; pictures on the Hub under 3r5, 3g7, 3h9, 4d0, 3t0",
+   "phone": null
+  }
+ ]
+}

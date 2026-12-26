@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "No small text above big, no cut-off text, one set of buttons, sizes and motion on every page",
+   "web": "3t3-text-drawn (shared text sizes), 1z-page-buttons, 1o6-one-colour, 3r6-motion-set, 1z-no-cut-text",
+   "phone": null
+  },
+  {
+   "name": "Features that were unclear say what they do",
+   "web": "Make a version, sound check, Radio in More and holding Search explain themselves (3r1, 3h0, 4d1)",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Web size check opens every page, menu and pop-up at 320, 390, big text, tablet and wide: nothing cut, covered or hard to tap (1z-fit-everywhere, 1z-no-cut-text)",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Pages looked at one by one at phone and PC size in batch 6 and 7; pictures on the Hub under 3r5, 3g7, 3h9, 4d0, 3t0",
+   "phone": null
+  }
+ ]
+}

@@ -2638,6 +2638,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         return signalNews.now
     }
     private fun readSignal(): SignalState {
+        com.ipodemu.player.FitHooks.signal?.let { return it }
         signalAt = android.os.SystemClock.elapsedRealtime()
         val now = android.os.SystemClock.elapsedRealtime()
         // what the system says of the line is asked at most every few seconds: Now Playing asks for the signal each time it is drawn, and these are calls

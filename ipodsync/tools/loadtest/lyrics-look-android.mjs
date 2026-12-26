@@ -136,5 +136,5 @@ def mean(y0, y1):
 # behind the clock and just under the status bar; behind the gesture handle and just above its bar
 a, b, c, d = mean(30, 100), mean(150, 200), mean(h - 50, h - 6), mean(h - 130, h - 80)
 print(json.dumps(dict(top=max(abs(p - q) for p, q in zip(a, b)), foot=max(abs(p - q) for p, q in zip(c, d)), seen=[a, b, c, d])))`, at], { encoding: 'utf8', windowsHide: true });
-  p = JSON.parse(r.stdout || '{}'); check('1n8: a graph open: no band behind the clock or the gesture bar', !!g && p.top < 14 && p.foot < 14, `${r.stdout.trim()}${r.stderr.slice(-200)}`); }
+  const p = JSON.parse(r.stdout || '{}'); check('1n8: a graph open: no band behind the clock or the gesture bar', !!g && p.top < 14 && p.foot < 14, `${r.stdout.trim()}${r.stderr.slice(-200)}`); }
 done();

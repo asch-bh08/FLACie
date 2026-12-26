@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "The shelf header as picked, without the row of See all, play and arrows",
+   "web": "3u2-shelf-header: the title opens it, one Play, arrows on the covers",
+   "phone": null
+  },
+  {
+   "name": "Long plain rows grouped: Settings, Library, Devices, Radio, playlist",
+   "web": "Settings, Library, Devices, Radio and playlist pages rebuilt from their picks (3h9, 4d0, 4k7, 3h0)",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Web size check opens every page, menu and pop-up at 320, 390, big text, tablet and wide: nothing cut, covered or hard to tap (1z-fit-everywhere, 1z-no-cut-text)",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Pages looked at one by one at phone and PC size in batch 6 and 7; pictures on the Hub under 3r5, 3g7, 3h9, 4d0, 3t0",
+   "phone": null
+  }
+ ]
+}

@@ -285,6 +285,8 @@ class PhoneFitTest {
                 "account" to { go(Screen.Account) },
                 "downloads" to { go(Screen.Downloads) },
                 "np" to { go(Screen.Home); FitHooks.nav?.nowPlaying = true },
+                // the same with no signal, whatever the machine's own line is: its chip stands right under the artist (26 Dec)
+                "np-no-signal" to { FitHooks.signal = com.ipodemu.playback.SignalState.OFFLINE; app.player.refreshSignal(); go(Screen.Home); FitHooks.nav?.nowPlaying = true },
                 // the "Added … to liked songs" toast: its Undo was squeezed to "Und" (owner, 20 Dec, 3j0)
                 "toast" to { go(Screen.Home); app.ui.say("Added “Habits (Stay High) (Some Long Remix Name)” to liked songs", "Undo") {} },
                 // music on another device: the strip above the tabs, with a long device name and a long song (3k1)
@@ -295,7 +297,7 @@ class PhoneFitTest {
             else run {
                 val d = app.resources.displayMetrics
                 for ((page, open) in pages) {
-                    rule.runOnUiThread { FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.ui.recogniseOpen = false; app.connect.fitShow(emptyList()) }
+                    rule.runOnUiThread { FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.ui.recogniseOpen = false; app.connect.fitShow(emptyList()); if (FitHooks.signal != null) { FitHooks.signal = null; app.player.refreshSignal() } }
                     rule.waitForIdle()
                     rule.runOnUiThread { open() }
                     rule.mainClock.advanceTimeBy(1500)
@@ -303,7 +305,7 @@ class PhoneFitTest {
                     var roots = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true)
                     val ctx = PhoneFit.Ctx(page, d.density, d.widthPixels.toFloat(), d.heightPixels.toFloat())
                     // Now Playing covers the page: only what is in it is seen (the page under it stays in the screen reader's tree)
-                    if (page == "np") roots.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Back to the start of the song\"" }?.let { roots = listOf(PhoneFit.screenOf(it, ctx)) }
+                    if (page.startsWith("np")) roots.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Back to the start of the song\"" }?.let { roots = listOf(PhoneFit.screenOf(it, ctx)) }
                     if (page.startsWith("listen")) roots.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Close\"" }.let {
                         roots = listOf(PhoneFit.screenOf(it ?: throw AssertionError("$size: $page is not open"), ctx)) }
                     if (page == "other-device" && roots.flatMap { PhoneFit.all(it) }.none { "Listening on" in PhoneFit.name(it) }) throw AssertionError("$size: the strip of the other device is not on the page")

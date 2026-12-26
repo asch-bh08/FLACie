@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Switching Playlists and Quick picks never leaves Home's circle empty",
+   "web": "3o4-dial-swap.spec, green in run 51904053791: the new circle starts half seen at three-quarters size, never from nothing, and has no blur",
+   "phone": "Infinity.kt: the new set starts half seen at four-fifths size and turns in; it never starts from nothing"
+  },
+  {
+   "name": "The circle turns evenly under the finger",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

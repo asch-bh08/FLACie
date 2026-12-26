@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "3r4 Home's picker: simple, fits, easy to just play",
-   "web": null,
+   "web": "26 Dec, run here: spec 1y-home green, Home seen at 390 and 1440",
    "phone": null
   },
   {
    "name": "3r8 Navigation: everything has a clear place, nothing dumped in More",
-   "web": null,
+   "web": "26 Dec, run here: spec 1-pages green; side menu and tabs seen on Radio, Import, Settings, Account at 390 and 1440",
    "phone": null
   },
   {
@@ -17,32 +17,32 @@
   },
   {
    "name": "3s7 Home uses the whole screen",
-   "web": null,
+   "web": "26 Dec, run here: spec 1y-home green; Home seen at 390 and 1440, no empty band",
    "phone": null
   },
   {
    "name": "3t2 Now Playing: artist and quality on separate rows",
-   "web": null,
+   "web": "26 Dec, run here: spec 1w-np-quality-row green",
    "phone": null
   },
   {
    "name": "3t4 A tap on the cover from Visualizer or Info moves back cleanly",
-   "web": null,
+   "web": "26 Dec, run here: spec 1w-np-back-to-cover green",
    "phone": null
   },
   {
    "name": "3t5 Search: enter shows results, the top result in sight with the keyboard up",
-   "web": null,
+   "web": "26 Dec, run here: spec 1z-search-keyboard green",
    "phone": null
   },
   {
    "name": "3t7 A film never shows as music on Devices or the strip",
-   "web": null,
+   "web": "26 Dec, run here: ConnectMusicOnlyTests green: a film or an episode is not music",
    "phone": null
   },
   {
    "name": "3t8 The account button always answers",
-   "web": null,
+   "web": "26 Dec, run here: spec 1z-early-tap green",
    "phone": null
   },
   {
@@ -62,53 +62,53 @@
   },
   {
    "name": "3v0 One set of fonts on every page",
-   "web": null,
+   "web": "26 Dec, run here: OneTypeSystemTests green",
    "phone": null
   },
   {
    "name": "3v3 The action list has every action",
-   "web": null,
+   "web": "26 Dec, run here: InventoryTests green after the phone's shared page was added to the list (3d9ced379)",
    "phone": null
   },
   {
    "name": "3w8 Listening history in one place from every device",
-   "web": null,
+   "web": "26 Dec, run here: ListeningOnePlaceTests green",
    "phone": null
   },
   {
    "name": "3p2, 3p3 Queue split and rules split still true",
-   "web": null,
-   "phone": null
+   "web": "The queue split stands (docs/QUEUE-OPEN.md, docs/QUEUE-DONE.md). The two rules files are not in the repo any more: the owner's shorter rules of 25 Dec took their place (squad/runner/ACCOUNT-RULES.md)",
+   "phone": "none: files of the work, nothing on a phone"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "run 51925524585: every web spec green, with the lost line, page gone, load and empty library ones",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "run 51925524585 of 26 Dec, every web spec green, with 1z-fit-everywhere, 1w-sizes and 1z-bar-fit",
    "phone": null
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "Run 51926171928 beside the page before: Album, Stations, Search, Library, Genres and Server admin opened quicker; Settings 56 to 84 ms and Retro 82 to 90 ms slower; no late frames",
    "phone": null
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec took this part out",
+   "phone": "none: the week plan of 25 Dec took this part out"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec took this part out",
+   "phone": "none: the week plan of 25 Dec took this part out"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec took this part out",
+   "phone": "none: the week plan of 25 Dec took this part out"
   }
  ]
 }

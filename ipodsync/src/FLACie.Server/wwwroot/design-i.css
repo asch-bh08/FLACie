@@ -56,6 +56,8 @@
   /* the chips are one row that scrolls sideways, never two lines */
   .mood-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: calc(-1 * clamp(16px, 4vw, 44px)); margin-right: calc(-1 * clamp(16px, 4vw, 44px)); padding: 0 clamp(16px, 4vw, 44px); }
   .mood-chips::-webkit-scrollbar { display: none; }
+  /* the page's own chip is in sight when the row is longer than the screen (Charts is the last of six) */
+  .mood-chips > .mood.on { scroll-initial-target: nearest; scroll-margin-inline: 32px; }
   .mood { flex: none; white-space: nowrap; }
 }
 

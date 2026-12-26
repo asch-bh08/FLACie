@@ -46,7 +46,8 @@ test('Songs left at its very end comes back at its very end', async ({ page }) =
   const end = () => page.evaluate(() => { scrollTo(0, 1e6); return scrollY; }); let y = 0; await expect.poll(async () => { const was = y; await page.waitForTimeout(250); y = await end(); return y > 1000 && y === was; }).toBe(true);
   await page.evaluate(() => (document.querySelector('.rail-main a[href="/"]') as HTMLElement).click()); await expect(page).toHaveURL(/\/$/); await page.waitForTimeout(100); await gone(page); await page.waitForTimeout(900);
   await page.evaluate(() => history.back()); await expect(page).toHaveURL(/\/songs$/); await page.waitForTimeout(100); await gone(page); await page.waitForTimeout(500);
-  expect(Math.abs(await page.evaluate(() => scrollY) - y)).toBeLessThan(4);
+  // (from the end, not from the top: a row with a second line is taller, and the rows not drawn are reckoned, so the list itself can be 20 px shorter)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThan(4); expect(await page.evaluate(() => scrollY)).toBeGreaterThan(y - 60);
 });
 
 test('a link in the kept page works, and going on while it still shows leaves nothing behind', async ({ page }) => {

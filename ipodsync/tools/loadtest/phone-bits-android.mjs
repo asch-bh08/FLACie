@@ -238,6 +238,29 @@ try {
       const c = seen(/Hold for the song menu/); check('3f5 long name, no connection: let go far away it is the chip', !!c && c.cy < 420 && !seen(BAR));
     } finally { sh('cmd connectivity airplane-mode disable', { quiet: true }); }
   }
+  // 3v2 (26 Dec): a menu goes with Back and with a tap outside it, only the menu goes, and that tap does nothing else (--parts shut)
+  if (PARTS.includes('shut')) {
+    const inSong = (u) => has(u, 'Play next') || has(u, 'Add to playlist'), rowMore = (u) => u?.find((n) => /^More (options )?for /.test(label(n)) && n.cy > 600 && n.cy < 1700);
+    const playing = () => /state=PlaybackState \{state=(PLAYING\()?3/.test(sh('dumpsys media_session', { quiet: true }));
+    const both = async (name, button, open, still, y = 230) => {
+      for (const [how, go] of [['Back', () => key('KEYCODE_BACK')], ['a tap outside', () => tapAt(540, y)]]) {
+        const u = await waitUi((x) => button(x), 15000, 1000), b = u && button(u); if (!b) { check(`3v2 ${name}: ${how} closes it`, false, `no button to open it; ${onScreen()}`); continue; }
+        tapNode(b); const up = await waitUi((x) => open(x), 8000, 600); await sleep(600); const before = playing(); go(); await sleep(1300);
+        const left = await waitUi((x) => still(x), 6000, 600), gone = !!left && !open(left);
+        check(`3v2 ${name}: ${how} closes it, and only it`, !!up && gone && playing() === before, `${up ? 'opened' : 'never opened'}, ${gone ? 'gone' : 'still there or the page went'}, music ${before} -> ${playing()}`);
+        if (!gone) { S(`shut-${name}`.replace(/\W+/g, '-')); key('KEYCODE_BACK'); await sleep(1300); }
+      }
+    };
+    await tab('Library'); let n = null; for (let i = 0; i < 7 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
+    if (!n) throw new Error('no Songs tile'); tapNode(n); await sleep(3000);
+    await both('the account menu', (u) => u?.find((x) => /^Account: /.test(label(x))), (u) => has(u, 'Sign out'), (u) => !!rowMore(u), 1800);   // (it hangs from the top: outside is below it, on a song)
+    await both("a song's menu", rowMore, inSong, (u) => !!rowMore(u));
+    const r = await waitUi((u) => rowMore(u), 15000, 1000); tapAt(500, rowMore(r).cy); await sleep(4000);
+    const bar = dump()?.find((x) => /\. Open Now Playing$/.test(label(x))); if (!bar) throw new Error('no bar'); tapAt(330, bar.cy); await sleep(3000);
+    sh('cmd media_session dispatch pause', { quiet: true }); await sleep(1200);   // (a moving page can't be read)
+    const more = (u) => u?.find((x) => /^More options$/.test(label(x)));
+    await both("the player's menu", more, inSong, (u) => !!more(u) && has(u, 'Close Now Playing'));
+  }
   // 3f7 (24 Dec): a sheet pulled by its handle: a quick short flick closes it, a short slow pull and one carried back up do not
   if (PARTS.includes('pull')) {
     const HANDLE = /^(Drag to close|Close)$/, d = Number(sh('wm density', { quiet: true }).match(/(\d+)\s*$/)?.[1] ?? 420) / 160, px = (dp) => Math.round(dp * d);

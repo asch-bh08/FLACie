@@ -162,8 +162,10 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     val asked = remember { LatestAsk() }
     // said once, on the first page that has the Search button: how to reach it
     var tip by remember { mutableStateOf(false) }
-    LaunchedEffect(nav.nowPlaying) {
-        if (nav.nowPlaying) { tip = false; return@LaunchedEffect }
+    // (not under the sign-in page: Home is drawn behind it already, and the tip was said there, where nobody could see it, and never again; 25 Dec)
+    val signedIn = app.ui.loginMode.isNotEmpty()
+    LaunchedEffect(nav.nowPlaying, signedIn) {
+        if (nav.nowPlaying || !signedIn) { tip = false; return@LaunchedEffect }
         if (app.prefs.djHoldTip) return@LaunchedEffect
         delay(1500); app.prefs.djHoldTip = true; tip = true; delay(9000); tip = false
     }

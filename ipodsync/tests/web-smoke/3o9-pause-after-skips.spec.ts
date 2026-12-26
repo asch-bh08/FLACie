@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { freshSongs } from './fresh-songs';
 
 // Two quick skips and then Pause (or the space bar): the second song waits a moment before it loads, so a song passed over opens no stream, and a
 // Pause pressed in that moment was taken for Play: the music went on. Now the song comes up paused, and Play starts it.
@@ -35,6 +36,35 @@ for (const how of ['button', 'space'])
     await expect.poll(async () => page.locator('.ls-names h2').textContent(), { timeout: 12_000 }).not.toBe(song);   // it plays through, on to the next
   });
 
+// The space bar in the same moment as Next, so the skip is always still on its way to the server: it paused the song being left and the next one played on
+// (26 Dec: the test above went red for it whenever the server was slow). Pressed twice, it plays after all.
+for (const times of [1, 2])
+  test(`Next and the space bar ${times === 1 ? 'at once: the next song waits, paused' : 'twice: the next song plays'}`, async ({ page }) => {
+    await page.goto('/login');
+    await page.locator('#jf-form summary').click();
+    await page.locator('#user').fill('tester');
+    await page.locator('#password').fill('pw');
+    await page.locator('#jf-form button[type="submit"]').click();
+    await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+    await freshSongs(page, false);
+    await page.goto('/artist/Hires%20Lab');
+    await page.getByRole('link', { name: /Lab Album/ }).first().click();
+    await page.locator('.tracks .track-main').first().click();
+    await page.getByRole('button', { name: 'Open Now Playing' }).click();
+    await expect(T(page).getByRole('button', { name: 'Pause' })).toBeVisible();
+    await page.waitForTimeout(900);
+    const song = await page.locator('.ls-names h2').textContent();
+    await page.evaluate((n) => {
+      (document.querySelector('.ls-transport button[aria-label="Next"]') as HTMLElement).click(); (document.activeElement as HTMLElement | null)?.blur();
+      for (let i = 0; i < n; i++) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    }, times);
+    await expect(page.locator('.ls-names h2')).not.toHaveText(song!, { timeout: 10_000 });
+    await page.waitForTimeout(1500);
+    await expect(T(page).getByRole('button', { name: times === 1 ? 'Play' : 'Pause' })).toBeVisible();
+    expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(times === 2);
+    if (times === 1) { await T(page).getByRole('button', { name: 'Play' }).click(); await expect(T(page).getByRole('button', { name: 'Pause' })).toBeVisible(); }
+  });
+
 // Pause pressed in the very moment a song ends (23 Dec, behind a red 1z-viz-no-info): the player stands still until the server sends the next song, so
 // Pause was taken for Play and the next song played on. Pressed from the song's own end, so it falls in that gap every time.
 async function songEnds(page: Page, song: number, by: string) {
@@ -51,6 +81,7 @@ async function songEnds(page: Page, song: number, by: string) {
   await page.locator('#password').fill('pw');
   await page.locator('#jf-form button[type="submit"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await freshSongs(page, false);   // songs of 3 s, whatever length a test before this one had read ahead
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await page.evaluate((how) => {

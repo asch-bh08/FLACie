@@ -58,13 +58,17 @@ const on = see('playing'); check('with a song playing it is still one smooth fad
 sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
 for (let i = 0; i < 6; i++) { sh('input swipe 1040 1600 1040 800 350'); await sleep(250); sh('input swipe 1040 800 1040 1600 350'); await sleep(250); }
 const gfx = String(sh(`dumpsys gfxinfo ${PKG}`)); console.log('scrolling:', ['Total frames rendered', 'Janky frames', '50th percentile', '90th percentile', '95th percentile'].map((k) => (gfx.match(new RegExp(`^\\s*${k}: .*`, 'm')) || [''])[0].trim()).join(', '));
-sh('input swipe 1040 1500 1040 1200 600'); await sleep(1500); see('scrolled');
-for (let i = 0; i < 4; i++) sh('input swipe 1066 1600 1066 700 900'); await sleep(1500); const home = () => (dump() || []).some((x) => /New picks|Mixes for|Random picks|See all|Search songs/.test(label(x))), still = home(), down = see('down'); check('still on Home after scrolling down', still); check('well down the page there is no picture', down.grain < 1, `grain ${down.grain.toFixed(1)}`);
-for (let i = 0; i < 9; i++) sh('input swipe 1066 600 1066 1600 900'); await sleep(2500); const up = home(), back = see('back'); check('still on Home at the top again', up); check('back at the top it is back', back.seen && far(back.at, on.at) <= 12, `${on.at} then ${back.at}`);
+// a swipe that reaches a busy app as a tap opens a card (26 Dec: the rest was measured on a station's page): back to Home first
+// (a small phone's first screen shows none of the rows: its own Search box, the big cover's Shuffle and the radio line count too; a screen that could not be read is no reason for Back, which left the app, 26 Dec)
+const onHome = () => { for (let i = 0; i < 4; i++) { const u = dump() || []; if (u.length > 4) return u.some((x) => /New picks|Mixes for|Random picks|See all|Search songs|^Shuffle$|^Radio\. Pick a station/.test(label(x) || '') || /^Radio\. Pick a station/.test(x.desc || '')); } return false; };
+const homeAgain = async () => { for (let i = 0; i < 3 && !onHome(); i++) { sh('input keyevent KEYCODE_BACK'); await sleep(2000); } return onHome(); };
+await sleep(1500); await homeAgain(); sh('input swipe 1066 1500 1066 1200 600'); await sleep(1500); see('scrolled');
+for (let i = 0; i < 4; i++) sh('input swipe 1066 1600 1066 700 900'); await sleep(1500); const still = onHome(), down = see('down'); check('still on Home after scrolling down', still); check('well down the page there is no picture', down.grain < 1, `grain ${down.grain.toFixed(1)}`);
+for (let i = 0; i < 9; i++) sh('input swipe 1066 600 1066 1600 900'); await sleep(2500); const up = onHome(), back = see('back'); check('still on Home at the top again', up); check('back at the top it is back', back.seen && far(back.at, on.at) <= 12, `${on.at} then ${back.at}`);
 
 // a small phone, and an unfolded one
 for (const [size, dens, name] of [['720x1280', 360, 'small'], ['1812x2176', 420, 'unfolded']]) {
-  sh(`wm size ${size}`); sh(`wm density ${dens}`); await sleep(5000); const e = see(name, dens / 160); check(`${name}: the cover, one smooth fade`, e.seen && e.jump <= 12, `grain ${e.grain.toFixed(1)}, page ${e.foot}, step ${e.jump} at ${e.where}`);
+  sh(`wm size ${size}`); sh(`wm density ${dens}`); await sleep(5000); check(`${name}: on Home`, await homeAgain()); const e = see(name, dens / 160); check(`${name}: the cover, one smooth fade`, e.seen && e.jump <= 12, `grain ${e.grain.toFixed(1)}, page ${e.foot}, step ${e.jump} at ${e.where}`);
 }
 sh('wm size reset'); sh('wm density reset'); sh(`am force-stop ${PKG}`);
 console.log(ok ? 'home-cover: all passed' : 'home-cover: FAILED'); process.exit(ok ? 0 : 1);

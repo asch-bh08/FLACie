@@ -13,7 +13,7 @@
   {
    "name": "Its setting, hide and move choices and the step-aside code are gone; Settings and a first-time hint say holding Search asks the DJ",
    "web": "4k8 spec: Settings row Ask the DJ how opens the box; the hide, move and step-aside code is out of flacie.js; the tip is said once",
-   "phone": null
+   "phone": "GitHub walk 51875810093, dj-hold: its row in Settings opens the box, and signed in anew a tip says that holding Search asks the DJ"
   },
   {
    "name": "Scrolling Home costs no more than in beta 112",
@@ -28,12 +28,12 @@
   {
    "name": "Seen with your own eyes, before and after",
    "web": "looked at Home before and after at 390 and 1280, and at the open box",
-   "phone": null
+   "phone": "GitHub walk 51875810093, dj-hold: its pictures of Home and of the open box looked at"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "2g5 spec: a question it cannot answer says what it can; offline it says it needs the connection; a slow answer to an older question is dropped",
-   "phone": null
+   "phone": "offline or an error: the box says it needs FLACie Web and to try again online; an answer to an older question is dropped (DjGuidePhoneTest and the helper's own test, green in beta 149.114)"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
@@ -47,18 +47,18 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec asks for nothing beyond the ask",
+   "phone": "none: the week plan of 25 Dec asks for nothing beyond the ask"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec asks for nothing beyond the ask",
+   "phone": "none: the week plan of 25 Dec asks for nothing beyond the ask"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec asks for nothing beyond the ask",
+   "phone": "none: the week plan of 25 Dec asks for nothing beyond the ask"
   }
  ]
 }

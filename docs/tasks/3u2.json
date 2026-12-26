@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "A shelf's title opens it, one round Play, no See all and arrows row",
+   "web": "3u2-shelf-header.spec green 26 Dec; pick A",
+   "phone": null
+  },
+  {
+   "name": "Pages grouped with headings, no long plain rows",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

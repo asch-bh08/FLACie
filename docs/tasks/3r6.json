@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "No full-screen button beside Stop; the bar itself opens Now Playing",
+   "web": "bar at 1440 looked at 26 Dec: no such button, a press on the bar opens Now Playing",
+   "phone": "none: only the web bar had that button"
+  },
+  {
+   "name": "One set of quick movements everywhere",
+   "web": "3r6-motion-set.spec green 26 Dec",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

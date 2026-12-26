@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "Playlist header small: the songs are the main thing",
+   "web": "looked at /playlist at 390, 26 Dec: header a fifth of the screen, four songs and the next part under it",
+   "phone": "PhoneFitTest, 4e9 walk 51535940901: small cover beside the name, songs right under it"
+  },
+  {
+   "name": "Shuffle, Share and More whole, nothing cut off",
+   "web": "looked at 390 and 320 (4l8 pictures): three whole icons",
+   "phone": "long-play walk 51455100437: whole at 320 dp with big text"
+  },
+  {
+   "name": "Radio sits in More with one line of what it does",
+   "web": "PageButtons: Start a radio in More with its line (3m2); 1z-page-buttons",
+   "phone": "PageRadio: Start a radio in More with its line; walk 51535940901 opened More on playlist, album, artist"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "4e9-cover-is-play.spec: 320, 390 with big text, 844x390, 1440, 1920",
+   "phone": "PhoneFitTest every size, phone unit job green in 51929892380"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "playlist-phone looked at 26 Dec",
+   "phone": "before and after of album, artist and playlist looked at in walk 51497949817 (4a6, 4e9)"
+  }
+ ]
+}

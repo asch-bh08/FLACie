@@ -3,12 +3,12 @@
   {
    "name": "A missing song that can be heard says Streaming with format and kbps, and plays; before that no word",
    "web": "1o0-album-whole: a missing song says Streaming with its format; the other has no word",
-   "phone": null
+   "phone": "SharedSongsTest: the row's words, and a pressed missing song plays the album from there; green in 51929892380"
   },
   {
    "name": "Once its file is in, only the format like every other song",
    "web": "1o0-album-whole: rows with a file show only the format",
-   "phone": null
+   "phone": "SharedSongsTest rowLabel; album rows leave the Streaming badge out once the file is in; green in 51929892380"
   },
   {
    "name": "Fits: smallest phone, phone, wide window",

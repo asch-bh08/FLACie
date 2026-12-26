@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "What's this song wears the app's look",
+   "web": "looked at 390 on 26 Dec: the app's type, colour and buttons",
+   "phone": null
+  },
+  {
+   "name": "Import music is there on web and phone",
+   "web": "Import looked at 390 and 1440 on 26 Dec, its hint whole",
+   "phone": "Import music tile in Library, its page in PhoneFitTest"
+  },
+  {
+   "name": "Search with a Spotify link",
+   "web": "4l2-link-results.spec",
+   "phone": "link-search walk 51869095107"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": "PhoneFitTest, phone unit job green in 51929892380; link-search walk at 320 dp and a tablet"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

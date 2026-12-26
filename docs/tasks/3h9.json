@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Profile menu, playlist page and song lists in the one design",
+   "web": "3m0-page-kinds.spec green 26 Dec",
+   "phone": null
+  },
+  {
+   "name": "Radio, listening history, Audio test and Retro have tiles in the Library",
+   "web": "LibraryHome looked at 26 Dec: Live radio, Stations, Recent, Audio test and Retro tiles; 3m0-page-kinds.spec green",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": "PhoneFitTest: Library at every size, phone unit job green in 51929892380"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

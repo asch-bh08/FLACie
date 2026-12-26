@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Devices page: the picked design, one big device on top and the others as a list",
+   "web": "Devices looked at 390 and 1440 on 26 Dec: as the picked mockup A",
+   "phone": null
+  },
+  {
+   "name": "Shuffle, share, more and play buttons on artist, album and playlist pages as asked",
+   "web": "4e9-cover-is-play.spec and 1z-page-buttons.spec; looked at 26 Dec",
+   "phone": "page-android long-play walk 51493627580, all passed"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "1z-devices.spec green 26 Dec",
+   "phone": "PhoneFitTest walks Devices at every size, phone unit job green in 51929892380"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "devices-phone and devices-desktop looked at 26 Dec",
+   "phone": null
+  }
+ ]
+}

@@ -8,17 +8,17 @@
   {
    "name": "It plays and saves, also with songs that are not here",
    "web": "1z-share green 26 Dec",
-   "phone": null
+   "phone": "SharedSongsTest: plays what is here, streams the rest, saves under a free name; phone unit job green in 51929892380"
   },
   {
    "name": "Fits: smallest phone, phone, wide window",
    "web": "looked at 320, 390 and 1440",
-   "phone": null
+   "phone": "PhoneFitTest walks the shared page at 320, 360, 411 and 750 dp; phone unit job green in 51929892380"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "looked at 320, 1440; Save wraps with big text, FitLint green",
-   "phone": null
+   "phone": "PhoneFitTest: 320 dp with double text, tablet, on its side; phone unit job green in 51929892380"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

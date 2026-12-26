@@ -2,9 +2,9 @@
 
 Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit by hand, run it again.
 
-**813 controls on the web, 885 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
+**810 controls on the web, 886 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
-Named in a test: 69 % on the web, 65 % on the phone.
+Named in a test: 68 % on the web, 65 % on the phone.
 
 At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
@@ -110,7 +110,7 @@ Part of: Home, See all of a row
 | Quick picks | tap | 1z-home-dial-actions |
 | New picks | tap | 3z7-home-cover |
 | Click to see it, double-click to play | tap | - |
-| Got it | tap | 1y-welcome |
+| Got it | tap | 1q4-light |
 | no words: Pick | tap | - |
 | Live DAB radio | open | - |
 | Play all | tap | 1z-music-fit |
@@ -123,7 +123,7 @@ Part of: Library page
 
 | Control | How | Test |
 |---|---|---|
-| heart-fill / heart / Size= / /> Liked songs @(Session.Favorites.Count == 0 ? | open | 1l-ratings |
+| heart-fill / heart / Size= / /> Liked songs @(Session.Favorites.Count == 0 ? | open | 1d0-station-next-save |
 | All / New playlist | open | 1q-dj |
 | Jams … / invite / waiting / Listen at the same time with friends | open | 1c-api |
 | New downloads / song | open | - |
@@ -152,6 +152,7 @@ Part of: Playlists
 | Find songs to add | open | 2d1-share-playlist |
 | Download all | tap | 1z-downloads-switch |
 | Server admin | open | 1-pages |
+| no words: Play More | tap | - |
 | Requested / Download | tap | 1z-import-playlist |
 
 ## PlaylistEdit.razor
@@ -209,11 +210,10 @@ Part of: Radio from a song or artist
 
 | Control | How | Test |
 |---|---|---|
-| Back to Radio | open | - |
+| Back to Radio | open | 3v2-station-search |
 | Playing / Play | tap | 1d-g2 |
 | Saved | open | 1h-queue |
 | Save as playlist | tap | 2e5-save-all |
-| Play only the … in my library | tap | 3v2-station-search |
 | Save files | tap | 2e5-save-all |
 | no words: () => { st = o; shown = null; } | tap | - |
 | no words: station-more | tap | 3v2-station-search |
@@ -236,6 +236,7 @@ Part of: Versions of one song, Search, Paste a link
 | no words: Uri (2 places) | open | - |
 | Play | tap | common word |
 | Import (2 places) | open | 1-pages |
+| Show even more | tap | 3v2-station-search |
 | song / songs | open | common word |
 | Server admin | open | 1-pages |
 | Other versions (…) | tap | - |
@@ -246,11 +247,10 @@ Part of: Share as a link
 
 | Control | How | Test |
 |---|---|---|
-| Play | tap | common word |
-| Shuffle | tap | 1c-api |
-| Save to my playlists / Saved | tap | 1h-queue |
+| Save to my playlists | tap | 1o6-one-colour |
 | no words: Id | open | - |
 | Download all | tap | 1z-downloads-switch |
+| no words: Play More | tap | - |
 | Requested / Download | tap | 1-pages |
 
 ## Songs.razor
@@ -261,9 +261,6 @@ Part of: Songs
 |---|---|---|
 | Shuffle … / these / all | tap | 1c-api |
 | Clear filters | tap | 1z-music-fit |
-| Play … by … | tap | common word |
-| Remove from liked songs / Add to liked songs | tap | 1z-clear-buttons |
-| More for … | tap | 1i-download-tags |
 
 ## Stations.razor
 
@@ -272,7 +269,7 @@ Part of: Stations from your music
 | Control | How | Test |
 |---|---|---|
 | no words: Value | change | - |
-| Back to Radio | open | - |
+| Back to Radio | open | 3v2-station-search |
 
 ## Together.razor
 
@@ -451,7 +448,7 @@ Part of: Live radio
 | Like | tap | 1-pages |
 | Close | tap | common word |
 | Remove the song from liked songs / Add the song to liked songs | tap | - |
-| Remove from your stations / Add to your stations | tap | 1z-radio |
+| Remove from your stations / Add to your stations | tap | 1d0-station-next-save |
 
 ## LiveStationCard.razor
 
@@ -550,7 +547,7 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Sleep timer, Full pl
 | Move / down | tap | 1-pages |
 | Move / to the top of the queue | tap | 1h-queue |
 | Remove / from the queue | tap | 1h-queue |
-| Show all … songs still to come | tap | 1z-list-steps |
+| Show all … songs still to come | tap | 1f5-show-more |
 | Put / at the top of the queue | tap | - |
 | Lyrics early | tap | 3v2-song-menu |
 | Lyrics late | tap | 3v2-song-menu |
@@ -624,7 +621,7 @@ Part of: Share as a link, many pages (a shared piece)
 | no words: Play Or Pause | tap | - |
 | Page buttons | keys | 1q-dj |
 | Shuffle | tap | 1c-api |
-| Share | tap | 1x-new-look |
+| Share | tap | 1o6-one-colour |
 | More | tap | common word |
 | no words: Run (3 places) | tap | - |
 | Keep it | tap | 1z-playlist-edit |
@@ -734,11 +731,11 @@ Part of: Search
 | Play … and open the player | tap | common word |
 | More for … | tap | 1i-download-tags |
 | Close | tap | common word |
-| See all songs | tap | 1z-list-steps |
+| See all songs | tap | 1f5-show-more |
 
 ## SearchBox.razor
 
-Part of: Search, Music you do not have yet, Recent searches
+Part of: Search, Recent searches
 
 | Control | How | Test |
 |---|---|---|
@@ -746,8 +743,7 @@ Part of: Search, Music you do not have yet, Recent searches
 | Clear search | tap | 1n-search-typing |
 | Close search suggestions | tap | - |
 | no words: Search | tap | - |
-| … Song · … (2 places) | tap | common word |
-| … Song · … · Not in your library yet | tap | - |
+| … Song · … (3 places) | tap | common word |
 | … Artist | tap | common word |
 | … Album · … | tap | common word |
 | All results for “…” Enter | tap | - |
@@ -794,7 +790,7 @@ Part of: Less like this, never pick, Song menu, The DJ and this song, Save the f
 | Remove from liked songs / Add to liked songs | tap | 1z-clear-buttons |
 | Go to artist … | tap | 3f7-menu-stays |
 | Go to album … | tap | 3v2-song-menu |
-| Share | tap | 1x-new-look |
+| Share | tap | 1o6-one-colour |
 | Move to top | tap | 1z-playlist-undo |
 | Move up | tap | 3v2-private-moves |
 | Move down | tap | 3v2-private-moves |
@@ -813,7 +809,7 @@ Part of: Less like this, never pick, Song menu, The DJ and this song, Save the f
 | Select songs | tap | 1z-select |
 | Create | send | 1q-dj |
 | New playlist name | set | 1q-dj |
-| Add to … | tap | 1w-a11y |
+| Add to … | tap | 1d0-station-next-save |
 | Less like this | tap | 1z-thumbs-down |
 | Never pick this song | tap | 1z-thumbs-down |
 | Get Hi-Res | tap | 1i-download-tags |
@@ -963,7 +959,7 @@ Part of: Error pages
 
 | Control | How | Test |
 |---|---|---|
-| Reload | open | 1h-recover |
+| Reload | open | - |
 
 ## Account.razor
 
@@ -1002,10 +998,10 @@ Part of: Lossless upgrades, Server admin, Hearts copied by mistake, Notification
 | Stop | tap | 1-pages |
 | Details | tap | - |
 | no words: Key | tap | - |
-| Got it | tap | 1y-welcome |
+| Got it | tap | 1q4-light |
 | … Accounts on | tap | common word |
 | … Songs in your library | tap | common word |
-| … Music storage free | tap | common word |
+| Music storage free / No music drive connected / Music drive not answering | tap | - |
 | … Downloads running | tap | common word |
 | … Imports running | tap | common word |
 | Explore | open | 1-pages |
@@ -1023,7 +1019,7 @@ Part of: Lossless upgrades, Server admin, Hearts copied by mistake, Notification
 | no words: Budget | change | - |
 | Upgrade … old WMA songs | tap | - |
 | Undo the album fix of | tap | - |
-| Show all … | tap | 1z-list-steps |
+| Show all … | tap | 1f5-show-more |
 | https://server.your-tailnet.ts.net:8443 | set | - |
 | Save address | tap | 1z-public-address |
 | ntfy | open | - |
@@ -1048,7 +1044,7 @@ Part of: Lossless upgrades, Server admin, Hearts copied by mistake, Notification
 | Daily cap (% of the 10,000 free neurons a day the DJ may use; near it the DJ keeps to the chosen voice: lines  | set | - |
 | Write the lines with Workers AI (Llama 3.1 8B, about 15 neurons a line); off, or when it fails: the built-in l | set | - |
 | no words: Test Dj (4 places) | tap | - |
-| Making a clip… / Test | tap | 1i-download-tags |
+| Making a clip… / Test | tap | 1f5-show-more |
 | Checking names… / Check pronunciations | tap | - |
 | Remove the token | tap | - |
 
@@ -1060,8 +1056,8 @@ Part of: Charts
 |---|---|---|
 | no words: Pick | tap | - |
 | Try again | tap | 4i4-tuner |
-| Play | tap | common word |
 | Downloading… / Try again / Download | tap | 1-pages |
+| Play … | tap | common word |
 
 ## Devices.razor
 
@@ -1438,7 +1434,7 @@ Part of: Car mode
 | Previous | tap | common word |
 | Pause / Play | tap | common word |
 | Next | tap | common word |
-| Shuffle on / Shuffle off | tap | ShuffleTest |
+| Shuffle on / Shuffle off | tap | CarReadyTest |
 | Remove from liked songs / Add to liked songs | tap | WordsTest |
 | no words: CarScreen | press or drag | - |
 | Exit car mode | tap | phone-bits-android |
@@ -1456,7 +1452,7 @@ Part of: The carousel
 | Control | How | Test |
 |---|---|---|
 | no words: bring | press or drag | - |
-| no words: bring (2 places) | tap | - |
+| no words: angle (2 places) | tap | - |
 | no words: AccentPlay | tap | - |
 
 ## DesignI.kt
@@ -1512,7 +1508,7 @@ Part of: The mic
 | Control | How | Test |
 |---|---|---|
 | Not now | tap | invites-android |
-| Continue | tap | BrowseTreeTest |
+| Continue | tap | CarListsTest |
 | Listening. Press to stop / Working. Press to cancel | tap | - |
 
 ## DjPanelUi.kt
@@ -1591,6 +1587,7 @@ Part of: Explore, Charts
 | Letter … | tap | PhoneFit |
 | Clear all | tap | - |
 | Shuffle | tap | BrowseTreeTest |
+| “…” needs a connection to play | tap | common word |
 | Clear search | tap | album-missing-android |
 | no words: openSpecs | tap | - |
 | All | tap | common word |
@@ -1711,7 +1708,7 @@ Part of: The carousel
 
 | Control | How | Test |
 |---|---|---|
-| Playlists | drag | LinkImportTest |
+| Playlists | drag | KeptTextTest |
 | Quick picks | drag | AutoplaySourceTest |
 | no words: spin (2 places) | press or drag | - |
 | Playlist | tap | PhoneFitTest |
@@ -1727,7 +1724,7 @@ Part of: Visualisers, Song info
 | no words: TrackInfoPanel | tap | - |
 | Full screen (3 places) | tap | viz-android |
 | no words: TrackInfoPanel | press or drag | - |
-| Previous graph / Next graph | tap | viz-android |
+| Previous graph / Next graph | tap | np-small-android |
 | no words: VizPage (2 places) | tap | - |
 | no words: VizPage | press or drag | - |
 | Close | tap | common word |
@@ -1743,9 +1740,9 @@ Part of: Share inside the server, Invites
 
 | Control | How | Test |
 |---|---|---|
-| Join | tap | invites-android |
+| Join | tap | InviteTapTest |
 | Not now | tap | invites-android |
-| Invite | tap | InvitesTest |
+| Invite | tap | InviteTapTest |
 | no words: InviteSheet | press or drag | - |
 | Invite to … | press or drag | invites-android |
 | no words: InviteSheet | tap | - |
@@ -1813,8 +1810,8 @@ Part of: many pages (a shared piece)
 | More for … | tap | SheetMoreInSightTest |
 | no words: CloseX | tap | - |
 | no words: Sheet | press or drag | - |
-| Drag to close | press or drag | lyrics-timing-android |
-| Drag to close | tap | lyrics-timing-android |
+| Drag to close | press or drag | PhoneFit |
+| Drag to close | tap | PhoneFit |
 | no words: Sheet | tap | - |
 | 1 star / … stars / Selected | tap | RatingStoreTest |
 | no words: SheetBar | tap | - |
@@ -1873,12 +1870,12 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Control | How | Test |
 |---|---|---|
 | Close Now Playing | tap | dial-shots-android |
-| One column / Side by side | tap | - |
+| One column / Side by side | tap | info-copy-android |
 | Settings (2 places) | tap | common word |
 | Retro (2 places) | tap | PhoneFitTest |
 | Music’s back · / Ad break · | tap | - |
 | Ad break | tap | LiveRadioTest |
-| More options | tap | dj-helper-android |
+| More options | tap | PhoneFitTest |
 | Reset | tap | DjCoordinatorTest |
 | Use it | tap | - |
 | Lyrics early | tap | lyrics-timing-android |
@@ -1897,14 +1894,14 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Not for me… | tap | SongMenuGroupsTest |
 | Less like this | tap | - |
 | Never pick this song | tap | - |
-| Rate… | tap | JellyfinGateTest |
+| Rate… | tap | PhoneFit |
 | The DJ and this song… | tap | SongMenuRowsTest |
 | Make a version | tap | VersionSoundTest |
 | ✦ Hi-Res version… | tap | SongMenuRowsTest |
 | Fix the match… | tap | SongMenuGroupsTest |
 | Volume… | tap | LevelDefaultTest |
 | Volume to max | tap | - |
-| Speed | tap | SleepAndSpeedTest |
+| Speed | tap | SavedFilesSpeedTest |
 | Sleep timer | tap | SettingsFindTest |
 | Sound | tap | PhoneFitTest |
 | Equaliser | tap | WordsTest |
@@ -1953,7 +1950,7 @@ Part of: Sign in
 | Its address / Or type its address | type | - |
 | Address (2 places) | type | JellyfinDiscoveryTest |
 | Username (2 places) | type | - |
-| Password (2 places) | type | - |
+| Password (2 places) | type | AccountTwoDevicesTest |
 | Shared folder | type | - |
 | Folder inside it, if there is one | type | - |
 | Back | tap | common word |
@@ -2098,7 +2095,7 @@ Part of: Sign in
 
 | Control | How | Test |
 |---|---|---|
-| Continue | tap | BrowseTreeTest |
+| Continue | tap | CarListsTest |
 | Not now | tap | invites-android |
 | Open app settings | tap | - |
 | Allow access | tap | - |
@@ -2126,8 +2123,8 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Never pick this song | tap | - |
 | More… | tap | common word |
 | Liked / Like | tap | LikedOfflineDefaultTest |
-| Rate | tap | JellyfinGateTest |
-| Rate… | tap | JellyfinGateTest |
+| Rate | tap | PhoneFit |
+| Rate… | tap | PhoneFit |
 | The DJ and this song… | tap | SongMenuRowsTest |
 | ✦ Hi-Res version… (2 places) | tap | SongMenuRowsTest |
 | Make a version | tap | VersionSoundTest |
@@ -2138,15 +2135,14 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Save / Create | tap | JellyfinListingTest |
 | Can't reach FLACie. Still trying… | tap | WebReachTest |
 | Sign in again | tap | - |
-| Try again | tap | WordsTest |
 | Shuffle All | tap | - |
-| Shuffle on / Shuffle off | tap | ShuffleTest |
+| Shuffle on / Shuffle off | tap | CarReadyTest |
 | Liked songs (3 places) | tap | BrowseTreeTest |
 | Recent (2 places) | tap | AutoplaySourceTest |
 | Offline music (2 places) | tap | DownloadsViewTest |
 | Recently added (2 places) | tap | AutoplaySourceTest |
 | Play all (3 places) | tap | BrowseTreeTest |
-| Playlists | tap | LinkImportTest |
+| Playlists | tap | KeptTextTest |
 | Artists (3 places) | tap | ThemePagesTest |
 | Albums (3 places) | tap | AutoplaySourceTest |
 | Songs (2 places) | tap | common word |
@@ -2167,9 +2163,10 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Import a playlist | tap | - |
 | Paste a link | tap | - |
 | Open (2 places) | tap | common word |
-| Delete playlist (4 places) | tap | share-android |
-| Delete (4 places) | tap | CoverStoreTest |
+| Delete playlist (3 places) | tap | - |
+| Delete (3 places) | tap | CoverStoreTest |
 | Keep it (4 places) | tap | stations-android |
+| Try again | tap | WordsTest |
 | Remove from playlist (2 places) | tap | SongMenuRowsTest |
 | Clear all (4 places) | tap | - |
 | Keep them (3 places) | tap | - |
@@ -2181,10 +2178,13 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Stop following it (keep what's saved) | tap | - |
 | Save these songs once | tap | untested-android |
 | Remove them from this phone | tap | - |
+| Remove from my Library | tap | share-android |
+| Remove | tap | common word |
 | Rename (2 places) | tap | PlaylistShareTest |
 | Remove duplicates (2 places) | tap | - |
 | Keep on this phone | tap | - |
-| Import (2 places) | tap | PhoneFitTest |
+| Import (2 places) | tap | WordsTest |
+| Show all / Show even more | tap | ListStepsTest |
 | See all songs (2 places) | tap | show-more-android |
 | Show fewer songs | tap | show-more-android |
 | Find on YouTube | tap | - |
@@ -2196,7 +2196,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Sign out | tap | dial-android |
 | Move to top | tap | SongMenuRowsTest |
 | Overview | tap | DownloadsViewTest |
-| Explore | tap | ButtonsAnswerTest |
+| Explore | tap | DjPagesTest |
 | Find a different match | tap | - |
 | Choose a cover | tap | - |
 | View on MusicBrainz | tap | - |
@@ -2231,7 +2231,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | no words: SearchCover | tap | - |
 | Top result: playlist …, … ${if (songs == 1) / else | tap | CarListsTest |
 | no words: BestResultCard (2 places) | tap | - |
-| Top result: … by … / , in your library | tap | search-android |
+| Top result: … by … | tap | link-search-android |
 | Play … | tap | common word |
 | no words: ShowMoreRow | tap | - |
 | no words: QueueScreen (2 places) | tap | - |
@@ -2311,7 +2311,6 @@ Part of: Live radio
 | All | tap | common word |
 | Show more stations | tap | - |
 | Playing / Play | tap | CarRadioTreeTest |
-| Play only the … in my library | tap | - |
 | … Radio | tap | common word |
 | no words: head | tap | - |
 | no words: PopularStationCard | tap | - |
@@ -2331,7 +2330,6 @@ Part of: What's this song?
 | In the background | tap | recognise-android |
 | Try again | tap | WordsTest |
 | Listen | tap | RecogniseTest |
-| From your library | tap | CoverReliabilityTest |
 | Heard at … | tap | - |
 | Carry on from … | tap | devices-android |
 | Hum again | tap | - |
@@ -2365,7 +2363,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | Control | How | Test |
 |---|---|---|
 | On | switch | common word |
-| Autoplay | tap | AutoplaySourceTest |
+| Autoplay | tap | AutoplayMarksTest |
 | Fetch ahead | tap | - |
 | Songs in other apps | tap | recognise-android |
 | Fetch songs for you | tap | - |
@@ -2406,7 +2404,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | Choose file | tap | pages-android |
 | Download log (2 places) | tap | phone |
 | Audio test | tap | AccountMenuTest |
-| Alexa | tap | - |
+| Alexa | tap | SearchHelloTest |
 | iPod sync | tap | TrademarkLabelsTest |
 | … (since …) | tap | common word |
 | Accent colour | tap | - |
@@ -2426,7 +2424,7 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | Retro | tap | PhoneFitTest |
 | Player appearance | tap | - |
 | Theme | tap | ThemePagesTest |
-| Last … downloads | tap | CoverStoreTest |
+| Last … downloads | tap | CarListsTest |
 | from ${com.ipodemu.library.OpenSourceNames.of(src).let { if (src == / else if (src == / else it }} | tap | - |
 | Download services | tap | - |
 | Web dashboard | tap | - |
@@ -2456,13 +2454,21 @@ Part of: Autoplay, Fade between songs, Even out volume, Volume limit, Player at 
 | no words: DjLevelRow (2 places) | press or drag | - |
 | no words: SettingsIndexRow | tap | - |
 
+## SharedPageUi.kt
+
+Part of: Share as a link
+
+| Control | How | Test |
+|---|---|---|
+| Saved to my playlists / Save to my playlists | tap | - |
+
 ## ShelfUi.kt
 
 Part of: Home
 
 | Control | How | Test |
 |---|---|---|
-| See all | tap | dial-android |
+| See all | tap | PhoneFitTest |
 | Pause / Play | tap | common word |
 
 ## SignalUi.kt
@@ -2542,8 +2548,8 @@ Part of: iPod sync
 | Delete | tap | CoverStoreTest |
 | Done (2 places) | tap | common word |
 | Title | type | BaseTitleKeyTest |
-| Artist | type | CoverTripTest |
-| Album | type | CoverTripTest |
+| Artist | type | AheadTest |
+| Album | type | AheadTest |
 | Cancel (2 places) | tap | common word |
 | Stage change | tap | - |
 | Back to editing | tap | - |
@@ -2572,7 +2578,7 @@ Part of: Together
 
 | Control | How | Test |
 |---|---|---|
-| Join | tap | JellyfinGatePermitTest |
+| Join | tap | InviteTapTest |
 | Start a jam | tap | jam-line-android |
 | Live stations | tap | WordsTest |
 | no words: TogetherScreen | tap | - |
@@ -2598,7 +2604,7 @@ Part of: Visualisers
 
 | Control | How | Test |
 |---|---|---|
-| Breathing cover, ${if (on) / else | tap | CarListsTest |
+| Breathing cover | tap | VizCoverTest |
 
 ## VolumeDialUi.kt
 
@@ -2632,7 +2638,7 @@ Part of: Home screen widget
 | Song and artist | switch | - |
 | Play controls | switch | - |
 | What's this song? button | switch | - |
-| Up next | switch | UpNextMergeTest |
+| Up next | switch | PhoneFitTest |
 | Ask the DJ button | switch | - |
 | Corner roundness | drag | - |
 | Background opacity | drag | - |
@@ -2641,7 +2647,7 @@ Part of: Home screen widget
 
 # Gestures and keys in the web's scripts
 
-68 places. "What" is the note the code has above it, cut short.
+72 places. "What" is the note the code has above it, cut short.
 
 ## flacie-pip.js
 
@@ -2665,8 +2671,11 @@ Part of: Home screen widget
 | keys (Escape, /, ?) | / jumps to the search box; ? lists the shortcuts (a small dialog, Escape or a click outside closes it). Not wh |
 | press or drag | a song row's "..." menu closes on a click outside it or Escape: press its own toggle, which Blazor already han |
 | keys (Escape) | a song row's "..." menu closes on a click outside it or Escape: press its own toggle, which Blazor already han |
+| keys (Escape) | the page's More card closes itself on Escape while the focus is in it; after a choice in it the focus comes ba |
 | keys | any pop-up or dialog with a "tap outside to close" layer (button.scrim, .modal-scrim: the account menu, More,  |
 | press or drag | the Invite list (jams, live stations) has no layer behind it: a tap outside or Escape presses its own button a |
+| tap | The space bar or a media key pressed while Next or Previous is still on its way to the server (26 Dec, 3o9): i |
+| press or drag | The press itself (4i2, 24 Dec), on any song in a list too: the server starts reading the song while the finger |
 | press or drag | the phone player: a sideways swipe moves between Lyrics, the cover, Info and Up next (never skips the song) |
 | press or drag | - |
 | the browser's Back | the player slides away first, then the page changes ; at most 450 ms, then the page changes anyway |
@@ -2715,6 +2724,7 @@ Part of: Home screen widget
 
 | How | What |
 |---|---|
+| tap | ready: as tall as the copy (Home's lower shelves come a moment after its top), or after a while tall enough fo |
 | press or drag | (a song's row is known by its title and artist, not by all it holds: with its menu open it passed for a new ro |
 | keys (Enter, Space) | (a song's row is known by its title and artist, not by all it holds: with its menu open it passed for a new ro |
 | tap | (a song's row is known by its title and artist, not by all it holds: with its menu open it passed for a new ro |
@@ -2743,4 +2753,4 @@ Add To Playlist, Ask Dj, Ask How, Ask What, Ask Who, Ask Why, Cancel, Choose, Di
 
 # On the car's screen (Android Auto)
 
-Home, Playlists, Library, Albums, Artists, Liked songs, Recently played, Start radio from this song, Next station
+Home, Playlists, Library, Albums, Artists, Liked songs, Recently played, Recently added, Start radio from this song, Next station

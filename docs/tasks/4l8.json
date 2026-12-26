@@ -2,27 +2,27 @@
  "parts": [
   {
    "name": "A missing song that can be heard says Streaming with format and kbps, and plays; before that no word",
-   "web": null,
-   "phone": null
+   "web": "1o0-album-whole: a missing song says Streaming with its format; the other has no word",
+   "phone": "SharedSongsTest: the row's words, and a pressed missing song plays the album from there; green in 51929892380"
   },
   {
    "name": "Once its file is in, only the format like every other song",
-   "web": null,
-   "phone": null
+   "web": "1o0-album-whole: rows with a file show only the format",
+   "phone": "SharedSongsTest rowLabel; album rows leave the Streaming badge out once the file is in; green in 51929892380"
   },
   {
    "name": "Fits: smallest phone, phone, wide window",
-   "web": null,
-   "phone": null
+   "web": "1o0-album-whole, looked at 320, 390, 1440",
+   "phone": "album-missing walk green in 51929928826, the album on every size"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "1o0-album-whole at 320 and 1440, nothing cut off",
+   "phone": "album-missing walk's sizes, green in 51929928826"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "looked at album-phone and album-desktop 26 Dec",
    "phone": null
   }
  ]

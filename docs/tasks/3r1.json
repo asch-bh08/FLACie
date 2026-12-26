@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Make a version is clear and whole on a phone",
+   "web": "1z-remix-studio.spec green 26 Dec",
+   "phone": null
+  },
+  {
+   "name": "Every feature listed and gone through",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

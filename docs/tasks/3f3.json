@@ -23,7 +23,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "3e8-press-opens: a song's menu 74 ms after the press (was 346), the account 48 ms (was 226)",
-   "phone": "walk 51895000438 beside b149.113: account menu 168 ms to first frame (was 233), song menu 144 (was 153), bar and songs list inside the margin"
+   "phone": "motion-frames walk beside 149.114, run 51912014266, 26 Dec: 16 of 16, no motion longer or rougher"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
@@ -38,7 +38,8 @@
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
    "web": "Helper on phone and PC size found 5 sure faults (menus replaying their opening, sort list cut off, filters just appearing, closing unlike opening); all fixed, 3f7-goes-back green",
-   "phone": null
+   "phone": "none: the week plan of 25 Dec took extras beyond the ask and a second reviewer out; the check at the end of the batch stands in for it"
   }
- ]
+ ],
+ "done": true
 }

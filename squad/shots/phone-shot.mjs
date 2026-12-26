@@ -51,6 +51,7 @@ await cli(async () => {
     { stdio: ['ignore', fd, fd], windowsHide: true, env: { ...process.env, SQUAD_PHONE_PAGE: page, SQUAD_PHONE_WIDTH: String(Number(arg('width')) || '') } });
   fs.closeSync(fd); const said = fs.readFileSync(log, 'utf8');
   if (!fs.existsSync(png)) throw new Refused(`no picture: ${said.split(/\r?\n/).filter((l) => /not found|throw|error|online|CRASHED|did not|refus/i.test(l)).slice(-2).join(' | ').slice(0, 400) || 'see the log'} (${log})`);
+  if (fs.statSync(png).size < 24000) throw new Refused('the emulator gave an empty picture (one colour): restart it and ask again');   // black ones were handed on as good (26 Dec)
   // PNG -> JPEG with what Windows has; the paths go by environment variable too
   const ps = '$ErrorActionPreference="Stop"; Add-Type -AssemblyName System.Drawing; $i=[Drawing.Image]::FromFile($env:SQ_IN); $c=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|?{$_.MimeType -eq "image/jpeg"}; foreach($q in 82,60,40){ $p=New-Object Drawing.Imaging.EncoderParameters 1; $p.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),([long]$q); $i.Save($env:SQ_OUT,$c,$p); if((Get-Item $env:SQ_OUT).Length -lt 1000000){break} }; $i.Dispose()';
   const j = spawnSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8', windowsHide: true, env: { ...process.env, SQ_IN: png, SQ_OUT: out } });

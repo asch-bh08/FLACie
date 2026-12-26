@@ -76,7 +76,7 @@ export const FEATURES = {
     ['Follow the import', 'What is found, coming or failed', 'page:/imports/{JobId}/downloads', 'ImportUi:"Try again'],
     ['Charts', 'Top lists of a country as playlists, new every day', 'page:/charts + job:ChartsService + api:/api/charts', 'ExploreUi:"Charts" + SettingsUi:"Daily charts'],
     ['Share inside the server', 'With one person or everyone', 'SharePlaylist:Everyone on this server', 'InviteUi:Make public'],
-    ['Share as a link', 'Song, album or playlist, with a picture', 'PageButtons:Share + page:/s/{Id} + api:/api/share', 'PlayerUi:"Share"'],
+    ['Share as a link', 'Song, album or playlist, with a picture', 'PageButtons:Share + page:/s/{Id} + api:/api/share', 'PlayerUi:"Share" + screen:Shared'],
   ],
   'DJ': [
     ['DJ between songs', 'Talks about the song that comes: styles, how often, volume, music under it', 'DjPanel:Classic radio + api:/api/dj/next + api:/api/dj/clip + api:/api/dj/settings + job:DjWarmService', 'DjPanelUi:"Talk after skips'],
@@ -152,5 +152,5 @@ export const PARTS = {
   DeskPreamp: 'Retro', IpodTouchOs: 'Retro',
   AccountUi: 'Account', AccountCatcher: 'Account', DesignI: 'shared', DeviceFrame: 'Retro', DownloadsUi: 'Fetch missing music', ExploreChips: 'Explore', Focus: 'shared', FullPageUi: 'shared', Gestures: 'Swipes', HeadphoneTestUi: 'Audio test', HoldBar: 'Player at the top',
   HomeAllUi: 'See all of a row', JamUi: 'Jam', Kit: 'shared', LibraryCovers: 'Library page', LidarrSetup: 'Fetch missing music', Modern: 'Library page', PermissionUi: 'Sign in', PlaylistLookUi: 'Playlists', PressWhileClosing: 'Mini player', PopLook: 'shared', RadioUi: 'Live radio',
-  ShelfUi: 'Home', ShelfHead: 'Home', SleepTimerUi: 'Sleep timer', Snack: 'shared', Says: 'shared', LiveRadioUi: 'Live radio', SureTap: 'shared', SyncSetup: 'iPod sync', TogetherUi: 'Together',
+  SharedPageUi: 'Share as a link', ShelfUi: 'Home', ShelfHead: 'Home', SleepTimerUi: 'Sleep timer', Snack: 'shared', Says: 'shared', LiveRadioUi: 'Live radio', SureTap: 'shared', SyncSetup: 'iPod sync', TogetherUi: 'Together',
 };

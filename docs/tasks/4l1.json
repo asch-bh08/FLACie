@@ -8,7 +8,7 @@
   {
    "name": "A tap answers in the next frame: the page's frame, title and cover from what is already on the screen, the rest fills in without moving",
    "web": "run 51926171928, 26 Dec, beside the release: Album drawn 72 ms (was 614), Stations 66 ms (was 652); 5c135b010, spec 4l1-kept-pages in run 51925524585",
-   "phone": null
+   "phone": "0b5cc6a42 and docs/BENCHMARKS.md, 26 Dec: a tapped tab is lit in the next frame; an album opens in 235 ms and Songs in 234 ms on an emulator where one frame takes 200 to 300 ms (run 51912505349)"
   },
   {
    "name": "The next thing is ready before it is asked: pages at the press, back as it was, first seconds of the songs on screen and the next in the queue",
@@ -23,7 +23,7 @@
   {
    "name": "Less to load and draw: only the scripts and styles a page needs, lists draw only what is seen, Home in small pieces",
    "web": "run 51926171928, 26 Dec, beside the release: scrolling pages keep the browser 5 to 12 % busy with 0 late frames, Library drawn 662 ms (was 870)",
-   "phone": null
+   "phone": "3014fa778, df1624ee0, 81f3cf08a: Library built a frame each, Home's circle moved without composing covers again; Songs' middle frame 250 ms, was 450 (run 51912505349)"
   },
   {
    "name": "Phone app: start, first Home, pages, scrolling with no late frames, memory",

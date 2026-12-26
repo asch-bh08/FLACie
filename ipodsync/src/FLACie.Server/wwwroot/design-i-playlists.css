@@ -17,7 +17,7 @@
 .share-page { --np-accent: var(--accent); --tone: var(--surface-3); --tonefg: var(--ink); }
 /* Save to my playlists on one line of its own under the page's three icons (4l7; it was squeezed to three lines and cut off at the side, 1o6) */
 .share-page .share-save { grid-row: 6; min-width: 0; }
-.share-page .share-save .btn { width: max-content; max-width: 100%; min-height: 44px; padding-inline: 14px 10px; margin-left: -14px; white-space: nowrap; gap: 8px; }
+.share-page .share-save .btn { width: max-content; max-width: 100%; min-height: 44px; padding-inline: 14px 10px; margin-left: -14px; gap: 8px; }
 /* the smallest phone: the words alone, a plus would stand under the round Play */
 @media (max-width: 350px) { .share-page .share-save .btn { padding-inline: 0; margin-left: 0; } .share-page .share-save .btn svg { display: none; } }
 .share-page .share-save .hint { margin: 0; overflow-wrap: anywhere; }

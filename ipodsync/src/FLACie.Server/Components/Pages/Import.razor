@@ -25,7 +25,7 @@
             @{ var seen = PlaylistLinks.Recognise(link); }
             @{ var oneSong = seen is null ? PlaylistLinks.SongLink(link) : null; }
             <span class="imp-mark @(seen is null ? (oneSong is null ? "" : "on " + oneSong.Service.ToLowerInvariant()) : "on " + Key(seen.Service))" data-testid="import-service" aria-live="polite">@(seen is null ? (oneSong is null ? "" : oneSong.Service + " song") : Name(seen.Service))</span>
-            <input type="url" aria-label="Playlist or song link" placeholder="Paste a playlist or song link" @bind="link" @bind:event="oninput" />
+            <input type="url" aria-label="Playlist or song link" placeholder="Paste a link" @bind="link" @bind:event="oninput" />
             <button class="btn primary" type="submit" disabled="@(busy || string.IsNullOrWhiteSpace(link))">@(busy ? "Reading…" : "Import")</button>
         </form>
         @if (error is not null) { <p class="form-error" role="alert">@error</p> }

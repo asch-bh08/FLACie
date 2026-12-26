@@ -45,7 +45,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4d4** (owner, 23 Dec ~01:08): So: Now Playing in the phone app must look as good as the website at phone size: same colours from the cover, same top bar, same places for everything
 - [ ] **4d2** (owner, 23 Dec ~00:58): So: The Album page in Review was an old picture: pages with an open ask leave Review until they are built
 - [ ] **4d2** (owner, 23 Dec ~00:56): So: Now Playing, web and phone: the source label stays where it is, with the real Jellyfin logo instead of the word (follows 3t2)
-- [ ] **4d1** (owner, 23 Dec ~00:53): So: The DJ helper also opens by holding a button that is always there, Search first choice, web and phone the same (follows 3s6)
 - [ ] **4d0** (owner, 23 Dec ~00:53): So: Devices page, web and phone: mockups in the new style of Home and the Library, ready for the morning; the owner picks, then it is built on both (follows 3r8)
 - [ ] **4d0** (owner, 23 Dec ~00:52): So: The shuffle, share, more and play buttons on artist, album and playlist pages the way the owner asked before, on web and phone; Review shows pages as they are now
 - [ ] **3z7** (owner, 22 Dec ~20:49): So: Home, web and phone: the cover art itself fades out into the page's background colour (asked before, still not there)

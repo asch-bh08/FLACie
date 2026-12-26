@@ -1855,6 +1855,8 @@ window.flacie = (() => {
     // the full-screen player is a history entry, so the browser's Back button closes it
     // the arrows in a shelf heading scroll the row below it, a page at a time
     scrollRow(btn, dir) { const row = btn.closest(".shelf")?.querySelector(".row-scroll"); if (row) row.scrollBy({ left: dir * row.clientWidth * 0.85, behavior: "smooth" }); },
+    // a row of tabs wider than the screen starts with the page's own tab in sight (Genres and Charts stood past the edge, 3s1)
+    ownTab(row) { const on = row?.querySelector('[aria-selected="true"]'); if (on && row.scrollWidth > row.clientWidth) { const a = on.getBoundingClientRect(), b = row.getBoundingClientRect(); row.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2; } },
     // the arrows on a shelf's covers (3u2): at the middle of the first cover, and only the ways there is more row to see
     shelfArrows(shelf) {
       const ar = shelf?.querySelector(":scope > .arrows"), row = ar?.previousElementSibling; if (!row) return;

@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "The songs come first on a playlist: a small top, many songs on the first screen",
-   "web": null,
+   "web": "2e4-playlist-header.spec: the cover beside the name, three icons, then the songs, passed here 26 Dec; the 4 songs and more stand on the first screen of a phone",
    "phone": null
   },
   {
    "name": "Nothing of the controls is cut off, More included",
-   "web": null,
+   "web": "4e9-cover-is-play.spec: every size, long names, big text, passed here 26 Dec; the buttons are three icons, no words to cut",
    "phone": null
   },
   {

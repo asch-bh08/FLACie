@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "The Devices page built as picked, in the style of Home and the Library",
-   "web": null,
+   "web": "The page of 4e2, built as picked: 1z-devices.spec 9 passed (26 Dec), 4e2-devices-hard.spec",
    "phone": null
   },
   {
    "name": "Shuffle, share, more and play on artist, album and playlist pages as asked, and pictures as they are now",
-   "web": null,
+   "web": "4e9-cover-is-play.spec and 2e4-playlist-header.spec passed here 26 Dec",
    "phone": null
   },
   {
@@ -17,7 +17,7 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Looked at Devices, playlist, artist at phone and PC size, 26 Dec: as picked",
    "phone": null
   }
  ]

@@ -52,7 +52,12 @@ const ROW = {
 };
 const seen = (re, lo = 0, hi = 1e9) => (dump() ?? []).find((n) => re.test(label(n)) && n.cy > lo && n.cy < hi);
 async function there(re, what, lo, hi, swipe = false) {
-  for (let i = 0; i < 9; i++) { const x = seen(re, lo, hi); if (x) return x; if (swipe) sh('input swipe 540 1600 540 900 400'); await sleep(1200); }
+  for (let i = 0; i < 9; i++) {
+    const x = seen(re, lo, hi); if (x) return x;
+    if (swipe) { const y = seen(re)?.cy ?? 1e9; sh(`input swipe 540 ${y < lo ? '900 540 1400' : '1600 540 1100'} 1200`); }   // slowly, so it does not fly past what is looked for; past it already: back
+    else if (i === 4 && lo >= 2000) sh('input keyevent 4');   // a page over the tabs (Now Playing) goes away
+    await sleep(1200);
+  }
   shot(path.join(SHOTS, `missing-${what.replace(/\W+/g, '-')}.png`)); throw new Error(`${what} is not there; ${onScreen()}`);
 }
 async function open(page) {

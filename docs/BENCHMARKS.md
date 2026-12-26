@@ -377,6 +377,23 @@ of 3 or 4, lowest to highest behind it. Drawing is by far the slowest part there
 | Open Search; Now Playing | 630 ms; 738 ms | 620 ms; 724 ms: **no better** |
 | Open Library | 840 ms (801 to 1,222) | 1,000 ms (883 to 1,003): **no better** |
 
+The same comparison again on the later build (GitHub run 51912505349, 685f07428, 10,000 songs, middle of 3 or 4): every number within its limit.
+
+| What | b149.114 | After |
+|---|---|---|
+| Open Songs | 533 ms | **234 ms** |
+| Open a playlist of 1,500 songs | 383 ms | **238 ms** |
+| Scrolling Songs, the middle frame; the slowest of 100 | 450 ms; 850 ms | **250 ms; 600 ms** |
+| Library, its longest frame | 805 ms | 642 ms: the readings overlap |
+| Open Radio; Now Playing; an album | 2,248; 770; 243 ms | 2,078; 717; 235 ms: the same within the spread |
+| Cold start; tap to sound | 989 ms; 528 ms | 1,050 ms; 502 ms: **no better** in this run |
+| Memory after opening; after use | 154 MB; 190 MB | 144 MB; 185 MB: the same |
+| Scrolling Home, the middle frame; the slowest of 100 | 400 ms; 900 ms | 350 ms; 1,100 ms: about 30 frames each, no answer |
+| Open Search | 593 ms (564 to 934) | 776 ms (760 to 975): **slower**; its longest frame 317 and 301 ms, the same |
+
+- **Search.** Most likely, not proven: a tapped tab is now lit in the next frame and its page built in the one after, so the page itself comes one frame later. A frame takes 200 to 300 ms on this
+  emulator, which draws without a graphics card. On a phone it is 8 to 16 ms.
+
 ## The limits, web and phone (1q4)
 Web: `1q4-light.spec.ts` fails over a limit, in every run of the web tests. Phone: `smoke-android.mjs` fails over the app's size; `cold-start-android.mjs` measures the release and the new build by
 turns on one emulator and fails when the new one's middle is a third above the release's and all of its readings lie above all of the release's (a number read once: half more).

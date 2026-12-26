@@ -279,6 +279,8 @@ class PlayerNav {
     /** The song whose menu was opened last (its row is lit while a menu is open: [HeldSong]). */
     var heldPath by mutableStateOf<String?>(null)
     val top: Screen get() = stack.last()
+    /** The tab just tapped, lit before its page is there (4l1); null once it is. */
+    var asked by mutableStateOf<Tab?>(null)
     /** The profile button was tapped while the pages slide past each other: when (uptime); the arriving page's button opens its menu ([AccountAsk], 3t8). */
     var accountAskAt by androidx.compose.runtime.mutableLongStateOf(0L)
     var nowPlaying by mutableStateOf(false)

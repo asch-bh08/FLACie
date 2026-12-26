@@ -38,7 +38,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "bench run 51774646409, with the station's colour in: Radio drawn 54 against 148 ms on phone size, 286 against 434 on a PC, scrolling the same 3 %; docs/BENCHMARKS.md",
-   "phone": null
+   "phone": "Walk 51910193826 beside beta 149.114, one emulator, two rounds: Radio opens in 2358 ms (2203 before, readings overlap), longest frame 1034 (1049); docs/BENCHMARKS.md"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

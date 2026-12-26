@@ -268,7 +268,7 @@ class AccountSync(private val app: App) {
         push()
         status = "Synced" + if (restored > 0) ", restored $restored service connection${if (restored == 1) "" else "s"}" else ""
         // a sign-in (or a Jellyfin account restored from the NAS copy) brings Connect up
-        kotlinx.coroutines.withContext(Dispatchers.Main) { app.connect.refresh() }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { app.connect.refresh(); if (onScreen) startWatching() }
         // FLACie Web just became known (a new sign-in): the DJ's settings are fetched now, not when a queue starts, so the first song played is not
         // already past when they say the DJ is on
         // the shuffle rules told to the DJ (favourites first, no artist twice in a row): the shuffle button follows them too (queue item 14)
@@ -575,7 +575,7 @@ class AccountSync(private val app: App) {
         val out = ArrayList<Triple<String, String, List<Pair<String, Pair<String, String>>>>>()
         val theirs = HashSet<String>()
         val toMe = HashSet<String>()
-        val sharing = HashMap<String, Pair<Boolean, List<String>>>()
+        val sharing = HashMap<String, Pair<Boolean, List<String>>>(); val unread = HashSet<String>()
         for (i in 0 until arr.length()) {
             val pl = arr.getJSONObject(i)
             if (pl.optString("MediaType").let { it.isNotEmpty() && it != "Audio" }) continue
@@ -588,7 +588,7 @@ class AccountSync(private val app: App) {
             if (PlaylistMerge.sharedToMe(pc, pt, uid)) toMe += id
             PlaylistMerge.sharingOf(pc, pt)?.let { sharing[id] = it }
             val (ic, it2) = http("GET", "$base/Playlists/$id/Items?userId=$uid", token, null)
-            if (ic !in 200..299) continue
+            if (ic !in 200..299) { unread += id; continue }
             val items = JSONObject(it2).optJSONArray("Items") ?: JSONArray()
             val tracks = (0 until items.length()).map { items.getJSONObject(it) }.filter { it.optString("Type") == "Audio" }.map { o ->
                 val tid = o.getString("Id")
@@ -598,7 +598,7 @@ class AccountSync(private val app: App) {
             out += Triple(id, pl.optString("Name").ifBlank { "Playlist" }, tracks)
         }
         val since = prefs.accountSyncedAt
-        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe, sharing) }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe, sharing, unread) }
         // who made the ones others share (4k5): only asked when there are any, and never worth failing the sync for
         if (theirs.isNotEmpty() && FlacieWebClient(prefs).available) try { val said = FlacieWebClient(prefs).listMakers(); kotlinx.coroutines.withContext(Dispatchers.Main) { app.listMakers.take(uid, said) } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }

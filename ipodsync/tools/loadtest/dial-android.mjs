@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, label, tapNode, shot } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, label, tapNode, shot, drag } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { PKG, launch, seedProfile, signIn, dumpSure, tapNav, dismissGuide } from './signin-android.mjs';
 
@@ -43,13 +43,15 @@ const midOf = (v) => v.find((x) => /^(Play|Pause) /.test(x.desc || '') && x.w > 
 const ringOf = (v, mid) => v.filter((x) => x.clickable && /, /.test(x.desc || '') && !/^(Play|Pause) /.test(x.desc) && x.w < mid.w * .6 && x.cy < mid.cy + mid.h / 2 && x.cy > mid.cy - mid.h * 1.6);
 const state = (v) => { const mid = midOf(v); const ring = mid ? ringOf(v, mid) : []; return { mid, ring, top: ring.find((x) => x.selected || x.checked), key: mid?.desc ?? '?' }; };
 const swipe = (x1, y1, x2, y2, ms) => sh(`input swipe ${Math.round(x1)} ${Math.round(y1)} ${Math.round(x2)} ${Math.round(y2)} ${ms}`);
+// up and down with a finger that always moves: `input swipe` on GitHub's slow emulator lifts at the other end without a move, so Home stayed where it was and the narrow sizes never saw the circle (26 Dec)
+const down = (n = 1) => { for (let i = 0; i < n; i++) drag(540, 1500, 540, 1000); }, up = (n) => { for (let i = 0; i < n; i++) drag(540, 700, 540, 1700, 4); };
 
 let h = null, st = null;
 for (let attempt = 0; attempt < 3 && !(st?.mid && h.some((x) => label(x) === 'Quick picks')); attempt++) {
   if (attempt > 0) { sh(`am force-stop ${PKG}`); await sleep(1000); launch(); await sleep(9000); }   // Quick picks are worked out as the app starts
   tapNav('Home'); await sleep(2500);
   await dismissGuide();
-  for (let i = 0; i < 4; i++) swipe(540, 800, 540, 1700, 150);
+  up(4);
   await sleep(1500); h = await dumpSure(); st = state(h);
 }
 shot(S('1-home'));
@@ -92,9 +94,9 @@ if (both) {
 }
 // 6. up and down is the page's
 {
-  const b = st, x = b.mid.cx - b.mid.w; swipe(x, b.mid.cy + 300, x, b.mid.cy - 250, 450); await sleep(1500);
+  const b = st, x = b.mid.cx - b.mid.w; drag(x, b.mid.cy + 300, x, b.mid.cy - 250); await sleep(1500);
   const s = state(await dumpSure()); check('an upward swipe scrolls the page', !s.mid || s.mid.cy < b.mid.cy - 200, `${b.mid.cy} -> ${s.mid?.cy ?? 'off'}`);
-  shot(S('4-rows')); for (let i = 0; i < 4; i++) swipe(540, 800, 540, 1700, 150); await sleep(1500); st = state(await dumpSure());
+  shot(S('4-rows')); up(4); await sleep(1500); st = state(await dumpSure());
 }
 // 7. one tap plays
 {
@@ -105,7 +107,7 @@ if (both) {
 { await sleep(1500); h = await dumpSure(); shot(S('6-no-dj')); check('no DJ button on Home', !h.some((x) => /^(Ask the DJ how|Close the DJ helper)$/.test(x.desc || ''))); }
 // 9. the line above a shelf (3u2): the title opens the list, its one Play plays the row and turns into Pause, a second press pauses
 {
-  const seen = async (re) => { for (let i = 0; i < 14; i++) { h = await dumpSure(); const n = h.find((x) => re.test(x.desc || '') && x.cy > 300 && x.cy < 1500); if (n) return n; swipe(540, 1500, 540, 1050, 500); await sleep(900); } return null; };
+  const seen = async (re) => { for (let i = 0; i < 14; i++) { h = await dumpSure(); const n = h.find((x) => re.test(x.desc || '') && x.cy > 300 && x.cy < 1500); if (n) return n; down(); await sleep(900); } return null; };
   for (const name of ['Mixes for you', 'Radio']) {
     const b = await seen(new RegExp(`^(Play|Pause) ${name}$`)); check(`${name}: one Play on its line`, !!b); if (!b) continue;
     check(`${name}: no See all button`, !h.some((x) => label(x) === 'See all'));
@@ -116,7 +118,7 @@ if (both) {
   const t = h.find((x) => x.clickable && x.cy > 200 && x.cy < 1700 && (label(x).startsWith('Mixes for you') || label(x).startsWith('Radio')) && !/^(Play|Pause)/.test(x.desc || '')) ?? h.find((x) => label(x) === 'Radio' && x.cy > 200 && x.cy < 1700);
   if (t) { tapNode(t); await sleep(2500); h = await dumpSure(); }
   check('the title opens the list', !!t && !h.some((x) => /^(Play|Pause) (Radio|Mixes for you)$/.test(x.desc || ''))); shot(S('9-shelf-open'));
-  sh('input keyevent KEYCODE_BACK'); await sleep(1500); for (let i = 0; i < 10; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
+  sh('input keyevent KEYCODE_BACK'); await sleep(1500); up(10); await sleep(1500);
 }
 // 9b. Artists on repeat, See all (3u3): a picture for the eye, the artists must be round
 {

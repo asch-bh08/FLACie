@@ -65,7 +65,7 @@ async function homeRadio() {
   tapNav('Home'); await sleep(2500);
   const radio = await down(/^Radio$/); if (!radio) return { radio, cards: [] };
   let u = radio.u; const cards = () => u.filter((x) => /^Play (Lab Drops|.+ Radio)|Radio$/.test(x.desc || '') && x.cy > radio.x.cy + 40).sort((p, q) => p.cx - q.cx);
-  if (!cards().length) { sh('input swipe 540 1500 540 1000 400'); await sleep(1500); u = await dumpSure(); radio.x.cy = 0; }
+  if (!cards().length) { drag(540, 1500, 540, 1000); await sleep(1500); u = await dumpSure(); radio.x.cy = 0; }
   return { radio, cards: cards() };
 }
 const first = (cards, name) => !!cards[0] && (cards[0].desc || '').includes(name), named = (cards) => cards.map((x) => x.desc).join(' | ');
@@ -90,7 +90,7 @@ if (radio) {
 const yours = await down(/^Your stations$/); check('Radio: Your stations, with the one saved from the notification', !!yours && !!(await down(new RegExp(`^${GOLD}`), { here: true, most: 3 })), words(dump()));
 check('scrolling Home and Radio starts no station by itself', !scrolledInto, scrolledInto);
 const freq = await down(/^Frequently played$/); check('Radio: Frequently played', !!freq, words(dump()));
-if (freq) { sh('input swipe 540 1500 540 1100 400'); await sleep(1200); const u = await dumpSure(), h = u.find((x) => label(x) === 'Frequently played'), end = u.find((x) => /^(Local radio|Popular)/.test(label(x)) && x.cy > (h?.cy ?? 0));
+if (freq) { drag(540, 1500, 540, 1100); await sleep(1200); const u = await dumpSure(), h = u.find((x) => label(x) === 'Frequently played'), end = u.find((x) => /^(Local radio|Popular)/.test(label(x)) && x.cy > (h?.cy ?? 0));
   const in_ = (name) => u.some((x) => label(x).includes(name) && x.cy > (h?.cy ?? 0) && x.cy < (end?.cy ?? 9999)); check('both stations that were played are in it', in_(FM) && in_(GOLD), words(u)); shot(path.join(SHOTS, 'frequent.png')); }
 // 4i4: the dial at the top took nothing away: everything the page had is under it (Local radio only where the station list names regions: the one here does not)
 for (const [name, re] of [['Popular', /^Popular/], ['Mixes for you', /^Mixes for you$/], ['Browse all', /^Browse all$/]]) check(`Radio: ${name}`, !!await down(re, { here: true, most: 14 }), words(dump()));
@@ -101,7 +101,8 @@ key('KEYCODE_BACK'); await sleep(1000); station.names = []; const again = await 
 if (again) { tapNode(again); check('and it plays', await plays(FM), on()); }
 
 // ---- the smallest phone, big text, unfolded: Home's row and Radio's Frequently played. Last, so a size change disturbs nothing above ----
-const top = async (n) => { const [, w, h] = SIZES.find((s) => s[0] === n); for (let i = 0; i < 5; i++) { sh(`input swipe ${w / 2} ${Math.round(h * .35)} ${w / 2} ${Math.round(h * .8)} 200`); await sleep(400); } };
+// (the shade was found open over every size at GitHub, 26 Dec: who pulled it is not known, so it is shut before each look)
+const top = async (n) => { await shut(); const [, w, h] = SIZES.find((s) => s[0] === n); for (let i = 0; i < 5; i++) { drag(w / 2, h * .35, w / 2, h * .8, 4); await sleep(400); } };
 key('KEYCODE_BACK'); await sleep(1200); tapNav('Home'); await sleep(2500);
 await fitsEverywhere({ name: 'home-radio-row', there: new RegExp(`^Play ${GOLD}`), check, shots: SHOTS, before: top, most: 16 });
 const head = (await down(/^Radio$/))?.x; if (head) { tapNode(head); await sleep(3500); }

@@ -63,6 +63,9 @@ async function playSong(nth) {
 
 const snapAt = (name) => shot(path.join(SHOTS, name + '.png'));
 const scrollTo = async (re) => { for (let i = 0; i < 14; i++) { const u = await dumpSure(); const n = u.find((x) => re.test(label(x)) && x.cy > 300 && x.cy < 1950); if (n) return n; drag(540, 1600, 540, 900); await sleep(900); } return null; };
+// a song's menu is short, Save offline is behind More for this song (4d7); the last row of a menu stands lower than a page's
+const inMenu = async (re) => { for (let i = 0; i < 6; i++) { const n = (await dumpSure()).find((x) => re.test(label(x)) && x.cy > 300 && x.cy < 2330); if (n) return n; drag(540, 1700, 540, 1100); await sleep(900); } return null; };
+const saveRow = async () => { const m = await inMenu(/^More for this song/); if (m) { tapNode(m); await sleep(1500); } return inMenu(/^Save offline/); };
 tapNav('Settings'); await sleep(2500);
 let row = await scrollTo(/^Download quality/);
 check('Settings has Download quality', !!row); snapAt('1-settings'); if (!row) done();
@@ -71,7 +74,7 @@ tapNode(row); await sleep(1500); snapAt('2-choices');
 tapNav('Library'); await sleep(1800);
 await openSongs();
 { const u = await dumpSure(); const more = u.find((x) => /^More/.test(x.desc || '') && x.cy > 1100 && x.cy < 1900); check('a song has a More', !!more); if (more) tapNode(more); await sleep(1500); }
-{ const s = await scrollTo(/^Save offline/); check('Save offline', !!s); if (s) tapNode(s); await sleep(1500); }
+{ const s = await saveRow(); check('Save offline', !!s); if (s) tapNode(s); await sleep(1500); }
 // 2e1 (owner, 18 Dec: "…"): it asks, Space saver (picked in Settings) is the one ticked
 { const u = await dumpSure(); snapAt('3b-asks');
   // 2e3 (owner, 18 Dec: "…", the DJ panel): the steps as a pill bar, 64 (Space saver, picked in Settings) filled
@@ -102,7 +105,7 @@ check('a small copy is on the phone', size > 300_000 && size < 4_000_000, size +
   key('KEYCODE_BACK'); await sleep(1200); }
 // a second song beside it, that nothing is wrong with
 { tapNav('Library'); await sleep(1800); await openSongs(); const u = await dumpSure(); const m = u.filter((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1900).at(-1); if (m) tapNode(m); await sleep(1500);
-  const o = await scrollTo(/^Save offline/); if (o) tapNode(o); await sleep(1500); const b = (await dumpSure()).find((x) => label(x) === 'Save 1 song'); if (b) tapNode(b); await sleep(6000); }
+  const o = await saveRow(); if (o) tapNode(o); await sleep(1500); const b = (await dumpSure()).find((x) => label(x) === 'Save 1 song'); if (b) tapNode(b); await sleep(6000); }
 // (1h7, 25 Dec) a copy that stops early, found while the server is away: it stays on the phone and goes only when the new one is whole
 { const dir = `/sdcard/Android/data/${PKG}/files/offline`, list = () => (sh(`ls -l ${dir}`, { quiet: true }) || '').split('\n').map((l) => l.trim().split(/\s+/)).filter((c) => /\.\w+$/.test(c.at(-1) ?? '') && !/\.part$/.test(c.at(-1))).map((c) => ({ name: c.at(-1), size: Number(c[4]) })), born = (n) => (sh(`stat -c %Y ${dir}/${n}`, { quiet: true }) || '').trim();
   const [whole, good] = list(); check('two songs are saved', !!good, list().map((f) => f.name).join(', ')); const since = good && born(good.name); sh(`am force-stop ${PKG}`); mock.kill('SIGKILL'); await sleep(800);

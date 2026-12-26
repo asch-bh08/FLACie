@@ -352,7 +352,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
                     // taking the last of the room. It goes, the song stays in line, and the queue stops until something changes
                     if (OfflineMath.phoneFull(ex.message)) {
                         synchronized(lock) { if (index[e.key] != null && e.state == OfflineState.DOWNLOADING) { partFor(e).delete(); e.state = OfflineState.QUEUED; e.bytes = 0; save() } }
-                        full = true
+                        // (what was asked while this song still came down is answered by that: it went again at once and filled the phone a second time)
+                        synchronized(lock) { again = false; full = true }
                         com.ipodemu.playback.Diag.add("download", "the phone is full: downloads wait")
                         break
                     }

@@ -13,12 +13,12 @@
   {
    "name": "The next thing is ready before it is asked: pages at the press, back as it was, first seconds of the songs on screen and the next in the queue",
    "web": null,
-   "phone": null
+   "phone": "AheadQueueTest, TapWarmTest and ScrollAheadTest: the rows on screen get their link and first seconds before the tap, the next four covers and the next song are ready; tap to sound 395 to 306 ms"
   },
   {
    "name": "Opening shows the last Home at once from the device, then brings it up to date",
    "web": null,
-   "phone": null
+   "phone": "HomeSnapshot: Home as last drawn comes from the phone's own file, then is brought up to date; walk 51900873000: its rows after 458 ms, 531 in beta 149.114"
   },
   {
    "name": "Less to load and draw: only the scripts and styles a page needs, lists draw only what is seen, Home in small pieces",
@@ -57,18 +57,18 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec took research rounds, extras beyond the ask and a second reviewer out; the check at the end of the batch stands in for it",
+   "phone": "none: the week plan of 25 Dec took research rounds, extras beyond the ask and a second reviewer out; the check at the end of the batch stands in for it"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec took research rounds, extras beyond the ask and a second reviewer out; the check at the end of the batch stands in for it",
+   "phone": "none: the week plan of 25 Dec took research rounds, extras beyond the ask and a second reviewer out; the check at the end of the batch stands in for it"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec took research rounds, extras beyond the ask and a second reviewer out; the check at the end of the batch stands in for it",
+   "phone": "none: the week plan of 25 Dec took research rounds, extras beyond the ask and a second reviewer out; the check at the end of the batch stands in for it"
   }
  ]
 }

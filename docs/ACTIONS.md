@@ -2185,8 +2185,8 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Remove duplicates (2 places) | tap | - |
 | Keep on this phone | tap | - |
 | Import (2 places) | tap | PhoneFitTest |
-| See all songs (2 places) | tap | lists-more-android |
-| Show fewer songs | tap | lists-more-android |
+| See all songs (2 places) | tap | show-more-android |
+| Show fewer songs | tap | show-more-android |
 | Find on YouTube | tap | - |
 | Look everywhere for “…” by … / Look everywhere for “…” | tap | - |
 | Clear | tap | PhoneFit |

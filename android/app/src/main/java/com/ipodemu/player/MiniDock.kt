@@ -29,7 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -246,8 +246,9 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier, bo
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.then(drag).lively().height(40.dp)
         .spot(here).clip(RoundedCornerShape(20.dp))
         // ([body]: how much of its own colour and edge it has; the bar that turns into it brings its own shape. Read only where it is drawn)
-        .drawBehind { drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(tone, Palette.surface)), alpha = body()) }
-        .drawWithContent { drawContent(); drawRoundRect(main, alpha = body(), cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
+        // (the colours are mixed once, not at each step of a drag, and what can't be seen is not drawn)
+        .drawWithCache { val ground = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(tone, Palette.surface)); onDrawBehind { val a = body(); if (a > 0f) drawRect(ground, alpha = a) } }
+        .drawWithContent { drawContent(); val a = body(); if (a > 0f) drawRoundRect(main, alpha = a, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
         .semantics {
             contentDescription = "${t.title} by ${t.artist}. Open Now Playing. Hold for the song menu"
             this.customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Bring the bar back") { app.ui.tuckMini(false); true })

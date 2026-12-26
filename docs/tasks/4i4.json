@@ -48,7 +48,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "bench 51774646409 against the day before the dial, phone size: Radio drawn 54 against 148 ms, Home 544 against 590, scrolling Home 45 % busy against 52; docs/BENCHMARKS.md",
-   "phone": null
+   "phone": "Walk 51910193826 beside beta 149.114, one emulator, two rounds: Radio opens in 2358 ms (2203 before, readings overlap), longest frame 1034 (1049); docs/BENCHMARKS.md"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

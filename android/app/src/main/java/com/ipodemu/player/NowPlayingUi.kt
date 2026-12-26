@@ -466,7 +466,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     // the chip's place at the top; else it springs home. Only its layer is drawn again: nothing is laid out while it moves
     val at = remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val grab = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    var carried by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var carried by remember { androidx.compose.runtime.mutableStateOf(false) }   // read by the chip alone (CarriedChip), never here
     val full = remember { floatArrayOf(1f, 1f) }   // the bar's own size, for the chip drawn in it
     val flight = remember { arrayOf<kotlinx.coroutines.Job?>(null) }
     val scope = rememberCoroutineScope()
@@ -547,11 +547,12 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                 if (on.left != 0f || on.top != 0f) ring.translate(on.topLeft)
                 drawPath(ring, Color(cols.toneFg).copy(alpha = .16f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
                 val dur = app.player.durationMs; val frac = if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f
-                if (frac > 0f) {
+                // (the chip has its own, round its cover: this one goes as that comes, or there were two; gone, it is not worked out either)
+                val left = 1f - BarDrag.chipWords(BarDrag.morph(at.value.x, at.value.y, density))
+                if (frac > 0f && left > 0f) {
                     val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(ring, false) }
                     val played = androidx.compose.ui.graphics.Path().also { m.getSegment(0f, m.length * frac, it, true) }
-                    // (the chip has its own, round its cover: this one goes as that comes, or there were two)
-                    drawPath(played, main, alpha = 1f - BarDrag.chipWords(BarDrag.morph(at.value.x, at.value.y, density)), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawPath(played, main, alpha = left, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
             }
             .focusRing(shape)
@@ -610,12 +611,19 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             IconAction(Glyph.NEXT, "Next", { app.player.next() }, size = 44.dp, iconScale = .5f)
         }
         // the chip it is turning into, in the middle of the shape, coming up as the bar's own words go
-        if (carried) Box(Modifier.align(Alignment.Center).size(ChipFit.MAX.dp, 40.dp).graphicsLayer {
+        CarriedChip({ carried }, snap, Modifier.align(Alignment.Center).size(ChipFit.MAX.dp, 40.dp).graphicsLayer {
             translationX = shapeNow(full[0], full[1]).center.x - full[0] / 2
             alpha = BarDrag.chipWords(BarDrag.morph(at.value.x, at.value.y, density))
-        }) { NowChip(snap, null, Modifier.fillMaxSize()) { BarDrag.chipBody(BarDrag.morph(at.value.x, at.value.y, density)) } }
+        }) { BarDrag.chipBody(BarDrag.morph(at.value.x, at.value.y, density)) }
         HoldBarPanel(held, snap, main, tone) { held = false }
     }
+}
+
+/** The chip a carried bar turns into. It alone asks whether the bar is [carried]: asked in the bar, all of the bar was composed again in the frame it was picked up and
+ *  in the one it came home (3f5). */
+@Composable
+private fun CarriedChip(carried: () -> Boolean, snap: PlayerSnap, modifier: Modifier, body: () -> Float) {
+    if (carried()) Box(modifier) { NowChip(snap, null, Modifier.fillMaxSize(), body) }
 }
 
 /** Whether the navigation rail replaces the tab bar on this screen ([NavRailRule], as AppRoot decides it). */

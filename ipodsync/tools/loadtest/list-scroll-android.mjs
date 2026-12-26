@@ -3,6 +3,7 @@
 //   check.mjs --walk "list-scroll-android.mjs --old v1.0.0-b149.111" "list-scroll-android.mjs --old v1.0.0-b149.111 --first new" --no-wait
 // --old: that release and this build by turns on one emulator (--rounds, default 2). Down goes over rows never seen, back over the same ones, their covers in memory.
 // --pages home (4k8): Home has no rows to count, so the same slow drags are done on both and a drag counts as 20 rows.
+// --profile --opens library,songs,album,playlist,search,now: the same for opening a page, three times each (4l1).
 // --profile: this build only, and where the app thread's time goes (Android's sampling profiler, trace-top.mjs), one table a page. Build it with -dontobfuscate to read it.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -52,7 +53,12 @@ const ROW = {
 };
 const seen = (re, lo = 0, hi = 1e9) => (dump() ?? []).find((n) => re.test(label(n)) && n.cy > lo && n.cy < hi);
 async function there(re, what, lo, hi, swipe = false) {
-  for (let i = 0; i < 9; i++) { const x = seen(re, lo, hi); if (x) return x; if (swipe) sh('input swipe 540 1600 540 900 400'); await sleep(1200); }
+  for (let i = 0; i < 9; i++) {
+    const x = seen(re, lo, hi); if (x) return x;
+    if (swipe) { const y = seen(re)?.cy ?? 1e9; sh(`input swipe 540 ${y < lo ? '900 540 1400' : '1600 540 1100'} 1200`); }   // slowly, so it does not fly past what is looked for; past it already: back
+    else if (i === 4 && lo >= 2000) sh('input keyevent 4');   // a page over the tabs (Now Playing) goes away
+    await sleep(1200);
+  }
   shot(path.join(SHOTS, `missing-${what.replace(/\W+/g, '-')}.png`)); throw new Error(`${what} is not there; ${onScreen()}`);
 }
 async function open(page) {
@@ -74,6 +80,15 @@ async function pass(page, down) {
   const b = cost(), rows = Math.abs(await where(page) - a0); return { rows, ui: (b.ui - a.ui) / 1e6, draw: (b.draw - a.draw) / 1e6, all: (b.all - a.all) / 1e6, frames: b.frames - a.frames };
 }
 const med = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : NaN; };
+/** Runs [run] under Android's sampling profiler and writes where the app thread's time went. */
+async function traced(page, run) {
+  const f = `/data/local/tmp/${page}.trace`; sh(`rm -f ${f}; am profile start --sampling 500 ${PKG} ${f}`, { quiet: true }); await sleep(1500);
+  await run(); sh(`am profile stop ${PKG}`, { quiet: true });
+  let size = -1; for (let i = 0; i < 40; i++) { const s = Number(sh(`stat -c %s ${f}`, { quiet: true })); if (s > 0 && s === size) break; size = s; await sleep(2000); }
+  const to = path.join(SHOTS, `${page}.trace`); adb(['pull', f, to], { quiet: true, timeout: 180000 }); const t = top(fs.readFileSync(to)); fs.writeFileSync(path.join(SHOTS, `${page}-top.txt`), t); console.log(`PASS profile of ${page}\n${t}`);
+  // GitHub shows only these lines on the run's own page: the tree of calls, the largest first
+  if (process.env.GITHUB_ACTIONS) for (const l of t.split('\ncalls\n')[1].split('\n').slice(0, 110)) console.log(`NUMBER ${page} ${l.replace(/^( *)/, (x) => x.length + ' ').slice(0, 130)}`);
+}
 const got = {};
 let bad = 0;
 if (flag('profile')) { adb(['root'], { quiet: true }); await sleep(4000); adb(['wait-for-device'], { quiet: true }); }
@@ -81,13 +96,27 @@ for (let r = 0; r < (flag('profile') ? 1 : ROUNDS); r++) for (const [name, apk] 
   anim(1); adb(['uninstall', PKG], { quiet: true }); adb(['install', '-r', apk], { timeout: 300000 });
   sh(`cmd package compile -m speed -f ${PKG}`, { quiet: true, timeout: 300000 });   // both compiled whole, so neither is measured half warm
   await signIn(`http://10.0.2.2:${PORT}`); await welcomeAway(); await sleep(20000);   // the first sync done
+  // opening a page: nothing is read off the screen while the profiler runs, that alone keeps the app thread busy
+  if (flag('profile') && arg('opens', '')) {
+    const lib = async () => { for (let i = 0; i < 2; i++) { tapNode(await there(/^Library$/, 'the tab Library', 2000)); await sleep(1500); } };
+    const FROM = {
+      library: async () => { tapNode(await there(/^Home$/, 'the tab Home', 2000)); await sleep(2000); return there(/^Library$/, 'the tab Library', 2000); },
+      songs: async () => { await lib(); return there(/^Songs$/, 'Songs', 250, 2050, true); },
+      album: async () => { await lib(); tapNode(await there(/^Albums$/, 'Albums', 250, 2050, true)); await sleep(3000); return there(/Artist \d+ Album \d/, 'an album', 400, 1800); },
+      playlist: async () => { await lib(); return there(/^Long\b/, 'the long playlist', 250, 2050, true); },
+      search: async () => { await lib(); return there(/^Search$/, 'the tab Search', 2000); },
+      now: async () => { await lib(); tapNode(await there(/^Songs$/, 'Songs', 250, 2050, true)); await sleep(3000); tapNode(await there(/^Song \d+$/, 'a song', 700, 1700)); await sleep(4000); key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); const b = await there(/\. Open Now Playing/, 'the bar', 1200, 2400); return { cx: Math.round(b.x1 + b.w * .35), cy: b.cy }; },
+    };
+    for (const page of arg('opens').split(',')) try {
+      const n = await FROM[page](), tab = page === 'library' || page === 'search'; const home = tab ? await there(page === 'library' ? /^Home$/ : /^Library$/, 'the tab before', 2000) : null; await sleep(1500);
+      await traced(`open-${page}`, () => { for (let i = 0; i < 3; i++) sh(`input tap ${n.cx} ${n.cy}; sleep 2; ${tab ? `input tap ${home.cx} ${home.cy}` : 'input keyevent KEYCODE_BACK'}; sleep 1.5`, { quiet: true }); });
+    } catch (e) { bad++; console.log(`FAIL opening ${page}: ${String(e.message).slice(0, 300)}`); key('KEYCODE_BACK'); await sleep(1500); }
+    continue;
+  }
   for (const page of PAGES) try {
     await open(page); shot(path.join(SHOTS, `${name}-${r + 1}-${page}.png`));
     if (flag('profile')) {
-      const f = `/data/local/tmp/${page}.trace`; sh(`rm -f ${f}; am profile start --sampling 500 ${PKG} ${f}`, { quiet: true }); await sleep(1500);
-      for (let i = 0; i < 2; i++) await pass(page, true); for (let i = 0; i < 2; i++) await pass(page, false);
-      sh(`am profile stop ${PKG}`, { quiet: true }); let size = -1; for (let i = 0; i < 40; i++) { const s = Number(sh(`stat -c %s ${f}`, { quiet: true })); if (s > 0 && s === size) break; size = s; await sleep(2000); }
-      const to = path.join(SHOTS, `${page}.trace`); adb(['pull', f, to], { quiet: true, timeout: 180000 }); const t = top(fs.readFileSync(to)); fs.writeFileSync(path.join(SHOTS, `${page}-top.txt`), t); console.log(`PASS profile of ${page}\n${t.split('\n').slice(0, 6).join('\n')}`);
+      await traced(page, async () => { for (let i = 0; i < 2; i++) await pass(page, true); for (let i = 0; i < 2; i++) await pass(page, false); });
       continue;
     }
     const n = page === 'artists' ? 2 : 4;

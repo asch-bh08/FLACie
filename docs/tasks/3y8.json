@@ -3,42 +3,42 @@
   {
    "name": "How fast the app opens",
    "web": "GitHub run 51790123408, 16 Dec against 25 Dec: Home drawn 796 to 500 ms, Library 876 to 720, Settings 708 to 388, Search 852 to 688; docs/BENCHMARKS.md",
-   "phone": null
+   "phone": "Walk 51900873000 beside beta 149.114, one emulator: cold start 1029 to 910 ms, Home's rows 531 to 458"
   },
   {
    "name": "Scrolling Songs",
-   "web": null,
-   "phone": null
+   "web": "Songs of 14,000 on the NUC, 4x slower processor, 26 Dec: slowest frame 433 to 100-150 ms at phone size, 517 to 233 on a PC; a row put in 35 to 6 ms",
+   "phone": "Walk 51909549445 beside b149.114, same emulator, 26 Dec: middle of the scroll frames 350 to 300 ms, slowest 1200 to 600"
   },
   {
    "name": "Scrolling Home",
    "web": "bench 51774646409, phone size: scrolling Home keeps the browser busy 45 % of the time, 52 before; on a PC 65 against 66; docs/BENCHMARKS.md",
-   "phone": null
+   "phone": "Same walk 51909549445: Home's rows there in 349 ms (was 364), slowest frame of the scroll 800 ms (was 1000)"
   },
   {
    "name": "Scrolling every other page",
-   "web": null,
+   "web": "every-page.mjs run 51899759323, 26 pages, 2 sizes: only Songs has late frames above 16 Dec; Genre 90 to 2 %, Home on a PC 94 to 6 %; table in docs/BENCHMARKS.md (26 Dec)",
    "phone": null
   },
   {
    "name": "Memory",
    "web": "GitHub run 51790123408: the server's memory at the end 518 to 369 MB; with 30,000 songs 837 to 494 MB; docs/BENCHMARKS.md",
-   "phone": null
+   "phone": "Memory walk 51903888710: 424 MB just opened, 136 a minute later, Library 81, Songs 87, Home again 116: nothing is kept for good"
   },
   {
    "name": "Battery and work in the background",
    "web": "GitHub run 51790123408: Now Playing open keeps the browser 11.1 % busy, 71.5 before; the server 0.6 % of a core while a song plays, 1.8 before",
-   "phone": null
+   "phone": "Counted for an hour in the pocket with 200 songs in the queue: messages to the server 380 to 90, sent 4.8 to 0.2 MB (docs/BENCHMARKS.md); no real battery measured"
   },
   {
    "name": "Android Auto",
    "web": "none: Android Auto is part of the phone app",
-   "phone": null
+   "phone": "Car walk in run 51925547665, 26 Dec: 18 of 18 passed on this very code: the car's lists, search, buttons and radio"
   },
   {
    "name": "The Windows app",
-   "web": null,
-   "phone": null
+   "web": "none: the Windows app shows this same website; its own start needs a Windows PC with an installer build, noted for the main PC (win-start.ps1)",
+   "phone": "none: the Windows app is not the phone app"
   },
   {
    "name": "The server",
@@ -48,7 +48,7 @@
   {
    "name": "Before and after numbers in docs/BENCHMARKS.md",
    "web": "docs/BENCHMARKS.md: every web page and action, 16 Dec against 22 to 25 Dec, the slower ones named and taken apart",
-   "phone": null
+   "phone": "docs/BENCHMARKS.md, 24 to 26 Dec: phone start, pages, scrolling and memory, before and after on one emulator"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
@@ -62,13 +62,13 @@
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "Opening run 51790123408: every page quicker than 16 Dec; Songs beside the last release: longest frame a third, work 871 to 758 ms a second, 26 Dec (docs/BENCHMARKS.md)",
    "phone": null
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "pages left are kept as they stood: Back to Library 160 to 76 ms, Home gone to again 1,643 to 135 ms at 80 ms and 10 Mbit (tap-speed.mjs)",
-   "phone": null
+   "phone": "none: the week plan of 25 Dec took research rounds, extras beyond the ask and a second reviewer out; the check at the end of the batch stands in for it"
   }
  ]
 }

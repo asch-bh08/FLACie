@@ -53,7 +53,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "every-page.mjs run 51899759323 (16 Dec against 26 Dec): Radio drawn 792 to 276 ms on a PC, 234 to 80 at phone size, a mix opened again 94 to 62; scrolling Radio none late in both",
-   "phone": null
+   "phone": "Walk 51910193826 beside beta 149.114, one emulator, two rounds: Radio opens in 2358 ms (2203 before, readings overlap), longest frame 1034 (1049); docs/BENCHMARKS.md"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

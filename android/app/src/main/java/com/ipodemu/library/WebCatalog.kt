@@ -132,6 +132,7 @@ object WebCatalog {
         return objects(top).map { it.optString("title") }.filter { t -> t.isNotBlank() && !(variantWords.any { w -> t.contains(w, true) } && Regex("""[(\[]""").containsMatchIn(t)) }
     }
 
+    private val guests = Regex("""\s*[(\[](feat|ft|with|featuring)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)   // (once: it was made again for every title)
     private val trailingGroup = Regex("""\s*[(\[]([^)\]]*)[)\]]\s*$""")
     // a different recording of the song: these stay in the title (a "(Live)" or "(Remix)" is not the song itself)
     private val versionWord = Regex("""\b(live|remix|mix|vocal|dub|club|acoustic|instrumental|demo|cover|karaoke|session|unplugged|vip|rework|bootleg|extended|sped|slowed|reverb|a cappella|acapella|nightcore)\b""", RegexOption.IGNORE_CASE)
@@ -144,7 +145,7 @@ object WebCatalog {
      * recording or a different song, so it stays. Leading brackets ("(Don't Fear) The Reaper") are part of the title and stay. Same rules as FLACie Web.
      */
     fun baseTitle(t: String): String {
-        var s = t.replace(Regex("""\s*[(\[](feat|ft|with|featuring)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE), "").trim()
+        var s = t.replace(guests, "").trim()
         // the dash note first as well: "My Heart Beats Like A Drum (Dam Dam Dam) - Radio Edit" then loses its bracket like the file's own title does
         s = dashNote.replace(s, "").trim()
         repeat(4) {

@@ -135,7 +135,7 @@ class PhoneFitTest {
     private fun pops(size: String, qualifiers: String, font: Float = 1f) { walk(size, qualifiers, font, pops = true) }
 
     /** Every menu and pop-up over its page: opened, looked at, scrolled on to its last row. */
-    private fun walkPops(size: String, app: App, songs: List<Track>, listId: String, online: com.ipodemu.library.WebCatalog.Song): List<String> {
+    private fun walkPops(size: String, app: App, songs: List<Track>, listId: String, online: com.ipodemu.library.WebCatalog.Song, offSize: MutableList<String>): List<String> {
         val nav = FitHooks.nav ?: error("no nav")
         val t = songs[2]
         val d = app.resources.displayMetrics
@@ -186,6 +186,7 @@ class PhoneFitTest {
                 val own = if (name == "account") now.last().takeIf { now.size > 1 }?.let { PhoneFit.all(it) }.orEmpty() else PhoneFit.menu(now)
                 shot(size, "$name-$step")
                 if (own.isEmpty()) { found += "not-open | $page | no menu came up"; break }
+                offSize += offSizes(page, own)
                 found += PhoneFit.check(now, PhoneFit.Ctx(page, d.density, d.widthPixels.toFloat(), d.heightPixels.toFloat()), own.map { it.id }.toSet())
                 val rest = own.firstOrNull { n -> n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { it.value() < it.maxValue() - 1f } == true && n.config.getOrNull(SemanticsActions.ScrollBy) != null } ?: break
                 rule.runOnUiThread { rest.config[SemanticsActions.ScrollBy].action?.invoke(0f, rest.size.height * .7f) }
@@ -297,7 +298,7 @@ class PhoneFitTest {
                 "other-device" to { go(Screen.Home); app.connect.fitShow(listOf(com.ipodemu.library.JellyfinConnect.Session("s1", "The old laptop in the kitchen beside the window", "FLACie Web", "me", isSelf = false,
                     controllable = true, itemId = "a1", title = songs[0].title, artist = "Someone with quite a long name feat. Somebody Else", positionMs = 62_000, durationMs = 3_725_000, paused = false, queue = emptyList(), queueIndex = 0))) },
             )
-            if (pops) found += walkPops(size, app, songs, list.id, online)
+            if (pops) found += walkPops(size, app, songs, list.id, online, offSize)
             else run {
                 val d = app.resources.displayMetrics
                 for ((page, open) in pages) {
@@ -314,7 +315,7 @@ class PhoneFitTest {
                         roots = listOf(PhoneFit.screenOf(it ?: throw AssertionError("$size: $page is not open"), ctx)) }
                     if (page == "other-device" && roots.flatMap { PhoneFit.all(it) }.none { "Listening on" in PhoneFit.name(it) }) throw AssertionError("$size: the strip of the other device is not on the page")
                     found += PhoneFit.check(roots, ctx); shot(size, page)
-                    if (hard) offSize += offSizes(page, roots)
+                    offSize += offSizes(page, roots)   // every page as drawn, not only its source (3t3, as the web reads its drawn pages)
                 }
             }
         }

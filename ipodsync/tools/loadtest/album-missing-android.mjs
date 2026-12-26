@@ -96,6 +96,15 @@ async function main() {
     check('a tap plays a song of it', !!bar && bar.some((x) => /^Aerodynamic/.test(label(x)) && x.cy > 1700), texts().slice(-12).join(' | '));
   }
 
+  // a FLACie share link typed into Search opens as a page of its own, with songs that are here and songs that are not (4l7)
+  const made = await (await fetch(`${WEBURL}/api/share`, { method: 'POST', headers: TOKEN, body: JSON.stringify({ kind: 'playlist', name: 'Evening drive', entries: [{ t: 'Get Lucky', a: 'Daft Punk' }, { t: 'Contact', a: 'Daft Punk' }, { t: 'Within', a: 'Daft Punk' }] }) })).json();
+  await tapWord(/^Search$/, 1900); await sleep(1500); await tapWord(/^Clear search$/); await sleep(800);
+  { const b = (dump() ?? []).find((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)); if (b) tapAt(b.cx, b.cy); }
+  await sleep(800); typeText(`http://10.0.2.2:${WEB}/s/${made.id}`);
+  const shared = await waitUi((n) => has(n, 'Evening drive') && has(n, 'Shuffle'), 25000, 900); await sleep(2500); step('6-shared');
+  check('a share link opens as a page of its own', !!shared, texts().slice(0, 25).join(' | '));
+  check('its songs are all there', ['Get Lucky', 'Contact', 'Within'].every((t) => texts().some((x) => x.startsWith(t))), texts().slice(0, 40).join(' | '));
+
   const failed = results.filter((x) => !x).length; console.log(`album-missing: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);
 }

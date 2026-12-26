@@ -2,27 +2,27 @@
  "parts": [
   {
    "name": "Shared page: round Play on the cover, Shuffle, Share and More, as a playlist's page",
-   "web": null,
+   "web": "looked at 390 and 1440 beside a playlist page",
    "phone": null
   },
   {
    "name": "It plays and saves, also with songs that are not here",
-   "web": null,
+   "web": "1z-share green 26 Dec",
    "phone": null
   },
   {
    "name": "Fits: smallest phone, phone, wide window",
-   "web": null,
+   "web": "looked at 320, 390 and 1440",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "looked at 320, 1440; Save wraps with big text, FitLint green",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "before and after pictures shared-phone and shared-desktop",
    "phone": null
   }
  ]

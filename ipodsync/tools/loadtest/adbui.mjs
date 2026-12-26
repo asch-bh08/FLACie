@@ -119,9 +119,9 @@ export const key = (k) => sh(`input keyevent ${k}`);
 export function shot(file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   try { fs.writeFileSync(file, adb(['exec-out', 'screencap', '-p'], { buffer: true, timeout: 30000 })); } catch (e) { /* screenshots are best effort */ }
-  // on the host GPU screencap goes blank after a few minutes (a ~5 KB flat PNG); the emulator's own screenshot of its display still works
+  // on the host GPU screencap goes blank after a few minutes (a flat PNG, up to about 20 KB on a big screen: on 26 Dec black ones got past 12 KB); the emulator's own screenshot of its display still works
   try {
-    if (!fs.existsSync(file) || fs.statSync(file).size < 12000) adb(['emu', 'screenrecord', 'screenshot', path.resolve(file)], { quiet: true, timeout: 30000 });
+    if (!fs.existsSync(file) || fs.statSync(file).size < 24000) adb(['emu', 'screenrecord', 'screenshot', path.resolve(file)], { quiet: true, timeout: 30000 });
   } catch (e) { /* best effort */ }
 }
 /** Wait until fn(nodes) is truthy (polling uiautomator); returns the nodes or null on timeout. */

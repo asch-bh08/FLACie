@@ -8,12 +8,12 @@
   {
    "name": "Scrolling Songs",
    "web": "Songs of 14,000 on the NUC, 4x slower processor, 26 Dec: slowest frame 433 to 100-150 ms at phone size, 517 to 233 on a PC; a row put in 35 to 6 ms",
-   "phone": null
+   "phone": "Walk 51909549445 beside b149.114, same emulator, 26 Dec: middle of the scroll frames 350 to 300 ms, slowest 1200 to 600"
   },
   {
    "name": "Scrolling Home",
    "web": "bench 51774646409, phone size: scrolling Home keeps the browser busy 45 % of the time, 52 before; on a PC 65 against 66; docs/BENCHMARKS.md",
-   "phone": null
+   "phone": "Same walk 51909549445: Home's rows there in 349 ms (was 364), slowest frame of the scroll 800 ms (was 1000)"
   },
   {
    "name": "Scrolling every other page",

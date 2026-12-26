@@ -2,7 +2,7 @@
 // At each: the screen is still there (`there` finds one of its words, scrolled to when it is lower down), nothing on it reaches past a side, and a picture is kept to look at.
 // (Compose says a cut word in full, so a cut is only seen on the picture.) The size and the text are always put back.
 import path from 'node:path';
-import { sh, sleep, dump, label, shot } from './adbui.mjs';
+import { sh, sleep, dump, label, shot, drag } from './adbui.mjs';
 
 export const SIZES = [['320', 720, 1280, 360, 1.0], ['320-big', 720, 1280, 360, 1.3], ['s22-big', 1080, 2340, 480, 1.3], ['open', 1812, 2176, 400, 1.0]];
 
@@ -20,7 +20,7 @@ export async function fitsEverywhere({ name, there, check, shots, at = [0.7, 0.4
   try {
     for (const [n, w, h, dens, font] of SIZES) {
       sh(`wm size ${w}x${h}`, { quiet: true }); sh(`wm density ${dens}`, { quiet: true }); sh(`settings put system font_scale ${font}`, { quiet: true }); await sleep(4000);
-      const swipe = (from, to) => sh(`input swipe ${Math.round(w * x(n))} ${Math.round(h * from)} ${Math.round(w * x(n))} ${Math.round(h * to)} 400`, { quiet: true });
+      const swipe = (from, to) => drag(w * x(n), h * from, w * x(n), h * to);
       if (before) await before(n); let ui = dump() ?? [], found = false; const past = new Set();
       for (let i = 0; i < most; i++) {
         sideways(ui, w).forEach((x) => past.add(x));

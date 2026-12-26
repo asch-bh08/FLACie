@@ -75,5 +75,6 @@
    "web": "1z-share.spec: a shared song that is no file here plays at a tap; same code in Playlist.razor",
    "phone": "TapToEarTest and walk tuner-android 37 of 37 (run 51897851046): a song that is no file here plays at a tap; every list uses that one way"
   }
- ]
+ ],
+ "done": true
 }

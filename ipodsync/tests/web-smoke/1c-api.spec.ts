@@ -33,7 +33,7 @@ test.describe('anonymous callers', () => {
     ['GET', '/api/dj/settings'], ['POST', '/api/dj/settings'], ['POST', '/api/dj/next'],
     // the rest of the endpoints that hold or change someone's data (owner, 20 Dec, 3j1: "…")
     ['POST', '/api/listen'], ['GET', '/api/made'], ['GET', '/api/made/featuring?artist=a'], ['GET', '/api/made/x'], ['POST', '/api/made/x/save'],
-    ['GET', '/api/radio/live/x'], ['GET', '/api/recommend/next'], ['GET', '/api/recommend/home'], ['GET', '/api/recommend/playlist?id=x'],
+    ['GET', '/api/radio/live/x'], ['POST', '/api/radio/live/x/silent?p=a&secs=3&at=9'], ['GET', '/api/recommend/next'], ['GET', '/api/recommend/home'], ['GET', '/api/recommend/playlist?id=x'],
     ['GET', '/api/stream?artist=a&title=b'], ['GET', '/api/stream/link?artist=a&title=b'], ['GET', '/api/where'], ['POST', '/api/where'], ['GET', '/api/where/x'],
     ['GET', '/api/wave?p=x'], ['POST', '/api/recognise'], ['GET', '/api/lyrics-sync?p=x'], ['POST', '/api/share'], ['GET', '/api/people'],
     ['GET', '/api/invites'], ['POST', '/api/invites'], ['GET', '/api/library/fixes'], ['GET', '/api/remixes?artist=a&title=b'], ['POST', '/api/remix'],

@@ -26,8 +26,8 @@ export class Station {
     this.server = http.createServer((req, res) => {
       if (!req.url.startsWith('/live')) {
         res.writeHead(200, { 'content-type': 'application/json' });
-        return res.end(req.url.includes('/stations/') ? JSON.stringify(this.names.map((name, i) => ({ stationuuid: `lab-drops${i || ''}`, name, url_resolved: `http://127.0.0.1:${this.port}/live${i || ''}`, favicon: '', tags: 'dance', country: 'The United Kingdom Of Great Britain And Northern Ireland',
-          countrycode: this.country, language: 'english', codec: 'MP3', bitrate: 128, votes: 900 - i, lastcheckok: 1 }))) : '[]');
+        return res.end(req.url.includes('/stations/') ? JSON.stringify(this.names.map((name, i) => ({ stationuuid: `lab-drops${i || ''}`, name, url_resolved: this.real ?? `http://127.0.0.1:${this.port}/live${i || ''}`, favicon: '', tags: 'dance', country: 'The United Kingdom Of Great Britain And Northern Ireland',
+          countrycode: this.country, language: 'english', codec: /aac/.test(this.real ?? '') ? 'AAC' : 'MP3', bitrate: 128, votes: 900 - i, lastcheckok: 1 }))) : '[]');
       }
       this.joins++; this.joinedAt = Date.now(); res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-br': '128' }); res.flushHeaders();
       const l = { res, at: Math.max(0, this.now() - 10 * PER), frozen: false }; this.on.add(l); req.on('close', () => this.on.delete(l)); this.send(l);

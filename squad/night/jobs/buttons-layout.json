@@ -1,0 +1,23 @@
+{
+ "prompt": "A unit test for layout: buttons ({ x, y, w, h, tab }) are put into rows by how far their heights overlap, numbered from the left, and given a size against the row's middle width; tabs come last as a row of their own.",
+ "file": "ipodsync/tools/parity/buttons-layout.test.mjs",
+ "tests": "ipodsync/tools/parity/buttons.mjs",
+ "read": [
+  "ipodsync/tools/parity/buttons.mjs#layout"
+ ],
+ "check": [
+  "node",
+  "squad/night/check-test.mjs"
+ ],
+ "breaks": [
+  ["Math.min(c.h, b.h) * 0.5", "Math.min(c.h, b.h) * 0.8"],
+  ["Math.min(c.h, b.h) * 0.5", "Math.max(c.h, b.h) * 0.5"],
+  ["r.sort((a, b) => a.x - b.x);", ""],
+  ["mid * 1.3", "mid * 1.6"],
+  ["mid * 0.77", "mid * 0.5"],
+  ["r.length < 2 ? 'medium' : b.w", "b.w > 0 && r.length < 2 ? 'large' : b.w"],
+  ["a.y - b.y || a.x - b.x", "b.y - a.y || a.x - b.x"],
+  ["a.y - b.y || a.x - b.x", "a.y - b.y"],
+  ["[...rows.flat(), ...tabs]", "[...tabs, ...rows.flat()]"]
+ ]
+}

@@ -50,6 +50,9 @@ public sealed partial class DjAskEngine
         (new(@"^stop talking (?:between|over|in between)(?: the| my)? (?:songs|music|tracks)$|^(?:turn|switch) (?:off the dj|the dj off)$", RegexOptions.Compiled), "dj off"),
         (new(@"^(?:find|find me|search for|look for|look up) (?!.*\b(?:playlist|lyrics|settings)\b)(.+)$", RegexOptions.Compiled), "play $1"),
         (new(@"^(play .+?) from the (?:start|beginning|top)$", RegexOptions.Compiled), "$1"),
+        (new(@"^shuffle (?:all (?:of )?)?(?:my )?(?:whole |entire )?(?:music|songs|tunes|collection|library)$", RegexOptions.Compiled), "shuffle everything"),
+        (new(@"^((?:play|put on) .+?) (?:and then|then|and) (?:turn (?:it|the volume|the music) up|make it louder|volume up|louder)$", RegexOptions.Compiled), "$1 louder"),
+        (new(@"^((?:play|put on) .+?) (?:and then|then|and) (?:turn (?:it|the volume|the music) down|make it quieter|volume down|quieter)$", RegexOptions.Compiled), "$1 quieter"),
         (new(@"^(play .+?) but (?:quietly|quieter|quiet)$", RegexOptions.Compiled), "$1 quieter"),
         (new(@"^(play .+?) but (?:louder|loud|loudly)$", RegexOptions.Compiled), "$1 louder"),
     ];
@@ -59,6 +62,7 @@ public sealed partial class DjAskEngine
 
     [GeneratedRegex(@"^(?:play|put on) (.+?),? or (?:play |maybe |some )?(.+)$")] private static partial Regex EitherRx();
     [GeneratedRegex(@",? (?:and )?(?:then|after that|followed by)(?: play| put on)? ")] private static partial Regex ThenCutRx();
+    [GeneratedRegex(@"^queue(?: up)? (.+)$")] private static partial Regex QueueRx();
 
     static string Key(string x) { var n = Matching.NormTitle(x); return n.StartsWith("the ", StringComparison.Ordinal) ? n[4..] : n; }
     /// <summary>The artist of theirs called exactly this, as the library spells it.</summary>
@@ -140,7 +144,10 @@ public sealed partial class DjAskEngine
             foreach (var one in two) if (await AnswerAsync(u, "play " + one, current, recent, ct, hour) is { Do: DjAskDo.Play } got) return got;
         }
         // three or more in a row by name ("maps then breathe then humble"): each in its turn; the rules know two
-        if (said.StartsWith("play ", StringComparison.Ordinal) && ThenCutRx().Split(said[5..]) is { Length: >= 3 and <= 10 } row && row.All(x => OnlyAName(u, x)) && !OnlyAName(u, said[5..]))
+        // and "queue humble then n95": both after this song (the second was lost: 26 Dec, 4i7)
+        var queued = QueueRx().Match(said) is { Success: true } qu ? qu.Groups[1].Value : null;
+        if ((queued ?? (said.StartsWith("play ", StringComparison.Ordinal) ? said[5..] : null)) is { } listed && ThenCutRx().Split(listed) is { Length: <= 10 } row
+            && row.Length >= (queued is null ? 3 : 2) && row.All(x => OnlyAName(u, x)) && !OnlyAName(u, listed))
         {
             var paths = new List<string>(); var names = new List<string>();
             foreach (var one in row)
@@ -148,9 +155,9 @@ public sealed partial class DjAskEngine
                 if (await AnswerAsync(u, "play " + one, current, recent, ct, hour) is not { Do: DjAskDo.Play, Paths: { Count: > 0 } ps }) { names.Clear(); break; }
                 var song = SaidTitle(u, one).Count > 0; paths.AddRange(song ? ps.Take(1) : ps); names.Add(song ? u.Find(ps[0])?.Title ?? Capital(one) : Capital(one));
             }
-            if (names.Count == row.Length) return new(DjAskDo.Play, $"{string.Join(", then ", names)}.", paths.Distinct().ToList(), names[0], Intent: nameof(AskIntent.Play));
+            if (names.Count == row.Length) return new(queued is null ? DjAskDo.Play : DjAskDo.UpNext, $"{string.Join(", then ", names)}{(queued is null ? "" : ", up next")}.", paths.Distinct().ToList(), names[0], Intent: nameof(AskIntent.Play));
         }
-        if (PlayLouderRx().Match(said) is { Success: true } pl && OnlyAName(u, Regex.Replace(pl.Groups[1].Value, "^(?:play|put on) ", "")))
+        if (PlayLouderRx().Match(said) is { Success: true } pl && (OnlyAName(u, Regex.Replace(pl.Groups[1].Value, "^(?:play|put on) ", "")) || DjAskRules.IsMoody(pl.Groups[1].Value)))
             return Both(await AnswerAsync(u, pl.Groups[1].Value, current, recent, ct, hour), new(pl.Groups[2].Value == "louder" ? DjAskDo.VolumeUp : DjAskDo.VolumeDown, ""));
         return null;
     }

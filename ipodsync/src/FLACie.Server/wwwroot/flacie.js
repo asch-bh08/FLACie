@@ -508,10 +508,10 @@ window.flacie = (() => {
     setTimeout(() => { if (audio.src !== src) return; if (audio.paused) { brokeAt = at || brokeAt; return; } audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
   });
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.setActionHandler("play", () => { if (!(stopNext && holdNext())) window.flacie.play(); });
-    navigator.mediaSession.setActionHandler("pause", () => { if (!(stopNext && inGap()) && !holdNext()) window.flacie.pause(); });
-    navigator.mediaSession.setActionHandler("nexttrack", () => send("OnNext"));
-    navigator.mediaSession.setActionHandler("previoustrack", () => send("OnPrev"));
+    navigator.mediaSession.setActionHandler("play", () => { skipStop = false; if (!(stopNext && holdNext())) window.flacie.play(); });
+    navigator.mediaSession.setActionHandler("pause", () => { if (skipping() && !inGap()) keyPlay(false); else if (!(stopNext && inGap()) && !holdNext()) window.flacie.pause(); });
+    navigator.mediaSession.setActionHandler("nexttrack", () => { skipAsked(); send("OnNext"); });
+    navigator.mediaSession.setActionHandler("previoustrack", () => { skipAsked(); send("OnPrev"); });
     navigator.mediaSession.setActionHandler("seekto", e => { selfSeek = false; audio.currentTime = e.seekTime; });
   }
   // The AI DJ (docs/spec/ai-dj.md): a short clip on a second small player over the start of a song, or the device's own voice when no clip could be
@@ -1451,11 +1451,11 @@ window.flacie = (() => {
     const t = e.target, tag = t && t.tagName ? t.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "textarea" || tag === "select" || (t && t.isContentEditable)) return;
     const k = e.key;
-    if (k === " " || k === "Spacebar") { if (tag === "button" || tag === "a" || tag === "summary") return; e.preventDefault(); window.flacie.toggle(); }
+    if (k === " " || k === "Spacebar") { if (tag === "button" || tag === "a" || tag === "summary") return; e.preventDefault(); if (skipping() && !inGap()) keyPlay(pendingLoad ? !pendingPlay : skipStop || audio.paused); else window.flacie.toggle(); }
     else if (k === "ArrowRight") { e.preventDefault(); audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + 5); }
     else if (k === "ArrowLeft") { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 5); }
-    else if (k === "n" || k === "N") send("OnNext");
-    else if (k === "p" || k === "P") send("OnPrev");
+    else if (k === "n" || k === "N") { skipAsked(); send("OnNext"); }
+    else if (k === "p" || k === "P") { skipAsked(); send("OnPrev"); }
     // volume to max and back (owner, 30 Nov: "…")
     else if (k === "M" && e.shiftKey) send("OnMax");
   });
@@ -1615,6 +1615,15 @@ window.flacie = (() => {
   let endedAt = 0, stopNext = false;
   const inGap = () => endedAt > 0 && performance.now() - endedAt < 4000;
   const holdNext = () => { if (!inGap()) return false; stopNext = !stopNext; send("OnState", !stopNext); return true; };
+  // The space bar or a media key pressed while Next or Previous is still on its way to the server (26 Dec, 3o9): it paused the song being left, and the one
+  // that came played on. The Pause button goes through the server behind the skip, so it never had this. Pause is kept for the song that comes
+  let skips = 0, skipAt = 0, skipStop = false;
+  const skipping = () => skips > 0 && performance.now() - skipAt < 3000;
+  const skipAsked = () => { skips = skipping() ? skips + 1 : 1; skipAt = performance.now(); skipStop = false; };
+  const keyPlay = (on) => { skipStop = !on; if (on) window.flacie.play(); else { if (!pendingSet(false)) { audio.pause(); send("OnState", false); } } };
+  document.addEventListener("click", e => {
+    if (e.target.closest?.('.ls-next, .ls-prev, button[aria-label="Next"], button[aria-label="Previous"]')) skipAsked(); else { skips = 0; skipStop = false; }
+  }, true);
   let ipod = null, touchOs = null;
   // Search's ask-ahead watchers (aheadWatch), one per group of rows
   const aheads = {};
@@ -1704,7 +1713,8 @@ window.flacie = (() => {
     },
     load(ref, url, title, artist, album, art, autoplay, dur, startAt, nextUrl) {
       dotnet = ref;
-      if (stopNext && inGap()) autoplay = false;
+      if ((stopNext && inGap()) || (skipStop && skipping())) autoplay = false;
+      if (skips > 0 && --skips === 0) skipStop = false;
       endedAt = 0; stopNext = false;
       swapMatch = 1; swapGain = 1;
       vizArt = art || ""; pip.meta(title, artist, art);

@@ -27,8 +27,9 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "26 Dec: a pasted song link shows the song itself as the top result, with real words as chips, at PC and phone width; looked at in pictures of 26 Dec, nothing cut",
    "phone": "GitHub walk 51869095107, link-search: its pictures looked at, a song, an album and a playlist link; after picture on the Hub"
   }
- ]
+ ],
+ "done": true
 }

@@ -2,7 +2,7 @@
 
 Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the working order; [id] is the queue's own id, when the owner said it.
 
-## 0. New, not sorted yet (54)
+## 0. New, not sorted yet (47)
 
 1. Hub, Review: go through all that waits and take out what is gone or about to be replaced  [4o7, 26 Dec ~18:56]
 2. Widens 4o5 to every place where the owner can say something: this chat, Hub Chat, Jarvis, Review, Picks, Mockups, Screens, Tasks  [4o6, 26 Dec ~18:49]
@@ -35,122 +35,109 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 29. Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle  [4l9, 26 Dec ~17:40]
 30. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
 31. BIG, the real speed work, web and phone: as fast as possible, jumps that are felt, not 100 ms (goes on from 4i2, whose web part only won back what had become slower)  [4l1, 25 Dec ~12:36]
-32. A radio mix page, web and phone, follows one catalog: every song is just a song and can be played  [4l0, 25 Dec ~11:39]
-33. The floating DJ button goes from every page, web and phone  [4k8, 25 Dec ~10:06]
-34. The Radio page, web and phone, looks more like the rest of FLACie: the page wears the colour of the station on the dial, the dial is glass in that colour instead of a grey box and has stations on both sides from the start, the name of the station stands large in the display letters beside Play, section names in the display letters as on Home, and Radio is not written twice  [4k7, 25 Dec ~10:05]
-35. A radio mix page, web and phone: the button Only songs I have does not say what it does  [4k6, 25 Dec ~10:05]
-36. BIG: the squad finishes more with less: (1) phone tests run by themselves at GitHub for every landed phone change, only the screens it touched, all of them once a night, and only red ones are reported  [4k4, 24 Dec ~23:12]
-37. No hard band at the top or the bottom of the phone's Now Playing with a graph as background  [1n8, reopened, 24 Dec]
-38. Phone Lyrics use the whole height and fade at both edges, as the web's  [1n7, reopened, 24 Dec]
-39. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
-40. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
-41. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
-42. BUG, Now Playing: opening the Lyrics page makes the playing song stop and start for a blink, a click in the sound, surely from the visualizers to Lyrics, maybe from any page  [4j8, 24 Dec ~20:20]
-43. Now Playing, web and phone: the breathing cover is the real big cover itself, moving softly with the music  [4j4, 24 Dec ~19:50]
-44. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
-45. The DJ gets smart, web and phone: every point of a list of 22 known DJ faults is checked with a test and fixed: understanding (misheard names, moods, follow-ups, clipped speech), sound and queue (right song, no silence, no late or double voice, smooth volume), script (names, repeats, facts, mood and time) and actions (only songs that exist, playlist names, like never undoes, full and varied mixes, no hanging)  [4i7, 24 Dec ~13:29]
-46. Radio becomes a main part of the app instead of a hidden one: a mockup first with five ways (own tab, on-air strip on Home, tuner, preset buttons, a mix of them), then the owner picks  [4i4, 24 Dec ~13:10]
-47. The website and the phone app as fast as possible, no fixed targets: opening, pages, song start, scrolling, memory  [4i2, 24 Dec ~11:50]
-48. Tick off finished asks with proof  [4g9, 24 Dec ~01:07]
-49. Hs-1 keeps its own disk space free, every hour  [4f9, 24 Dec ~00:59]
-50. Now Playing in the phone app must look as good as the website at phone size: same colours from the cover, same top bar, same places for everything  [4d4, 23 Dec ~01:08]
-51. The Album page in Review was an old picture: pages with an open ask leave Review until they are built  [4d2, 23 Dec ~00:58]
-52. Now Playing, web and phone: the source label stays where it is, with the real Jellyfin logo instead of the word (follows 3t2)  [4d2, 23 Dec ~00:56]
-53. Devices page, web and phone: mockups in the new style of Home and the Library, ready for the morning  [4d0, 23 Dec ~00:53]
-54. The shuffle, share, more and play buttons on artist, album and playlist pages the way the owner asked before, on web and phone  [4d0, 23 Dec ~00:52]
+32. A radio mix page, web and phone: the button Only songs I have does not say what it does  [4k6, 25 Dec ~10:05]
+33. BIG: the squad finishes more with less: (1) phone tests run by themselves at GitHub for every landed phone change, only the screens it touched, all of them once a night, and only red ones are reported  [4k4, 24 Dec ~23:12]
+34. No hard band at the top or the bottom of the phone's Now Playing with a graph as background  [1n8, reopened, 24 Dec]
+35. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
+36. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
+37. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
+38. Now Playing, web and phone: the breathing cover is the real big cover itself, moving softly with the music  [4j4, 24 Dec ~19:50]
+39. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
+40. The DJ gets smart, web and phone: every point of a list of 22 known DJ faults is checked with a test and fixed: understanding (misheard names, moods, follow-ups, clipped speech), sound and queue (right song, no silence, no late or double voice, smooth volume), script (names, repeats, facts, mood and time) and actions (only songs that exist, playlist names, like never undoes, full and varied mixes, no hanging)  [4i7, 24 Dec ~13:29]
+41. The website and the phone app as fast as possible, no fixed targets: opening, pages, song start, scrolling, memory  [4i2, 24 Dec ~11:50]
+42. Tick off finished asks with proof  [4g9, 24 Dec ~01:07]
+43. Hs-1 keeps its own disk space free, every hour  [4f9, 24 Dec ~00:59]
+44. Now Playing in the phone app must look as good as the website at phone size: same colours from the cover, same top bar, same places for everything  [4d4, 23 Dec ~01:08]
+45. The Album page in Review was an old picture: pages with an open ask leave Review until they are built  [4d2, 23 Dec ~00:58]
+46. Now Playing, web and phone: the source label stays where it is, with the real Jellyfin logo instead of the word (follows 3t2)  [4d2, 23 Dec ~00:56]
+47. The shuffle, share, more and play buttons on artist, album and playlist pages the way the owner asked before, on web and phone  [4d0, 23 Dec ~00:52]
 
 ## 1. Your newest asks: first of all (1)
 
-55. Lyrics timing: right without nudging, buttons in reach, finer steps  [3z5, 22 Dec ~20:34]
+48. Lyrics timing: right without nudging, buttons in reach, finer steps  [3z5, 22 Dec ~20:34]
 
-## 2. Nearly done: finish, land, into the next beta (6)
+## 2. Nearly done: finish, land, into the next beta (4)
 
-56. Theme colour follows the page (cover/station); one motion language, same web and phone  [3u9, 21 Dec ~21:12]
-57. Lyrics highlight and visualizers feel cheap  [3t1, 21 Dec ~21:06]
-58. Radio easy to find; one status system (ad break etc.)  [3s5, 21 Dec ~21:00]
-59. Much cleaner sign-in screen  [3r2, 21 Dec ~20:56]
-60. Buttons and text: one way everywhere  [3t3, 21 Dec ~21:06]
-61. IPhone/iPad version: home-screen web app first  [3q8, 21 Dec ~20:48]
+49. Theme colour follows the page (cover/station); one motion language, same web and phone  [3u9, 21 Dec ~21:12]
+50. Lyrics highlight and visualizers feel cheap  [3t1, 21 Dec ~21:06]
+51. Buttons and text: one way everywhere  [3t3, 21 Dec ~21:06]
+52. IPhone/iPad version: home-screen web app first  [3q8, 21 Dec ~20:48]
 
-## 3. What you see: the look, page by page (7)
+## 3. What you see: the look, page by page (6)
 
-62. Mobile first: every Android page better, Settings from the mockup  [3r7, 21 Dec ~20:56]
-63. Every page: spacing, grouping, long rows, the See-all/play/arrows row  [3u2, 21 Dec ~21:09]
-64. Pages that still look different: join the one design  [3h9, 20 Dec ~19:10]
-65. Remove the full-screen button by Stop (web); declutter; one quick motion set  [3r6, 21 Dec ~20:56]
-66. Professional feel: learn from Spotify, keep FLACie's buttons  [3r3, 21 Dec ~20:56]
-67. Web: Now Playing background is the cover itself  [3h3a, 20 Dec ~17:33]
-68. Your TikTok video: work out what you want  [3h5, 20 Dec ~19:04]
+53. Mobile first: every Android page better, Settings from the mockup  [3r7, 21 Dec ~20:56]
+54. Every page: spacing, grouping, long rows, the See-all/play/arrows row  [3u2, 21 Dec ~21:09]
+55. Remove the full-screen button by Stop (web); declutter; one quick motion set  [3r6, 21 Dec ~20:56]
+56. Professional feel: learn from Spotify, keep FLACie's buttons  [3r3, 21 Dec ~20:56]
+57. Web: Now Playing background is the cover itself  [3h3a, 20 Dec ~17:33]
+58. Your TikTok video: work out what you want  [3h5, 20 Dec ~19:04]
 
 ## 4. What you see: animations (3)
 
-69. Laggy, inconsistent animations everywhere (started)  [3e8, web]
-70. Prove the phone animations are in the beta (started)  [3b0, new moves-android.mjs, videos in C:/wt/android-shots/moves]
-71. Animation picks: loading and scrolling (started)  [1y4, 17 Dec ~14:25]
+59. Laggy, inconsistent animations everywhere (started)  [3e8, web]
+60. Prove the phone animations are in the beta (started)  [3b0, new moves-android.mjs, videos in C:/wt/android-shots/moves]
+61. Animation picks: loading and scrolling (started)  [1y4, 17 Dec ~14:25]
 
 ## 5. Broken things you would notice (7)
 
-72. Radio still drops out for you (started)  [2c9, 2g2]
-73. Live radio wouldn't play; Lyrics tab bug  [1u4, 2d0]
-74. Own song shown over the radio's ad (started)  [1y0, 17 Dec ~14:06]
-75. KISS DANCE shows only the station, not the song (started)  [2a9, 17 Dec ~15:52]
-76. Songs with lyrics timed for another version  [3l3, 21 Dec ~11:36]
-77. Honest built/live check: radio lyrics and others (started)  [1w9, 17 Dec ~13:30]
-78. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
+62. Radio still drops out for you (started)  [2c9, 2g2]
+63. Live radio wouldn't play; Lyrics tab bug  [1u4, 2d0]
+64. Own song shown over the radio's ad (started)  [1y0, 17 Dec ~14:06]
+65. KISS DANCE shows only the station, not the song (started)  [2a9, 17 Dec ~15:52]
+66. Songs with lyrics timed for another version  [3l3, 21 Dec ~11:36]
+67. Honest built/live check: radio lyrics and others (started)  [1w9, 17 Dec ~13:30]
+68. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
 ## 6. Features and the back end (6)
 
-79. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
-80. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
-81. Sweep EVERYTHING, even forgotten bits (Listen glow, Import page, Spotify links)  [3t0, 21 Dec ~21:02]
-82. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
-83. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
-84. Audit every feature ever added, web and phone (started)  [3b5, uncommitted, in the next APK]
+69. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
+70. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
+71. Sweep EVERYTHING, even forgotten bits (Listen glow, Import page, Spotify links)  [3t0, 21 Dec ~21:02]
+72. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
+73. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
+74. Audit every feature ever added, web and phone (started)  [3b5, uncommitted, in the next APK]
 
-## 7. Fits every screen (5)
+## 7. Fits every screen (2)
 
-85. Zero clipping at every size  [3g7, 20 Dec ~16:53]
-86. Automatic phone fit check on every build  [3g6, 20 Dec ~16:49]
-87. The checking tool: every page, menu, pop-up, every size, web and mobile web  [3r5, 21 Dec ~20:56]
-88. New and old features fit any page and tablet automatically (started)  [3f1, 20 Dec ~12:51]
-89. Fit tool faster and more thorough (started)  [3f0, 20 Dec ~11:30]
+75. New and old features fit any page and tablet automatically (started)  [3f1, 20 Dec ~12:51]
+76. Fit tool faster and more thorough (started)  [3f0, 20 Dec ~11:30]
 
 ## 8. Speed, memory and battery (5)
 
-90. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
-91. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
-92. Home scroll lag fix, look unchanged (go-ahead) (started)  [3f9, 20 Dec ~14:50]
-93. Home scrolling stutter: measure and fix (started)  [3e4, 20 Dec ~10:49]
-94. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
+77. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
+78. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
+79. Home scroll lag fix, look unchanged (go-ahead) (started)  [3f9, 20 Dec ~14:50]
+80. Home scrolling stutter: measure and fix (started)  [3e4, 20 Dec ~10:49]
+81. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-95. Apple CarPlay  [3s0, 21 Dec ~20:57]
-96. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+82. Apple CarPlay  [3s0, 21 Dec ~20:57]
+83. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (12)
 
-97. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
-98. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
-99. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
-100. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
-101. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
-102. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
-103. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
-104. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
-105. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
-106. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
-107. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
-108. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
+84. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
+85. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
+86. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
+87. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
+88. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
+89. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
+90. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
+91. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+92. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
+93. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
+94. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
+95. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
 
 ## 12. Behind the scenes: checks, tools, private notes (4)
 
-109. Security checklist: apply what fits (started)  [3a6, web]
-110. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-111. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
-112. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+96. Security checklist: apply what fits (started)  [3a6, web]
+97. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+98. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
+99. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (2)
 
-113. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-114. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+100. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+101. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

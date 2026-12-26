@@ -340,7 +340,7 @@ public class DjAskTests
     [InlineData("{\"answer\": \"one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty thirty-one thirty-two thirty-three thirty-four thirty-five thirty-six thirty-seven thirty-eight thirty-nine forty forty-one\"}")]
     public async Task AnUnfitAnswerIsSorry(string reply)
     {
-        var a = await new DjAskEngine(new FakeModel((_, _) => Task.FromResult<string?>(reply))).AnswerAsync(Standard(), "what year is this?", null, []);
+        var a = await new DjAskEngine(new FakeModel((_, _) => Task.FromResult<string?>(reply))).AnswerAsync(Standard(), "where are this band from?", null, []);
         Assert.Equal(DjAskEngine.DidntCatch, a.Say);
     }
 
@@ -354,7 +354,7 @@ public class DjAskTests
     {
         var model = new FakeModel(async (_, ct) => { await Task.Delay(400, ct); return "{\"answer\": \"Not sure, to be honest.\"}"; });
         var e = new DjAskEngine(model) { AiTimeout = TimeSpan.FromMilliseconds(100), QuestionTimeout = TimeSpan.FromSeconds(3) };
-        Assert.Equal("Not sure, to be honest.", (await e.AnswerAsync(Standard(), "what album is this from?", null, [])).Say);
+        Assert.Equal("Not sure, to be honest.", (await e.AnswerAsync(Standard(), "where are this band from?", null, [])).Say);
         Assert.Equal(DjAskEngine.DidntCatch, (await e.AnswerAsync(Standard(), "sort the music thing out", null, [])).Say);
         Assert.Equal(TimeSpan.FromSeconds(4), DjAskAi.QuestionTimeout);
     }

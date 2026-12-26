@@ -51,6 +51,9 @@ public sealed partial class DjConversationState(Func<DateTime> now)
     [GeneratedRegex(@"^(?:no|nope|nah|dont|don't|leave it|cancel|keep it|never mind|not really|it's fine|its fine|fine)\b", RegexOptions.IgnoreCase)] private static partial Regex No();
     [GeneratedRegex(@"^(?:(?:yes|yeah|ok|okay)[, ]+)?(?:call it|name it|rename it(?: to)?|make it|change it to)\s+(.+?)[.!]?$", RegexOptions.IgnoreCase)] private static partial Regex NewName();
 
+    /// <summary>The conversation is over: a question still waiting is forgotten, so a later "yes" deletes nothing (4i7). Always true.</summary>
+    public bool Drop(string account) { pending.TryRemove(account, out _); return true; }
+
     /// <summary>The answer to [text] when a question is waiting on it; null when none is (or it's over a minute old), and the request is read as usual.</summary>
     public DjAskAnswer? Answer(string account, string text)
     {

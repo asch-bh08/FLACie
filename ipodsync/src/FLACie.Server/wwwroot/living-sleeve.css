@@ -16,8 +16,9 @@
 }
 /* the calm ground of every page but Lyrics and the Visualisers (3h3a, 23 Dec): the cover's tone sinking into its ground, both dimmed toward black. It stands still:
    nothing draws behind the page; only the next song's colour fades in */
-@property --ls-top { syntax: '<color>'; inherits: true; initial-value: transparent; }
-@property --ls-foot { syntax: '<color>'; inherits: true; initial-value: transparent; }
+/* (not handed down: while the two colours blend, 1.2 s after the player opens or the song changes, all of the player was styled again for every frame, 4n4) */
+@property --ls-top { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --ls-foot { syntax: '<color>'; inherits: false; initial-value: transparent; }
 .ls { --ls-top: color-mix(in srgb, var(--tone) 62%, #0a0a0f); --ls-foot: color-mix(in srgb, var(--ground) 52%, #0a0a0f); }
 .pref-noartbg .ls { --ls-top: transparent; --ls-foot: transparent; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .ls { inset: 0; z-index: 60; } }
@@ -1348,7 +1349,7 @@ body.np-open .dj-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .ls .ls-fields { transition: none; } }
 /* phones: Up next, Info and the Visualisers, the sheet over the cover's page, on the same ground (the Visualisers were a flat, brighter one: 4d4) */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  .ls:not(.lyrics-tab) .ls-side { background: linear-gradient(var(--ls-top), var(--ls-foot) 75%) var(--ground); }
+  .ls:not(.lyrics-tab) .ls-side { --ls-top: inherit; --ls-foot: inherit; background: linear-gradient(var(--ls-top), var(--ls-foot) 75%) var(--ground); }
 }
 /* the cover breathes with the kick (up to 2 %) */
 /* (and breathes on every page of the player, npWave's --np-breath, 4j4; on the lyrics page whichever is more) */

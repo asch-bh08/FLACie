@@ -4792,7 +4792,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (!v) {
       if (!img.complete || !img.naturalWidth) return;   // (its load comes back here)
       const w = Math.ceil(W / PART), h = Math.ceil(H / PART), s = Math.max(w / img.naturalWidth, h / img.naturalHeight), dw = img.naturalWidth * s, dh = img.naturalHeight * s;
-      const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c.getContext("2d"); };
+      const sheet = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c.getContext("2d", { willReadFrequently: true }); };   // (kept off the graphics card: fetching the picture back from it held the page for up to 50 ms, 4n4)
       try {
         const a = sheet(), g = sheet();
         a.drawImage(img, (w - dw) * .5, (h - dh) * .35, dw, dh);   // as object-fit: cover, object-position: 50% 35%

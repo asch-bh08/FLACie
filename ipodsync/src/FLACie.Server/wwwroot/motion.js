@@ -96,7 +96,7 @@
       const kids = [...el.children].filter(c => !c.matches("script, style, template, link, .m-ghost, .m-pill"));
       for (const c of kids) {
         if (c.matches("[data-at-once]")) { at1.push(c); continue; }   // (what the page is for, whole in the server's first answer: drawn at once, Radio's dial, 25 Dec)
-        if (c.matches(COLL)) { walked.push(c); for (const k of [...c.children].slice(0, 60)) units.push([k, 1]); continue; }
+        if (c.matches(COLL)) { walked.push(c); for (const k of [...c.children].slice(0, 60)) if (!k.matches(".virtual > :not(.track)")) units.push([k, 1]); continue; }   // (not the room above and below a long list: 870,000 px tall, a touch bigger is a screen further, 3y8)
         // into a wrapper that holds a grid or a list, or a page that is one wrapper round all its parts (Settings, Library, Devices)
         if (depth < 3 && c.childElementCount > 1 && !c.matches("header, form, .detail-head, .pl-hero, .panel, .x-bar, nav") && (kids.length === 1 || c.querySelector(COLL))) { walked.push(c); walk(c, depth + 1); continue; }
         units.push([c, 0]);

@@ -35,3 +35,17 @@ test('Songs: Tab walks down the list past the rows first drawn', async ({ page }
   for (let i = 0; i < 90; i++) { const s = await page.evaluate(() => document.activeElement?.closest('.track')?.getAttribute('data-song') ?? null); if (s && seen.at(-1) !== s) seen.push(s); await page.keyboard.press('Tab'); await page.waitForTimeout(30); }
   expect(seen.length).toBeGreaterThan(25); expect(new Set(seen).size).toBe(seen.length);
 });
+
+// 3y8, 26 Dec: the list measured its rows while they were still tipping in, so with 14,000 songs it thought it was 300 rows further on in the middle of a scroll,
+// swapped every row and swapped them back; and it drew its first rows only in the first step of a scroll. Also what one row put in costs: its neighbours stay as they are.
+for (const [w, h] of [[1440, 900], [390, 844]] as const) test(`Songs: the list has its rows before the scroll and never jumps in it (${w}x${h})`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h }); await signIn(page); await page.goto('/songs');
+  const rows = page.locator('.tracks.virtual > .track'); await expect.poll(() => rows.count(), { timeout: 20_000 }).toBeGreaterThan(30); await page.waitForTimeout(1200);
+  expect(await rows.count(), 'a screen or two of rows, not a hundred').toBeLessThan(70);
+  await page.evaluate(() => { const w = window as any, t = document.querySelector('.tracks.virtual')!; w.__off = [];
+    const look = () => { const room = [...t.children].find((e) => !e.classList.contains('track')) as HTMLElement, next = room.nextElementSibling as HTMLElement; if (next?.classList.contains('track')) { const at = next.offsetTop; if (at > scrollY + innerHeight + 700) w.__off.push([Math.round(scrollY), at]); } };
+    new MutationObserver(look).observe(t, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] }); });
+  await page.mouse.move(w / 2, h / 2);
+  for (const dy of [160, -160]) for (let i = 0; i < 24; i++) { await page.mouse.wheel(0, dy); await page.waitForTimeout(40); }
+  expect(await page.evaluate(() => (window as any).__off), 'rows drawn far below the screen in the middle of a scroll').toEqual([]);
+});

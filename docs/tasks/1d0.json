@@ -12,7 +12,7 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": "none: the website has no such notification",
+   "web": "none: nothing on the web page changed for it, a test was added",
    "phone": "radio-places walk 16 of 16 (run 51753401613) pressed both buttons in the notification: the station changed and was kept"
   }
  ],

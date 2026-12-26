@@ -103,7 +103,7 @@ if (again) { tapNode(again); check('and it plays', await plays(FM), on()); }
 // ---- the smallest phone, big text, unfolded: Home's row and Radio's Frequently played. Last, so a size change disturbs nothing above ----
 const top = async (n) => { const [, w, h] = SIZES.find((s) => s[0] === n); for (let i = 0; i < 5; i++) { sh(`input swipe ${w / 2} ${Math.round(h * .35)} ${w / 2} ${Math.round(h * .8)} 200`); await sleep(400); } };
 key('KEYCODE_BACK'); await sleep(1200); tapNav('Home'); await sleep(2500);
-await fitsEverywhere({ name: 'home-radio-row', there: new RegExp(`^Play ${GOLD}`), check, shots: SHOTS, before: top });
+await fitsEverywhere({ name: 'home-radio-row', there: new RegExp(`^Play ${GOLD}`), check, shots: SHOTS, before: top, most: 16 });
 const head = (await down(/^Radio$/))?.x; if (head) { tapNode(head); await sleep(3500); }
-await fitsEverywhere({ name: 'radio-frequently-played', there: /^Frequently played$/, check, shots: SHOTS, before: top });
+await fitsEverywhere({ name: 'radio-frequently-played', there: /^Frequently played$/, check, shots: SHOTS, before: top, most: 16 });
 done();

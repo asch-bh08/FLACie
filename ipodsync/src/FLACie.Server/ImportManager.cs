@@ -199,6 +199,15 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
         activity.Add("import", s.DisplayName, $"Import finished: {job.File}, {job.Total - job.Failed} of {job.Total} songs");
         _ = notify.NotifyAsync("imports", "Imports finished", $"{job.File}: {job.Total - job.Failed} of {job.Total} songs ({s.DisplayName})", job.Failed == 0 ? 3 : 4, job.Failed == 0 ? "white_check_mark" : "warning");
         states.Save(s); Changed?.Invoke(s);
+        s.Tell(new(DoneWords(FileEnd.Replace(job.File, ""), job.Total - job.Failed, job.Total), "check"));   // (wherever the person is by now: only the Import page showed it)
+    }
+    static readonly System.Text.RegularExpressions.Regex FileEnd = new(@"\.(xml|m3u8?|csv|txt|json|zip|xspf|pls)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    /// <summary>What the open pages say when an import finished, short enough for the chip and the bar's second line.</summary>
+    public static string DoneWords(string name, int got, int of)
+    {
+        var count = got == of ? $"{of} song{(of == 1 ? "" : "s")}" : $"{got} of {of} songs";
+        var full = $"Imported “{name}”: {count}";
+        return name.Length > 0 && full.Length <= 80 ? full : $"Your import is ready: {count}";
     }
 
     async Task HandleAsync(UserSession s, ImportJob job, ImportList list, ImportItem item, CancellationToken ct)

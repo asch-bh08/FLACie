@@ -46,7 +46,10 @@
     /* (it begins 240 px under the screen, held still there: with "backwards" every row further down was a layer of its own, moved again at every step of the
        scroll, 4i2. What is seen is the same: the tip-up runs from entry 0% to 130%) */
     @keyframes mv-fan { from, entry 0% { opacity: 0; transform: perspective(600px) translateY(44px) rotateX(-52deg) scale(.92); } entry 58.5% { opacity: 1; } }
-    :root:not(.pref-calm) main.content :is(.tracks:not(.virtual) > .track:nth-child(n+13), .tracks.virtual > .track) {
+    /* (two rules, not one with :is(): together the rows of the long list counted as an nth-child too and were all restyled at every step, 3y8) */
+    :root:not(.pref-calm) main.content .tracks.virtual > .track {
+      transform-origin: 50% 100%; animation: mv-fan linear; animation-delay: 0s; animation-timeline: view(); animation-range: entry -240px entry 130%; }
+    :root:not(.pref-calm) main.content .tracks:not(.virtual) > .track:nth-child(n+13) {
       transform-origin: 50% 100%; animation: mv-fan linear; animation-delay: 0s; animation-timeline: view(); animation-range: entry -240px entry 130%; }
     /* (a download's row is three times as tall as a song's: tipping from 600 px it came so near that it swelled past the page's edges) */
     @keyframes mv-fan-tall { from { opacity: 0; transform: perspective(2000px) translateY(44px) rotateX(-52deg) scale(.92); } 45% { opacity: 1; } }

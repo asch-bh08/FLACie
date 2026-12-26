@@ -25,7 +25,6 @@ else
         </section>
         <section class="jam-side" aria-label="The Jam">
             @if (jam.Status is { } st) { <p class="form-error">@st</p> }
-            @if (notice is not null) { <p class="hint" role="status">@notice</p> }
             @if (jam.InJam)
             {
                 <h2 class="k-section">@jam.GroupName</h2>
@@ -68,19 +67,11 @@ else
 </div>
 
 @code {
-    string? notice;
-    Action<string>? onNotice;
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        if (Live is { } l)
-        {
-            onNotice = m => { notice = m; InvokeAsync(StateHasChanged); };
-            l.Jam.Notice += onNotice;
-            _ = l.Jam.LoadGroupsAsync();
-        }
+        if (Live is { } l) _ = l.Jam.LoadGroupsAsync();
     }
-    public override void Dispose() { if (Live is { } l && onNotice is not null) l.Jam.Notice -= onNotice; base.Dispose(); }
     // Invite: the phone's share sheet, else the Jam's link copied (anyone signed in to this server opens it and joins)
     string? invited;
     async Task Invite()

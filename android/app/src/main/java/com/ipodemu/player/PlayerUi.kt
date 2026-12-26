@@ -2575,7 +2575,7 @@ private fun likedActions(app: App, nav: PlayerNav, tracks: List<Track>, title: S
     })
     if (tracks.isEmpty()) return@buildList
     add(PageAction("Play next", Glyph.NEXT) { tracks.asReversed().forEach { app.player.addNext(it) }; app.ui.say(if (tracks.size == 1) "1 song plays next" else "${tracks.size} songs play next") })
-    add(PageAction("Add to queue", Glyph.QUEUE) { tracks.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${tracks.size} songs to the queue") })
+    add(PageAction("Add to queue", Glyph.QUEUE) { tracks.forEach { app.player.addToQueue(it) }; app.ui.say("Added “$title” to the queue") })
     // asked first, with Undo, as the web's (1b7)
     add(PageAction("Clear all", Glyph.CLOSE) {
         nav.sheet = SheetSpec("Clear all liked songs?", "${com.ipodemu.library.offline.OfflineMath.songs(tracks.size)}. Every device you're signed in on follows.", listOf(
@@ -2622,7 +2622,7 @@ private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, na
         // in More, as the web's card: Play next and Add to queue for the whole page
         if (tracks.isNotEmpty()) {
             add(PageAction("Play next", Glyph.NEXT) { tracks.asReversed().forEach { app.player.addNext(it) }; app.ui.say(if (tracks.size == 1) "1 song plays next" else "${tracks.size} songs play next") })
-            add(PageAction("Add to queue", Glyph.QUEUE) { tracks.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${tracks.size} songs to the queue") })
+            add(PageAction("Add to queue", Glyph.QUEUE) { tracks.forEach { app.player.addToQueue(it) }; app.ui.say("Added “$title” to the queue") })
         }
     }
     val radioFrom = if (kind == DetailKind.ARTIST) title else tracks.firstOrNull()?.let { com.ipodemu.library.primaryArtist(it.albumArtist.ifEmpty { it.artist }) }

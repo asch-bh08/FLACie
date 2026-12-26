@@ -111,20 +111,24 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
                 }
             },
         ) {
-            val drift = if (held || turn.isRunning) 0f else sway
-            items.forEachIndexed { i, item ->
-                // the angle wrapped onto -180..180, so the arc loops
+            // each cover's angle, wrapped onto -180..180 so the arc loops, read where it is placed and drawn: read here, all of them were composed again
+            // 15 times a second for the sway alone (4l1)
+            fun angle(i: Int): Float {
                 var a = (i * step + turn.value) % (n * step); if (a > n * step / 2) a -= n * step; if (a < -n * step / 2) a += n * step
-                a += drift
-                if (kotlin.math.abs(a) <= 80f) {
-                    val rad = Math.toRadians(a.toDouble())
-                    val dx = radius * kotlin.math.cos(rad).toFloat()
-                    val x = if (right) w - dx - coverD / 2 else dx - coverD / 2
-                    val y = h / 2 + radius * kotlin.math.sin(rad).toFloat() - coverD / 2
+                return a + if (held || turn.isRunning) 0f else sway
+            }
+            val shown by remember(turn, n) { derivedStateOf { (0 until n).filter { abs(angle(it)) <= 80f } } }
+            for (i in shown) androidx.compose.runtime.key(i) {
+                val item = items[i]
+                run {
                     val front = i == chosen
-                    val fade = (1f - (kotlin.math.abs(a) - 50f).coerceAtLeast(0f) / 30f).coerceIn(0f, 1f)
                     Box(
-                        Modifier.offset(x, y).lively().size(coverD).graphicsLayer { val k = if (front) 1.15f else 1f; scaleX = k; scaleY = k; alpha = fade }
+                        Modifier.offset {
+                            val rad = Math.toRadians(angle(i).toDouble()); val dx = radius * kotlin.math.cos(rad).toFloat()
+                            val x = if (right) w - dx - coverD / 2 else dx - coverD / 2
+                            val y = h / 2 + radius * kotlin.math.sin(rad).toFloat() - coverD / 2
+                            androidx.compose.ui.unit.IntOffset(x.roundToPx(), y.roundToPx())
+                        }.lively().size(coverD).graphicsLayer { val k = if (front) 1.15f else 1f; scaleX = k; scaleY = k; alpha = (1f - (abs(angle(i)) - 50f).coerceAtLeast(0f) / 30f).coerceIn(0f, 1f) }
                             .clip(CircleShape).background(sc.card)
                             .then(if (front) Modifier.border(2.dp, sc.accent, CircleShape) else Modifier)
                             .clickable { if (front) item.play() else bring(i) }

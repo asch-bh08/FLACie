@@ -1581,7 +1581,7 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
                         if (words.isNotEmpty()) KitTxt(words, KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
                     }
                 }
-                if (greets) SearchHello(quiet = typing || app.ui.homeSearching, hint) else hint()
+                if (greets && app.ui.loginMode.isNotEmpty()) SearchHello(quiet = typing || app.ui.homeSearching, hint) else hint()
             }
             androidx.compose.foundation.text.BasicTextField(field, { field = it; app.ui.searchQuery = it.text; if (it.text.isNotEmpty()) app.ui.homeSearching = true },
                 Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { typing = it.isFocused }.semantics { contentDescription = "Search" },

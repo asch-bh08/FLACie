@@ -255,17 +255,19 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     }
                 }
             }) {
-                for (k in 0 until n) {
-                    val o = DialLayout.offset(k, pos.value, n)
-                    val al = DialLayout.alpha(o, out)
-                    if (al <= .02f) continue
-                    val a = DialLayout.angle(o); val s = DialLayout.scale(o); val d = arc.cover
-                    val x = arc.cx + arc.radius * Math.cos(a).toFloat(); val y = arc.cy + arc.radius * Math.sin(a).toFloat()
+                // where each cover stands is read as it is placed and drawn, not here: read here, every cover was composed again at each step of a turn (4l1)
+                val shown by remember(pos, n, out) { androidx.compose.runtime.derivedStateOf { (0 until n).filter { DialLayout.alpha(DialLayout.offset(it, pos.value, n), out) > .02f } } }
+                for (k in shown) androidx.compose.runtime.key(k) {
+                    val d = arc.cover
                     val on = k == pick && centre == null
                     val shape = RoundedCornerShape((d * .2f).dp)
                     val it = all[k]
-                    ArtImage(it.artKey, Modifier.offset((x - d / 2).dp, (y - d / 2).dp).lively().size(d.dp)
-                        .graphicsLayer { alpha = al; scaleX = s; scaleY = s }
+                    ArtImage(it.artKey, Modifier.offset {
+                            val a = DialLayout.angle(DialLayout.offset(k, pos.value, n))
+                            val x = arc.cx + arc.radius * Math.cos(a).toFloat(); val y = arc.cy + arc.radius * Math.sin(a).toFloat()
+                            androidx.compose.ui.unit.IntOffset((x - d / 2).dp.roundToPx(), (y - d / 2).dp.roundToPx())
+                        }.lively().size(d.dp)
+                        .graphicsLayer { val o = DialLayout.offset(k, pos.value, n); val s = DialLayout.scale(o); alpha = DialLayout.alpha(o, out); scaleX = s; scaleY = s }
                         .border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                         .clickable { choose(k) }
                         .semantics { contentDescription = (if (onList) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },

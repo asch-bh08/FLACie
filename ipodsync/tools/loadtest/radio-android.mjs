@@ -214,7 +214,7 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   // Last of all: run before the heart, everything after it went red (runs 51828045083, 51862280042). Next station, round your two, tunes the song's station in again
   const fits = []; const fitCheck = (...a) => fits.push(a); fs.mkdirSync(SHOTS, { recursive: true });
   const isOpen = () => (dump() ?? []).some((n) => /^Close Now Playing/.test(label(n)));
-  const openNp = async () => { for (let i = 0; i < 4 && !isOpen(); i++) { const b = (dump() ?? []).find((n) => /Open Now Playing/.test(label(n))); if (b) sh(`input tap ${Math.round(b.x1 + (b.x2 - b.x1) * .3)} ${b.cy}`); await sleep(2000); } };   // on the title: the bar's middle is the DJ button, and its sheet covered every picture (26 Dec)
+  const openNp = async () => { for (let i = 0; i < 4 && !isOpen(); i++) { const b = (dump() ?? []).find((n) => /Open Now Playing/.test(label(n))); if (b) sh(`input tap ${Math.round(b.x1 + (b.x2 - b.x1) * .3)} ${b.cy}`); await sleep(2500); step(`open-np-${i}`); log(`open-np ${i}: tapped ${b ? `${b.x1},${b.y1}-${b.x2},${b.y2} "${label(b)}"` : 'nothing'}; ${onScreen().slice(0, 200)}`); } };   // on the title: the bar's middle is the DJ button, and its sheet covered every picture (26 Dec)
   const onB = () => { const d = mediaSession().description ?? ''; return d.startsWith(B.title + ',') && /LAB DANCE/.test(d); };
   try {
     if (!/LAB DANCE/.test(mediaSession().description ?? '')) await inShade(/^Next station$/);

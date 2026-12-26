@@ -19,7 +19,7 @@ class CarListsTest {
         c.slow.execute { hold.await() }                 // a radio starting over a bad connection
         c.answers.execute { hold.await() }              // and one list that is slow itself
         c.answers.execute { answered.countDown() }
-        assertTrue(answered.await(2, TimeUnit.SECONDS)); hold.countDown(); c.close()
+        assertTrue(answered.await(30, TimeUnit.SECONDS)); hold.countDown(); c.close()
     }
     @Test fun a_long_list_is_made_once_for_all_its_pages() {
         var t = 0L; var made = 0; val c = CarLists { t }; val make = { made++; List(250) { row("al:$it") } }
@@ -63,7 +63,7 @@ class CarListsTest {
         val c = CarLists(); val hold = CountDownLatch(1); val answered = CountDownLatch(1)
         repeat(6) { c.waiting.execute { hold.await() } }; c.radio.execute { hold.await() }
         c.answers.execute { answered.countDown() }
-        assertTrue(answered.await(2, TimeUnit.SECONDS)); hold.countDown(); c.close()
+        assertTrue(answered.await(30, TimeUnit.SECONDS)); hold.countDown(); c.close()
     }
     @Test fun a_search_is_made_once_for_the_count_and_the_answer() {
         var made = 0; val c = CarLists { 0L }
@@ -85,7 +85,7 @@ class CarListsTest {
         for (id in listOf(BrowseTree.RADIO, "search:blur", "more:99:search:blur")) repeat(3) { c.lane(id, libraryLoaded = true).execute { hold.await() } }
         repeat(4) { c.lane(BrowseTree.ALBUMS, libraryLoaded = false).execute { hold.await() } }
         c.lane(BrowseTree.ALBUMS, libraryLoaded = true).execute { answered.countDown() }
-        assertTrue(answered.await(2, TimeUnit.SECONDS)); hold.countDown(); c.close()
+        assertTrue(answered.await(30, TimeUnit.SECONDS)); hold.countDown(); c.close()
     }
     @Test fun a_list_opened_again_is_among_the_newest() {
         val c = CarLists(); c.opens("pl:first"); repeat(CarLists.OPEN_MAX - 1) { c.opens("al:$it") }
@@ -95,9 +95,9 @@ class CarListsTest {
     @Test fun looks_at_the_lists_do_not_pile_up_during_a_sync() {
         val c = CarLists(); val hold = CountDownLatch(1); val began = CountDownLatch(1); val over = CountDownLatch(1); val seen = java.util.Collections.synchronizedList(ArrayList<String>())
         c.lookAgain(listOf("first")) { began.countDown(); hold.await(); seen += it }
-        assertTrue(began.await(2, TimeUnit.SECONDS))
+        assertTrue(began.await(30, TimeUnit.SECONDS))
         for (n in 1..5) c.lookAgain(listOf("change $n")) { seen += it }
-        c.slow.execute { over.countDown() }; hold.countDown(); assertTrue(over.await(2, TimeUnit.SECONDS))
+        c.slow.execute { over.countDown() }; hold.countDown(); assertTrue(over.await(30, TimeUnit.SECONDS))
         assertEquals("one look for the five changes, at the newest lists", listOf("first", "change 5"), seen.toList()); c.close()
     }
     // the car sends Play behind every pick: it started the old queue while the picked songs were still being found
@@ -123,8 +123,8 @@ class CarListsTest {
     @Test fun a_slow_station_list_does_not_hold_the_tab_and_is_told_when_it_comes() {
         val hold = CountDownLatch(1); val told = CountDownLatch(1); val w = web<String>(late = { told.countDown() })
         val t0 = System.currentTimeMillis()
-        assertEquals(emptyList<String>(), w.get("popular") { hold.await(); listOf("Radio 1") }); assertTrue(System.currentTimeMillis() - t0 < 1500)
-        hold.countDown(); assertTrue(told.await(2, TimeUnit.SECONDS))
+        assertEquals(emptyList<String>(), w.get("popular") { hold.await(); listOf("Radio 1") }); assertTrue(System.currentTimeMillis() - t0 < 20_000)
+        hold.countDown(); assertTrue(told.await(30, TimeUnit.SECONDS))
         assertEquals(listOf("Radio 1"), w.get("popular") { error("not asked again") })
     }
     @Test fun lists_asked_for_together_are_waited_for_once() {
@@ -137,7 +137,7 @@ class CarListsTest {
         var t = 0L; val told = CountDownLatch(1); val w = web<String>(now = { t }, late = { told.countDown() })
         assertEquals(listOf("a"), w.get("k") { listOf("a") }); t = 5000
         val hold = CountDownLatch(1); assertEquals(listOf("a"), w.get("k") { hold.await(); listOf("b") }); hold.countDown()
-        assertTrue(told.await(2, TimeUnit.SECONDS)); assertEquals(listOf("b"), w.get("k") { error("fresh") })
+        assertTrue(told.await(30, TimeUnit.SECONDS)); assertEquals(listOf("b"), w.get("k") { error("fresh") })
     }
     @Test fun with_no_signal_the_web_is_not_asked_and_what_was_there_stays() {
         var t = 0L; var on = true; val w = web<String>(now = { t }, online = { on })

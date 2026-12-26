@@ -2,8 +2,9 @@
 //   node squad/test/check.mjs --walk "lyrics-timing-android.mjs --part usual" "lyrics-timing-android.mjs --part hard" "lyrics-timing-android.mjs --part sizes" "lyrics-timing-android.mjs --part speed" --no-wait
 // usual: away until asked for in More, in reach while the words scroll, 0.1 s a press, held it goes on; lines the server put right are followed. hard: no words, plain words, an
 // error, no connection. sizes: six screens with very long lines. speed: opening and scrolling, on Android's own clocks (runs on an older app too, to compare).
+// --part speed --beside b149.110: that released beta and this build on the same emulator, in turns (old, new, old, new), so the numbers can be set side by side.
 // Where the words are is read from the song: a tap on a line starts it there, and the media session says at which moment.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,20 @@ const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ?
 const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/lyrics-timing'), PART = arg('part', 'usual');
 setAdb(arg('adb', '')); fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
+// each build in a run of its own: this walk again, with that build put on the emulator first
+if (PART === 'speed' && arg('beside', '') && !arg('apk', '')) {
+  const tag = arg('beside', ''), list = await (await fetch('https://api.github.com/repos/asch-bh08/FLACie/releases?per_page=30', { headers: { 'user-agent': 'walk' } })).json();
+  const url = list.find((r) => r.tag_name.endsWith(tag))?.assets.find((a) => a.name.endsWith('.apk'))?.browser_download_url; if (!url) throw new Error(`no released app ${tag}`);
+  fs.mkdirSync('/tmp/beside', { recursive: true }); fs.writeFileSync('/tmp/beside/old.apk', Buffer.from(await (await fetch(url)).arrayBuffer()));
+  const built = fs.readdirSync('/tmp/apk').find((f) => f.endsWith('.apk')); let failed = 0;
+  for (const [name, apk] of [['before', '/tmp/beside/old.apk'], ['after', `/tmp/apk/${built}`], ['before', '/tmp/beside/old.apk'], ['after', `/tmp/apk/${built}`]]) {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2), '--apk', apk], { encoding: 'utf8', timeout: 900000, maxBuffer: 64 << 20 });
+    for (const l of `${r.stdout}${r.stderr}`.split('\n').filter(Boolean)) console.log(l.startsWith('SPEED') ? `NUMBER ${name} ${l.slice(6)}` : l);
+    // (the older app may miss what is new; only this build's answers count)
+    if (name === 'after' && r.status !== 0) failed = 1;
+  }
+  process.exit(failed);
+}
 const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--wavsec', '180'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
@@ -67,6 +82,7 @@ const lineAt = async (re) => {
 const near = (ms, want) => typeof ms === 'number' && Math.abs(ms - want) <= 60;
 
 requireEmulator(); await requireMock(MOCK);
+if (arg('apk', '')) { const adb = arg('adb', 'adb'); try { execFileSync(adb, ['uninstall', PKG]); } catch { } execFileSync(adb, ['install', '-r', arg('apk', '')]); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); }
 if (PART === 'speed') for (const s of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${s} 1`);   // as on a phone: with its motion and blur
 await signIn(DEVICE_MOCK); await sleep(5000);
 for (let i = 0; i < 4; i++) { const g = at(await look(), /^Got it$/); if (!g) break; tapNode(g); await sleep(900); }

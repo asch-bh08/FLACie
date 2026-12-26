@@ -50,9 +50,9 @@ test('share an album: the link opens it, signing in comes back to it, and it pla
   await expect(p2).toHaveURL(link, { timeout: 20_000 });
   await expect(p2.getByText('Shared by')).toBeVisible({ timeout: 20_000 });
   await expect(p2.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
-  await expect.poll(() => hue(p2, '.pb-play')).toBe(worn);
+  await expect.poll(() => hue(p2, '.pl-play')).toBe(worn);
   await p2.screenshot({ path: 'test-results/shots/1o6-shared.png' });
-  await p2.locator('.share-page .pb-play').click();
+  await p2.getByRole('button', { name: 'Play', exact: true }).first().click();
   await expect(p2.getByRole('button', { name: 'Open Now Playing' })).toBeVisible({ timeout: 20_000 });
   await p2.getByRole('button', { name: 'Save to my playlists' }).click();
   await expect(p2.getByText('Saved as')).toBeVisible();

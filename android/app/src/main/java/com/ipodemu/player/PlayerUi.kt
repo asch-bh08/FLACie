@@ -763,11 +763,7 @@ fun TrackRow(
     @Suppress("NAME_SHADOWING") val owned = owned || com.ipodemu.library.TapToEar.byName(t)
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
     // (on its album's page nor of a download nobody asked for: "Couldn't download" stood under every one)
-    val coming = index != null && com.ipodemu.library.TapToEar.byName(t)
-    if (coming) LaunchedEffect(t.path) { delay(350); app.library.hearAhead(t) }
-    // (once it can be heard: what it streams as; when its file is in, its format like every song, 4l8)
-    val heard = if (coming) com.ipodemu.library.TapToEar.rowLabel(t) else null
-    val tagged = !coming && isTagged(t, showNew = !badgeShown && look == null)
+    val tagged = !(index != null && com.ipodemu.library.TapToEar.byName(t)) && isTagged(t, showNew = !badgeShown && look == null)
     val offlineDim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(t.path, snap.signal) { app.player.onPhone(t) }
     val right = remember(t, fav, rCode, hw) { if (hw) null else swipeAction(rCode, app, t, fav) }
     val left = remember(t, fav, lCode, hw) { if (hw) null else swipeAction(lCode, app, t, fav) }
@@ -857,8 +853,7 @@ fun TrackRow(
             val sub = remember(t.artist, t.album, kind, dropAlbum) { NoCut.songLine(kind, t.artist, t.album, dropAlbum) }
             val tooLong = remember(t.path, kind, rowWidth, cfg.fontScale) { { dropAlbum = true } }
             val lead = look != null && narrow && Tweaks.badges
-            if (heard != null) KitTxt(if (narrow || sub.isEmpty()) heard else "$heard · $sub", KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else StreamingInk)
-            else if (owned) { if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong) }
+            if (owned) { if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong) }
             else if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 fmtLabel?.let { PlTag(it, if (hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) }
                 // the library's own source (Jellyfin) is the usual case and says nothing on a narrow row: it cut the artist short (owner, 13 Dec)
@@ -3258,39 +3253,6 @@ internal fun sayNoStream(app: App, title: String, st: DownloadStatus?) {
     else app.ui.say("Getting “$title”: it plays as soon as it's found")
 }
 
-/** The top of a list opened by its link (4l7): as an album's or playlist's page, its cover is Play, with Shuffle, Share and More under the name; Import is a button of its own. */
-@Composable
-private fun LinkedListHead(a: com.ipodemu.library.LinkAnswers.ListOf, nav: PlayerNav, snap: PlayerSnap, onImport: () -> Unit) {
-    val app = LocalApp.current
-    val libRev = rememberLibRev(app.library)
-    // one catalog (4l0): what the library lacks plays as well, in the list's own order
-    val songs = remember(a, libRev) { val other = otherSongs(app); a.tracks.mapNotNull { (ar, ti, _) -> app.library.findSong(ti, ar) ?: other?.invoke(com.ipodemu.library.RadioStations.Song(ti, ar, 0L)) }.distinctBy { it.path } }
-    val covers = remember(songs) { com.ipodemu.library.SearchLayout.listCovers(songs.filterNot(com.ipodemu.library.TapToEar::byName)) }
-    val art = covers.firstOrNull() ?: songs.firstOrNull()?.artKey
-    val cols = rememberPageColours(art); val fill = Color(cols.main)
-    val play = rememberPagePlay(songs, a.name, null, snap)
-    val since = remember(a) { 0L }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        PlayCover(a.name, fill, Color(DesignColour.readableOn(cols.main)), play.on, play.press.takeIf { songs.isNotEmpty() }, FullPage.disc(120f)) {
-            Box(Modifier.size(120.dp).clip(RoundedCornerShape(14.dp))) {
-                if (covers.size == 4) Column(Modifier.fillMaxSize()) { for (r in 0..1) Row(Modifier.weight(1f)) { for (k in 0..1) ArtImage(covers[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), corner = 0.dp) } }
-                else ArtImage(art, Modifier.fillMaxSize(), corner = 0.dp)
-            }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SerifTitle(a.name, size = if (a.name.length > SleeveText.LONG_TITLE) 22f else 26f, maxLines = 4)
-            KindFacts("Playlist", "${a.count} ${if (a.count == 1) "song" else "songs"}", size = 13f, upper = false, maxLines = 3, mono = false)
-            if (songs.isNotEmpty()) PageIcons(a.name, "Playlist", art, listOf(
-                PageAction("Shuffle", Glyph.SHUFFLE) { app.player.play(songs, songs.indices.random(), true, a.name, null) },
-                PageAction("Share", Glyph.SHARE) { shareSongs(app, "playlist", a.name, songs) },
-                PageAction("Play next", Glyph.NEXT) { songs.asReversed().forEach { app.player.addNext(it) }; app.ui.say(if (songs.size == 1) "1 song plays next" else "${songs.size} songs play next") },
-                PageAction("Add to queue", Glyph.QUEUE) { songs.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${songs.size} songs to the queue") },
-            ), emptyList(), nav, since, Modifier.offset(x = (-13).dp))
-        }
-    }
-    GlossPill("Import", onImport, Modifier.padding(start = 16.dp, bottom = 4.dp), icon = Glyph.IMPORT, height = 40.dp)
-}
-
 @Composable
 private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
@@ -3322,7 +3284,17 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
             is com.ipodemu.library.LinkAnswers.Song -> LaunchedEffect(a) { if (com.ipodemu.library.LinkAnswers.stillHolds(app.ui.searchQuery, url)) { app.ui.linkedSong = a; app.ui.searchQuery = com.ipodemu.library.LinkAnswers.searchFor(a) } }
             is com.ipodemu.library.LinkAnswers.ListOf -> {
                 LaunchedEffect(a) { app.ui.linkedList = url to a }
-                LinkedListHead(a, nav, snap) { pendingImportLink = url; nav.push(Screen.Import) }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        KitTxt(a.name, KitStyle.BODY, ipod = 18f, weight = FontWeight.Bold, maxLines = 3)
+                        KitTxt("${a.count} ${if (a.count == 1) "song" else "songs"}", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                    }
+                    GlossPill("Play", {
+                        val mine = a.tracks.mapNotNull { (ar, ti, _) -> app.library.findSong(ti, ar) }
+                        if (mine.isNotEmpty()) app.player.play(mine, 0, null) else a.tracks.firstOrNull()?.let { (ar, ti, al) -> playSong(ar, ti, al, 0, null) }
+                    }, height = 36.dp)
+                    GlossPill("Import", { pendingImportLink = url; nav.push(Screen.Import) }, height = 36.dp)
+                }
                 // the songs the library has as its own rows, with their covers (queue item 3, as the web); the rest as catalog rows
                 // with results under it (4l2) its first songs, the rest a step at a time as every list
                 val rows = a.tracks.take(100)

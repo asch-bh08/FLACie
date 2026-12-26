@@ -9,10 +9,10 @@
         if (gone.Contains(t.Path)) continue;
         var now = Player.Current?.Path == t.Path;
         var fmt = QuickFormats.Of(t);
-        var other = t.Path.StartsWith(StreamLabel.Prefix); var plain = Plain || other; var heard = other ? StreamOf?.Invoke(t) : null;   // a song that is no file here says nothing about that (4l0)
+        var other = t.Path.StartsWith(StreamLabel.Prefix); var plain = Plain || other;   // a song that is no file here says nothing about that (4l0)
         var picked = selected.Contains(idx);
         @* the song whose menu is open stays lit with a ring, so it is plain which song the menu is for (owner, 20 Dec, 3k5) *@
-        <li class="track @(now ? "now" : "") @(other && QuietWaiting ? "coming" : "") @(picked ? "picked" : "") @(Owned ? "owned" : "") @(menu == idx ? "held" : "")" data-song="@(selecting ? null : t.Path)" data-testid="@(other && QuietWaiting ? "coming-song" : null)" data-ahead="@(other ? AheadGroup : null)" data-ahead-key="@(other && AheadGroup is not null ? StreamAhead.Key(t.Artist, t.Title) : null)">
+        <li class="track @(now ? "now" : "") @(other && QuietWaiting ? "coming" : "") @(picked ? "picked" : "") @(Owned ? "owned" : "") @(menu == idx ? "held" : "")" data-song="@(selecting ? null : t.Path)" data-testid="@(other && QuietWaiting ? "coming-song" : null)">
             @if (selecting)
             {
                 <button class="track-pick" aria-pressed="@(picked ? "true" : "false")" aria-label="Select @t.Title" @onclick="() => Pick(idx)" title="Select @t.Title"><Icon Name="@(picked ? "check" : "plus")" Size="18" /></button>
@@ -23,7 +23,7 @@
                 <span class="track-text">
                     <span class="track-title">@Lib.DisplayTitle(t)</span>
                     @* the meaningful tags again, before the artist: a playlist on a phone shows them here instead of beside the time (design-i-playlists.css), as the phone app does *@
-                    <span class="track-sub">@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud && !plain) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud && !Owned && !Plain) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@if (heard is not null) { <span class="stream-tag" data-testid="stream-tag">@heard</span><span class="ts-artist">@t.Artist</span> } else { @t.Artist }@if (ShowAlbum && t.Album.Length > 0) { <span class="ts-album"> · @t.Album</span> }@if (t.Year > 0) { <span class="ts-year"> · @t.Year</span> }</span>
+                    <span class="track-sub">@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud && !plain) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud && !Owned && !Plain) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@if (ShowAlbum && t.Album.Length > 0) { <span class="ts-album"> · @t.Album</span> }@if (t.Year > 0) { <span class="ts-year"> · @t.Year</span> }</span>
                     @if (!(other && QuietWaiting)) { <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /> }
                 </span>
             </button>
@@ -120,10 +120,6 @@
     [Parameter] public Action<WaitingSong>? OnFetch { get; set; }
     /// <summary>An album's page: a song that is no file here says no word about its download, which comes by itself (1o0, as on the phone).</summary>
     [Parameter] public bool QuietWaiting { get; set; }
-    /// <summary>What a song that is no file here streams as, once it can be heard ("Streaming · 131 kbps · AAC", 4l8); null: not yet, its row says nothing.</summary>
-    [Parameter] public Func<Track, string?>? StreamOf { get; set; }
-    /// <summary>The page's <see cref="StreamAhead"/> group: its rows on screen have their stream looked up ahead.</summary>
-    [Parameter] public string? AheadGroup { get; set; }
     RenderFragment LoudRow(WaitingSong w) => @<li class="track pending @(w.Failed ? "failed" : "")" data-testid="pending-song" aria-disabled="true">
         <span class="track-main"><Cover Size="@ThumbSize" /><span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span>
             <span class="pending-state" data-testid="pending-state">@w.Status@if (w.Percent is { } pc) {<span class="pending-bar" aria-hidden="true"><i style="width:@(pc)%"></i></span>}</span></span></span>

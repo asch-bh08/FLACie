@@ -25,9 +25,8 @@ for (const [name, w, h] of [['smallest phone', 320, 568], ['phone', 390, 844], [
     await page.goto('/s/' + String(made.url ?? made.id).split('/').pop()); await expect(page.getByText('Shared by')).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => (await look(page)).menus).toBe(album.menus); await page.waitForTimeout(600); const shared = await look(page); await seen('shared');
     // (its words were squeezed to three lines and cut off at the side)
-    expect(await page.getByRole('button', { name: 'Save to my playlists' }).evaluate((b) => { const r = b.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(b); const w = t.getBoundingClientRect(), c = b.closest('.pl-main')!.getBoundingClientRect(); return w.left >= r.left - 1 && w.right <= r.right + 1 && r.right <= c.right + 1 && w.height < 30; })).toBe(true);
-    // the same buttons as the album's page (4l7): the cover is Play, then Shuffle, Share and More
-    await expect(page.locator('.share-page .pb-play')).toBeEnabled(); for (const b of ['Shuffle', 'Share', 'More']) await expect(page.locator('.share-page .page-buttons').getByRole('button', { name: b, exact: true })).toBeVisible();
+    expect(await page.getByRole('button', { name: 'Save to my playlists' }).evaluate((b) => { const r = b.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(b); const w = t.getBoundingClientRect(), c = b.closest('.pl-hero')!.getBoundingClientRect(); return w.left >= r.left - 1 && w.right <= r.right + 1 && r.right <= c.right + 1 && w.height < 30; })).toBe(true);
+    expect((await page.locator('.share-page .pl-shuffle').boundingBox())!.width).toBeGreaterThanOrEqual(90);
     expect(shared).toEqual(album);
 
     await page.getByRole('button', { name: 'Save to my playlists' }).click(); await page.locator('main').getByRole('link', { name: `One colour ${w}` }).click();

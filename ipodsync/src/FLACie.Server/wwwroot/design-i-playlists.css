@@ -15,14 +15,10 @@
   --pl-glass: color-mix(in srgb, var(--ink) 6%, transparent); --pl-rim: color-mix(in srgb, var(--ink) 14%, transparent); }
 
 .share-page { --np-accent: var(--accent); --tone: var(--surface-3); --tonefg: var(--ink); }
-/* Save to my playlists on a line of its own under the page's top (4l7), its words whole (1o6) */
-.share-page .share-save { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 14px; }
-.share-page .share-save .btn { min-height: 44px; }
-/* an album's song that streams until its file is in (4l8): beside the artist where there is room, else instead of it (the album's top names it) */
-.stream-tag { color: #6db3ff; }
-.stream-tag + .ts-artist::before { content: " · "; }
-:root[data-theme="light"] .stream-tag { color: #1c4c8c; }
-@media (max-width: 700px) { .stream-tag + .ts-artist { display: none; } }
+/* the words of Save to my playlists on one line, a line of its own where the two round it leave no room: it was squeezed to three lines and cut off at the side (1o6, 26 Dec) */
+main.content .share-page .pl-hero .chips { flex-wrap: wrap; }
+body main.content .share-page .pl-hero .chips > .btn.pl-shuffle { min-width: 96px; }
+main.content .share-page .pl-hero .chips > .btn.ghost { flex: 1 0 max-content; width: auto; max-width: 100%; padding-inline: 4px; }
 
 /* ---- the hero: a glass card with the cover blurred behind it; cover left, text right ---- */
 .pl-hero { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; margin: 0 0 22px; padding: 24px;

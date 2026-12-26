@@ -4,7 +4,7 @@ import { signIn } from './sharp-helpers';
 
 // 1o0 (24 Dec): an album with songs the library lacks shows them like its other songs, numbered in their place, with no word and no button; the server is asked for them as
 // the page opens. The stand-in catalogue and download stack run in here (as in 1i-download-tags.spec.ts): nothing is ever found, so the rows stay.
-const FM = Number(process.env.FM_PORT || 8197), asked: string[] = []; let away = false, hears = false;   // away: the catalogue answers nothing
+const FM = Number(process.env.FM_PORT || 8197), asked: string[] = []; let away = false;   // away: the catalogue answers nothing
 const song = (n: number, title: string) => ({ id: 8800 + n, title, duration: 200, track_position: n, disk_number: 1, artist: { name: 'Brass Monkeys' }, album: { id: 8800, title: 'Brass Album 1' } });
 const SONGS = ['Velvet 9', 'Copper Rain', 'Orbit 10', 'Harbour 11', 'Lantern 12', 'Tin Parade'].map((t, i) => song(i + 1, t));
 const server = http.createServer((req, res) => {
@@ -12,7 +12,6 @@ const server = http.createServer((req, res) => {
     const u = new URL(req.url!, 'http://x'), p = u.pathname, json = (o: unknown) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (p === '/slskd/api/v0/searches' && req.method === 'POST') { asked.push(String(JSON.parse(body || '{}').searchText)); return json({}); }
     if (p.startsWith('/slskd/api/v0/searches/')) return json(u.searchParams.get('includeResponses') ? { responses: [] } : { isComplete: true, state: 'Completed', responseCount: 0 });
-    if (p === '/fm/resolve') { if (hears && /copper rain/i.test(body)) return json({ streamUrl: `http://127.0.0.1:${FM}/sound`, source: 'youtube', format: 'aac', bitrate: 131, durationSec: 200, bytes: 100000 }); res.writeHead(404); return res.end(); }
     if (away && !p.startsWith('/slskd')) { res.writeHead(503); return res.end(); }
     if (p === '/api.deezer.com/search/album' && /brass album/i.test(u.searchParams.get('q') ?? '')) return json({ data: [{ id: 8800, title: 'Brass Album 1', artist: { name: 'Brass Monkeys' }, nb_tracks: 6, record_type: 'album', cover_xl: '' }] });
     if (p === '/api.deezer.com/album/8800/tracks') return json({ data: SONGS });
@@ -61,21 +60,4 @@ test('missing songs of an album look like the others and are asked for without a
     await page.screenshot({ path: `test-results/shots/1o0-${w}.png` });
   }
   await coming.first().locator('.track-main').click(); await expect(page.locator('.player')).toContainText('Copper Rain', { timeout: 20_000 });
-});
-
-// 4l8: once a missing song can be heard its row says what it streams as; a song nobody has found yet still says nothing
-test('a song that can be heard says it streams, its kbps and its format', async ({ page }) => {
-  test.setTimeout(90_000); hears = true;
-  try {
-    await signIn(page); await services(page, true); await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 1' }).first().click();
-    const coming = page.getByTestId('coming-song'); await expect(coming).toHaveCount(2, { timeout: 30_000 });
-    await expect(coming.first().getByTestId('stream-tag')).toHaveText('Streaming · 131 kbps · AAC', { timeout: 30_000 }); await expect(coming.nth(1).getByTestId('stream-tag')).toHaveCount(0);
-    await expect(page.locator('.tracks > .track:not(.coming)').getByTestId('stream-tag')).toHaveCount(0);
-    for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) {
-      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
-      const r = await coming.first().evaluate((e) => { const s = e.querySelector('.stream-tag')!, a = e.querySelector('.track-main')!.getBoundingClientRect(), b = s.getBoundingClientRect(); return { whole: b.left >= a.left && b.right <= a.right + 1, tall: Math.round(e.getBoundingClientRect().height), plain: Math.round(document.querySelector('.tracks > .track:not(.coming)')!.getBoundingClientRect().height) }; });
-      expect(r.whole, `${w}`).toBe(true); expect(Math.abs(r.tall - r.plain), `${w}: as high as its neighbours`).toBeLessThanOrEqual(2);
-      await page.screenshot({ path: `test-results/shots/4l8-${w}.png` });
-    }
-  } finally { hears = false; }
 });

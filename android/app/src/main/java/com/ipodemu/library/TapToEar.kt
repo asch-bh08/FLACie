@@ -23,12 +23,8 @@ object TapToEar {
         Info(o.optString("source"), o.optString("format"), o.optInt("bitrate"))
     } catch (_: Exception) { null }
 
-    private val infos = androidx.compose.runtime.mutableStateMapOf<String, Info>()   // (a state: an album's row says it the moment it is known, 4l8)
+    private val infos = java.util.concurrent.ConcurrentHashMap<String, Info>()
     fun remember(t: Track, i: Info) { infos[t.path] = i }
-
-    /** An album row's label once a song that is no file here can be heard (4l8, as the web's StreamLabel.Row): "Streaming · 131 kbps · AAC"; null while nothing is known. */
-    fun rowLabel(t: Track): String? = infos[t.path]?.let(::rowLabel)
-    fun rowLabel(i: Info): String = listOf("Streaming", if (i.kbps > 0) "${i.kbps} kbps" else "", i.format.trim().uppercase()).filter { it.isNotEmpty() }.joinToString(" · ")
 
     /** "Streaming · YouTube · AAC 131k", or plain "Streaming" for a stream we know nothing more about. */
     fun label(t: Track): String = infos[t.path]?.let { i ->

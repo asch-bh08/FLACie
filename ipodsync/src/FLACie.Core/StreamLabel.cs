@@ -12,15 +12,6 @@ public static class StreamLabel
     /// <summary>A song played from this server's own address as it is (a stream, a live radio station), not a library file through /stream.</summary>
     public static bool IsDirect(Track t) => t.Path.StartsWith("/api/", StringComparison.Ordinal);
 
-    /// <summary>An album row's label once a song that is no file here can be heard (4l8): "Streaming · 131 kbps · AAC", from the address its stream was found at.</summary>
-    public static string Row(string url)
-    {
-        var q = System.Web.HttpUtility.ParseQueryString(url.StartsWith(Prefix, StringComparison.Ordinal) ? url[Prefix.Length..] : "");
-        return Row(q["fmt"] ?? "", int.TryParse(q["kbps"], out var k) ? k : 0);
-    }
-    public static string Row(string format, int kbps) =>
-        string.Join(" · ", new[] { "Streaming", kbps > 0 ? kbps + " kbps" : "", format.Trim().ToUpperInvariant() }.Where(x => x.Length > 0));
-
     public static string Of(Track t)
     {
         if (LiveRadio.IsLive(t)) return "DAB radio · on air";

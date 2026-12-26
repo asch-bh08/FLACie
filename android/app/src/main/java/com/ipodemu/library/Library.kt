@@ -385,16 +385,6 @@ class Library(ctx: Context, val art: ArtCache) {
         }
     }
 
-    private val hearing = kotlinx.coroutines.sync.Semaphore(3)
-    /** An album's song that is no file here, asked while its row is on screen (4l8): what it streams as is remembered for its label, and a tap plays at once. Stops with the row. */
-    suspend fun hearAhead(t: Track) {
-        if (!web.available || TapToEar.rowLabel(t) != null) return
-        hearing.acquire()
-        try { web.hasStreamOrStop(t.artist, t.title, t.durationMs)?.let { TapToEar.remember(t, it) } }
-        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* its row says nothing; the tap asks again */ }
-        finally { hearing.release() }
-    }
-
     /** A search row a tap may come for: its song, and the exact upload for a SoundCloud remix. */
     data class StreamRow(val artist: String, val title: String, val durationMs: Long, val url: String = "") { val key: String get() = aheadKey(artist, title, url) }
 

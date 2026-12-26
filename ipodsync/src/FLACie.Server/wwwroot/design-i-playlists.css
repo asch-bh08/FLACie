@@ -18,7 +18,7 @@
 /* the words of Save to my playlists on one line, a line of its own where the two round it leave no room: it was squeezed to three lines and cut off at the side (1o6, 26 Dec) */
 main.content .share-page .pl-hero .chips { flex-wrap: wrap; }
 body main.content .share-page .pl-hero .chips > .btn.pl-shuffle { min-width: 96px; }
-main.content .share-page .pl-hero .chips > .btn.ghost { flex: 1 0 auto; width: auto; max-width: 100%; white-space: nowrap; }
+main.content .share-page .pl-hero .chips > .btn.ghost { flex: 1 0 auto; width: auto; max-width: 100%; }
 
 /* ---- the hero: a glass card with the cover blurred behind it; cover left, text right ---- */
 .pl-hero { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; margin: 0 0 22px; padding: 24px;

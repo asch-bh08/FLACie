@@ -11,7 +11,9 @@ object LinkAnswers {
     data class Song(val artist: String, val title: String, val durationMs: Long, val artUrl: String?, val service: String, val exact: Boolean, val url: String) : Answer()
     data class ListOf(val name: String, val count: Int, val tracks: List<Triple<String, String, String>>,
         /** What its name is searched as under it (4l2): empty for a name that says nothing ("My playlist"), or from a server that doesn't say yet. */
-        val search: String = "") : Answer()
+        val search: String = "",
+        /** A FLACie share link (4l7): who shared it, and what ("song" or "playlist"); empty for a music service's list. */
+        val by: String = "", val of: String = "") : Answer()
     /** An artist page (owner, 11 Dec): search shows that artist, from the library and the catalog. */
     data class Artist(val name: String) : Answer()
     /** A person's profile: their public playlists, each read like a playlist link. */
@@ -83,7 +85,7 @@ object LinkAnswers {
             "list" -> {
                 val a = j.optJSONArray("tracks")
                 val rows = (0 until (a?.length() ?: 0)).map { i -> a!!.getJSONObject(i).let { Triple(it.optString("artist"), it.optString("title"), it.optString("album")) } }
-                ListOf(j.optString("name"), j.optInt("count", rows.size), rows, j.optString("search").trim())
+                ListOf(j.optString("name"), j.optInt("count", rows.size), rows, j.optString("search").trim(), j.optString("by").trim(), j.optString("of"))
             }
             "artist" -> Artist(j.optString("name")).takeIf { it.name.isNotBlank() }
             "profile" -> {

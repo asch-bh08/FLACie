@@ -81,7 +81,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **3r6** (owner, 21 Dec ~20:56): So: … next to Stop on the web now-playing bar; declutter generally; consistent, nice, quick animations everywhere.
 - [ ] **3r5** (owner, 21 Dec ~20:56): So: Stop small unasked changes; optimise everything; a tool that checks buttons, clipping, menus and pop-ups at every phone size (smallest, lowest resolution, every aspect ratio), on web desktop and mobile web.
 - [ ] **3r3** (owner, 21 Dec ~20:56): So: Professional feel; learn from Spotify without copying it; FLACie's own buttons stay, everything around them improves.
-- [ ] **3r2** (owner, 21 Dec ~20:56): So: Login screen (web + phone) made much cleaner; mockup first.
 - [ ] **3r1** (owner, 21 Dec ~20:56): So: Full feature sweep: every feature improved (not just checked), researched, faster, more reliable, never breaking; add missing pieces; e.g. 'make a version' (remix) is bad and unclear on mobile.
 - [ ] **3q9** (owner, 21 Dec ~20:49): So: Wish: build the iOS app without owning a Mac and install it by plugging the iPhone into a Windows PC, skipping the App Store.
 - [ ] **3q8** (owner, 21 Dec ~20:48): So: Question + wish: an iPhone/iPad version of FLACie; how soon is it possible.

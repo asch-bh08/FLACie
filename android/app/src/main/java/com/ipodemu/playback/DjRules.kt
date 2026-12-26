@@ -152,6 +152,22 @@ data class DjCue(val text: String, val caption: String, val clip: String?, val b
     }
 }
 
+/** (26 Dec, 4i7) Names as the phone's own DJ says them: the server's DjText.StripTags, so "Yellow (Remastered 2011)" is said as "Yellow". Pure, unit-tested. */
+object DjNames {
+    private val bracket = Regex("\\s*[(\\[][^)\\]]*\\b(?:live|remaster(?:ed)?|mono|stereo|deluxe|radio edit|single version|album version|feat|ft|featuring|version|edit|bonus track|explicit|clean)\\b[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE)
+    private val dash = Regex("\\s[-\u2013\u2014]\\s.*\\b(?:remaster(?:ed)?|live|mono|stereo|deluxe|edit|version|bonus|single|acoustic|demo)\\b.*$", RegexOption.IGNORE_CASE)
+    private val feat = Regex("\\s+(?:feat\\.?|ft\\.?|featuring)\\s+.*$", RegexOption.IGNORE_CASE)
+    private val bang = Regex("(?<=\\p{L})!(?=\\p{L})")
+
+    /** The title without its version tags and its own full stop; as it is when nothing would be left. */
+    fun title(s: String): String = feat.replace(dash.replace(bracket.replace(s, ""), ""), "").let(::plain).ifBlank { s.trim() }
+    /** The first name of a credit ("A;B", "A feat. B"), "" when the tag has none. */
+    fun artist(s: String): String = plain(feat.replace(s.split(';').firstOrNull { it.isNotBlank() }.orEmpty(), "")).takeUnless { it.equals("<unknown>", true) || it.equals("unknown artist", true) }.orEmpty()
+    /** [artist], or words for one the tag does not name. */
+    fun who(s: String): String = artist(s).ifBlank { "an unknown artist" }
+    private fun plain(s: String) = bang.replace(s.trim(), "i").let { if (it.endsWith(".") && it.count { c -> c == '.' } == 1) it.dropLast(1) else it }
+}
+
 /**
  * The DJ with no FLACie Web to ask (no signal in the car, the server down): a short line the phone makes itself and says in its own voice, so the DJ
  * doesn't just go quiet (owner, 3 Dec: "…"). Every other song, so it isn't on every one. Pure, unit-tested.
@@ -160,14 +176,15 @@ object OfflineDjLine {
     private val forms = listOf(
         "That was %1\$s. Next, %3\$s by %4\$s.",
         "%1\$s by %2\$s there. Here's %3\$s.",
-        "Still with you, even without signal. Up next, %3\$s by %4\$s.",
+        "Still with you. Up next, %3\$s by %4\$s.",
         "Coming up: %3\$s, from %4\$s.",
     )
     /** The cue for [nextTitle] after [prevTitle], or null on the songs it stays quiet for. [n]: how many songs have changed so far (picks the words). */
     fun cue(prevTitle: String, prevArtist: String, nextTitle: String, nextArtist: String, n: Int): DjCue? {
         if (n % 2 == 1 || nextTitle.isBlank()) return null
         val f = forms[(n / 2) % forms.size]
-        val text = String.format(f, prevTitle.ifBlank { "that one" }, prevArtist.ifBlank { "them" }, nextTitle, nextArtist.ifBlank { "someone good" })
+        val text = String.format(f, DjNames.title(prevTitle).ifBlank { "that one" }, DjNames.artist(prevArtist).ifBlank { "them" }, DjNames.title(nextTitle), DjNames.artist(nextArtist).ifBlank { "someone good" })
+            .replace("?.", "?").replace("!.", "!")
         return DjCue(text, text, null, backup = true)
     }
 }

@@ -120,6 +120,9 @@ object DjAskRunner {
 
     const val VOLUME_STEP = 0.15f
 
+    /** Hearts put on ([on]) or taken off: only a song that is not so already is turned over, so a like said twice never takes the heart away. */
+    fun <T> hearts(list: List<T>, on: Boolean, isOn: (T) -> Boolean, flip: (T) -> Unit) { for (t in list) if (isOn(t) != on) flip(t) }
+
     /** Carries [a]'s steps out in order. True when it changed anything. */
     fun <T> run(p: DjAskPlayer<T>, a: DjAskAnswer): Boolean {
         var any = false

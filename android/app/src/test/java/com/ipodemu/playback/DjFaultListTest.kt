@@ -12,7 +12,9 @@ import org.junit.Test
 
 /**
  * 4i7 (24 Dec): the phone's side of the points the DJ is held to (the list of 22 is on DjFaultListTests in ipodsync/tests/FLACie.Tests). The server understands and
- * writes for both; here is what the phone does by itself: hearing (4), asks answered without the server (1, 2, 3, 5, 21), one voice (9), only songs that are here (17).
+ * writes for both; here is what the phone does by itself, and where each is proved. Understanding: 1, 2, 3, 4 (here), 5 (OfflineEverydayTest, OfflineAskTest).
+ * Sound and queue: 6 (OfflineAskTest, DjAskTest), 7 no silence (DjAskGateTest, OfflineEverydayTest), 8 no late voice (DjAskGateTest), 9 (here), 10 (DjCoordinatorTest),
+ * 11 (here, OfflineEverydayTest). Script, the phone's own line: 12, 13, 14, 15, 16 (OfflineDjLineTest). Actions: 17 (here), 18 (here, OfflineEverydayTest, DjPlaylistEditsTest), 19, 20, 21 (here), 22 (DjAskGateTest).
  */
 class DjFaultListTest {
     private fun t(title: String, artist: String, genre: String = "Rock") = Track("jf:$artist/$title", title, artist, "Album", artist, genre, 1, 1, 200_000, 2009, true, null, 0, 0, TrackSource.JELLYFIN)
@@ -56,6 +58,38 @@ class DjFaultListTest {
         assertEquals(setOf("Hip-Hop"), ask("play some rap").songs.map { s -> all.first { it.path == s.path }.genre }.toSet())
     }
 
+    // 20, 21: a library with one artist all over it, a strong line and a weak one (the downloaded songs first, each half mixed)
+    @Test fun aMixIsFullAndNoArtistComesTwiceInARow() {
+        val big = (0 until 600).map { i -> t("Song $i", if (i % 5 == 0) "Main Act" else "Act ${i % 40}", if (i % 2 == 0) "Country" else "Hip-Hop") }
+        val here = big.filterIndexed { i, _ -> i % 3 == 0 }.mapTo(HashSet()) { it.path }
+        val l = object : OfflineAsk.Lib {
+            override fun songs() = big
+            override fun playlists() = emptyList<Pair<String, List<Track>>>()
+            override fun favourites() = emptyList<Track>()
+            override fun isDownloaded(path: String) = path in here
+        }
+        for (why in listOf(OfflineAsk.Why.NO_SERVER, OfflineAsk.Why.WEAK_SIGNAL)) for (said in listOf("play some music", "surprise me", "play some country", "no pop", "play song 7", "play music from 2009", "a mix of country and rap")) {
+            val a = OfflineAsk.answer(said, why, l); val m = "$why $said"
+            assertEquals(m, DjAskDo.PLAY, a.doThis); assertFalse(m, a.shuffle); assertTrue("$m: ${a.songs.size}", a.songs.size >= 60)
+            assertEquals(m, a.songs.size, a.songs.distinctBy { it.path }.size)
+            assertTrue(m, a.songs.zipWithNext().all { (x, y) -> x.artist != y.artist })
+            if (why == OfflineAsk.Why.WEAK_SIGNAL) assertTrue(m, l.isDownloaded(a.songs[1].path))
+        }
+    }
+
+    // 2, 5, 11: the same asks as the server's twin
+    @Test fun aMixOfTwoKindsTwoSongsQueuedAndTheVolumeAfterASong() {
+        for (said in listOf("make me a mix of rap and electronic", "play a mix of rap and electronic")) {
+            val a = ask(said); assertEquals(said, "Rap and electronic", a.title); assertEquals(said, setOf(lab, kid, fire, breathe).map { it.path }.toSet(), a.songs.map { it.path }.toSet())
+        }
+        for (said in listOf("chill", "play chill")) assertEquals(said, "Chill", ask(said).title)
+        val q = ask("queue firestarter then someone like you")
+        assertEquals(DjAskDo.UPNEXT, q.doThis); assertEquals(listOf(fire.path, adele.path), q.songs.map { it.path })
+        val v = ask("play firestarter and then turn it up")
+        assertEquals(listOf(DjAskDo.PLAY, DjAskDo.VOLUMEUP), v.allSteps.map { it.doThis }); assertEquals(fire.path, v.songs[0].path)
+        assertEquals("Your library", ask("shuffle my music").title)
+    }
+
     // 3
     @Test fun moreByThemIsWhoeverIsPlaying() {
         for (said in listOf("play more by them", "play something else by them", "play another one by him", "play their other songs")) {
@@ -94,6 +128,13 @@ class DjFaultListTest {
         assertEquals(asked, gate.said)
         gate.answerSaid()
         assertNotEquals(asked, gate.said)
+    }
+
+    // 19: "like this" for a song liked already, or named twice, leaves its heart on
+    @Test fun aLikeNeverUndoesOne() {
+        val liked = mutableSetOf("a"); fun flip(s: String) { if (!liked.remove(s)) liked += s }
+        DjAskRunner.hearts(listOf("a", "b", "b"), true, { it in liked }, ::flip); assertEquals(setOf("a", "b"), liked)
+        DjAskRunner.hearts(listOf("b", "b", "c"), false, { it in liked }, ::flip); assertEquals(setOf("a"), liked)
     }
 
     private class Player : DjAskPlayer<String> {

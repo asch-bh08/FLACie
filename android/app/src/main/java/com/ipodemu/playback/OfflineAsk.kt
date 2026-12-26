@@ -97,14 +97,21 @@ object OfflineAsk {
     }
 
     /** The same songs, no artist twice in a row wherever that can be (FLACie.Core's DjMix.Spread). */
-    fun spread(songs: List<Track>): List<Track> {
+    fun spread(songs: List<Track>, before: Track? = null): List<Track> {
         val left = songs.map { it to primaryArtist(it.artist) }.toMutableList(); val counts = left.groupingBy { it.second }.eachCount().toMutableMap()
-        val out = ArrayList<Track>(left.size); var last: String? = null
+        val out = ArrayList<Track>(left.size); var last = before?.let { primaryArtist(it.artist) }
         while (left.isNotEmpty()) {
             val most = counts.maxByOrNull { it.value }!!
             val i = (if (most.value * 2 > left.size && most.key != last) left.indexOfFirst { it.second == most.key } else left.indexOfFirst { it.second != last }).coerceAtLeast(0)
             val (t, a) = left.removeAt(i); counts[a] = counts.getValue(a) - 1; out.add(t); last = a
         }
+        return out
+    }
+
+    /** A mix of [list]: a random order with no artist twice in a row, after [before] when that plays first; on a weak signal the downloaded songs first, each half mixed by itself. */
+    internal fun mix(why: Why, lib: Lib, list: List<Track>, before: Track? = null): List<Track> {
+        val l = list.shuffled(); val out = ArrayList<Track>()
+        for (part in if (why == Why.WEAK_SIGNAL) l.partition { lib.isDownloaded(it.path) }.toList() else listOf(l)) out += spread(part.take(MAX - out.size), out.lastOrNull() ?: before)
         return out
     }
 
@@ -147,7 +154,7 @@ object OfflineAsk {
             if (previous.matches(s)) return control("previous", "")
             if (asked && againFromTop.matches(s)) return control("seek", "0")
             when {
-                playing != null && likeIt.matches(s) -> return DjAskAnswer(DjAskDo.FAVOURITE, "${playing.title} is in your liked songs.", listOf(songOf(playing)), intent = INTENT)
+                playing != null && likeIt.matches(s) -> return DjAskAnswer(DjAskDo.FAVOURITE, "${DjNames.title(playing.title)} is in your liked songs.", listOf(songOf(playing)), intent = INTENT)
             }
         }
 
@@ -171,7 +178,7 @@ object OfflineAsk {
         if (downloads.matches(s) || (shuffle && s.isEmpty()) || everything.matches(s) || whatever.matches(s)) {
             val list = if (downloads.matches(s)) all.filter { lib.isDownloaded(it.path) } else pool
             return if (list.isEmpty()) said(DjAskDo.NONE, if (offline) "No signal, and nothing is downloaded on this phone." else "I couldn't reach the server, and there's nothing on this phone to play.")
-            else play(localFirst(list.shuffled()), if (offline || downloads.matches(s)) "Downloads" else "Your library", true,
+            else play(if (shuffle) localFirst(list.shuffled()) else mix(why, lib, list), if (offline || downloads.matches(s)) "Downloads" else "Your library", shuffle,
                 if (offline) "No signal: shuffling your downloads." else if (weak) "Weak signal: shuffling your library, downloaded songs first." else "I couldn't reach the server: shuffling your library.")
         }
         if (s.isEmpty()) return generic(why)
@@ -192,9 +199,9 @@ object OfflineAsk {
             val g = feel.takeIf { it in genres }; val shelf = moods[feel]?.let { n -> HomeShelves.moods.first { it.name == n } }
             if (g == null && shelf == null) return@let
             if (feel == s && (findPlaylist(s, lib, exact = true) != null || findArtist(s, all, exact = true) != null || all.any { fold(it.title) == fold(s) })) return@let
-            val fits = pool.filter { t -> if (g != null) saysGenre(t.genre, g) else shelf!!.genres.any { t.genre.contains(it, true) } }.shuffled()
+            val fits = pool.filter { t -> if (g != null) saysGenre(t.genre, g) else shelf!!.genres.any { t.genre.contains(it, true) } }
             if (fits.isEmpty()) return said(DjAskDo.NONE, "${because}I can't find anything ${spoken(feel)} ${if (offline) "in your downloads" else "on this phone"}.")
-            return play(localFirst(spread(fits.take(60))), feel.replaceFirstChar { it.uppercase() }, false, "${because}something ${spoken(feel)}${if (offline) " from your downloads." else "."}")
+            return play(mix(why, lib, fits).take(60), feel.replaceFirstChar { it.uppercase() }, false, "${because}something ${spoken(feel)}${if (offline) " from your downloads." else "."}")
         }
 
         // what kind of thing was named, when the words say ("my pop playlist", "the album X", "the song X by Y", "songs by X", "X by Y"); else a bare
@@ -229,8 +236,8 @@ object OfflineAsk {
             Kind.SONG -> {
                 // the song, then the rest of what is on the phone shuffled, so the music doesn't stop in a dead zone
                 val first = playable.first()
-                val rest = all.filter { lib.isDownloaded(it.path) && it.path != first.path }.shuffled()
-                play(listOf(first) + rest, first.title, false, "${opening}playing ${first.title}$from")
+                val rest = all.filter { lib.isDownloaded(it.path) && it.path != first.path }
+                play(listOf(first) + mix(why, lib, rest, first), first.title, false, "${opening}playing ${DjNames.title(first.title)}$from")
             }
             Kind.ARTIST -> play(localFirst(playable.shuffled()), found.name, true, "${opening}shuffling ${found.name}$from")
             Kind.ALBUM, Kind.PLAYLIST -> play(playable, found.name, shuffle, "${opening}playing ${found.name}$from")
@@ -252,7 +259,6 @@ object OfflineAsk {
     internal fun because(why: Why) = when (why) { Why.NO_SIGNAL -> "No signal: "; Why.WEAK_SIGNAL -> "Weak signal: "; Why.NO_SERVER -> "I couldn't reach the server: " }
     internal fun where(why: Why) = if (why == Why.NO_SIGNAL) "in your downloads" else "on this phone"
     internal fun pool(why: Why, lib: Lib) = if (why == Why.NO_SIGNAL) lib.songs().filter { lib.isDownloaded(it.path) } else lib.songs()
-    internal fun first(why: Why, lib: Lib, list: List<Track>) = if (why == Why.WEAK_SIGNAL) OfflineFirst.list(list) { lib.isDownloaded(it.path) } else list
     internal fun likes(s: String) = likeIt.matches(s)
     internal fun isGenre(s: String) = s in genres || s == "dance"
     internal fun isMood(s: String) = s in moods || s in genres

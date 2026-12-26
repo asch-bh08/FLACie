@@ -694,7 +694,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // by path, so a hundred hearts don't bring up a hundred messages: the DJ says it once
         override fun favourite(list: List<Track>, on: Boolean) {
             val ud = App.of(ctx).userData
-            for (t in list) if (ud.isFavorite(t) != on) ud.flipFavoriteQuietly(t)
+            DjAskRunner.hearts(list, on, { ud.isFavorite(it) }) { ud.flipFavoriteQuietly(it) }
         }
         override fun station(kind: String, id: String, name: String) {
             val app = App.of(ctx)

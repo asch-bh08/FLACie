@@ -215,3 +215,13 @@ test('the dial is in the page from its first answer', async ({ page }) => {
   // only the one under the needle is drawn large, also after a jump along the dial
   await page.locator('.tuner-stop').last().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 }); await expect.poll(() => page.locator('.tuner-stop').evaluateAll((l) => l.filter((e) => +(e as HTMLElement).style.getPropertyValue('--z') > .95).length)).toBe(1);
 });
+
+// 26 Dec: a picture of the page had the needle on one station and the next one's name under the dial
+test('with nothing playing the needle stands on the station the page names, also after the window changes', async ({ page }) => {
+  await open(page, 1440, 900); await names(page);
+  const right = async (when: string) => { await expect(now(page)).toContainText('Press Play, or turn the dial');
+    await expect.poll(async () => { const n = await needle(page), name = (await page.locator(`.tuner-stop[data-stop="${n.id}"] .tuner-name`).textContent())!.trim(), says = (await now(page).locator('b').textContent())!.trim(); return name === says && n.off < 2 ? 'same' : `${name} (${Math.round(n.off)} px off), the page says ${says}`; }, { message: when }).toBe('same'); };
+  await right('just opened');
+  for (const w of [390, 1024, 320, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await right(`${w} wide`); }
+  await page.goto('/library'); await page.goBack(); await names(page); await right('come back to');
+});

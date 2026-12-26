@@ -33,14 +33,16 @@
 
     ElementReference reel;
     DotNetObjectReference<RadioTuner>? me;
-    string? shownOn = "\u0000"; int shownStops = -1;
+    string? shownOn = "\u0000", shownStops;
 
     protected override async Task OnAfterRenderAsync(bool first)
     {
         if (first) me = DotNetObjectReference.Create(this);
-        if (!first && On == shownOn && Stops.Count == shownStops) return;
+        // (their order counts too: the same stations in another order stood shifted under the needle, and the page said another name than the dial, 26 Dec)
+        var stops = Start + "\n" + string.Join('\n', Stops.Select(s => s.Id));
+        if (!first && On == shownOn && stops == shownStops) return;
         // (more stations came in behind the ones shown: the needle stays on the same one, without a ride along the dial)
-        var ride = !first && Stops.Count == shownStops; shownOn = On; shownStops = Stops.Count;
+        var ride = !first && stops == shownStops; shownOn = On; shownStops = stops;
         try { await Js.InvokeVoidAsync("flacie.tuner", reel, me, On, ride); } catch (Exception) { }
     }
 

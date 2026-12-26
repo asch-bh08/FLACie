@@ -8,7 +8,7 @@
   {
    "name": "Pop-ups and menus open, close with Back or Escape and a tap outside",
    "web": "run 51925524585, 26 Dec: 3v2-popups-close, 3v2-escape-popup, 3f7-goes-back and 1z-back-closes green",
-   "phone": null
+   "phone": "phone-bits --parts shut, 6 of 6 in 51939353562: the account menu, a song's menu and the player's menu go with Back and with a tap outside"
   },
   {
    "name": "Playing: play, skip, shuffle, repeat, like, queue, DJ and spoken requests",
@@ -22,7 +22,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "fit check of the live website, run 51939498297: green at every size",
    "phone": "PhoneFitTest green in run 51929892380, 26 Dec: every page at nine sizes, biggest letters too, and every width 300 to 1000"
   },
   {

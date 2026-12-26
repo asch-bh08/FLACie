@@ -47,7 +47,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "fit check of the live website, run 51939498297: green at every size",
    "phone": "PhoneFitTest in run 51925524585, 26 Dec: every page at 320 wide, S22, tall, Fold shut and open, tablet, on its side and with the biggest letters"
   },
   {

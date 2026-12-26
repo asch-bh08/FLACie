@@ -4823,6 +4823,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const page = r.closest(".radio-page"); if (!page) return;
     const i = o.indexOf(Math.min(...o)), hue = l[i]?.querySelector(".tuner-face")?.style.getPropertyValue("--rt-h"); if (hue && page.style.getPropertyValue("--th") !== hue) page.style.setProperty("--th", hue);
   }
+  /** The one it starts on while nothing plays: the page says its name under the dial. */
+  const first = (r) => [...r.children].find((x) => x.dataset.stop === r.dataset.start) || r.firstElementChild;
   const goTo = (r, e, smooth) => { if (r._tuner) r._tuner.to = e; r.scrollTo({ left: r.scrollLeft + off(r, e, middle(r)), behavior: smooth && !still() ? "smooth" : "instant" }); };
   function bind(r, net) {
     const d = r._tuner = { net, byHand: false, told: null, on: null, to: null, used: false };
@@ -4866,7 +4868,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       if (e.key === "ArrowRight") to = l[i + 1]; else if (e.key === "ArrowLeft") to = l[i - 1]; else if (e.key === "Home") to = l[0]; else if (e.key === "End") to = l[l.length - 1]; else return;
       e.preventDefault(); if (to) { d.byHand = true; d.told = null; goTo(r, to, true); later(); }
     });
-    d.size = new ResizeObserver(() => { const e = d.on && [...r.children].find((x) => x.dataset.stop === d.on); if (e && !d.byHand) goTo(r, e, false); paint(r); }); d.size.observe(r);
+    d.size = new ResizeObserver(() => { const e = d.on ? [...r.children].find((x) => x.dataset.stop === d.on) : d.used ? null : first(r); if (e && !d.byHand) goTo(r, e, false); paint(r); }); d.size.observe(r);
   }
   // the needle on station [on] (what plays, whoever chose it); not while a hand has the dial
   window.flacie.tuner = (r, net, on, ride) => {
@@ -4875,7 +4877,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const e = on && [...r.children].find((x) => x.dataset.stop === on);
     if (e && !d.byHand) goTo(r, e, ride);
     // nothing on and never touched: it stands on the one it starts on (with more stations coming in the browser had kept it on another)
-    else if (!on && !d.byHand && !d.used && r.firstElementChild) goTo(r, [...r.children].find((x) => x.dataset.stop === r.dataset.start) || r.firstElementChild, false);
+    else if (!on && !d.byHand && !d.used && r.firstElementChild) goTo(r, first(r), false);
     paint(r);
   };
   /** The station under the needle. */

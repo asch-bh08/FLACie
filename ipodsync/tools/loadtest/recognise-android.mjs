@@ -72,6 +72,9 @@ const answerNote = () => { const d = notes(); const i = d.indexOf('id=4712'); re
 const opened = (u) => u.some((x) => /Close Now Playing/.test(label(x) || x.desc || '')) && /recognise: carry on with Song 5 from \d+ ms/.test(sh('logcat -d', { quiet: true, timeout: 60000 }) || '');
 // Android reads no screen that never rests, and Now Playing moves while a song plays: the music rests for the look (26 Dec, read as "not open" on GitHub's emulator)
 const openedNow = async () => { key('KEYCODE_MEDIA_PAUSE'); await sleep(1000); const u = await waitUi((n) => n.some((x) => /Close Now Playing/.test(label(x) || x.desc || '')), 12000, 800); return !!u && opened(u); };
+// to the phone's own home screen, and there: the key pressed once was not always taken by a slow emulator, and FLACie was still in front (26 Dec)
+const focusNow = () => (sh('dumpsys window', { quiet: true, timeout: 30000 }) || '').match(/mCurrentFocus=.*$/m)?.[0] || '';
+const home = async () => { for (let i = 0; i < 6; i++) { sh('input keyevent KEYCODE_HOME'); await sleep(1500); if (!focusNow().includes(PKG)) return; } console.log(`NOTE the home screen did not come: ${focusNow()}`); };
 const waitFor = async (f, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(1500); } return false; };
 await sleep(4000);
 
@@ -80,7 +83,7 @@ await sleep(4000);
 sh(`appops set ${PKG} SYSTEM_ALERT_WINDOW allow`, { quiet: true });
 const overlays = () => (sh('dumpsys window windows', { quiet: true, timeout: 30000 }) || '').split(/\n(?=  Window #)/).filter((w) => /ty=APPLICATION_OVERLAY|type=2038|TYPE_APPLICATION_OVERLAY/.test(w) && w.includes(PKG));
 goes = 0; sh('logcat -c', { quiet: true });
-sh('input keyevent KEYCODE_HOME'); await sleep(1500);
+await home();
 sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
 await sleep(2500);
 {
@@ -121,7 +124,7 @@ await sleep(1200);   // the card's grow-in settled (a tap in its first moments f
   sh('input keyevent KEYCODE_MEDIA_PAUSE', { quiet: true });
 }
 // 0b. Stop on the pill (owner, 18 Dec, 2g0: "…"): the pill, glow and notification all go at once
-sh('input keyevent KEYCODE_HOME'); await sleep(1500);
+await home();
 sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
 {
   let pill = null;
@@ -152,7 +155,7 @@ sh(`appops set ${PKG} SYSTEM_ALERT_WINDOW deny`, { quiet: true });
 
 // 1. in the background, from the tile's trampoline: two goes, then the song
 goes = 0; sh('logcat -c', { quiet: true });
-sh('input keyevent KEYCODE_HOME'); await sleep(1500);
+await home();
 sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
 await sleep(3000);
 const listeningNote = notes();
@@ -173,7 +176,7 @@ key('KEYCODE_BACK'); await sleep(1500);
 
 // 3. another background answer, then FLACie opened from the launcher: the answer, unseen, shows
 goes = 0; sh('logcat -c', { quiet: true });
-sh('input keyevent KEYCODE_HOME'); await sleep(1500);
+await home();
 sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
 await waitFor(() => /Song 5/.test(answerNote()), 45000);
 sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`, { quiet: true });
@@ -185,15 +188,16 @@ key('KEYCODE_BACK'); await sleep(1500);
 // 4. the listen screen: what it is doing, and what you can do
 goes = 0; sh('logcat -c', { quiet: true });
 sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity -a app.flacie.action.RECOGNISE`, { quiet: true });
-await sleep(3500);
-ui = dump() || [];
+await sleep(2000);
+// (the screen moves while it listens, and Android reads only a screen at rest: asked until it answers, with what was there when it never does)
+const said = (u) => u.map(label).filter(Boolean).slice(0, 12).join(' | ') || 'the screen could not be read';
+ui = await waitUi((n) => n.some((x) => /istening…$/.test(label(x))), 9000, 300) || dump() || [];
 shot(path.join(SHOTS, '2-listening.png'));
-check('the screen says it is listening', ui.some((x) => /^Listening…$|^Not sure yet, still listening…$/.test(label(x))));
-check('the screen offers Stop listening and In the background', ui.some((x) => label(x) === 'Stop listening') && ui.some((x) => label(x) === 'In the background'));
-await sleep(9000);
-ui = dump() || [];
+check('the screen says it is listening', ui.some((x) => /^Listening…$|^Not sure yet, still listening…$/.test(label(x))), said(ui));
+check('the screen offers Stop listening and In the background', ui.some((x) => label(x) === 'Stop listening') && ui.some((x) => label(x) === 'In the background'), said(ui));
+ui = await waitUi((n) => n.some((x) => /Not sure yet, still listening/.test(label(x))) || opened(n), 14000, 300) || dump() || [];
 shot(path.join(SHOTS, '3-second-go.png'));
-check('after a weak first go it says it is still listening', ui.some((x) => /Not sure yet, still listening/.test(label(x))) || opened(ui));
+check('after a weak first go it says it is still listening', ui.some((x) => /Not sure yet, still listening/.test(label(x))) || opened(ui), said(ui));
 check('the screen ends on the song, playing', await waitFor(() => opened(dump() || []), 30000));
 shot(path.join(SHOTS, '4-found.png'));
 

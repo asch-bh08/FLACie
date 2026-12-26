@@ -713,7 +713,28 @@ else
         // the page went live and both sets of covers were fetched. The drawn page leaves its seed, the live one takes it, once
         var seed = Random.Shared.Next();
         if (!RendererInfo.IsInteractive) dealt.AddOrUpdate(Session, new Dealt(seed, Environment.TickCount64, new(default, shelves, moods, RepeatArtists)));
-        else if (!again && grid.Count == 0 && dealt.TryGetValue(Session, out var d)) { dealt.Remove(Session); if (Environment.TickCount64 - d.At < 60_000) seed = d.Seed; }
+        else if (!again && grid.Count == 0 && dealt.TryGetValue(Session, out var d)) 
+        {
+            dealt.Remove(Session);
+            if (Environment.TickCount64 - d.At < 60_000)
+            {
+                seed = d.Seed;
+                // and from the shelves it was drawn with: newer ones are ready by now after anything was heard, and the same seed dealt other picks from them (4i2, 25 Dec).
+                // The rows under the top take the newer ones, or Listen again lacked the songs just heard (3e3, 26 Dec)
+                if (d.Drawn.Shelves.Count > 0)
+                {
+                    var now = (shelves, moods, RepeatArtists);
+                    (_, shelves, moods, RepeatArtists) = d.Drawn;
+                    try { Deal(seed); } finally { (shelves, moods, RepeatArtists) = now; }
+                    return;
+                }
+            }
+        }
+        Deal(seed);
+    }
+    void Deal(int seed)
+    {
+        if (Session is null) return;
         var rnd = new Random(seed); var picks = new List<Sel>();
         T? OneOf<T>(IReadOnlyList<T> l) => l.Count == 0 ? default : l[rnd.Next(l.Count)];
         IReadOnlyList<Track> AlbumOf(Track t) => Lib.AlbumOf(t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t];
@@ -815,9 +836,6 @@ else
         // shelves already on screen never change under the person's pointer (Quick picks used to swap two or three times as Home opened: the library loading,
         // then the play counts arriving; owner, 1 Nov): newer ones are kept and show the next time Home opens, as on Android
         built.TryGetValue(Session, out var b);
-        // the live page that takes the drawn one's place keeps its shelves too: newer ones were ready by then after anything was heard, and the same seed dealt
-        // other picks from them (4i2, 25 Dec). They show the next time Home opens, like any newer shelves
-        if (RendererInfo.IsInteractive && shelves.Count == 0 && dealt.TryGetValue(Session, out var d) && d.Drawn.Shelves.Count > 0 && Environment.TickCount64 - d.At < 60_000) (_, shelves, moods, RepeatArtists) = d.Drawn;
         if (b is not null && shelves.Count == 0) { shelves = b.Shelves; moods = b.Moods; RepeatArtists = b.Repeat; }
         if (b is not null && b.Key.Equals(key)) { BuildGrid(); return; }
         // working them out takes a while with a big library and a long listening log, and ran on the thread that answers clicks: pressing Home kept the

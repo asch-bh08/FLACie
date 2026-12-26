@@ -74,7 +74,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
     expect((await at(1.2 + 0.41, /past/)).every((x) => x === 0)).toBe(true);
     // the line above is full, the one to come empty, neither blurred
     const pos = (n: number) => page.locator('#lyrics li').nth(n).locator('.lw').first().evaluate((w) => parseFloat(getComputedStyle(w).backgroundPositionX));
-    expect(await pos(1)).toBe(0); expect(await pos(3)).toBe(100);
+    await expect.poll(() => pos(1)).toBe(0); await expect.poll(() => pos(3)).toBe(100);   // (painted four times a second while paused: read once, the line above was still unpainted, 26 Dec)
     await expect(page.locator('#lyrics li').nth(4)).toHaveCSS('filter', 'none');
     // back in the song: the words after it are empty again
     expect((await at(1.2 + 0.05)).at(-1)).toBe(100);

@@ -764,7 +764,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     {
         if (!u.Ready || what.Length == 0 || SaidTitle(u, what).Count > 0) return null;
         static string K(string x) { var n = Matching.NormTitle(x); return n.StartsWith("the ", StringComparison.Ordinal) ? n[4..] : n; }
-        string? Theirs(string name) => u.Songs.FirstOrDefault(t => K(Matching.PrimaryArtist(t.Artist)) == K(name))?.Artist;
+        string? Theirs(string name) => u.Songs.FirstOrDefault(t => K(Matching.PrimaryArtist(t.Artist)) == K(name))?.Artist ?? (K(name).Length >= 5 ? SoundsOf(u.Songs).Artists.Where(x => K(x.Name).StartsWith(K(name) + " ", StringComparison.Ordinal)).Take(2).ToList() is [var part] ? part.Name : null : null);
         if (what is "whatever" or "whatever you like" or "anything you like") return AnythingGood(u, "", cur, recent);
         if (Regex.Match(what, @"^(.+?) (?:you know|or something)$") is { Success: true } tail) return await PlayAsync(u, tail.Groups[1].Value, cur, recent, ct);
         if (Regex.Match(what, @"^(?:that )?(.+?)(?: one)? (?:from|in) the (?:film|movie|advert)$") is { Success: true } film && film.Groups[1].Value is not ("that" or "the" or "one" or "song" or "music"))
@@ -1149,7 +1149,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         if (paths.Count == 0) return DjAskAnswer.Said($"I couldn't find anything {name} in your library.");
         var say = genres.Count > 0 ? $"Here's some {name}." : name switch
         {
-            "gym" => "Something for the gym, coming up.", "run" or "party" or "workout" => $"Something for a {name}, coming up.", "work" or "study" or "exercise" or "sleep" or "bedtime" => $"Something for {name}, coming up.",
+            "gym" => "Something for the gym, coming up.", "run" or "party" or "workout" => $"Something for a {name}, coming up.", "work" or "study" or "studying" or "exercise" or "sleep" or "bedtime" or "dinner" or "cooking" or "cleaning" or "focus" => $"Something for {name}, coming up.",
             _ => $"Something {name}, coming up.",
         };
         return new(DjAskDo.Play, say, paths, Capital(name));
@@ -1630,7 +1630,9 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         {
             var k = Matching.NormTitle(a);
             if (k.Length >= 5 && !k.Contains(' ') && lib.Artists.Where(x => Matching.NormTitle(x.Name).StartsWith(k + " ", StringComparison.Ordinal)).Take(2).ToList() is [var one]) return one.Name;
-            return DjSoundsLike.Nearest(a, lib.Artists, 0.77);
+            if (DjSoundsLike.Nearest(a, lib.Artists, 0.77) is { } near) return near;
+            // a first name as it sounds ("kendrik"), when only one of theirs starts so (26 Dec, 4i7)
+            return k.Length >= 6 && !k.Contains(' ') && DjSoundsLike.Key(k) is { Length: >= 5 } ear && lib.Artists.Where(x => Matching.NormTitle(x.Name).Split(' ') is [var head, _, ..] && DjSoundsLike.Key(head) == ear).Take(2).ToList() is [var heard1] ? heard1.Name : null;
         }
         if (said.LastIndexOf(" by ", StringComparison.Ordinal) is > 0 and var by && Artist(said[(by + 4)..]) is { } who)
         {

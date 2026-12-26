@@ -55,7 +55,7 @@ object OfflineAsk {
     private val clipped = Regex("^(?:lay|ay|pay|ley) (?=\\S)")
     private val notThis = Regex("^(?:(?:nah|nope|no|ugh) )*not (?:this|that)(?: one| song| again)*$")
     private val likeIt = Regex("^(?:i )?(?:(?:really )?(?:like|love)|save|heart|favou?rite) (?:this|it|that)(?: (?:song|track|one|tune))?$|^(?:add|put|save) (?:this|it|that)(?: (?:song|track|one))? (?:to|in|into) (?:my |the )?(?:liked songs|likes|favou?rites|favs)$")
-    private val moreOfThem = Regex("^(?:some )?(?:more|something else|another|another one|another song|something) (?:from|by|of) (?:them|him|her|theirs|his|hers|this artist|that artist|the same artist)$|^(?:their|his|her) (?:(?:other|best|top) )?(?:songs|stuff|music|tracks|tunes|hits)$")
+    private val moreOfThem = Regex("^(?:play )?(?:some )?(?:more|something else|another|another one|another song|something) (?:from|by|of) (?:them|him|her|theirs|his|hers|this artist|that artist|the same artist)$|^(?:their|his|her) (?:(?:other|best|top) )?(?:songs|stuff|music|tracks|tunes|hits)$")
     private val moodAsk = Regex("^(?:(?:something|some|anything|a bit of|songs|music) )*(?:for (?:the |a )?|to )?(.+?)(?: (?:music|songs|tunes|vibes|stuff))?$")
     // (25 Dec, 4i7) the server's rules for politeness after a name, noise or a change of mind before an ask, other words for "play", and the buttons
     private val manners = Regex("(?<!^play|^put on)(?: (?:please|thanks|thank you|mate|bruv|if you can|or whatever|then))+$")
@@ -117,7 +117,7 @@ object OfflineAsk {
     /** The names of one ask, worked out once each (26 Dec, 4i7): a big library was folded again for every way a name was tried, seconds of silence for a name it has not got. */
     internal class Memo { val folds = HashMap<String, String>(); val artists = HashMap<String, String>(); val sounds = HashMap<String, String>(); val cores = HashMap<String, String>() }
     internal val memo = ThreadLocal<Memo?>()
-    private fun artistKey(t: Track): String = memo.get()?.artists?.getOrPut(t.artist) { fold(primaryArtist(t.artist)) } ?: fold(primaryArtist(t.artist))
+    internal fun artistKey(t: Track): String = memo.get()?.artists?.getOrPut(t.artist) { fold(primaryArtist(t.artist)) } ?: fold(primaryArtist(t.artist))
 
     private fun answer(words: String, why: Why, lib: Lib, playing: Track?, depth: Int): DjAskAnswer {
         var s = words.trim().lowercase().replace('’', '\'').replace(Regex("[.,!?;:\"]+"), " ").replace(Regex("\\s+"), " ").trim()
@@ -212,7 +212,8 @@ object OfflineAsk {
             // written as it was heard: what sounds like it, as the server does (DjAskEngine.HeardAs)
             { heardAs(s, all, offline, lib) },
             // artist and title in one breath without "by" ("the prodigy breathe"), part of an artist's name when only one has it ("timmy"), then the other ways to name a thing
-            { bothNames(s, all, offline, lib) }, { partOfArtist(s, all) },
+            { bothNames(s, all, offline, lib) }, { partOfArtist(s, all) }, { twoArtists(s, all) },
+            { if (s.startsWith("some ")) byEar(s.removePrefix("some "), all) else null },
         )
         var found: Found? = null
         for (f in tries) { val x = f() ?: continue; if (found == null) found = x; if (can(x.tracks).isNotEmpty()) { found = x; break } }
@@ -274,9 +275,18 @@ object OfflineAsk {
         }
         return null
     }
+    /** "adele and kendrick", "adele or kendrick": both, when each is somebody of theirs. */
+    private fun twoArtists(s: String, all: List<Track>): Found? {
+        val m = Regex("^(.+?) (?:and|or) (.+)$").matchEntire(s) ?: return null
+        val a = findArtist(m.groupValues[1], all, exact = true) ?: partOfArtist(m.groupValues[1], all) ?: return null
+        val b = findArtist(m.groupValues[2], all, exact = true) ?: partOfArtist(m.groupValues[2], all) ?: return null
+        return Found(Kind.ARTIST, "${a.name} and ${b.name}", a.tracks + b.tracks)
+    }
     private fun partOfArtist(s: String, all: List<Track>): Found? {
         val q = fold(s); if (q.length < 4) return null
         return all.mapTo(LinkedHashSet(), ::artistKey).filter { " $q " in " $it " }.singleOrNull()?.let { findArtist(it, all, exact = true) }
+            // a first name as it sounds ("kendrik")
+            ?: DjSoundsLike.key(s).takeIf { q.length >= 6 && ' ' !in q && it.length >= 5 }?.let { k -> all.mapTo(LinkedHashSet(), ::artistKey).filter { ' ' in it && DjSoundsLike.key(it.substringBefore(' ')) == k }.singleOrNull()?.let { findArtist(it, all, exact = true) } }
     }
 
     private enum class Kind { SONG, ALBUM, PLAYLIST, ARTIST }

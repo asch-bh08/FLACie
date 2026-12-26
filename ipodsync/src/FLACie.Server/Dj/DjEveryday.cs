@@ -31,6 +31,32 @@ public sealed partial class DjAskEngine
     [GeneratedRegex(@"^((?:play|put on) .+) (louder|quieter)$")] private static partial Regex PlayLouderRx();
     [GeneratedRegex(@"^(?:play |put on |put |start )?(.+?) (?:on repeat|on (?:a )?loop|over and over(?: again)?)$")] private static partial Regex OnRepeatRx();
 
+    /// <summary>Other words for an ask it knows ("cheer me up" is something happy); the phone's twin is OfflineEveryday.sameAs.</summary>
+    static readonly (Regex Said, string Ask)[] SameAs =
+    [
+        (new(@"^(?:i need (?:some )?energy|wake me up|pump me up|get me going)$", RegexOptions.Compiled), "play something energetic"),
+        (new(@"^(?:cheer me up|make me happy|i need cheering up)$", RegexOptions.Compiled), "play something happy"),
+        (new(@"^(?:calm me down|help me (?:sleep|relax|unwind|chill(?: out)?|calm down|wind down)|i (?:cant|can't) sleep|i need to (?:relax|unwind|chill))$", RegexOptions.Compiled), "play something chill"),
+        (new(@"^(?:help me (?:focus|study|concentrate|work)|i need to (?:focus|study|concentrate|work))$", RegexOptions.Compiled), "play something for focus"),
+        (new(@"^(?:(?:i want to|i wanna|lets|let's|let us) (?:dance|party)|(?:lets|let's) get the party started)$", RegexOptions.Compiled), "play party music"),
+        (new(@"^play the (?:full|whole|entire) album$", RegexOptions.Compiled), "play this album"),
+        (new(@"^(?:turn (?:it|this|the music|the song) off|turn off(?: the music| the song)?|shut it off|switch (?:it|the music) off|stop playing(?: music)?)$", RegexOptions.Compiled), "pause"),
+        (new(@"^(?:turn (?:it|the volume|the music) all the way up|(?:full|max|maximum) volume)$", RegexOptions.Compiled), "volume 100"),
+        (new(@"^half volume$", RegexOptions.Compiled), "volume 50"),
+        (new(@"^(?:(?:skip|next)(?: (?:skip|next))+|boring|(?:im|i'm|i am) (?:sick|tired|bored) of (?:this|it)(?: (?:song|one|track))?|change (?:the|this) (?:song|track|tune|music)|change it)$", RegexOptions.Compiled), "next"),
+        (new(@"^play (?:some )?new (?:music|songs|tunes|stuff)$", RegexOptions.Compiled), "play something new"),
+        (new(@"^(?:play )?(?:a |any )?random(?: (?:song|track|tune|music|one|songs))?$|^play (?:a |any )?random (?:song|track|tune|music|one|songs)$|^you (?:choose|decide)$", RegexOptions.Compiled), "surprise me"),
+        (new(@"^play more like (?:this|that) (?:artist|band|singer)$", RegexOptions.Compiled), "play more like this"),
+        (new(@"^stop talking (?:between|over|in between)(?: the| my)? (?:songs|music|tracks)$|^(?:turn|switch) (?:off the dj|the dj off)$", RegexOptions.Compiled), "dj off"),
+        (new(@"^(?:find|find me|search for|look for|look up) (?!.*\b(?:playlist|lyrics|settings)\b)(.+)$", RegexOptions.Compiled), "play $1"),
+        (new(@"^(play .+?) from the (?:start|beginning|top)$", RegexOptions.Compiled), "$1"),
+        (new(@"^(play .+?) but (?:quietly|quieter|quiet)$", RegexOptions.Compiled), "$1 quieter"),
+        (new(@"^(play .+?) but (?:louder|loud|loudly)$", RegexOptions.Compiled), "$1 louder"),
+    ];
+    [GeneratedRegex(@"^(?:what|which) (?:genre|kind of music|style|type of music) is (?:this|that|it)(?: song| one| track)?$")] private static partial Regex GenreOfRx();
+    [GeneratedRegex(@"^(?:do i have|have i got|have you got|do you have|is|are)(?: any| anything by| any songs by| some)? (.+?)(?: (?:in|on) (?:my|the) (?:library|phone|music))?$")] private static partial Regex HaveRx();
+    [GeneratedRegex(@"^(?:set |start |put on )?(?:a |the )?sleep timer$")] private static partial Regex SleepWhenRx();
+
     static string Key(string x) { var n = Matching.NormTitle(x); return n.StartsWith("the ", StringComparison.Ordinal) ? n[4..] : n; }
     /// <summary>The artist of theirs called exactly this, as the library spells it.</summary>
     static string? ArtistCalled(IDjAskUser u, string name) => Key(name) is { Length: > 0 } k ? u.Songs.FirstOrDefault(t => Key(Matching.PrimaryArtist(t.Artist)) == k)?.Artist : null;
@@ -43,6 +69,20 @@ public sealed partial class DjAskEngine
         static DjAskAnswer Fact(string say) => DjAskAnswer.Said(say, "Answer");
         if (HelloRx().IsMatch(said)) return said.Length == 0 ? null : Fact(Hello);
         if (HelpRx().IsMatch(said)) return Fact(CanDo);
+
+        foreach (var (rx, ask) in SameAs)
+            if (rx.Match(said) is { Success: true } same && !(said.StartsWith("play ", StringComparison.Ordinal) && SaidTitle(u, said[5..]).Count > 0) && rx.Replace(said, ask) is var other0 && other0 != said)
+                return await AnswerAsync(u, other0, current, recent, ct, hour);
+        if (SleepWhenRx().IsMatch(said)) return DjAskAnswer.Said("For how long? Say stop in 30 minutes.", "Clarify");
+        if (GenreOfRx().IsMatch(said)) return Fact(cur is null ? "Nothing's playing right now." : cur.Genre.Trim() is { Length: > 0 } ge ? $"It's {ge}." : "Its genre isn't written down.");
+        // "have I got sweater weather": yes, only when it is there by name; anything else is left to the rest
+        if (u.Ready && HaveRx().Match(said) is { Success: true } hv)
+        {
+            var asked = hv.Groups[1].Value;
+            if (ArtistCalled(u, asked) is { } mine) { var n = Free(u).Count(t => Key(t.Artist) == Key(mine)); return Fact(n == 1 ? $"Yes, 1 song by {mine}." : $"Yes, {n} songs by {mine}."); }
+            if (SaidTitle(u, asked) is [var one, ..]) return Fact($"Yes, {T(one.Title)}, by {one.Artist}.");
+            if (!said.StartsWith("is ", StringComparison.Ordinal) && !said.StartsWith("are ", StringComparison.Ordinal)) return Fact($"I can't see {Capital(asked)} in your library.");
+        }
 
         // from the song's own tags, never guessed
         var album = AlbumOfRx().IsMatch(said); var year = YearOfRx().IsMatch(said);

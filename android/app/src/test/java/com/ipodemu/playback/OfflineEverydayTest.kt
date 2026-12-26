@@ -127,4 +127,16 @@ class OfflineEverydayTest {
         val l = object : OfflineAsk.Lib { override fun songs() = big; override fun playlists() = emptyList<Pair<String, List<Track>>>(); override fun favourites() = emptyList<Track>(); override fun isDownloaded(path: String) = true }
         assertEquals(DjAskDo.NONE, OfflineAsk.answer("play that nobody song with a name we lack", OfflineAsk.Why.NO_SERVER, l, null).doThis)
     }
+
+    @Test fun otherWordsForTheSame() {
+        for ((said, what) in listOf("boring" to DjAskDo.NEXT, "change the song" to DjAskDo.NEXT, "turn the music off" to DjAskDo.PAUSE, "stop talking between songs" to DjAskDo.DJOFF, "turn on the dj" to DjAskDo.DJON, "crank it up" to DjAskDo.VOLUMEUP,
+            "it's too loud" to DjAskDo.VOLUMEDOWN, "play a random song" to DjAskDo.PLAY, "find adele" to DjAskDo.PLAY, "play sweater weather from the start" to DjAskDo.PLAY, "cheer me up" to DjAskDo.PLAY, "help me sleep" to DjAskDo.PLAY,
+            "let's party" to DjAskDo.PLAY, "sleep timer 30 minutes" to DjAskDo.CONTROL, "slow it down" to DjAskDo.CONTROL, "open my library" to DjAskDo.CONTROL)) assertEquals(said, what, ask(said).doThis)
+        assertEquals(setOf("Kendrick Lamar"), artists(ask("play kendrik")))
+        assertEquals(setOf("Adele", "Kendrick Lamar"), artists(ask("play adele and kendrick")))
+        assertEquals(setOf("The Prodigy"), artists(ask("play something like this")))
+        assertEquals("The Fat of the Land", ask("play this album").title)
+        assertEquals("Yes, 1 song by Adele.", ask("do i have any adele").say)
+        assertEquals("It's Electronic.", ask("what genre is this").say)
+    }
 }

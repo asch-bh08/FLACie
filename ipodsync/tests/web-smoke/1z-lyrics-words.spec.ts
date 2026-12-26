@@ -78,6 +78,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
     await expect(page.locator('#lyrics li').nth(4)).toHaveCSS('filter', 'none');
     // back in the song: the words after it are empty again
     expect((await at(1.2 + 0.05)).at(-1)).toBe(100);
+    // the lyrics sent again in the middle of a line (its timing moved): once sung, that line is full all the same
+    await at(1.2 + 0.05);
+    await page.evaluate((l) => (window as any).flacie.setLyrics(l.map((_, i) => i * 600), l.map((x) => x.Pieces.flatMap((p) => [p.At, p.End]))), Lines);
+    expect((await at(1.2 + 0.61, /past/)).every((x) => x === 0)).toBe(true);
     // a line pressed plays from it, as ever
     await page.locator('#lyrics li button').nth(4).click();
     await expect.poll(() => page.evaluate(() => (window as any).heard.currentTime)).toBeGreaterThan(2.3);

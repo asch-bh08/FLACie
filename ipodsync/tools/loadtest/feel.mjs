@@ -72,11 +72,11 @@ export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = co
   // what is no longer used is thrown away first (Android's own signal for it): Android does so when it likes, and one build read 57 MB of pictures, the other 256, by the moment alone (25 Dec)
   const tidy = async () => { for (let i = 0; i < 2; i++) { sh(`su 0 kill -10 $(pidof ${pkg})`, { quiet: true }); await sleep(2500); } };
   const mem = async (when, looks = 1) => {
-    // the lowest of [looks], a quarter of a minute apart: right after use the pictures of the last pages are still held for a moment, and one look read that moment (182 or 393 MB on the same build, 26 Dec)
+    // the lowest of [looks], a quarter of a minute apart: right after opening or use the pictures of the last pages are still held for a moment, and one look read that moment (182 or 393 MB on the same build, 26 Dec)
     let m = null; for (let i = 0; i < looks; i++) { if (i) await sleep(15000); await tidy(); const x = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); if (!m || (x.all ?? 1e9) < (m.all ?? 1e9)) m = x; }
     say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics}, code ${m.code})`); };
   const bar = /\. Open Now Playing/, library = async () => { const n = await tab('Library'); tapNode(n); await sleep(700); tapNode(n); await sleep(900); };   // (the second tap: from a page inside it back to its own first page)
-  await mem('after opening');
+  await mem('after opening', 4);   // (read once it said anything from 242 to 753 MB, the released build too: the moment the first pictures come in)
 
   // each gives what to tap, from the page it stands on; opened again after Back it is only looked for once more, where it stood
   const PAGES = [

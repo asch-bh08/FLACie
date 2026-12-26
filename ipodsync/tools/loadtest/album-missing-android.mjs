@@ -99,6 +99,20 @@ async function main() {
   for (let i = 0; i < 8; i++) { sh('input swipe 540 700 540 1900 200', { quiet: true }); await sleep(300); }
   await fitsEverywhere({ name: 'album', there: /^(Get Lucky|Contact|Within|Motherboard)/, check, shots: SHOTS });
 
+  // an album that is not in the library is the same page: Shuffle, Share and More beside Play, its songs with a heart and their length, and it plays (4l0, 3h9)
+  for (let i = 0; i < 4 && !(dump() ?? []).some((x) => /EditText/.test(x.cls) || /^Songs, albums/.test(label(x))); i++) { await tapWord(/^Search$/, 1900); await sleep(1500); }
+  await tapWord(/^Clear search$/); await sleep(800); { const q = (dump() ?? []).find((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)); if (q) tapAt(q.cx, q.cy); }
+  await sleep(800); typeText('daft punk discovery'); await sleep(1500); key('KEYCODE_BACK'); await sleep(4000);
+  let on = null; for (let i = 0; i < 9 && !on; i++) { on = (dump() ?? []).find((x) => /^Discovery, Album by Daft Punk$/.test(label(x)) && x.cy > 350 && x.cy < 2050); if (!on) { sh('input swipe 540 1700 540 900 500'); await sleep(900); } }
+  if (on) tapAt(on.cx, on.y1 + 60);
+  const theirs = await waitUi((n) => n.some((x) => /^One More Time/.test(label(x))) && has(n, 'Shuffle'), 30000, 900); step('4-online-album');
+  if (check('an album that is not in the library opens as an album page', !!theirs, texts().slice(0, 30).join(' | '))) {
+    const u = theirs; check('with Share and More', has(u, 'Share') && has(u, 'More')); check('its songs have a heart and their length', u.some((x) => /^(Like|Add to liked)/i.test(label(x))) && u.some((x) => /^\d:\d\d$/.test(label(x))), u.map(label).filter(Boolean).slice(0, 40).join(' | '));
+    await fitsEverywhere({ name: 'online-album', there: /^(One More Time|Aerodynamic|Digital Love)/, check, shots: SHOTS });
+    await tapWord(/^Aerodynamic/); const bar = await waitUi((n) => n.some((x) => /^Pause$/.test(label(x))), 30000, 900); step('5-online-plays');
+    check('a tap plays a song of it', !!bar && bar.some((x) => /^Aerodynamic/.test(label(x)) && x.cy > 1700), texts().slice(-12).join(' | '));
+  }
+
   const failed = results.filter((x) => !x).length; console.log(`album-missing: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);
 }

@@ -4616,7 +4616,8 @@ internal fun AccountAction() {
                 else GlyphIcon(Glyph.ARTIST, Modifier.size(22.dp), sc.onBg)
             }
         }
-        if (open && nav != null) androidx.compose.runtime.key(opened) { AccountMenu(name, closing, onClosing = { closing = true }, onClose = { open = false; closing = false }, onAgain = { x, y -> (x >= spot[0] && x < spot[2] && y >= spot[1] && y < spot[3]).also { if (it) again() } }) { pick ->
+        // (each menu shuts only its own opening: one that was up in the very frame of the tap shut the new one with it, 26 Dec)
+        if (open && nav != null) androidx.compose.runtime.key(opened) { val mine = remember { opened }; AccountMenu(name, closing, isClosing = { closing }, onClosing = { closing = true }, onClose = { if (opened == mine) { open = false; closing = false } }, onAgain = { x, y -> (x >= spot[0] && x < spot[2] && y >= spot[1] && y < spot[3]).also { if (it) again() } }) { pick ->
             closing = false
             open = false
             when (pick) {
@@ -4639,7 +4640,7 @@ fun accountPicks(signedIn: Boolean): List<AccountPick> = AccountPick.entries.fil
 
 /** The account menu: a small card under the button, as on the web; a tap outside or Back closes it. */
 @Composable
-private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, onClose: () -> Unit, onAgain: (Float, Float) -> Boolean, onPick: (AccountPick) -> Unit) {
+private fun AccountMenu(name: String, closing: Boolean, isClosing: () -> Boolean, onClosing: () -> Unit, onClose: () -> Unit, onAgain: (Float, Float) -> Boolean, onPick: (AccountPick) -> Unit) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val kind = when (app.prefs.accountKind) { "nas" -> "NAS"; "" -> "Not signed in"; else -> "Jellyfin" }
@@ -4658,9 +4659,9 @@ private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, o
         // Android hands over the touch a frame or more after the menu says it is no longer in the way; a tap on the button in between still lands in this
         // window, which knows where on the screen it was: on the button it opens the menu again (3t8: with slow frames two of three were lost)
         val win = androidx.compose.ui.platform.LocalView.current.rootView
-        val rolling by rememberUpdatedState(closing); val reopen by rememberUpdatedState(onAgain)
+        val rolling by rememberUpdatedState(isClosing); val reopen by rememberUpdatedState(onAgain)
         DisposableEffect(win) {
-            win.setOnTouchListener { _, e -> e.actionMasked == android.view.MotionEvent.ACTION_DOWN && rolling && reopen(e.rawX, e.rawY) }
+            win.setOnTouchListener { _, e -> e.actionMasked == android.view.MotionEvent.ACTION_DOWN && rolling() && reopen(e.rawX, e.rawY) }
             onDispose { win.setOnTouchListener(null) }
         }
         // at most the screen less a margin, scrolling: on a phone on its side at big text Sign out was below the screen (SheetFit)

@@ -13,7 +13,7 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "1d2-links.spec, 25 Dec: slow service says it is reading, a service that is down is said in words, an upload keeps its address's names, a 125-letter name fits",
-   "phone": null
+   "phone": "Walk 51894983614: a slow service, a service that is down, an upload, a playlist called My playlist, a link shared from another app: all pass"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",

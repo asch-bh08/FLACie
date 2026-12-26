@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "The page as picked: four checks, each says what it tests, the answer stays there",
-   "web": null,
+   "web": "1z-audio-test green 26 Dec; page seen beside the picked mockup, four checks with their words",
    "phone": null
   },
   {
    "name": "Every single test in the list under it plays, the level and Stop at the foot",
-   "web": null,
+   "web": "1z-audio-test green 26 Dec: single tests play, level and Stop at the foot",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Fit run 51896672083 at GitHub: no finds left; seen at phone and desktop size",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Audio test pictures at phone and desktop size looked at 26 Dec",
    "phone": null
   }
  ]

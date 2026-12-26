@@ -138,7 +138,9 @@ test.describe('signed in', () => {
     await page.locator('section[aria-label="Top result"]', { hasText: 'Velvet 1' }).getByRole('button', { name: /^Play/ }).first().click();
     // the Top result's Play opens the full-screen player (as the hero always did): closed, so the search box can be reached
     const close = page.getByRole('button', { name: 'Close Now Playing' });
-    if (await close.isVisible({ timeout: 4000 }).catch(() => false)) await close.click();
+    // (isVisible never waits: on a slow machine the player opened after it was asked for, or was still sliding away when the second look came, and that press
+    // waited for a button that had gone; twice red at GitHub, 25 Dec)
+    if (await close.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) { await close.click(); await expect(close).toBeHidden(); }
     const play = page.locator('.bar .play');
     await expect(page.locator('.player')).toBeVisible();
     await expect.poll(async () => (await page.locator('.player .seek span').first().innerText()), { timeout: 15_000 }).not.toBe('0:00');

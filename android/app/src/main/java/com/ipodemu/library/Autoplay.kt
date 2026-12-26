@@ -26,12 +26,12 @@ class Autoplay(private val app: App) {
     /** The queue (PlayerController.queueGen) Autoplay is choosing for now, -1 = none: a new queue starts its own choice instead of waiting. */
     @Volatile private var working = -1
     /** Paths of the songs Autoplay itself put in the queue (Up next draws a divider above the first of them). */
-    private val added = HashSet<String>()
+    private val added = LinkedHashSet<String>()
     /** Changes whenever the set of requested suggestions changes (Up next redraws). */
     var rev by androidx.compose.runtime.mutableIntStateOf(0); private set
 
     fun isAutoplay(t: Track): Boolean = synchronized(added) { t.path in added }
-    private fun mark(list: List<Track>) { synchronized(added) { list.forEach { added.add(it.path) }; if (added.size > 400) { val keep = added.toList().takeLast(200); added.clear(); added.addAll(keep) } } }
+    private fun mark(list: List<Track>) { synchronized(added) { AutoplayMarks.add(added, list.map { it.path }) } }
 
     /** The suggestions asked for and not yet in the queue, in the order they were chosen (= the order they will play); Up next shows them, display only. */
     fun pending(): List<UpNextMerge.Pending> = if (!app.prefs.autoplay) emptyList() else synchronized(waiting) {
@@ -235,5 +235,16 @@ object AutoplaySource {
             tracks.add(t); p.why?.let { why[t.path] = it }
         }
         return if (tracks.isEmpty() && fresh.isEmpty()) null else Plan(tracks, fresh, why)
+    }
+}
+
+/** Which songs Autoplay chose itself, the newest kept: a set without an order forgot any of them, and those then counted as the listener's own choice (26 Dec). Pure, unit-tested. */
+internal object AutoplayMarks {
+    const val MOST = 400
+    const val KEPT = 200
+
+    fun add(marks: LinkedHashSet<String>, paths: List<String>) {
+        for (p in paths) { marks.remove(p); marks.add(p) }   // (chosen again: it is new again)
+        if (marks.size > MOST) { val keep = marks.toList().takeLast(KEPT); marks.clear(); marks.addAll(keep) }
     }
 }

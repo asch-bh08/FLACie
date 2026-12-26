@@ -309,7 +309,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             SettingRow(TasteImportWords.TITLE, null, desc = tasteSays ?: TasteImportWords.HOW, action = "Choose file") { pickTaste.launch(arrayOf("*/*")) }
                         }
                         if (!ui.guest) SettingRow("Download log", "Open", chevron = true) { ui.downloadsOpen = true }
-                        SettingRow("Audio test", "Tones, test tunes, speakers", chevron = true) { ui.headphonesOpen = true }
+                        SettingRow("Audio test", desc = "Tones, test tunes, speakers", chevron = true) { ui.headphonesOpen = true }
                         // linking an Echo, the same one-time code as the web's Settings makes
                         if (!ui.guest && prefs.flacieWebUrl.isNotBlank()) SettingRow("Alexa", "Link an Echo", desc = "Play your music on an Echo by voice", chevron = true) { alexaSheet(app, nav) }
                         SettingRow("iPod sync", lib.syncDeviceLabel ?: "Off", chevron = true) { ui.syncSetupOpen = true }
@@ -534,9 +534,9 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         "Version" to remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" },
                         "Server" to prefs.flacieWebUrl.ifBlank { "Not linked to FLACie Web" },
                     ))
-                    if (canAdmin) SettingRow("Server admin", "Only for whoever runs the server", chevron = true) { nav.push(Screen.Dashboard) }
-                    SettingRow("Licences", "FLACie is MIT licensed, provided as is; the software it uses", chevron = true) { nav.push(Screen.Legal(privacy = false)) }
-                    SettingRow("Privacy", "What is kept and sent, and where", chevron = true) { nav.push(Screen.Legal(privacy = true)) }
+                    if (canAdmin) SettingRow("Server admin", desc = "Only for whoever runs the server", chevron = true) { nav.push(Screen.Dashboard) }
+                    SettingRow("Licences", desc = "FLACie is MIT licensed, provided as is; the software it uses", chevron = true) { nav.push(Screen.Legal(privacy = false)) }
+                    SettingRow("Privacy", desc = "What is kept and sent, and where", chevron = true) { nav.push(Screen.Legal(privacy = true)) }
                 }
             }
             }

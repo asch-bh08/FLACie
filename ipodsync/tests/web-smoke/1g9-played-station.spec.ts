@@ -51,6 +51,7 @@ test('a played station is found under Frequently played, in Search by name and f
       await request.get(`${MOCK}/__radio/down?on=1`);
       await page.goto('/search?q=Lab%20FM');
       await whole(page, page.getByRole('region', { name: 'Radio stations' }).getByRole('button', { name: `Play ${NAME}` }), `Search ${w}`);
+      await expect(page.getByText('Nothing matches'), 'a station is found, so never that nothing matches').toHaveCount(0);   // (26 Dec: it said so right above the station)
       await request.get(`${MOCK}/__radio/down?on=0`);
     }
   } finally { await request.get(`${MOCK}/__radio/down?on=0`); }

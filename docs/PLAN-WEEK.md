@@ -2,6 +2,19 @@
 
 Every open ask is in a batch below (checked by script on 25 Dec: 112 lines, none left out). The full text of an ask is its line in QUEUE-OPEN.md; that line decides what done means, not the few words here. One release a day from 16:00: website, then beta. 1 January is the last release of the plan; 2 January is spare.
 
+## Order changed on 26 Dec: the two big ones first
+Right after the waiting release, before batches 1 and 2:
+- **a3: speed (4l1, 4i2, 3y8, 1q4, 3g0, 3g1, 3o4), the phone first.** Library slower and memory up in the last measurement: repair that first. Then, one landing each: a tap answers in the next frame; the last Home at once from the device; the next page and song ready before they are asked for; lists draw only what is seen. Measured before and after on the same machine; each finished piece goes out in that day's release.
+- **a2: every size fits (3g6, 3g7, 3r5).** ipodsync/tools/fit/baseline.txt down to nothing, then the gate allows none; PhoneFitTest and fit-android over every page and shape (320 wide, S22, tall, Fold shut and open, tablet, on its side, big text). Small pieces: a2 has little of its week left; a1 takes over from it on 27 Dec.
+- a1 from 27 Dec: speed on the web, side by side with a3 on the phone.
+- **a3, once, before speed: 4l6, the Hub's Sit rep page, live the moment it is right on 26 Dec, aim for 30 minutes after the start.** No helpers, no new pipeline. First landing: the page with the facts, numbers and the pictures that exist, live at once; missing pictures are added after that.
+  - A page "Sit rep" in the Hub's menu, read on a phone, plain words, no item ids or commit ids in sight. From the top: the big asks (speed, every size fits, the release) as in your hands, built and waiting, or not done, with one line why; benchmarks before and after; new features; what looks different; repaired; what is left.
+  - Everything since beta 149.100, from the release notes on GitHub (b149.101 on), QUEUE-DONE and what waits on the release branch. Each thing says: website, phone, or waiting for the release. Small ones of a kind together in one line.
+  - Pictures: "now" is taken from the newest build, website and phone, never an older picture of the app. "Before" only beside it and only of the part that changed, cropped to it: a new font is shown on today's Home, never on an old Home. No true before picture: only the now picture. Use the Hub's Review pictures where they are still how it looks today, else take new ones.
+  - Benchmarks: only numbers really measured, with what they were measured on; worse ones too (the phone's Library and memory).
+  - The page reads a file of facts, so tomorrow's sit rep is a new file, not new code. Pictures and facts stay on the Hub, not in the public repo. Hub tests, then live; looked at 390 and 1440 wide. Push to ui/living-sleeve, then on the NUC `bash ~/squad/deploy-hub.sh` puts what is pushed live. A first version that is right beats a full one that is late: 07:30 is the last moment, not the plan.
+Batches 1, 2, 3 and 4 follow in their order; a page opened for speed or fit has its own small asks done at the same time.
+
 ## So that nothing is lost and nothing gets worse
 - A batch is finished when each part of each of its lines has been seen working on web and phone (or the line says why one side has none). What is not, stays open and is named under the batch.
 - At the end of a batch: one careful look at its pages as a listener would use them, at phone and PC size, beside the last release. Anything worse is repaired before it lands.

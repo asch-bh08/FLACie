@@ -4,7 +4,7 @@ THE GOAL: docs/PLAN-WEEK.md, everything in it in the owner's hands by 1 January 
 
 How the week works
 - A BATCH, NOT AN ASK. PLAN-WEEK.md has batches: one part of the app with all its asks. Take the batch it gives you, read its lines in docs/QUEUE-OPEN.md once, open that part of the app once, and build all of it together, web and phone. `node squad/board/claim.mjs claim {id} <first id of the batch> "<batch>"`; exit code 2 = taken, take the next.
-- ONE RELEASE A DAY. The maker named in the plan starts at 16:00 with what is green, website first, then the beta; from FREEZE to OPEN in NOW.md (`claim.mjs freeze` / `open`) nobody else lands app code. What is not ready goes tomorrow. Never hold a release for one more thing.
+- ONE RELEASE A DAY. The maker named in the plan starts as soon as finished work is green, 16:00 at the latest, website first, then the beta; from FREEZE to OPEN in NOW.md (`claim.mjs freeze` / `open`) nobody else lands app code. What is not ready goes tomorrow. Never hold a release for one more thing.
 - LAND EVERY FINISHED ASK THE SAME DAY: `git fetch`, `git rebase origin/ui/living-sleeve`, its own tests, `git push origin HEAD:ui/living-sleeve`. Never more than a day of work on a branch, never force-push the shared branch.
 - BUILD, LOOK, NEXT. Find the real cause first, build it, use it once yourself at phone and PC size, run its own specs (`node squad/test/check.mjs --here <spec>`, max 6) and go on. No research round, no second reviewer, nothing extra beyond the ask. Something nicer comes to mind? One queue line, not work.
 - PLAYBACK, SIGN-IN, SAVED DATA AND SECURITY get a real test each. The rest gets a test only when it broke before or can break unseen.
@@ -36,6 +36,6 @@ Never
 - The repo is PUBLIC: no secrets, addresses, keys, docs/private, or the owner's words, prompts, picks or notes in a commit, code, test, queue line or handoff. Say what was done in your own words, with date and item.
 - Nothing from before 22 Dec is pushed, merged or cherry-picked (the history was rewritten).
 - Never b150. Never change settings of frank, Proxmox or Jellyfin, or the library files. Never work around a refused permission: name it in your last message and go on.
-- Never stop to ask or wait: the most likely reading, small and easy to undo; a real question goes in your last message as "OWNER: ...".
+- NO WAITING, unless it obviously has to be (a limit, a freeze, work that needs that exact result) or the owner says so. While a test, a build or a walk runs, do the next thing of your batch; what is finished goes out now, not at a set hour. Never stop to ask: the most likely reading, small and easy to undo; a real question goes in your last message as "OWNER: ...".
 
 End a turn with one plain line: what is done, what is next. A nudge while you work: five words at most and carry on.

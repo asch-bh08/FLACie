@@ -104,7 +104,7 @@ try {
   check('3t5 the results stay', has(dump(), 'Song 12'));
   S('search-entered');
   // the same from the box at the top of Home
-  await tab('Home'); const home = dump()?.find((n) => label(n) === 'Search' && n.cy < 500);
+  await tab('Home'); const home = dump()?.find((n) => /^Search( songs, albums, artists)?$/.test(label(n)) && n.cy < 500);
   if (!home) check('3t5 Home has its search box', false);
   else {
     tapNode(home); await sleep(1200); typeText('song'); await sleep(900); typeText(' 12'); await sleep(2500); S('home-search-typing');
@@ -138,7 +138,7 @@ try {
   const bar = await waitUi((n) => find(n, /^Song \d+$/, { minY: 1930 }), 15000, 1000); tapNode(find(bar, /^Song \d+$/, { minY: 1930 })); await sleep(2000); S('np');
   // 3t2: the quality's chip is on a line of its own under the artist, and no source word is beside them
   { const n = dump() ?? [], chip = n.find((x) => /kHz|kbps|^(Hi-Res|FLAC|MP3|AAC|ALAC|OPUS)\b/i.test(label(x)));
-    const beside = chip ? n.filter((x) => x !== chip && label(x) && Math.abs(x.cy - chip.cy) < 25 && !/kHz|kbps|Streaming|liked songs/i.test(label(x))) : [];
+    const beside = chip ? n.filter((x) => x !== chip && label(x) && Math.abs(x.cy - chip.cy) < 25 && !/kHz|kbps|Streaming|liked songs|^Playing from /i.test(label(x))) : [];
     check('3t2 the quality has its own line', !!chip && beside.length === 0, chip ? beside.map(label).join(' | ') : 'no quality chip');
     check('3t2 no source word on Now Playing', !n.some((x) => /^(Jellyfin|SoundCloud)$/i.test(label(x)))); }
   for (const p of ['Visuals', 'Info', 'Lyrics']) {

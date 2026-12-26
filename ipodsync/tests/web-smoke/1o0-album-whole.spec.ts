@@ -50,6 +50,7 @@ test('missing songs of an album look like the others and are asked for without a
   // still no word and no button on them once the search came to nothing
   await page.waitForTimeout(1500); await expect(page.getByTestId('pending-state')).toHaveCount(0); await expect(page.locator('main')).not.toContainText(/Not downloaded yet|Searching|Couldn't find/);
   await expect(coming.locator('button')).toHaveCount(2); expect(await coming.allInnerTexts()).toEqual(['2\nCopper Rain\nBrass Monkeys', '6\nTin Parade\nBrass Monkeys']);
+  await page.mouse.move(0, 0);   // the row under the pointer slides its words 5 px aside (moves.css), and a new width puts another row under it
   for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
     const look = (r: string) => page.locator(r).first().evaluate((e) => { const t = e.querySelector('.track-title')!, c = getComputedStyle(t); return { ink: c.color, size: c.fontSize, faint: getComputedStyle(e).opacity, x: Math.round(t.getBoundingClientRect().x) }; });

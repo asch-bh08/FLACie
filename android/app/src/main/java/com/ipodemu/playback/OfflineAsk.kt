@@ -109,7 +109,15 @@ object OfflineAsk {
     }
 
     /** [playing]: the song on now, for "like this" and "more by them". */
-    fun answer(words: String, why: Why, lib: Lib, playing: Track? = null): DjAskAnswer = answer(words, why, lib, playing, 0)
+    fun answer(words: String, why: Why, lib: Lib, playing: Track? = null): DjAskAnswer {
+        memo.set(Memo())
+        try { return answer(words, why, lib, playing, 0) } finally { memo.remove() }
+    }
+
+    /** The names of one ask, worked out once each (26 Dec, 4i7): a big library was folded again for every way a name was tried, seconds of silence for a name it has not got. */
+    internal class Memo { val folds = HashMap<String, String>(); val artists = HashMap<String, String>(); val sounds = HashMap<String, String>(); val cores = HashMap<String, String>() }
+    internal val memo = ThreadLocal<Memo?>()
+    private fun artistKey(t: Track): String = memo.get()?.artists?.getOrPut(t.artist) { fold(primaryArtist(t.artist)) } ?: fold(primaryArtist(t.artist))
 
     private fun answer(words: String, why: Why, lib: Lib, playing: Track?, depth: Int): DjAskAnswer {
         var s = words.trim().lowercase().replace('’', '\'').replace(Regex("[.,!?;:\"]+"), " ").replace(Regex("\\s+"), " ").trim()
@@ -250,7 +258,7 @@ object OfflineAsk {
     internal fun playlistOf(name: String, lib: Lib) = (findPlaylist(name, lib, exact = false) ?: fold(name).takeIf { it.length >= 3 }?.let { q -> lib.playlists().filter { " $q " in " ${fold(it.first)} " }.singleOrNull()?.let { Found(Kind.PLAYLIST, it.first, it.second) } })?.let { it.name to it.tracks }
     internal fun by(name: String, all: List<Track>) = (findArtist(name, all, exact = false) ?: partOfArtist(name, all))?.tracks.orEmpty()
     /** Something of theirs is called exactly this. */
-    internal fun isNamed(name: String, lib: Lib): Boolean { val q = fold(name); return q.isNotEmpty() && (lib.songs().any { fold(it.title) == q || fold(it.album) == q || fold(primaryArtist(it.artist)) == q } || lib.playlists().any { fold(it.first) == q }) }
+    internal fun isNamed(name: String, lib: Lib): Boolean { val q = fold(name); return q.isNotEmpty() && (lib.songs().any { fold(it.title) == q || fold(it.album) == q || artistKey(it) == q } || lib.playlists().any { fold(it.first) == q }) }
     /** What stays when [no] (an artist, a genre or a mood) is not wanted; null when it is none of these. */
     internal fun kept(no: String, all: List<Track>): ((Track) -> Boolean)? {
         findArtist(no, all, exact = true)?.let { f -> val out = f.tracks.mapTo(HashSet()) { it.path }; return { it.path !in out } }
@@ -268,7 +276,7 @@ object OfflineAsk {
     }
     private fun partOfArtist(s: String, all: List<Track>): Found? {
         val q = fold(s); if (q.length < 4) return null
-        return all.map { fold(primaryArtist(it.artist)) }.distinct().filter { " $q " in " $it " }.singleOrNull()?.let { findArtist(it, all, exact = true) }
+        return all.mapTo(LinkedHashSet(), ::artistKey).filter { " $q " in " $it " }.singleOrNull()?.let { findArtist(it, all, exact = true) }
     }
 
     private enum class Kind { SONG, ALBUM, PLAYLIST, ARTIST }
@@ -281,33 +289,47 @@ object OfflineAsk {
         list.take(MAX).map(::songOf), title, shuffle, intent = INTENT)
 
     /** Lower case, no accents, "&" is "and", no punctuation, no leading "the": how a name is compared with what was heard. */
-    fun fold(s: String): String {
-        var f = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
-        f = f.replace("&", " and ").replace("+", " and ").replace("'", "").replace("’", "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex(" +"), " ")
+    fun fold(s: String): String = memo.get()?.folds?.getOrPut(s) { foldNow(s) } ?: foldNow(s)
+    private val marks = Regex("\\p{Mn}+")
+    private fun foldNow(s: String): String {
+        var f = s.lowercase()
+        if (f.any { it.code > 127 }) f = marks.replace(Normalizer.normalize(f, Normalizer.Form.NFD), "")
+        val b = StringBuilder(f.length); var gap = false
+        for (c in f) when {
+            c == '&' || c == '+' -> { if (b.isNotEmpty()) b.append(' '); b.append("and"); gap = true }
+            c == '\'' || c == '\u2019' -> { }
+            c.isLetter() || Character.getType(c).let { it == Character.DECIMAL_DIGIT_NUMBER.toInt() || it == Character.LETTER_NUMBER.toInt() || it == Character.OTHER_NUMBER.toInt() } -> { if (gap && b.isNotEmpty()) b.append(' '); gap = false; b.append(c) }
+            else -> gap = true
+        }
+        f = b.toString()
         return if (f.startsWith("the ") && f.length > 4) f.substring(4) else f
     }
 
     /** The title without what is in brackets or after " - " ("Heads Will Roll (A-Trak Remix)" is "heads will roll"). */
-    private fun core(title: String) = fold(title.replace(Regex("\\s*[(\\[].*?[)\\]]"), "").substringBefore(" - "))
+    private val brackets = Regex("\\s*[(\\[].*?[)\\]]")
+    private fun core(title: String) = if (title.none { it == '(' || it == '[' } && " - " !in title) fold(title) else memo.get()?.cores?.getOrPut(title) { coreNow(title) } ?: coreNow(title)
+    private fun coreNow(title: String) = fold(title.replace(brackets, "").substringBefore(" - "))
 
     /** How alike two folded names are, 0 to 1 (letter pairs in common). */
     fun like(a: String, b: String): Double {
         if (a == b) return 1.0
         if (a.length < 2 || b.length < 2) return 0.0
-        val pa = a.windowed(2).groupingBy { it }.eachCount().toMutableMap()
-        var common = 0
-        for (p in b.windowed(2)) { val n = pa[p] ?: 0; if (n > 0) { common++; pa[p] = n - 1 } }
+        // each pair of [b] uses up one of [a]'s
+        val used = BooleanArray(a.length - 1); var common = 0
+        for (i in 0 until b.length - 1) for (j in used.indices) if (!used[j] && a[j] == b[i] && a[j + 1] == b[i + 1]) { used[j] = true; common++; break }
         return 2.0 * common / (a.length - 1 + b.length - 1)
     }
 
-    private fun artistLike(want: String, t: Track): Double = maxOf(like(fold(want), fold(primaryArtist(t.artist))), like(fold(want), fold(t.artist)))
+    /** [like], or 0 at once when their lengths alone keep them under 0.6 (no name that far off is ever taken). */
+    private fun near(a: String, b: String): Double = if (a != b && 2.0 * (minOf(a.length, b.length) - 1) / (a.length + b.length - 2).coerceAtLeast(1) < 0.6) 0.0 else like(a, b)
+    private fun artistLike(want: String, t: Track): Double = maxOf(near(fold(want), artistKey(t)), near(fold(want), fold(t.artist)))
 
     private fun findSong(title: String, artist: String, all: List<Track>, offline: Boolean, lib: Lib): Found? {
         val q = fold(title); if (q.isEmpty()) return null
         var best: Track? = null; var bestScore = 0.0
         for (t in all) {
             val full = fold(t.title); val c = core(t.title)
-            var s = maxOf(like(q, full), like(q, c))
+            var s = near(q, full); if (c != full) s = maxOf(s, near(q, c))
             if (s < LIKE) continue
             // the main version over a remix or a live one, unless those words were said
             if (full != c && full != q) s -= 0.05
@@ -321,8 +343,8 @@ object OfflineAsk {
 
     private fun findArtist(name: String, all: List<Track>, exact: Boolean): Found? {
         val q = fold(name); if (q.isEmpty()) return null
-        val by = all.groupBy { fold(primaryArtist(it.artist)) }
-        val key = by.keys.firstOrNull { it == q } ?: if (exact) null else by.keys.maxByOrNull { like(q, it) }?.takeIf { like(q, it) >= 0.8 }
+        val by = all.groupBy(::artistKey)
+        val key = by.keys.firstOrNull { it == q } ?: if (exact) null else by.keys.maxByOrNull { near(q, it) }?.takeIf { near(q, it) >= 0.8 }
         val list = key?.let { by[it] } ?: return null
         return Found(Kind.ARTIST, list.groupingBy { primaryArtistName(it.artist) }.eachCount().maxBy { it.value }.key, list)
     }
@@ -338,14 +360,14 @@ object OfflineAsk {
         return byEar(s, all) ?: DjSoundsLike.nearest(s, all.map { it.title.substringBefore(" - ") }.distinct(), 0.84)?.let { findSong(it, "", all, offline, lib) }
     }
     private fun byEar(name: String, all: List<Track>): Found? =
-        DjSoundsLike.nearest(name, all.map { primaryArtist(it.artist) }.distinct(), 0.77)?.let { findArtist(it, all, exact = true) }
+        DjSoundsLike.nearest(name, all.mapTo(HashSet()) { it.artist }.mapTo(LinkedHashSet()) { primaryArtist(it) }, 0.77)?.let { findArtist(it, all, exact = true) }
 
     private fun primaryArtistName(a: String) = a.split(Regex("\\s*(;|,|&|/|\\s+(feat\\.?|ft\\.?|featuring)\\s+)\\s*", RegexOption.IGNORE_CASE)).firstOrNull { it.isNotBlank() }?.trim() ?: a
 
     private fun findAlbum(name: String, artist: String, all: List<Track>, exact: Boolean = false): Found? {
         val q = fold(name); if (q.isEmpty()) return null
         val by = all.filter { it.album.isNotBlank() && (artist.isBlank() || artistLike(artist, it) >= 0.6 || like(fold(artist), fold(it.albumArtist)) >= 0.6) }.groupBy { fold(it.album) }
-        val key = by.keys.firstOrNull { it == q } ?: if (exact) null else by.keys.maxByOrNull { like(q, it) }?.takeIf { like(q, it) >= 0.8 }
+        val key = by.keys.firstOrNull { it == q } ?: if (exact) null else by.keys.maxByOrNull { near(q, it) }?.takeIf { near(q, it) >= 0.8 }
         val list = key?.let { by[it] } ?: return null
         return Found(Kind.ALBUM, list.first().album, list.sortedWith(compareBy({ it.discNo }, { it.trackNo })))
     }

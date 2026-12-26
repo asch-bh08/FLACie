@@ -28,3 +28,30 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const)
     await page.waitForURL(/\/settings#dj$/); await expect(page.locator('.np')).toHaveCount(0);
     await expect(panel).toHaveCount(0);
   });
+
+// The test covers are grey and the app's own colours are teal and orange, so any frame with a colour in it is not the song's.
+for (const [name, wait] of [['read before', 0], ['still on its way', 2_500]] as const)
+  test(`Now Playing is in its song's colours from its first moment, with the cover ${name}`, async ({ page }) => {
+    if (wait) await page.route('**/art/**', async (r) => { await new Promise((x) => setTimeout(x, wait)); await r.continue().catch(() => {}); });
+    await songs(page);
+    if (!wait) await expect(page.locator('section.player')).toHaveAttribute('data-accent', 'cover', { timeout: 10_000 });
+    await page.evaluate(() => {
+      const seen: string[] = (window as any).__seen = []; let from = 0;
+      const look = () => {
+        const np = document.querySelector('.np.ls');
+        if (np) {
+          from ||= performance.now();
+          const play = np.querySelector('.ls-play'), st = getComputedStyle(np);
+          seen.push([st.getPropertyValue('--ground'), st.getPropertyValue('--np-accent'), st.backgroundColor, play ? getComputedStyle(play).backgroundColor : ''].join('|'));
+        }
+        if (!from || performance.now() - from < 2_000) requestAnimationFrame(look); else (window as any).__done = true;
+      };
+      look();
+    });
+    await openPlayer(page); await page.waitForFunction(() => (window as any).__done);
+    const seen = await page.evaluate(() => (window as any).__seen as string[]);
+    expect(seen.length).toBeGreaterThan(3);
+    const coloured = seen.filter((f) => f.split('|').some((c) => { const n = (/rgba?\(([^)]+)\)/.exec(c)?.[1] ?? '').split(',').slice(0, 3).map(Number); return n.length === 3 && Math.max(...n) - Math.min(...n) > 25; }));
+    expect(coloured.slice(0, 3)).toEqual([]);
+    await expect(page.locator('.np')).toHaveAttribute('data-accent', 'cover', { timeout: 10_000 });
+  });

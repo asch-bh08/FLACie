@@ -2,7 +2,7 @@
 // and a song's menu, an album, an artist, a playlist, Liked, Recent, Radio with a station under the needle and a mix's page, Devices, Jam, Import, Downloads,
 // Audio test, Settings group by group, the account. Not Now Playing, Lyrics, Info or the DJ: they have walks of their own. It judges only that each page opens,
 // plays where it has a Play, and that nothing reaches past a side.
-//   node squad/test/check.mjs --walk "eyes-android.mjs"      FLACie Web is .pub-dj (dotnet publish src/FLACie.Server)
+//   node squad/test/check.mjs --walk "eyes-android.mjs [--only radio]"      FLACie Web is .pub-dj (dotnet publish src/FLACie.Server)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,7 +57,8 @@ async function fresh(name = 'Home') {
   sh('input keyevent KEYCODE_MEDIA_PAUSE', { quiet: true }); sh(`am force-stop ${PKG}`); launch(); await sleep(8000);
   if (!await tab(name)) throw new Error(`no ${name} tab; on screen: ${words()}`);
 }
-async function part(name, run) { try { await run(); } catch (e) { check(`${name}: walked through`, false, String(e.message).slice(0, 300)); shot(path.join(SHOTS, `failed-${name.replace(/\W+/g, '-')}.png`)); } }
+// --only radio: that part alone, for a before and after beside a release: page-android.mjs --run eyes-android.mjs --old <tag> --only radio
+async function part(name, run) { const only = arg('only', ''); if (only && name !== only) return; try { await run(); } catch (e) { check(`${name}: walked through`, false, String(e.message).slice(0, 300)); shot(path.join(SHOTS, `failed-${name.replace(/\W+/g, '-')}.png`)); } }
 /** A page: [open] it, picture it, [screens] screens down it. */
 async function page(name, opened, screens = 0) {
   if (!check(`${name} opens`, opened, words())) return false;

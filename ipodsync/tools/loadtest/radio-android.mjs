@@ -124,7 +124,7 @@ async function main() {
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
   tapNode(find(ui, 'Sign in with Quick Connect'));
   await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
-  const step = (n) => { try { shot(path.join(here, `radio-shot-${n}.png`)); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
+  const step = (n) => { try { shot(path.join(SHOTS, `radio-shot-${n}.png`)); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
   step('signed-in');
   // 1s7: FLACie Web fingerprints the library a couple of minutes after it starts; the station's sound can only be placed in a song after that
   { const t0 = Date.now(); while (Date.now() - t0 < 300_000 && !/Fingerprinting: \d+ of \d+ songs ready/.test(webLog.join(''))) await sleep(3000);
@@ -148,7 +148,7 @@ async function main() {
 from PIL import Image
 im = Image.open(sys.argv[1]).convert('RGB'); w, h = im.size
 px = [im.getpixel((x, y)) for x in range(int(w*.35), int(w*.65), 8) for y in range(int(h*.28), int(h*.42), 8)]
-print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, path.join(here, 'radio-shot-np-song.png')])).trim()); } catch (e) { log('cover read failed', String(e).slice(0, 120)); return null; } };
+print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, path.join(SHOTS, 'radio-shot-np-song.png')])).trim()); } catch (e) { log('cover read failed', String(e).slice(0, 120)); return null; } };
   let np = false;
   let adUi = null;
   let lyricsSeen = null;
@@ -188,7 +188,7 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   // show where the web shows them: first in Home's radio row, and under Frequently played on the Radio page
   const extra = {};
   const saved = async () => (await (await fetch(`${WEBURL}/api/radio/saved`, { headers: TOKEN })).json()).map((x) => x.id);
-  const inShade = async (re) => { sh('cmd statusbar expand-notifications'); await sleep(2000); const n = await waitUi((x) => x.some((y) => re.test(label(y))), 10000, 700); const b = n?.find((y) => re.test(label(y))); try { shot(path.join(here, `radio-shot-shade-${/Next/.test(re.source) ? 'next' : 'save'}.png`)); } catch { }
+  const inShade = async (re) => { sh('cmd statusbar expand-notifications'); await sleep(2000); const n = await waitUi((x) => x.some((y) => re.test(label(y))), 10000, 700); const b = n?.find((y) => re.test(label(y))); try { shot(path.join(SHOTS, `radio-shot-shade-${/Next/.test(re.source) ? 'next' : 'save'}.png`)); } catch { }
     if (b) tapNode(b); await sleep(2500); sh('cmd statusbar collapse'); await sleep(1200); return !!b; };
   try {
     extra.saveSeen = await inShade(/^Save station$/); for (let i = 0; i < 10 && !(extra.saved ?? []).includes('lab-ads'); i++) { extra.saved = await saved(); await sleep(700); }

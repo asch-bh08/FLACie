@@ -622,6 +622,8 @@ class Library(ctx: Context, val art: ArtCache) {
         val newestSongs: List<Track> by lazy { songs.sortedByDescending { it.mtime } }
         val newestAlbums: List<Group> by lazy { albums.map { g -> g to g.tracks.maxOf { it.mtime } }.sortedByDescending { it.second }.map { it.first } }
         val memos: List<Track> by lazy { src.filter { !it.isMusic }.sortedByDescending { it.mtime } }
+        // which song of the library a song from outside is, asked by every catalogue page and row: one lookup, the first copy in the list's order (4l1)
+        val byMatch: Map<String, Track> by lazy { HashMap<String, Track>(songs.size * 2).also { m -> for (t in songs) if (!m.containsKey(t.matchKey)) m[t.matchKey] = t } }
         fun ready() = apply { newestSongs; newestAlbums; memos }
     }
     @Volatile private var derived = Derived(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
@@ -633,7 +635,9 @@ class Library(ctx: Context, val art: ArtCache) {
      * Shows [list] as the library, its sorted views made first, on the thread this is called from (never the main one). The saved library used to be shown
      * without them, so on every start the main thread sorted all of it while Home was being drawn: about 0.3 s with 10,000 songs (3y8, 22 Dec).
      */
-    private fun show(list: List<Track>) { val d = views(list, LibraryFixes.version).ready(); incoming = list; derived = d; tracks = list }
+    private fun show(list: List<Track>) { val d = views(list, LibraryFixes.version).ready(); incoming = list; derived = d; tracks = list
+        // (made ready a moment after the start's own work, so that the first catalogue page does not make it on the main thread)
+        scope.launch { kotlinx.coroutines.delay(3_000); if (derived === d) d.byMatch } }
 
     /** The server's fixes were read, off the main thread: the views are made again with them, if they say anything new. */
     @Synchronized fun fixesCame() { if (tracks.isNotEmpty() && derived.fixVer != LibraryFixes.version) { show(tracks); notifyChange() } }
@@ -706,6 +710,10 @@ class Library(ctx: Context, val art: ArtCache) {
     }
 
     fun songs(): List<Track> = derive().songs
+    /** The library's own copy of a song named by [title] and [artist], if it has one. */
+    fun owned(title: String, artist: String): Track? = derive().byMatch[matchKey(title, artist)]
+    /** Every song by its [Track.matchKey]. */
+    fun byMatch(): Map<String, Track> = derive().byMatch
     fun artists(): List<Group> = derive().artists
     fun albums(): List<Group> = derive().albums
     fun genres(): List<Group> = derive().genres

@@ -146,7 +146,7 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 @media (max-width: 480px) {
   .topbar .sbox-top > .top-search { padding: 0 2px 0 10px; gap: 2px; }
   .topbar .sbox-top > .top-search > .icon-btn { width: 38px; min-width: 38px; margin: 0; }
-  .topbar .sbox-top > .top-search:has(> [aria-label="Clear search"]) > .icon-btn:not([aria-label="Clear search"]) { display: none; }
+  .topbar .sbox-top > .top-search.typed > .icon-btn:not([aria-label="Clear search"]) { display: none; }
 }
 @media (max-width: 350px) { .topbar .sbox-top > .top-search > .ic { display: none; } }
 /* the small player beside it: the magnifier steps aside, and below 351 px the player is its cover alone (its own form for a tight row) */

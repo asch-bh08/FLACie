@@ -37,7 +37,7 @@
 :root[data-theme="light"] .chip-pop button.danger { color: var(--danger); }
 :root[data-theme="light"] .chip-pop .stars button.star.on { color: #a06d00; }
 :root[data-theme="light"] .remote-now { background: #fffffff0; }
-:root[data-theme="light"] .check-chip input:checked + span { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+:root[data-theme="light"] .check-chip input[type="checkbox"]:checked + span { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 :root[data-theme="light"] .swatch.on { border-color: var(--ink); }
 :root[data-theme="light"] .fact, :root[data-theme="light"] .tag { background: #1a17140f; }
 :root[data-theme="light"] .fact.choose:hover { background: #1a17141a; }

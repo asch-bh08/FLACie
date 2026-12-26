@@ -98,7 +98,8 @@ key('KEYCODE_BACK'); await sleep(1000); station.names = []; const again = await 
 if (again) { tapNode(again); check('and it plays', await plays(FM), on()); }
 
 // ---- the smallest phone, big text, unfolded: Home's row and Radio's Frequently played. Last, so a size change disturbs nothing above ----
-const top = async (n) => { const [, w, h] = SIZES.find((s) => s[0] === n); for (let i = 0; i < 5; i++) { drag(w / 2, h * .35, w / 2, h * .8, 4); await sleep(400); } };
+// (the shade was found open over every size at GitHub, 26 Dec: who pulled it is not known, so it is shut before each look)
+const top = async (n) => { await shut(); const [, w, h] = SIZES.find((s) => s[0] === n); for (let i = 0; i < 5; i++) { drag(w / 2, h * .35, w / 2, h * .8, 4); await sleep(400); } };
 key('KEYCODE_BACK'); await sleep(1200); tapNav('Home'); await sleep(2500);
 await fitsEverywhere({ name: 'home-radio-row', there: new RegExp(`^Play ${GOLD}`), check, shots: SHOTS, before: top, most: 16 });
 const head = (await down(/^Radio$/))?.x; if (head) { tapNode(head); await sleep(3500); }

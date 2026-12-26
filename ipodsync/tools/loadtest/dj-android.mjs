@@ -2,13 +2,13 @@
 // shared profile names a local FLACie Web, that FLACie Web with the DJ on (its voice a stand-in for Kokoro answering with a real clip), the APK signed in
 // with Quick Connect, a song played, and the songs after it heard through. Prints the phone's DJ log (/api/diag) and the server's DJ lines.
 // Started by run-android.ps1 -Driver dj-android.mjs (boots the emulator, installs the APK; its own mock takes --port, so this one uses the next port); standalone:
-//   node dj-android.mjs --port 8297
+//   node dj-android.mjs --port 8297 [--voice-ms 8500: a slow voice] [--device-voice: the phone reads the lines itself]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
+import { startVoice } from './dj-voice-standin.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, openSongs } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -16,6 +16,8 @@ const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ?
 const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391 + Number(process.env.FLACIE_PORT_SHIFT || 0))), VOICE = Number(arg('voice', 8093 + Number(process.env.FLACIE_PORT_SHIFT || 0)));
 // how long the voice takes to make a clip: Kokoro on the owner's server takes 1.5-4.5 s (owner, 7 Nov: lines were dropped while it worked)
 const VOICE_MS = Number(arg('voice-ms', 4500));
+// "Device voice": every line is read by the phone's own engine, asleep until the first line of the session needs it
+const DEVICE_VOICE = process.argv.includes('--device-voice');
 setAdb(arg('adb', ''));
 const PKG = 'app.flacie';
 const MOCK = `http://127.0.0.1:${PORT}`, WEBURL = `http://127.0.0.1:${WEB}`;
@@ -35,10 +37,10 @@ async function main() {
   const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } };
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
 
-  // 2. Kokoro's stand-in: every line is the same real clip, made as slowly as the real one
-  const clip = fs.readFileSync(path.join(here, 'dj-voice-sample.mp3'));
-  let said = 0;
-  const voice = http.createServer((req, res) => { req.resume(); req.on('end', () => setTimeout(() => { said++; res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': clip.length }); res.end(clip); }, VOICE_MS)); }).listen(VOICE, '127.0.0.1');
+  // 2. Kokoro's stand-in, in a thread of its own: every line is the same real clip, made as slowly as the real one
+  const voice = await startVoice({ port: VOICE, ms: VOICE_MS, clip: path.join(here, 'dj-voice-sample.mp3') });
+  // how long this walk's own thread stands still at a time (adb is waited for with execFileSync): what a voice answering from here was late by
+  let still = 0, beat = Date.now(); setInterval(() => { still = Math.max(still, Date.now() - beat - 100); beat = Date.now(); }, 100).unref();
 
   // 3. FLACie Web with the DJ: Kokoro's voice (no Cloudflare), its own data folder
   const data = path.join(here, `.data-dj${Number(process.env.FLACIE_PORT_SHIFT) ? '-' + process.env.FLACIE_PORT_SHIFT : ''}`); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
@@ -51,7 +53,7 @@ async function main() {
   if (!await waitOk(`${WEBURL}/healthz`)) { log(webLog.join('').slice(-3000)); throw new Error('FLACie Web did not start'); }
   // the DJ on for the phone, at every song
   for (let i = 0; i < 30; i++) {
-    const r = await fetch(`${WEBURL}/api/dj/settings`, { method: 'POST', headers: TOKEN, body: JSON.stringify({ enabled: true, phone: true, auto: true, chatty: 'every', captions: true, firstSong: true, talkAfterSkips: true }) });
+    const r = await fetch(`${WEBURL}/api/dj/settings`, { method: 'POST', headers: TOKEN, body: JSON.stringify({ enabled: true, phone: true, auto: true, chatty: 'every', captions: true, firstSong: true, talkAfterSkips: true, deviceVoice: DEVICE_VOICE }) });
     if (r.ok) { log('DJ settings:', (await r.text()).slice(0, 300)); break; }
     await sleep(1000);
   }
@@ -96,7 +98,9 @@ async function main() {
   if (row) tapAt(500, row.cy);
   for (let i = 0; i < 40; i++) { if (mediaSession().state === 3) break; await sleep(500); }
   log('playing:', mediaSession().description);
+  await sleep(200); still = 0;
   step('playing');
+  await sleep(200); log(`the walk's own thread stood still for ${still} ms while the first line's voice was made`);
   // the first song's line (asked when it started, its clip made slowly), then Next part-way through the second song: a line asked after a skip
   await sleep(60000);
   // twice: the second lands on a song nobody asked about yet, so its line is asked for after the skip (the first's was asked ahead)
@@ -166,7 +170,7 @@ async function main() {
   // 5. what happened
   const diag = path.join(data, 'diag'); const files = fs.existsSync(diag) ? fs.readdirSync(diag) : [];
   log('phone log entries:'); for (const f of files) for (const l of fs.readFileSync(path.join(diag, f), 'utf8').trim().split('\n')) { try { const o = JSON.parse(l); console.log(`  ${o.Kind}: ${o.Text}`); } catch { } }
-  log('voice clips made:', said);
+  log('voice clips made:', voice.said(), `the slowest in ${voice.slowestMs()} ms (asked for: ${VOICE_MS})`);
   const asked = webLog.join('').split('\n').filter((l) => /Request (starting|finished)/.test(l) && /\/api\//.test(l));
   log('phone requests to FLACie Web:', asked.length); console.log(asked.slice(-40).join('\n'));
   const lc = String(sh('logcat -d', { quiet: true }) ?? '');

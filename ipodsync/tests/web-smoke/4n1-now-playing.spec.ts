@@ -66,3 +66,20 @@ for (const w of [1366, 1920])
     expect(new Set(at.map((r) => r.left)).size).toBe(1);
     for (let i = 1; i < at.length; i++) expect(at[i].top).toBeGreaterThanOrEqual(at[i - 1].bottom);
   });
+
+test('what was said about liking a song goes with that song', async ({ page }) => {
+  await songs(page); await openPlayer(page);
+  await expect(page.locator('.np .ls-names h2')).toBeVisible(); await page.waitForTimeout(1_000);
+  // in the page itself, since the message only lasts 2.5 s
+  const r = await page.evaluate(async () => {
+    const until = async (is: () => unknown) => { const t0 = performance.now(); while (!is()) { if (performance.now() - t0 > 10_000) throw new Error('waited 10 s'); await new Promise((r) => setTimeout(r, 15)); } };
+    const shown = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.getClientRects().length > 0)!;
+    const title = () => document.querySelector('.np .ls-names h2')!.textContent, says = () => [...document.querySelectorAll('.says')].some((e) => /liked songs/.test(e.textContent ?? ''));
+    const first = title();
+    shown('.np button[aria-label$="liked songs"]').click(); await until(says); const t0 = performance.now();
+    shown('.np button[aria-label^="Next"]').click(); await until(() => title() !== first);
+    await new Promise((r) => setTimeout(r, 400));
+    return { still: says(), after: performance.now() - t0 };
+  });
+  expect(r.still, `said still, ${Math.round(r.after)} ms after the press`).toBe(false);
+});

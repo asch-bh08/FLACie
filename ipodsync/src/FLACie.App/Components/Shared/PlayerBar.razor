@@ -490,8 +490,10 @@
         _ = InvokeAsync(async () => { DjToast.Show(text); try { await PageJs.InvokeVoidAsync("flacie.djPlay", url, text, url is null, 0, 0); } catch (Exception) { } });
     }
     public override void Dispose() { UnhookPipLyrics(); liveTimer?.Dispose(); if (Session is not null) Session.NewsCame -= OnNews; if (Live is { } jl) jl.Jam.Notice -= OnJam; barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; Player.ProblemOver -= OnProblemOver; Player.CoverAsked -= OnCoverAsked; base.Dispose(); }
+    string? shownSong;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (Player.Current?.Path != shownSong) { if (shownSong is { } left) DjToast.SongLeft(left); shownSong = Player.Current?.Path; }
         if (Player.Current is { } cur)
         {
             // the bar's colours come from the cover, read once per cover in the browser (flacie.js npAccent)

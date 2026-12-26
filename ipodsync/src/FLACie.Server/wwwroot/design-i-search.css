@@ -173,10 +173,12 @@
 .sr-listpic .cover.square { width: 100% !important; height: 100% !important; aspect-ratio: auto; border-radius: 18px; }
 .sr-listpic .cover.square img { border-radius: 18px; }
 .sr-listpic.four { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
-.sr-listpic.four .cover.square, .sr-listpic.four .cover.square img { border-radius: 0; box-shadow: none; transform: none !important; }
-.sr-listpic.four .cover:nth-child(1), .sr-listpic.four .cover:nth-child(1) img { border-top-left-radius: 18px; }
-.sr-listpic.four .cover:nth-child(2), .sr-listpic.four .cover:nth-child(2) img { border-top-right-radius: 18px; }
-.sr-listpic.four .cover:nth-child(3), .sr-listpic.four .cover:nth-child(3) img { border-bottom-left-radius: 18px; }
-.sr-listpic.four .cover:nth-child(4), .sr-listpic.four .cover:nth-child(4) img { border-bottom-right-radius: 18px; }
+.sr-listpic.four .cover.square img { border-radius: inherit; }   /* (its cover's own corner: a rule for the picture in the nth cover restyled the pictures of every list on the site, 3y8) */
+.sr-listpic.four .cover.square { border-radius: 0; }
+.sr-listpic.four .cover.square, .sr-listpic.four .cover.square img { box-shadow: none; transform: none !important; }
+.sr-listpic.four .cover:nth-child(1) { border-top-left-radius: 18px; }
+.sr-listpic.four .cover:nth-child(2) { border-top-right-radius: 18px; }
+.sr-listpic.four .cover:nth-child(3) { border-bottom-left-radius: 18px; }
+.sr-listpic.four .cover:nth-child(4) { border-bottom-right-radius: 18px; }
 /* on the narrowest phones the songs lose their "Song" tag (the heading says it): it ran under the FLAC badge */
 @media (max-width: 380px) { .sr-section[aria-label="Songs"] .track .kind-tag { display: none; } }

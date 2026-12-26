@@ -1444,6 +1444,16 @@ window.flacie = (() => {
     else if (location.hash === "#now-playing" && barRef) { npPushed = true; barRef.invokeMethodAsync("ReopenFull").catch(() => { }); }
     else npPushed = false;
   });
+  // A long list (Blazor's Virtualize) learns how tall a row is from the box round the rows it has drawn, and the rows at the bottom are still tipping in (moves.css 7C):
+  // the box came out a little too tall, times 14,000 songs that is 300 rows, so the list jumped there and back in the middle of a scroll and drew every row anew
+  // both times (3y8, 26 Dec). The room between its two spacers is the true height, whatever moves in it.
+  const boxOf = Range.prototype.getBoundingClientRect;
+  Range.prototype.getBoundingClientRect = function () {
+    const p = this.startContainer, a = p === this.endContainer && p.nodeType === 1 && p.childNodes[this.startOffset - 1], b = a && p.childNodes[this.endOffset];
+    if (!b || a.style?.flexShrink !== "0" || b.style?.flexShrink !== "0") return boxOf.call(this);
+    const from = a.getBoundingClientRect(), to = b.getBoundingClientRect();
+    return new DOMRect(from.left, from.bottom, from.width, Math.max(0, to.top - from.bottom));
+  };
   // the filter bar on Explore slides away while scrolling down and comes back as soon as you scroll up
   let lastY = 0, scrolled = null;
   window.addEventListener("scroll", () => {

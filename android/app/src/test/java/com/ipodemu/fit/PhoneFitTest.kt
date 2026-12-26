@@ -248,6 +248,13 @@ class PhoneFitTest {
                 "stations" to { go(Screen.Stations) },
                 "jam" to { go(Screen.Jam) },
                 "invite" to { go(Screen.Together(invite = true)) },
+                // "What's this song?" over the page: it can't listen here, and its answer when it is not sure (3t0)
+                "listen" to { com.ipodemu.player.RecogniseListen.Last.reply = null; app.ui.recogniseOpen = true },
+                "listen-guesses" to {
+                    com.ipodemu.player.RecogniseListen.Last.reply = com.ipodemu.player.Recognise.Reply(true, null, songs.take(3).mapIndexed { i, s ->
+                        com.ipodemu.player.Recognise.Hit(s.path, s.title, s.artist, s.album, s.artKey, 62.0, 40 - i * 9) }, 64, 64)
+                    app.ui.recogniseShowLast = true; app.ui.recogniseOpen = true
+                },
                 "licences" to { go(Screen.Legal(privacy = false)) },
                 // (25 Dec, 4g9: the pages opened from a search, a mix, an import or See all)
                 "privacy" to { go(Screen.Legal(privacy = true)) },
@@ -288,13 +295,17 @@ class PhoneFitTest {
             else run {
                 val d = app.resources.displayMetrics
                 for ((page, open) in pages) {
-                    rule.runOnUiThread { FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.connect.fitShow(emptyList()); open() }
+                    rule.runOnUiThread { FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.ui.recogniseOpen = false; app.connect.fitShow(emptyList()) }
+                    rule.waitForIdle()
+                    rule.runOnUiThread { open() }
                     rule.mainClock.advanceTimeBy(1500)
                     rule.waitForIdle()
                     var roots = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true)
                     val ctx = PhoneFit.Ctx(page, d.density, d.widthPixels.toFloat(), d.heightPixels.toFloat())
                     // Now Playing covers the page: only what is in it is seen (the page under it stays in the screen reader's tree)
                     if (page == "np") roots.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Back to the start of the song\"" }?.let { roots = listOf(PhoneFit.screenOf(it, ctx)) }
+                    if (page.startsWith("listen")) roots.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Close\"" }.let {
+                        roots = listOf(PhoneFit.screenOf(it ?: throw AssertionError("$size: $page is not open"), ctx)) }
                     if (page == "other-device" && roots.flatMap { PhoneFit.all(it) }.none { "Listening on" in PhoneFit.name(it) }) throw AssertionError("$size: the strip of the other device is not on the page")
                     found += PhoneFit.check(roots, ctx); shot(size, page)
                     if (hard) offSize += offSizes(page, roots)

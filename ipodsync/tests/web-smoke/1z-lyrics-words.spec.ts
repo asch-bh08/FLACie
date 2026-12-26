@@ -61,7 +61,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
       await page.waitForTimeout(400);   // (four looks a second while paused)
       // read when the words stand still: on a busy machine one was still on its way (31.6 instead of 0, 26 Dec)
       const read = () => page.locator('#lyrics li').nth(2).locator('.lw').evaluateAll((l) => l.map((w) => parseFloat(getComputedStyle(w).backgroundPositionX)));
-      let now = await read(); for (let i = 0; i < 12; i++) { await page.waitForTimeout(300); const next = await read(); if (String(next) === String(now)) break; now = next; }
+      let now = await read(), still = false; for (let i = 0; i < 12 && !still; i++) { await page.waitForTimeout(300); const next = await read(); still = String(next) === String(now); now = next; }
+      expect(still, 'the words of a paused song stand still').toBe(true);
       return now;
     };
     // half of the third line's words, then all of it (0 is full, 100 empty)
@@ -73,10 +74,14 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
     expect((await at(1.2 + 0.41, /past/)).every((x) => x === 0)).toBe(true);
     // the line above is full, the one to come empty, neither blurred
     const pos = (n: number) => page.locator('#lyrics li').nth(n).locator('.lw').first().evaluate((w) => parseFloat(getComputedStyle(w).backgroundPositionX));
-    expect(await pos(1)).toBe(0); expect(await pos(3)).toBe(100);
+    await expect.poll(() => pos(1)).toBe(0); await expect.poll(() => pos(3)).toBe(100);   // (painted four times a second while paused: read once, the line above was still unpainted, 26 Dec)
     await expect(page.locator('#lyrics li').nth(4)).toHaveCSS('filter', 'none');
     // back in the song: the words after it are empty again
     expect((await at(1.2 + 0.05)).at(-1)).toBe(100);
+    // the lyrics sent again in the middle of a line (its timing moved): once sung, that line is full all the same
+    await at(1.2 + 0.05);
+    await page.evaluate((l) => (window as any).flacie.setLyrics(l.map((_, i) => i * 600), l.map((x) => x.Pieces.flatMap((p) => [p.At, p.End]))), Lines);
+    expect((await at(1.2 + 0.61, /past/)).every((x) => x === 0)).toBe(true);
     // a line pressed plays from it, as ever
     await page.locator('#lyrics li button').nth(4).click();
     await expect.poll(() => page.evaluate(() => (window as any).heard.currentTime)).toBeGreaterThan(2.3);

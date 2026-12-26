@@ -74,7 +74,11 @@ const opened = (u) => u.some((x) => /Close Now Playing/.test(label(x) || x.desc 
 const openedNow = async () => { key('KEYCODE_MEDIA_PAUSE'); await sleep(1000); const u = await waitUi((n) => n.some((x) => /Close Now Playing/.test(label(x) || x.desc || '')), 12000, 800); return !!u && opened(u); };
 // to the phone's own home screen, and there: the key pressed once was not always taken by a slow emulator, and FLACie was still in front (26 Dec)
 const focusNow = () => (sh('dumpsys window', { quiet: true, timeout: 30000 }) || '').match(/mCurrentFocus=.*$/m)?.[0] || '';
-const home = async () => { for (let i = 0; i < 6; i++) { sh('input keyevent KEYCODE_HOME'); await sleep(1500); if (!focusNow().includes(PKG)) return; } console.log(`NOTE the home screen did not come: ${focusNow()}`); };
+// which activity is in front is asked of the activity manager: the window manager's focus still named MainActivity with the home screen in front and in the
+// run's own shots (26 Dec, run 51958169999). A window of FLACie's other than that left-over one holding the focus is still a fault (the overlays')
+const topNow = () => /(?:topResumedActivity|mResumedActivity)[=:]\s*(ActivityRecord\{[^}]*\})/.exec(sh('dumpsys activity activities', { quiet: true, timeout: 30000 }) || '')?.[1] || '';
+const inFront = () => { const top = topNow(), focus = focusNow(); return { open: !top || top.includes(PKG) || (focus.includes(PKG) && !focus.includes('.MainActivity}')), info: `in front: ${top || 'not said'}; ${focus}` }; };
+const home = async () => { for (let i = 0; i < 6; i++) { sh('input keyevent KEYCODE_HOME'); await sleep(1500); if (!topNow().includes(PKG)) return; } console.log(`NOTE the home screen did not come: ${inFront().info}`); };
 const waitFor = async (f, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(1500); } return false; };
 await sleep(4000);
 
@@ -91,8 +95,8 @@ await sleep(2500);
   shot(path.join(SHOTS, '0-overlay-listening.png'));
   check('overlay: the glow and the pill show over the home screen while it listens', w.length >= 2, `${w.length} windows`);
   check('overlay: the glow lets touches through', w.some((x) => /NOT_TOUCHABLE/.test(x)));
-  const focus = (sh('dumpsys window', { quiet: true, timeout: 30000 }) || '').match(/mCurrentFocus=.*$/m)?.[0] || '';
-  check('overlay: the app underneath keeps the focus, FLACie does not open', !/MainActivity/.test(focus), focus);
+  const now = inFront();
+  check('overlay: the app underneath keeps the focus, FLACie does not open', !now.open, now.info);
 }
 // the card stays 10 s: found by its window as soon as it's up, the screenshot taken after the tap (a slow emulator's screenshot and dumps used to
 // take most of those 10 s, and the tap landed on nothing)
@@ -116,8 +120,8 @@ await sleep(1200);   // the card's grow-in settled (a tap in its first moments f
     const m = mediaSession(); const ok = /recognise overlay: play Song 5 from \d+ ms/.test(log) || /Song 5/.test(m.description || '');
     check("overlay: Carry on gives the song to FLACie's player", ok, JSON.stringify(m));
     if (!ok) fs.writeFileSync(path.join(SHOTS, 'logcat-carry-on.txt'), log || '(no log)');
-    const focus = (sh('dumpsys window', { quiet: true, timeout: 30000 }) || '').match(/mCurrentFocus=.*$/m)?.[0] || '';
-    check('overlay: ...without opening FLACie', !/MainActivity/.test(focus), focus);
+    const now = inFront();
+    check('overlay: ...without opening FLACie', !now.open, now.info);
   }
   await sleep(1500);
   check('overlay: the card is gone after Carry on', overlays().length === 0, `${overlays().length} windows`);

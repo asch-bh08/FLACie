@@ -31,7 +31,7 @@ else
                          After="@([new("-", "-", () => Task.CompletedTask), new("artists", $"Go to {head.AlbumArtist}", () => { Nav.NavigateTo("/artist/" + Uri.EscapeDataString(head.AlbumArtist)); return Task.CompletedTask; })])" />
         </div>
     </header>
-    <TrackList Tracks="whole" QuietWaiting="true" PlayContext="@g.Name" Numbered="true" ShowAlbum="false" />
+    <TrackList Tracks="whole" QuietWaiting="true" PlayContext="@g.Name" Numbered="true" ShowAlbum="false" StreamOf="@(t => heard.GetValueOrDefault(StreamAhead.Key(t.Artist, t.Title)))" AheadGroup="@Ahead.Group" />
 }
 @code {
     [Parameter] public string Key { get; set; } = "";
@@ -66,6 +66,7 @@ else
             if (songs.Count > 0) tracklists[key] = songs;   // (nothing found may be the catalog away for a moment: kept, the album never showed its missing songs until a restart, 25 Dec)
         }
         listed = songs;
+        if (RendererInfo.IsInteractive) HearAhead([.. AlbumRows.Whole(songs, g.Tracks)]);
         // opening an album that is missing songs fetches them, as a playlist someone looked at does (owner, 13 Nov: "…")
         if (Downloads.Ready(Session) && fetchedFor != key)
         {
@@ -115,5 +116,22 @@ else
     {
         var g = Lib.AlbumOf(Uri.UnescapeDataString(Key));
         if (g is not null) await Tint(g.ArtKey);
+        if (firstRender) await Ahead.Watch();
     }
+    /// <summary>What each song that is no file here streams as, once its stream is found (4l8): asked for while its row is on screen, three at a time, so a tap also plays at once.</summary>
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> heard = new();
+    [Inject] IServiceProvider Provider { get; set; } = default!;
+    StreamAhead? ahead;
+    StreamAhead Ahead => ahead ??= new StreamAhead(Js, "album");
+    void HearAhead(List<Track> whole)
+    {
+        if (!Downloads.Allowed || !Session.Services.Any || Provider.GetService(typeof(ITapToEar)) is not ITapToEar tap) { Ahead.Rows([]); return; }
+        Ahead.Rows(whole.Where(StreamLabel.IsStream).Select(t => (StreamAhead.Key(t.Artist, t.Title), (Func<CancellationToken, Task>)(async ct =>
+        {
+            if (await tap.StreamUrl(Session, t.Artist, t.Title, t.DurationMs, "", ct) is not { } url) return;
+            heard[StreamAhead.Key(t.Artist, t.Title)] = StreamLabel.Row(url);
+            await InvokeAsync(StateHasChanged);
+        }))));
+    }
+    public override void Dispose() { _ = ahead?.DisposeAsync().AsTask(); base.Dispose(); }
 }

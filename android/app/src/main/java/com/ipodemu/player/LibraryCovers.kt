@@ -81,7 +81,7 @@ object LibLook {
 class LibPics(val liked: List<String>, val recent: String?, val new: String?, val mixes: String?, val artists: String?, val albums: String?, val songs: String?, val genres: String?) {
     companion object {
         // the last ones worked out: every opening of the Library went through all albums, artists and genres again before its first frame (4l1)
-        private var last: Pair<List<Any?>, LibPics>? = null
+        @Volatile private var last: Pair<List<Any?>, LibPics>? = null
         /** [of], worked out again only when what the covers come from has changed. */
         fun kept(app: App, rev: Any): LibPics {
             val key = listOf(app, rev, app.userData.favorites.toList().takeLast(60), app.userData.recents.take(64), app.userData.downloads.size, app.library.byPath().size)

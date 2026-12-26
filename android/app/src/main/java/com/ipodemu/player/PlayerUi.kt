@@ -475,6 +475,11 @@ fun PlayerHost(nav: PlayerNav) {
         }
     }
     val libRev = rememberLibRev(app.library)
+    // the Library's covers are looked for ahead of its first opening, off the main thread and once the start is over (4l1): the page finds them ready
+    LaunchedEffect(libRev, app.userData.favorites.size, app.userData.recents.firstOrNull(), app.userData.downloads.size) {
+        kotlinx.coroutines.delay(1500)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { LibPics.kept(app, libRev) } }
+    }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalLibRev provides libRev) {
     var backDrag by remember { mutableFloatStateOf(0f) }

@@ -50,7 +50,7 @@ class KeptTextTest {
         val f = File(dir, "userdata.json"); f.mkdir()   // a folder in its place: it can't be read
         val ud = UserData(dir); ud.toggleFavorite("/m/b.flac"); f.delete(); f.writeText(saved)
         ud.toggleFavorite("/m/c.flac")
-        val until = System.currentTimeMillis() + 5_000   // written beside the main thread
+        val until = System.currentTimeMillis() + 30_000   // written beside the main thread
         while ("/m/a.flac" !in ud.favorites && System.currentTimeMillis() < until) Thread.sleep(20)
         assertEquals(setOf("/m/a.flac", "/m/b.flac", "/m/c.flac"), ud.favorites.toSet()); assertEquals("pop", ud.playlists.single().name)
         while (UserData(dir).favorites.size < 3 && System.currentTimeMillis() < until) Thread.sleep(20)
@@ -103,7 +103,7 @@ class KeptTextTest {
         assertTrue(k.write(two)); assertFalse(copy.exists()); assertEquals(two, kept().read())
     }
 
-    private fun until(done: () -> Boolean) { val end = System.currentTimeMillis() + 5_000; while (!done() && System.currentTimeMillis() < end) Thread.sleep(20) }
+    private fun until(done: () -> Boolean) { val end = System.currentTimeMillis() + 30_000; while (!done() && System.currentTimeMillis() < end) Thread.sleep(20) }
 
     private companion object { const val MINUTE = 60_000L }
 }

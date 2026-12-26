@@ -10,7 +10,8 @@ test.use({ locale: 'en-GB' });
 /** The card is whole: inside the window from side to side, its name not clipped, and the page no wider than the window. */
 async function whole(page: Page, card: Locator, where: string) {
   await expect(card, where).toBeVisible({ timeout: 20_000 });
-  await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
+  await expect(async () => { await card.scrollIntoViewIfNeeded({ timeout: 2000 }); }, `${where}: into view`).toPass({ timeout: 15_000 });   // (a row of Home can be drawn anew just then)
+  await page.waitForTimeout(400);
   expect(await card.evaluate((c) => {
     const out: string[] = [], b = c.getBoundingClientRect(), n = c.querySelector<HTMLElement>('.radio-pop-name')!;
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push('the page scrolls sideways');

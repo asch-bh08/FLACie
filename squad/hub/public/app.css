@@ -82,7 +82,7 @@ nav button[aria-current]{color:var(--ink);background:var(--glass-2)}nav button[a
 .ring.warn{--rc:var(--warn)}.ring.bad{--rc:var(--bad)}
 
 /* hero */
-.hero{padding:14px 0 16px}.hero .display{font-size:clamp(34px,9.6vw,58px)}.hero p{margin-top:8px}
+.hero{padding:14px 0 16px}.hero .btn{margin-top:14px}.hero .display{font-size:clamp(34px,9.6vw,58px)}.hero p{margin-top:8px}
 .hkeys{display:grid;gap:10px}
 .asks{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 20px;align-items:center;margin-top:22px;padding:18px 16px;border-radius:var(--r-card);background:var(--glass);box-shadow:0 0 0 1px var(--rim)}.asks .section{margin:0 0 6px}.asks .ring{--s:104px;--w:9px}.asks .mid b{font:400 32px/1 var(--serif)}.asks .mid small{font-size:12px;font-weight:600;color:var(--ink-2)}#askline{font-weight:600}.asks .btn{margin-top:12px;min-height:44px;padding:8px 14px}
 #parts{grid-column:1/-1;display:grid;gap:4px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}#parts button{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;min-height:44px;padding:8px 6px;border:0;border-radius:12px;background:none;text-align:left;font-size:14px}#parts button span{flex:1 1 60%}#parts b{font-size:13px;color:var(--ink-2)}

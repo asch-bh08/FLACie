@@ -7,7 +7,7 @@
   },
   {
    "name": "The circle turns evenly under the finger",
-   "web": null,
+   "web": "3o4-dial-swap.spec here 26 Dec: every pointer step at 320, 390 and 1440 wide turns the circle no more than its own pixels, across and round; the jump at the start and at the take-over are gone",
    "phone": null
   },
   {

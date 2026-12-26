@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "A Sit rep page in the Hub's menu, easy on a phone: big asks, benchmarks, new, different, repaired, left",
+   "web": "live on the Hub 26 Dec 04:15, looked at 390 and 1440 wide, nothing cut off; sitrep.test.mjs green",
+   "phone": "none: the Hub is a web page, read at phone size (390 wide)"
+  },
+  {
+   "name": "It reads one file of facts, so the next one needs no code; facts and pictures stay on the Hub",
+   "web": "sitrep.test.mjs: facts survive the trip and are cleaned, a new one replaces the old, only with Tailscale, never in Review",
+   "phone": "none: the Hub is a web page"
+  },
+  {
+   "name": "Pictures of today's app, a true before beside it where there is one",
+   "web": "13 pictures live: website of today beside beta 149.100's own code with the same songs, phone from beta 149.114",
+   "phone": "6 phone pictures of beta 149.114 on the page"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "390 and 1440 wide: page as wide as the window, no box wider than its place (measured), pictures at both widths looked at",
+   "phone": "none: the Hub is a web page, 390 wide is measured above"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "looked at 26 Dec at 390 and 1440 wide with the real facts and pictures",
+   "phone": "none: the Hub is a web page, seen at 390 wide"
+  }
+ ]
+}

@@ -419,7 +419,7 @@ const go = {
     console.log(ok ? 'long-play: all passed' : 'long-play: FAILED'); process.exit(ok ? 0 : 1);
   },
   // the picture at the top opened; Devices at its foot
-  menu: async () => { for (let i = 0; i < 4 && !(dump() || []).some((x) => label(x) === 'Private session' || /^Private session/.test(x.desc || '')); i++) await tap(/^Account/, 0, 500); }, devices: async () => { await tap(/^Devices$/, 1800); for (let i = 0; i < 4; i++) sh('input swipe 540 1600 540 700 300'); },
+  menu: async () => { for (let i = 0; i < 4 && !(dump() || []).some((x) => label(x) === 'Private session' || /^Private session/.test(x.desc || '')); i++) await tap(/^Account/, 0, 500); }, 'devices-page': async () => { await tap(/^Devices$/, 2500); }, devices: async () => { await tap(/^Devices$/, 1800); for (let i = 0; i < 4; i++) sh('input swipe 540 1600 540 700 300'); },
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
   audiotest: async () => { await go.settings(); for (let i = 0; i < 12 && !(dump() || []).some((x) => /^Audio test/.test(label(x))); i++) sh('input swipe 540 1500 540 1100 400'); await tap(/^Audio test/); },
   // (at 320 dp the made-up library's few named songs fill the first screen: down to a numbered one)

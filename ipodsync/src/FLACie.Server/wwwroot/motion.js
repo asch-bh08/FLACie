@@ -156,9 +156,12 @@
     if (on() && performance.now() - s.from < 900) choreo(performance.now() - s.from);
     if (s.press) window.flacie?.pressAgain?.(s.press);
   };
+  // (the live page waits at the copy's place and size, and follows it when the window changes: it stayed as wide as the window had been, 26 Dec)
+  const lay = (m, copy) => { m.style.cssText = `left:${copy.offsetLeft}px;top:${copy.offsetTop}px;width:${copy.offsetWidth}px`; };
+  addEventListener("resize", () => { const s = shown; if (s) { lay(s.m, s.copy); s.h = s.copy.offsetHeight; } }, { passive: true });
   const offer = (url, back) => {
     const p = pages.get(url), m = live(); if (shown || !p || !m || Date.now() - p.when > OLD) return false;
-    m.before(p.copy); m.style.cssText = `left:${p.copy.offsetLeft}px;top:${p.copy.offsetTop}px;width:${p.copy.offsetWidth}px`; root.classList.add("kept-on");
+    m.before(p.copy); lay(m, p.copy); root.classList.add("kept-on");
     scrollTo({ top: back ? p.y : 0, behavior: "instant" });
     const s = shown = { copy: p.copy, m, h: p.h, from: performance.now(), t: 0, late: 0, press: null, mo: null };
     // ready: as tall as the copy (Home's lower shelves come a moment after its top), or after a while tall enough for what is on the screen; its covers in

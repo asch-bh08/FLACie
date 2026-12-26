@@ -52,6 +52,8 @@ Up to 20 watches are kept in `jarvis.json`; what came true waits on Home until i
 
 **Screens.** The PC sends pictures only while someone has that page open. **Mockups** run in a sandboxed frame with no origin and no network; keep it that way.
 
+**Sit rep (4l6).** `lib/sitrep.mjs`, `public/sitrep.js`: everything new since a beta, from one file of facts and its pictures. An account sends them with `../shots/sitrep.mjs`; a new one replaces the last, no new code. They live in the data folder only, show with Tailscale only, and never belong in the repo.
+
 **A new page:** a button in `nav`, a section in `index.html`, a line in `TABS` in `app.js`, and its `#app[data-tab=...]` rule in `app.css`. Phones show five; class `far` puts it in the More sheet.
 
 Look, icons, logo and fonts are FLACie's own (Archivo, Instrument Serif and DM Mono: SIL Open Font License).

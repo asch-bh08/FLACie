@@ -126,7 +126,7 @@ class PlaybackService : MediaLibraryService() {
         val md = MediaMetadata.Builder().setTitle(CarText.cut(n.title)).setIsBrowsable(n.browsable).setIsPlayable(n.playable && !(n.browsable && (n.grid || n.cover)))
             .setMediaType(if (n.browsable) MediaMetadata.MEDIA_TYPE_FOLDER_MIXED else MediaMetadata.MEDIA_TYPE_MUSIC)
         n.subtitle?.let(CarText::cut)?.let { md.setSubtitle(it); if (!n.browsable) md.setArtist(it) }
-        (CarArt.uri(n.artKey) ?: n.icon?.let { android.net.Uri.parse("android.resource://$packageName/drawable/$it") })?.let { md.setArtworkUri(it) }
+        (CarArt.uri(n.artKey) { App.of(this).art.bestFile(it) != null } ?: n.icon?.let { android.net.Uri.parse("android.resource://$packageName/drawable/$it") })?.let { md.setArtworkUri(it) }
         // what the car draws: this folder's contents as big covers or a list, the heading a row sits under, and a tick on a song kept on the phone
         val extras = Bundle()
         if (n.browsable) { extras.putInt(STYLE_BROWSABLE, if (n.grid) STYLE_GRID else STYLE_LIST); extras.putInt(STYLE_PLAYABLE, if (n.playGrid) STYLE_GRID else STYLE_LIST) }
@@ -209,7 +209,7 @@ class PlaybackService : MediaLibraryService() {
             else async(parentId) {
                 val app = App.of(this@PlaybackService); val t0 = android.os.SystemClock.elapsedRealtime()
                 // the car keeps its first answer (telling it to look again did not refresh an open playlist): wait for the library rather than answer "No items"
-                CoverWait.until({ app.library.loaded }, 20_000)
+                CarReady.list(app, parentId)
                 cars.opens(parentId)   // before it is made: a station list that came in meanwhile was told to nobody
                 val all = cars.tree(parentId, AppBrowseSource(app))
                 val nodes = BrowseTree.answer(parentId, all, page, pageSize)
@@ -229,7 +229,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
             async(mediaId) {
                 val app = App.of(this@PlaybackService)
-                CoverWait.until({ app.library.loaded }, 20_000)
+                CarReady.list(app, mediaId)
                 val node = BrowseTree.item(mediaId, AppBrowseSource(app))
                 if (node == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) else LibraryResult.ofItem(nodeItem(node), null)
             }
@@ -250,7 +250,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> =
             async("search:$query") {
                 val app = App.of(this@PlaybackService)
-                CoverWait.until({ app.library.loaded }, 20_000)
+                CarReady.list(app, "search:$query")
                 val n = found(app, query).size
                 session.notifySearchResultChanged(browser, query, n, params)
                 LibraryResult.ofVoid()
@@ -280,7 +280,7 @@ class PlaybackService : MediaLibraryService() {
                     val q = item.requestMetadata.searchQuery
                     // "play music on FLACie", with no words of what: something plays (Android asks this of every app); nothing did
                     if (item.mediaId.isEmpty() && q != null && q.isBlank()) return@map item.buildUpon().setMediaId(if (app.player.carryOnSong() != null) BrowseTree.RESUME else BrowseTree.SHUFFLE).build()
-                    if (item.mediaId.isEmpty() && !q.isNullOrBlank() && !app.player.djAvailable) CoverWait.until({ app.library.loaded }, 20_000)
+                    if (item.mediaId.isEmpty() && !q.isNullOrBlank() && !app.player.djAvailable) CarReady.list(app, "search:$q")
                     if (item.mediaId.isEmpty() && !q.isNullOrBlank() && App.of(this@PlaybackService).player.djAvailable) item.buildUpon().setMediaId(BrowseTree.askId(q)).build()
                     else if (item.mediaId.isEmpty() && !q.isNullOrBlank()) {
                         val first = BrowseTree.searchPlay(q, src)?.let { r -> r.tracks[r.index] }
@@ -298,7 +298,7 @@ class PlaybackService : MediaLibraryService() {
     private fun rowAction(action: String, mediaId: String): ListenableFuture<SessionResult> {
         val app = App.of(this); val f = SettableFuture.create<SessionResult>()
         cars.lane(mediaId, app.library.loaded).execute {
-            CoverWait.until({ app.library.loaded }, 20_000)
+            CarReady.list(app, mediaId)
             val t = try { BrowseTree.songOf(mediaId, AppBrowseSource(app)) } catch (_: Exception) { null }
             main.post {
                 val ok = try { if (t == null) false else { if (action == CarActions.PLAY_NEXT) app.player.addNext(t) else app.player.addToQueue(t); true } } catch (e: Exception) {

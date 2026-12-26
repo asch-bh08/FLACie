@@ -47,3 +47,15 @@ test('no line for a while: the page left stays readable, and is live again once 
   await page.waitForTimeout(5000); await expect(page.locator('main.kept-page a[href^="/album/"]').first()).toBeVisible();
   hold = 0; await gone(page); await openAlbum(page);
 });
+
+// 26 Dec: the live page waited unseen behind the copy at the width the window had had, and the page could be slid sideways
+test('the window made small while the page left is shown: nothing sticks out, and the live page has the new width', async ({ page }) => {
+  await line(page); await page.setViewportSize({ width: 1900, height: 900 }); await signIn(page); await page.goto('/'); await page.locator('main .home-aura').waitFor({ state: 'attached' }); await page.waitForTimeout(1500);
+  await page.evaluate(() => (window as any).Blazor.navigateTo('/albums')); await page.locator('main:not(.kept-page) a[href^="/album/"]').first().waitFor(); await gone(page); await page.waitForTimeout(500);
+  hold = 60_000; await page.evaluate(() => history.back()); await page.locator('main.kept-page').waitFor({ timeout: 900 });
+  await page.setViewportSize({ width: 320, height: 844 });
+  const wide = () => page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, Math.round(document.querySelector('main.content:not(.kept-page)')!.getBoundingClientRect().right - innerWidth)]);
+  await expect.poll(async () => Math.max(...await wide()), { timeout: 5000 }).toBeLessThanOrEqual(0);
+  expect(await page.locator('main.kept-page').count()).toBe(1);   // (the line is still held: it was the waiting page that followed)
+  hold = 0; await gone(page); for (const over of await wide()) expect(over).toBeLessThanOrEqual(0);
+});

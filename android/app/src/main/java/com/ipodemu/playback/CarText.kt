@@ -86,6 +86,18 @@ object CarArt {
         return webKey(key)
     }
 
-    /** The cover's address for the car. */
-    fun uri(key: String?): android.net.Uri? = ArtProvider.uri(keyFor(key))
+    // the car keeps the picture it got for an address: a cover asked for with no signal stayed the FLACie logo for the whole drive, also when it was on the phone
+    // a moment later (3r9, 25 Dec). Once it is there, the next list gives it a new address, once
+    private val missing = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val again = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** The car got the logo in place of this cover. */
+    fun missed(key: String) { if (missing.size > 5_000) missing.clear(); missing += key }
+
+    /** The cover's address for the car; [here]: whether a cover it missed before is on the phone now. */
+    fun uri(key: String?, here: (String) -> Boolean = { false }): android.net.Uri? {
+        val k = keyFor(key) ?: return null
+        if (k in missing && here(k) && missing.remove(k)) again.merge(k, 1, Int::plus)
+        val n = again[k] ?: return ArtProvider.uri(k)
+        return ArtProvider.uri(k)?.buildUpon()?.appendQueryParameter("r", "$n")?.build()
+    }
 }

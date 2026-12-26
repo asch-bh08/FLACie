@@ -1,7 +1,7 @@
 // 4h0: Review, Picks and Mockups only ever show the newest version. 24 Dec.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MIN, TAIL, squad, tmp, web } from './helpers.mjs';
+import { T0, MIN, TAIL, squad, tmp, web } from './helpers.mjs';
 import { Report, stampOf } from '../lib/report.mjs';
 import { Review, samePage } from '../lib/review.mjs';
 import { inLine, lookedAt, taken } from '../public/review.js';
@@ -64,9 +64,9 @@ test('mockups: the newest round only; what was turned down never shows', () => {
 test('the whole way: Picks and Mockups on the page hold no older round and nothing answered', async (t) => {
   const w = await web(t), sid = await w.signIn(), get = async (p) => (await w.call('GET', `/hub/api/${p}`, { headers: { ...TAIL, Cookie: sid } })).json, mocks = async () => (await get('mockups')).files.map((f) => f.path.replace('docs/mockups/', '')).sort();
   await w.agent('pc1', 'sync', { accounts: [], can: ['claude', 'board'], results: [] }); const board = (picks) => w.agent('pc1', 'board', { groups: [], open: 0, done: 0, picks });
-  const F = (d, at) => ['a', 'b'].map((x) => ({ path: `docs/mockups/${d}/${x}.html`, title: x, at, html: x })), all = [...F('library', 1000), ...F('library-2', 2000), ...F('song-menu', 3000), ...F('moves', 1), ...F('moves2', 2)];
+  const F = (d, at) => ['a', 'b'].map((x) => ({ path: `docs/mockups/${d}/${x}.html`, title: x, at, html: x })), all = [...F('library', 1000), ...F('library-2', 2000), ...F('song-menu', 3000), ...F('moves', T0 - 2000), ...F('moves2', T0 - 1000), ...F('from-before', 1)]; // the last one never had a question: gone after three days
   await w.agent('pc1', 'mockups', { files: all.filter((f) => !f.path.includes('library-2')) }); await board([P('library'), P('song-menu')]); assert.deepEqual(await mocks(), ['library/a.html', 'library/b.html', 'moves2/a.html', 'moves2/b.html', 'song-menu/a.html', 'song-menu/b.html']);
-  const was = (await get('mockups')).at; await w.agent('pc1', 'mockups', { files: all }); await board([P('library'), P('library-2'), P('song-menu')]); assert.deepEqual((await get('state')).picks.map((p) => p.id), ['library-2', 'song-menu']); assert.ok(!(await mocks()).some((p) => p.startsWith('library/'))); const m = await get('mockups'); assert.notEqual(m.at, was, 'an open page hears about it'); assert.equal((await get('state')).mockups, m.at); assert.deepEqual([m.files[0].round, m.files[0].made, m.old], [2, 2000, 4]);
+  const was = (await get('mockups')).at; await w.agent('pc1', 'mockups', { files: all }); await board([P('library'), P('library-2'), P('song-menu')]); assert.deepEqual((await get('state')).picks.map((p) => p.id), ['library-2', 'song-menu']); assert.ok(!(await mocks()).some((p) => p.startsWith('library/'))); const m = await get('mockups'); assert.notEqual(m.at, was, 'an open page hears about it'); assert.equal((await get('state')).mockups, m.at); const lib = m.files.find((f) => f.path.includes('library-2')); assert.deepEqual([lib.round, lib.made, m.old], [2, 2000, 6]);
   assert.equal((await w.post('pick', { id: 'library', choice: 'A' }, TAIL, sid)).status, 409, 'an old page that is still open'); assert.equal((await w.post('pick', { id: 'song-menu', choice: 'A' }, TAIL, sid)).status, 200); assert.ok(!(await mocks()).some((p) => p.startsWith('song-menu/')));
 });
 

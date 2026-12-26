@@ -101,8 +101,16 @@ object CarRadio {
         return seeds
     }
 
+    private val notWords = Regex("[^\\p{L}\\p{N}]+")
+    /** The songs that can be in the mix at all: every word of it stands somewhere in the song's names. The station's own look takes four names of each song apart into
+     *  words, and did so for every song, for each of ten mixes, whenever the library had grown: seconds of a phone's work behind the Radio tab (3r9, 25 Dec). */
+    internal fun near(query: String, songs: List<Track>): List<Track> {
+        val words = query.lowercase().split(notWords).filter { it.isNotEmpty() }
+        return songs.filter { t -> words.all { w -> t.artist.contains(w, true) || t.albumArtist.contains(w, true) || t.genre.contains(w, true) || t.album.contains(w, true) } }
+    }
+
     private fun mixSongs(app: App, query: String, take: Int): List<RadioStations.Song> =
-        radioCache(app).get(query)?.stations?.firstOrNull()?.songs ?: RadioStations.fromLibrary(query, app.library.tracks, take)?.songs.orEmpty()
+        radioCache(app).get(query)?.stations?.firstOrNull()?.songs ?: RadioStations.fromLibrary(query, near(query, app.library.tracks), take)?.songs.orEmpty()
 
     /** A mix's cover: one of its songs' (the station the phone kept, else the library's songs for it). */
     // kept until the library changes size: each one is a search through every song, done for all the mixes each time the tab was opened
@@ -122,7 +130,7 @@ object CarRadio {
         if (stations == null && web.available && app.player.online()) stations = try {
             java.util.concurrent.CompletableFuture.supplyAsync { web.radioStations(query) }.get(6, java.util.concurrent.TimeUnit.SECONDS).also { if (it.isNotEmpty()) cache.put(query, it) }
         } catch (_: Exception) { null }
-        val st = stations?.firstOrNull() ?: cache.get(query)?.stations?.firstOrNull() ?: RadioStations.fromLibrary(query, app.library.tracks) ?: return emptyList()
+        val st = stations?.firstOrNull() ?: cache.get(query)?.stations?.firstOrNull() ?: RadioStations.fromLibrary(query, near(query, app.library.tracks)) ?: return emptyList()
         val url = if (web.available) app.prefs.flacieWebUrl else ""
         return st.songs.mapNotNull { s -> app.library.findSong(s.title, s.artist) ?: if (url.isEmpty()) null else TapToEar.track(url, s.artist, s.title, "", s.durationMs) }
     }

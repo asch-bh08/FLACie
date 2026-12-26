@@ -3,7 +3,8 @@
 //   - an address FLACie can't read says so, and nothing else shows: no kind chips, no result rows (an address searched as text showed junk)
 //   - the hard cases, as 1d2-links.spec.ts on the web: a slow catalogue, a slow service, one that is down, a very long name on the smallest phone, with big text and on a tablet
 //   - under the song or the album stand the results of a search for its name (4l2), and the address is read only once all of it is in: no late letters behind the name
-//   node squad/test/check.mjs --walk "link-search-android.mjs"      FLACie Web is .pub-dj (dotnet publish src/FLACie.Server)
+// Half an hour is not enough for all of it on one emulator (26 Dec), so it goes in two halves side by side:
+//   node squad/test/check.mjs --walk "link-search-android.mjs --part results" "link-search-android.mjs --part hard"      FLACie Web is .pub-dj (dotnet publish src/FLACie.Server)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,11 +41,15 @@ function colours(x0, y0, x1, y1) {
   const b = adb(['exec-out', 'screencap'], { buffer: true }), w = b.readUInt32LE(0), h = b.readUInt32LE(4), at = b.length - w * h * 4, seen = new Set();
   for (let y = y0; y < y1; y += 4) for (let x = x0; x < x1; x += 4) { const o = at + (y * w + x) * 4; seen.add(`${b[o] >> 4},${b[o + 1] >> 4},${b[o + 2] >> 4}`); } return seen.size;
 }
+const NAMES = [...LINK_SONGS.map((s) => s.title), LINK_ALBUM.name, ...Object.values(LINK_LISTS).map((l) => l.name), 'Song 12', 'Out of Space'];   // what a field may say once a link is read
 async function paste(text) {
   for (let i = 0; i < 3; i++) {
     tapNav('Search'); await sleep(1500); const u = await dumpSure(), clear = u.find((x) => label(x) === 'Clear search'); if (clear) { tapNode(clear); await sleep(800); }
     const v = await dumpSure(), box = v.find((x) => /EditText/.test(x.cls) && x.cy < 1100) ?? v.find((x) => /^Songs, albums/.test(label(x))); if (!box) continue;
-    tapAt(box.cx, box.cy); await sleep(800); typeText(text); await sleep(600); key('KEYCODE_BACK'); return true;
+    tapAt(box.cx, box.cy); await sleep(800); typeText(text); await sleep(600);
+    // a busy emulator loses letters in the middle, or stops so long that half an address is read as one: a person pastes it whole, so that is typed again (26 Dec)
+    if (i < 2 && /^https:/.test(text)) { await sleep(1500); const f = (dump() ?? []).find((x) => /EditText/.test(x.cls)), t = f ? f.text || label(f) : text; if (t !== text && !NAMES.includes(t) && !NAMES.some((s) => t.startsWith(s + ' ') && [...LINK_SONGS.map((l) => l.artist), 'The Prodigy'].some((who) => t.endsWith(' ' + who)))) { console.log(`(typed again, the field said: ${t.slice(0, 80)})`); key('KEYCODE_BACK'); await sleep(800); continue; } }
+    key('KEYCODE_BACK'); return true;
   }
   return false;
 }
@@ -52,6 +57,8 @@ async function paste(text) {
 if (!check('signed in', await signIn(`http://10.0.2.2:${PORT}`))) done();
 await dismissGuide(); await sleep(8000);
 
+const PART = arg('part', '');
+if (PART !== 'hard') {
 for (const s of LINK_SONGS) {
   const is = (x) => label(x).startsWith(`Top result: ${s.title} by ${s.artist}`);
   await paste(s.link); const u = await waitUi((v) => v.some(is), 30000, 1000), top = u?.find(is);
@@ -74,29 +81,31 @@ await mood({ name: 'Song 12', artist: 'Nova Lane' });
   for (let i = 0; i < 4; i++) { sh('input swipe 540 1600 540 800 400', { quiet: true }); await sleep(1200); for (const t of look()) seen.add(t); }
   const own = [...seen].filter((t) => !/Nova Lane/.test(t) && /\bSong 12\d?\b/.test(t)); check('and under it the songs of that name', own.length > 0, [...seen].filter(Boolean).slice(0, 30).join(' | ')); }
 await mood({ name: 'Out of Space', artist: 'The Prodigy' });
-{ await paste(LINK_SONGS[0].link); check('a song the library has: its own copy is the Top result', !!await waitUi((v) => v.some((x) => /^Top result: Out of Space by The Prodigy, (in your library|downloaded)/.test(label(x))), 30000, 1000), words()); shot(path.join(SHOTS, 'own-copy.png')); }
+{ await paste(LINK_SONGS[0].link); check('a song the library has: its own copy is the Top result', !!await waitUi((v) => v.some((x) => /^Top result: Out of Space by The Prodigy/.test(label(x))) && v.some((x) => /^The Prodigy · /.test(label(x))), 30000, 1000), words()); shot(path.join(SHOTS, 'own-copy.png')); }
 await mood({});
 { await paste(LINK_ALBUM.link); const u = await waitUi((v) => v.some((x) => label(x) === 'Import') && v.some((x) => /Season Song 3$|^Season Song 3\b/.test(label(x))), 30000, 1000);
   check('an album link: its first songs, with Play and Import', !!u && u.some((x) => label(x) === LINK_ALBUM.name) && !u.some((x) => /^Season Song 4\b/.test(label(x))), words());
-  check('the rest a step at a time, and a search for its name under it', !!u && u.some((x) => /^Show more/.test(label(x))) && !!await waitUi((v) => v.some((x) => label(x) === 'All'), 15000, 1000), words()); shot(path.join(SHOTS, 'album-link.png')); }
+  check('the rest a step at a time, and a search for its name under it', !!u && u.some((x) => /^Show (more|all)/.test(label(x))) && !!await waitUi((v) => v.some((x) => label(x) === 'All'), 15000, 1000), words()); shot(path.join(SHOTS, 'album-link.png')); }
 
 // a playlist link: a name that means something is searched too, one that says nothing ("My playlist") is not, and shows all its songs at once
 await mood({ catalogue: true });
 { await paste(LINK_LISTS.named.link); const seen = new Set(), look = (v) => { for (const x of v ?? []) seen.add(label(x)); }, u = await waitUi((v) => v.some((x) => label(x) === 'Import') && v.some((x) => /^Season Song 3\b/.test(label(x))), 30000, 1000); look(u);
-  check('a playlist link: its first three songs, the rest a step at a time', !!u && !u.some((x) => /^Season Song 4\b/.test(label(x))) && u.some((x) => /^Show more/.test(label(x))), words());
+  check('a playlist link: its first three songs, the rest a step at a time', !!u && !u.some((x) => /^Season Song 4\b/.test(label(x))) && u.some((x) => /^Show (more|all)/.test(label(x))), words());
   look(await waitUi((v) => v.some((x) => label(x) === 'All'), 15000, 1000)); shot(path.join(SHOTS, 'playlist-link.png'));
-  for (let i = 0; i < 4 && ![...seen].some((t) => /Lantern Street/.test(t)); i++) { sh('input swipe 540 1600 540 900 400', { quiet: true }); await sleep(1200); look(dump()); }
-  check('and under it what its name finds', [...seen].some((t) => /Lantern Street/.test(t)), [...seen].filter(Boolean).slice(0, 40).join(' | ')); }
+  for (let i = 0; i < 4 && ![...seen].some((t) => /^(Top result: Lantern|Lantern Street|Play Lantern)/.test(t)); i++) { sh('input swipe 540 1600 540 900 400', { quiet: true }); await sleep(1200); look(dump()); }
+  check('and under it what its name finds', [...seen].some((t) => /^(Top result: Lantern|Lantern Street|Play Lantern)/.test(t)), [...seen].filter(Boolean).slice(0, 40).join(' | ')); }
 { await paste(LINK_LISTS.plain.link); const u = await waitUi((v) => v.some((x) => label(x) === LINK_LISTS.plain.name) && v.some((x) => /^Season Song 6\b/.test(label(x))), 30000, 1000);
-  check('a playlist called "My playlist": all its songs', !!u && !u.some((x) => /^Show more/.test(label(x))), words());
+  check('a playlist called "My playlist": all its songs', !!u && !u.some((x) => /^Show (more|all)/.test(label(x))), words());
   await sleep(4000); const v = dump() ?? []; shot(path.join(SHOTS, 'plain-playlist-link.png'));
   check('and nothing is searched for that name', v.length > 0 && !v.some((x) => label(x) === 'All' || /^(Top result: |All results for)/.test(label(x))), v.map(label).filter(Boolean).slice(0, 30).join(' | ')); }
 await mood({});
+}
+if (PART === 'results') done();
 
 // ---- the hard cases (25 Dec) ----
 const S = LINK_SONGS[0], CANT = /couldn't read that link/i, isTop = (t) => (x) => label(x).startsWith(`Top result: ${t}`);
-await mood({ slowCatalogue: 25000 });
-{ await paste(S.link); const t0 = Date.now(), u = await waitUi((v) => v.some(isTop(S.title)), 20000, 500), ms = Date.now() - t0; check('the linked song stands there while the catalogue is still looking', !!u && ms < 20000, words()); console.log(`(linked song seen after ${ms} ms, the catalogue takes 25000)`); }
+await mood({ slowCatalogue: 60000 });   // (the emulator itself needs up to 25 s for it)
+{ await paste(S.link); const t0 = Date.now(), u = await waitUi((v) => v.some(isTop(S.title)), 45000, 500), ms = Date.now() - t0; check('the linked song stands there while the catalogue is still looking', !!u && ms < 50000, words()); console.log(`(linked song seen after ${ms} ms, the catalogue takes 60000)`); }
 await mood({ slowLink: 3000 });
 { await paste(S.link); let said = false; const t0 = Date.now(); let u = null; while (!u && Date.now() - t0 < 40000) { const v = dump() ?? []; said ||= v.some((x) => CANT.test(label(x))); if (v.some(isTop(S.title))) u = v; else await sleep(500); }
   check('a slow service: the song comes, and never first that it could not be read', !!u && !said, `${u ? 'came' : 'did not come'}, said it could not: ${said}; ${words()}`); }

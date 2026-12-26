@@ -795,11 +795,22 @@ fun Sheet(
 @Composable
 private fun SheetStars(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier) {
     var now by remember(item) { mutableStateOf(item.stars) }
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    // five stars a finger wide (44 dp); where the word has no room beside them they go under it (a 320 dp phone, big text; 3r5)
+    val word: @Composable (Modifier) -> Unit = { m ->
         GlyphIcon(item.glyph, Modifier.size(24.dp), if (now > 0) accent else colours.ink)
-        Body(item.label, Modifier.weight(1f).padding(start = 16.dp, end = 4.dp), color = colours.ink, weight = FontWeight.Bold, maxLines = 1)
-        for (n in 1..5) Box(Modifier.lively().size(40.dp, 48.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = if (n == 1) "1 star" else "$n stars"; role = Role.Button; if (n == now) stateDescription = "Selected" }
+        Body(item.label, m.padding(start = 16.dp, end = 4.dp), color = colours.ink, weight = FontWeight.Bold, maxLines = 1)
+    }
+    val stars: @Composable () -> Unit = {
+        for (n in 1..5) Box(Modifier.lively().size(44.dp, 48.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = if (n == 1) "1 star" else "$n stars"; role = Role.Button; if (n == now) stateDescription = "Selected" }
             .clickable { now = if (now == n) 0 else n; item.stars = now; item.onStars(now) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.STAR, Modifier.size(24.dp), if (n <= now) accent else colours.ink.copy(alpha = .32f)) }
+    }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        if (maxWidth >= 300.dp + (item.label.length * 10 * androidx.compose.ui.platform.LocalDensity.current.fontScale).dp)
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) { word(Modifier.weight(1f)); stars() }
+        else Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) { word(Modifier.weight(1f)) }
+            Row(Modifier.padding(start = 54.dp)) { stars() }
+        }
     }
 }
 

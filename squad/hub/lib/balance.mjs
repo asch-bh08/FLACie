@@ -1,10 +1,10 @@
 // Moves the accounts between the PCs they may use (not `rest`) by how busy each PC is (24 Dec, 4k1). An account is asked to save first and
 // moves only once its turn is over, never with a build, test or emulator of its own running; one move at a time, then it stays put for an hour.
 const MIN = 60_000, OFFLINE = 60_000, ACTIVE = ['working', 'idle', 'error'], PHONE = /qemu|emulator|gradle|java|adb/i, HEAVY = /qemu|emulator|gradle|java|chrom|playwright|dotnet|testhost|msbuild/i;
-export const RULES = { span: 5 * MIN, cpu: 85, mem: 88, roomCpu: 50, roomMem: 75, diskGb: 1.5, stay: 60 * MIN, wait: 30 * MIN, again: 30 * MIN };
+export const RULES = { span: 5 * MIN, cpu: 85, mem: 88, roomCpu: 50, roomMem: 75, diskGb: 1.5, stay: 60 * MIN, wait: 30 * MIN, again: 30 * MIN, empty: 10 * MIN, spent: 97 };
 
 export class Balance {
-  constructor({ squad, machines, now = Date.now, rules = {} }) { Object.assign(this, { squad, machines, now, r: { ...RULES, ...rules } }); this.heavy = new Map(); this.phone = new Map(); }
+  constructor({ squad, machines, now = Date.now, rules = {} }) { Object.assign(this, { squad, machines, now, r: { ...RULES, ...rules } }); this.heavy = new Map(); this.phone = new Map(); this.dry = new Map(); }
   name(h) { return this.squad.sizes?.(h)?.name ?? h; }
   /** The mean of the last five minutes; null until there are five minutes to look at. */
   load(h) {
@@ -30,6 +30,21 @@ export class Balance {
     for (const g of this.squad.d.board?.groups ?? []) for (const i of g.items) if (i.id === id) return /\b(phone|android|emulator|apk|beta)\b/i.test(i.name) && !/\bweb\b/i.test(i.name);
     return false;
   }
+  /** A PC that can release and test phones, with nobody left on it who has any limit: the account with most of its week left comes from a PC that cannot (25 Dec). */
+  #fill(now) {
+    const s = this.squad;
+    for (const h of Object.keys(s.d.hosts)) {
+      if (!this.may(h) || !s.d.hosts[h].can.includes('phone') || this.on(h).some((a) => (a.usage?.weekly ?? 0) < this.r.spent)) { this.dry.delete(h); continue; }
+      if (!this.dry.has(h)) this.dry.set(h, now); if (now - this.dry.get(h) < this.r.empty || !this.room(h)) continue;
+      const a = s.list.filter((x) => x.host !== h && ACTIVE.includes(x.state) && !x.stopWanted && !s.d.hosts[x.host]?.can.includes('phone') && (x.usage?.weekly ?? 0) < this.r.spent && !x.pinned && !x.benched && now - x.since.at > this.r.stay
+        && now - (x.asked ?? -Infinity) > this.r.again && !s.pending(x, 'prompt', 'takeover', 'start', 'stop') && s.homes(x).slice(1).some((k) => k.pc === h && k.on && k.state !== 'signed-out')).sort((x, y) => (x.usage?.weekly ?? 0) - (y.usage?.weekly ?? 0))[0];
+      if (!a) continue;
+      a.leave = { to: h, why: 'the accounts there are at their limit, and only that PC can release', at: now, fill: true };
+      s.prompt(a, `The accounts on ${this.name(h)} are at their limit, and only that PC can release and test phones, so you go there in a moment. Finish the step you are on, start no new build or test, commit and push everything to your branch, new files too, write down where you are, and then end your turn. There: finish a release that waits first (NOW.md and docs/PLAN-WEEK.md say which), then go on with your own work.`);
+      s.changed(); return true;
+    }
+    return false;
+  }
   pin(id, on) { const a = this.squad.acct(id); a.pinned = on === true; if (a.pinned) a.leave = null; this.squad.changed(); return { notes: [] }; }
   tick() {
     const s = this.squad, now = this.now(); this.#look(now);
@@ -37,12 +52,12 @@ export class Balance {
     if (!s.d.on || s.d.mode !== 'together') return;
     const going = s.list.find((a) => a.leave);
     if (going) {
-      const { to, why, at } = going.leave;
+      const { to, why, at, fill } = going.leave;
       if (going.pinned || going.moving || going.stopWanted || !ACTIVE.includes(going.state) || going.host === to || !this.may(to) || now - at > this.r.wait) { going.leave = null; going.asked = now; return s.changed(); }
       if (going.state !== 'idle' || now - at < 10_000 || this.busy(going, MIN) || s.pending(going, 'prompt', 'takeover', 'start')) return;
-      going.leave = null; s.move(going.id, to, 'pc'); s.say('pc', `goes to ${this.name(to)}: ${this.name(going.host)} is full, ${why}.`, going.id); return;
+      going.leave = null; s.move(going.id, to, 'pc'); s.say('pc', fill ? `goes to ${this.name(to)}: ${why}.` : `goes to ${this.name(to)}: ${this.name(going.host)} is full, ${why}.`, going.id); return;
     }
-    if (s.list.some((a) => a.moving)) return;
+    if (s.list.some((a) => a.moving) || this.#fill(now)) return;
     for (const from of Object.keys(s.d.hosts)) {
       const why = this.may(from) && this.full(from); if (!why) continue;
       const here = this.on(from); if (s.d.hosts[from].can.includes('phone') && here.length < 2) continue; // someone stays where the emulator is

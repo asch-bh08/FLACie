@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { requireMock } from './require-mock.mjs';
 import { fitsEverywhere } from './sizes.mjs';
-import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, onScreen, mediaSession, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -175,19 +175,12 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     await sleep(500);
   }
   await sleep(4000); step('np-back');
-  // 1g2: the song on air is one of the library's and wears its cover: Now Playing and the bar fit every size, with pictures of both (said with the other checks below)
-  const fits = []; const fitCheck = (...a) => fits.push(a); fs.mkdirSync(SHOTS, { recursive: true });
-  const isOpen = () => (dump() ?? []).some((n) => /^Close Now Playing/.test(label(n)));
-  const openNp = async () => { for (let i = 0; i < 4 && !isOpen(); i++) { const b = (dump() ?? []).find((n) => /Open Now Playing/.test(label(n))); if (b) tapNode(b); await sleep(2000); } };
-  await openNp();
-  await fitsEverywhere({ name: 'on-air-now-playing', there: new RegExp(`^${B.title}$`), check: fitCheck, shots: SHOTS });
-  for (let i = 0; i < 4 && isOpen(); i++) { key('KEYCODE_BACK'); await sleep(1300); }
-  await fitsEverywhere({ name: 'on-air-bar', there: new RegExp(`^${B.title}\\b.*Open Now Playing`), check: fitCheck, shots: SHOTS });
-  await openNp();
   // 1x4 (owner, 17 Dec: "…"): the heart opens the app's own sheet of two choices, the
   // player still there behind it; 1x1 ("…"): Info on radio has the song's own rows and the station's card
   const lab = () => (dump() ?? []).map(label).filter(Boolean);
   const heart = (dump() ?? []).find((n) => label(n) === 'Like'); let sheet = [], behind = false, info = [];
+  // (a red line says what stood there instead: a run's pictures need a sign-in)
+  const noHeart = heart ? '' : `no Like button; ${onScreen()}`;
   if (heart) { tapNode(heart); await sleep(1800); sheet = lab(); behind = sheet.some((t) => /^DAB radio, /.test(t)); step('like-sheet'); key('KEYCODE_BACK'); await sleep(1200); }
   const infoTab = (dump() ?? []).find((n) => label(n) === 'Song info' || label(n) === 'Info');
   if (infoTab) { tapNode(infoTab); await sleep(3500); info = lab(); step('info'); for (let i = 0; i < 9 && !info.some((t) => /^station$/i.test(t)); i++) { sh('input swipe 540 1200 540 450 400'); await sleep(900); info = info.concat(lab()); } step('info-down'); }
@@ -205,7 +198,7 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     await tabTo('Library'); await tabTo('Home');
     let row = null, head = null, near = [];
     for (let i = 0; i < 14 && !row; i++) { const n = dump() ?? []; head = n.find((x) => label(x) === 'Radio' && x.cy > 300 && x.cy < 1500); if (head) { await sleep(1500); near = dump() ?? []; row = near.filter((x) => x.clickable && x.cy > head.cy + 60 && x.cy < head.cy + 700 && x.w > 250 && x.x1 >= 0).sort((p, q) => p.x1 - q.x1); break; } sh('input swipe 540 1500 540 900 500'); await sleep(900); }
-    step('home-radio'); 
+    step('home-radio'); if (!row) extra.homeSaid = `no Radio row; ${onScreen()}`;
     // a card whose own node carries no words is named by what stands in it (25 Dec: three cards without a name, and no way to tell what they were)
     const named1 = (x) => label(x) || near.filter((y) => label(y) && y.x1 >= x.x1 && y.x2 <= x.x2 && y.y1 >= x.y1 && y.y2 <= x.y2).map(label).join(' + ') || `no name at ${x.x1},${x.y1} ${x.w}x${x.h}`;
     extra.home = (row ?? []).slice(0, 3).map(named1);
@@ -217,6 +210,21 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   } catch (e) { extra.broke = String(e).slice(0, 200); }
   const lc = String(sh('logcat -d', { quiet: true }) ?? ''); fs.writeFileSync(path.join(here, 'radio-logcat.txt'), lc);
   const diag = lc.split('\n').filter((l) => /FLACieDiag/.test(l)); console.log(diag.slice(-25).join('\n'));
+  // 1g2: the song on air is one of the library's and wears its cover: Now Playing and the bar fit every size, with pictures of both (said with the other checks below).
+  // Last of all: run before the heart, everything after it went red (runs 51828045083, 51862280042). Next station, round your two, tunes the song's station in again
+  const fits = []; const fitCheck = (...a) => fits.push(a); fs.mkdirSync(SHOTS, { recursive: true });
+  const isOpen = () => (dump() ?? []).some((n) => /^Close Now Playing/.test(label(n)));
+  const openNp = async () => { for (let i = 0; i < 4 && !isOpen(); i++) { const b = (dump() ?? []).find((n) => /Open Now Playing/.test(label(n))); if (b) tapNode(b); await sleep(2000); } };
+  const onB = () => { const d = mediaSession().description ?? ''; return d.startsWith(B.title + ',') && /LAB DANCE/.test(d); };
+  try {
+    if (!/LAB DANCE/.test(mediaSession().description ?? '')) await inShade(/^Next station$/);
+    for (let i = 0; i < 60 && !onB(); i++) await sleep(1000);
+    fitCheck('1g2: the song on air is back for the size pictures', onB(), mediaSession().description ?? '');
+    await openNp();
+    await fitsEverywhere({ name: 'on-air-now-playing', there: new RegExp(`^${B.title}$`), check: fitCheck, shots: SHOTS });
+    for (let i = 0; i < 4 && isOpen(); i++) { key('KEYCODE_BACK'); await sleep(1300); }
+    await fitsEverywhere({ name: 'on-air-bar', there: new RegExp(`^${B.title}\\b.*Open Now Playing`), check: fitCheck, shots: SHOTS });
+  } catch (e) { fitCheck('1g2: Now Playing and the bar were looked at on every size', false, String(e).slice(0, 200)); }
   voice.close(); stopAll();
   const checks = []; const check = (name, pass, detail = '') => { checks.push(!!pass); log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); };
   const when = (f) => seen.find(f)?.at ?? -1;
@@ -249,14 +257,14 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     log('voice asked:', spoken.map((b) => b.slice(0, 160)).join(' || '));
     // 1t0 (owner, 16 Dec: "…"): the station by its short name only
     check('the DJ says the station\'s short name, not its whole title', /LAB DANCE/i.test(ad) && !/biggest anthems|24\/7|London/i.test(ad), ad.slice(0, 200)); }
-  check('the heart opens a sheet: the song or the station', sheet.some((t) => /song to liked songs/.test(t)) && sheet.some((t) => /to your stations$/.test(t)), sheet.slice(0, 12).join(' | '));
+  check('the heart opens a sheet: the song or the station', sheet.some((t) => /song to liked songs/.test(t)) && sheet.some((t) => /to your stations$/.test(t)), noHeart || sheet.slice(0, 12).join(' | '));
   check('the player stays behind the sheet (no black page)', behind);
   check('Info on radio has the song\'s own rows and the station', info.some((t) => /^album$/i.test(t)) && info.some((t) => /^artist$/i.test(t)) && info.some((t) => /^station$/i.test(t)), info.slice(0, 30).join(' | '));
   check('1d0: Save station in the notification keeps the station', !!extra.saveSeen && (extra.saved ?? []).includes('lab-ads'), JSON.stringify(extra.saved ?? extra));
   check('1d0: Next station in the notification goes to the next of your stations', !!extra.nextSeen && /LAB NIGHT/.test(extra.next ?? ''), JSON.stringify({ next: extra.next, home: extra.home, saved: extra.saved, broke: extra.broke }));
   check('1d0: nothing from the library is queued behind a station (Next station goes round your stations)', !lc.split('\n').some((l) => /Autoplay added \d+ after "LAB /.test(l)), (/Autoplay added[^\n]*after "LAB [^\n]*/.exec(lc) ?? [''])[0].slice(0, 160));
   check('1g9: Search finds a station by its name', !!st, 'typed "lab dance"');
-  check('1g9: your stations lead Home\'s radio row', /LAB (DANCE|NIGHT)/.test(extra.home?.[0] ?? ''), (extra.home ?? []).join(' | '));
+  check('1g9: your stations lead Home\'s radio row', /LAB (DANCE|NIGHT)/.test(extra.home?.[0] ?? ''), extra.homeSaid ?? (extra.home ?? []).join(' | '));
   check('1g9: a station you play stands under Frequently played', !!extra.often, extra.often ?? extra.broke ?? 'not found');
   // who asked FLACie Web for the station's sound, and why each listen ended (the reconnects, 2c9)
   for (const l of webLog.join('').split(/\r?\n/)) if (/Radio: |Recognise: |Fingerprinting|\/api\/radio\/[^ ]*(stream|live|play)/i.test(l)) log('web:', l.trim().slice(0, 260));

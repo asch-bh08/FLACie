@@ -60,5 +60,6 @@
    "web": "a helper's own walk (phone and PC, three restarts in a row, media key, lyrics open, radio): the notice stayed after Play was pressed; fixed, in 1h-recover.spec",
    "phone": "One round, 25 Dec, seven findings, all handled; the Jam one (coming back only moves the place) was checked by reading, not by a walk; the restart walk 18 of 18 on 928d5aeee"
   }
- ]
+ ],
+ "done": true
 }

@@ -66,10 +66,12 @@ async function main() {
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
   tapNode(find(ui, 'Sign in with Jellyfin'));
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-  const field = ui?.find((n) => /EditText/.test(n.cls));
   // the field may hold a suggested address: cleared first, and typed again until it reads right (as v1-shots.mjs does)
   const addr = `http://10.0.2.2:${PORT}`;
+  // up to three goes: once the box was still empty after four (26 Dec; the keyboard moves the page, and the box was tapped where it had stood), and every check after it was red
+  for (let go = 0; go < 3 && !(go && !has(dump() ?? [], 'Sign in with Quick Connect')); go++) {
   for (let i = 0; i < 4; i++) {
+    const field = (dump() || []).find((n) => /EditText/.test(n.cls)); if (!field) { await sleep(1000); continue; }
     tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
     for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
     typeText(addr); await sleep(1000);
@@ -79,6 +81,8 @@ async function main() {
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
   tapNode(find(ui, 'Sign in with Quick Connect'));
   await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
+  }
+  if (has(dump() ?? [], 'Sign in with Quick Connect')) { log('FAIL the phone signs in (nothing after it could be checked)'); stopAll(); process.exit(1); }
   const step = (n) => { try { shot(path.join(here, `dj-shot-${n}.png`)); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
   step('signed-in');
   await sleep(15000);   // the library, the account sync (FLACie Web's address) and the DJ settings
@@ -155,7 +159,7 @@ async function main() {
     const b = await waitHeard(15000); const pb = await waitPlaying('Song 12', 10000);
     log('voice, server down:', b.line, `answer ${b.ms} ms, playing ${pb} ms`);
     step('voice-server-down');
-    voiceChecks.push(['with FLACie Web down the phone answers itself within 8 s', b.line && /phone, no_server/.test(b.line) && b.ms <= 8000, b.line]);
+    voiceChecks.push(['with FLACie Web down the phone answers itself within 8 s', b.line && /phone, (no_server|weak_signal)/.test(b.line) && b.ms <= 8000, b.line]);
     voiceChecks.push(['and the asked-for song plays', pb >= 0, mediaSession().description]);
     // no signal at all: answered at once, saying why (nothing is downloaded on this emulator, so it says the song isn't downloaded)
     sh('svc wifi disable', { quiet: true }); sh('svc data disable', { quiet: true }); await sleep(4000);

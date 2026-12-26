@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "The circle is higher and shorter, its two buttons stand either side of the big cover",
+   "web": "none: the phone's Home only",
+   "phone": "GitHub walk 51875810093, home-short: the list at the left, Shuffle at the right on one line, nothing touches the big cover"
+  },
+  {
+   "name": "The picked list's first songs stand under it, a row fits above the player bar",
+   "web": "none: the phone's Home only",
+   "phone": "GitHub walk 51875810093, home-short: the row of picks is on the first screen, whole; the list's first two songs stand under the circle"
+  },
+  {
+   "name": "Fits: the smallest phone and big text",
+   "web": "none: the phone's Home only",
+   "phone": "GitHub walk 51875810093, home-short: whole and nothing touching at 360x800, 320 wide and big text"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: the phone's Home only",
+   "phone": "same walk, its sizes and pictures"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: the phone's Home only",
+   "phone": "its pictures at five sizes looked at; the after picture is on the Hub"
+  }
+ ]
+}

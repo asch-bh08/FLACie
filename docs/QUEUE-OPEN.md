@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4m2** (owner, 26 Dec ~17:40): So: Home shows only one playlist in the half circle, and it has happened before: find where the others went, bring them back, and a test so it cannot come back
 - [ ] **4m1** (owner, 26 Dec ~17:40): So: Home: no radio strip at the top by default. Radio becomes a third choice beside Playlists and Quick picks and uses the half circle that is already there: turn it to a station, the big cover plays it. Web and phone
 - [ ] **4m0** (owner, 26 Dec ~17:40): So: DAB radio on the web, 26 Dec 17:38, website of 14:40: the sound keeps cutting out, the song that is on has no cover and no lyrics, and the visualisers stand still. The log shows the browser joining again about every 10 seconds, often with 0.4 s in hand, while the station kept sending
 - [ ] **4l9** (owner, 26 Dec ~17:40): So: Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle. Place at once; the look as five live mockups to pick from. Web and phone

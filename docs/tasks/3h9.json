@@ -3,7 +3,7 @@
   {
    "name": "The profile menu, the playlist page and the song lists are of the one design",
    "web": "One card, row and button set on all three, looked at on phone and PC size 26 Dec; 2e4-playlist-header and 4e9 specs pass",
-   "phone": null
+   "phone": "Seen 26 Dec at 412 and 320 dp: account menu, playlist, songs, radio, devices share one header, buttons and rows"
   },
   {
    "name": "Radio, History and the audio test are in the Library, easy to find",

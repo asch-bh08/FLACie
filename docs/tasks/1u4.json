@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "Live radio plays",
+   "web": "1z-radio and 1z-radio-drops green in run 51908512086, 26 Dec: live radio plays, a dropped line comes back",
+   "phone": "Radio walk 26 Dec (run 51908459843): 32 checks passed, live stations start, stop and come back"
+  },
+  {
+   "name": "No half lyric line at the top of Lyrics",
+   "web": "1z-lyrics-top 26 Dec, phone and PC size: no line is cut at the top, first and last line seen whole",
+   "phone": "Edges walk 26 Dec (run 51908875796) 10 of 10: the first line starts at 8 percent, both edges fade"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Every width 280 to 1920 px in the size sweep, own specs green in run 51908512086 (26 Dec)",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Every width 280 to 1920 px in the size sweep, own specs green in run 51908512086 (26 Dec)",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Lyrics and radio page seen at phone and PC size 26 Dec",
+   "phone": null
+  }
+ ]
+}

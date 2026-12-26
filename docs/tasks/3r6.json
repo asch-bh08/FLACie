@@ -8,7 +8,7 @@
   {
    "name": "Menus, pop-ups, sheets and pages move in the one shared set of times",
    "web": "3r6-motion-set.spec reads 160, 240, 300 ms from design/tokens.json on menu, dialog, DJ, toast, share, rows",
-   "phone": null
+   "phone": "Motion walk on the emulator 26 Dec (run 51908478553): 21 of 21, sheets, menus and pages in the shared times"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

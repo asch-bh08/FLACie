@@ -54,6 +54,12 @@ object PhoneFit {
                         // words wider than the space they get roll sideways (the marquee) - fine for a long song title, but a
                         // button's word must never need to ("Und" for Undo, owner 20 Dec, 3j0)
                         val rolls = r.size.width - n.size.width
+                        // (inside the marquee the words keep their whole width and are cut around them: what is seen of them counts, 26 Dec: "Hum or sin")
+                        val seen = n.boundsInRoot.width; val drawn = r.size.width * drawnScale(n).first
+                        if (rolls <= 1.5f * c.density && t.length <= 18 && drawn - seen > 2f * c.density && n.boundsInRoot.left >= 0f && n.boundsInRoot.right < c.widthPx - 1f
+                            && ancestors(n).take(2).any { isClickable(it) && it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Button }
+                            && ancestors(n).none { it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null })
+                            out += "rolls | ${c.page} | \"${t.take(40)}\" is cut by its button (${(seen / c.density).toInt()} of ${(drawn / c.density).toInt()} dp)"
                         if (rolls > 1.5f * c.density && (isClickable(n) || ancestors(n).take(2).any { isClickable(it) }))
                             out += "rolls | ${c.page} | \"${t.take(40)}\" is squeezed and has to scroll (${(n.size.width / c.density).toInt()} of ${(r.size.width / c.density).toInt()} dp)"
                         // a button's word broken in two ("playlis/t" at the biggest letters, 26 Dec)

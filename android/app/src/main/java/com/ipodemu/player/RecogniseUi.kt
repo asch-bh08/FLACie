@@ -269,9 +269,15 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
             IconAction(Glyph.CLOSE, "Close", onClose, tint = sc.onBg)
         }
         // the switch at the top (L2): a song playing nearby, or a tune hummed or sung
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallButton("Song playing", { if (hum) onHum(false) }, Modifier.weight(1f), selected = !hum, icon = Glyph.WAVE)
-            SmallButton("Hum or sing it", { if (!hum) onHum(true) }, Modifier.weight(1f), selected = hum, icon = Glyph.NOTE)
+        // under each other where the letters are too big for two on a row: their words were cut (26 Dec)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val pair: @Composable (Modifier) -> Unit = { m ->
+                SmallButton("Song playing", { if (hum) onHum(false) }, m, selected = !hum, icon = Glyph.WAVE)
+                SmallButton("Hum or sing it", { if (!hum) onHum(true) }, m, selected = hum, icon = Glyph.NOTE)
+            }
+            val each = (96 * androidx.compose.ui.platform.LocalDensity.current.fontScale + 48).dp
+            if (maxWidth >= each * 2 + 8.dp) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair(Modifier.weight(1f)) }
+            else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { pair(Modifier.fillMaxWidth()) }
         }
         if (hum && phase != Phase.LISTEN && phase != Phase.CHECK) HumStage() else WaveStage(levels, live = phase == Phase.LISTEN)
         val (big, small) = when {

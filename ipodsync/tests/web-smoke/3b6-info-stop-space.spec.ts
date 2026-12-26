@@ -91,12 +91,14 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
       const tri = document.querySelector('.home-hero > .home-tri') as HTMLElement | null;
       return { pad, railPad, tri: tri ? tri.getBoundingClientRect().height : 0 };
     });
-    const up = await room();
+    // read when it stands still (a fixed wait was too short on a slow machine)
+    const still = async () => { let was = ''; for (let i = 0; i < 40; i++) { const r = await room(); const now = JSON.stringify(r); if (now === was) return r; was = now; await page.waitForTimeout(400); } return room(); };
+    const up = await still();
     await page.locator('.player .bar-tuck-key').focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.player')).toHaveClass(/docked/);
     await page.waitForTimeout(700);
-    const away = await room();
+    const away = await still();
     console.log(JSON.stringify({ barH, up, away }));
     expect(up.pad - away.pad).toBeGreaterThanOrEqual(barH - 8);
     if (w >= 1200) {

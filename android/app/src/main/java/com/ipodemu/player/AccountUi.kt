@@ -165,12 +165,12 @@ fun AccountScreen() {
                 }
                 // add the other kind of account, so the profile is kept in both
                 if (!prefs.hasJellyfinAccount) {
-                    Body("Also keep it in a Jellyfin account", weight = FontWeight.SemiBold, color = Color.White)
+                    Body("Also keep it in a Jellyfin account", weight = FontWeight.SemiBold, color = Color.White, maxLines = 2)
                     JellyfinSignInForm()
                 }
                 return@Column
             }
-            Body("You're using FLACie as a guest", weight = FontWeight.SemiBold, color = Color.White)
+            Body("You're using FLACie as a guest", weight = FontWeight.SemiBold, color = Color.White, maxLines = 2)
             Small("Guest mode plays this device's music only. Sign in with Jellyfin or a NAS to stream, download and keep your playlists and settings in sync.", color = Color(0xCCFFFFFF), maxLines = 5)
             GlossPill("Sign in", { ui.setLogin(""); ui.accountOpen = false }, primary = true)
         }

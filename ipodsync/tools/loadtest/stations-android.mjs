@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { requireMock } from './require-mock.mjs';
-import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, openSongs } from './adbui.mjs';
 
 // a port of its own: the fit tool and other walks use 5391 too, and this one once joined their server's stations
 const free = () => new Promise((ok) => { const s = http.createServer(); s.listen(0, '0.0.0.0', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
@@ -89,6 +90,13 @@ async function main() {
   check('big tiles say what is on now', tiles.length >= 3, (tiles[0]?.desc || label(tiles[0] ?? {})) + ' x' + tiles.length);
   const all = await (await fetch(`${WEBURL}/api/stations`, { headers: TOKEN })).json();
   const name = (tiles[0].desc || label(tiles[0])).split('.')[0], st = all.find((x) => x.name === name);
+  // They stay: heard from every 3 s by a thread of their own. The walk's looks at the screen stop its own clock for many seconds each, and a listener gone
+  // for 15 s is not counted: the phone's Next then had nobody to ask (26 Dec, "asked: nothing"). Asked without a turn, so the answer comes at once.
+  new Worker(`const { workerData: d } = require('node:worker_threads'); setInterval(() => fetch(d.url, { method: 'POST', headers: d.headers }).catch(() => { }), 3000);`,
+    { eval: true, workerData: { url: `${WEBURL}/api/stations/${st.id}/beat?p=other`, headers: TOKEN } }).unref();
+  // Joined with most of the song still to come: joined 14 s before its end, the station had turned before the phone was looked at (26 Dec, Song 94 / Song 134),
+  // and a request to skip is dropped with its song. Every station song is 140 s or longer, so this is never a long wait.
+  for (;;) { const l = await other(st.id, 'look', { p: 'watcher' }); const left = l.song.durationMs - l.positionMs; if (left >= 130_000) break; log(`waiting ${Math.ceil(left / 1000)} s for the next song`); await sleep(left + 500); }
   // someone is listening already: the phone lands where they are
   let o = await other(st.id, 'beat'); // (Android is asked for more reading time, which FLACie follows: a message's 2.5 s is less than one look at the screen here)
   const time = (ms) => sh(`settings put secure accessibility_non_interactive_ui_timeout_ms ${ms}`, { quiet: true });
@@ -105,18 +113,16 @@ async function main() {
   // Previous does nothing; Next asks the other one
   // (looking at the screen takes so long here that the other one is gone by now, and alone the phone just skips: it is heard from again first)
   await other(st.id, 'beat', { turn: o.turn, shown: 0 }); await waitUi((n) => n.some((x) => / and .*listening$/.test(label(x))), 15000, 500); await other(st.id, 'beat', { turn: o.turn, shown: 0 });
-  // (and it keeps checking in while the button is looked for and the picture is taken: gone for 15 s, the phone had nobody to ask and skipped, 26 Dec)
-  const stays = setInterval(() => other(st.id, 'beat', { turn: o.turn, shown: 0 }).catch(() => { }), 4000);
-  await tapWord(/^Ask to skip$/); await sleep(2500); step('4-asked'); clearInterval(stays);
+  await tapWord(/^Ask to skip$/); await sleep(2500); step('4-asked');
   o = await other(st.id, 'beat', { turn: o.turn, shown: 0 }); check('Next is a request', o.ask?.kind === 'skip' && hear().title === o.song.title, `asked: ${o.ask?.kind ?? 'nothing'}; there: ${o.people?.join(', ')}; ${hear().title} / ${o.song?.title}`);
   check('it says who it waits for', texts().some((x) => /^Waiting for .* 1 of 2$/.test(x)));
-  other(st.id, 'beat', { turn: o.turn, shown: o.ask?.id }); await sleep(4000); step('5-countdown');
+  other(st.id, 'beat', { turn: o.turn, shown: o.ask?.id ?? 0 }); await sleep(4000); step('5-countdown');
   check('20 seconds run once the other has it', texts().some((x) => /Skip anyway in \d+ s/.test(x)), texts().filter((x) => /anyway/.test(x)).join());
-  const want = o.next[0].title; await other(st.id, 'answer', { ask: o.ask.id, yes: 'true' });
+  const want = o.next[0].title; await other(st.id, 'answer', { ask: o.ask?.id ?? 0, yes: 'true' });
   check('their yes moves the phone on', await on(want), `${hear().title} / ${want}`); await sleep(3000); step('6-skipped');
   // the other one asks: the card, and a no
   o = await other(st.id, 'skip'); check('their request is a card', !!await waitUi((n) => n.some((x) => /wants to skip this song/.test(label(x))), 9000, 700)); step('7-card');
-  await tapWord(/^Keep it$/); await sleep(1500); o = await other(st.id, 'look'); check('Keep it keeps it', !o.ask && hear().title === want && !texts().some((x) => /wants to skip/.test(x)));
+  await tapWord(/^Keep it$/); await sleep(1500); o = await other(st.id, 'beat'); check('Keep it keeps it', !o.ask && hear().title === want && !texts().some((x) => /wants to skip/.test(x)));
   // pause leaves the vote; play rejoins where the station is
   o = await other(st.id, 'beat'); await tapWord(/^Pause$/); await sleep(6000); step('8-paused'); o = await other(st.id, 'beat', { turn: 0 });
   check('paused, it no longer counts', o.people.length === 1 && texts().some((x) => /^Paused\. The station plays on/.test(x)), o.people.join());
@@ -134,8 +140,10 @@ async function main() {
   }
   key('KEYCODE_BACK'); await sleep(2000); step('11-wall-320'); sh('wm density reset'); await sleep(2500);
   // a song put on by hand leaves the station, and tells it so
-  const nav = (dump() ?? []).find((x) => label(x).toLowerCase() === 'library' && x.cy >= 1900); if (nav) tapNode(nav); await sleep(1800); await tapWord(/^Songs$/); await sleep(2500);
-  const row = (dump() ?? []).find((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1800); if (row) tapAt(500, row.cy); await sleep(5000);
+  const nav = (dump() ?? []).find((x) => label(x).toLowerCase() === 'library' && x.cy >= 1900); if (nav) tapNode(nav); await sleep(1800);
+  // (Songs stands at the foot of the Library: not found, this once tapped the station's own song's name on the Library page and nothing else was ever put on)
+  const songs = await openSongs(); const was = hear().title;
+  const row = songs ? (dump() ?? []).find((n) => /^Song \d+$/.test(label(n)) && label(n) !== was && n.cy > 700 && n.cy < 1800) : null; if (row) tapAt(500, row.cy); await sleep(5000);
   // (how long it took is said: late on a busy emulator and never told are two different things, and this once looked only at one moment)
   let gone; const tapped = Date.now(); do { gone = await other(st.id, 'beat', { turn: 0 }); if (gone.people.length === 1 && row && hear().title === label(row)) break; await sleep(500); } while (Date.now() - tapped < 10_000);
   check('playing something else leaves the station', !!row && hear().title === label(row) && gone.people.length === 1, `${hear().title}, ${gone.people.join()}, ${5 + Math.round((Date.now() - tapped) / 1000)} s after the tap`); step('12-left');

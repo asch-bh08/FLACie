@@ -8,12 +8,12 @@
   {
    "name": "The circle turns evenly under the finger",
    "web": "3o4-dial-swap.spec here 26 Dec: every pointer step at 320, 390 and 1440 wide turns the circle no more than its own pixels, across and round; the jump at the start and at the take-over are gone",
-   "phone": null
+   "phone": "Walk 51915126459, 26 Dec, of the code with the even turn: drag, hold, flick and tap each settle on one cover; no jump at the start"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": null,
-   "phone": null
+   "phone": "Same walk: five covers inside the screen at the phone's own size, 360 dp and 320 dp"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

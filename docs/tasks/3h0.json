@@ -3,12 +3,12 @@
   {
    "name": "The songs come first on a playlist: a small top, many songs on the first screen",
    "web": "2e4-playlist-header.spec: the cover beside the name, three icons, then the songs, passed here 26 Dec; the 4 songs and more stand on the first screen of a phone",
-   "phone": null
+   "phone": "S22 360x780 picture 26 Dec: small top (cover, name, three icons), six songs on the first screen with the bar open"
   },
   {
    "name": "Nothing of the controls is cut off, More included",
    "web": "4e9-cover-is-play.spec: every size, long names, big text, passed here 26 Dec; the buttons are three icons, no words to cut",
-   "phone": null
+   "phone": "same picture and the page tests at 320 to 1000 dp: Shuffle, Share and More whole beside Play"
   },
   {
    "name": "Radio is in More with a line that explains it",
@@ -23,7 +23,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at the playlist page at phone and PC size, 26 Dec",
-   "phone": null
+   "phone": "playlist, songs, explore, radio and liked page pictures looked at side by side 26 Dec"
   }
  ]
 }

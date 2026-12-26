@@ -178,7 +178,7 @@ fun FormatChip(text: String, color: Color = LocalScheme.current.onBgDim) = Forma
 
 /** Covers in design I: rounded, with a soft shadow under them. */
 fun Modifier.coverShadow(corner: Dp = 14.dp, elevation: Dp = 10.dp): Modifier =
-    if (Ab.off(1)) this else this.shadow(elevation, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+    this.shadow(elevation, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
 
 /** The cover's colours for the main button and the tinted pills, read once per cover off the main thread; the warm default until then. */
 @Composable

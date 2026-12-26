@@ -87,7 +87,6 @@ private const val SETTLE_MS = 300L
  */
 @Composable
 internal fun HomeCover(artKey: String?, list: LazyListState) {
-    if (Ab.off(2)) return
     val dens = LocalDensity.current; val conf = LocalConfiguration.current
     val bar = WindowInsets.statusBars.getTop(dens)
     // how far the dial's item starts under the page's top, seen while both are on screen (at the top of the page)

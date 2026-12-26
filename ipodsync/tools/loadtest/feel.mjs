@@ -102,22 +102,6 @@ export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = co
     let m = null; for (let i = 0; i < looks; i++) { if (i) await sleep(15000); await tidy(); const x = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); if (!m || (x.all ?? 1e9) < (m.all ?? 1e9)) m = x; }
     say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics}, code ${m.code})`); };
   const bar = /\. Open Now Playing/, library = async () => { const n = await tab('Library'); tapNode(n); await sleep(700); tapNode(n); await sleep(900); };   // (the second tap: from a page inside it back to its own first page)
-  if (only === 'ablate') {
-    const { writeFileSync } = await import('node:fs'), act = `${pkg}/com.ipodemu.ui.MainActivity`, q = { quiet: true };
-    const things = [[0, 'as it is'], [1, 'no shadows'], [2, 'no cover behind the top'], [4, 'no gradients behind'], [8, 'front cover does not grow'], [16, 'no blobs or sheen'], [32, 'covers not rounded'], [64, 'no mini player'], [128, 'no covers'], [255, 'all of these left out'], [0, 'animations off']];
-    const got = new Map(), one = async (bits, what) => {
-      const m = what === 'animations off' ? 0 : 1; sh(['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'].map((k) => `settings put global ${k} ${m}`).join('; '), q);
-      sh(`setprop debug.flacie.ab ${bits}; am force-stop ${pkg}; sleep 1; am start -W -n ${act}`, q); await sleep(12000);
-      const f = await flicks(pkg, { rounds: 3 }); got.set(what, [...(got.get(what) ?? []), ...f.slice(1)]);
-    };
-    for (const list of [things, [...things].reverse()]) for (const [bits, what] of list) await part(what, () => one(bits, what));
-    for (const [what, f] of got) for (const l of flickLines('Home', what, f)) say(l);
-    await part('stacks', async () => {
-      await one(0, 'stacks'); sh(`logcat -c; am start -n ${act} --ez bootstacks true`, q); await flicks(pkg, { rounds: 4 });
-      const t = sh('logcat -d -s FLACieStack', q); const i = process.argv.indexOf('--shots'); if (i > 0) writeFileSync(process.argv[i + 1] + '/stacks.txt', t); say(`stacks: ${t.length} letters`);
-    });
-    sh('setprop debug.flacie.ab 0', q); return bad;
-  }
   // --page scroll: scrolling alone, split into the app's own work and the drawing (4l1): as the walk always was (animations off), as a phone has it (on), and on a quarter of the points,
   // where the emulator's slow drawing counts four times less and what is left is the app's
   if (only === 'scroll') {

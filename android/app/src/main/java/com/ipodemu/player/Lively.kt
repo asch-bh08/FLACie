@@ -212,7 +212,7 @@ fun Modifier.tipsIn(index: Int): Modifier = if (index < 12) this else posed(Tran
 }
 
 /** 9F: a cover in a row that scrolls sideways is big at the front and hands its size on to the next. */
-fun Modifier.frontGrows(edge: Float = 16f): Modifier = if (Ab.off(8)) this else posed(TransformOrigin(0f, 1f)) { _, left, w, _, _, d -> LivelyRules.Pose(scale = LivelyRules.front((left - edge * d) / w + .08f)) }
+fun Modifier.frontGrows(edge: Float = 16f): Modifier = posed(TransformOrigin(0f, 1f)) { _, left, w, _, _, d -> LivelyRules.Pose(scale = LivelyRules.front((left - edge * d) / w + .08f)) }
 
 /** 2B: opens from a dot in the middle and spins round into place, once, as it first shows. */
 @Composable

@@ -645,8 +645,7 @@ fun ArtImage(key: String?, modifier: Modifier = Modifier, thumb: Boolean = false
     val shape = remember(circle, corner) { if (circle) CircleShape else RoundedCornerShape(corner) }
     val img = remember(bmp) { bmp?.asImageBitmap() }
     // the placeholder gradient is only drawn while there is no cover: a gradient shader behind every loaded cover was wasted work per row per frame
-    if (Ab.off(128)) { Box(modifier); return }
-    Box(if (Ab.off(32)) modifier else modifier.clip(shape), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(shape), contentAlignment = Alignment.Center) {
         // the big cover crossfades from the small copy to the sharp one, and from one song to the next, instead of jumping
         if (img != null && full) androidx.compose.animation.Crossfade(img, label = "cover", animationSpec = androidx.compose.animation.core.tween(if (Tweaks.motion) 260 else 0)) {
             Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

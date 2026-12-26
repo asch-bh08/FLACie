@@ -202,7 +202,7 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
         // (movableContentOf here left a frozen, unresponsive copy of the screen after switching modes, so the UI is simply rebuilt)
         val content: @Composable (@Composable () -> Unit) -> Unit = { it() }
         val body: @Composable () -> Unit = {
-            Box(Modifier.fillMaxSize().drawBehind { if (Ab.off(4)) drawRect(scheme.bottom) else drawRect(Brush.verticalGradient(listOf(scheme.top, scheme.bottom), endY = if (modern) size.height * 0.55f else Float.POSITIVE_INFINITY)); if (modern) drawPageGlow(glow.value, androidx.compose.ui.geometry.Offset.Zero, size.width) }.let { if (mode == 1) it else it.safeArea() }) {
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(scheme.top, scheme.bottom), endY = if (modern) size.height * 0.55f else Float.POSITIVE_INFINITY)); if (modern) drawPageGlow(glow.value, androidx.compose.ui.geometry.Offset.Zero, size.width) }.let { if (mode == 1) it else it.safeArea() }) {
                 CompositionLocalProvider(LocalPlayerNav provides nav) { PlayerHost(nav) }
                 StationAskCard(Modifier.align(androidx.compose.ui.Alignment.TopCenter))
                 SnackHost(ui, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp), covered = nav.sheet != null || nav.nameDialog != null || ui.pickerOpen || ui.devicesOpen)

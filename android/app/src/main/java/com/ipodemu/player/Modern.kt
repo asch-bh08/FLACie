@@ -173,7 +173,8 @@ private fun tabPress(nav: PlayerNav): (Tab) -> Unit {
     val going = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
     return { t ->
         going[0]?.cancel()
-        if (t == nav.currentTab()) { nav.asked = null; nav.selectTab(t) }
+        // (Search opens at once: its page is light, and the two frames made it 140 to 200 ms later than before, measured 26 Dec)
+        if (t == nav.currentTab() || t == Tab.SEARCH) { nav.asked = null; nav.selectTab(t) }
         else {
             nav.asked = t
             going[0] = scope.launch {

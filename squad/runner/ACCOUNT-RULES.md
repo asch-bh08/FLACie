@@ -36,6 +36,7 @@ Never
 - The repo is PUBLIC: no secrets, addresses, keys, docs/private, or the owner's words, prompts, picks or notes in a commit, code, test, queue line or handoff. Say what was done in your own words, with date and item.
 - Nothing from before 22 Dec is pushed, merged or cherry-picked (the history was rewritten).
 - Never b150. Never change settings of frank, Proxmox or Jellyfin, or the library files. Never work around a refused permission: name it in your last message and go on.
+- IS IT STILL THERE? Before repairing something or taking a new picture of it, look whether that button or page still exists in today's code and is not about to be replaced by an open ask. Gone = repair nothing, take no picture, close the item with one line that says so (4o7).
 - NO WAITING, unless it obviously has to be (a limit, a freeze, work that needs that exact result) or the owner says so. While a test, a build or a walk runs, do the next thing of your batch; what is finished goes out now, not at a set hour. Never stop to ask: the most likely reading, small and easy to undo; a real question goes in your last message as "OWNER: ...".
 
 End a turn with one plain line: what is done, what is next. A nudge while you work: five words at most and carry on.

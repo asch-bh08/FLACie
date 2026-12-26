@@ -1151,6 +1151,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 reviewQuality(); adaptUpcoming(); schedulePrefetch(); freePlayed()
                 rememberPrevious(mediaItem)
                 handler.post { offlineSkipAhead() }
+                // one loading song after another gives no new state (it stays BUFFERING), so the second was not watched and stayed silent for good on a line
+                // that had come back (weak walk, 26 Dec: 94 s, no try at all)
+                handler.post { watchStart(exo.playbackState) }
                 djChanged(mediaItem?.localConfiguration?.tag as? Track, reason)
                 // a song ending on its own: a Jam moves the whole group on instead (see Jam)
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) onAutoAdvance?.invoke()

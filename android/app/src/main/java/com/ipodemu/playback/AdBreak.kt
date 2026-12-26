@@ -67,8 +67,10 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
     }
 
     /** By the artists heard, else the same kind of music as your copies of what was heard; the nearest in length to [secs], one of the few that fit best. */
-    private fun song(secs: Double, where: Track?): Track? {
-        val not = HashSet(lately()).apply { addAll(used); songs.forEach { (t, a) -> add(matchKey(t, a)) } }
+    private fun song(secs: Double, where: Track?): Track? = song(secs, where, lately())
+        ?: song(secs, where, emptySet())   // (few songs, and every one played in the last hours: one of them, rather than the adverts; 26 Dec)
+    private fun song(secs: Double, where: Track?, recent: Set<String>): Track? {
+        val not = HashSet(recent).apply { addAll(used); songs.forEach { (t, a) -> add(matchKey(t, a)) } }
         fun free(t: Track) = t.durationMs in 90_001..479_999 && !LiveRadio.isLive(t) && matchKey(t.title, t.artist) !in not
         val artists = songs.map { primaryArtist(it.second) }.filter { it.length > 1 }.toSet()
         val lib = all()

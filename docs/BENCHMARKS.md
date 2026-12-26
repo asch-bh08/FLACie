@@ -403,6 +403,9 @@ The build of 26 Dec alone (no beta beside it), GitHub run 51962557821, `cold-sta
 | Songs (three rounds, 36 to 44 frames each) | 449 ms | 1 ms; 7 ms | **208 ms** |
 
 The middle frame is nearly all drawing. Home's slowest tenth is also the app's own work. Library was not measured: the walk stopped before it.
+- **Search, measured once more** (GitHub run 51958449329, 10,000 songs, two rounds): 638 ms (555 to 1,050) before, 776 ms (758 to 981) after, its longest frame 284 and 305 ms. It was true: the two frames.
+  Search opens at once again (run 51958519560): 595 ms (546 to 918) before, 636 ms (615 to 902) after: the same within the spread; its longest frame 370 and **234 ms**. The other tabs keep
+  the two frames, their pages are the heavy ones.
 
 ### Phone, 26 Dec: the Radio page (4k7, 4i4, 4l0)
 b149.114 against the build with Radio's new page, by turns on one emulator without a graphics card (GitHub run 51910193826, `cold-start-android.mjs --page Radio`, two rounds). Middle value, all readings behind it.

@@ -120,6 +120,16 @@ public class LiveTapeTests
         Assert.Equal(["Four", "Three", "Two"], got.Order());
     }
 
+    // 26 Dec: with few songs, all played in the last hours, no song came and the adverts were heard
+    [Fact] public void Every_song_played_lately_one_of_them_still_covers_the_adverts()
+    {
+        var lib = Library.Merge([T("A", "One", 200), T("A", "Two", 190), T("A", "Three", 210)], []);
+        string K(string t) => Matching.MatchKey(t, "A"); var heard = new[] { ("A", "One") };
+        Assert.Equal("Three", BreakSong.PickFresh(lib, heard, new HashSet<string>(), new HashSet<string> { K("One"), K("Two") }, 210, "Some FM")!.Title);
+        Assert.Equal("Two", BreakSong.PickFresh(lib, heard, new HashSet<string> { K("Three") }, new HashSet<string> { K("One"), K("Two"), K("Three") }, 210, "Some FM")!.Title);
+        Assert.Null(BreakSong.PickFresh(lib, heard, new HashSet<string> { K("Two"), K("Three") }, new HashSet<string>(), 210, "Some FM"));
+    }
+
     [Fact]
     public void A_song_is_made_shorter_by_whole_bars_when_the_break_is_over()
     {

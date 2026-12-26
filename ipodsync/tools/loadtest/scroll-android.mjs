@@ -73,16 +73,19 @@ tapNav('Home'); await sleep(3000); fling('warmup');
 tapNav('Home'); await sleep(3000); fling('home');
 
 // a shelf's button may stand below the first screen (Songs is at the foot of the Library since 3r8): down until it is there
-const library = async (chip) => { tapNav('Library'); await sleep(2000); const re = new RegExp(`^${chip}$`); for (let i = 0; i < 14; i++) { if (await tapLabel(re)) return true; drag(500, 1600, 500, 900); await sleep(600); } return false; };
+// On a machine that draws a frame a second a swipe can land as a tap on a song: Now Playing opens and hid every page after it ("NOT REACHED", 26 Dec), so it is closed first
+const closePlayer = async () => { for (let i = 0; i < 4; i++) { const n = (dump() || []).find((x) => /^Close Now Playing$/.test(label(x))); if (!n) return; tapNode(n); await sleep(2500); } };
+const library = async (chip) => { await closePlayer(); tapNav('Library'); await sleep(2000); const re = new RegExp(`^${chip}$`); for (let i = 0; i < 14; i++) { if (await tapLabel(re)) return true; drag(500, 1600, 500, 900); await sleep(600); } return false; };
 if (await library('Songs')) fling('songs'); else missed('songs');
 if (await library('Albums')) { fling('albums'); key('KEYCODE_BACK'); await sleep(1500); } else missed('albums');
 if (await library('Albums') && await tapLabel(/^Album \d+/, 300)) fling('album-page'); else missed('album-page');
 if (await library('Artists')) fling('artists'); else missed('artists');
 if (await library('Playlists') && await tapLabel(/playlist|Playlist|Mix|Favourites|Liked/, 400)) fling('playlist-page'); else missed('playlist-page');
 
-tapNav('Search'); await sleep(2000);
+await closePlayer(); tapNav('Search'); await sleep(2000);
 { const u = dump() || []; const f = u.find((x) => /EditText/.test(x.cls)); if (f) { tapAt(f.cx, f.cy); await sleep(600); typeText('song'); await sleep(3500); key('KEYCODE_BACK'); await sleep(1200); fling('search'); } else missed('search'); }
 
+await closePlayer();
 if (tapNav('Radio') || await tapLabel(/^Radio$/)) { await sleep(2500); fling('radio'); } else { tapNav('Home'); await sleep(1500); if (await tapLabel(/^Radio$/)) fling('radio'); else missed('radio'); }
 
 // Now Playing with its Info: play the first song, open the player, then the Info tab

@@ -18,11 +18,12 @@ import { Flow } from './lib/flow.mjs';
 import { KINDS, Screens } from './lib/screens.mjs';
 import { Mockups, SANDBOX } from './lib/mockups.mjs';
 import { Progress } from './lib/progress.mjs';
+import { Sitrep, isSitrep } from './lib/sitrep.mjs';
 import { Tools } from './lib/tools.mjs';
 import { writeAtomic } from './lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'write.js', 'jarvis.js', 'picks.js', 'people.js', 'chat.js', 'code.js', 'report.js', 'review.js', 'machines.js', 'tasks.js', 'progress.js', 'tools.js', 'views.js', 'app.css', 'chat.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
+const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'write.js', 'jarvis.js', 'picks.js', 'people.js', 'chat.js', 'code.js', 'report.js', 'review.js', 'machines.js', 'tasks.js', 'progress.js', 'sitrep.js', 'tools.js', 'views.js', 'app.css', 'chat.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', woff2: 'font/woff2', bin: 'application/octet-stream' };
 const HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -49,7 +50,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   const jarvis = new Jarvis({ squad, dataDir: cfg.dataDir, whisperUrl: cfg.whisperUrl, kokoroUrl: cfg.kokoroUrl, voice: cfg.jarvisVoice, now, log });
   const screens = new Screens(now), mockups = new Mockups(cfg.dataDir, now);
   const picks = new Picks({ squad, dataDir: cfg.dataDir, mockups, now });
-  const progress = new Progress({ squad, dataDir: cfg.dataDir });
+  const progress = new Progress({ squad, dataDir: cfg.dataDir }), sitrep = new Sitrep({ squad, dataDir: cfg.dataDir, now });
   const chats = new Chats(squad, now), said = new Said({ squad, dataDir: cfg.dataDir, now });
   // Whatever the owner writes in one of the Hub's boxes is for every account to know, not only the one it went to.
   const heard = (where, to, text, does, item) => { const r = does(); if (typeof text === 'string' && text.trim()) said.add({ where, to, text, item }); return r; };
@@ -80,7 +81,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     if (state !== c.state) { c.state = state; out.state = JSON.parse(state); }
     if (board !== c.board) { c.board = board; out.board = JSON.parse(board); }
     const measured = JSON.stringify(progress.view()); if (measured !== c.progress) { c.progress = measured; out.progress = JSON.parse(measured); }
-    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['tools', tools.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['places', places()], ['report', report.d.n], ['mockups', picks.shown().at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
+    if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['tools', tools.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['places', places()], ['report', report.d.n], ['sitrep', sitrep.view()], ['mockups', picks.shown().at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
     const room = squad.d.room.filter((e) => e.seq > c.seq);
     if (room.length) { c.seq = room.at(-1).seq; out.room = room; }
     return out;
@@ -215,6 +216,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       if (!Object.hasOwn(squad.d.accounts, q.account ?? '') || squad.d.accounts[q.account].host !== host) throw new Http(403, 'Not an account of this PC.');
       const img = await read(req, 1024 * KB), type = picture(img);
       if (!type) throw new Http(415, 'JPEG or PNG only.');
+      if (isSitrep(q.name)) { sitrep.put({ ...q, type, img }); return send(res, 200, { ok: true }); } // the Sit rep page's own, never in Review
       report.put({ ...q, type, img }); report.file.flush();
       return send(res, 200, { ok: true });
     }
@@ -293,6 +295,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
         return res.end(body);
       }
       if (p.startsWith('/api/tool-pic/')) { if (!tailnet) throw new Http(403, 'This shows with Tailscale on.'); const img = tools.pic(p.slice(14)); if (!img) throw new Http(404, 'Nothing here any more.'); return send(res, 200, img, { 'Content-Type': 'image/jpeg' }); }
+      if (p.startsWith('/api/sitrep-pic/')) { if (!tailnet) throw new Http(403, 'This shows with Tailscale on.'); const x = sitrep.pic(p.slice(16)); if (!x) throw new Http(404, 'Nothing here any more.'); return send(res, 200, x.img, { 'Content-Type': x.type }); }
       if (p === '/api/changes') { if (!tailnet) throw new Http(403, 'This shows with Tailscale on.'); return send(res, 200, report.pairs(url.searchParams.get('account'), url.searchParams.get('item')), renew); }
       if (p === '/api/report' || p.startsWith('/api/change/') || p.startsWith('/api/review-pic/')) {
         if (!tailnet) throw new Http(403, 'This shows with Tailscale on.');

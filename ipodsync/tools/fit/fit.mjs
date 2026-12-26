@@ -10,6 +10,8 @@
 //   node ipodsync/tools/fit/fit.mjs --changed --every --gate    what ship-web.sh runs before a deploy: fails on any problem. There is no list of
 //                                                        known ones any more (3g7): repair the page
 //   node ipodsync/tools/fit/fit.mjs --quiet              only the quieter pages of pages.mjs, at the usual sizes (GitHub's fit check walks them beside --every)
+//   node ipodsync/tools/fit/fit.mjs --pops               every menu, sheet and pop-up a page's buttons open (aria-haspopup), at the usual sizes: whole inside
+//                                                        the window, nothing in it cut off, squeezed or out of reach (3r5)
 //   options: --web-only | --phone-only   --phone-run (run the emulator part too, at the same time as the web part, through the heavy-job queue)
 //            --sizes 390x844,S22-360x780   --zoom 125,150 (browser zoom on top of each size)   --workers 4   --no-build (reuse the last build)
 //            --shots / --no-shots (pictures: on by default, off with --every)   --out C:\wt\fit   --list (print what would run)
@@ -50,8 +52,8 @@ const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[
 const OUT = opt('out', process.platform === 'win32' ? 'C:\\wt\\fit' : '/tmp/fit');
 const WEB = Number(process.env.WEB_PORT || 5391), MOCK = Number(process.env.MOCK_PORT || 8291);
 const BASE = `http://127.0.0.1:${WEB}`;
-const EVERY = flag('every');
-const SHOTS = flag('shots') || (!EVERY && !flag('no-shots') && !flag('gate')) || flag('look') || flag('look-save');
+const EVERY = flag('every'), POPS = flag('pops');
+const SHOTS = flag('shots') || (!EVERY && !POPS && !flag('no-shots') && !flag('gate')) || flag('look') || flag('look-save');
 let playlistHref = null;
 
 // Playwright from the web specs' own install (this checkout's, else the main checkout's)
@@ -168,7 +170,7 @@ async function webSweep() {
       try {
         if (!win) win = await openWindow(browser, state, j.size ?? ['every', WIDTHS.at(-1), j.height[1]]);
         if (EVERY) await sweepEvery(win, j, found);
-        else { await sweepSize(win, j.size, found, shots); await win.ctx.close().catch(() => { }); win = null; }   // a fresh window for each size
+        else { await (POPS ? sweepPops(win, j.size, found) : sweepSize(win, j.size, found, shots)); await win.ctx.close().catch(() => { }); win = null; }   // a fresh window for each size
       } catch (e) {
         // a busy PC can be slow to open a window or play the song: once more before it counts
         if (!j.again) { j.again = true; jobs.push(j); await win?.ctx.close().catch(() => { }); win = null; continue; }
@@ -319,6 +321,74 @@ async function sweepSize(win, [size, w, h], found, shots) {
     await page.keyboard.press('Escape').catch(() => { });
     await page.evaluate(() => history.state && location.hash === '#now-playing' && history.back()).catch(() => { });
   }
+}
+
+/** --pops: one screen size, every page: each kind of button that opens something is pressed, and what it opened is measured. */
+async function sweepPops(win, [size, w, h], found) {
+  const { page } = win; let opened = 0;
+  const kinds = () => page.evaluate(() => {
+    const seen = new Set(), out = [];
+    for (const e of document.querySelectorAll('[aria-haspopup]')) {
+      e.removeAttribute('data-fit-pop'); const b = e.getBoundingClientRect(); if (b.width < 4 || b.height < 4 || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.disabled || e.closest('.m-ghost, .kept-page')) continue;
+      // one of a kind: the rows of a list all open the same menu
+      const kind = String(e.className).replace(/\b(on|active|open)\b/g, '').trim() + '|' + (e.getAttribute('aria-label') || e.innerText || '').replace(/ for .*|:.*/s, '').trim().slice(0, 24);
+      if (seen.has(kind)) continue; seen.add(kind); out.push(kind);
+    }
+    return out;
+  });
+  const mark = (kind) => page.evaluate((kind) => {
+    for (const e of document.querySelectorAll('[aria-haspopup]')) {
+      if (e.disabled || e.closest('.m-ghost, .kept-page') || e.getBoundingClientRect().width < 4) continue;
+      if (String(e.className).replace(/\b(on|active|open)\b/g, '').trim() + '|' + (e.getAttribute('aria-label') || e.innerText || '').replace(/ for .*|:.*/s, '').trim().slice(0, 24) !== kind) continue;
+      e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.focus({ preventScroll: true }); return true;
+    }
+    return false;
+  }, kind);
+  const each = async (pg, st) => {
+    for (const kind of await kinds()) {
+      if (!await mark(kind)) continue;
+      const was = await page.evaluate(() => { const t = document.activeElement; document.querySelectorAll('[data-fit-was]').forEach((e) => e.removeAttribute('data-fit-was')); for (const e of document.querySelectorAll('body *')) { const p = getComputedStyle(e).position; if ((p === 'fixed' || p === 'absolute') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) e.setAttribute('data-fit-was', ''); } t.click(); return location.pathname; });
+      await page.waitForTimeout(450);
+      const what = kind.split('|')[1] || kind.split('|')[0], got = await page.evaluate(popChecks, { phone: w < 600 });
+      if (!got) found.push({ page: pg, state: st, size, w, h, kind: 'broke', detail: `"${what}" opened nothing` });
+      else { opened++; for (const [k, d] of got) found.push({ page: pg, state: st, size, w, h, kind: k, detail: `"${what}" opens: ${d}` }); }
+      for (let i = 0; i < 3 && await page.evaluate(popOpen); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
+      if (await page.evaluate(popOpen)) found.push({ page: pg, state: st, size, w, h, kind: 'broke', detail: `"${what}": Escape does not close what it opened` });
+      if (await page.evaluate(() => location.pathname) !== was) await go(win, was);
+    }
+  };
+  for (const p of pages) {
+    if (p.np) continue; const route = routeOf(win, p); if (!route) continue;
+    try { await go(win, route); await page.waitForTimeout(500); await each(p.id, '5-pop'); } catch (e) { found.push({ page: p.id, state: '5-pop', size, w, h, kind: 'broke', detail: String(e.message || e).split('\n')[0].slice(0, 140) }); }
+  }
+  if (pages.some((p) => p.np)) try { await go(win, '/'); await openNp(win); await page.waitForTimeout(500); await each('np', '5-pop'); } catch (e) { found.push({ page: 'np', state: '5-pop', size, w, h, kind: 'broke', detail: String(e.message || e).split('\n')[0].slice(0, 140) }); }
+  console.log(`web: ${size}: ${opened} pop-ups opened`);
+}
+/** Runs in the page: is anything open that was not there before the press? */
+function popOpen() {
+  return [...document.querySelectorAll('body *')].some((e) => { if (e.hasAttribute('data-fit-was') || e.closest('.m-ghost, [data-fit-was] .toast, .toast')) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); return (s.position === 'fixed' || s.position === 'absolute') && r.width > 60 && r.height > 40 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !!e.querySelector('button, a[href], input, [role=option], [role=menuitem]'); });
+}
+/** Runs in the page: what the press opened, measured. Null: nothing opened. */
+function popChecks({ phone }) {
+  const vw = document.documentElement.clientWidth, vh = innerHeight, out = [], vis = (e) => { const r = e.getBoundingClientRect(); return r.width >= 4 && r.height >= 4 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
+  const name = (e) => `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : ''} "${(e.getAttribute('aria-label') || (e.innerText || '').trim().split('\n')[0]).slice(0, 32)}"`;
+  const all = [...document.querySelectorAll('body *')].filter((e) => { if (e.hasAttribute('data-fit-was') || e.closest('.m-ghost, .toast')) return false; const p = getComputedStyle(e).position, r = e.getBoundingClientRect(); return (p === 'fixed' || p === 'absolute') && r.width > 60 && r.height > 40 && vis(e) && e.querySelector('button, a[href], input, [role=option], [role=menuitem]'); });
+  const tops = all.filter((e) => !all.some((o) => o !== e && o.contains(e))); if (!tops.length) return null;
+  const scrolls = (e, axis, upTo) => { for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (/(auto|scroll)/.test(axis === 'x' ? s.overflowX : s.overflowY) && (axis === 'x' ? p.scrollWidth > p.clientWidth + 1 : p.scrollHeight > p.clientHeight + 1)) return true; if (p === upTo) break; } return false; };
+  for (const m of tops) {
+    const r = m.getBoundingClientRect(); if (r.left < -1 || r.right > vw + 1 || r.top < -1 || r.bottom > vh + 1) out.push(['pop-outside', `${name(m)} reaches out of the window (${[r.left, r.top, r.right - vw, r.bottom - vh].map(Math.round).join(', ')})`]);
+    for (const e of m.querySelectorAll('button, a[href], input:not([type=hidden]), select, [role=option], [role=menuitem]')) {
+      if (!vis(e)) continue; const b = e.getBoundingClientRect(), t = e.tagName === 'INPUT' && e.closest('label') ? e.closest('label').getBoundingClientRect() : b;
+      if ((b.left < -1 || b.right > vw + 1) && !scrolls(e, 'x', m) || (b.top < -1 || b.bottom > vh + 1) && !scrolls(e, 'y', m)) out.push(['pop-outside', `${name(e)} is out of reach`]);
+      if (phone && (t.width < 35.5 || t.height < 35.5) && !(e.tagName === 'INPUT' && e.type === 'range') && getComputedStyle(e).display !== 'inline') out.push(['small-tap', `${name(e)} is ${Math.round(t.width)}x${Math.round(t.height)}`]);
+    }
+    for (const e of [m, ...m.querySelectorAll('*')]) {
+      if (!e.firstChild || !vis(e)) continue; const s = getComputedStyle(e);
+      const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim());
+      if (own && s.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1 && !/(auto|scroll)/.test(s.overflowX)) out.push(['cut-off', `${name(e)} runs past its box`]);
+    }
+  }
+  return [...new Map(out.map((x) => [x.join('|'), x])).values()].slice(0, 20);
 }
 
 /** --every: one page (or Now Playing's panes) at one height, at every width, in each state; layout only. */

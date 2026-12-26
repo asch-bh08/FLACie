@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "The size check runs by itself on every build, web and phone",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Every page at every shape: 320, S22, tall, Fold shut and open, tablet, on its side, big text",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "It fails on cut off, overlapping, off screen or under a bar",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

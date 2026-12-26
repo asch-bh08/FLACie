@@ -17,8 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # the main pages at every width, and side by side the quieter ones at the usual sizes (24 Dec: nobody looked at those before a deploy)
-        walk: [every, quiet]
+        # the main pages at every width, and side by side the quieter ones at the usual sizes (24 Dec: nobody looked at those before a deploy), and every menu and pop-up (3r5)
+        walk: [every, quiet, pops]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -33,6 +33,6 @@ jobs:
         env: { REF: "${{ github.ref_name }}" }
         run: |
           BASE="${REF##*/}"; [[ "$BASE" =~ ^[0-9a-f]{7,40}$ ]] && git cat-file -e "$BASE^{commit}" || { echo "::error title=fit::name the branch fit/<account>/<live commit>"; exit 1; }
-          code=0; node ipodsync/tools/fit/fit.mjs $([ "${{ matrix.walk }}" = quiet ] && echo "--quiet --no-shots" || echo "--changed $BASE --every") --gate --web-only > /tmp/fit.txt 2>&1 || code=$?
+          code=0; node ipodsync/tools/fit/fit.mjs $(case "${{ matrix.walk }}" in quiet) echo "--quiet --no-shots";; pops) echo "--pops";; *) echo "--changed $BASE --every";; esac) --gate --web-only > /tmp/fit.txt 2>&1 || code=$?
           cat /tmp/fit.txt; grep -E '^(fit: NEW|FAILED)' /tmp/fit.txt | head -12 | cut -c1-260 | sed 's/^/::error title=fit::/' || true; echo "::notice title=fit::$(tail -1 /tmp/fit.txt | cut -c1-200)"
           exit $code

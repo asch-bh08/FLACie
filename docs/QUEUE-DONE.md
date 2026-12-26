@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3r5** [DONE: by a3, d69da2aaa; website live 26 Dec 19:25, the phone's checks run on every build] (owner, 21 Dec ~20:56): So: Stop small unasked changes; optimise everything; a tool that checks buttons, clipping, menus and pop-ups at every phone size (smallest, lowest resolution, every aspect ratio), on web desktop and mobile web.
 - [x] **3g7** [DONE: by a3, d69da2aaa; website live 26 Dec 19:25, the phone's checks run on every build] (owner, 20 Dec ~16:53): So: zero clipping at EVERY size, web and phone - not a list of known problems let through. Fix every known one (web baseline.txt, phone) and make the gates allow none; check every width, not a few sizes
 - [x] **3g6** [DONE: by a3, d69da2aaa; website live 26 Dec 19:25, the phone's checks run on every build] (owner, 20 Dec ~16:49): So: an automatic phone fit check that runs on every build (not by hand): every page at every phone size (S22, Fold, small, big, landscape) - fails when a button or row is cut off, overlaps, sits off screen, or is hidden though there is room. Built in so new work can't ship broken
 - [x] **3s5** [DONE: by a3, d69da2aaa; website live 26 Dec 19:25, phone in the next beta] (owner, 21 Dec ~21:00): So: Radio is hidden although it's a big part of the app; 'ad break' on the Now Playing cover is radio-only; make such status a consistent app-wide system (like notifications) rather than one-off.

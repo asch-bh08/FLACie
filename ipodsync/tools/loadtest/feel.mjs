@@ -38,7 +38,25 @@ export function memory(text) {
   return { all: mb(/TOTAL PSS:\s+(\d+)/) ?? mb(/^\s*TOTAL\s+(\d+)/m), java: mb(/Java Heap:\s+(\d+)/), native: mb(/Native Heap:\s+(\d+)/), graphics: mb(/Graphics:\s+(\d+)/), code: mb(/^\s*Code:\s+(\d+)/m) };
 }
 const mid = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
-export const line = (name, what, all, unit) => `NUMBER ${name} | ${what} | ${mid(all) ?? 'not measured'} ${unit} | ${all.map((x) => x ?? '-').join(' ')}`;
+/** Every number of this walk, by build: Map build -> what -> { all, unit }. */
+export const numbers = new Map();
+export const line = (name, what, all, unit) => {
+  if (!numbers.has(name)) numbers.set(name, new Map());
+  const of = numbers.get(name), had = of.get(what)?.all ?? []; of.set(what, { all: [...had, ...all], unit });
+  return `NUMBER ${name} | ${what} | ${mid(all) ?? 'not measured'} ${unit} | ${all.map((x) => x ?? '-').join(' ')}`;
+};
+
+/** The limits (1q4): this build beside the release, on one emulator. Over = its middle is a third more than the release's AND all of its readings lie above all of the release's
+ *  (a number read once needs half more), so the machine's own ups and downs never fail it. Frames of a scroll are too few there to fail on: shown, no limit. */
+export function beside(before, after) {
+  const rows = [];
+  for (const [what, a] of after) {
+    const b = before.get(what), bs = b?.all.filter((x) => x != null) ?? [], as = a.all.filter((x) => x != null); if (!bs.length || !as.length || !(mid(bs) > 0)) continue;
+    const once = Math.min(as.length, bs.length) < 2, most = /^scroll /.test(what) ? null : Math.round(mid(bs) * (once ? 1.5 : 1.33));
+    rows.push({ what, unit: a.unit, before: mid(bs), after: mid(as), most, over: most != null && mid(as) > most && Math.min(...as) > Math.max(...bs) });
+  }
+  return rows;
+}
 
 const SONG = /^Song \d+$/, seen = (re, lo = 250, hi = 2000) => (dump() ?? []).find((n) => re.test(label(n)) && n.cy > lo && n.cy < hi);
 async function there(re, lo, hi, scroll = false) {

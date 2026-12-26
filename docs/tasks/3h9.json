@@ -8,7 +8,7 @@
   {
    "name": "Radio, listening history, Audio test and Retro have tiles in the Library",
    "web": "LibraryHome looked at 26 Dec: Live radio, Stations, Recent, Audio test and Retro tiles; 3m0-page-kinds.spec green",
-   "phone": null
+   "phone": "LibMoreTest green in run 51929892380: Live radio, Stations, Audio test and Retro; listening history is the Recent tile"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

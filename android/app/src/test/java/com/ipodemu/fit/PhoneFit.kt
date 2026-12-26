@@ -60,6 +60,10 @@ object PhoneFit {
                             && ancestors(n).take(2).any { isClickable(it) && it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Button }
                             && ancestors(n).none { it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null })
                             out += "rolls | ${c.page} | \"${t.take(40)}\" is cut by its button (${(seen / c.density).toInt()} of ${(drawn / c.density).toInt()} dp)"
+                        // a small caption in capitals under a number never rolls either ("KHZ RAT" on the Info page, 26 Dec)
+                        if (t.length <= 12 && t == t.uppercase() && t.any { it.isLetter() } && drawn - seen > 2f * c.density && n.boundsInRoot.left >= 0f && n.boundsInRoot.right < c.widthPx - 1f
+                            && ancestors(n).none { isClickable(it) || it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null })
+                            out += "rolls | ${c.page} | caption \"${t.take(40)}\" is cut (${(seen / c.density).toInt()} of ${(drawn / c.density).toInt()} dp)"
                         if (rolls > 1.5f * c.density && (isClickable(n) || ancestors(n).take(2).any { isClickable(it) }))
                             out += "rolls | ${c.page} | \"${t.take(40)}\" is squeezed and has to scroll (${(n.size.width / c.density).toInt()} of ${(r.size.width / c.density).toInt()} dp)"
                         // a button's word broken in two ("playlis/t" at the biggest letters, 26 Dec)

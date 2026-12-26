@@ -230,7 +230,7 @@ private fun Modifier.softCard(tone: Color): Modifier = this.fillMaxWidth().clip(
 /**
  * The Info view of Now Playing, the same as the web's (TrackInfoPanel.razor): the GRAPH first (Spectrum, Visualizer, Spectrogram, Loudness, Stereo,
  * Bit rate, drawn in the cover's colours with DM Mono labels), then one card with the format badge, the quality tier and the sampling over number tiles
- * (kbps, kHz rate, bit, channels), then the song's and the file's details on soft cards.
+ * (kbps, kHz, bit, stereo), then the song's and the file's details on soft cards.
  */
 @OptIn(ExperimentalLayoutApi::class, UnstableApi::class)
 @Composable
@@ -616,18 +616,18 @@ private fun FileGlance(info: AudioInfo, toneC: Color, width: Float) {
         }
         val tiles = buildList {
             if (info.kbps > 0) add(info.kbps.toString() to "kbps")
-            add((if (info.sampleRate > 0) "%.1f".format(info.sampleRate / 1000.0).removeSuffix(".0") else "?") to "kHz rate")
+            add((if (info.sampleRate > 0) "%.1f".format(info.sampleRate / 1000.0).removeSuffix(".0") else "?") to "kHz")
             if (info.bits > 0) add(info.bits.toString() to "bit")
-            add((if (info.channels > 0) info.channels.toString() else "2") to if (info.channels == 1) "mono" else "channels")
+            add((if (info.channels > 0) info.channels.toString() else "2") to when { info.channels == 1 -> "mono"; info.channels > 2 -> "ch"; else -> "stereo" })   // (short words: four fit beside each other on a small phone; "KHZ RAT", 26 Dec)
         }
         // two to a row when four would cut the numbers ("1411" was "1…" on a small phone at big text; InfoFit)
         val perRow = InfoFit.tileColumns(width - 28f, androidx.compose.ui.platform.LocalDensity.current.fontScale)
         for (row in tiles.chunked(perRow)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((v, k) in row) Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, InfoInk.copy(alpha = .22f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 12.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, InfoInk.copy(alpha = .22f), RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                MonoLabel(v, size = 20f, color = InfoInk, upper = false)
+                MonoLabel(v, size = if (v.length > 4) 16f else 20f, color = InfoInk, upper = false)
                 MonoLabel(k, size = 11f, color = InfoDim)
             }
             // a short last row keeps its tiles the same width as the row above

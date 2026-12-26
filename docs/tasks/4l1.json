@@ -7,7 +7,7 @@
   },
   {
    "name": "A tap answers in the next frame: the page's frame, title and cover from what is already on the screen, the rest fills in without moving",
-   "web": null,
+   "web": "run 51926171928, 26 Dec, beside the release: Album drawn 72 ms (was 614), Stations 66 ms (was 652); 5c135b010, spec 4l1-kept-pages in run 51925524585",
    "phone": null
   },
   {
@@ -22,7 +22,7 @@
   },
   {
    "name": "Less to load and draw: only the scripts and styles a page needs, lists draw only what is seen, Home in small pieces",
-   "web": null,
+   "web": "run 51926171928, 26 Dec, beside the release: scrolling pages keep the browser 5 to 12 % busy with 0 late frames, Library drawn 662 ms (was 870)",
    "phone": null
   },
   {
@@ -52,7 +52,7 @@
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "run 51926171928, 26 Dec, beside the release: every page drawn sooner or within 30 ms (Settings 84, was 54; Retro 90, was 82), 0 late frames",
    "phone": null
   },
   {

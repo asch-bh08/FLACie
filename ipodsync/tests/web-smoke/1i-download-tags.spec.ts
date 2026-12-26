@@ -137,6 +137,12 @@ async function openAlbum() {
   await page.getByRole('link', { name: /Brass Album 1/ }).first().click();
   await expect(page.locator('.tracks .track')).toHaveCount(4, { timeout: 20_000 });
 }
+/** The song as search's Top result, whose card carries the line. */
+async function found(title: string) {
+  await live('/search?q=' + encodeURIComponent(title));
+  const top = page.locator('.sr-hero.song', { has: page.locator('.sr-hero-title', { hasText: new RegExp(`^${title}$`) }) });
+  await expect(top).toBeVisible({ timeout: 20_000 }); return top.locator('.dl-tag');
+}
 const row = (title: string) => page.locator('.tracks .track', { has: page.locator('.track-title', { hasText: new RegExp(`^${title}$`) }) });
 const qrow = (title: string) => page.locator('.upnext li.q-item:not(.q-played)', { has: page.locator('b', { hasText: new RegExp(`^${title}$`) }) });
 
@@ -325,19 +331,19 @@ test.describe.serial('download tags', () => {
   // ---- lists: a song downloaded minutes ago is tagged, one from 2 hours or a week ago and a plain library song are not ----
 
   test('lists: only the recent download is tagged; a download from two hours or a week ago is a normal library song', async () => {
-    await openAlbum();
-    await expect(row('Harbour 11').locator('.dl-tag')).toHaveText(/^Recently downloaded · \d+ min ago$/);
+    // an album's own page says nothing of a download that is in (4l8): its songs look alike; every other list still does
+    await openAlbum(); await page.waitForTimeout(600); await expect(page.locator('.tracks .track .track-dl[data-dl="recent"]')).toHaveCount(0);
+    for (const t of ['Velvet 9', 'Orbit 10']) await expect(row(t).locator('.dl-tag'), t).toHaveCount(0);
+    // Lantern 12 failed two hours ago: no "Couldn't download"
+    await expect(row('Lantern 12').locator('.dl-tag[data-dl="failed"]')).toHaveCount(0);
+    const tag = await found('Harbour 11');
+    await expect(tag).toHaveText(/^Recently downloaded · \d+ min ago$/);
     // written 5 minutes before the run started (global-setup.ts), so it is 5 + the minutes the run has taken by now
-    const mins = Number(/(\d+) min ago/.exec(await tagText(row('Harbour 11').locator('.dl-tag')))![1]);
+    const mins = Number(/(\d+) min ago/.exec(await tagText(tag))![1]);
     const setupAt = Number(require('fs').readFileSync(require('path').join(__dirname, '.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'setup-at.txt'), 'utf8'));
     const expected = 5 + (Date.now() - setupAt) / 60_000;
     expect(mins).toBeGreaterThanOrEqual(Math.floor(expected) - 1);
     expect(mins).toBeLessThanOrEqual(Math.ceil(expected) + 1);
-    for (const t of ['Velvet 9', 'Orbit 10']) await expect(row(t).locator('.dl-tag'), t).toHaveCount(0);
-    // Lantern 12 failed two hours ago: no "Couldn't download". (The Hi-Res check above starts a real Hi-Res fetch of it, which on a slow machine
-    // has finished by now and is rightly "Recently downloaded"; 2 Dec, from the run's download log.)
-    await expect(row('Lantern 12').locator('.dl-tag[data-dl="failed"]')).toHaveCount(0);
-    await expect(page.locator('.tracks .track .track-dl[data-dl="recent"]')).toHaveCount(await row('Lantern 12').locator('.dl-tag[data-dl="recent"]').count() + 1);
     // the same song in the Explore list, found by name
     await live('/search?q=' + encodeURIComponent('Harbour 11'));
     // the song is the search's Top result since the 25 Nov redesign; its card carries the line
@@ -431,9 +437,8 @@ test.describe.serial('download tags', () => {
     const log = (await (await page.request.get('/api/downloads?limit=60', { headers: TOKEN })).json()).log as { label: string; outcome: string; source: string; kind: string }[];
     expect(log.some((l) => l.label.startsWith('Lantern 12') && l.outcome === 'done' && l.source === 'soulseek' && l.kind === 'Search')).toBe(true);
     // and the list row (a different component instance on another page) says the same after a fresh load
-    await openAlbum();
-    await expect(row('Lantern 12').locator('.dl-tag')).toHaveText(RECENT);
-    await expect(row('Harbour 11').locator('.dl-tag')).toHaveText(/min ago$/);
+    await expect(await found('Lantern 12')).toHaveText(RECENT);
+    await expect(await found('Harbour 11')).toHaveText(/min ago$/);
   });
 
 

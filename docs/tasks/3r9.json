@@ -13,7 +13,7 @@
   {
    "name": "Reliable: what is tapped plays, also from a list that changed since, and the newest tap wins",
    "web": "none: Android Auto is part of the phone app, the website has no car screen",
-   "phone": null
+   "phone": "car walk 51869998561 green: a queue item tapped plays; run 51870027743 (work/a3-car): its car tests green: the newest tap wins, the play behind a pick does not start the old queue"
   },
   {
    "name": "Covers never hold the car up, also with no signal",
@@ -28,27 +28,27 @@
   {
    "name": "Now Playing in the car: a new line of text does not send the whole queue again",
    "web": "none: Android Auto is part of the phone app, the website has no car screen",
-   "phone": null
+   "phone": "run 51870027743: CarQueueRowTest green, a new line changes the text and leaves the queue"
   },
   {
    "name": "Added: long lists by letter, and Play next and Add to queue on songs",
    "web": "none: Android Auto is part of the phone app, the website has no car screen",
-   "phone": null
+   "phone": "car walk 51869998561 green: Play next and Add to queue on songs, Play next puts the song after this one, long lists by letter; Recently added is new (CarRadioTreeTest green)"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "none: Android Auto is part of the phone app, the website has no car screen",
-   "phone": null
+   "phone": "run 51870027743: no signal, a server that is away, songs missing, very long names (CarListsTest, CarReadyTest, CarTextTest) green"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "none: Android Auto is part of the phone app, the website has no car screen",
-   "phone": null
+   "phone": "none: the car draws the lists itself, in its own sizes; FLACie only sends rows, icons and covers"
   },
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "none: Android Auto is part of the phone app, the website has no car screen",
-   "phone": null
+   "phone": "car walk 51869998561 green: each tab under 2 s with 10,000 songs; CarReadyTest: a cold start no longer waits for the library's second reading"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

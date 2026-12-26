@@ -301,6 +301,9 @@ class ArtCache(private val dir: File) {
         file(key).outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 88, it) }
     }
 
+    /** A saved picture, sent on to the graphics chip straight away: else that is done in the very frame it first shows, a late one while a list scrolls (3g0, 3g1). */
+    private fun decode(path: String, how: BitmapFactory.Options): Bitmap? = BitmapFactory.decodeFile(path, how)?.also { it.prepareToDraw() }
+
     private fun memKey(key: String, thumb: Boolean, full: Boolean) = if (full) "F$key" else if (thumb) "t$key" else key
     private fun sampleFor(key: String, thumb: Boolean, full: Boolean) = if (full) 1 else if (!thumb) 1 else if (isJf(key)) jfThumbSample else thumbSample
 
@@ -328,7 +331,7 @@ class ArtCache(private val dir: File) {
                     val f = untilScrolledOff(ck) { ensureJfRetrying(key, false, Priority.VISIBLE) }
                     if (f != null && f.exists()) {
                         b = withContext(decoder) {
-                            try { BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, false) }) } catch (_: Exception) { null }
+                            try { decode(f.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, false) }) } catch (_: Exception) { null }
                         }
                         // a saved picture that does not decode is removed: the next draw of the row fetches it again
                         if (b == null) { f.delete(); index.forgetFile(key) }
@@ -342,7 +345,7 @@ class ArtCache(private val dir: File) {
         exec.execute {
             val f = ensure(key)
             val b = try {
-                if (f.exists()) BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, false) }) else null
+                if (f.exists()) decode(f.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, false) }) else null
             } catch (_: Exception) { null }
             synchronized(this) {
                 pending.remove(ck)
@@ -370,7 +373,7 @@ class ArtCache(private val dir: File) {
         if (key == null) return null
         peek(key, thumb)?.let { return it }
         val f = pins?.file(key) ?: file(key).takeIf { it.exists() } ?: return null
-        val b = try { BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, false) }) } catch (_: Exception) { null } ?: return null
+        val b = try { decode(f.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, false) }) } catch (_: Exception) { null } ?: return null
         synchronized(this) { mem.put(memKey(key, thumb, false), b) }
         return b
     }
@@ -416,7 +419,7 @@ class ArtCache(private val dir: File) {
         if (full) android.util.Log.i("FLACieCover", "now playing asks ${key.take(48)} pinned=${pins?.file(key) != null} saved=${(if (big) fullFile(key) else file(key)).exists()}")
         // a cover the person chose wins over the one from the server or the catalog
         pins?.file(key)?.let { pf ->
-            val b = withContext(decoder) { try { BitmapFactory.decodeFile(pf.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, big) }) } catch (_: Exception) { null } }
+            val b = withContext(decoder) { try { decode(pf.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, big) }) } catch (_: Exception) { null } }
             if (b != null) { synchronized(this) { mem.put(ck, b) }; return b }
         }
         // a saved copy shows at once, even when the server has a newer one: that one is fetched behind it, and the next draw shows it (owner,
@@ -428,7 +431,7 @@ class ArtCache(private val dir: File) {
             if (CoverPlan.forLoad(index, ik, saved.exists()) == CoverPlan.SHOW_THEN_REFRESH) {
                 val b = withContext(decoder) {
                     synchronized(this@ArtCache) { mem.get(ck) }?.let { return@withContext it }
-                    try { BitmapFactory.decodeFile(saved.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, big) }) } catch (_: Exception) { null }
+                    try { decode(saved.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, big) }) } catch (_: Exception) { null }
                 }
                 if (b != null) {
                     synchronized(this) { mem.put(ck, b) }
@@ -445,7 +448,7 @@ class ArtCache(private val dir: File) {
                 // many rows share one album cover: the second one queued finds the first one's bitmap here instead of decoding it again
                 synchronized(this@ArtCache) { mem.get(ck) }?.let { return@withContext it }
                 val b = try {
-                    if (f.exists()) BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, big) }) else null
+                    if (f.exists()) decode(f.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, big) }) else null
                 } catch (_: Exception) { null }
                 synchronized(this@ArtCache) {
                     // only a local miss is final (a remote cover that failed is retried, see ensure)

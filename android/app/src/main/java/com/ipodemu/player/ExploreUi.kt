@@ -117,6 +117,8 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
         value = withContext(Dispatchers.Default) { ExploreEngine.run(q, lib.songs(), { lib.albums() }, { lib.artists() }, { lib.genres() }) }
     }
     val r = result?.takeIf { it.tab == tab }
+    // a fresh sign-in whose first songs are still on their way is no empty library (25 Dec)
+    val first = rememberFirstWait()
 
     // a picker sheet for one choice (More genres, and each of the exact specs)
     fun pick(title: String, subtitle: String?, options: List<Pair<String, String>>, current: String, set: (String) -> Unit) {
@@ -228,7 +230,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
                 val list = r.songs
                 // "Playing from Songs" in the queue, as on the web
                 androidx.compose.runtime.DisposableEffect(Unit) { nav.playContext = "Songs"; onDispose { if (nav.playContext == "Songs") nav.playContext = null } }
-                if (ListLoad.of(list.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows()
+                if (ListLoad.of(list.isEmpty(), filtering, app.library.loaded && first == null) == ListLoad.PLACEHOLDERS) FirstWait(first ?: com.ipodemu.library.FirstSongs.LOADING)
                 else if (list.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("No songs yet"))
                 else SongList(list, nav, snap, showArt = true, header = {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -237,9 +239,9 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
                     }
                 })
             }
-            "Albums" -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows() else if (r.groups.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("No albums yet")) else AlbumGrid(r.groups, nav)
-            "Artists" -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows() else if (r.groups.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("No artists yet")) else GroupList(r.groups, nav, circle = true) { Screen.Detail(DetailKind.ARTIST, it.name) }
-            else -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows() else if (r.groups.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("None of your songs have a genre tag yet.", detail = "Songs show up here once their files say what genre they are.", action = "Browse songs", onAction = { tab = "Songs" })) else GroupList(r.groups, nav, circle = false) { Screen.Detail(DetailKind.GENRE, it.name) }
+            "Albums" -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded && first == null) == ListLoad.PLACEHOLDERS) FirstWait(first ?: com.ipodemu.library.FirstSongs.LOADING) else if (r.groups.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("No albums yet")) else AlbumGrid(r.groups, nav)
+            "Artists" -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded && first == null) == ListLoad.PLACEHOLDERS) FirstWait(first ?: com.ipodemu.library.FirstSongs.LOADING) else if (r.groups.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("No artists yet")) else GroupList(r.groups, nav, circle = true) { Screen.Detail(DetailKind.ARTIST, it.name) }
+            else -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded && first == null) == ListLoad.PLACEHOLDERS) FirstWait(first ?: com.ipodemu.library.FirstSongs.LOADING) else if (r.groups.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("None of your songs have a genre tag yet.", detail = "Songs show up here once their files say what genre they are.", action = "Browse songs", onAction = { tab = "Songs" })) else GroupList(r.groups, nav, circle = false) { Screen.Detail(DetailKind.GENRE, it.name) }
         }
         }
     }
@@ -278,7 +280,7 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
         loading { web.chart(current) }.onSuccess { songs = it }.onFailure { error = it.message ?: "" }
     }
     val libRev = LocalLibRev.current
-    val owned = remember(libRev) { app.library.songs().associateBy { it.matchKey } }   // (each song's key worked out once: Track.matchKey)
+    val owned = remember(libRev) { app.library.byMatch() }   // (made once per library, Library.byMatch)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((id, name) in charts) GlossPill(name, { current = id }, primary = current == id, height = 34.dp)
     }

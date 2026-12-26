@@ -38,7 +38,25 @@ export function memory(text) {
   return { all: mb(/TOTAL PSS:\s+(\d+)/) ?? mb(/^\s*TOTAL\s+(\d+)/m), java: mb(/Java Heap:\s+(\d+)/), native: mb(/Native Heap:\s+(\d+)/), graphics: mb(/Graphics:\s+(\d+)/), code: mb(/^\s*Code:\s+(\d+)/m) };
 }
 const mid = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
-export const line = (name, what, all, unit) => `NUMBER ${name} | ${what} | ${mid(all) ?? 'not measured'} ${unit} | ${all.map((x) => x ?? '-').join(' ')}`;
+/** Every number of this walk, by build: Map build -> what -> { all, unit }. */
+export const numbers = new Map();
+export const line = (name, what, all, unit) => {
+  if (!numbers.has(name)) numbers.set(name, new Map());
+  const of = numbers.get(name), had = of.get(what)?.all ?? []; of.set(what, { all: [...had, ...all], unit });
+  return `NUMBER ${name} | ${what} | ${mid(all) ?? 'not measured'} ${unit} | ${all.map((x) => x ?? '-').join(' ')}`;
+};
+
+/** The limits (1q4): this build beside the release, on one emulator. Over = its middle is a third more than the release's AND all of its readings lie above all of the release's
+ *  (a number read once needs half more), so the machine's own ups and downs never fail it. Frames of a scroll are too few there to fail on: shown, no limit. */
+export function beside(before, after) {
+  const rows = [];
+  for (const [what, a] of after) {
+    const b = before.get(what), bs = b?.all.filter((x) => x != null) ?? [], as = a.all.filter((x) => x != null); if (!bs.length || !as.length || !(mid(bs) > 0)) continue;
+    const once = Math.min(as.length, bs.length) < 2, most = /^scroll /.test(what) ? null : Math.round(mid(bs) * (once ? 1.5 : 1.33));
+    rows.push({ what, unit: a.unit, before: mid(bs), after: mid(as), most, over: most != null && mid(as) > most && Math.min(...as) > Math.max(...bs) });
+  }
+  return rows;
+}
 
 const SONG = /^Song \d+$/, seen = (re, lo = 250, hi = 2000) => (dump() ?? []).find((n) => re.test(label(n)) && n.cy > lo && n.cy < hi);
 async function there(re, lo, hi, scroll = false) {
@@ -49,13 +67,16 @@ async function there(re, lo, hi, scroll = false) {
 const tab = (name) => there(new RegExp(`^${name}$`), 2000, 9999);
 
 /** All of it for the app as it is open now, with a queue and the song paused. A part that fails is said and the rest goes on; returns how many failed. */
-export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log } = {}) {
+export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = console.log } = {}) {
   let bad = 0; const part = async (what, f) => { try { await f(); } catch (e) { bad++; say(`FAIL ${name}: ${what}: ${String(e.message).slice(0, 420)}`); } };
   // what is no longer used is thrown away first (Android's own signal for it): Android does so when it likes, and one build read 57 MB of pictures, the other 256, by the moment alone (25 Dec)
   const tidy = async () => { for (let i = 0; i < 2; i++) { sh(`su 0 kill -10 $(pidof ${pkg})`, { quiet: true }); await sleep(2500); } };
-  const mem = async (when) => { await tidy(); const m = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics}, code ${m.code})`); };
+  const mem = async (when, looks = 1) => {
+    // the lowest of [looks], a quarter of a minute apart: right after opening or use the pictures of the last pages are still held for a moment, and one look read that moment (182 or 393 MB on the same build, 26 Dec)
+    let m = null; for (let i = 0; i < looks; i++) { if (i) await sleep(15000); await tidy(); const x = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); if (!m || (x.all ?? 1e9) < (m.all ?? 1e9)) m = x; }
+    say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics}, code ${m.code})`); };
   const bar = /\. Open Now Playing/, library = async () => { const n = await tab('Library'); tapNode(n); await sleep(700); tapNode(n); await sleep(900); };   // (the second tap: from a page inside it back to its own first page)
-  await mem('after opening');
+  await mem('after opening', 4);   // (read once it said anything from 242 to 753 MB, the released build too: the moment the first pictures come in)
 
   // each gives what to tap, from the page it stands on; opened again after Back it is only looked for once more, where it stood
   const PAGES = [
@@ -63,10 +84,12 @@ export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log }
     ['Songs', async (i) => { if (!i) await library(); return there(/^Songs$/, 250, 2000, true); }],
     ['an album', async (i) => { if (!i) { await library(); tapNode(await there(/^Albums$/, 250, 2000, true)); await sleep(1500); } return there(/Artist \d+ Album \d/, 400, 1800); }],
     ['a playlist of 1,500', async (i) => { if (!i) await library(); return there(/^Long\b/, 250, 2000, true); }],
+    ['Radio', async (i) => { if (!i) await library(); return there(/^Stations from your music$/, 250, 2000, true); }],
     ['Search', async () => { await library(); return tab('Search'); }],
     ['Now Playing', async (i) => { if (!i) await library(); const b = await there(bar, 1200, 2400); return { ...b, cx: Math.round(b.x1 + b.w * .35) }; }],
   ];
-  for (const [what, from] of PAGES) await part(`opening ${what}`, async () => {
+  // [only]: just this page, for a question about one page; the scrolling, the sound and the memory of the whole app are left out then
+  for (const [what, from] of PAGES.filter(([w]) => !only || w === only)) await part(`opening ${what}`, async () => {
     const got = [];
     for (let i = 0; i < opens; i++) {
       const n = await from(i); await sleep(400);
@@ -77,6 +100,7 @@ export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log }
     if (got.every((o) => !o)) throw new Error('no frame was drawn');
   });
 
+  if (only) return bad;
   await part('scrolling', async () => {
     for (const [what, open] of [['Home', async () => tapNode(await tab('Home'))], ['Songs', async () => { await library(); tapNode(await there(/^Songs$/, 250, 2000, true)); }]]) {
       await open(); await sleep(1500);
@@ -102,5 +126,5 @@ export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log }
     key('KEYCODE_MEDIA_PAUSE'); say(line(name, 'tap to sound', got, 'ms'));
     if (got.every((x) => x == null)) throw new Error(`no song was heard to start; ${last}`);
   });
-  await mem('after use'); return bad;
+  await mem('after use', 4); return bad;
 }

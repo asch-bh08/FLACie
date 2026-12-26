@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -166,14 +167,28 @@ fun tabsFor(guest: Boolean, docked: Boolean = false): List<Tab> = Tab.entries.fi
 private fun tabPress(nav: PlayerNav): (Tab) -> Unit {
     val app = LocalApp.current
     // every tab opens its page now: Devices is a Standard page of the frame (ONE APP 1k), not a panel over the screen
-    return { t -> nav.selectTab(t) }
+    // the tab is marked in the very next frame and its page built in the one after: both in one frame left the tap without an answer until the whole
+    // page stood there, a good part of a second on a slow phone (4l1)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val going = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    return { t ->
+        going[0]?.cancel()
+        if (t == nav.currentTab()) { nav.asked = null; nav.selectTab(t) }
+        else {
+            nav.asked = t
+            going[0] = scope.launch {
+                repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+                nav.selectTab(t); nav.asked = null
+            }
+        }
+    }
 }
 
 /** Bottom navigation bar for phones and the Fold's cover screen. */
 @Composable
 fun BottomNav(nav: PlayerNav) {
     val sc = LocalScheme.current
-    val cur = nav.currentTab()
+    val cur = nav.asked ?: nav.currentTab()
     // the plain dark of every page (its glow, on a short screen, goes on behind the tabs: 3u8)
     // no room for Android's own navigation here: AppRoot's safeArea keeps the tabs above it (lifting them too doubled the gap on an S22)
     Row(Modifier.fillMaxWidth().pageGround().drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -200,7 +215,7 @@ object NavRailRule {
  * bottom bar would eat too much of the short height). */
 @Composable
 fun NavRail(nav: PlayerNav) {
-    val cur = nav.currentTab()
+    val cur = nav.asked ?: nav.currentTab()
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(80.dp).fillMaxHeight().pageGround()) {
         // the items share the height there is (a landscape phone is only about 400dp tall): they shrink to fit, and still scroll if even that is too much
         val itemH = ((maxHeight - 16.dp) / Tab.entries.size - 2.dp).coerceIn(50.dp, 68.dp)
@@ -261,9 +276,13 @@ fun LibraryHome(nav: PlayerNav) {
     val ud = app.userData
     ud.rev
     val since = rememberEntrance()
-    val pics = remember(LocalLibRev.current, ud.favorites.size, ud.recents.firstOrNull(), ud.downloads.size) { LibPics.of(app) }
+    val rev = LocalLibRev.current
+    val pics = remember(rev, ud.favorites.size, ud.recents.firstOrNull(), ud.downloads.size) { LibPics.kept(app, rev) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val stood = remember { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 }
+    val step = rememberSteps(3, since == 0L || !Tweaks.motion || stood)
     Column(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), state = list, contentPadding = PaddingValues(bottom = 16.dp)) {
             // design I: the serif heading, as on the web; a tab's root has no back button
             item {
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp).entranceRise(since, 0), verticalAlignment = Alignment.CenterVertically) {
@@ -293,6 +312,7 @@ fun LibraryHome(nav: PlayerNav) {
                     if (app.prefs.accountKind.isEmpty()) null else LibTile("Import music", Glyph.IMPORT, LibMore.IMPORT) { app.ui.importOpen = true },
                 ))
             }
+            if (step.value < 1) return@LazyColumn
             // yours (your own and the public ones, all in "All N"), then "Shared with you" (someone shared these with you by name) as a shelf of its own
             // (owner, 18 Dec, 2g2: "…"; 19-20 Dec, 3d2: "…")
             val groups = com.ipodemu.library.SharedWithYou.split(shownPlaylists(app))
@@ -313,6 +333,7 @@ fun LibraryHome(nav: PlayerNav) {
                 item(key = "sw-head") { SharedWithYouHead(groups.shared.size, Modifier.entranceRise(since, 7).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) }
                 item(key = "sw-row") { PlaylistShelf(nav, groups.shared, since, shared = true) }
             }
+            if (step.value < 2) return@LazyColumn
             // everything lives in the Library, each saying what it is (owner, 21 Dec, 3m4; the web's .lib-more): Radio split into the real stations on
             // air and the endless ones made from your songs, then Jams and Devices
             item(key = "radio-head") { Section("Radio", Modifier.entranceRise(since, 7).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
@@ -327,6 +348,7 @@ fun LibraryHome(nav: PlayerNav) {
                     LibTile("Jams", Glyph.JAM, app.invites.waiting.let { if (it > 0) "$it ${if (it == 1) "invite" else "invites"} waiting" else LibMore.JAMS }, dot = app.invites.waiting > 0) { nav.push(Screen.Together()) },
                     LibTile("Devices", Glyph.DEVICES, LibMore.DEVICES) { nav.push(Screen.Devices) }))
             }
+            if (step.value < 3) return@LazyColumn
             // the two that only the profile menu had (3h9): hard to find there
             item(key = "sound-head") { Section("Sound and players", Modifier.entranceRise(since, 9).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "sound") {

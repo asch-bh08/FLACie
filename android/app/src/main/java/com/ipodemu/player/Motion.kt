@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.draw.drawBehind
@@ -19,7 +20,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.drawscope.clipPath
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 
 /** Small shared motion: things pop, rise and spring instead of just appearing. */
 
@@ -41,7 +41,7 @@ fun Modifier.riseIn(delayMs: Int = 0, key: Any? = Unit, riseDp: Float = 28f): Mo
     val a = remember(key) { Animatable(0f) }
     val seen = remember(key) { kotlinx.coroutines.CompletableDeferred<Unit>() }   // as popIn: from when it is first on the screen
     LaunchedEffect(key) { seen.await(); a.animateTo(1f, tween(420, delayMs, FastOutSlowInEasing)) }
-    return this.onPlaced { seen.complete(Unit) }.graphicsLayer { translationY = (1f - a.value) * riseDp * density; alpha = a.value }
+    return this.onPlaced { seen.complete(Unit) }.graphicsLayer { compositingStrategy = FADE; translationY = (1f - a.value) * riseDp * density; alpha = a.value }
 }
 
 /** When a list or grid screen first showed: its rows rise in only then, not every time one scrolls back into view (that would flicker), and not
@@ -50,6 +50,18 @@ fun Modifier.riseIn(delayMs: Int = 0, key: Any? = Unit, riseDp: Float = 28f): Mo
 fun rememberEntrance(): Long {
     val back = LocalPageBack.current
     return remember { Cascade.since(back, android.os.SystemClock.uptimeMillis()) ?: 0L }
+}
+
+/**
+ * A page whose rows come in one after another builds them so too (4l1): the parts below are still unseen when it opens, and building all of them in its first
+ * frame made that one frame the longest of the whole opening. 0 in the first frame, one more in each after it, to [last]. All of it at once ([all]) where
+ * nothing comes in: Back, Animations off, or a list that stands scrolled.
+ */
+@Composable
+fun rememberSteps(last: Int, all: Boolean): androidx.compose.runtime.State<Int> {
+    val step = remember { androidx.compose.runtime.mutableIntStateOf(if (all) last else 0) }
+    LaunchedEffect(Unit) { while (step.intValue < last) { androidx.compose.runtime.withFrameNanos { }; step.intValue++ } }
+    return step
 }
 
 /** True on a page that came in by Back (PageMove.BACK): its rows were seen already, so they do not cascade again. */
@@ -77,6 +89,10 @@ fun <T> moveSpring(visibility: T? = null) = spring(dampingRatio = Moves.SPRING_D
 /** The ease for things that fill or grow (the web's --m-ease, cubic-bezier(.2,.8,.2,1)). */
 val MoveEase = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
+/** A row that fades in is drawn straight onto the page, not first into a picture of its own: a page opening has a dozen of them at once, in its very first
+ *  frames (4l1). */
+private val FADE = CompositingStrategy.ModulateAlpha
+
 /** Comes in after [delayMs]: rises [riseDp], grows from [from] and fades up, springing; again whenever [key] changes (a new menu). */
 @Composable
 fun Modifier.springIn(delayMs: Int, key: Any? = Unit, riseDp: Float = 14f, from: Float = 0.94f): Modifier {
@@ -84,6 +100,7 @@ fun Modifier.springIn(delayMs: Int, key: Any? = Unit, riseDp: Float = 14f, from:
     val a = remember(key) { Animatable(0f) }
     LaunchedEffect(key) { if (delayMs > 0) kotlinx.coroutines.delay(delayMs.toLong()); a.animateTo(1f, moveSpring()) }
     return this.graphicsLayer {
+        compositingStrategy = FADE
         val v = a.value
         val s = from + (1f - from) * v; scaleX = s; scaleY = s
         translationY = (1f - v) * riseDp * density
@@ -99,7 +116,7 @@ fun Modifier.cascadeIn(index: Int, menu: Any?, down: Boolean = false): Modifier 
     val c = Cascade.MENU
     val a = remember(menu) { Animatable(0f) }
     LaunchedEffect(menu) { kotlinx.coroutines.delay(c.delay(index).toLong()); a.animateTo(1f, tween(Unfold.ROW_MS, easing = MoveEase)) }
-    return this.graphicsLayer { val v = a.value; translationY = (1f - v) * (if (down) -c.riseDp else c.riseDp) * density; alpha = v.coerceIn(0f, 1f) }
+    return this.graphicsLayer { compositingStrategy = FADE; val v = a.value; translationY = (1f - v) * (if (down) -c.riseDp else c.riseDp) * density; alpha = v.coerceIn(0f, 1f) }
 }
 
 
@@ -163,40 +180,6 @@ object QueueKeys {
     fun of(paths: List<String>): List<String> {
         val seen = HashMap<String, Int>()
         return paths.map { p -> val n = seen.getOrDefault(p, 0); seen[p] = n + 1; "$p#$n" }
-    }
-}
-
-/** A cover card dips a little while pressed and springs back (as the web's covers lift on press). */
-@Composable
-fun Modifier.pressLift(src: androidx.compose.foundation.interaction.MutableInteractionSource, to: Float = 0.96f): Modifier {
-    // pressed, and where, from ONE collector (owner, 20 Dec, 3g0: scrolling was laggy): it was two coroutines per cover, and a shelf or a grid
-    // builds a cover for every card that scrolls into view. The same as Compose's own: pressed while any press is still down.
-    var pressed by remember { androidx.compose.runtime.mutableStateOf(false) }
-    // it leans towards the finger, with a light sliding to where it is (owner's pick 10A, gentler, 17 Dec; the web's does it under the mouse)
-    var at by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
-    LaunchedEffect(src) {
-        val presses = ArrayList<androidx.compose.foundation.interaction.PressInteraction.Press>()
-        src.interactions.collect { i ->
-            when (i) {
-                is androidx.compose.foundation.interaction.PressInteraction.Press -> { presses.add(i); at = i.pressPosition }
-                is androidx.compose.foundation.interaction.PressInteraction.Release -> presses.remove(i.press)
-                is androidx.compose.foundation.interaction.PressInteraction.Cancel -> presses.remove(i.press)
-            }
-            pressed = presses.isNotEmpty()
-        }
-    }
-    if (!Lively.on) return pressSpring(pressed, to)
-    val k by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = .45f, stiffness = 420f), label = "lean")
-    return this.graphicsLayer {
-        val s = 1f - (1f - to) * k; scaleX = s; scaleY = s
-        if (k != 0f && at != androidx.compose.ui.geometry.Offset.Unspecified && size.width > 0f) {
-            val (x, y) = LivelyRules.lean(at.x / size.width, at.y / size.height, size.width > 260 * density)
-            rotationX = x * k; rotationY = y * k; cameraDistance = 10f
-        }
-    }.drawWithContent {
-        drawContent()
-        if (k > .01f && at != androidx.compose.ui.geometry.Offset.Unspecified) drawRect(androidx.compose.ui.graphics.Brush.radialGradient(
-            listOf(androidx.compose.ui.graphics.Color(0x52FFFFFF), androidx.compose.ui.graphics.Color.Transparent), at, size.maxDimension * .52f), alpha = k.coerceIn(0f, 1f))
     }
 }
 

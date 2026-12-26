@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Home scrolls without late frames: covers ready before they show, rows built ahead",
-   "web": null,
+   "web": "every-page.mjs run 51899759323, 16 Dec against 26 Dec: late frames while scrolling Home 94 to 6 % on a PC, 1 to 0 % at phone size, on a computer slowed 4 times",
    "phone": null
   },
   {
    "name": "Measured beside the last beta on one emulator",
-   "web": null,
-   "phone": null
+   "web": "The same run: both builds in turns on one GitHub machine, table in docs/BENCHMARKS.md (Web, 26 Dec: every page)",
+   "phone": "Walk 51900873000 beside beta 149.114 on one emulator, scrolling Home: middle frame 600 to 500 ms, slowest of 100 1350 to 1050 (no graphics card there: compare the two)"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Run 51904053791, 26 Dec: 1692 web tests passed on this very code, Home at 320, 390, 820 and wide among them",
    "phone": null
   },
   {

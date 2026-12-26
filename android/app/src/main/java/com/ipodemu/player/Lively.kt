@@ -240,7 +240,7 @@ val LocalSideways = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** A row of cards that scrolls sideways (9F). */
 @Composable
-fun SideRow(modifier: Modifier = Modifier, state: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+fun SideRow(modifier: Modifier = Modifier, state: androidx.compose.foundation.lazy.LazyListState = rememberSideListState(),
             contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(),
             horizontalArrangement: androidx.compose.foundation.layout.Arrangement.Horizontal = androidx.compose.foundation.layout.Arrangement.Start,
             verticalAlignment: androidx.compose.ui.Alignment.Vertical = androidx.compose.ui.Alignment.Top, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) =

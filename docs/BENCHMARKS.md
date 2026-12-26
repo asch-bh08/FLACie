@@ -277,6 +277,58 @@ connection is three trips there and back (name, connection, encryption) before t
 Something of the same length was found in the server too: giving memory back stops everything for 0.2 to 0.5 s with 30,000 songs, and only music held it off, not somebody opening pages. It now waits until
 nobody has opened or pressed anything for half a minute (15 minutes at most, and not when three times as much is held). Whether that one slow request was this is not proven; it can no longer happen that way.
 
+## Web, 26 Dec: every page (3y8)
+16 Dec against the shared branch of 26 Dec, both built ahead, in turns on one GitHub machine, `every-page.mjs`, middle value (run 51899759323). "Drawn" = the page's biggest part is
+there. "Busy" = how much of the time the browser works while the page is scrolled, on a computer four times slower.
+
+| Drawn, ms | Phone size, 16 Dec | 26 Dec | PC size, 16 Dec | 26 Dec |
+|---|---|---|---|---|
+| Artist | 600 | **68** | 602 | **70** |
+| Album | 634 | **90** | 626 | **122** |
+| Genre | 1026 | **166** | 430 | **170** |
+| Genres | 920 | **604** | 982 | **686** |
+| Playlists | 708 | **476** | 716 | **470** |
+| Liked songs | 592 | **64** | 598 | **70** |
+| Recent | 620 | **74** | 602 | **60** |
+| Albums | 936 | **594** | 108 | 134 |
+| Songs | 112 | 90 | 58 | 114 (see below) |
+| Artists | 90 | 120 | 134 | 138 |
+| Search, empty | 894 | **548** | 850 | **524** |
+| Search, results | 1342 | **698** | 898 | **700** |
+| Charts | 864 | **678** | 862 | **636** |
+| Radio | 234 | **80** | 792 | **276** |
+| Stations | 656 | **72** | 654 | **84** |
+| A radio mix, opened for the first time | 106 | 382 (see below) | 94 | 62 |
+| Devices, Jam, Listen together, Account, Audio test, Downloads | 592 to 838 | **48 to 68** | 360 to 844 | **62 to 74** |
+| Library | 880 | **666** | 882 | **726** |
+| Settings | 100 | 92 | 736 | **400** |
+| Dashboard / Server admin | 854 / 886 | **624 / 632** | 962 / 1008 | **692 / 706** |
+| Car mode, Import | 658, 660 | **414, 426** | 640, 656 | **394, 414** |
+| Retro | 84 | 108 | 100 | 102 |
+| Home | 948 | 972 | 934 | 966: the same |
+
+| Scrolling: busy / late frames | Phone size, 16 Dec | 26 Dec | PC size, 16 Dec | 26 Dec |
+|---|---|---|---|---|
+| Genre | 202 % / 90 % | **46 % / 2 %** | 116 % / 67 % | **39 % / 2 %** |
+| Home | 24 % / 1 % | 61 % / 0 % | 10 % / 94 % | 53 % / **6 %** |
+| Songs | 16 % / 0 % | 49 % / 5 % | 56 % / 0 % | 54 % / 5 % |
+| Albums | 26 % / 0 % | 18 % / 0 % | 31 % / 0 % | 27 % / 0 % |
+| Artists | 23 % / 0 % | 17 % / 0 % | 33 % / 0 % | 29 % / 0 % |
+| Search, empty / results | 8 / 8 % | 13 / 11 %, none late | 6 / 6 % | 19 / 12 %, none late |
+| Every other page | 2 to 42 % | 2 to 9 %, none late | 2 to 30 % | 3 to 29 %, none late |
+
+- **Home and Songs while scrolling, looked into:** Home has more on it than on 16 Dec and still has far fewer late frames on a PC (94 to 6 %). Its slow glow is not what costs: held still, a
+  scroll takes the same work (694 to 706 against 661 to 686 ms a second, NUC, phone size). Rules with `:is()` written out one by one: the same too.
+- **Songs, repaired the same day.** Three causes, all from after 16 Dec: (1) the long list measures its rows while they are still tipping in, so with 14,000 songs it thought it was
+  300 rows further on in the middle of a scroll, swapped every row and swapped them back; (2) it drew its first 22 rows only in the first step of a scroll; (3) one row put in
+  restyled all 42 rows with all they hold (35 ms), mostly for three rules of the form `input:checked + span`, one with `:is(... :nth-child())`, one `:has()` in the search box. All
+  written differently with the same look: 6 ms. NUC, 14,000 songs, CPU 4x slower, last release against now: slowest frame 383 to 433 ms, now 100 to 150 (phone size), 433 to 517 now 233
+  (PC size); work 835 to 871 ms a second, now 740 to 758. 16 Dec was 428 with a slowest frame of 67: what is left of the difference is the rows' tip-up, which it did not have.
+- **To find such rules:** put one empty element among the rows by hand and time it, with each suspect rule alone (`scroll-walk.mjs --js`); `--slowest` names what is in the longest tasks.
+- **`scroll-walk.mjs --size phone` measured a page at rest until today:** the browser ignores its "touch" swipe. It scrolls now and says FAIL when a page hardly moved. The PC-size numbers
+  further down were of real scrolling.
+- **A radio mix** shows its page before the mix is made since 24 Dec: making one asks the internet and took up to 40 s with nothing on the screen. Every later visit is quicker than before.
+
 ## Phone
 Before = b149.82 (15 Dec), after = b149.110 (22 Dec). An emulator without a graphics card on two GitHub machines, each measuring both, in opposite order;
 10,000 songs. Slower than a real phone: compare the columns, not the numbers with a phone.
@@ -307,3 +359,44 @@ b149.82 (15 Dec) against b149.113, on two GitHub machines, each measuring both, 
 | Cold start | 1.44 s and 1.88 s | 1.53 s and 1.93 s: **no better** |
 | Scrolling Songs, the middle frame | 150 ms and 150 ms | 150 ms and 200 ms: **no better** |
 | The first songs after signing in for the first time | 12.2 s and 12.2 s | 17.0 s and 29.7 s: **slower as the test sees it**. The server had sent the last page after 9.5 s (before: 16.3 s) in one and 22.3 s (13.2 s) in the other: not explained yet |
+
+### Phone, 26 Dec: opening pages (4l1)
+b149.114 against the speed work of 25 and 26 Dec, by turns on one emulator without a graphics card (GitHub run 51895878015, `cold-start-android.mjs --old`); 6,000 songs, animations on. The middle
+of 3 or 4, lowest to highest behind it. Drawing is by far the slowest part there: compare the columns, not the numbers with a phone.
+
+| What | b149.114 | After |
+|---|---|---|
+| Cold start | 1,248 ms (1,034 to 1,331) | **1,079 ms** (942 to 1,227) |
+| Tap to sound | 395 ms (339 to 759) | **306 ms** (295 to 337) |
+| Scrolling Songs, the middle frame; the slowest of 100 | 450 ms; 1,000 ms | **300 ms; 650 ms** |
+| Scrolling Home, the middle frame; the slowest of 100 | 400 ms; 900 ms | 500 ms; 1,050 ms: **slower**, one round of about 30 frames each |
+| Memory after opening | 502 MB | **370 MB**, one reading each |
+| Memory after use | 183 MB | 181 MB: the same |
+| Open Songs; an album | 285 ms; 284 ms | 250 ms; 254 ms: the same within the spread |
+| Open a playlist of 1,500 songs | 400 ms (383 to 757) | 517 ms (251 to 950): the readings lie too far apart, no answer |
+| Open Search; Now Playing | 630 ms; 738 ms | 620 ms; 724 ms: **no better** |
+| Open Library | 840 ms (801 to 1,222) | 1,000 ms (883 to 1,003): **no better** |
+
+## The limits, web and phone (1q4)
+Web: `1q4-light.spec.ts` fails over a limit, in every run of the web tests. Phone: `smoke-android.mjs` fails over the app's size; `cold-start-android.mjs` measures the release and the new build by
+turns on one emulator and fails when the new one's middle is a third above the release's and all of its readings lie above all of the release's (a number read once: half more).
+
+| Web, a computer's size | 25 to 26 Dec | Limit |
+|---|---|---|
+| First visit (sign-in page and Home, without covers) | 351 to 408 KB, 63 to 80 questions | 450 KB, 88 |
+| Home opened again | 89 to 94 KB, 66 to 72 questions | 102 KB, 80 |
+| Any other page opened by its address | 28 to 65 KB | 75 KB |
+| 20 s of listening, besides the music | 28 questions | 32 |
+| Processor: nothing playing; a list with a song on; Now Playing | 0.1 %; 5 %; 10 % of one | 10 %; 12 %; 25 % |
+| Memory of the page after a walk through the big pages | 4.7 MB, 21,000 to 22,900 parts | 12 MB, 25,000 |
+
+| Phone | b149.114, run 51895878015 | Limit |
+|---|---|---|
+| Size of the app | 41.9 MB (b149.113; 54.0 in b149.82) | 46 MB |
+| Cold start | 1,248 ms | 1,660 ms |
+| Tap to sound | 395 ms | 525 ms |
+| Open Library; Songs; an album | 840; 285; 284 ms | 1,117; 379; 378 ms |
+| Open Search; Now Playing; a playlist of 1,500 | 630; 738; 400 ms | 838; 982; 532 ms |
+| Memory after opening; after use | 502; 183 MB, read once | 753; 275 MB |
+
+The phone's limits in milliseconds follow the release measured beside it, so they go down with every release that is faster. Battery is not measured.

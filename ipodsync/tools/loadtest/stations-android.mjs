@@ -105,8 +105,10 @@ async function main() {
   // Previous does nothing; Next asks the other one
   // (looking at the screen takes so long here that the other one is gone by now, and alone the phone just skips: it is heard from again first)
   await other(st.id, 'beat', { turn: o.turn, shown: 0 }); await waitUi((n) => n.some((x) => / and .*listening$/.test(label(x))), 15000, 500); await other(st.id, 'beat', { turn: o.turn, shown: 0 });
-  await tapWord(/^Ask to skip$/); await sleep(2500); step('4-asked');
-  o = await other(st.id, 'beat', { turn: o.turn, shown: 0 }); check('Next is a request', o.ask?.kind === 'skip' && hear().title === o.song.title);
+  // (and it keeps checking in while the button is looked for and the picture is taken: gone for 15 s, the phone had nobody to ask and skipped, 26 Dec)
+  const stays = setInterval(() => other(st.id, 'beat', { turn: o.turn, shown: 0 }).catch(() => { }), 4000);
+  await tapWord(/^Ask to skip$/); await sleep(2500); step('4-asked'); clearInterval(stays);
+  o = await other(st.id, 'beat', { turn: o.turn, shown: 0 }); check('Next is a request', o.ask?.kind === 'skip' && hear().title === o.song.title, `asked: ${o.ask?.kind ?? 'nothing'}; there: ${o.people?.join(', ')}; ${hear().title} / ${o.song?.title}`);
   check('it says who it waits for', texts().some((x) => /^Waiting for .* 1 of 2$/.test(x)));
   other(st.id, 'beat', { turn: o.turn, shown: o.ask?.id }); await sleep(4000); step('5-countdown');
   check('20 seconds run once the other has it', texts().some((x) => /Skip anyway in \d+ s/.test(x)), texts().filter((x) => /anyway/.test(x)).join());

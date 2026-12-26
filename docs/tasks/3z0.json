@@ -88,7 +88,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "run 51925524585 of 26 Dec, every web spec green, with 1z-fit-everywhere, 1w-sizes and 1z-bar-fit",
-   "phone": "PhoneFitTest green in run 51929892380, every page at nine sizes and biggest letters; fit walk green in 51929928826"
+   "phone": "PhoneFitTest green in run 51929892380, every page at nine sizes and biggest letters"
   },
   {
    "name": "Not slower than before, opening and scrolling",

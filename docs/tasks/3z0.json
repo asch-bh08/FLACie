@@ -43,7 +43,7 @@
   {
    "name": "3t8 The account button always answers",
    "web": "26 Dec, run here: spec 1z-early-tap green",
-   "phone": null
+   "phone": "phone-bits walk 51940955772 green, 26 Dec, on the repaired code: the picture opens the menu every time, also in the moment the old one rolls up; AccountMenuTest and AccountAskTest green in 51937973571"
   },
   {
    "name": "3u3 Artist pictures round on every See all page",
@@ -58,12 +58,12 @@
   {
    "name": "3u7 Page buttons look like the rest",
    "web": "3u6-cover-drag: page buttons are plain icons, green 26 Dec",
-   "phone": null
+   "phone": "FullPageTest (one set of four button shapes) green in run 51937973571, 26 Dec: the phone is the look the web was matched to"
   },
   {
    "name": "3v0 One set of fonts on every page",
    "web": "26 Dec, run here: OneTypeSystemTests green",
-   "phone": null
+   "phone": "FontLintTest green in run 51937973571, 26 Dec: no text in Android's own face, the search boxes and the hold bar repaired in 1027cdbcf"
   },
   {
    "name": "3v3 The action list has every action",

@@ -149,6 +149,9 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
   .topbar .sbox-top > .top-search:has(> [aria-label="Clear search"]) > .icon-btn:not([aria-label="Clear search"]) { display: none; }
 }
 @media (max-width: 350px) { .topbar .sbox-top > .top-search > .ic { display: none; } }
+/* the small player beside it: the magnifier steps aside, and below 351 px the player is its cover alone (its own form for a tight row) */
+@media (max-width: 360px) { body:has(.top-chip) .topbar .sbox-top > .top-search > .ic { display: none; } }
+@media (max-width: 350px) { .topbar .top-chip { width: 40px; } }
 
 /* ---------------------------------------------------------------- the settings family (ONE APP 1d: Settings, Account, Downloads, sign-in, headphone test):
    their buttons are the kit's small button (44, r16, sans 15/600; primary = the accent, danger = red outline), their choices and tabs the small

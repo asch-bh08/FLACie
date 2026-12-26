@@ -349,11 +349,12 @@ async function sweepPops(win, [size, w, h], found) {
       if (!await mark(kind)) continue;
       const was = await page.evaluate(() => { const t = document.activeElement; document.querySelectorAll('[data-fit-was]').forEach((e) => e.removeAttribute('data-fit-was')); for (const e of document.querySelectorAll('body *')) { const p = getComputedStyle(e).position; if ((p === 'fixed' || p === 'absolute') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) e.setAttribute('data-fit-was', ''); } t.click(); return location.pathname; });
       await page.waitForTimeout(450);
+      await page.evaluate(() => { const e = document.activeElement, r = e?.getBoundingClientRect(); if (e?.matches('[aria-haspopup]') && (r.bottom < 0 || r.top > innerHeight)) e.scrollIntoView({ block: 'center', behavior: 'instant' }); });   // (a page still filling moved the button away)
       const what = kind.split('|')[1] || kind.split('|')[0], got = await page.evaluate(popChecks, { phone: w < 600 });
       if (!got) found.push({ page: pg, state: st, size, w, h, kind: 'broke', detail: `"${what}" opened nothing` });
       else { opened++; for (const [k, d] of got) found.push({ page: pg, state: st, size, w, h, kind: k, detail: `"${what}" opens: ${d}` }); }
       for (let i = 0; i < 3 && await page.evaluate(popOpen); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
-      if (await page.evaluate(popOpen)) found.push({ page: pg, state: st, size, w, h, kind: 'broke', detail: `"${what}": Escape does not close what it opened` });
+      const still = await page.evaluate(popOpen); if (still) found.push({ page: pg, state: st, size, w, h, kind: 'broke', detail: `"${what}": Escape does not close what it opened (${still})` });
       if (await page.evaluate(() => location.pathname) !== was) await go(win, was);
     }
   };
@@ -364,16 +365,15 @@ async function sweepPops(win, [size, w, h], found) {
   if (pages.some((p) => p.np)) try { await go(win, '/'); await openNp(win); await page.waitForTimeout(500); await each('np', '5-pop'); } catch (e) { found.push({ page: 'np', state: '5-pop', size, w, h, kind: 'broke', detail: String(e.message || e).split('\n')[0].slice(0, 140) }); }
   console.log(`web: ${size}: ${opened} pop-ups opened`);
 }
-/** Runs in the page: is anything open that was not there before the press? */
-function popOpen() {
-  return [...document.querySelectorAll('body *')].some((e) => { if (e.hasAttribute('data-fit-was') || e.closest('.m-ghost, [data-fit-was] .toast, .toast')) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); return (s.position === 'fixed' || s.position === 'absolute') && r.width > 60 && r.height > 40 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !!e.querySelector('button, a[href], input, [role=option], [role=menuitem]'); });
-}
+/** Runs in the page: is what the press opened (popChecks marked it) still there? */
+function popOpen() { const e = [...document.querySelectorAll('[data-fit-top]')].find((e) => !e.closest('.m-ghost') && e.getBoundingClientRect().width > 60 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })); return e ? `${e.tagName.toLowerCase()}.${String(e.className).trim().split(/\s+/).join('.')}` : ''; }
 /** Runs in the page: what the press opened, measured. Null: nothing opened. */
 function popChecks({ phone }) {
   const vw = document.documentElement.clientWidth, vh = innerHeight, out = [], vis = (e) => { const r = e.getBoundingClientRect(); return r.width >= 4 && r.height >= 4 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
   const name = (e) => `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : ''} "${(e.getAttribute('aria-label') || (e.innerText || '').trim().split('\n')[0]).slice(0, 32)}"`;
-  const all = [...document.querySelectorAll('body *')].filter((e) => { if (e.hasAttribute('data-fit-was') || e.closest('.m-ghost, .toast')) return false; const p = getComputedStyle(e).position, r = e.getBoundingClientRect(); return (p === 'fixed' || p === 'absolute') && r.width > 60 && r.height > 40 && vis(e) && e.querySelector('button, a[href], input, [role=option], [role=menuitem]'); });
+  const all = [...document.querySelectorAll('body *')].filter((e) => { if (e.hasAttribute('data-fit-was') || e.closest('.m-ghost, .toast, .odial-stage, .odial')) return false; const p = getComputedStyle(e).position, r = e.getBoundingClientRect(); return (p === 'fixed' || p === 'absolute') && r.width > 60 && r.height > 40 && vis(e) && e.querySelector('button, a[href], input, [role=option], [role=menuitem]'); });
   const tops = all.filter((e) => !all.some((o) => o !== e && o.contains(e))); if (!tops.length) return null;
+  document.querySelectorAll('[data-fit-top]').forEach((e) => e.removeAttribute('data-fit-top')); tops.forEach((e) => e.setAttribute('data-fit-top', ''));
   const scrolls = (e, axis, upTo) => { for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (/(auto|scroll)/.test(axis === 'x' ? s.overflowX : s.overflowY) && (axis === 'x' ? p.scrollWidth > p.clientWidth + 1 : p.scrollHeight > p.clientHeight + 1)) return true; if (p === upTo) break; } return false; };
   for (const m of tops) {
     const r = m.getBoundingClientRect(); if (r.left < -1 || r.right > vw + 1 || r.top < -1 || r.bottom > vh + 1) out.push(['pop-outside', `${name(m)} reaches out of the window (${[r.left, r.top, r.right - vw, r.bottom - vh].map(Math.round).join(', ')})`]);

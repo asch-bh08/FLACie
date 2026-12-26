@@ -18,6 +18,7 @@ import androidx.compose.ui.text.TextLayoutResult
  *   squashed    a button with words squeezed to zero width or height by its neighbours
  *   rolls       a button's word squeezed so it has to scroll sideways (the marquee)
  *   small-tap   a button under 44 dp whose 48 dp touch area runs into another button (Compose stretches it otherwise)
+ *   broken      a button's word broken in two, for want of width
  *   under-bar   a button or words under the player bar or the tabs, outside anything that scrolls
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -55,6 +56,8 @@ object PhoneFit {
                         val rolls = r.size.width - n.size.width
                         if (rolls > 1.5f * c.density && (isClickable(n) || ancestors(n).take(2).any { isClickable(it) }))
                             out += "rolls | ${c.page} | \"${t.take(40)}\" is squeezed and has to scroll (${(n.size.width / c.density).toInt()} of ${(r.size.width / c.density).toInt()} dp)"
+                        // a button's word broken in two ("playlis/t" at the biggest letters, 26 Dec)
+                        if (isClickable(n) || ancestors(n).take(2).any { isClickable(it) }) for (i in 0 until r.lineCount - 1) { val e = r.getLineEnd(i); if (e in 1 until t.length && t[e - 1].isLetter() && t[e].isLetter()) out += "broken | ${c.page} | \"${t.take(40)}\" breaks in the middle of a word" }
                         if (wide > 1.5f * c.density || (r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)) || tall > 3 * c.density)
                             out += "cut-off | ${c.page} | \"${t.take(40)}\" runs past its box" + (if (DEBUG) " [wide ${wide / c.density} ell ${r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)} tall ${tall / c.density} box ${r.size} para ${r.multiParagraph.width}x${r.multiParagraph.height}]" else "")
                     }

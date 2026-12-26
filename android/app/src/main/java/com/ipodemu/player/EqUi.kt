@@ -65,16 +65,25 @@ private fun EqPanel(app: com.ipodemu.App, cols: SheetColours) {
                 }
             }
         }
+        // big letters: a band's name and its dB on a line of their own over the slider ("Presence" was cut at the side of it, 3r5)
+        val big = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
         for (i in 0 until 5) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val slider = @Composable { EqSlider(bands[i], cols, SharedEq.BAND_NAMES[i]) { v -> if (v != bands[i]) { bands = bands.copyOf().also { it[i] = v }; setBands(app, bands) } } }
+            val db = (if (bands[i] > 0) "+" else "") + "${bands[i]} dB"
+            if (big) Column {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    KitTxt(SharedEq.BAND_NAMES[i], KitStyle.BODY, ipod = 14f, weight = FontWeight.SemiBold, color = cols.ink, maxLines = 1)
+                    KitTxt(SharedEq.HZ_LABELS[i], KitStyle.SMALL, ipod = 11f, color = cols.dim, maxLines = 1, modifier = Modifier.weight(1f))
+                    KitTxt(db, KitStyle.SMALL, ipod = 12f, weight = FontWeight.SemiBold, color = cols.ink, maxLines = 1)
+                }
+                slider()
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.width(92.dp)) {
                     KitTxt(SharedEq.BAND_NAMES[i], KitStyle.BODY, ipod = 14f, weight = FontWeight.SemiBold, color = cols.ink, maxLines = 1)
                     KitTxt(SharedEq.HZ_LABELS[i], KitStyle.SMALL, ipod = 11f, color = cols.dim, maxLines = 1)
                 }
-                Box(Modifier.weight(1f)) {
-                    EqSlider(bands[i], cols, SharedEq.BAND_NAMES[i]) { v -> if (v != bands[i]) { bands = bands.copyOf().also { it[i] = v }; setBands(app, bands) } }
-                }
-                KitTxt((if (bands[i] > 0) "+" else "") + "${bands[i]} dB", KitStyle.SMALL, ipod = 12f, weight = FontWeight.SemiBold, color = cols.ink, maxLines = 1, modifier = Modifier.width(52.dp))
+                Box(Modifier.weight(1f)) { slider() }
+                KitTxt(db, KitStyle.SMALL, ipod = 12f, weight = FontWeight.SemiBold, color = cols.ink, maxLines = 1, modifier = Modifier.width(52.dp))
             }
         }
     }

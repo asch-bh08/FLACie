@@ -1951,14 +1951,16 @@ private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, mod
         modifier.lively().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
             .drawBehind { drawRect(if (on) p.main.value else p.tone.value) }
             .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = label; if (g == Glyph.HEART || g == Glyph.HEART_FILLED) stateDescription = if (on) "On" else "Off" }
-            .clickable(src, null, onClick = onClick).padding(8.dp),
+            .clickable(src, null, onClick = onClick).padding(horizontal = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) 4.dp else 8.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         // on, the tile is the cover's colour: its ink is the one that reads on it (white on a dark cover), not a fixed dark
         val onInk = Color(DesignColour.readableOn(p.main.value.toArgb()))
         GlyphIcon(g, Modifier.size(28.dp), if (on) onInk else p.toneFg.value)
         // the word under it, as the web's tile; two short lines at most, never cut with "…" (owner's rule)
-        if (word != null) SText(AnnotatedString(word), Modifier.padding(top = 4.dp), size = 11f, weight = FontWeight.Medium, color = if (on) onInk else p.toneFg.value, maxLines = 2, align = TextAlign.Center)
+        if (word != null) WholeWords(word, (minOf(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp, 560) - 56) / 4f - 8f, 11f) {
+            SText(AnnotatedString(word), Modifier.padding(top = 4.dp), size = 11f, weight = FontWeight.Medium, color = if (on) onInk else p.toneFg.value, maxLines = 2, align = TextAlign.Center)
+        }
     }
 }
 

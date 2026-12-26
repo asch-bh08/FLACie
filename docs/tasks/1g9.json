@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "A played station is found under Frequently played, first in Home's radio row and in Search",
-   "web": null,
+   "web": "1g9-played-station.spec green 26 Dec: a played station stands under Frequently played, first in Home's radio row, and Search finds it by name, the station list away too",
    "phone": "GitHub walk run 51753401613, radio-places 16 of 16: a played station stands under Frequently played, first in Home's Radio row, and Search finds it by name; seen in its pictures"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "1g9-played-station.spec green 26 Dec: whole at 320, 390 and 1440",
    "phone": null
   },
   {

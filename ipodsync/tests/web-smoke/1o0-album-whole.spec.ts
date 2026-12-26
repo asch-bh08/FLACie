@@ -46,6 +46,7 @@ test('missing songs of an album look like the others and are asked for without a
   await signIn(page); await services(page, true); await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 1' }).first().click();
   const rows = page.locator('.tracks > .track'), coming = page.getByTestId('coming-song'); await expect(coming).toHaveCount(2, { timeout: 30_000 }); await expect(rows).toHaveCount(6);
   await expect(coming.locator('.track-title')).toHaveText(['Copper Rain', 'Tin Parade']); await expect(coming.locator('.track-no')).toHaveText(['2', '6']);
+  await expect(rows.locator('.track-no')).toHaveText(['1', '2', '3', '4', '5', '6']);
   await expect.poll(() => ['copper rain', 'tin parade'].filter((t) => asked.some((a) => a.toLowerCase().includes(t))).length, { timeout: 30_000 }).toBe(2);
   // still no word and no button on them once the search came to nothing
   await page.waitForTimeout(1500); await expect(page.getByTestId('pending-state')).toHaveCount(0); await expect(page.locator('main')).not.toContainText(/Not downloaded yet|Searching|Couldn't find/);

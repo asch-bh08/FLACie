@@ -2,4 +2,4 @@
 # Remove your line when you hand off. A line over 2 hours old with no commit since is stale.
 
 OPEN since 26 Dec 19:02: website and beta 149.115 are out. Finished and tested work lands now.
-a3 | 4j8 | 3 Now Playing and Lyrics (helper) | since 26 Dec 14:50
+a3 | 4n6 | song menus: 4m9, 4n6, 4n7 (helper) | since 26 Dec 19:33

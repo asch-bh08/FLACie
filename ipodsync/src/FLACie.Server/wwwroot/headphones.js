@@ -313,15 +313,20 @@ window.hp = (() => {
     if (wasOn && !["preset", "nudge", "stop"].includes(a)) { stop(); return; }   // pressing a playing test again stops it
     if (!["stop", "nudge"].includes(a)) window.flacie && window.flacie.pause && window.flacie.pause();   // a test sound, not over a song
     (acts[a] || (() => { }))(b);
-    if (b.hasAttribute("data-on")) root.classList.add("live", "single");   // one of "All tests": the foot shows the live spectrum and what to listen for
-    const row = b.closest(".hp-test"); if (row && b.hasAttribute("data-on")) { row.classList.add("playing"); row.scrollIntoView({ block: "nearest" }); }
+    showPlaying(b);
+  }
+  // one of "All tests" plays: the foot shows the live spectrum and what to listen for, and its row is marked
+  function showPlaying(b) {
+    if (!b.hasAttribute("data-on")) return;
+    root.classList.add("live", "single");
+    const row = b.closest(".hp-test"); if (row) { row.classList.add("playing"); row.scrollIntoView({ block: "nearest" }); }
   }
   function onInput(e) {
     const t = e.target;
     if (t.id === "hp-hz") { setHz(logHz(+t.value), true); fillOf(t); }
     else if (t.id === "hp-num") { const v = parseFloat(t.value); if (isFinite(v) && v > 0) setHz(v); }
     else if (t.id === "hp-level") { level = +t.value / 100; if (master) master.gain.setTargetAtTime(gainOf(level), ctx.currentTime, 0.03); t.setAttribute("aria-valuetext", levelText()); fillOf(t); }
-    else if (t.name === "hp-chan") { chan = t.value; if (live && running.includes(live)) { acts.tone(root.querySelector("[data-act=tone]")); } }
+    else if (t.name === "hp-chan") { chan = t.value; if (live && running.includes(live)) { const p = root.querySelector("[data-act=tone]"); acts.tone(p); showPlaying(p); } }
     else if (t.id === "hp-wave") { wave = t.value; if (live && running.includes(live)) live.type = wave; }
   }
   const levelText = () => { const db = 20 * Math.log10(Math.max(1e-4, gainOf(level))); return level === 0 ? "off" : (db >= 0 ? "+" : "") + db.toFixed(0) + " dB"; };

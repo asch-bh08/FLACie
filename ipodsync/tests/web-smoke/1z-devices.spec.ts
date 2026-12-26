@@ -69,6 +69,10 @@ for (const width of [1280, 390]) {
     await expect(list.locator('.dv-dev').first()).toHaveAttribute('data-device', 'self');
     await expect(dev('self')).toContainText('This browser');
     await expect(dev('Pixel 8')).toHaveAttribute('aria-pressed', 'true'); await expect(dev('Pixel 8')).toContainText('Playing, Static 6');
+    // the kind of device stands on the state's own line, before its dot, not on a line of its own
+    await expect.poll(() => dev('Pixel 8').locator('small').evaluate((el) => {   // (read in one go: the list redraws with every poll)
+      const m = el.querySelector('svg')!.getBoundingClientRect(), d = el.querySelector('.dv-dot')!.getBoundingClientRect();
+      return m.width > 0 && d.top > m.top && d.bottom <= m.bottom && d.left >= m.right; })).toBe(true);
     // the tablet is not in the sessions: it says when it was seen, and a tap puts it on top with where it left off
     await expect(dev('Galaxy Tab')).toContainText(/^Galaxy TabOff, seen .*, Paper 5$/);
     await dev('Galaxy Tab').click();

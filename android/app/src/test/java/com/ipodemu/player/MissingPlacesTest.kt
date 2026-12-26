@@ -27,4 +27,13 @@ class MissingPlacesTest {
         assertEquals(setOf("RAM"), whole.map { it.album }.toSet()); assertEquals("cover", whole[0].artKey); assertEquals(whole.size, whole.map { it.path }.toSet().size)
         assertEquals(have, wholeAlbum(have, listOf(c(1, "Give Life Back to Music"))) { null })
     }
+
+    /** 4l0, 3h9: an album that is not in the library is a page like any other: its songs in the catalogue's order, a file of yours where you have it. */
+    @Test fun anOnlineAlbumIsSongsThatPlay() {
+        val album = WebCatalog.Album(1, "Daft Punk", "RAM - EP", null, 3, "2013")
+        val got = onlineAlbum(album, listOf(c(1, "Give Life Back to Music"), c(2, "Within"), c(3, "Contact")), { title, _ -> if (title == "Within") t(2, title) else null }) { s -> t(0, s.title).copy(path = "stream:" + s.title, album = "", durationMs = s.durationMs) }
+        assertEquals(listOf("stream:Give Life Back to Music", "/2", "stream:Contact"), got.map { it.path })
+        assertEquals(listOf(1, 2, 3), got.map { it.trackNo }); assertEquals("RAM", got[0].album)
+        assertEquals(1, onlineAlbum(album, listOf(c(1, "A"), c(2, "Within")), { title, _ -> if (title == "Within") t(2, title) else null }) { null }.size)
+    }
 }

@@ -187,7 +187,7 @@ internal fun rememberPagePlay(tracks: List<Track>, title: String, djKey: String?
     // by the song as well as the name: two albums can both be called "Greatest Hits"
     val holds = remember(tracks, snap.track?.path) { snap.track?.path?.let { p -> tracks.any { it.path == p } } ?: false }
     val here = holds && app.player.contextName == title && app.player.contextId == djKey
-    return PagePlay(here && snap.playing) { if (here) app.player.toggle() else app.player.play(tracks, 0, false, title, djKey) }
+    return PagePlay(here && snap.playing) { if (here) app.player.toggle() else if (tracks.isNotEmpty()) app.player.play(tracks, 0, false, title, djKey) }
 }
 
 /** The set's round button: 48 dp, a 24 dp icon; [on] lit in the accent. */

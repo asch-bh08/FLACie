@@ -647,6 +647,8 @@ fun rememberArt(key: String?, thumb: Boolean, full: Boolean = false): Bitmap? {
 
 @Composable
 fun ArtImage(key: String?, modifier: Modifier = Modifier, thumb: Boolean = false, corner: Dp = 8.dp, circle: Boolean = false, full: Boolean = false) {
+    // a picture of the catalogue (an album that is not in the library) is fetched by its address
+    if (key?.startsWith("http") == true) { RemoteArtImage(key, if (circle) modifier.clip(CircleShape) else modifier, corner); return }
     val bmp = rememberArt(key, thumb, full)
     val sc = LocalScheme.current
     val shape = remember(circle, corner) { if (circle) CircleShape else RoundedCornerShape(corner) }

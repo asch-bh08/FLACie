@@ -2764,6 +2764,10 @@ private fun CatalogAlbumPage(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Playe
         // the catalogue leaves some albums' year out: its first song's year then
         if (year.isBlank()) tracks?.firstOrNull()?.let { s -> year = withContext(Dispatchers.IO) { try { s.year.ifBlank { WebCatalog.yearOf(s) } } catch (_: Exception) { "" } } }
     }
+    // one catalog (4l0, 3h9): the same page as an album of the library, its songs with their number, length, heart and menu, and each plays with the album around it.
+    // Without a way to reach them (no connection, no FLACie Web) it stays the plain page below
+    val songs = remember(tracks, libRev) { otherSongs(app)?.let { other -> onlineAlbum(a, tracks.orEmpty(), { t, by -> app.library.findSong(t, by) }, other) } }
+    if (LocalStyle.current.modern && songs != null && (tracks == null || songs.isNotEmpty())) { OnlineAlbumPage(a, songs, tracks == null, year, nav, snap); return }
     Column(Modifier.fillMaxSize()) {
         TopBar("", nav, showBack = true)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -2809,6 +2813,43 @@ private fun CatalogAlbumPage(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Playe
         }
     }
 }
+
+/** An album of the catalogue in the album page's own look: [songs] in order, [loading] while its list is still on its way. */
+@Composable
+private fun OnlineAlbumPage(a: WebCatalog.Album, songs: List<Track>, loading: Boolean, year: String, nav: PlayerNav, snap: PlayerSnap) {
+    val app = LocalApp.current
+    val title = a.cleanTitle
+    androidx.compose.runtime.DisposableEffect(title) {
+        nav.playContext = title.ifEmpty { null }; nav.playContextId = null
+        onDispose { if (nav.playContext == title) nav.playContext = null }
+    }
+    // the album is saved as it plays, as before (10 Dec); one the library has whole is not asked for again
+    val on = snap.track?.path?.let { p -> app.player.contextName == title && songs.any { it.path == p } } == true
+    LaunchedEffect(on) { if (on && songs.any { it.source == com.ipodemu.library.TrackSource.CLOUD }) app.library.requestAlbum(a) }
+    val y = year.take(4).toIntOrNull() ?: 0
+    val facts = DetailFacts.line(y, if (loading) a.trackCount else songs.size, songs.sumOf { it.durationMs }, emptyList())
+    val kind = PageKind.label(DetailKind.ALBUM, y)
+    val since = rememberEntrance()
+    val busy: (@Composable () -> Unit)? = if (loading) ({ BusyLine("Loading the songs", color = LocalScheme.current.onBgDim, modifier = Modifier.padding(24.dp), ipod = 14f) }) else null
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val w = maxWidth.value; val h = maxHeight.value
+        if (!DetailFit.twoPane(w, h)) DetailFullPage(DetailKind.ALBUM, a.artUrl, title, a.artist, facts, songs, nav, snap, null, kind, null, since, false, emptyList(), emptyMap(), busy, Cascade.LIST, 0)
+        else Column(Modifier.fillMaxSize()) {
+            TopBar("", nav, showBack = true)
+            Row(Modifier.fillMaxSize()) {
+                Column(Modifier.width(DetailFit.sideWidth(w, FullPage.big(w, h)).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    DetailHeader(a.artUrl, title, a.artist, facts, songs, nav, null, kind, null, since = since)
+                }
+                SongList(songs, nav, snap, showArt = false, numbered = true, footer = busy)
+            }
+        }
+    }
+}
+
+/** An album of the catalogue as songs that play: one the library has is that file, any other is reached by name; all with their place and the album's name. */
+internal fun onlineAlbum(a: WebCatalog.Album, list: List<WebCatalog.Song>, mine: (String, String) -> Track?, other: (com.ipodemu.library.RadioStations.Song) -> Track?): List<Track> =
+    list.mapNotNull { s -> mine(s.title, s.artist) ?: other(com.ipodemu.library.RadioStations.Song(s.title, s.artist, s.durationMs))
+        ?.copy(album = a.cleanTitle, albumArtist = a.artist, trackNo = s.trackNo, discNo = s.discNo, artKey = com.ipodemu.library.CoverLookup.key(s.artist, a.cleanTitle, s.title)) }.distinctBy { it.path }
 
 /** A ready-made playlist (owner, 2 Nov): its songs as this phone has them, Play, Shuffle and "…". */
 @Composable

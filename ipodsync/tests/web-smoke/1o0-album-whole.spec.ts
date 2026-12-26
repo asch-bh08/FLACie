@@ -56,7 +56,7 @@ test('missing songs of an album look like the others and are asked for without a
   for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
     const look = (r: string) => page.locator(r).first().evaluate((e) => { const t = e.querySelector('.track-title')!, c = getComputedStyle(t); return { ink: c.color, size: c.fontSize, faint: getComputedStyle(e).opacity, x: Math.round(t.getBoundingClientRect().x) }; });
-    expect(await look('.track.coming'), `${w}`).toEqual(await look('.tracks > .track:not(.coming):not(.now)'));
+    await expect(async () => expect(await look('.track.coming'), `${w}`).toEqual(await look('.tracks > .track:not(.coming):not(.now)'))).toPass({ timeout: 8000 });   // (colours glide to their new value)
     await page.screenshot({ path: `test-results/shots/1o0-${w}.png` });
   }
   await coming.first().locator('.track-main').click(); await expect(page.locator('.player')).toContainText('Copper Rain', { timeout: 20_000 });

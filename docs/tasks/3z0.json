@@ -2,73 +2,73 @@
  "parts": [
   {
    "name": "3r4 Home's picker: simple, fits, easy to just play",
-   "web": null,
+   "web": "1z-home-pick, 3o4-dial-swap pass 26 Dec; Home rebuilt since (4b1, 4f0)",
    "phone": null
   },
   {
    "name": "3r8 Navigation: everything has a clear place, nothing dumped in More",
-   "web": null,
+   "web": "Account menu and Library looked at 26 Dec; 1z-library-tiles, 1z-early-tap pass",
    "phone": null
   },
   {
    "name": "3s6 DJ button: easy, quiet, hold for options and off",
-   "web": null,
+   "web": "2g5-dj-helper passes 26 Dec; the floating button is gone since (4k8), Search held asks the DJ",
    "phone": null
   },
   {
    "name": "3s7 Home uses the whole screen",
-   "web": null,
+   "web": "4f0-home-even passes 26 Dec at every width",
    "phone": null
   },
   {
    "name": "3t2 Now Playing: artist and quality on separate rows",
-   "web": null,
+   "web": "1w-np-quality-row passes 26 Dec",
    "phone": null
   },
   {
    "name": "3t4 A tap on the cover from Visualizer or Info moves back cleanly",
-   "web": null,
+   "web": "1w-np-back-to-cover passes 26 Dec",
    "phone": null
   },
   {
    "name": "3t5 Search: enter shows results, the top result in sight with the keyboard up",
-   "web": null,
+   "web": "1z-search-keyboard passes 26 Dec",
    "phone": null
   },
   {
    "name": "3t7 A film never shows as music on Devices or the strip",
-   "web": null,
+   "web": "3m5-music-only passes 26 Dec",
    "phone": null
   },
   {
    "name": "3t8 The account button always answers",
-   "web": null,
+   "web": "1z-early-tap passes 26 Dec",
    "phone": null
   },
   {
    "name": "3u3 Artist pictures round on every See all page",
-   "web": null,
+   "web": "3u3-see-all-artists passes 26 Dec",
    "phone": null
   },
   {
    "name": "3u6 A cover dragged with the mouse shows no white box",
-   "web": null,
-   "phone": null
+   "web": "3u6-cover-drag passes 26 Dec",
+   "phone": "No covers are dragged on the phone"
   },
   {
    "name": "3u7 Page buttons look like the rest",
-   "web": null,
+   "web": "1z-page-buttons passes 26 Dec; pages looked at on phone and PC size",
    "phone": null
   },
   {
    "name": "3v0 One set of fonts on every page",
-   "web": null,
+   "web": "No css outside the iPods names a font of its own; all through the kit's three (checked 26 Dec)",
    "phone": null
   },
   {
    "name": "3v3 The action list has every action",
-   "web": null,
-   "phone": null
+   "web": "inventory.mjs --check ok 26 Dec: 812 web and 882 phone controls",
+   "phone": "inventory.mjs --check ok 26 Dec: 812 web and 882 phone controls"
   },
   {
    "name": "3w8 Listening history in one place from every device",
@@ -77,8 +77,8 @@
   },
   {
    "name": "3p2, 3p3 Queue split and rules split still true",
-   "web": null,
-   "phone": null
+   "web": "No ticked line in QUEUE-OPEN, 26 Dec",
+   "phone": "The same list, 26 Dec"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",

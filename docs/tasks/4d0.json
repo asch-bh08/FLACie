@@ -3,16 +3,16 @@
   {
    "name": "The Devices page built as picked, in the style of Home and the Library",
    "web": "The page of 4e2, built as picked: 1z-devices.spec 9 passed (26 Dec), 4e2-devices-hard.spec",
-   "phone": null
+   "phone": "Seen on the emulator 26 Dec: this phone, where you were, listen together, in Home's cards"
   },
   {
    "name": "Shuffle, share, more and play on artist, album and playlist pages as asked, and pictures as they are now",
    "web": "4e9-cover-is-play.spec and 2e4-playlist-header.spec passed here 26 Dec",
-   "phone": null
+   "phone": "Album page seen on the emulator 26 Dec: play on the cover, shuffle, share, more in one row"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "1z-fit-everywhere, 1z-music-fit and 3f7-popups-fit at every size, in the green fit check 51896672083 (26 Dec)",
    "phone": null
   },
   {

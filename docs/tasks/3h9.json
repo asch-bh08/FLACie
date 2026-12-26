@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "The profile menu, the playlist page and the song lists are of the one design",
-   "web": null,
+   "web": "One card, row and button set on all three, looked at on phone and PC size 26 Dec; 2e4-playlist-header and 4e9 specs pass",
    "phone": null
   },
   {
@@ -12,13 +12,13 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "1z-fit-everywhere, 1z-music-fit and 3f7-popups-fit at every size, in the green fit check 51896672083 (26 Dec)",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at: account menu, playlist, library, songs, at phone size, and playlist, artist, library, devices at PC size (26 Dec); the menu's switches got their track back",
-   "phone": null
+   "phone": "Looked at the account menu, album, liked, devices pages on the emulator, 26 Dec"
   }
  ]
 }

@@ -90,5 +90,6 @@
    "web": "test_server.py: across disks a song is filed whole or not at all, red before; DownloadTidyTests: the full disk is said, asked once; 44 of 44",
    "phone": "OfflineHardCasesTest aFullPhoneLeavesNoHalfSongAndSaysSo; GitHub run 51862293767, 26 Dec"
   }
- ]
+ ],
+ "done": true
 }

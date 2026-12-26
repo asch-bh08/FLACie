@@ -8,12 +8,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "Fit check 51896672083 green at every size, 26 Dec",
-   "phone": null
+   "phone": "walk radio-places 26 Dec, commit 9a3511d0c: Home's radio row and Frequently played at 320, 320 big text, S22 big text and an open Fold, nothing past a side"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Radio looked at on phone size 26 Dec; Near me pressed early no longer loses its area",
-   "phone": null
+   "phone": "the walk's eight pictures looked at 26 Dec: the played station first in the row, whole at every size; 24 of its checks pass"
   }
- ]
+ ],
+ "done": true
 }

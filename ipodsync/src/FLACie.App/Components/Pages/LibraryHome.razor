@@ -97,7 +97,7 @@
         <div class="lib-tiles lib-sources" aria-label="Where your music is">
             @foreach (var (src, n) in Sources)
             {
-                <a class="lib-tile k-card" href="/songs?source=@src.ToString().ToLowerInvariant()"><span class="lib-glyph"><Icon Name="@(src == TrackSource.Jellyfin ? "jellyfin" : src == TrackSource.Cloud ? "download" : "folder")" Size="22" /></span><span class="lib-tile-text"><b>@(src == TrackSource.Cloud ? "New downloads" : SourceLabel.Short(src))</b><small>@Count(n, "song")</small></span></a>
+                <a class="lib-tile k-card" href="/songs?source=@src.ToString().ToLowerInvariant()" title="@(src == TrackSource.Jellyfin ? "Jellyfin" : null)"><span class="lib-glyph"><Icon Name="@(src == TrackSource.Jellyfin ? "jellyfin" : src == TrackSource.Cloud ? "download" : "folder")" Size="22" /></span><span class="lib-tile-text"><b>@if (src == TrackSource.Jellyfin) { <span class="sr-only">Jellyfin</span> } else {@(src == TrackSource.Cloud ? "New downloads" : SourceLabel.Short(src))}</b><small>@Count(n, "song")</small></span></a>
             }
         </div>
     </section>

@@ -261,7 +261,8 @@ fun LibraryHome(nav: PlayerNav) {
     val ud = app.userData
     ud.rev
     val since = rememberEntrance()
-    val pics = remember(LocalLibRev.current, ud.favorites.size, ud.recents.firstOrNull(), ud.downloads.size) { LibPics.of(app) }
+    val rev = LocalLibRev.current
+    val pics = remember(rev, ud.favorites.size, ud.recents.firstOrNull(), ud.downloads.size) { LibPics.kept(app, rev) }
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 16.dp)) {
             // design I: the serif heading, as on the web; a tab's root has no back button

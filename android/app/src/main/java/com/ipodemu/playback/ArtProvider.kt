@@ -25,7 +25,7 @@ class ArtProvider : ContentProvider() {
         CarArt.urlOf(key)?.let { url -> return ParcelFileDescriptor.open(webFile(ctx, url) ?: CoverWait.place { fetchWeb(ctx, url) } ?: radioMark(ctx), ParcelFileDescriptor.MODE_READ_ONLY) }
         if (key.length > 400 || key.contains('/') || key.contains('\\') || key.contains("..")) throw FileNotFoundException()
         val art = App.of(ctx).art
-        val file = CoverWait.file({ art.bestFile(key) }, { art.load(key, priority = com.ipodemu.library.Priority.VISIBLE) }, 5_000, online = App.of(ctx).player.online()) ?: placeholder(ctx)
+        val file = CoverWait.file({ art.bestFile(key) }, { art.load(key, priority = com.ipodemu.library.Priority.VISIBLE) }, 5_000, online = App.of(ctx).player.online()) ?: placeholder(ctx).also { CarArt.missed(key) }
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 

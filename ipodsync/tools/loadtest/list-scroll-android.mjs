@@ -52,7 +52,12 @@ const ROW = {
 };
 const seen = (re, lo = 0, hi = 1e9) => (dump() ?? []).find((n) => re.test(label(n)) && n.cy > lo && n.cy < hi);
 async function there(re, what, lo, hi, swipe = false) {
-  for (let i = 0; i < 9; i++) { const x = seen(re, lo, hi); if (x) return x; if (swipe) sh('input swipe 540 1600 540 900 400'); await sleep(1200); }
+  for (let i = 0; i < 9; i++) {
+    const x = seen(re, lo, hi); if (x) return x;
+    if (swipe) { const y = seen(re)?.cy ?? 1e9; sh(`input swipe 540 ${y < lo ? '900 540 1400' : '1600 540 1100'} 1200`); }   // slowly, so it does not fly past what is looked for; past it already: back
+    else if (i === 4 && lo >= 2000) sh('input keyevent 4');   // a page over the tabs (Now Playing) goes away
+    await sleep(1200);
+  }
   shot(path.join(SHOTS, `missing-${what.replace(/\W+/g, '-')}.png`)); throw new Error(`${what} is not there; ${onScreen()}`);
 }
 async function open(page) {
@@ -76,6 +81,8 @@ async function traced(page, run) {
   await run(); sh(`am profile stop ${PKG}`, { quiet: true });
   let size = -1; for (let i = 0; i < 40; i++) { const s = Number(sh(`stat -c %s ${f}`, { quiet: true })); if (s > 0 && s === size) break; size = s; await sleep(2000); }
   const to = path.join(SHOTS, `${page}.trace`); adb(['pull', f, to], { quiet: true, timeout: 180000 }); const t = top(fs.readFileSync(to)); fs.writeFileSync(path.join(SHOTS, `${page}-top.txt`), t); console.log(`PASS profile of ${page}\n${t}`);
+  // GitHub shows only these lines on the run's own page: the tree of calls, the largest first
+  if (process.env.GITHUB_ACTIONS) for (const l of t.split('\ncalls\n')[1].split('\n').slice(0, 110)) console.log(`NUMBER ${page} ${l.replace(/^( *)/, (x) => x.length + ' ').slice(0, 130)}`);
 }
 const got = {};
 let bad = 0;

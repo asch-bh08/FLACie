@@ -1,8 +1,10 @@
 // Scroll smoothness, page by page (owner, 20 Dec, 3g0/3g1: "…"): signs in to the mock library,
 // opens each scrolling page, flings it up and down for a while in one on-device loop and reads the frame times from `dumpsys gfxinfo`.
 // Started by run-android.ps1 -Driver scroll-android.mjs (through heavy.ps1). One line per page:  scroll: <page> frames=N janky=P% p90=Xms p99=Yms
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -31,7 +33,15 @@ function fling(name) {
 }
 const missed = (name) => { out[name] = null; shot(path.join(SHOTS, `${name}-missed.png`)); console.log(`scroll: ${name} NOT REACHED  (${(dump() || []).map(label).filter(Boolean).slice(0, 10).join(' | ')})`); };
 
-requireEmulator(); await requireMock(MOCK);
+requireEmulator();
+// a library started by hand is used as it is; else one of its own, so it runs as a walk too: page-android.mjs --run scroll-android.mjs --old <release>
+const up = async () => { try { return (await fetch(`${MOCK}/System/Info/Public`)).ok; } catch { return false; } };
+if (!await up()) {
+  const mock = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '2000', '--streamms', '1500', '--covers', '--played', '30'], { stdio: 'ignore', windowsHide: true });
+  process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
+  for (let i = 0; i < 100 && !await up(); i++) await sleep(200);
+}
+await requireMock(MOCK);
 await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
 sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
 sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });

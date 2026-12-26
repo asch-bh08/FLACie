@@ -337,7 +337,10 @@ async function sweepEvery(win, { pages: ps, height: [hn, h] }, found) {
   const widths = async (pg, st, np) => {
     for (const w of WIDTHS) {
       await page.setViewportSize({ width: w, height: h });
-      for (const [kind, detail] of await measure(win, np, w, h, true)) found.push({ page: pg, state: st, size: hn, w, h, kind, detail });
+      let seen = await measure(win, np, w, h, true);
+      // the jump from the widest window to 300 px was measured half way (Home 'wide' at 2000 in a window of 300, right a moment later): wide only when it still is a second on
+      if (seen.some(([kind]) => kind === 'sideways')) { await page.waitForTimeout(1000); seen = await measure(win, np, w, h, true); }
+      for (const [kind, detail] of seen) found.push({ page: pg, state: st, size: hn, w, h, kind, detail });
     }
   };
   await page.setViewportSize({ width: WIDTHS.at(-1), height: h });
@@ -403,7 +406,7 @@ function checks({ np, phone }) {
 
   // sideways
   const sw = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
-  if (sw > vw + 1) out.push(['sideways', `the page is ${sw} wide in a ${vw} window`]);
+  if (sw > vw + 1) { const who = [...document.querySelectorAll('body *')].filter((e) => Math.abs(e.getBoundingClientRect().right + scrollX - sw) < 3).slice(0, 3).map((e) => e.tagName.toLowerCase() + '.' + String(e.className?.baseVal ?? e.className).trim().split(/\s+/).slice(0, 3).join('.')).join(' > '); out.push(['sideways', `the page is ${sw} wide in a ${vw} window (${who || 'nothing visible reaches that far'})`]); }
 
   // pokes out
   const ctrls = [...root.querySelectorAll('button, a[href], input:not([type=hidden]), select, [role=button]')].filter(shown);

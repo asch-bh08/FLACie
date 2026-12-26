@@ -40,6 +40,14 @@ const unpack = (b) => {
 const frame = (v) => { const body = pack(v), h = []; let n = body.length; do { h.push((n & 127) | (n > 127 ? 128 : 0)); n >>= 7; } while (n); return Buffer.concat([Buffer.from(h), body]); };
 const frames = (b) => { const out = []; for (let p = 0; p < b.length;) { let n = 0, s = 0, c; do { c = b[p++]; n |= (c & 127) << s; s += 7; } while (c & 128); out.push(b.subarray(p, p += n)); } return out; };
 
+// what the page's own scripts would answer: a number or a yes/no must be one (null ends the page), so the kind each question asks for is read from the source
+const src = path.join(here, '../../src'), kinds = new Map();
+for (const app of ['FLACie.App', 'FLACie.Retro', 'FLACie.Server']) for (const f of fs.readdirSync(path.join(src, app), { recursive: true })) {
+  if (!/\.(razor|cs)$/.test(f) || /(^|\/)(obj|bin)\//.test(f)) continue;
+  for (const m of fs.readFileSync(path.join(src, app, f), 'utf8').matchAll(/InvokeAsync<([^(>]+)>\("([^"]+)"/g)) kinds.set(m[2], m[1]);
+}
+const says = (name, kind) => kind === 1 ? '{"__jsObjectId":1}' : name === 'flacie.ready' ? 'true' : { bool: 'false', int: '0', long: '0', double: '0' }[kinds.get(name)] ?? 'null';
+
 /** One page opened as a browser does: its HTML, then its live connection. */
 async function open(cookie, page) {
   const r = await fetch(WEB + page, { headers: { cookie }, redirect: 'manual' }); const html = await r.text(); if (r.status !== 200) throw new Error(page + ' ' + r.status);
@@ -60,7 +68,7 @@ async function open(cookie, page) {
       if (m[0] !== 1) continue;
       const [, , , target, a] = m;
       if (target === 'JS.RenderBatch') { page1.batches++; page1.send('OnRenderCompleted', a[0], null); }
-      else if (target === 'JS.BeginInvokeJS') { if (a[0]) page1.send('EndInvokeJSFromDotNet', a[0], true, `[${a[0]},true,null]`); }
+      else if (target === 'JS.BeginInvokeJS') { if (a[0]) page1.send('EndInvokeJSFromDotNet', a[0], true, `[${a[0]},true,${says(a[1], a[3])}]`); }
       else if (target === 'JS.Error') page1.errors.push(String(a[0]).slice(0, 200));
     }
   };
@@ -72,7 +80,7 @@ const data = fs.mkdtempSync('/tmp/flacie-session-'), got = {}, put = (k, v) => {
 const up = async (u) => { for (let i = 0; i < 1200; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sleep(50); } throw new Error('not up ' + u); };
 const mock = spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '400'].map(String), { stdio: 'ignore' });
 await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
-const web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIR, stdio: 'ignore', env: { ...process.env, ASPNETCORE_URLS: WEB, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
+const said = path.join(data, 'said.txt'), web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIR, stdio: ['ignore', fs.openSync(said, 'w'), 'ignore'], env: { ...process.env, ASPNETCORE_URLS: WEB, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
   FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8397', FLACIE_WHISPER_URL: 'http://127.0.0.1:8398', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '500', FLACIE_HUM_URL: 'off', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } });
 const rss = () => Number(/VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${web.pid}/status`, 'utf8'))[1]) / 1024;
 // a heap dump makes the server collect everything first, and says how much is really in use
@@ -88,7 +96,7 @@ try {
   // (gone for good, as a closed tab says it: without that the server keeps the page 30 minutes for a phone that slept)
   const leave = async (all) => { for (const p of all) { p.ws.send(frame([7])); p.ws.close(); } await sleep(3000); };
   const goodbye = async (all) => { for (const p of all) p.ws.close(); await sleep(3000); };
-  const first = await visit(1); console.log(`one page: ${first[0].batches} draws, errors ${JSON.stringify(first[0].errors)}, closed ${first[0].closed}`); if (!first[0].batches || first[0].closed) throw new Error('the page did not come alive'); await leave(first);
+  const first = await visit(1); console.log(`one page: ${first[0].batches} draws, errors ${JSON.stringify(first[0].errors)}, closed ${first[0].closed}`); if (!first[0].batches || first[0].closed || first[0].errors.length) throw new Error('the page did not come alive\n' + (/(^fail:[^]*?)(?=\n\w+: )/m.exec(fs.readFileSync(said, 'utf8'))?.[1] ?? '').slice(0, 2500)); await leave(first);
   read('One page opened and closed', 'one');
   for (let k = 1; k <= ROUNDS; k++) {
     const all = await visit(OPEN); put(`Round ${k}: pages alive`, all.filter((p) => !p.closed && p.batches && !p.errors.length).length); read(`Round ${k}: ${OPEN} pages open`, `open${k}`);

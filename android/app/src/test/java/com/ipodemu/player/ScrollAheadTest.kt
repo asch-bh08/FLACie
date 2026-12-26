@@ -19,6 +19,16 @@ class ScrollAheadTest {
         assertEquals(emptyList<Int>(), ScrollAhead.wanted(0, -1, 0, forward = true))
     }
 
+    /** A row of covers is built whole before it comes into view: the cards a screen shows, the cut one too. */
+    @Test fun aRowIsBuiltAsWideAsTheScreen() {
+        assertEquals(3, ScrollAhead.cards(320))
+        assertEquals(4, ScrollAhead.cards(412))
+        assertEquals(6, ScrollAhead.cards(673))
+        assertEquals(12, ScrollAhead.cards(2000))
+        assertEquals(2, ScrollAhead.cards(0))
+        assertTrue(File("src/main/java/com/ipodemu/player/Lively.kt").readText().substringAfter("fun SideRow(").substringBefore("content =").contains("rememberSideListState()"))
+    }
+
     /** A tapped pick brings the dial back: it is the item above the heading, whichever of the two is on screen. */
     @Test fun theDialIsFoundFromTheRowOfPicks() {
         assertEquals(1, HomePicks.dialIndex(HomePicks.KEY, 2))

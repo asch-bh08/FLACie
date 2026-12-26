@@ -59,7 +59,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
       await page.evaluate((s) => { (window as any).heard.currentTime = s; }, s);
       await expect(page.locator('#lyrics li').nth(2)).toHaveClass(stands);
       await page.waitForTimeout(400);   // (four looks a second while paused)
-      return page.locator('#lyrics li').nth(2).locator('.lw').evaluateAll((l) => l.map((w) => parseFloat(getComputedStyle(w).backgroundPositionX)));
+      // read when the words stand still: on a busy machine one was still on its way (31.6 instead of 0, 26 Dec)
+      const read = () => page.locator('#lyrics li').nth(2).locator('.lw').evaluateAll((l) => l.map((w) => parseFloat(getComputedStyle(w).backgroundPositionX)));
+      let now = await read(); for (let i = 0; i < 12; i++) { await page.waitForTimeout(300); const next = await read(); if (String(next) === String(now)) break; now = next; }
+      return now;
     };
     // half of the third line's words, then all of it (0 is full, 100 empty)
     const half = await at(1.2 + 0.2);

@@ -16,7 +16,16 @@ const PAGES = ['home', 'home-speed', 'songs', 'albums', 'album', 'artists', 'art
 async function ask(page, out) {
   const shots = process.env.SQUAD_SHOT_DIR; if (!shots) throw new Refused('The phone emulator is only on the Windows PC, and no runner is here to ask it', 3);
   const dir = path.join(shots, '..', 'requests'), id = `${Date.now()}-shot`, got = path.join(shots, `phone-${id}.jpg`);
-  fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, id), JSON.stringify({ type: 'shot', kind: 'phone', page, file: path.basename(got) })); fs.renameSync(path.join(dir, id), path.join(dir, `${id}.json`));
+  fs.mkdirSync(dir, { recursive: true });
+  // one at a time: four asked together all came back as the picture of the first (26 Dec). A turn older than 15 minutes was left behind by one that was stopped
+  const turn = path.join(shots, '..', 'phone-shot.turn');
+  for (let i = 0; ; i++) {
+    try { fs.mkdirSync(turn); break; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    try { if (Date.now() - fs.statSync(turn).mtimeMs > 9e5) { fs.rmdirSync(turn); continue; } } catch { continue; }
+    if (i > 1200) throw new Refused('another phone picture is still being made', 4); await sleep(1000);
+  }
+  process.on('exit', () => { try { fs.rmdirSync(turn); } catch { } });
+  fs.writeFileSync(path.join(dir, id), JSON.stringify({ type: 'shot', kind: 'phone', page, file: path.basename(got) })); fs.renameSync(path.join(dir, id), path.join(dir, `${id}.json`));
   for (let i = 0; i < 270; i++) { if (fs.existsSync(got)) { if (path.resolve(got) !== out) { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.copyFileSync(got, out); } console.log(`${out} (${Math.round(fs.statSync(out).size / 1024)} KB)`); return 0; } await sleep(2000); }
   throw new Refused(`still waiting for the emulator: it will be ${got}`, 4);
 }

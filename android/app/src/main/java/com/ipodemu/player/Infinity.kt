@@ -210,7 +210,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val slop = viewConfiguration.touchSlop
-                    var turning = false; val p0 = pos.value
+                    var turning = false; var p0 = pos.value; var x0 = down.position.x
                     var lastTop = DialLayout.index(pos.value, n)
                     // recent (time, position) for the fling, in covers a second
                     val hist = ArrayDeque<Pair<Long, Float>>()
@@ -226,10 +226,11 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         if (!turning) {
                             if (kotlin.math.abs(dx) < slop && kotlin.math.abs(dy) < slop) continue
                             if (kotlin.math.abs(dy) > kotlin.math.abs(dx)) break   // the page's scroll
-                            turning = true
+                            // it goes from where it is now, not from where the finger came down: those first pixels were a jump (3o4)
+                            turning = true; p0 = pos.value; x0 = ch.position.x
                         }
                         ch.consume()
-                        val to = p0 - dx / per
+                        val to = p0 - (ch.position.x - x0) / per
                         scope.launch { pos.snapTo(to) }
                         hist.addLast(ch.uptimeMillis to to); while (hist.size > 6) hist.removeFirst()
                         val top = DialLayout.index(to, n)

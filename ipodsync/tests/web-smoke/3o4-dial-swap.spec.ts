@@ -31,3 +31,36 @@ test('switching the dial tab never leaves the card empty', async ({ page }) => {
   expect(start.o).toBeGreaterThanOrEqual(0.45);
   expect(Math.hypot(start.m.a, start.m.b)).toBeGreaterThanOrEqual(0.7);
 });
+
+// The circle turns evenly under the finger (3o4, 26 Dec): no jump as the drag begins, none where going round takes over from going sideways, and no
+// jump back. Read from the dial's own place after every step of the pointer, so a slow test machine changes nothing.
+for (const [w, h] of [[320, 640], [390, 844], [1440, 900]] as const) {
+  test(`the circle follows the pointer evenly at ${w} wide`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: w, height: h });
+    await signIn(page);
+    await page.goto('/');
+    const stage = page.locator('.odial-stage:visible').first();
+    await expect(stage.locator('.odial-item').first()).toBeAttached({ timeout: 20_000 });
+    await page.waitForTimeout(1500);
+    await stage.scrollIntoViewIfNeeded();
+    const box = (await stage.boundingBox())!;
+    const dial = () => stage.evaluate((el: any) => ({ p: el._odial.p as number, cx: el._odial.cx as number, cy: el._odial.cy as number, R: el._odial.R as number, cd: el._odial.cd as number }));
+    const g = await dial(), at = (deg: number): [number, number] => [box.x + g.cx + g.R * Math.cos(deg * Math.PI / 180), box.y + g.cy + g.R * Math.sin(deg * Math.PI / 180)];
+    // a straight swipe over the top, and round the right side from the top to under the middle and back up
+    const across = Array.from({ length: 40 }, (_, i): [number, number] => [box.x + g.cx - 60 + i * 3, box.y + g.cd * .62]);
+    const low = Math.min(50, Math.asin(Math.min(1, (box.height - g.cy - 4) / g.R)) * 180 / Math.PI);
+    const ring = Array.from({ length: 60 }, (_, i) => at(low - i * 2)).concat(Array.from({ length: 60 }, (_, i) => at(low - 118 + i * 2)));
+    for (const path of [across, ring]) {
+      await page.waitForTimeout(900);
+      await page.mouse.move(...path[0]); await page.mouse.down();
+      const ps = [(await dial()).p];
+      for (const [x, y] of path.slice(1)) { await page.mouse.move(x, y); ps.push((await dial()).p); }
+      await page.mouse.up();
+      const steps = ps.slice(1).map((p, i) => Math.abs(p - ps[i])), px = Math.max(...path.slice(1).map((q, i) => Math.hypot(q[0] - path[i][0], q[1] - path[i][1])));
+      console.log(`3o4 ${w}: biggest step ${Math.max(...steps).toFixed(3)} covers for ${px.toFixed(1)} px, turned ${(Math.max(...ps) - Math.min(...ps)).toFixed(2)}`);
+      expect(Math.max(...ps) - Math.min(...ps)).toBeGreaterThan(.8);
+      expect(Math.max(...steps)).toBeLessThanOrEqual(px / g.cd * 1.1);
+    }
+  });
+}

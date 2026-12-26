@@ -3835,12 +3835,18 @@ addEventListener("dragstart", (e) => {
         // a touch moving mostly up or down is the page's scroll (the stage lets the browser have it: touch-action pan-y)
         if (st.touch && Math.abs(dy) > Math.abs(dx) * 1.1) { st = null; d.idle = performance.now(); return; }
         d.drag = true; moved = true; try { stage.setPointerCapture(e.pointerId); } catch { }
+        // it goes from where it is, not from where the finger came down: those first pixels were a jump (3o4)
+        st.x0 = e.clientX; st.a = ang(e); st.round = false; return;
       }
       const a = ang(e); let da = a - st.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; st.a = a; st.acc += da;
       const before = Math.round(d.p);
       // round the ring, or a straight swipe sideways (owner, 6 Dec: "…"): whichever turns it further
-      const round = st.acc / (d.step || STEP0), swipe = dx / (d.cd * 1.15);
-      d.p = st.p0 - (Math.abs(swipe) > Math.abs(round) ? swipe : round); d.dirty = true;
+      const round = st.acc / (d.step || STEP0), swipe = dx / (d.cd * 1.15), by = st.round ? round : swipe, other = st.round ? swipe : round;
+      // (one takes over from the other only when both turn it the same way, and from where it stands: below the middle they go opposite ways, and the
+      // circle sprang from one side to the other under the finger; 3o4)
+      if (Math.abs(other) > Math.abs(by) && other * by >= 0) { st.round = !st.round; st.p0 += other - by; d.p = st.p0 - other; }
+      else d.p = st.p0 - by;
+      d.dirty = true;
       st.samples.push([performance.now(), d.p]); if (st.samples.length > 6) st.samples.shift();
       if (Math.round(d.p) !== before && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
     });

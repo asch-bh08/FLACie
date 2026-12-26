@@ -1,8 +1,1 @@
-# fit.mjs --gate lets these through (known on 2026-12-22; fix them, then take their lines out). kind | page | what
-small-tap | home | input "Search"
-under-bar | home | div.htri-col.htri-dial "Playlists" (a column that scrolls by itself) ends under the player bar
-under-bar | home | div.htri-col.htri-dial "Playlists" (a column that scrolls by itself) ends under the window's bottom edge
-under-bar | home | section.htri-col.htri-grid "Random picks" (a column that scrolls by itself) ends under the player bar
-under-bar | home | section.htri-col.htri-grid "Random picks" (a column that scrolls by itself) ends under the window's bottom edge
-under-bar | home | section.htri-col.htri-mid "Picked" (a column that scrolls by itself) ends under the player bar
-under-bar | home | section.htri-col.htri-mid "Picked" (a column that scrolls by itself) ends under the window's bottom edge
+# fit.mjs --gate lets nothing through (3g7; known on 2026-12-26: none). Keep this empty: repair the page. Read by the Hub's numbers page.

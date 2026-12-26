@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "The size check runs by itself on every build, web and phone",
+   "web": "fit.yml runs fit.mjs on GitHub by itself (every, quiet, pops); ship-web runs it as its gate",
+   "phone": "PhoneFitTest is in the app's unit tests: it ran with beta b149.114 and in every GitHub run of a phone change (51881555717, green)"
+  },
+  {
+   "name": "Every page at every shape: 320, S22, tall, Fold shut and open, tablet, on its side, big text",
+   "web": "fit.mjs --every: every width 300-2000 px at two heights; the usual run: 11 sizes with 320, S22, Fold, tablet and on its side",
+   "phone": "PhoneFitTest: all pages and the quieter ones at 320 with letters twice as big, S22, tall, Fold shut and open, tablet upright and on its side, phone on its side: 0 problems, run 51881555717"
+  },
+  {
+   "name": "It fails on cut off, overlapping, off screen or under a bar",
+   "web": "it went red on the narrow search box (26 Dec) and on eight menus out of the window, green after the repair",
+   "phone": "PhoneFit.kt fails on cut-off, squeezed, overlapping, off screen, too small and under-the-bar; its list of let-through problems is empty"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

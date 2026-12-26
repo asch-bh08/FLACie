@@ -117,3 +117,10 @@ Asks: 3s0, 3q9, 3q8
 An app of its own, not in this week.
 
 Written at the end: 
+
+## Speed: the targets (4p8, 26 Dec, goes before everything else in 4l1 and 4n4)
+As fast as it can be. "Quicker than before" does not close anything.
+- Measured on the real library, by a local build, on a real graphics card and a real phone. Emulator and mock numbers only guard against getting slower; they are never reported as results.
+- Targets, 95 of 100 times: a press shows something in the next frame; a page seen before is there in 50 ms, a new one in 150 ms; Search answers in 100 ms after the last letter; tap to sound 200 ms, Next 100 ms; scrolling and animations drop no frames at the screen's own rate.
+- For each action: measure, find the largest cost, take it away, measure again. It is finished at its target, or when the report names what limits it (the line, the disk, the decoder) with a number.
+- The list goes from what is used most to least. Each line: before, now, target, on which device.

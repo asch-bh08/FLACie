@@ -19,7 +19,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,8 +56,9 @@ fun HomeAllScreen(id: String, nav: PlayerNav) {
     val mixes by produceState(emptyList<com.ipodemu.library.Mix>(), id) {
         if (id == HomeAll.MIXES) value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app) } catch (_: Exception) { emptyList() } }
     }
+    var looked by remember(id) { mutableStateOf(false) }
     val artists by produceState(emptyList<Pair<String, String?>>(), id) {
-        if (id == HomeAll.ARTISTS) value = kotlinx.coroutines.withContext(Dispatchers.Default) { repeatArtists(app, lib) }
+        if (id == HomeAll.ARTISTS) { value = kotlinx.coroutines.withContext(Dispatchers.Default) { repeatArtists(app, lib) }; looked = true }
     }
     val entrance = rememberEntrance()
     FramePage(nav, HomeAll.title(id, shelf?.title)) {
@@ -65,7 +69,7 @@ fun HomeAllScreen(id: String, nav: PlayerNav) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val sub = when (id) {
                         HomeAll.MIXES -> if (mixes.isEmpty()) "" else "${mixes.size} ${if (mixes.size == 1) "mix" else "mixes"} made for you, new every day"
-                        HomeAll.ARTISTS -> if (artists.isEmpty()) "" else "${artists.size} ${if (artists.size == 1) "artist" else "artists"} you play most"
+                        HomeAll.ARTISTS -> if (artists.isEmpty()) { if (looked) "Play some music, and the artists you play most stand here." else "" } else "${artists.size} ${if (artists.size == 1) "artist" else "artists"} you play most"
                         else -> shelf?.subtitle ?: "Working out your shelves"
                     }
                     if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 3)

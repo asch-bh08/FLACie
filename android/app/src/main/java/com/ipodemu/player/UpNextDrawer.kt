@@ -279,7 +279,8 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val narrow = maxWidth < 300.dp
     val roomW = maxWidth.value
-    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) sc.accent.copy(alpha = .14f) else Color.Transparent).clickable(onClick = onClick).then(if (current) Modifier.drawBehind { drawRect(sc.accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier).padding(horizontal = if (narrow) 8.dp else 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 16.dp)) {
+    val moves = onRemove != null && !narrow && UpNextFit.rowMoves(roomW, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) sc.accent.copy(alpha = .14f) else Color.Transparent).clickable(onClick = onClick).then(if (current) Modifier.drawBehind { drawRect(sc.accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier).padding(horizontal = if (narrow) 8.dp else 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else if (moves) 10.dp else 16.dp)) {
         Box(Modifier.size(if (narrow) 40.dp else 46.dp)) {
             ArtImage(t.artKey, Modifier.fillMaxSize(), thumb = true, corner = 7.dp)
             if (current) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).background(Color(0x77000000)), contentAlignment = Alignment.Center) { EqualizerBars(Modifier.size(20.dp), LocalApp.current.player.wantsToPlay, Color.White) }
@@ -297,9 +298,8 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
         // only when the title keeps its room: on a phone at big text they squeezed it to nothing, the row went blank and tall (owner, 13 Dec, "Bugg");
         // they are in the row's ⋯ too (Move up / Move down / Remove)
-        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
-        val moves = onRemove != null && !narrow && UpNextFit.rowMoves(roomW, fs)
-        if (t.durationMs > 0 && !narrow && !(moves && cfg.screenWidthDp < 420) && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(t.durationMs), size = 12.5f, color = sc.onBgDim)
+        // (and the row counts, not only the screen: beside the player on a 1000 dp tablet the name had 34 dp left, 26 Dec)
+        if (t.durationMs > 0 && !narrow && !(moves && (cfg.screenWidthDp < 420 || roomW < 480f)) && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(t.durationMs), size = 12.5f, color = sc.onBgDim)
         // move up, move down and remove on the row itself, as the web's Up next (plan D6, 13 Dec); quiet, like More
         if (moves) {
             val ink = sc.onBgDim.copy(alpha = sc.onBgDim.alpha * .8f)

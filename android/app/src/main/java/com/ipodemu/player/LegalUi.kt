@@ -75,7 +75,7 @@ fun LegalScreen(nav: PlayerNav, title: String, docs: List<Pair<String, String>>)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 40.dp)) {
                 for ((name, paras) in parts) {
-                    item { SectionHeader(name) }
+                    item { SectionHeader(name, side = 0.dp) }
                     // the file's own title says the same as the section's: shown once
                     items(paras.dropWhile { it.heading && it.text.equals(name, ignoreCase = true) }) { p ->
                         if (p.heading) KitTxt(p.text, KitStyle.BODY, ipod = 15f, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), color = sc.onBg, weight = FontWeight.Bold, maxLines = Int.MAX_VALUE)

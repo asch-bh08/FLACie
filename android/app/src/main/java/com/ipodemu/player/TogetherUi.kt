@@ -114,7 +114,17 @@ fun TogetherScreen(nav: PlayerNav, inviteNow: Boolean = false) {
 @Composable
 private fun TogetherTile(title: String, sub: String, glyph: Glyph, modifier: Modifier, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    Row(
+    // big letters: the picture stands over the words, which get the whole tile, and no word is broken in two (26 Dec)
+    val over = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+    val room = (minOf(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp, 640) - 44) / 2f - 24f - if (over) 0f else 32f
+    WholeWords("$title $sub", room, 14.5f) { if (over) Column(
+        modifier.clip(RoundedCornerShape(Kit.rCard)).background(Kit.glassFill).border(1.dp, Kit.glassRim, RoundedCornerShape(Kit.rCard))
+            .semantics { contentDescription = title }.lively().clickable(onClick = onClick).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        GlyphIcon(glyph, Modifier.size(22.dp), sc.accent)
+        KitTxt(title, KitStyle.SMALL, ipod = 14.5f, weight = FontWeight.Bold, maxLines = 3)
+        Small(sub, maxLines = 6)
+    } else Row(
         modifier.heightIn(min = kitSizes().row).clip(RoundedCornerShape(Kit.rCard)).background(Kit.glassFill).border(1.dp, Kit.glassRim, RoundedCornerShape(Kit.rCard))
             .semantics { contentDescription = title }.lively().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -124,7 +134,7 @@ private fun TogetherTile(title: String, sub: String, glyph: Glyph, modifier: Mod
             KitTxt(title, KitStyle.SMALL, ipod = 14.5f, weight = FontWeight.Bold, maxLines = 2)
             Small(sub, maxLines = 3)
         }
-    }
+    } }
 }
 
 private fun ago(at: Long): String {

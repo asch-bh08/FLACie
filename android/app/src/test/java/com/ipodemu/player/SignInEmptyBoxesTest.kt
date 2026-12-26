@@ -4,7 +4,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -26,7 +29,7 @@ class SignInEmptyBoxesTest {
 
     private fun says(words: String) { rule.waitForIdle(); assertEquals(words, 1, rule.onAllNodesWithText(words).fetchSemanticsNodes().size) }
     private fun quiet() { rule.waitForIdle(); assertEquals(0, rule.onAllNodesWithText("Enter the", substring = true).fetchSemanticsNodes().size) }
-    private fun tap(words: String) { rule.onNodeWithText(words, useUnmergedTree = true).performScrollTo().performClick(); rule.waitForIdle() }
+    private fun tap(words: String) { rule.onNode(hasText(words) and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() }
     private fun back() { rule.onNodeWithContentDescription("Back").performClick(); rule.waitForIdle() }
 
     @Test fun eachStepSaysWhatItNeeds() {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -97,6 +98,25 @@ internal fun TextStyle.atFloor(): TextStyle = copy(
     lineHeight = if (lineHeight.isSp) lineHeight * NoCut.FLOOR else lineHeight,
 )
 
+/**
+ * How much smaller the letters must be for the longest broken word to stand on one line ("Previo/us", "Everyo/ne": 3r5); 1 when no word is broken.
+ * Big letters give way down to their usual size, usual ones by the one step of [NoCut.FLOOR]: a word longer than that is left broken.
+ */
+private fun wordFit(r: androidx.compose.ui.text.TextLayoutResult): Float {
+    val t = r.layoutInput.text.text; var fit = 1f
+    for (i in 0 until r.lineCount - 1) {
+        val e = r.getLineEnd(i)
+        if (e !in 1 until t.length || !t[e - 1].isLetter() || !t[e].isLetter()) continue
+        var a = e - 1; while (a > 0 && !t[a - 1].isWhitespace()) a--
+        var z = e; while (z < t.length - 1 && !t[z + 1].isWhitespace()) z++
+        if (z - a > 40) continue
+        val wide = (a..z).sumOf { r.getBoundingBox(it).width.toDouble() }.toFloat()
+        if (wide > 0f) fit = minOf(fit, (r.size.width - 1f) / wide * .98f)
+    }
+    return fit.coerceIn(.1f, 1f)
+}
+private fun smallest(fontScale: Float) = minOf(NoCut.FLOOR, 1f / fontScale)
+
 /** Plain words, never cut: one line shrinks then rolls; [maxLines] over one wraps, steps down once, then takes the lines it needs. */
 @Composable
 fun NoCutText(text: String, modifier: Modifier = Modifier, style: TextStyle, maxLines: Int = 1, onTooLong: (() -> Unit)? = null) {
@@ -107,9 +127,15 @@ fun NoCutText(text: String, modifier: Modifier = Modifier, style: TextStyle, max
     // (tried again at full size on another screen: a phone unfolded kept the small letters of its narrow side, 24 Dec)
     val room = androidx.compose.ui.platform.LocalConfiguration.current
     var step by remember(text, room.screenWidthDp, room.fontScale) { mutableIntStateOf(0) }
+    var whole by remember(text, room.screenWidthDp, room.fontScale) { mutableFloatStateOf(1f) }
     BasicText(
-        text, modifier, style = if (step >= 1) style.atFloor() else style, maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip,
-        onTextLayout = { r -> if (r.hasVisualOverflow && step < 2) step++ },
+        text, modifier, style = (if (step >= 1) style.atFloor() else style).let { if (whole < 1f) it.copy(fontSize = it.fontSize * whole, lineHeight = if (it.lineHeight.isSp) it.lineHeight * whole else it.lineHeight) else it },
+        maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip,
+        onTextLayout = { r ->
+            // (again when it was not enough: Android enlarges small letters more than big ones, so half the size is not half the width)
+            val least = smallest(room.fontScale); val fit = if (whole > least) wordFit(r) else 1f
+            if (fit < 1f) whole = maxOf(least, whole * fit) else if (r.hasVisualOverflow && step < 2) step++
+        },
     )
 }
 
@@ -123,9 +149,15 @@ fun NoCutText(text: AnnotatedString, modifier: Modifier = Modifier, style: TextS
     // (tried again at full size on another screen: a phone unfolded kept the small letters of its narrow side, 24 Dec)
     val room = androidx.compose.ui.platform.LocalConfiguration.current
     var step by remember(text, room.screenWidthDp, room.fontScale) { mutableIntStateOf(0) }
+    var whole by remember(text, room.screenWidthDp, room.fontScale) { mutableFloatStateOf(1f) }
     BasicText(
-        text, modifier, style = if (step >= 1) style.atFloor() else style, maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip,
-        onTextLayout = { r -> if (r.hasVisualOverflow && step < 2) step++ },
+        text, modifier, style = (if (step >= 1) style.atFloor() else style).let { if (whole < 1f) it.copy(fontSize = it.fontSize * whole, lineHeight = if (it.lineHeight.isSp) it.lineHeight * whole else it.lineHeight) else it },
+        maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip,
+        onTextLayout = { r ->
+            // (again when it was not enough: Android enlarges small letters more than big ones, so half the size is not half the width)
+            val least = smallest(room.fontScale); val fit = if (whole > least) wordFit(r) else 1f
+            if (fit < 1f) whole = maxOf(least, whole * fit) else if (r.hasVisualOverflow && step < 2) step++
+        },
     )
 }
 

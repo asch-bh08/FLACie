@@ -57,7 +57,7 @@ object PhoneFit {
                         if (rolls > 1.5f * c.density && (isClickable(n) || ancestors(n).take(2).any { isClickable(it) }))
                             out += "rolls | ${c.page} | \"${t.take(40)}\" is squeezed and has to scroll (${(n.size.width / c.density).toInt()} of ${(r.size.width / c.density).toInt()} dp)"
                         // a button's word broken in two ("playlis/t" at the biggest letters, 26 Dec)
-                        if (isClickable(n) || ancestors(n).take(2).any { isClickable(it) }) for (i in 0 until r.lineCount - 1) { val e = r.getLineEnd(i); if (e in 1 until t.length && t[e - 1].isLetter() && t[e].isLetter()) out += "broken | ${c.page} | \"${t.take(40)}\" breaks in the middle of a word" }
+                        if (isClickable(n) || ancestors(n).take(2).any { isClickable(it) }) for (i in 0 until r.lineCount - 1) { val e = r.getLineEnd(i); if (e in 1 until t.length && t[e - 1].isLetter() && t[e].isLetter()) out += "broken | ${c.page} | \"${t.take(40)}\" breaks in the middle of a word, ${(n.size.width / c.density).toInt()} dp wide" }
                         if (wide > 1.5f * c.density || (r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)) || tall > 3 * c.density)
                             out += "cut-off | ${c.page} | \"${t.take(40)}\" runs past its box" + (if (DEBUG) " [wide ${wide / c.density} ell ${r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)} tall ${tall / c.density} box ${r.size} para ${r.multiParagraph.width}x${r.multiParagraph.height}]" else "")
                     }

@@ -247,7 +247,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
             @* the song itself, big, in Now Playing's look: its cover's colours, the serif title with the last word in italics, the format chip, what it is
                to you, Play and the song's menu (owner, 25 Nov) *@
             var hs = heroSong; var fmt = QuickFormats.Of(hs); var facts = FormatIndex.Current?.Get(hs);
-            var hsArtist = hs.AlbumArtist.Length > 0 ? hs.AlbumArtist : hs.Artist;
+            var hsArtist = hs.PageArtist;
             <div class="sr-hero song sr-best sr-tint" data-tint="@HeroArt" @ref="heroEl" @onclick="() => PlayFull([hs], context)">
                 <button class="sr-art sr-cover" aria-label="Play @hs.Title and open the player" @onclick='() => PlayFull([hs], context)' @onclick:stopPropagation><Cover ArtKey="@(Art.KeyFor(hs))" Size="232" Class="square" Eager="true" /></button>
                 <div class="sr-hero-text">

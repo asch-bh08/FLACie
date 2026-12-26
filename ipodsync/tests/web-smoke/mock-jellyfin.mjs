@@ -102,6 +102,9 @@ if (process.env.VERSIONS) for (const [by, album, titles] of [
   ['Nova Lane', 'Night Roads', ['Signals', 'Long Way Down', 'Long Way Down (Live)', 'Paper Moon']],
 ]) titles.forEach((t, i) => songs.push({ Id: `p9${album === 'Dreamer' ? 1 : 2}${i}`, Name: t, Artists: [t.includes('Loveland') ? 'Loveland' : by], AlbumArtist: by, Album: album, AlbumId: `val-${album.replace(/\W/g, '')}`, IndexNumber: i + 1, ParentIndexNumber: 1,
   RunTimeTicks: (200 + i * 11) * 10_000_000, ProductionYear: 1994, Path: `/music/${by}/${album}/0${i + 1} ${t}.flac`, Genres: ['Electronic'], DateCreated: new Date(Date.UTC(2024, 6, 1 + i)).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio' }));
+// VARIOUS=1 (4n1-go-to-artist.spec.ts, on a mock of its own): a collection filed under "Various Artists", each song by somebody
+if (process.env.VARIOUS) [['Paper Kites', 'Loveland'], ['Stone Steps', 'Nova Lane']].forEach(([t, by], i) => songs.push({ Id: `p93${i}`, Name: t, Artists: [by], AlbumArtist: 'Various Artists', Album: 'Lab Party', AlbumId: 'val-LabParty', IndexNumber: i + 1, ParentIndexNumber: 1,
+  RunTimeTicks: 45 * 10_000_000, ProductionYear: 2001, Path: `/music/Various Artists/Lab Party/0${i + 1} ${t}.flac`, Genres: ['Electronic'], DateCreated: new Date(Date.UTC(2024, 6, 1 + i)).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio' }));
 // like a real Jellyfin: every item names its album's picture (AlbumPrimaryImageTag) as well as its own, and says when it was last saved
 const saved0 = new Date(Date.UTC(2025, 5, 1)).toISOString();
 for (const x of songs) { x.AlbumPrimaryImageTag = 'at-' + x.AlbumId; x.DateLastSaved = saved0; }

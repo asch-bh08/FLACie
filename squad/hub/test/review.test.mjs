@@ -43,9 +43,17 @@ test('answers given one after another reach the chat that made them as one messa
 test('a changed mind replaces the answer that has not gone out', () => {
   const { r, pic, w, told } = make(); pic('3a1'); r.answer({ id: '3a1', what: 'old' }); r.answer({ id: '3a1', what: 'good' }); w.clock.t += QUIET * 2; r.tick(); assert.equal(told().length, 0);
 });
-test('a newer picture brings it back, also one that came while the owner was looking', () => {
+test('good stays good: new pictures alone never bring it back', () => {
+  const { r, pic, w, told } = make(); pic('3a1'); r.answer({ id: '3a1', what: 'good', seen: one(r, '3a1').at }); pic('3a1'); assert.equal(one(r, '3a1').waiting, false); w.clock.t += QUIET * 2; r.tick(); assert.equal(told().length, 0);
+});
+test('taken out: nobody is told, new pictures leave it out, it comes back once when its ask is built, and it can be put back', () => {
+  const { r, pic, w, told, report } = make(); pic('3a1'); r.answer({ id: '3a1', what: 'gone' }); pic('3a1'); assert.equal(one(r, '3a1').waiting, false); w.clock.t += QUIET * 2; r.tick(); assert.equal(told().length, 0);
+  report.finished = () => [{ item: '3a1', where: 'beta' }]; assert.ok(one(r, '3a1').waiting); r.answer({ id: '3a1', what: 'gone' }); pic('3a1'); assert.equal(one(r, '3a1').waiting, false);
+  r.answer({ id: '3a1', what: 'back' }); assert.ok(one(r, '3a1').waiting); assert.equal(one(r, '3a1').answer, null);
+});
+test('a newer picture brings a change back, also one that came while the owner was looking', () => {
   const { r, pic } = make(); pic('3a1'); const seen = one(r, '3a1').at; pic('3a1'); r.answer({ id: '3a1', what: 'good', seen }); assert.ok(one(r, '3a1').waiting);
-  r.answer({ id: '3a1', what: 'good', seen: one(r, '3a1').at }); assert.equal(one(r, '3a1').waiting, false); pic('3a1'); assert.ok(one(r, '3a1').waiting);
+  r.answer({ id: '3a1', what: 'old', seen: one(r, '3a1').at }); assert.equal(one(r, '3a1').waiting, false); pic('3a1'); assert.ok(one(r, '3a1').waiting);
 });
 test('a long run of answers is split, none is lost, and a restart keeps them', () => {
   const { r, pic, w, told, report, dir } = make(); for (let i = 1; i <= 9; i++) { pic(`3b${i}`); r.answer({ id: `3b${i}`, what: 'change', note: 'x'.repeat(1900) }); }

@@ -49,6 +49,9 @@ async function playSong(nth) {
   await sleep(1500);
 }
 
+// Android reads no screen that never rests, and Now Playing moves while a song plays: the music rests for the look and goes on after it
+// (26 Dec, run 51958169999: "it opens again" failed on GitHub's emulator, with nothing on the screen to say why)
+const openedNow = async (ms) => { await sleep(1500); key('KEYCODE_MEDIA_PAUSE'); await sleep(1000); const on = !!await waitUi(isNp, ms, 700); const seen = on ? '' : onScreen(); key('KEYCODE_MEDIA_PLAY'); await sleep(500); return { on, seen }; };
 const snapAt = (name) => shot(path.join(SHOTS, name + '.png'));
 const finger = (what, x, y) => sh(`input motionevent ${what} ${x} ${y}`);
 await playSong(0);
@@ -70,7 +73,7 @@ await sleep(500); snapAt('4-pulled-far');
 for (const y of [1800, 1960, 2100]) finger('MOVE', 540, y); await sleep(400); snapAt('5-nearly-the-bar');
 finger('MOVE', 540, 2101); finger('UP', 540, 2101); await sleep(2500);
 { const u = await dumpSure(); check('let go late: it is the bar', !isNp(u) && !!hideBtn(u)); snapAt('6-the-bar'); }
-tapAt(420, bar.cy); check('it opens again', !!await waitUi(isNp, 8000, 700)); await sleep(1500); snapAt('7-open-again');
+tapAt(420, bar.cy); { const { on, seen } = await openedNow(12000); check('it opens again', on, seen); } await sleep(1500); snapAt('7-open-again');
 key('KEYCODE_BACK'); await sleep(2500);
 
 // the bar tucked away: the chip is tapped open or pulled down into the bar, and Now Playing pulled down is the bar again (owner, 16 Dec, 1w1)
@@ -86,7 +89,7 @@ swipeAway(bar); await sleep(2500);
     snapAt('7c-chip-pulled-far'); finger('UP', chip.cx, chip.cy + 1100); await sleep(2000);
     const b2 = await dumpSure(); check('the chip pulled down is the bar again', !isNp(b2) && !!hideBtn(b2));
     swipeAway(bar); await sleep(2500);
-    const c2 = cover(await dumpSure()) || chip; tapAt(c2.cx, c2.cy); { const on = !!await waitUi(isNp, 12000, 700); check('a tap on the chip opens Now Playing', on, on ? '' : `chip at ${c2.cx},${c2.cy}, first at ${chip.cx},${chip.cy}; ${onScreen()}`); } await sleep(1500);
+    const c2 = cover(await dumpSure()) || chip; tapAt(c2.cx, c2.cy); { const { on, seen } = await openedNow(12000); check('a tap on the chip opens Now Playing', on, on ? '' : `chip at ${c2.cx},${c2.cy}, first at ${chip.cx},${chip.cy}; ${seen}`); } await sleep(1500);
     finger('DOWN', 540, 700); for (const y of [760, 900, 1100, 1300, 1500]) finger('MOVE', 540, y);
     await sleep(500); snapAt('7d-pulled-from-the-chip');
     for (const y of [1700, 1900, 2001]) finger('MOVE', 540, y); finger('UP', 540, 2001); await sleep(2500);

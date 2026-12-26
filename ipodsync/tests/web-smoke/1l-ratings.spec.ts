@@ -24,7 +24,7 @@ async function playLab(page: Page) {
 // on a phone, where the stars are in ⋯ More, as on a PC (owner, 12 Dec: the Options strip is gone, its options are in the one menu)
 test.use({ viewport: { width: 390, height: 844 } });
 const menu = (page: Page) => page.locator('.np-menu.nps:not(.m-ghost)');
-const btn = (page: Page) => menu(page).getByRole('menuitem', { name: /^Rate…/ });
+const btn = (page: Page) => menu(page).getByRole('menuitem', { name: /^Rate/ });
 async function closeMore(page: Page) {
   if (!(await menu(page).isVisible())) return;
   await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));

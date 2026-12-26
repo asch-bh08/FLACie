@@ -155,7 +155,7 @@ test.describe('phone (390 x 844)', () => {
     await expect(page.getByRole('button', { name: 'Options', exact: true })).toHaveCount(0);
     await page.locator('.ls-more-btn:visible').first().click();
     const m = page.locator('.np-menu.nps:not(.m-ghost)');
-    for (const n of [/^Rate…/, /^Speed/, /^Sleep timer/, /^Sound/, /^Equaliser/]) await expect(m.getByRole('menuitem', { name: n })).toBeVisible();
+    for (const n of [/^Rate/, /^Speed/, /^Sleep timer/, /^Sound/, /^Equaliser/]) await expect(m.getByRole('menuitem', { name: n })).toBeVisible();
     await m.getByRole('menuitem', { name: /^Equaliser/ }).click();
     await expect(m.getByRole('group', { name: 'Equaliser' }).locator('input[type=range]')).toHaveCount(5);
   });
@@ -477,7 +477,7 @@ test.describe('the full-screen player bar on a PC', () => {
     await page.locator('.ls-dock .np-more button').first().click();
     await expect(menu.getByRole('menuitem', { name: /^Speed/ })).toContainText('1.5x');
     await expect(menu.getByRole('menuitem', { name: /^Sleep timer/ })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: /^Rate…/ })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /^Rate/ })).toBeVisible();
     await page.screenshot({ path: 'test-results/web-a-more.png' });
   });
 });

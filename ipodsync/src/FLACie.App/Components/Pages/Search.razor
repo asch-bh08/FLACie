@@ -438,7 +438,7 @@ else
                         <button role="menuitem" @onclick="() => { dlMenu = null; Heart(s); }">@(Session.IsFavorite(Stub(s)) ? "Remove from liked songs" : "Add to liked songs")</button>
                         <button role="menuitem" @onclick="() => { dlMenu = null; plMenu = hiKey; }">Add to playlist</button>
                         @* (no Download here: a tap plays it and saves it to the library as it plays; owner, 10 Dec night: "not 'download'") *@
-                        @if (isAdmin && Downloads.Allowed && Session.Services.SoulseekReady) { <button role="menuitem" class="hi" disabled="@(jb is { Finished: false } || inLib)" @onclick="() => { dlMenu = null; hiAsk = hiKey; }"><span aria-hidden="true">✦</span> ✦ Hi-Res version…</button> }
+                        @if (isAdmin && Downloads.Allowed && Session.Services.SoulseekReady) { <button role="menuitem" class="hi" disabled="@(jb is { Finished: false } || inLib)" @onclick="() => { dlMenu = null; hiAsk = hiKey; }"><span aria-hidden="true">✦</span> Hi-Res version</button> }
                         <a role="menuitem" href="https://www.youtube.com/results?search_query=@Uri.EscapeDataString(s.Artist + " " + s.Title)" target="_blank" rel="noopener" @onclick="() => dlMenu = null">Find on YouTube</a>
                     </div>
                 }

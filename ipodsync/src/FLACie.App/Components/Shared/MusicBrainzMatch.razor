@@ -12,9 +12,9 @@
         <p class="mb-chosen">Your match: <b>@c.Title</b> by @c.Artist@(c.Album.Length > 0 ? ", " + c.Album : "")@(c.Year is { } y ? " (" + y + ")" : "").
             <a href="https://musicbrainz.org/recording/@c.Mbid" target="_blank" rel="noopener noreferrer">View on MusicBrainz</a></p>
         <div class="mb-actions">
-            <button class="pill-btn" @onclick="Search" disabled="@busy">Change…</button>
+            <button class="pill-btn" @onclick="Search" disabled="@busy">Change</button>
             <button class="pill-btn" @onclick="Forget">Forget this match</button>
-            @if (c.ReleaseMbid is not null || c.ReleaseGroupMbid is not null) { <button class="pill-btn" @onclick="ChooseCover" disabled="@busy">Choose a cover…</button> }
+            @if (c.ReleaseMbid is not null || c.ReleaseGroupMbid is not null) { <button class="pill-btn" @onclick="ChooseCover" disabled="@busy">Choose a cover</button> }
             @if (ArtKeyOf is { } ak && Covers.Has(ak)) { <button class="pill-btn" @onclick="OriginalCover">Use the original cover</button> }
         </div>
     }

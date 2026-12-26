@@ -107,7 +107,7 @@ async function main() {
   // the Jam page: Library, Together, the Jam tile
   check('Library is open', await tapWord(/^Library$/, 1500)); await sleep(2500);
   check('Together opens', await tapWord(/^Together$/)); await sleep(2500);
-  check('the Jam page opens', await tapWord(/^Start a jam/)); await sleep(2500); step('s14-2-in-the-jam');
+  check('the Jam page opens', await tapWord(/^Start a jam/i)); await sleep(2500); step('s14-2-in-the-jam');
   { const t = texts(); check("S14: the phone's Jam page shows Dad's Jam with both in it", t.includes("Dad's Jam") && t.includes('IN THE JAM') && t.includes('Dad') && t.includes('tester'), t.slice(0, 30).join(' | ')); }
   // 3. the phone invites Dad from the Jam page; Dad's open line hears it
   const heard = fetch(`${WEBURL}/api/invites/wait?seen=`, { headers: DAD }).then((x) => x.json());

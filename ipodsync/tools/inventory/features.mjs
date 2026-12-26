@@ -41,7 +41,7 @@ export const FEATURES = {
     ['Learns from listening', 'Plays, skips and hearts from all your devices steer the picks', 'api:/api/listen + api:/api/played + api:/api/taste/import + job:PlayTrackerSweeper', 'ListenQueue:api/listen'],
     ['Less like this, never pick', 'Tell it what you do not want', 'SongMenu:Never pick this song', 'PlayerUi:"Never pick this song'],
     ['Bring your listening', 'Your history from another music app', 'Settings:TasteImport', 'TasteImportWords: '],
-    ['Rate a song', 'Stars', 'NowPlaying:Rate…', 'PlayerUi:"Clear the rating'],
+    ['Rate a song', 'Stars', 'NowPlaying:Rate', 'PlayerUi:"Clear the rating'],
     ['Liked songs', 'The heart, the same on every device', 'page:/favorites', 'PlayerUi:"Liked songs'],
     ['Recently played', '', 'page:/recent', 'PlayerUi:"Recent"'],
     ['Private session', 'What you play stays out of your history', 'TopBar:Private session', 'PlayerUi:Private session'],
@@ -59,7 +59,7 @@ export const FEATURES = {
     ['Versions of one song', 'The same song in other files is shown once', 'Search:Other versions', 'PlayerUi:Hi-Res version'],
     ['Library kept up to date', 'New files appear without a reload', 'job:LibrarySyncService + job:LibraryCleanupService + Settings:Reload library', 'SettingsUi:"Reload library'],
     ['Finds the song again', 'A song whose file moved or was swapped plays from its other copy', null, 'OtherCopy: ', 'by design: the web always asks the server for the current file'],
-    ['Voice memos', 'From a connected iPod', null, 'PlayerUi:"Voice Memos"', 'by design: they live on the iPod'],
+    ['Voice memos', 'From a connected iPod', null, 'PlayerUi:"Voice memos"', 'by design: they live on the iPod'],
   ],
   'Search and explore': [
     ['Search', 'Songs, artists, albums and playlists while you type; forgives typing mistakes', 'page:/search + SearchBox:Clear search', 'screen:Search'],

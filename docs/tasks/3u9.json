@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "Page colour: the changing parts take the colour of the album, artist or station you are on; Home follows Now Playing",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Plain pages: the playing song's colour, else the last cover seen, else one steady friendly colour; an abstract cover falls back the same way",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "One language of movement and touch for every element, rich at the best moments and calm elsewhere",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

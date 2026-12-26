@@ -36,7 +36,7 @@ internal object SongMenuShort {
     fun opens(label: String) = STEPS.any { label.startsWith(it) }
 
     /** The rows behind More in order, each once: Rate is the stars themselves here, so the long menu's own Rate… stays out. A row nobody thought of comes last, never lost. */
-    fun rest(rows: List<SheetItem>): List<SheetItem> = rows.filter { it.label !in EVERYDAY && it.label != "Rate…" }
+    fun rest(rows: List<SheetItem>): List<SheetItem> = rows.filter { it.label !in EVERYDAY && it.label != "Rate" }
         .map { if (it.label.endsWith("…")) it.named(it.label.dropLast(1)) else it.named(it.label) }
         .sortedBy { r -> ORDER.indexOfFirst { r.label.startsWith(it) }.let { if (it < 0) ORDER.size else it } }
 

@@ -279,7 +279,7 @@ Part of: Together
 |---|---|---|
 | Join … | tap | 1z-jam-in-line |
 | Put away the invite to … | tap | 2h0-together |
-| Start a jam Everyone in it hears the same songs | open | - |
+| Start a Jam Everyone in it hears the same songs | open | - |
 | Live stations Tune in with others, or start your own | open | - |
 
 ## AdminGuide.razor
@@ -478,9 +478,9 @@ Part of: Fix a wrong match
 | Control | How | Test |
 |---|---|---|
 | View on MusicBrainz | open | - |
-| Change… | tap | 1k-musicbrainz |
+| Change | tap | 1k-musicbrainz |
 | Forget this match | tap | 1k-musicbrainz |
-| Choose a cover… | tap | 1k-musicbrainz |
+| Choose a cover | tap | 1k-musicbrainz |
 | Use the original cover | tap | 1k-musicbrainz |
 | Find on MusicBrainz | tap | 1k-musicbrainz |
 | Use this cover | tap | 1k-musicbrainz |
@@ -1891,15 +1891,15 @@ Part of: Play, pause, next, previous, Seek, Playback speed, Full player, Lyrics,
 | Invite to … | tap | invites-android |
 | Save offline | tap | OfflineKeepTest |
 | Remove from offline / Save again / Stop saving | tap | SongMenuRowsTest |
-| Not for me… | tap | SongMenuGroupsTest |
+| Not for me | tap | SongMenuGroupsTest |
 | Less like this | tap | - |
 | Never pick this song | tap | - |
-| Rate… | tap | PhoneFit |
-| The DJ and this song… | tap | SongMenuRowsTest |
+| Rate | tap | PhoneFit |
+| The DJ and this song | tap | SongMenuRowsTest |
 | Make a version | tap | VersionSoundTest |
-| ✦ Hi-Res version… | tap | SongMenuRowsTest |
-| Fix the match… | tap | SongMenuGroupsTest |
-| Volume… | tap | LevelDefaultTest |
+| ✦ Hi-Res version | tap | SongMenuRowsTest |
+| Fix the match | tap | SongMenuGroupsTest |
+| Volume | tap | LevelDefaultTest |
 | Volume to max | tap | - |
 | Speed | tap | SavedFilesSpeedTest |
 | Sleep timer | tap | SettingsFindTest |
@@ -2118,24 +2118,23 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Share (5 places) | tap | LikedOfflineDefaultTest |
 | Save offline | tap | OfflineKeepTest |
 | Remove from offline / Save again / Stop saving | tap | SongMenuRowsTest |
-| Not for me… | tap | SongMenuGroupsTest |
+| Not for me | tap | SongMenuGroupsTest |
 | Less like this | tap | - |
 | Never pick this song | tap | - |
-| More… | tap | common word |
+| More (2 places) | tap | common word |
 | Liked / Like | tap | LikedOfflineDefaultTest |
-| Rate | tap | PhoneFit |
-| Rate… | tap | PhoneFit |
-| The DJ and this song… | tap | SongMenuRowsTest |
-| ✦ Hi-Res version… (2 places) | tap | SongMenuRowsTest |
+| Rate (2 places) | tap | PhoneFit |
+| The DJ and this song | tap | SongMenuRowsTest |
+| ✦ Hi-Res version (2 places) | tap | SongMenuRowsTest |
 | Make a version | tap | VersionSoundTest |
-| Fix the match… | tap | SongMenuGroupsTest |
+| Fix the match | tap | SongMenuGroupsTest |
 | Get Hi-Res (2 places) | tap | - |
 | Cancel (5 places) | tap | common word |
-| New playlist… | tap | dj-helper-android |
+| New playlist (2 places) | tap | dj-helper-android |
 | Save / Create | tap | JellyfinListingTest |
 | Can't reach FLACie. Still trying… | tap | WebReachTest |
 | Sign in again | tap | - |
-| Shuffle All | tap | - |
+| Shuffle all | tap | BrowseTreeTest |
 | Shuffle on / Shuffle off | tap | CarReadyTest |
 | Liked songs (3 places) | tap | BrowseTreeTest |
 | Recent (2 places) | tap | AutoplaySourceTest |
@@ -2147,7 +2146,7 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Albums (3 places) | tap | AutoplaySourceTest |
 | Songs (2 places) | tap | common word |
 | Genres (2 places) | tap | JellyfinListingTest |
-| Voice Memos | tap | - |
+| Voice memos | tap | - |
 | Jellyfin | tap | PhoneFitTest |
 | Plex | tap | CarLabelTest |
 | NAS only | tap | - |
@@ -2173,7 +2172,6 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | Downloads and storage (3 places) | tap | - |
 | Try again / Download | tap | WordsTest |
 | Added to my playlists / Adding… / Add to my playlists | tap | DownloadLogViewTest |
-| More | tap | common word |
 | Keep it on this phone (new songs too) | tap | - |
 | Stop following it (keep what's saved) | tap | - |
 | Save these songs once | tap | untested-android |
@@ -2220,7 +2218,6 @@ Part of: Up next, Home, See all of a row, Made for you, Less like this, never pi
 | no words: TrackCard | tap | - |
 | Clear search | tap | album-missing-android |
 | Create (2 places) | tap | JellyfinListingTest |
-| New playlist | tap | dj-helper-android |
 | no words: PlaylistCard | tap, hold | - |
 | no words: DetailFullPage | tap | - |
 | no words: DetailHeader | tap | - |
@@ -2579,7 +2576,7 @@ Part of: Together
 | Control | How | Test |
 |---|---|---|
 | Join | tap | InviteTapTest |
-| Start a jam | tap | jam-line-android |
+| Start a Jam | tap | phone-bits-android |
 | Live stations | tap | WordsTest |
 | no words: TogetherScreen | tap | - |
 | no words: TogetherTile | tap | - |

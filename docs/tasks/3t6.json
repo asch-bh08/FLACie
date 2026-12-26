@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Every page of one side is on the other, or it is written down why not",
+   "web": "docs/FEATURES.md, made from the code: 115 features, each side written down; the two not by design have their place on the web (files saved to the computer, Account page)",
+   "phone": "docs/FEATURES.md, made from the code; the ones only on the web are a server's set-up, each with its reason; InventoryTests keeps the list true"
+  },
+  {
+   "name": "The same menus, words and results on web and phone",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

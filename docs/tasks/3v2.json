@@ -1,0 +1,34 @@
+{
+ "parts": [
+  {
+   "name": "Every page and every button on it can be pressed without an error",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Pop-ups and menus open, close with Back or Escape and a tap outside",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Playing: play, skip, shuffle, repeat, like, queue, DJ and spoken requests",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Radio, Jam, devices, car mode, import, audio test and server admin do what they say",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

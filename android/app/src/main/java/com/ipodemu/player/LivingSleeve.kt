@@ -1858,24 +1858,24 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 }
             }
             val forYou = buildList {
-                if (t.isMusic) add(MoreRow("Not for me…", { GlyphIcon(Glyph.CLOSE, Modifier.size(24.dp), it) }, null, true, close {
+                if (t.isMusic) add(MoreRow("Not for me", { GlyphIcon(Glyph.CLOSE, Modifier.size(24.dp), it) }, null, true, close {
                     nav.sheet = SheetSpec("Not for me", t.title, listOf(
                         SheetItem("Less like this", Glyph.MORE) { app.listened(com.ipodemu.library.ListenKind.LESS_LIKE_THIS, t); app.ui.say("Fewer songs like “${t.title}”") },
                         SheetItem("Never pick this song", Glyph.CLOSE) { thumbsDown(app, t) },
                     ))
                 }))
-                add(MoreRow("Rate…", { GlyphIcon(Glyph.STAR, Modifier.size(24.dp), it) }, app.userData.rating(t).takeIf { it > 0 }?.let { RatingStore.label(it) } ?: "None", true, close { nav.sheet = ratingSheet(app, t) }))
-                if (djSongAvailable(app, t)) add(MoreRow("The DJ and this song…", { GlyphIcon(Glyph.DJ, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = djSongSheet(app, t) }))
+                add(MoreRow("Rate", { GlyphIcon(Glyph.STAR, Modifier.size(24.dp), it) }, app.userData.rating(t).takeIf { it > 0 }?.let { RatingStore.label(it) } ?: "None", true, close { nav.sheet = ratingSheet(app, t) }))
+                if (djSongAvailable(app, t)) add(MoreRow("The DJ and this song", { GlyphIcon(Glyph.DJ, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = djSongSheet(app, t) }))
                 // the remix studio, as the song menu and the web's Now Playing menu have it (owner, 13 Dec, 1b0: "…")
                 if (RemixUi.available(app, t)) add(MoreRow("Make a version", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, null, true, close { RemixUi.open(app, nav, t) }))
             }
             val songMore = buildList {
-                if (hiResAllowed(app, t)) add(MoreRow("✦ Hi-Res version…", { GlyphIcon(Glyph.IPOD, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = hiResAsk(app, t) }))
-                if (t.isMusic) add(MoreRow("Fix the match…", { GlyphIcon(Glyph.SEARCH, Modifier.size(24.dp), it) }, null, true, close { musicBrainzSheet(app, nav, t) }))
+                if (hiResAllowed(app, t)) add(MoreRow("✦ Hi-Res version", { GlyphIcon(Glyph.IPOD, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = hiResAsk(app, t) }))
+                if (t.isMusic) add(MoreRow("Fix the match", { GlyphIcon(Glyph.SEARCH, Modifier.size(24.dp), it) }, null, true, close { musicBrainzSheet(app, nav, t) }))
             }
             val playback = listOf(
                 // the volume dial (owner, 3 Dec: "…"), with Max and Min on it; it was "…" (30 Nov)
-                if (Looks.on("volume")) MoreRow("Volume…", { GlyphIcon(Glyph.VOLUME, Modifier.size(24.dp), it) }, volumeNow(ctx), true, close { nav.sheet = volumeDialSheet(app) })
+                if (Looks.on("volume")) MoreRow("Volume", { GlyphIcon(Glyph.VOLUME, Modifier.size(24.dp), it) }, volumeNow(ctx), true, close { nav.sheet = volumeDialSheet(app) })
                 // (the "volume" look turned off: Max in one move and back, as it was)
                 else MoreRow("Volume to max", { GlyphIcon(Glyph.VOLUME, Modifier.size(24.dp), it) }, "Again goes back", false, close {
                     app.ui.say(if (com.ipodemu.playback.VolumeMax.toggle(ctx)) "Volume at max" else "Volume back down")

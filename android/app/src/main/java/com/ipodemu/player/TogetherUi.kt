@@ -103,7 +103,7 @@ fun TogetherScreen(nav: PlayerNav, inviteNow: Boolean = false) {
                 }
                 Section("Listen together", Modifier.padding(top = 8.dp).semantics { heading() })
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TogetherTile("Start a jam", "Everyone in it hears the same songs", Glyph.JAM, Modifier.weight(1f)) { nav.push(Screen.Jam) }
+                    TogetherTile("Start a Jam", "Everyone in it hears the same songs", Glyph.JAM, Modifier.weight(1f)) { nav.push(Screen.Jam) }
                     TogetherTile("Live stations", "Tune in with others, or start your own", Glyph.DJ, Modifier.weight(1f)) { nav.push(Screen.Stations) }
                 }
             }

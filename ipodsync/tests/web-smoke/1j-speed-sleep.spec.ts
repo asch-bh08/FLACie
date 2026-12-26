@@ -73,7 +73,7 @@ test.describe.serial('speed and sleep', () => {
     await playLab(page);
     await expect(page.getByRole('button', { name: 'Options', exact: true })).toHaveCount(0);
     await openMore(page);
-    for (const n of ['Speed', 'Sleep timer', 'Sound', 'Equaliser', 'Rate…']) await expect(pill(page, n)).toBeVisible();
+    for (const n of ['Speed', 'Sleep timer', 'Sound', 'Equaliser', 'Rate']) await expect(pill(page, n)).toBeVisible();
     await says(page, 'Speed', '1x'); await says(page, 'Sleep timer', 'off'); await says(page, 'Sound', 'even out');
     // pictures for a person to look at (test-results is not kept)
     await page.screenshot({ path: 'test-results/icons.png' });

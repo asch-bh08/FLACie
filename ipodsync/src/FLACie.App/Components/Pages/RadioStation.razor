@@ -87,7 +87,7 @@
     bool Playing => st is not null && Player.Context == st.Name && Player.Playing;
 
     static string About(RadioStations.Station s) =>
-        (s.Lists == 1 ? "From 1 playlist, " : s.Lists > 0 ? $"From {s.Lists} playlists, " : "") + $"{s.Songs.Count} songs. A mix is only yours: every song once.";
+        (s.Lists == 1 ? "From 1 playlist, " : s.Lists > 0 ? $"From {s.Lists} playlists, " : "") + $"{s.Songs.Count} {(s.Songs.Count == 1 ? "song" : "songs")}. A mix is only yours: every song once.";
 
     async Task Play()
     {

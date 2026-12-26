@@ -394,6 +394,16 @@ The same comparison again on the later build (GitHub run 51912505349, 685f07428,
 - **Search.** Most likely, not proven: a tapped tab is now lit in the next frame and its page built in the one after, so the page itself comes one frame later. A frame takes 200 to 300 ms on this
   emulator, which draws without a graphics card. On a phone it is 8 to 16 ms.
 
+### Phone, 26 Dec: where a frame of a scroll goes (4l1)
+The build of 26 Dec alone (no beta beside it), GitHub run 51962557821, `cold-start-android.mjs --only after --page scroll`, emulator without a graphics card, animations off. Nothing is repaired yet: this only says where to look.
+
+| Scrolling | Whole frame, middle | The app's own thread, middle; 90 of 100 within | Drawing, middle |
+|---|---|---|---|
+| Home (one round of 16 frames; the other two rounds caught no frame, not explained) | 938 ms | 8 ms; 320 ms | **455 ms** |
+| Songs (three rounds, 36 to 44 frames each) | 449 ms | 1 ms; 7 ms | **208 ms** |
+
+The middle frame is nearly all drawing. Home's slowest tenth is also the app's own work. Library was not measured: the walk stopped before it.
+
 ### Phone, 26 Dec: the Radio page (4k7, 4i4, 4l0)
 b149.114 against the build with Radio's new page, by turns on one emulator without a graphics card (GitHub run 51910193826, `cold-start-android.mjs --page Radio`, two rounds). Middle value, all readings behind it.
 

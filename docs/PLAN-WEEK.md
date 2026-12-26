@@ -74,6 +74,8 @@ Asks: 4i2, 4l1, 1q4, 3y8, 3g0, 3g1, 3o4, 3f5
 
 Start, scrolling, first songs after sign-in, memory, Library; each measured before and after on the same machine. Nothing slower than the last release.
 
+For whoever has the main PC: time the Windows app's start once beside the last release with ipodsync/tools/loadtest/win-start.ps1 (1q4; the NUC and GitHub cannot run it).
+
 Written at the end: 
 
 ## 6. Every page once

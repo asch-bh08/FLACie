@@ -72,7 +72,7 @@ export const SCREENS = [
   [/\/ui\/CrashActivity\.kt$/, 'pages'],
   [/\/player\/(NoCut|CappedWidth|PhoneFit|RowLabel|KitTokens|DeviceFrame)\.kt$/, 'nocut fit'],
   // used by every page: the smoke walk, and the ones that look at many pages
-  [/\/player\/(PlayerUi|Modern|Kit\w*|Style|AppRoot|Widgets)\.kt$/, 'smoke sweep a11y'],
+  [/\/player\/(PlayerUi|Modern|Kit\w*|Style|AppRoot|Widgets)\.kt$/, 'smoke sweep a11y eyes'],
   [/\/(App|Boot)\.kt$|\/ui\/MainActivity\.kt$|AndroidManifest\.xml$|proguard/, 'smoke starts'],
   [/\/playback\//, 'smoke weak'],
   [/\/library\/(Kept\w*|Jellyfin\w*|Sync\w*|Library\w*|Scanner)\.kt$/, 'smoke first-songs'],

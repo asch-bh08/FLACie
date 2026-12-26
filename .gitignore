@@ -37,6 +37,7 @@ ipodsync/tests/web-smoke/run-real*.cmd
 # the Devices emulator check (ipodsync/tools/loadtest/devices-android.mjs): its FLACie Web build and data folder
 ipodsync/tools/loadtest/.pub-devices/
 ipodsync/tools/loadtest/.data-devices/
+ipodsync/tools/loadtest/.data-eyes/
 
 # kept on this PC only, never in the public repo (owner, 16 Dec, queue 1q5)
 docs/parity/

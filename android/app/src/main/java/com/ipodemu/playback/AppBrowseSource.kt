@@ -52,6 +52,7 @@ class AppBrowseSource(private val app: App) : BrowseSource {
     override fun owns(title: String, artist: String): Boolean = com.ipodemu.library.matchKey(title, artist) in owned
     override fun albums(): List<Group> = app.library.albums()
     override fun artists(): List<Group> = app.library.artists()
+    override fun newAlbums(): List<Group> = app.library.recentAlbums(BrowseTree.NEW_ALBUMS)
     override fun search(query: String): List<Track> {
         val q = query.trim().lowercase(); if (q.isEmpty()) return emptyList()
         // spaces ignored too ("golddust" finds "Gold Dust", as the phone's Search); with no signal only the songs on the phone, which can play (owner, 5 Dec:

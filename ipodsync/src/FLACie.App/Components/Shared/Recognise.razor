@@ -10,7 +10,7 @@
 {
     <div class="rec-full" role="dialog" aria-modal="true" aria-label="What's this song?" tabindex="-1" @ref="box" @onkeydown="Key" style="@(Found is { } f && f.ArtKey is { } ak ? "--rec-art:url('/art/" + Uri.EscapeDataString(CoverOverrides.Map(ak)!) + "')" : "")">
         <div class="rec-top">
-            <span class="rec-kicker">@(state switch { "listen" => "Listening", "check" => "Checking", "hum" => "Hum or sing it", _ => "What's this song?" })</span>
+            <h1 class="rec-head">What's this <i>song?</i></h1>
             <button type="button" class="icon-btn" aria-label="Close" @onclick="Close"><Icon Name="x" Size="22" /></button>
         </div>
         @if (state == "hum")
@@ -44,7 +44,7 @@
             @if (state == "listen" && !tab) { <button type="button" class="rec-link" @onclick="() => Open(true)">Headphones in? Listen to a browser tab's sound instead</button> }
             @if (state == "listen") { <button type="button" class="rec-link" @onclick="Hum">No music playing? Hum or sing it instead</button> }
         }
-        else if (error is { } e) { <p class="rec-big">@e</p><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Try again</button> }
+        else if (error is { } e) { <p class="rec-big">@e</p>@if (e.Contains("microphone")) { <p class="rec-sub">Allow it for this site in your browser, then try again.</p> }<button type="button" class="k-btn primary" @onclick="() => Open(tab)">Try again</button> }
         else if (!ready) { <p class="rec-big">Still learning your library</p><p class="rec-sub">@done of @total songs so far. It does this once, in the background.</p> }
         else if (guesses.Count > 0)
         {

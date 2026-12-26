@@ -880,7 +880,7 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
   padding: calc(env(safe-area-inset-top, 0px) + 20px) max(20px, env(safe-area-inset-right, 0px)) 40px max(20px, env(safe-area-inset-left, 0px));
   background: radial-gradient(120% 460px at 50% 0, var(--glow, transparent), transparent) var(--bg); color: var(--ink); }
 .rec-top { width: min(100%, 560px); display: flex; align-items: center; justify-content: space-between; }
-.rec-kicker { font: 500 var(--k-type-label) var(--k-mono, ui-monospace, monospace); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.rec-head { margin: 0; font: 400 30px/1.1 var(--k-serif, Georgia, serif); }   /* (its name, as on the phone; what it is doing is said under the bars, once: 3t0) */
 .rec-bars { width: min(100%, 520px); height: 160px; display: flex; align-items: center; gap: 4px; margin-top: 40px; }
 .rec-bars i { flex: 1; height: 100%; border-radius: 4px; background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 40%, var(--ink))); transition: transform .1s linear; }
 .rec-big { font: 400 32px/1.1 var(--k-serif, Georgia, serif); margin: 8px 0 0; text-align: center; }

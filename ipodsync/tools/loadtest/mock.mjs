@@ -398,10 +398,10 @@ http.createServer(async (req, res) => {
   }
   let mm = /^\/Users\/u1\/Items\/([0-9a-f]{32})$/.exec(p);
   if (mm) { const s = songs.find((x) => x.Id === mm[1]); return s ? json(res, 200, sources(s)) : json(res, 404, {}); }
-  // Jellyfin's own conversion: a real Ogg Opus of the song's length at the bitrate asked for, sent without its size, as the real one does
+  // Jellyfin's own conversion: a real Ogg Opus of the song's length at the bitrate asked for, sent without its size, as the real one does. The same noise each time (seed): asked for twice, a song is the same size twice, as from a real server
   if (/^\/Audio\/[^/]+\/universal/.test(p)) {
     const it = songs.find((x) => x.Id === p.split('/')[2]), secs = Math.round((it?.RunTimeTicks ?? 1.2e9) / 1e7), k = Math.round(Number(q.get('AudioBitRate') || 128000) / 1000);
-    const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `anoisesrc=d=${secs}:c=pink:a=0.2`, '-c:a', 'libopus', '-b:a', `${k}k`, '-f', 'opus', 'pipe:1'], { windowsHide: true });
+    const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `anoisesrc=d=${secs}:c=pink:a=0.2:seed=7`, '-c:a', 'libopus', '-b:a', `${k}k`, '-f', 'opus', 'pipe:1'], { windowsHide: true });
     ff.on('error', (e) => { console.error('the mock needs ffmpeg for a small copy: ' + e.message); if (!res.headersSent) res.writeHead(500); res.end(); });
     ff.on('spawn', () => { res.writeHead(200, { 'Content-Type': 'audio/ogg' }); ff.stdout.pipe(res); }); req.on('close', () => ff.kill()); return;
   }

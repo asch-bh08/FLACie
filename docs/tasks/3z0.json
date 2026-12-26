@@ -23,17 +23,17 @@
   {
    "name": "3t2 Now Playing: artist and quality on separate rows",
    "web": "26 Dec, run here: spec 1w-np-quality-row green",
-   "phone": null
+   "phone": "phone-bits walk in 51937269913: every check of this part green (the run's one red is 3t8's, on code from before its repair)"
   },
   {
    "name": "3t4 A tap on the cover from Visualizer or Info moves back cleanly",
    "web": "26 Dec, run here: spec 1w-np-back-to-cover green",
-   "phone": null
+   "phone": "phone-bits walk in 51937269913: every check of this part green (the run's one red is 3t8's, on code from before its repair)"
   },
   {
    "name": "3t5 Search: enter shows results, the top result in sight with the keyboard up",
    "web": "26 Dec, run here: spec 1z-search-keyboard green",
-   "phone": null
+   "phone": "phone-bits walk in 51937269913: every check of this part green (the run's one red is 3t8's, on code from before its repair)"
   },
   {
    "name": "3t7 A film never shows as music on Devices or the strip",

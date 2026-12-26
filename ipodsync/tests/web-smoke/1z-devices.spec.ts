@@ -194,7 +194,7 @@ test('pause on the strip shows at once and stays; a device out of reach is said,
     await request.get(`${MOCK}/__sessions?on=1&deaf=1`);
     await expect(strip.getByRole('button', { name: 'Pause on Pixel 8' })).toBeVisible({ timeout: 12_000 });
     await strip.getByRole('button', { name: 'Pause on Pixel 8' }).click();
-    await expect(page.getByText('Couldn’t reach Pixel 8').first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Couldn't reach Pixel 8").first()).toBeVisible({ timeout: 10_000 });
     await expect(strip.getByRole('button', { name: 'Pause on Pixel 8' })).toBeVisible();
   } finally { await request.get(`${MOCK}/__sessions?on=1`); }
 });

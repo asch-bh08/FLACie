@@ -394,6 +394,14 @@ The same comparison again on the later build (GitHub run 51912505349, 685f07428,
 - **Search.** Most likely, not proven: a tapped tab is now lit in the next frame and its page built in the one after, so the page itself comes one frame later. A frame takes 200 to 300 ms on this
   emulator, which draws without a graphics card. On a phone it is 8 to 16 ms.
 
+### Phone, 26 Dec: the Radio page (4k7, 4i4, 4l0)
+b149.114 against the build with Radio's new page, by turns on one emulator without a graphics card (GitHub run 51910193826, `cold-start-android.mjs --page Radio`, two rounds). Middle value, all readings behind it.
+
+| What | b149.114 | After |
+|---|---|---|
+| Open Radio | 2,203 ms (1,933 to 2,617) | 2,358 ms (1,141 to 2,668): the readings overlap, **no better** |
+| Its longest frame | 1,049 ms (794 to 1,134) | 1,034 ms (934 to 1,268): the same |
+
 ## The limits, web and phone (1q4)
 Web: `1q4-light.spec.ts` fails over a limit, in every run of the web tests. Phone: `smoke-android.mjs` fails over the app's size; `cold-start-android.mjs` measures the release and the new build by
 turns on one emulator and fails when the new one's middle is a third above the release's and all of its readings lie above all of the release's (a number read once: half more).

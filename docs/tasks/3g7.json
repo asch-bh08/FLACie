@@ -3,12 +3,12 @@
   {
    "name": "No list of known problems let through",
    "web": "baseline.txt is empty and fit.mjs --gate allows none",
-   "phone": null
+   "phone": "fit-phone-baseline.txt has no entry, and the test fails on any problem not in it (26 Dec)"
   },
   {
    "name": "Every width is checked, not a few sizes",
    "web": "fit.mjs --every walks every width 300-2000 px",
-   "phone": null
+   "phone": "PhoneFitTest.everyWidth: every page at each width from 300 to 1000 dp in steps of 50, 0 problems in run 51881555717"
   },
   {
    "name": "Every known problem repaired",

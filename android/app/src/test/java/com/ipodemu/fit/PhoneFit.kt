@@ -28,10 +28,11 @@ object PhoneFit {
 
     class Ctx(val page: String, val density: Float, val widthPx: Float, val heightPx: Float)
 
-    fun check(roots: List<SemanticsNode>, c: Ctx): List<String> {
+    /** [only]: a menu or pop-up over a page, whose own parts alone count (the page under it stays in the tree). */
+    fun check(roots: List<SemanticsNode>, c: Ctx, only: Set<Int>? = null): List<String> {
         val out = LinkedHashSet<String>()
         for (root in roots) {
-            val all = ArrayList<SemanticsNode>(); collect(root, all)
+            val all = ArrayList<SemanticsNode>(); collect(root, all); if (only != null) all.retainAll { it.id in only }
             val shown = all.filter { visible(it) }
             // a button with words squeezed to nothing by its neighbours (the toast's Undo at 0 dp wide, owner 20 Dec, 3j0)
             for (n in all) if (isClickable(n) && text(n) != null && (n.size.width < 2f * c.density || n.size.height < 2f * c.density) && ancestors(n).all { it.size.width >= 2f * c.density && it.size.height >= 2f * c.density })
@@ -140,6 +141,16 @@ object PhoneFit {
     private fun scroller(n: SemanticsNode): Int? = ancestors(n).firstOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null || it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }?.id
     /** The smallest box round [inside] that fills most of the screen: a full-screen view (Now Playing) drawn over the page, which is what is checked there. */
     fun screenOf(inside: SemanticsNode, c: Ctx): SemanticsNode = ancestors(inside).firstOrNull { it.boundsInRoot.width * it.boundsInRoot.height >= 0.85f * c.widthPx * c.heightPx } ?: inside
+    /** What is in the menu that lies on top: everything drawn from its close X (or its handle) on; nothing when no menu is open. */
+    fun menu(roots: List<SemanticsNode>): List<SemanticsNode> {
+        val all = roots.flatMap { all(it) }
+        fun last(what: String) = all.indexOfLast { visible(it) && isClickable(it) && name(it) == "\"$what\"" }
+        val handle = last("Drag to close")
+        val from = if (handle > 0 && name(all[handle - 1]) == "\"Close\"") handle - 1 else maxOf(handle, last("Close"))
+        return if (from < 0) emptyList() else all.drop(from)
+    }
+    /** The button whose name begins with [what], the topmost of them. */
+    fun button(roots: List<SemanticsNode>, what: String): SemanticsNode? = roots.flatMap { all(it) }.lastOrNull { visible(it) && isClickable(it) && name(it).startsWith("\"$what") }
     fun all(root: SemanticsNode): List<SemanticsNode> { val l = ArrayList<SemanticsNode>(); collect(root, l); return l }
     // a toast (a polite live region) floats over the page on purpose, so only its own fit counts, not what it covers
     private fun floating(n: SemanticsNode) = (sequenceOf(n) + ancestors(n)).any { it.config.getOrNull(SemanticsProperties.LiveRegion) != null }

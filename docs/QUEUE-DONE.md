@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4a7** [DONE: by a2, phone Home as picked, beta 149.114] (owner, 22 Dec ~21:36): So: Phone Home only: the circle selector sits higher and is shorter, its buttons stand in the empty space either side of the big cover, and a row fits below it above the Now Playing bar; decide where the picked playlist's songs go (mockups to pick from)
 - [x] **4j1** [DONE: by a2, 26 Dec: no floating button is left on web and phone, beta 149.114] (owner, 24 Dec ~19:42): So: BUG, phone Home: the floating DJ button lies over the Play button beside Mixes for you; the two must never overlap at any scroll place or size, web checked too
 - [x] **4j6** [DONE: by a2, 109a65976, website live 26 Dec 00:49 and beta 149.114] (owner, 24 Dec ~20:15): So: After the server restarts or the connection comes back, FLACie never starts playing by itself: the song stays paused where it was, one tap on Play goes on. Web, phone and the Windows app. A short drop while music is really playing still carries on without a gap. Proven with a test that restarts the server, paused and playing
 - [x] **3z8** [DONE: by a2, 1407ce053, live on the website since 26 Dec] (owner, 22 Dec ~20:49): So: Home on the web: the half-circle selector's list of songs sits awkwardly, uneven with the rest and wasting space (its own scroll bars, buttons on two rows, rows of different heights)

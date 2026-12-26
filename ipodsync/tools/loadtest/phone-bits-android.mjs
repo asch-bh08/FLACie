@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, find, has, label, tapNode, tapAt, typeText, key, shot, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, find, has, label, tapNode, tapAt, typeText, key, shot, waitUi, onScreen } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { signIn } from './signin-ui.mjs';
 
@@ -105,8 +105,10 @@ try {
   check('3t5 the results stay', has(dump(), 'Song 12'));
   S('search-entered');
   // the same from the box at the top of Home
-  await tab('Home'); const home = dump()?.find((n) => label(n) === 'Search' && n.cy < 500);
-  if (!home) check('3t5 Home has its search box', false);
+  // (Home's box holds the same words as Search's: what was typed there is taken out first, then it is an empty box called Search again)
+  await tab('Home'); const left = dump()?.find((n) => label(n) === 'Clear search' && n.cy < 500); if (left) { tapNode(left); await sleep(1200); }
+  const home = dump()?.find((n) => (n.desc === 'Search' || n.text === 'Search') && n.cy < 500);
+  if (!home) check('3t5 Home has its search box', false, onScreen());
   else {
     tapNode(home); await sleep(1200); typeText('song'); await sleep(900); typeText(' 12'); await sleep(2500); S('home-search-typing');
     check('3t5 Home: the top result shows above the keyboard', keyboard() && (dump() ?? []).some((n) => /Song 12\b/.test(label(n)) && !/EditText/.test(n.cls) && n.cy > 200 && n.cy < 1400));
@@ -139,16 +141,18 @@ try {
   const bar = await waitUi((n) => find(n, /^Song \d+$/, { minY: 1930 }), 15000, 1000); tapNode(find(bar, /^Song \d+$/, { minY: 1930 })); await sleep(2000); S('np');
   // 3t2: the quality's chip is on a line of its own under the artist, and no source word is beside them
   { const n = dump() ?? [], chip = n.find((x) => /kHz|kbps|^(Hi-Res|FLAC|MP3|AAC|ALAC|OPUS)\b/i.test(label(x)));
-    const beside = chip ? n.filter((x) => x !== chip && label(x) && Math.abs(x.cy - chip.cy) < 25 && !/kHz|kbps|Streaming|liked songs/i.test(label(x))) : [];
+    const beside = chip ? n.filter((x) => x !== chip && label(x) && Math.abs(x.cy - chip.cy) < 25 && !/kHz|kbps|Streaming|liked songs|^Playing from Jellyfin$/i.test(label(x))) : [];   // (the small Jellyfin mark stands beside the quality on purpose: 4d2, 4k9)
     check('3t2 the quality has its own line', !!chip && beside.length === 0, chip ? beside.map(label).join(' | ') : 'no quality chip');
     check('3t2 no source word on Now Playing', !n.some((x) => /^(Jellyfin|SoundCloud)$/i.test(label(x)))); }
   for (const p of ['Visuals', 'Info', 'Lyrics']) {
     const pill = dump()?.find((n) => new RegExp(p === 'Lyrics' ? '^Lyrics$' : `^(${p}|Visualisers|Song info)$`).test(label(n)) && n.cy > 1500 && (p === 'Info') === /info/i.test(label(n)));
     if (!pill) { check(`3t4 ${p} page`, false, `no button: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 40).join(' | ')}`); continue; }
     tapNode(pill); await sleep(1800); S(`np-${p.toLowerCase()}`);
-    const back = find(dump(), 'Back to the cover'); if (!back) { check(`3t4 ${p}: the small cover is a button`, false); continue; }
+    // the lyrics' and the graphs' ground moves while music plays, and Android reads no screen that never rests: the music rests for the look
+    if (p !== 'Info') { key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); }
+    const back = await waitUi((n) => find(n, 'Back to the cover'), 12000, 800).then((n) => n && find(n, 'Back to the cover')); if (!back) { check(`3t4 ${p}: the small cover is a button`, false, onScreen()); continue; }
     tapNode(back); await sleep(150); S(`np-${p.toLowerCase()}-flying`); await sleep(1300);
-    check(`3t4 ${p}: a tap on the small cover goes back`, !find(dump(), 'Back to the cover'));
+    const after = dump(); check(`3t4 ${p}: a tap on the small cover goes back`, !!after && !find(after, 'Back to the cover'), after ? '' : onScreen());   // (a screen that could not be read proved nothing, and passed)
   }
   S('np-back');
   }
@@ -233,6 +237,29 @@ try {
       sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); await sleep(1500); S('barhard-chip');
       const c = seen(/Hold for the song menu/); check('3f5 long name, no connection: let go far away it is the chip', !!c && c.cy < 420 && !seen(BAR));
     } finally { sh('cmd connectivity airplane-mode disable', { quiet: true }); }
+  }
+  // 3v2 (26 Dec): a menu goes with Back and with a tap outside it, only the menu goes, and that tap does nothing else (--parts shut)
+  if (PARTS.includes('shut')) {
+    const inSong = (u) => has(u, 'Play next') || has(u, 'Add to playlist'), rowMore = (u) => u?.find((n) => /^More (options )?for /.test(label(n)) && n.cy > 600 && n.cy < 1700);
+    const playing = () => /state=PlaybackState \{state=(PLAYING\()?3/.test(sh('dumpsys media_session', { quiet: true }));
+    const both = async (name, button, open, still, y = 230) => {
+      for (const [how, go] of [['Back', () => key('KEYCODE_BACK')], ['a tap outside', () => tapAt(540, y)]]) {
+        const u = await waitUi((x) => button(x), 15000, 1000), b = u && button(u); if (!b) { check(`3v2 ${name}: ${how} closes it`, false, `no button to open it; ${onScreen()}`); continue; }
+        tapNode(b); const up = await waitUi((x) => open(x), 8000, 600); await sleep(600); const before = playing(); go(); await sleep(1300);
+        const left = await waitUi((x) => still(x), 6000, 600), gone = !!left && !open(left);
+        check(`3v2 ${name}: ${how} closes it, and only it`, !!up && gone && playing() === before, `${up ? 'opened' : 'never opened'}, ${gone ? 'gone' : 'still there or the page went'}, music ${before} -> ${playing()}`);
+        if (!gone) { S(`shut-${name}`.replace(/\W+/g, '-')); key('KEYCODE_BACK'); await sleep(1300); }
+      }
+    };
+    await tab('Library'); let n = null; for (let i = 0; i < 7 && !n; i++) { n = dump()?.find((x) => /^Songs$/.test(label(x)) && x.cy > 300 && x.cy < 2050); if (!n) { sh('input swipe 540 1600 540 900 400'); await sleep(1100); } }
+    if (!n) throw new Error('no Songs tile'); tapNode(n); await sleep(3000);
+    await both('the account menu', (u) => u?.find((x) => /^Account: /.test(label(x))), (u) => has(u, 'Sign out'), (u) => !!rowMore(u), 1800);   // (it hangs from the top: outside is below it, on a song)
+    await both("a song's menu", rowMore, inSong, (u) => !!rowMore(u));
+    const r = await waitUi((u) => rowMore(u), 15000, 1000); tapAt(500, rowMore(r).cy); await sleep(4000);
+    const bar = dump()?.find((x) => /\. Open Now Playing$/.test(label(x))); if (!bar) throw new Error('no bar'); tapAt(330, bar.cy); await sleep(3000);
+    sh('cmd media_session dispatch pause', { quiet: true }); await sleep(1200);   // (a moving page can't be read)
+    const more = (u) => u?.find((x) => /^More options$/.test(label(x)));
+    await both("the player's menu", more, inSong, (u) => !!more(u) && has(u, 'Close Now Playing'));
   }
   // 3f7 (24 Dec): a sheet pulled by its handle: a quick short flick closes it, a short slow pull and one carried back up do not
   if (PARTS.includes('pull')) {

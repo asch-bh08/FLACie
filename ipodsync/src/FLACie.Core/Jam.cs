@@ -29,6 +29,10 @@ public sealed class Jam : IPlayInterceptor
     public string GroupName { get; private set; } = "";
     public IReadOnlyList<string> People { get; private set; } = [];
     public string? Status { get; private set; }
+    /// <summary>Asked to start a Jam, or to look for one, and no answer yet: the page's button says so and takes no second press.</summary>
+    public bool Starting { get; private set; }
+    public bool Looking { get; private set; }
+    string? listProblem;   // what the last failed look said, so that one that works takes its own words away (the phone's JamStatus)
     public bool InJam => GroupId is not null;
     public event Action? Changed;
     /// <summary>A short message for the user ("Sam joined the Jam").</summary>
@@ -46,18 +50,29 @@ public sealed class Jam : IPlayInterceptor
 
     public async Task LoadGroupsAsync()
     {
+        if (Looking) return;
+        Looking = true; Changed?.Invoke();
         try
         {
             var arr = await connect.Client.GetAsync(Account, "/SyncPlay/List") as JsonArray ?? [];
             Groups = arr.OfType<JsonObject>().Select(o => new JamGroup(o["GroupId"]?.GetValue<string>() ?? "", o["GroupName"]?.GetValue<string>() ?? "",
                 (o["Participants"] as JsonArray)?.Select(x => x?.GetValue<string>() ?? "").ToList() ?? [])).ToList();
-            Changed?.Invoke();
+            if (Status == listProblem) Status = null;
+            listProblem = null;
         }
-        catch (Exception e) { SetStatus(Problem(e)); }
+        catch (Exception e) { Status = listProblem = Problem(e); }
+        finally { Looking = false; Changed?.Invoke(); }
     }
 
     /// <summary>Starts a Jam with what plays here (if it's on Jellyfin), so the others hear it as soon as they join.</summary>
     public async Task StartAsync()
+    {
+        if (Starting) return;
+        Starting = true; SetStatus(null);
+        try { await StartOnce(); } finally { Starting = false; Changed?.Invoke(); }
+    }
+
+    async Task StartOnce()
     {
         // a group left over from an earlier try would make Jellyfin refuse a second one
         try { await Send("/SyncPlay/Leave", null); } catch { }

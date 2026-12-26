@@ -49,7 +49,7 @@ Mostly built: prove, finish, close.
 
 Also, found 25 Dec and seen in the code: phone Autoplay.kt, `added` is a HashSet, so past 400 marked songs `takeLast(200)` keeps any 200 instead of the newest; songs Autoplay chose then count as the listener's own. Built 26 Dec with AutoplayMarksTest, on squad/a3, lands after the beta.
 
-Written at the end: (25 Dec, not finished) every part done: 4j7, 1r1, 3j7, 1h7, 4k3, 2d1, 1y5, 3h2; they close once the release is on the shared branch. 3k1 closed 25 Dec. Open on the phone: 1d2 parts 3 and 5 (link walk), 3s4 part 9, 3g4 part 4 (size test again), 1o0 part 4, 1o6 part 3 (pictures). Queue lines read again against their proofs, 26 Dec: nothing missing beside these. For the main PC: 4j9 parts 8 and 9, which need a copy of the server's data.
+Written at the end: (25 Dec, not finished) every part done: 4j7, 1r1, 3j7, 1h7, 4k3, 2d1, 1y5, 3h2; they close once the release is on the shared branch. 3k1 closed 25 Dec. Open on the phone: 1d2 parts 3 and 5 (link walk), 3s4 part 9, 3g4 part 4 (size test again), 1o0 part 4, 1o6 part 3 (pictures). Queue lines read again against their proofs, 26 Dec: nothing missing beside these. For the main PC: 4j9 parts 8 and 9, which need a copy of the server's data. Added 26 Dec: 1h7 had a gap. An empty answer from the server was kept as a saved song; repaired on squad/a3 (db33ebd34), its phone tests and the offline walk have not answered yet.
 
 ## 3. Now Playing and Lyrics
 27 to 28 Dec · a1
@@ -65,7 +65,7 @@ Written at the end:
 
 Asks: 4k7, 4i4, 1d0, 1g2, 1g9, 1h4, 3s5
 
-Written at the end: 
+Written at the end: (26 Dec, not finished) every part done: 1d0, 1g2, 1h4. Open on the phone only, each a picture somebody has to look at: 4k7 parts 1, 3, 4, 5; 4i4 part 7; 1g9 part 3; 3s5 part 6. 3s5 part 4 (the same words on both sides) is open too. The station walk of 26 Dec had one red: five seconds after another song was put on, the station still counted the phone as listening. Cause not known; the walk now says how long leaving takes and runs again.
 
 ## 5. Speed, the phone first
 28 to 30 Dec · a1 and a3
@@ -76,7 +76,7 @@ Start, scrolling, first songs after sign-in, memory, Library; each measured befo
 
 For whoever has the main PC: time the Windows app's start once beside the last release with ipodsync/tools/loadtest/win-start.ps1 (1q4; the NUC and GitHub cannot run it).
 
-Written at the end: 
+Written at the end: (26 Dec, not finished) every part done: 1q4, 3o4, 3f5. Numbers in docs/BENCHMARKS.md. Open, waiting for the scroll walk beside the released beta: 3g0, 3g1, 3y8, 4i2 and 4l1 on the phone; 4l1 on the web parts 3, 4, 6, 9, 10. In the last measured phone run Search opened slower than in the beta (593 to 776 ms), cause not proven.
 
 ## 6. Every page once
 29 to 31 Dec · all, by page

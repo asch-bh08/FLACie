@@ -35,8 +35,8 @@ internal object SongMenuShort {
     private val STEPS = listOf("The DJ and this song", "Not for me", "Song info", "Fix the match", "✦ Hi-Res", "Save offline")
     fun opens(label: String) = STEPS.any { label.startsWith(it) }
 
-    /** The rows behind More in order, each once: Rate is the stars themselves here, so the long menu's own Rate… stays out. A row nobody thought of comes last, never lost. */
-    fun rest(rows: List<SheetItem>): List<SheetItem> = rows.filter { it.label !in EVERYDAY && it.label != "Rate…" }
+    /** The rows behind More in order, each once: Rate is the stars themselves here (a row with [SheetItem.stars]), so the long menu's own Rate stays out. A row nobody thought of comes last, never lost. */
+    fun rest(rows: List<SheetItem>): List<SheetItem> = rows.filter { it.label !in EVERYDAY && (it.label != "Rate" || it.stars >= 0) }
         .map { if (it.label.endsWith("…")) it.named(it.label.dropLast(1)) else it.named(it.label) }
         .sortedBy { r -> ORDER.indexOfFirst { r.label.startsWith(it) }.let { if (it < 0) ORDER.size else it } }
 

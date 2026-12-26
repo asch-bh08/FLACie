@@ -472,6 +472,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
     private fun finish(e: OfflineEntry, part: File, bytes: Long, conn: HttpURLConnection) {
         val older = if (e.ext.isEmpty()) null else fileFor(e)
         val expected = if (e.total > 0) e.total else bytes
+        // a server whose conversion fails answers well and sends nothing: that is no copy of a song (26 Dec)
+        if (part.length() == 0L) { part.delete(); throw IOException("incomplete (the server sent nothing)") }
         if (part.length() != expected) throw IOException("incomplete (${part.length()} of $expected bytes)")
         if (e.kbps > 0 && !OfflineQuality.whole(tailOf(part), e.durationMs)) { part.delete(); throw IOException("incomplete (the copy stopped early)") }
         // named by what the server sent this time: an older copy under this song's name may be of another kind (a FLAC fetched again as Opus)

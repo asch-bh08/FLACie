@@ -21,8 +21,8 @@ class SongMenuRowsTest {
     /** 4d7 (23 Dec): short first; behind More every other row, once, in the web's order, and one nobody listed last instead of lost. */
     @Test fun theRestIsAllThereOnceInOrder() {
         val rate = SheetItem("Rate", Glyph.STAR) {}.also { it.stars = 3 }
-        val all = listOf("Go to artist", "Go to album", "Start a radio from this", "Song info", "Share", "Remove from offline", "Not for me…").map { row(it) } + rate +
-            listOf("Rate…", "The DJ and this song…", "✦ Hi-Res version…", "Make a version", "Fix the match…", "Something new", "Select songs").map { row(it) }
+        val all = listOf("Go to artist", "Go to album", "Start a radio from this", "Song info", "Share", "Remove from offline", "Not for me").map { row(it) } + rate +
+            listOf("Rate", "The DJ and this song", "✦ Hi-Res version", "Make a version", "Fix the match", "Something new", "Select songs").map { row(it) }
         val out = SongMenuShort.rest(all)
         assertEquals(listOf("Start a radio from this", "Remove from offline", "Make a version", "Rate", "The DJ and this song", "Not for me", "Song info", "Fix the match", "✦ Hi-Res version", "Select songs", "Something new"), out.map { it.label })
         assertEquals(3, out.first { it.label == "Rate" }.stars); assertTrue(out.none { it.group != null })

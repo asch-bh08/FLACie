@@ -14,7 +14,7 @@ test('a normal account opens Import from the menu and can paste a link', async (
   await page.waitForTimeout(1500);
   await page.locator('.rail').getByRole('link', { name: 'Import music' }).click();
   await expect(page.getByRole('heading', { name: 'Import music' })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByLabel('Playlist or song link')).toBeVisible();
+  await expect(page.getByLabel(/playlist or song link/i)).toBeVisible();
   await expect(page.getByText(/turned off for your account/)).toBeVisible();
   // the server takes the link from this account (it refused with 403 before)
   const r = await page.request.post('/api/import/link', { data: { url: 'not a link' } });

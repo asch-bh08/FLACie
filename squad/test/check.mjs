@@ -91,6 +91,8 @@ async function onGitHub() {
 /** Walks of the phone app, each on its own emulator at GitHub. The walks travel in the message of a commit that exists only on walk/<account>. */
 async function onEmulators() {
   if (git(['status', '--porcelain', '--untracked-files=no', '--', ...AREAS]).out.trim()) throw new Refused('commit your changes first: GitHub tests commits', 2);
+  // (two walks in one pair of quotes ran the first only, the other was taken for its option and the run was green, 26 Dec: each is a walk of its own)
+  names.splice(0, names.length, ...names.flatMap((n) => n.trim().split(/(?<!--run)\s+(?=[a-z0-9-]+-android\.mjs)/)));
   if (!names.length || names.length > 6 || names.some((n) => !/^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$/.test(n) || !fs.existsSync(path.join(root, 'ipodsync/tools/loadtest', n.split(' ')[0])))) throw new Refused('name 1 to 6 walks from ipodsync/tools/loadtest, for example "smoke-android.mjs --only core"', 2);
   const tree = git(['rev-parse', 'HEAD^{tree}']).out.trim(), f = path.join(run, 'walks.json'), id = createHash('sha256').update([tree, ...names].join('\n')).digest('hex').slice(0, 24);
   const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; let sha = old[id], r = null;   // the same walks on the same code are never started twice, --replace or not: change something, or read that run

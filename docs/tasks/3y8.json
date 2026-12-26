@@ -63,7 +63,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "Opening run 51790123408: every page quicker than 16 Dec; Songs beside the last release: longest frame a third, work 871 to 758 ms a second, 26 Dec (docs/BENCHMARKS.md)",
-   "phone": null
+   "phone": "Runs 51895878015, 51912505349 beside b149.114, 26 Dec: every number within its limit. Search mixed: 620 and 776 ms, was 630 and 593. Songs scroll a third faster"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",

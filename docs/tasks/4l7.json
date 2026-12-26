@@ -3,7 +3,7 @@
   {
    "name": "Shared page: round Play on the cover, Shuffle, Share and More, as a playlist's page",
    "web": "looked at 390 and 1440 beside a playlist page",
-   "phone": null
+   "phone": "SharedPageUi stands in the playlist page's own FullPageScaffold: round Play, Shuffle, Share, More; opened at every size by PhoneFitTest in run 51929892380"
   },
   {
    "name": "It plays and saves, also with songs that are not here",

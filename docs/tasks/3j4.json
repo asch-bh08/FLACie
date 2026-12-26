@@ -1,0 +1,34 @@
+{
+ "parts": [
+  {
+   "name": "Now Playing's background behind the cover",
+   "web": "3h3a-calm-ground, 9 passed 23 Dec: the cover's own colour behind Now Playing at 390, 1366 and 1920, a white cover readable",
+   "phone": null
+  },
+  {
+   "name": "The six phone proofs still owed (1u4, 1o6, 1o0, 1n6, 1n7, 1s6)",
+   "web": "none: this part is about the phone app",
+   "phone": null
+  },
+  {
+   "name": "Radio picks itself up after a drop",
+   "web": "1z-radio-drops: held, dead, cut, hung up, restarted (full run 51492018426); KISS itself 7.7 minutes without a drop, longest wait 0.4 s, 24 Dec",
+   "phone": "radio-drops-android 14 of 14 in walk 51496276263, 24 Dec: line held, cut, dead and away for longer than 15 s"
+  },
+  {
+   "name": "Offline test of the 20 Dec beta repaired",
+   "web": "none: this part is about the phone app",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "fit check of the live website, run 51939498297: green at every size",
+   "phone": "PhoneFitTest green in run 51929892380, 26 Dec: every page at nine sizes, biggest letters too, and every width 300 to 1000"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

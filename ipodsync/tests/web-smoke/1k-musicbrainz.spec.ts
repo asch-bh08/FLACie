@@ -93,7 +93,7 @@ test.describe.serial('musicbrainz match', () => {
     await page.getByRole('tab', { name: 'Info' }).click();
     await expect(page.locator('#mb-match')).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('#mb-match')).toContainText('Your match: Lab 1', { timeout: 20_000 });
-    await page.getByRole('button', { name: 'Change…' }).click();
+    await page.getByRole('button', { name: 'Change' }).click();
     await expect(page.locator('.mb-results li')).toHaveCount(2, { timeout: 20_000 });
     expect(seen.length, 'answered from the cache').toBe(before);
 
@@ -112,7 +112,7 @@ test.describe.serial('musicbrainz match', () => {
     expect(caa.length, 'the Cover Art Archive is not asked until a cover is wanted').toBe(0);
     expect(await page.locator('img[src*="/art/ov"]').count()).toBe(0);
 
-    await page.getByRole('button', { name: 'Choose a cover…' }).click();
+    await page.getByRole('button', { name: 'Choose a cover' }).click();
     await expect(page.locator('.mb-pics li')).toHaveCount(1, { timeout: 20_000 });
     expect(caa).toContain('/coverartarchive.org/release/rel-lab');
     await page.getByRole('button', { name: 'Use this cover' }).click();

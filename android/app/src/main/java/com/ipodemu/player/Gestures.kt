@@ -96,7 +96,7 @@ fun SwipeRow(right: SwipeAction?, left: SwipeAction?, modifier: Modifier = Modif
     val limit = trigger * 1.5f
     var x by remember { mutableFloatStateOf(0f) }
     var armed by remember { mutableStateOf(false) }
-    // where the colour band is, so a swipe that does something throws 5A's sparks from it (2d8: "that style into every ... swpipoing")
+    // where the colour band is, so a swipe that does something throws 5A's sparks from it (2d8)
     val band = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     fun settle() { scope.launch { animate(x, 0f, animationSpec = spring(0.8f, Spring.StiffnessMediumLow)) { v, _ -> x = v } } }
     Box(

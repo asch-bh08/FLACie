@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Everything around the app's own buttons is tidier; the buttons themselves stay",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "A slow, failed or late answer looks finished: a waiting shape, then the page or a plain reason with Try again",
+   "web": "run 51925524585, 26 Dec: 1z-skeleton, 4l1-page-frame and the lost line, page gone and load specs green",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "fit check of the live website, run 51939498297: green at every size",
+   "phone": "PhoneFitTest green in run 51929892380, 26 Dec: every page at nine sizes, biggest letters too, and every width 300 to 1000"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

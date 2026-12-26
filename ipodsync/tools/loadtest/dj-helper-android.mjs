@@ -99,8 +99,9 @@ async function main() {
   check('something it cannot show: it says what it can', texts().some((t) => /make a playlist/.test(t)), texts().slice(0, 30).join(' | '));
   // 3. make a playlist: Playlists opens and the light is on New playlist, with its label
   check('asked again', await ask('how do I make a playlist')); await sleep(3500);
+  // (one read of a page still moving in can come back empty: four reds of a light that was there, 26 Dec)
+  const u = await waitUi((x) => has(x, 'Shown here: New playlist'), 15000, 700) ?? dump() ?? [];
   step('2-new-playlist');
-  const u = dump() ?? [];
   check('it says how, in the same words as the web', u.some((y) => label(y) === 'Name it in New playlist and press Create, then tick songs in any list to add them.'));
   const np = u.find((y) => label(y) === 'New playlist' && /Button|View/.test(y.cls)) ?? u.find((y) => label(y) === 'New playlist');
   check('Playlists is open with New playlist on it', !!np);
@@ -119,7 +120,7 @@ async function main() {
   // 6. the lit button pressed: the light and the question box go, they lay over what it opened (23 Dec, 3z5)
   const away = () => { const t = texts(); return !t.some((x) => /^Shown here:/.test(x)) && !t.includes('Close the DJ helper'); };
   check('asked for a playlist again', await ask('how do I make a playlist')); await sleep(3500);
-  { const lit = (dump() ?? []).find((y) => label(y) === 'Shown here: New playlist'); if (lit) tapAt(lit.cx, lit.cy); await sleep(1500); check('the lit button pressed: the light and the box are gone', !!lit && away(), texts().slice(0, 12).join(' | ')); }
+  { const lit = (await waitUi((x) => has(x, 'Shown here: New playlist'), 15000, 700) ?? []).find((y) => label(y) === 'Shown here: New playlist'); if (lit) tapAt(lit.cx, lit.cy); await sleep(1500); check('the lit button pressed: the light and the box are gone', !!lit && away(), texts().slice(0, 12).join(' | ')); }
   key('KEYCODE_BACK'); await sleep(800);
 
   // 1o9 (owner, 15 Dec: "…"): a library song's menu has Make a version, and it opens the styles FLACie Web offers

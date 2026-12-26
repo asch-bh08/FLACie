@@ -105,8 +105,10 @@ async function main() {
   // Previous does nothing; Next asks the other one
   // (looking at the screen takes so long here that the other one is gone by now, and alone the phone just skips: it is heard from again first)
   await other(st.id, 'beat', { turn: o.turn, shown: 0 }); await waitUi((n) => n.some((x) => / and .*listening$/.test(label(x))), 15000, 500); await other(st.id, 'beat', { turn: o.turn, shown: 0 });
-  await tapWord(/^Ask to skip$/); await sleep(2500); step('4-asked');
-  o = await other(st.id, 'beat', { turn: o.turn, shown: 0 }); check('Next is a request', o.ask?.kind === 'skip' && hear().title === o.song.title);
+  // (and it keeps checking in while the button is looked for and the picture is taken: gone for 15 s, the phone had nobody to ask and skipped, 26 Dec)
+  const stays = setInterval(() => other(st.id, 'beat', { turn: o.turn, shown: 0 }).catch(() => { }), 4000);
+  await tapWord(/^Ask to skip$/); await sleep(2500); step('4-asked'); clearInterval(stays);
+  o = await other(st.id, 'beat', { turn: o.turn, shown: 0 }); check('Next is a request', o.ask?.kind === 'skip' && hear().title === o.song.title, `asked: ${o.ask?.kind ?? 'nothing'}; there: ${o.people?.join(', ')}; ${hear().title} / ${o.song?.title}`);
   check('it says who it waits for', texts().some((x) => /^Waiting for .* 1 of 2$/.test(x)));
   other(st.id, 'beat', { turn: o.turn, shown: o.ask?.id }); await sleep(4000); step('5-countdown');
   check('20 seconds run once the other has it', texts().some((x) => /Skip anyway in \d+ s/.test(x)), texts().filter((x) => /anyway/.test(x)).join());
@@ -134,7 +136,9 @@ async function main() {
   // a song put on by hand leaves the station, and tells it so
   const nav = (dump() ?? []).find((x) => label(x).toLowerCase() === 'library' && x.cy >= 1900); if (nav) tapNode(nav); await sleep(1800); await tapWord(/^Songs$/); await sleep(2500);
   const row = (dump() ?? []).find((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1800); if (row) tapAt(500, row.cy); await sleep(5000);
-  const gone = await other(st.id, 'beat', { turn: 0 }); check('playing something else leaves the station', !!row && hear().title === label(row) && gone.people.length === 1, `${hear().title}, ${gone.people.join()}`); step('12-left');
+  // (how long it took is said: late on a busy emulator and never told are two different things, and this once looked only at one moment)
+  let gone; const tapped = Date.now(); do { gone = await other(st.id, 'beat', { turn: 0 }); if (gone.people.length === 1 && row && hear().title === label(row)) break; await sleep(500); } while (Date.now() - tapped < 10_000);
+  check('playing something else leaves the station', !!row && hear().title === label(row) && gone.people.length === 1, `${hear().title}, ${gone.people.join()}, ${5 + Math.round((Date.now() - tapped) / 1000)} s after the tap`); step('12-left');
   const bad = results.filter((x) => !x).length; console.log(`stations: ${results.length - bad} passed, ${bad} failed`);
   voice.close(); stopAll(); process.exit(bad ? 1 : 0);
 }

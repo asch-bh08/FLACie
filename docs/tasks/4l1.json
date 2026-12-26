@@ -42,18 +42,18 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "run 51925524585, 26 Dec: every web spec green, with the lost line, page gone, load and empty library ones",
    "phone": "PhoneFitTest's hard cases in run 51925524585, 26 Dec: empty lists, pages that are not there, very long names and nothing answering, smallest phone, tablet and on its side"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "fit check of the live website, run 51939498297: green at every size",
    "phone": "PhoneFitTest in run 51925524585, 26 Dec: every page at 320 wide, S22, tall, Fold shut and open, tablet, on its side and with the biggest letters"
   },
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "run 51926171928, 26 Dec, beside the release: every page drawn sooner or within 30 ms (Settings 84, was 54; Retro 90, was 82), 0 late frames",
-   "phone": null
+   "phone": "Runs 51895878015, 51912505349 beside b149.114, 26 Dec: every number within its limit. Search mixed: 620 and 776 ms, was 630 and 593. Songs scroll a third faster"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

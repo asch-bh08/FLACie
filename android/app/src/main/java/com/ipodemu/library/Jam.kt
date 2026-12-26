@@ -35,6 +35,9 @@ class Jam(private val app: App) {
     var people by mutableStateOf<List<String>>(emptyList()); private set
     var status by mutableStateOf<String?>(null); private set
     val inJam: Boolean get() = groupId != null
+    /** Asked to start a Jam, or (by a press) to look for one, and no answer yet: the button says so and takes no second press (the web's Jam, the same). */
+    var starting by mutableStateOf(false); private set
+    var looking by mutableStateOf(false); private set
 
     private val prefs get() = app.prefs
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -63,8 +66,13 @@ class Jam(private val app: App) {
         withContext(Dispatchers.Main) { groups = out; status = JamStatus.afterList(status, listProblem); listProblem = null }
     }
 
+    /** Look again, pressed. The page's own look every five seconds is quiet. */
+    fun lookAgain() { if (!looking) { looking = true; loadGroups().invokeOnCompletion { main.post { looking = false } } } }
+
     /** Starts a Jam with what plays here (if it's on Jellyfin), so the others hear it as soon as they join. */
-    fun start() = scope.launch {
+    fun start() { if (!starting) { starting = true; startOnce().invokeOnCompletion { main.post { starting = false } } } }
+
+    private fun startOnce() = scope.launch {
         setStatus(null)   // (an old word about something else: the web clears it too)
         try { post("/SyncPlay/New", JSONObject().put("GroupName", "${prefs.accountUserName.ifBlank { "FLACie" }}'s Jam")) } catch (e: Exception) { setStatus(problem(e)); return@launch }
         delay(800)

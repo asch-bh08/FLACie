@@ -399,7 +399,7 @@ fun sleepSheet(app: com.ipodemu.App): SheetSpec {
     items += SheetItem("End of this album", Glyph.CLOCK, selected = p.sleepMode == com.ipodemu.playback.SleepMode.END_OF_ALBUM) { p.setSleepEndOfAlbum() }
     for (m in listOf(15, 30, 60, 90, 120)) items += SheetItem("$m minutes", Glyph.CLOCK) { p.setSleepTimer(m) }
     if (armed) items += SheetItem("Off", Glyph.CLOSE) { p.setSleepTimer(0) }
-    return SheetSpec("Sleep Timer", if (armed) sleepStatus(app) else "Off", items)
+    return SheetSpec("Sleep timer", if (armed) sleepStatus(app) else "Off", items)
 }
 
 /** What the timer is waiting for and how long is left, for the sheet and the chip. */

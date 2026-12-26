@@ -13,7 +13,7 @@
   {
    "name": "Every known problem repaired",
    "web": "baseline.txt is empty and fit run 51893173231 green 26 Dec with no problem let through",
-   "phone": null
+   "phone": "fit-phone-baseline.txt has no entry left, and PhoneFitTest, which fails on any problem not in it, is green in run 51929892380, 26 Dec"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

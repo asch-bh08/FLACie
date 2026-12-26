@@ -46,7 +46,7 @@ for (let i = 0; i < 60 && !((await jam()).sockets.tester > 0); i++) await sleep(
 if (!((await jam()).sockets.tester > 0)) fail("the phone's line to Jellyfin");
 const songs = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=3`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items.map((x) => x.Id);
 await dad('New', { GroupName: "Dad's Jam" }); await dad('SetNewQueue', { PlayingQueue: songs, PlayingItemPosition: 0, StartPositionTicks: 0 });
-await tap(/^Library$/, 60000); await sleep(1500); await tap(/^Jams$/); await sleep(1500); await tap(/^Start a jam/); await sleep(1500); await tap(/^Join$/);
+await tap(/^Library$/, 60000); await sleep(1500); await tap(/^Jams$/); await sleep(1500); await tap(/^Start a jam/i); await sleep(1500); await tap(/^Join$/);
 await inLine('joined', 40000);
 for (let i = 1; i <= 2; i++) { await dad('Pause'); await sleep(2500); if (await off()) fail('the phone pauses with the group'); await dad('Unpause'); await sleep(2500); await inLine(`pause and play ${i}`, 8000); }
 await jam('?skew=1500'); const fell = await off(); if (!fell || Math.abs(fell.ms) < 1000) fail(`behind the group after the jump (${JSON.stringify(fell)})`); console.log(`ok: ${fell.ms} ms off, by itself`);

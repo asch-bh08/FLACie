@@ -51,9 +51,9 @@ else
             {
                 <h2 class="k-section">Listen <i>together</i></h2>
                 <p class="hint">Everyone in a Jam hears the same song at the same moment, and anyone can play, pause, skip or add songs.</p>
-                <button class="k-btn primary jam-start" @onclick="jam.StartAsync"><Icon Name="jam" Size="20" />Start a Jam</button>
+                <button class="k-btn primary jam-start" @onclick="jam.StartAsync" disabled="@jam.Starting"><Icon Name="jam" Size="20" />@(jam.Starting ? "Starting…" : "Start a Jam")</button>
                 <h3 class="jam-h3">Join one</h3>
-                @if (jam.Groups.Count == 0) { <p class="hint">No Jams going on right now. <button class="rs-clear" @onclick="jam.LoadGroupsAsync">Look again</button></p> }
+                @if (jam.Groups.Count == 0) { <p class="hint">No Jams going on right now. <button class="rs-clear" @onclick="jam.LoadGroupsAsync" disabled="@jam.Looking">@(jam.Looking ? "Looking…" : "Look again")</button></p> }
                 <div class="jam-groups">
                     @foreach (var g in jam.Groups)
                     {

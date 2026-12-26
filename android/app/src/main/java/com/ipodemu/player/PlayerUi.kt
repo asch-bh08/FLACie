@@ -86,6 +86,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -103,6 +104,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -142,7 +145,7 @@ import kotlinx.coroutines.launch
 // ---- navigation state ---------------------------------------------------------------------------------------------
 
 enum class LibKind(val title: String) {
-    SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists"), PLAYLISTS("Playlists"), GENRES("Genres"), MEMOS("Voice Memos"),
+    SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists"), PLAYLISTS("Playlists"), GENRES("Genres"), MEMOS("Voice memos"),
     JELLYFIN("Jellyfin"), PLEX("Plex"), NAS("NAS only"),
 }
 
@@ -962,14 +965,14 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
         }
     }
     items += extra.filter { it.group != G.MORE && it.enabled }   // (this list is the iPod skins' too: only what can be done)
-    if (t.isMusic) items += SheetItem("Not for me…", Glyph.CLOSE, group = G.FOR_YOU) {
+    if (t.isMusic) items += SheetItem("Not for me", Glyph.CLOSE, group = G.FOR_YOU) {
         nav.sheet = SheetSpec("Not for me", t.title, listOf(
             SheetItem("Less like this", Glyph.MORE) { app.listened(com.ipodemu.library.ListenKind.LESS_LIKE_THIS, t); app.ui.say("Fewer songs like “${t.title}”") },
             SheetItem("Never pick this song", Glyph.CLOSE) { thumbsDown(app, t) },
         ))
     }
     // the iPod skins keep their list as it was: the four first (favourite last), then the rows, More… one tap further in
-    val more = SheetItem("More…", Glyph.MORE) { nav.sheet = trackMoreSheet(app, nav, t) }
+    val more = SheetItem("More", Glyph.MORE) { nav.sheet = trackMoreSheet(app, nav, t) }
     val classic = listOf(SheetItem("Play next", Glyph.PLAY, onClick = tiles[0].onClick), tiles[1], tiles[3], tiles[2]) + items + extra.filter { it.group == G.MORE } + more
     // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday actions, then More for this song with everything else, a step further
     val again = { openTrackSheet(app, nav, t, extra) }
@@ -992,11 +995,11 @@ private fun openTrackMore(nav: PlayerNav, t: Track, rest: List<SheetItem>, back:
 /** More… on a song menu (the web's is the same four, in the same order): Rate…, The DJ and this song…, ✦ Hi-Res version…, Fix the match…. */
 private fun trackMoreSheet(app: App, nav: PlayerNav, t: Track): SheetSpec {
     val items = ArrayList<SheetItem>()
-    items += SheetItem("Rate…", Glyph.STAR, group = SongMenuGroups.FOR_YOU) { nav.sheet = ratingSheet(app, t) }
-    if (djSongAvailable(app, t)) items += SheetItem("The DJ and this song…", Glyph.DJ, group = SongMenuGroups.FOR_YOU) { nav.sheet = djSongSheet(app, t) }
-    if (hiResAllowed(app, t)) items += SheetItem("✦ Hi-Res version…", Glyph.DOWNLOAD, group = SongMenuGroups.MORE) { nav.sheet = hiResAsk(app, t) }
+    items += SheetItem("Rate", Glyph.STAR, group = SongMenuGroups.FOR_YOU) { nav.sheet = ratingSheet(app, t) }
+    if (djSongAvailable(app, t)) items += SheetItem("The DJ and this song", Glyph.DJ, group = SongMenuGroups.FOR_YOU) { nav.sheet = djSongSheet(app, t) }
+    if (hiResAllowed(app, t)) items += SheetItem("✦ Hi-Res version", Glyph.DOWNLOAD, group = SongMenuGroups.MORE) { nav.sheet = hiResAsk(app, t) }
     if (RemixUi.available(app, t)) items += SheetItem("Make a version", Glyph.EQ, group = SongMenuGroups.MORE) { RemixUi.open(app, nav, t) }
-    if (t.isMusic) items += SheetItem("Fix the match…", Glyph.SEARCH, group = SongMenuGroups.MORE) { musicBrainzSheet(app, nav, t) }
+    if (t.isMusic) items += SheetItem("Fix the match", Glyph.SEARCH, group = SongMenuGroups.MORE) { musicBrainzSheet(app, nav, t) }
     return SheetSpec(t.title, "More", items)
 }
 
@@ -1046,7 +1049,7 @@ internal fun playlistPicker(app: App, nav: PlayerNav, t0: Track): SheetSpec {
     val items = ArrayList<SheetItem>()
     // on the kit (owner, 26 Nov: the old list was outdated): New playlist first, then each playlist as a list row with its cover and its size;
     // one that already has the song says so and is ticked
-    items += SheetItem("New playlist…", Glyph.PLUS, tile = true) { nav.nameDialog = { name -> val p = ud.createPlaylist(name, t.path); app.ui.say("Added “${t.title}” to $name", "Undo") { ud.removeFromPlaylist(p.id, t.path) } } }
+    items += SheetItem("New playlist", Glyph.PLUS, tile = true) { nav.nameDialog = { name -> val p = ud.createPlaylist(name, t.path); app.ui.say("Added “${t.title}” to $name", "Undo") { ud.removeFromPlaylist(p.id, t.path) } } }
     com.ipodemu.library.SharedWithYou.editable(shownPlaylists(app)).forEach { p ->
         // the cover from the first few songs only: this list is built on the tap that opens it
         val cover = com.ipodemu.playback.BrowseTree.playlistCover(p.paths.asSequence().take(8).mapNotNull { app.library.resolve(it, ud.meta[it]) }.toList())
@@ -1443,8 +1446,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 }
             } else item {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlossPill("Shuffle All", { val s = lib.songs(); if (s.isNotEmpty()) { app.player.shuffleAll(s) } }, icon = Glyph.SHUFFLE, height = 32.dp)
-                    // shuffles what is queued after the song playing; off puts the queue back in order (Shuffle All starts a new shuffled queue)
+                    GlossPill("Shuffle all", { val s = lib.songs(); if (s.isNotEmpty()) { app.player.shuffleAll(s) } }, icon = Glyph.SHUFFLE, height = 32.dp)
+                    // shuffles what is queued after the song playing; off puts the queue back in order (Shuffle all starts a new shuffled queue)
                     GlossPill(if (snap.shuffle) "Shuffle on" else "Shuffle off", { app.shuffleTap() }, icon = Glyph.SHUFFLE, height = 32.dp, primary = snap.shuffle)
                     GlossPill("Liked songs", { nav.push(Screen.Detail(DetailKind.FAVORITES)) }, icon = Glyph.HEART, height = 32.dp)
                     GlossPill("Recent", { nav.push(Screen.Detail(DetailKind.RECENT)) }, icon = Glyph.CLOCK, height = 32.dp)
@@ -1534,7 +1537,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                     MenuRow("Albums", Glyph.ALBUM, "${lib.albums().size}") { nav.push(Screen.Lib(LibKind.ALBUMS)) }
                     MenuRow("Songs", Glyph.NOTE, "${lib.songs().size}") { nav.push(Screen.Lib(LibKind.SONGS)) }
                     MenuRow("Genres", Glyph.STAR, "${lib.genres().size}") { nav.push(Screen.Lib(LibKind.GENRES)) }
-                    MenuRow("Voice Memos", Glyph.MIC, "${lib.memos.size}") { nav.push(Screen.Lib(LibKind.MEMOS)) }
+                    MenuRow("Voice memos", Glyph.MIC, "${lib.memos.size}") { nav.push(Screen.Lib(LibKind.MEMOS)) }
                     if (lib.jellyfinTracks.isNotEmpty()) MenuRow("Jellyfin", Glyph.JELLYFIN, "${lib.jellyfinTracks.size}") { nav.push(Screen.Lib(LibKind.JELLYFIN)) }
                     if (lib.plexTracks.isNotEmpty()) MenuRow("Plex", Glyph.PLEX, "${lib.plexTracks.size}") { nav.push(Screen.Lib(LibKind.PLEX)) }
                     lib.nasOnlyTracks().takeIf { it.isNotEmpty() }?.let { n -> MenuRow("NAS only", Glyph.NAS, "${n.size}") { nav.push(Screen.Lib(LibKind.NAS)) } }
@@ -1594,7 +1597,7 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
             }
             androidx.compose.foundation.text.BasicTextField(field, { field = it; app.ui.searchQuery = it.text; if (it.text.isNotEmpty()) app.ui.homeSearching = true },
                 Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { typing = it.isFocused }.semantics { contentDescription = "Search" },
-                singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                singleLine = true, textStyle = TextStyle(fontFamily = DesignFonts.sans, color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 // the keyboard's search key opens all the results, as "All results" does (owner, 6 Dec: it only hid the keyboard)
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keys?.hide(); onSubmit() }))
@@ -2348,7 +2351,7 @@ private fun PlaylistsList(nav: PlayerNav) {
         item {
             if (LocalStyle.current.modern) NewPlaylistRow(nav)
             else IpodRow({ nav.nameDialog = { ud.createPlaylist(it) } }, height = 52.dp, leading = { IconTile(Glyph.PLUS, size = 44.dp) }) { hi ->
-                KitTxt("New Playlist…", KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else sc.accent, weight = FontWeight.Medium)
+                KitTxt("New playlist", KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else sc.accent, weight = FontWeight.Medium)
             }
         }
         item {
@@ -4286,7 +4289,7 @@ internal fun catalogSongSheet(app: App, nav: PlayerNav, artist: String, title: S
     items += SheetItem(if (app.userData.isFavorite(stub)) "Remove from liked songs" else "Add to liked songs", Glyph.HEART, tile = true) { heartCatalog(app, artist, title, album, durationMs) }
     items += SheetItem("Add to playlist", Glyph.PLUS, tile = true) { addCatalogTo(app, nav, artist, title, album, durationMs) }
     // (no Download: a tap plays it and saves it as it plays; owner, 10 Dec night)
-    if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res version…", Glyph.DOWN) {
+    if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res version", Glyph.DOWN) {
         nav.sheet = SheetSpec("Get “$title” in Hi-Res?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). Only “$title” is downloaded, as a separate [Hi-Res] copy. If no Hi-Res copy exists you get the normal quality instead.", listOf(
             SheetItem("Get Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(artist, title, album, durationMs, hiRes = true) },
             SheetItem("Cancel", Glyph.CLOSE) { },
@@ -4524,7 +4527,7 @@ private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
     val q = remember(snap.track?.path, snap.index, snap.count, snap.rev, app.player.exo.mediaItemCount, LocalLibRev.current) { app.player.queueTracks() }
     val keys = remember(q) { QueueKeys.of(q.map { it.path }) }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Up Next", nav, showBack = true) { if (q.isNotEmpty()) GlossPill("Clear", { clearQueueWithUndo(app); nav.pop() }, height = 30.dp) }
+        TopBar("Up next", nav, showBack = true) { if (q.isNotEmpty()) GlossPill("Clear", { clearQueueWithUndo(app); nav.pop() }, height = 30.dp) }
         if (q.isEmpty()) { EmptyState("The queue is empty"); return@Column }
         // opens on the song playing now (what already played stays above it)
         val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = snap.index.coerceIn(0, q.size - 1))
@@ -4657,18 +4660,22 @@ internal fun AccountAction() {
     LaunchedEffect(nav?.accountAskAt, leaving) {
         if (nav != null && !leaving && AccountAsk.fresh(nav.accountAskAt, android.os.SystemClock.uptimeMillis())) { nav.accountAskAt = 0L; closing = false; opened++; open = true }
     }
-    Box {
+    val again = { closing = false; opened++; open = true }
+    val spot = remember { FloatArray(4) }   // where the button is on the screen, for a tap its menu's window catches
+    val view = androidx.compose.ui.platform.LocalView.current
+    Box(Modifier.onGloballyPositioned { val r = it.boundsInWindow(); val at = IntArray(2); view.rootView.getLocationOnScreen(at); spot[0] = r.left + at[0]; spot[1] = r.top + at[1]; spot[2] = r.right + at[0]; spot[3] = r.bottom + at[1] }) {
         // as on the web: the account button opens a small menu (it opened the Account page); Settings is in it, so it is a tap away on every screen
         // bigger to press (owner, 13 Dec: "…"): a 56 dp target, a 40 dp dot, drawn above the hero
         Box(Modifier.lively().zIndex(2f).size(56.dp).clip(CircleShape).semantics { contentDescription = if (name.isNotEmpty()) "Account: $name" else "Account"; stateDescription = if (open) "Menu open" else "" }
             // a tap counts even while the list under it settles (owner, 20 Dec, 3d1: Library's took two or three tries after a scroll)
-            .sureTap(if (name.isNotEmpty()) "Account: $name" else "Account") { if (nav == null) app.ui.accountOpen = true else if (open && !closing) open = false else { closing = false; opened++; open = true } }, contentAlignment = Alignment.Center) {
+            .sureTap(if (name.isNotEmpty()) "Account: $name" else "Account") { if (nav == null) app.ui.accountOpen = true else if (open && !closing) open = false else again() }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(if (name.isNotEmpty()) sc.accent else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
                 if (name.isNotEmpty()) KitTxt(name.take(1).uppercase(), KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.Bold)
                 else GlyphIcon(Glyph.ARTIST, Modifier.size(22.dp), sc.onBg)
             }
         }
-        if (open && nav != null) androidx.compose.runtime.key(opened) { AccountMenu(name, closing, onClosing = { closing = true }, onClose = { open = false; closing = false }) { pick ->
+        // (each menu shuts only its own opening: one that was up in the very frame of the tap shut the new one with it, 26 Dec)
+        if (open && nav != null) androidx.compose.runtime.key(opened) { val mine = remember { opened }; AccountMenu(name, closing, isClosing = { closing }, onClosing = { closing = true }, onClose = { if (opened == mine) { open = false; closing = false } }, onAgain = { x, y -> (x >= spot[0] && x < spot[2] && y >= spot[1] && y < spot[3]).also { if (it) again() } }) { pick ->
             closing = false
             open = false
             when (pick) {
@@ -4691,7 +4698,7 @@ fun accountPicks(signedIn: Boolean): List<AccountPick> = AccountPick.entries.fil
 
 /** The account menu: a small card under the button, as on the web; a tap outside or Back closes it. */
 @Composable
-private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, onClose: () -> Unit, onPick: (AccountPick) -> Unit) {
+private fun AccountMenu(name: String, closing: Boolean, isClosing: () -> Boolean, onClosing: () -> Unit, onClose: () -> Unit, onAgain: (Float, Float) -> Boolean, onPick: (AccountPick) -> Unit) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val kind = when (app.prefs.accountKind) { "nas" -> "NAS"; "" -> "Not signed in"; else -> "Jellyfin" }
@@ -4707,6 +4714,14 @@ private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, o
     val roll: () -> Unit = { if (!closing) { onClosing(); scope.launch { if (Tweaks.motion) out.animateTo(0f, unfoldClose()); onClose() } } }
     androidx.compose.ui.window.Popup(alignment = if (narrow) Alignment.TopCenter else Alignment.TopEnd, offset = androidx.compose.ui.unit.IntOffset(0, 140), onDismissRequest = roll,
         properties = androidx.compose.ui.window.PopupProperties(focusable = !closing)) {
+        // Android hands over the touch a frame or more after the menu says it is no longer in the way; a tap on the button in between still lands in this
+        // window, which knows where on the screen it was: on the button it opens the menu again (3t8: with slow frames two of three were lost)
+        val win = androidx.compose.ui.platform.LocalView.current.rootView
+        val rolling by rememberUpdatedState(isClosing); val reopen by rememberUpdatedState(onAgain)
+        DisposableEffect(win) {
+            win.setOnTouchListener { _, e -> e.actionMasked == android.view.MotionEvent.ACTION_DOWN && rolling() && reopen(e.rawX, e.rawY) }
+            onDispose { win.setOnTouchListener(null) }
+        }
         // at most the screen less a margin, scrolling: on a phone on its side at big text Sign out was below the screen (SheetFit)
         Column((if (narrow) Modifier.padding(horizontal = 8.dp).width((cfg.screenWidthDp - 16).dp) else Modifier.padding(end = 8.dp).widthIn(min = 300.dp, max = 340.dp))
             .heightIn(max = SheetFit.popupMaxHeight(cfg.screenHeightDp.toFloat()).dp).unfold(Unit, out.asState(), up = false)

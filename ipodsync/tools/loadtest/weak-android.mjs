@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -31,8 +31,6 @@ const stopMock = () => { if (mock) { try { mock.kill('SIGKILL'); } catch { } moc
 process.on('exit', stopMock);
 
 const launch = () => sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-const tapNav = (name) => { const ui = dump(); const n = ui && ui.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
-const openSongs = async () => { if (!tapNav('Library')) return false; await sleep(1500); const ui = dump(); const chip = ui && find(ui, /^Songs$/); if (chip) { tapNode(chip); await sleep(1500); } return true; };
 // the line back: full speed, no delay, Wi-Fi on, full bars
 const lineNormal = () => {
   adb(['emu', 'network', 'speed', 'full'], { quiet: true }); adb(['emu', 'network', 'delay', 'none'], { quiet: true });
@@ -85,7 +83,11 @@ async function main() {
   check('Quick Connect sign-in completes', !!gone);
 
   // a song plays from the list
-  for (let i = 0; i < 40; i++) { ui = dump(); if (ui && ui.some((n) => /^Song \d+$/.test(label(n)))) break; await openSongs(); await sleep(2000); }
+  for (let i = 0; i < 8; i++) {
+    ui = dump(); if (ui?.some((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1800)) break;
+    const lib = ui?.find((n) => label(n).toLowerCase() === 'library' && n.cy >= 1900); if (lib) { tapNode(lib); await sleep(2000); }
+    await openSongs(); await sleep(1500);
+  }
   let played = false;
   for (let i = 0; i < 5 && !played; i++) {
     const row = (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1800)[0];

@@ -32,6 +32,8 @@
     [Parameter] public Track? Track { get; set; }
     /// <summary>Extra CSS class for the spot the tag sits in.</summary>
     [Parameter] public string? Class { get; set; }
+    /// <summary>An album's page (4l8): a download that runs says so, one that is in says nothing more: the song looks like the others.</summary>
+    [Parameter] public bool NoRecent { get; set; }
 
     string key = "", keyFor = "";
     long cloudAddedMs;
@@ -57,7 +59,7 @@
         }
     }
 
-    DownloadTagStatus Current(long now) => key.Length == 0 ? DownloadTagStatus.None : Dls.StatusOfKey(Session, key, cloudAddedMs, now);
+    DownloadTagStatus Current(long now) => key.Length == 0 ? DownloadTagStatus.None : Dls.StatusOfKey(Session, key, cloudAddedMs, now) is var s && NoRecent && s.State == DownloadTagState.Recent ? DownloadTagStatus.None : s;
 
     void Unsubscribe() { if (subscribedTo is not null && onChanged is not null) Dls.Unsubscribe(subscribedTo, onChanged); subscribedTo = null; }
     public void Dispose() => Unsubscribe();

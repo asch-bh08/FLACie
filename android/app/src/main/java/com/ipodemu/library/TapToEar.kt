@@ -25,11 +25,15 @@ object TapToEar {
 
     private val infos = java.util.concurrent.ConcurrentHashMap<String, Info>()
     fun remember(t: Track, i: Info) { infos[t.path] = i }
+    fun known(t: Track): Info? = infos[t.path]
 
     /** "Streaming · YouTube · AAC 131k", or plain "Streaming" for a stream we know nothing more about. */
-    fun label(t: Track): String = infos[t.path]?.let { i ->
-        listOfNotNull("Streaming", sourceName(i.source), listOf(i.format, if (i.kbps > 0) "${i.kbps}k" else "").filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }).joinToString(" · ")
-    } ?: "Streaming"
+    fun label(t: Track): String = infos[t.path]?.let { i -> listOfNotNull("Streaming", sourceName(i.source), formatOf(i)).joinToString(" · ") } ?: "Streaming"
+
+    /** "Streaming · AAC 131k": a row's label, the format without where it comes from (4l8; the web's StreamLabel.Row). */
+    fun rowLabel(i: Info): String = listOfNotNull("Streaming", formatOf(i)).joinToString(" · ")
+
+    private fun formatOf(i: Info): String? = listOf(i.format, if (i.kbps > 0) "${i.kbps}k" else "").filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
 
     private fun sourceName(s: String) = when (s.lowercase()) { "youtube" -> "YouTube"; "soundcloud" -> "SoundCloud"; "" -> null; else -> s }
 

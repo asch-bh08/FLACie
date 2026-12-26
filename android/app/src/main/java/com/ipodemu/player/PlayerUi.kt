@@ -156,6 +156,8 @@ sealed interface Screen {
     data class EditPlaylist(val id: String) : Screen
     /** A ready-made playlist from FLACie Web (owner, 2 Nov): its id, and its name to show while it loads. */
     data class Made(val id: String, val name: String) : Screen
+    /** The songs behind a FLACie share link (4l7): the link, and its name to show while it is read (SharedPageUi.kt). */
+    data class Shared(val link: String, val name: String) : Screen
     /** A song from the online catalog, before it is downloaded (owner, 6 Nov): its big cover, full title, artist, album, year and length, and its other versions. */
     data class CatalogSong(val song: com.ipodemu.library.WebCatalog.Song, val versions: List<com.ipodemu.library.WebCatalog.Song>) : Screen
     /** An album the library lacks, from the catalogue: its page, downloaded only from its button (owner, 6 Nov: a tap downloaded it). */
@@ -656,6 +658,7 @@ private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
         is Screen.Detail -> DetailScreen(screen, nav, snap)
         is Screen.EditPlaylist -> EditPlaylistScreen(screen.id, nav, snap)
         is Screen.Made -> MadeScreen(screen, nav, snap)
+        is Screen.Shared -> SharedScreen(screen, nav, snap)
         // found online: its cover's colour as an album in the library wears it, the marks and Play too (1o6, 25 Dec)
         is Screen.CatalogSong -> CoverColouredIf(LocalStyle.current.modern, screen.song.artUrl) { CatalogSongScreen(screen, nav, snap) }
         is Screen.CatalogAlbum -> CoverColouredIf(LocalStyle.current.modern, screen.album.artUrl) { CatalogAlbumScreen(screen, nav, snap) }
@@ -768,8 +771,12 @@ fun TrackRow(
     // a song that is no file here is just a song: its row says nothing about that, as the web's (4l0)
     @Suppress("NAME_SHADOWING") val owned = owned || com.ipodemu.library.TapToEar.byName(t)
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
-    // (on its album's page nor of a download nobody asked for: "Couldn't download" stood under every one)
-    val tagged = !(index != null && com.ipodemu.library.TapToEar.byName(t)) && isTagged(t, showNew = !badgeShown && look == null)
+    // an album's song that is no file here: once it can be heard its row says what it streams as (4l8)
+    val coming = index != null && com.ipodemu.library.TapToEar.byName(t)
+    val heard = if (coming) rememberHeard(t.title, t.artist, albumHearing) else null
+    // on an album's page a song whose file is in looks like every other one: no Streaming badge, no "Recently downloaded" (4l8); a download that runs still says so
+    val quiet = LocalQuietCloud.current
+    val tagged = !coming && isTagged(t, showNew = !quiet && !badgeShown && look == null, showRecent = !quiet)
     val offlineDim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(t.path, snap.signal) { app.player.onPhone(t) }
     val right = remember(t, fav, rCode, hw) { if (hw) null else swipeAction(rCode, app, t, fav) }
     val left = remember(t, fav, lCode, hw) { if (hw) null else swipeAction(lCode, app, t, fav) }
@@ -832,7 +839,7 @@ fun TrackRow(
                     if (!narrow && Tweaks.badges) { fmtLabel?.let { PlTag(it, if (hiRes) TagKind.HIRES else TagKind.PLAIN) }; if (!owned) { if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) else SourceBadge(t.source) } }
                 } else {
                     if (hiRes && !narrow) HiResBadge()
-                    if (!narrow && !owned) SourceBadge(t.source)
+                    if (!narrow && !owned && !(quiet && cloud)) SourceBadge(t.source)
                 }
                 // times are DM Mono in design I, so the columns of digits line up
                 if (timed) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 13f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
@@ -859,7 +866,8 @@ fun TrackRow(
             val sub = remember(t.artist, t.album, kind, dropAlbum) { NoCut.songLine(kind, t.artist, t.album, dropAlbum) }
             val tooLong = remember(t.path, kind, rowWidth, cfg.fontScale) { { dropAlbum = true } }
             val lead = look != null && narrow && Tweaks.badges
-            if (owned) { if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong) }
+            if (heard != null) { val said = com.ipodemu.library.TapToEar.rowLabel(heard); KitTxt(if (narrow || sub.isEmpty()) said else "$said · $sub", KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else StreamingInk) }
+            else if (owned) { if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong) }
             else if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 fmtLabel?.let { PlTag(it, if (hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) }
                 // the library's own source (Jellyfin) is the usual case and says nothing on a narrow row: it cut the artist short (owner, 13 Dec)
@@ -867,7 +875,7 @@ fun TrackRow(
                 if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
             } else if (look == null && narrow && Tweaks.badges) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (hiRes) HiResBadge(compact = true)
-                if (t.source != com.ipodemu.library.TrackSource.JELLYFIN) SourceBadge(t.source, compact = true)
+                if (t.source != com.ipodemu.library.TrackSource.JELLYFIN && !(quiet && cloud)) SourceBadge(t.source, compact = true)
                 if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
             } else if (look == null && narrow && hiRes) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HiResBadge(compact = true)
@@ -1558,8 +1566,10 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
     var typing by remember { mutableStateOf(false) }
     val fr = remember { FocusRequester() }
     if (focus) LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
-    var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(app.ui.searchQuery, androidx.compose.ui.text.TextRange(app.ui.searchQuery.length))) }
-    if (field.text != app.ui.searchQuery) field = androidx.compose.ui.text.input.TextFieldValue(app.ui.searchQuery, androidx.compose.ui.text.TextRange(app.ui.searchQuery.length))
+    // Home that shows its page has an empty box: the word typed in Search stood in it, with nothing found under it (3t5)
+    val word = if (greets && !app.ui.homeSearching) "" else app.ui.searchQuery
+    var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(word, androidx.compose.ui.text.TextRange(word.length))) }
+    if (field.text != word) field = androidx.compose.ui.text.input.TextFieldValue(word, androidx.compose.ui.text.TextRange(word.length))
     val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // the whole pill takes the tap, not only the line of text inside it (owner, 5 Dec: "…": a tap
     // on the icon, or above or below the words, did nothing)
@@ -1573,7 +1583,7 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
         GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), Color.White.copy(alpha = .8f))
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
             // whole words that fit, never cut off (owner, 7 Dec): the long line, then "Search", then nothing as the box narrows beside the song's chip
-            if (app.ui.searchQuery.isEmpty()) {
+            if (word.isEmpty()) {
                 val hint: @Composable () -> Unit = {
                     androidx.compose.foundation.layout.BoxWithConstraints {
                         val words = if (maxWidth >= 205.dp) "Search songs, albums, artists" else if (maxWidth >= 52.dp) "Search" else ""
@@ -1939,13 +1949,26 @@ fun SongList(
     val look = LocalPlaylistLook.current
     // a song the library lacks looks like any other song: no "Finding" or "Fetch" word, the same ink; it comes down quietly (an album's first songs
     // fetch themselves), and a tap plays it, with the rest of them after it (4l0); with no way to reach it, it is asked for (owner, 15 Dec: "…")
+    // an album's missing songs are asked for as they show, three at a time: one that can be heard says so (4l8)
+    val hearing = remember { kotlinx.coroutines.sync.Semaphore(3) }
     val missingRow: @Composable (String, String) -> Unit = { t, a ->
+        val heard = if (missingBefore.isEmpty()) null else rememberHeard(t, a, hearing)
         IpodRow({
             val from = missing.indexOfFirst { it.first == t && it.second == a }
-            val queue = otherSongs(app)?.let { other -> (if (from < 0) listOf(t to a) else missing.drop(from)).mapNotNull { (mt, ma) -> other(com.ipodemu.library.RadioStations.Song(mt, ma, 0)) } }.orEmpty()
-            if (queue.isEmpty()) app.library.requestDownload(a, t, "", 0) else app.player.play(queue, 0, context = nav.playContext)
+            val other = otherSongs(app)
+            val stream = { (mt, ma): Pair<String, String> -> other?.invoke(com.ipodemu.library.RadioStations.Song(mt, ma, 0)) }
+            // an album goes on in its own order, its missing songs in their places
+            val (queue, at) = if (other == null) emptyList<Track>() to 0 else if (from >= 0) missing.drop(from).mapNotNull(stream) to 0 else albumWhole(tracks, missingBefore, t to a, stream)
+            if (queue.isEmpty()) app.library.requestDownload(a, t, "", 0) else app.player.play(queue, at, context = nav.playContext)
         }, height = 56.dp) {
-            Column { KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = if (full) 2 else 1); KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1) }
+            Column {
+                KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = if (full) 2 else 1)
+                if (heard == null) KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1)
+                else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PlTag(com.ipodemu.library.TapToEar.rowLabel(heard), TagKind.CLOUD, small = true)
+                    KitTxt(a, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = sc.onBgDim, maxLines = 1)
+                }
+            }
         }
     }
     // choosing several songs: Select in a song's sheet starts it; a tap then ticks a row; the bar at the bottom acts on them all (as on the web)
@@ -1986,7 +2009,7 @@ fun SongList(
             missingBefore[tracks.size]?.let { last -> item { Column { last.forEach { (mt, ma) -> missingRow(mt, ma) } } } }
         }
         if (whenEmpty != null && tracks.isEmpty() && missing.isEmpty()) item(contentType = "none") { whenEmpty() }
-        else item { CountFooter(songCount(tracks.size) + totalTime(tracks)) }
+        else if (tracks.isNotEmpty() || missing.isEmpty()) item { CountFooter(songCount(tracks.size) + totalTime(tracks)) }   // (not "0 songs" over the ones that stream)
         if (missing.isNotEmpty()) {
             item { SectionHeader("More from this playlist") }
             item {
@@ -2504,7 +2527,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     // a playlist and Favourites in the web's playlist look (PlaylistLookUi.kt): covers on the rows (the songs come from many albums), a card, calm tags
     val listLook = LocalStyle.current.modern && (d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || d.kind == DetailKind.FAVORITES)
     val look = if (listLook) rememberPlaylistLook(art) else null
-    androidx.compose.runtime.CompositionLocalProvider(LocalPlaylistLook provides look, LocalNoHearts provides (d.kind == DetailKind.FAVORITES)) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPlaylistLook provides look, LocalNoHearts provides (d.kind == DetailKind.FAVORITES), LocalQuietCloud provides (d.kind == DetailKind.ALBUM)) {
     // albums and artists in their cover's colours too, as playlists (owner, 15 Dec: "…")
     CoverColouredIf(LocalStyle.current.modern, art) {
         val heroPage = LocalStyle.current.modern && (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST || d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || listLook)
@@ -2599,6 +2622,7 @@ private fun likedActions(app: App, nav: PlayerNav, tracks: List<Track>, title: S
 /** What a page can do: Shuffle, Share and the rest, and what is only in its More. The same upright and beside the songs (there the header had buttons of its own, 24 Dec). */
 @Composable
 private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, nav: PlayerNav, userId: String?, djKey: String?, whole: List<Track> = tracks): Pair<List<PageAction>, List<SheetItem>> {
+    LocalPageActions.current?.let { return it }
     val app = LocalApp.current
     val isList = kind == DetailKind.USER || kind == DetailKind.FOLDER
     val listId = userId ?: "folder:$title"
@@ -2945,7 +2969,7 @@ private val SLOT_ROW_KINDS = setOf("Album", "Artist", "Genre")
 internal fun isKind(label: String, kind: String) = label == kind || label.startsWith("$kind ·")
 
 @Composable
-private fun DetailHeader(art: String?, title: String, line1: String, line2: String, tracks: List<Track>, nav: PlayerNav, playlistId: String? = null, kind: String = "", djKey: String? = null, since: Long = 0L, whole: List<Track> = tracks) {
+internal fun DetailHeader(art: String?, title: String, line1: String, line2: String, tracks: List<Track>, nav: PlayerNav, playlistId: String? = null, kind: String = "", djKey: String? = null, since: Long = 0L, whole: List<Track> = tracks) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     // a playlist and Favourites: the web's playlist hero (PlaylistLookUi.kt)
@@ -3321,7 +3345,11 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
             // a normal search for that song, by its name and artist and then its name, as the web (owner, 13 Dec: "…"; 4l2): the song itself comes first with
             // its cover, the library's copy when there is one; an upload is played as it is (SearchScreen's linked)
             is com.ipodemu.library.LinkAnswers.Song -> LaunchedEffect(a) { if (com.ipodemu.library.LinkAnswers.stillHolds(app.ui.searchQuery, url)) { app.ui.linkedSong = a; app.ui.searchQuery = com.ipodemu.library.LinkAnswers.searchFor(a) } }
-            is com.ipodemu.library.LinkAnswers.ListOf -> {
+            is com.ipodemu.library.LinkAnswers.ListOf -> if (com.ipodemu.library.LinkAnswers.shareId(url, app.prefs.flacieWebUrl) != null) LaunchedEffect(a) {
+                // a FLACie share link opens as a page of its own, as on the web (4l7)
+                if (!com.ipodemu.library.LinkAnswers.stillHolds(app.ui.searchQuery, url)) return@LaunchedEffect
+                app.ui.linkedList = url to a; app.ui.searchQuery = ""; nav.push(Screen.Shared(url, a.name))
+            } else {
                 LaunchedEffect(a) { app.ui.linkedList = url to a }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -5091,6 +5119,39 @@ internal fun repeatArtists(app: com.ipodemu.App, lib: com.ipodemu.library.Librar
     return top.mapNotNull { name -> byArtist[com.ipodemu.library.primaryArtist(name)]?.let { it.artist to it.artKey } }.take(12)
 }
 
+
+/** An album in its order with its missing songs streaming in their places, and where the pressed one is in it. */
+internal fun albumWhole(tracks: List<Track>, missingBefore: Map<Int, List<Pair<String, String>>>, pressed: Pair<String, String>, stream: (Pair<String, String>) -> Track?): Pair<List<Track>, Int> {
+    val out = ArrayList<Track>(); var at = 0
+    for (i in 0..tracks.size) {
+        missingBefore[i]?.forEach { m -> stream(m)?.let { if (m == pressed) at = out.size; out.add(it) } }
+        tracks.getOrNull(i)?.let { out.add(it) }
+    }
+    return out to at
+}
+
+/** An album's songs are asked for three at a time (4l8). */
+private val albumHearing = kotlinx.coroutines.sync.Semaphore(3)
+
+/** What a missing song would play as, once FLACie Web has found it (4l8): asked while its row is on screen, three times at most; null until then. */
+@Composable
+private fun rememberHeard(title: String, artist: String, gate: kotlinx.coroutines.sync.Semaphore): com.ipodemu.library.TapToEar.Info? {
+    val app = LocalApp.current
+    val online = rememberOnline()
+    val track = remember(title, artist, online) { otherSongs(app)?.invoke(com.ipodemu.library.RadioStations.Song(title, artist, 0)) } ?: return null
+    var info by remember(track.path) { mutableStateOf(com.ipodemu.library.TapToEar.known(track)) }
+    LaunchedEffect(track.path) {
+        val web = com.ipodemu.library.FlacieWebClient(app.prefs)
+        var tries = 0
+        while (info == null && tries++ < 3) {
+            if (tries > 1) delay(1_500)   // (the server looks on past its first answer, so the next one often has it)
+            gate.acquire()
+            val got = try { web.hasStreamOrStop(artist, title, 0) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } finally { gate.release() }
+            if (got != null) { com.ipodemu.library.TapToEar.remember(track, got); info = got }
+        }
+    }
+    return info
+}
 
 /** Where an album's missing songs go among the songs here: before the first song with a later place (disc, then track number), else at the end. */
 /** The album whole and in order (4l0): the songs here, and between them the ones that are no file here, as songs that play, with their place, their length and the album's cover. */

@@ -55,9 +55,9 @@
                     @if (!Plain && RadioFrom.Length > 0) { <button role="menuitem" class="pb-explained" @onclick="() => Close(Radio)" disabled="@busy"><Icon Name="radio" Size="18" /><span>Start a radio<small>Plays songs like these from your library, on and on</small></span></button> }
                     <button role="menuitem" @onclick="PlayNext"><Icon Name="queue" Size="18" />Play next</button>
                     <button role="menuitem" @onclick="AddLast"><Icon Name="plus" Size="18" />Add to queue</button>
-                    @if (Session.Playlists.Any(p => p.Id != NotInto)) { <button role="menuitem" @onclick="() => picking = true"><Icon Name="playlists" Size="18" />Add to playlist</button> }
+                    @if (Files && Session.Playlists.Any(p => p.Id != NotInto)) { <button role="menuitem" @onclick="() => picking = true"><Icon Name="playlists" Size="18" />Add to playlist</button> }
                     @* 2e5: every song here to this computer, one zip of the original files (one song: "Save the file" in its own menu) *@
-                    @if (Songs.Count > 0) { <button role="menuitem" @onclick="() => Close(SaveAll)" title="Save every song's file to this computer, as one zip"><Icon Name="download" Size="18" />@SaveWord</button> }
+                    @if (Files) { <button role="menuitem" @onclick="() => Close(SaveAll)" title="Save every song's file to this computer, as one zip"><Icon Name="download" Size="18" />@SaveWord</button> }
                     @foreach (var it in After)
                     {
                         @if (it.Word == "-") { <hr /> }
@@ -114,6 +114,8 @@
     /// <summary>A playlist's own id, so Add to playlist doesn't offer the playlist itself.</summary>
     [Parameter] public string? NotInto { get; set; }
 
+    /// <summary>Songs that only stream (a shared link's, 4l7) are no files to save here or to keep in a playlist.</summary>
+    bool Files => Songs.Count > 0 && !Songs.All(StreamLabel.IsStream);
     bool open, picking, busy;
     Item? asking;
     ElementReference menuEl, moreEl;

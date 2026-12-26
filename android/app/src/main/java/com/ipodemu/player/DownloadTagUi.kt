@@ -59,7 +59,7 @@ object TagClock {
 
 private val RecentInk = Color(0xFF4EE0A1)
 private val FailedInk = Color(0xFFFF9C9C)
-private val StreamingInk = Color(0xFF6DB3FF)
+internal val StreamingInk = Color(0xFF6DB3FF)
 
 /**
  * The status tag under a song's artist: "Downloading · <stage>", "Recently downloaded · 12s ago" (within an hour of the download finishing),
@@ -119,13 +119,13 @@ fun DownloadTagLine(
 
 /** Whether a tag line will show for this song right now: rows use it to make room for the extra line (a structural change only: it does not tick). */
 @Composable
-fun isTagged(key: String, addedMs: Long?, cloud: Boolean = false, showNew: Boolean = true): Boolean {
+fun isTagged(key: String, addedMs: Long?, cloud: Boolean = false, showNew: Boolean = true, showRecent: Boolean = true): Boolean {
     val store = LocalApp.current.library.tags
     store.structRev
     val tag = store.statusOf(key, System.currentTimeMillis(), addedMs, cloud)
-    return tag !is DownloadTag.None && (showNew || tag !is DownloadTag.NewDownload)
+    return tag !is DownloadTag.None && (showNew || tag !is DownloadTag.NewDownload) && (showRecent || tag !is DownloadTag.Recent)
 }
 
 @Composable
-fun isTagged(t: Track, showNew: Boolean = true): Boolean = !com.ipodemu.library.LiveRadio.isLive(t) && isTagged(t.matchKey, DownloadTags.cloudAdded(t), DownloadTags.isCloud(t), showNew)
+fun isTagged(t: Track, showNew: Boolean = true, showRecent: Boolean = true): Boolean = !com.ipodemu.library.LiveRadio.isLive(t) && isTagged(t.matchKey, DownloadTags.cloudAdded(t), DownloadTags.isCloud(t), showNew, showRecent)
 

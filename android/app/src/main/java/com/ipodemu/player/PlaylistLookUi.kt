@@ -57,6 +57,8 @@ class PlaylistLook(val colours: SleeveColours) {
 val LocalPlaylistLook = compositionLocalOf<PlaylistLook?> { null }
 /** On Favourites every row is a favourite: no column of filled hearts (item 22, owner 30 Nov); the song's menu still un-hearts it. */
 val LocalNoHearts = compositionLocalOf { false }
+/** An album's page: no row says Streaming or how its download went, a song that came in is a song like the others (4l8). */
+val LocalQuietCloud = compositionLocalOf { false }
 
 
 /** One song's Edit-mode buttons: download, remove, and the ≡ handle to press and drag it up or down (owner, 26 Nov: as in Spotify). [handle] carries the drag. */

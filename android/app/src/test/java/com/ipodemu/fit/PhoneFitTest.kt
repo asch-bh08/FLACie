@@ -259,6 +259,10 @@ class PhoneFitTest {
                 // (25 Dec, 4g9: the pages opened from a search, a mix, an import or See all)
                 "privacy" to { go(Screen.Legal(privacy = true)) },
                 "made" to { go(Screen.Made("fit", "Songs for a very long drive home on a Sunday evening")) },
+                // the page behind a share link (4l7)
+                "shared" to { app.ui.linkedList = "https://music.example.test/s/AbCd1234" to com.ipodemu.library.LinkAnswers.ListOf("Songs for a very long drive home on a Sunday evening", 5,
+                    songs.take(4).map { Triple(it.artist, it.title, "") } + Triple("Someone with quite a long name feat. Somebody Else", "A song that is not here yet (Extended Mix)", ""), by = "Somebody Withalongname", of = "playlist")
+                    go(Screen.Shared("https://music.example.test/s/AbCd1234", "Songs")) },
                 "online-song" to { go(Screen.CatalogSong(online, listOf(online.copy(title = online.title + " (Club Mix)"), online.copy(title = "Short")))) },
                 "online-album" to { go(Screen.CatalogAlbum(com.ipodemu.library.WebCatalog.Album(0, online.artist, online.album, null, 12, "2003"))) },
                 "import-songs" to { go(Screen.ImportSongs("fit")) },

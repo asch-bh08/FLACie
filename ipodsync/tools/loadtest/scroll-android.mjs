@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, drag } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -72,7 +72,8 @@ await sleep(25000);
 tapNav('Home'); await sleep(3000); fling('warmup');
 tapNav('Home'); await sleep(3000); fling('home');
 
-const library = async (chip) => { tapNav('Library'); await sleep(2000); return tapLabel(new RegExp(`^${chip}$`)); };
+// a shelf's button may stand below the first screen (Songs is at the foot of the Library since 3r8): down until it is there
+const library = async (chip) => { tapNav('Library'); await sleep(2000); const re = new RegExp(`^${chip}$`); for (let i = 0; i < 14; i++) { if (await tapLabel(re)) return true; drag(500, 1600, 500, 900); await sleep(600); } return false; };
 if (await library('Songs')) fling('songs'); else missed('songs');
 if (await library('Albums')) { fling('albums'); key('KEYCODE_BACK'); await sleep(1500); } else missed('albums');
 if (await library('Albums') && await tapLabel(/^Album \d+/, 300)) fling('album-page'); else missed('album-page');

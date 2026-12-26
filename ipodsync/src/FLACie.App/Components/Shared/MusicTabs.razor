@@ -1,11 +1,20 @@
 @* Explore: the library cut four ways, plus the charts. *@
-<div class="mood-chips" role="tablist" aria-label="Explore">
+@inject IJSRuntime Js
+<div class="mood-chips" role="tablist" aria-label="Explore" @ref="row">
     @foreach (var (name, href) in tabs)
     {
         <a class="mood @(Active == name ? "on" : "")" role="tab" aria-selected="@((Active == name) ? "true" : "false")" href="@href">@name</a>
     }
 </div>
 @code {
+    ElementReference row;
+    string shown = "";
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (shown == Active) return;
+        shown = Active;
+        try { await Js.InvokeVoidAsync("flacie.ownTab", row); } catch (Exception) { }
+    }
     [Parameter, EditorRequired] public string Active { get; set; } = "Songs";
     static readonly (string, string)[] all = [("Overview", "/explore"), ("Songs", "/songs"), ("Albums", "/albums"), ("Artists", "/artists"), ("Genres", "/genres"), ("Charts", "/charts")];
     // the charts download what the library lacks, which only the server does

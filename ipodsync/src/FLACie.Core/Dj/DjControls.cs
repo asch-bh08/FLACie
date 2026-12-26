@@ -108,6 +108,9 @@ public static partial class DjControls
         if (Is(s, @"(?:(?:set|put|turn|go) )?(?:" + This + " )?(?:(?:up|down) )?(?:to |on |at )?(?:the )?(?:full|max|maximum) (?:volume|blast)|(?:(?:set|put|turn) )?(?:the )?volume (?:up )?(?:to |on |at )?(?:full|max|maximum|the top)|full blast", out _)) return new("volume", "100", "All the way up.");
         if (Is(s, $@"(?:(?:set|put|turn|change|make) )?(?:the )?(?:volume|sound) (?:up |down )?(?:to |at |on )?(?<v>{N})(?: percent)?|(?:set|put|turn) {This} (?:up |down )?to (?<v>{N}) percent(?: volume)?|(?<v>{N}) percent volume", out var vo)
             && Num(vo.Groups["v"].Value) is >= 0 and <= 100 and var pc) return new("volume", ((int)pc).ToString(CultureInfo.InvariantCulture), $"Volume {(int)pc}.");
+        // "turn it up to 80"; a small number is out of ten ("turn it up to eleven")
+        if (Is(s, $@"turn {This} up to (?<v>{N}|eleven)", out var ut) && (ut.Groups["v"].Value == "eleven" ? 11 : Num(ut.Groups["v"].Value)) is >= 1 and <= 100 and var lv)
+        { var to1 = (int)(lv <= 11 ? Math.Min(100, lv * 10) : lv); return new("volume", to1.ToString(CultureInfo.InvariantCulture), $"Volume {to1}."); }
         if (Is(s, @"(?:even|level) out the volume|(?:turn |switch )?(?:on )?(?:volume level(?:l?ing)?|even volume|normali[sz]e(?: the)? volume|volume normali[sz]ation)(?: on| off)?|(?:turn|switch) off (?:volume level(?:l?ing)?|even volume|volume normali[sz]ation)", out _))
             return OnOff(s) == "off" ? new("level", "off", "Songs play at their own volume again.") : new("level", "on", "Every song plays about as loud as the next.");
 
@@ -117,6 +120,8 @@ public static partial class DjControls
             && Secs(at.Groups["c"].Success ? at.Groups["c"].Value : at.Groups["t"].Value) is >= 0 and var to) return new("seek", to.ToString(CultureInfo.InvariantCulture), $"From {to / 60}:{to % 60:00}.");
         if (Is(s, $@"(?:go|skip|jump|move|rewind)(?: {This})?(?: back(?:wards)?)(?: by)? {Time}|rewind(?: by)? {Time}|back {Time}", out var bk) && Secs(bk.Groups["t"].Value) is > 0 and var b1) return new("skip", "-" + b1, $"Back {Spoken(b1)}.");
         if (Is(s, $@"(?:go|skip|jump|move|fast)(?: {This})? (?:forwards?|ahead|on)(?: by)? {Time}|(?:skip|jump|forward)(?: by)? {Time}", out var fw) && Secs(fw.Groups["t"].Value) is > 0 and var f1) return new("skip", f1.ToString(CultureInfo.InvariantCulture), $"On {Spoken(f1)}.");
+        if (Is(s, $@"rewind(?: {This})?(?: a (?:bit|little))?|(?:go|skip) back a (?:bit|little)", out _)) return new("skip", "-15", "Back 15 seconds.");
+        if (Is(s, $@"fast forward(?: {This})?(?: a (?:bit|little))?|(?:go|skip) forward a (?:bit|little)", out _)) return new("skip", "30", "On 30 seconds.");
         if (Is(s, @"(?:(?:play|go (?:back )?to|put on|skip to) )?(?:(?:the|that) )?(?:previous|last) (?:song|track|one|tune)(?: again)?|previous|go back(?:(?: a| one)(?: song| track)?)?|go back to the (?:song|one) before|(?:play )?the (?:song|one) before(?: this(?: one)?)?", out _) && !s.StartsWith("last ", StringComparison.Ordinal)) return new("previous", "", "");
         if (Is(s, @"whats (?:(?:coming )?(?:up )?next|coming up|up next|on next|playing next|after this)|what (?:song )?(?:is|comes|plays) (?:(?:coming )?(?:up )?next|after this)|what (?:song )?is (?:coming up|up next)", out _)) return new("whatsnext", "", "");
         if (Is(s, @"(?:clear|empty|wipe|get rid of|delete) (?:the |my )?(?:queue|up next|whats (?:next|coming up))", out _)) return new("clearqueue", "", "The queue is clear. This song plays on.");

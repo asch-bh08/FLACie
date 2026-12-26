@@ -18,7 +18,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "1z-one-cover, 24 Dec: 320, 390, 820, 1440 and 1920 px wide",
-   "phone": "PhoneFitTest in run 51925524585, 26 Dec: every page at 320 wide, S22, tall, Fold shut and open, tablet, on its side and with the biggest letters"
+   "phone": "PhoneFitTest: album, artist and playlist pages with their covers at 320, S22, Fold open, tablet, on its side and 2x letters: 0 findings, run 51893491540"
   },
   {
    "name": "Not slower than before, opening and scrolling",
@@ -40,5 +40,6 @@
    "web": "none: the rules of 25 Dec ask for nothing beyond the ask and no second reviewer; the end-of-batch check covers it",
    "phone": "none: the rules of 25 Dec ask for nothing beyond the ask and no second reviewer; the end-of-batch check covers it"
   }
- ]
+ ],
+ "done": true
 }

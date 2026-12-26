@@ -285,8 +285,8 @@ fun HeadphoneTestScreen() {
                 }
                 KitTxt("Ear and shape", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp), color = dim)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((label, c) in listOf("Left" to Chan.L, "Both" to Chan.LR, "Right" to Chan.R)) GlossPill(label, { chan = c; if (active == "tone" && engine.playing) play("tone", Mode.Tone(hz, wave, chan)) }, primary = chan == c, height = 36.dp)
-                    for ((label, w) in listOf("Sine (pure)" to Wave.SINE, "Triangle" to Wave.TRIANGLE, "Square (harsh)" to Wave.SQUARE, "Saw (buzzy)" to Wave.SAW)) GlossPill(label, { wave = w; if (active == "tone" && engine.playing) play("tone", Mode.Tone(hz, wave, chan)) }, primary = wave == w, height = 36.dp)
+                    for ((label, c) in listOf("Left" to Chan.L, "Both" to Chan.LR, "Right" to Chan.R)) DesignChip(label, chan == c, { chan = c; if (active == "tone" && engine.playing) play("tone", Mode.Tone(hz, wave, chan)) })
+                    for ((label, w) in listOf("Sine (pure)" to Wave.SINE, "Triangle" to Wave.TRIANGLE, "Square (harsh)" to Wave.SQUARE, "Saw (buzzy)" to Wave.SAW)) DesignChip(label, wave == w, { wave = w; if (active == "tone" && engine.playing) play("tone", Mode.Tone(hz, wave, chan)) })
                 }
                 Test("tone", "Play this tone", "Plays the frequency above until you stop it.", Mode.Tone(hz, wave, chan))
                 Test("sweep", "Full sweep, 20 Hz → 20 kHz (30 s)", "Glides up through everything you can hear. Note where it appears, where it gets quiet, and where it vanishes. Listen for buzzing or dips.", Mode.Sweep(20.0, 20000.0, 30.0, chan))
@@ -392,7 +392,7 @@ fun HeadphoneTestScreen() {
                 for ((i, g) in GROUPS.withIndex()) {
                     val (id, name) = g; val on = open == id
                     if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Kit.line))
-                    val turn by animateFloatAsState(if (on) 180f else 0f, tween(if (Tweaks.motion) 200 else 0), label = "turn")
+                    val turn by animateFloatAsState(if (on) 180f else 0f, tween(if (Tweaks.motion) KitTokens.MOTION_QUICK_MS else 0), label = "turn")
                     Row(
                         Modifier.lively().fillMaxWidth().heightIn(min = 60.dp).semantics(mergeDescendants = true) { role = Role.Button; stateDescription = if (on) "Open" else "Closed" }
                             .clickable(onClick = tick { open = if (on) "" else id }).padding(horizontal = 4.dp),
@@ -408,7 +408,7 @@ fun HeadphoneTestScreen() {
             Box(Modifier.height(foot))
         }
         // the dimmed page (over the top bar too): a tap beside the sheet ends the check without an answer
-        val shade by animateFloatAsState(if (checking != null) 1f else 0f, tween(if (Tweaks.motion) 220 else 0), label = "shade")
+        val shade by animateFloatAsState(if (checking != null) 1f else 0f, tween(if (Tweaks.motion) KitTokens.MOTION_OPEN_MS else 0), label = "shade")
         if (shade > 0f) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .6f * shade), Offset(-size.width, -size.height), Size(size.width * 3, size.height * 2)) }
             .then(if (checking != null) Modifier.pointerInput(Unit) { detectTapGestures { stopAll() } } else Modifier))
         if (checking != null) BackHandler { stopAll() }
@@ -416,8 +416,8 @@ fun HeadphoneTestScreen() {
             var last by remember { mutableStateOf(Check.SIDES) }; checking?.let { last = it }
             AnimatedVisibility(
                 checking != null,
-                enter = if (Tweaks.motion) slideInVertically(tween(220, easing = MoveEase)) { with(density) { 60.dp.roundToPx() } } + fadeIn(tween(220)) else EnterTransition.None,
-                exit = if (Tweaks.motion) fadeOut(tween(140)) else ExitTransition.None,
+                enter = if (Tweaks.motion) slideInVertically(tween(KitTokens.MOTION_OPEN_MS, easing = MoveEase)) { with(density) { 60.dp.roundToPx() } } + fadeIn(tween(KitTokens.MOTION_OPEN_MS)) else EnterTransition.None,
+                exit = if (Tweaks.motion) fadeOut(tween(KitTokens.MOTION_QUICK_MS)) else ExitTransition.None,
             ) {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Kit.surface).border(1.dp, Kit.glassRim, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))

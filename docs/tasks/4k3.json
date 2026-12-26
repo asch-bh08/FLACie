@@ -65,5 +65,6 @@
    "web": "a helper read it to break it, 25 Dec: 6 ways to lose or bring back data on the server found and fixed (links, approvals, daily cap, checks, forms, file rights), KeptFileTests",
    "phone": "a helper read it to break it, 25 Dec: 8 ways to lose, bring back or mix up data; all 8 changed, KeptTextTest 14 and SignOutLeavesNothingTest 4 green"
   }
- ]
+ ],
+ "done": true
 }

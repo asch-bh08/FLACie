@@ -57,9 +57,9 @@
         </div>
         <div class="info-stats">
             @if (Info.BitrateKbps > 0) { <div class="stat"><b>@Info.BitrateKbps</b><small>kbps</small></div> }
-            <div class="stat"><b>@(Info.SampleRateHz > 0 ? (Info.SampleRateHz / 1000.0).ToString("0.#") : "?")</b><small>kHz rate</small></div>
+            <div class="stat"><b>@(Info.SampleRateHz > 0 ? (Info.SampleRateHz / 1000.0).ToString("0.#") : "?")</b><small>kHz</small></div>
             @if (Info.BitDepth > 0) { <div class="stat"><b>@Info.BitDepth</b><small>bit</small></div> }
-            <div class="stat"><b>@(Info.Channels == 1 ? "1" : Info.Channels > 0 ? Info.Channels.ToString() : "2")</b><small>@(Info.Channels == 1 ? "mono" : "channels")</small></div>
+            <div class="stat"><b>@(Info.Channels == 1 ? "1" : Info.Channels > 0 ? Info.Channels.ToString() : "2")</b><small>@(Info.Channels == 1 ? "mono" : Info.Channels > 2 ? "ch" : "stereo")</small></div>
         </div>
         </div>
 

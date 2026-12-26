@@ -152,6 +152,7 @@ html.pc-past body .topbar { background: color-mix(in srgb, var(--bg, #1c1714) 96
   html body .az-rail { display: none !important; }
   html body .content:has(.az-rail) { padding-right: clamp(16px, 4vw, 44px) !important; }
   html body main.content:has(.az-rail) .tracks { padding-right: 0 !important; }
+  html body main.content:has(.az-rail) .grid { margin-right: 0; }   /* (it kept the hidden letters' place free: the covers ended short of the edge, 3s1) */
 }
 
 /* Liked songs and Devices (4e2): a cover behind the top, as Home's (.home-cover), and its colour running on down the page under the songs (4e0, 4e1) */

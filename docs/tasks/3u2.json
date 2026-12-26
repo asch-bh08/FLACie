@@ -1,23 +1,23 @@
 {
  "parts": [
   {
-   "name": "A shelf's title opens it, one round Play, no See all and arrows row",
-   "web": "3u2-shelf-header.spec green 26 Dec; pick A",
-   "phone": "dial walk 34 of 34, run 51930363166, 26 Dec: the title opens the list, one Play, no See all button"
+   "name": "The shelf header as picked, without the row of See all, play and arrows",
+   "web": "3u2-shelf-header: the title opens it, one Play, arrows on the covers",
+   "phone": "dial walk 26 Dec (run 51911379498): title opens the list, one Play that turns into Pause, no See all, no arrows; seen in 4-rows.png"
   },
   {
-   "name": "Pages grouped with headings, no long plain rows",
-   "web": null,
-   "phone": null
+   "name": "Long plain rows grouped: Settings, Library, Devices, Radio, playlist",
+   "web": "Settings, Library, Devices, Radio and playlist pages rebuilt from their picks (3h9, 4d0, 4k7, 3h0)",
+   "phone": "Seen 26 Dec: Settings in groups, Devices, Radio and Playlists in blocks, at 412, 320 and tablet width"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": "fit check of the live website, run 51939498297: green at every size",
+   "web": "Web size check opens every page, menu and pop-up at 320, 390, big text, tablet and wide: nothing cut, covered or hard to tap (1z-fit-everywhere, 1z-no-cut-text)",
    "phone": "PhoneFitTest green in run 51929892380, 26 Dec: every page at nine sizes, biggest letters too, and every width 300 to 1000"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Pages looked at one by one at phone and PC size in batch 6 and 7; pictures on the Hub under 3r5, 3g7, 3h9, 4d0, 3t0",
    "phone": null
   }
  ]

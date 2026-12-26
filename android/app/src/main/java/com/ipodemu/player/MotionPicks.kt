@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
@@ -356,7 +358,8 @@ fun PageOver(shown: Boolean, content: @Composable () -> Unit) {
             }, label = "page") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
             // leaving, it takes no more taps: a second one on its button would press it again
             val leaving = !shown
-            Box(Modifier.fillMaxSize().graphicsLayer {
+            // (a group of its own: a screen reader stays on this page and does not wander into the one under it)
+            Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.graphicsLayer {
                 val v = p.value; val left = 1f - v; val from = PageMove.PUSH.start
                 if (state.targetState) { translationX = left * from.slide0 * size.width; translationY = left * from.rise0 * density; alpha = (from.alpha0 + (1f - from.alpha0) * v).coerceIn(0f, 1f) }
                 else alpha = v.coerceIn(0f, 1f)

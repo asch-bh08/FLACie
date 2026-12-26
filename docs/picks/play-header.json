@@ -77,5 +77,9 @@
    "mockup": "docs/mockups/play-header/l.html"
   }
  ],
- "recommend": "E"
+ "recommend": "E",
+ "built": {
+  "at": "2026-12-26T06:45:31.159Z",
+  "commit": "acb115508"
+ }
 }

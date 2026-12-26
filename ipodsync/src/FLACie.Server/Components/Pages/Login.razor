@@ -64,6 +64,7 @@
                     const fixed = @((MarkupString)(FixedServer is null ? "null" : System.Text.Json.JsonSerializer.Serialize(FixedServer)));
                     const $ = id => document.getElementById(id), page = $("si"), typed = document.querySelector("#jf-form details");
                     let timer = null, asked = 0;
+                    const offline = "FLACie can't be reached. Check your connection and try again.";
                     const fail = m => { const e = $("qc-error"); e.textContent = m; e.hidden = false; };
                     const step = s => { asked++; clearInterval(timer); $("qc-error").hidden = true; typed.open = s === "pass"; page.dataset.step = s === "pass" ? "start" : s; };
                     const code = async () => {
@@ -83,10 +84,12 @@
                                     if (q.done) { clearInterval(timer); location.href = @((MarkupString)System.Text.Json.JsonSerializer.Serialize(Back)); }
                                 } catch { }   // (no network for a moment: the next one asks again)
                             }, 2500);
-                        } catch { if (mine === asked) fail("FLACie can't be reached. Check your connection and try again."); }
+                        } catch { if (mine === asked) fail(offline); }
                         finally { $("qc-start").disabled = $("si-code").disabled = false; }
                     };
                     $("qc-start").addEventListener("click", code); $("si-code").addEventListener("click", code);
+                    // (sent with no connection, the browser's own error page took the sign-in's place)
+                    $("jf-form").addEventListener("submit", e => { if (!navigator.onLine) { e.preventDefault(); fail(offline); } });
                     $("si-back").addEventListener("click", () => step("start"));
                     $("si-pass").addEventListener("click", () => { step("pass"); $("user").focus(); });
                     typed.addEventListener("toggle", () => { if (typed.open && document.activeElement?.tagName !== "INPUT") $("user").focus(); });

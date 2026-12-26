@@ -1,24 +1,24 @@
 {
  "parts": [
   {
-   "name": "Profile menu, playlist page and song lists in the one design",
-   "web": "3m0-page-kinds.spec green 26 Dec",
-   "phone": null
+   "name": "The profile menu, the playlist page and the song lists are of the one design",
+   "web": "One card, row and button set on all three, looked at on phone and PC size 26 Dec; 2e4-playlist-header and 4e9 specs pass",
+   "phone": "Seen 26 Dec at 412 and 320 dp: account menu, playlist, songs, radio, devices share one header, buttons and rows"
   },
   {
-   "name": "Radio, listening history, Audio test and Retro have tiles in the Library",
-   "web": "LibraryHome looked at 26 Dec: Live radio, Stations, Recent, Audio test and Retro tiles; 3m0-page-kinds.spec green",
-   "phone": "LibMoreTest green in run 51929892380: Live radio, Stations, Audio test and Retro; listening history is the Recent tile"
+   "name": "Radio, History and the audio test are in the Library, easy to find",
+   "web": "Radio in the account menu, tiles in the Library: 1z-library-tiles and 4a3-library specs passed here 26 Dec",
+   "phone": "dial walk 26 Dec (run 51911379498): Audio test opens from Settings, Import from the Library, Radio from Home and the account; places as decided later in 4a2"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": "fit check of the live website, run 51939498297: green at every size",
+   "web": "1z-fit-everywhere, 1z-music-fit and 3f7-popups-fit at every size, in the green fit check 51896672083 (26 Dec)",
    "phone": "PhoneFitTest: Library at every size, phone unit job green in 51929892380"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "Looked at: account menu, playlist, library, songs, at phone size, and playlist, artist, library, devices at PC size (26 Dec); the menu's switches got their track back",
+   "phone": "Looked at the account menu, album, liked, devices pages on the emulator, 26 Dec"
   }
  ]
 }

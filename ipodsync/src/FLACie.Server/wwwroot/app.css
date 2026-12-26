@@ -127,7 +127,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
    already fit nothing moves: they are narrower than the panel there, and any max-width of their own still wins (no weight) */
 :where(.panel > *) { max-width: 100%; }
 .panel p { margin: 0; }
-.kv { display: grid; grid-template-columns: max-content 1fr; gap: 8px 22px; margin: 4px 0; width: 100%; }
+.kv { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 8px 22px; margin: 4px 0; width: 100%; }
+/* (a long label wraps on a phone rather than squeeze its value until a web address or a setting's name breaks in two) */
 .kv dt { color: var(--dim); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 .form { display: flex; flex-direction: column; gap: 8px; width: 100%; }

@@ -17,7 +17,7 @@
   },
   {
    "name": "Before and after sent",
-   "web": null,
+   "web": "the picture of 26 Dec at 1280x720 is on the Hub; the page of before was looked at beside it on 24 Dec",
    "phone": "seen side by side on 24 Dec; the opened fold's picture of 26 Dec is on the Hub under 4i5"
   },
   {
@@ -30,5 +30,6 @@
    "web": "looked at 1440 before and after: one Play, three columns on one line",
    "phone": "looked at the opened fold before and after, side by side: no sign, four songs ending with the buttons' words"
   }
- ]
+ ],
+ "done": true
 }

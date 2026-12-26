@@ -42,7 +42,8 @@ test('4f0: the songs end level with the picks, however few there are', async ({ 
   for (const [name, n] of LISTS) {
     await page.setViewportSize({ width: 1440, height: 900 });
     const it = page.locator(`.htri-dial .odial-item[aria-label*="${name}"]`).first();
-    await it.evaluate((b) => (b as HTMLElement).click()); await expect(page.locator('.htri-title')).toHaveText(name, { timeout: 10_000 });
+    // (pressed again when a busy machine redrew the row under the press: 26 Dec)
+    await expect(async () => { await it.evaluate((b) => (b as HTMLElement).click()); await expect(page.locator('.htri-title')).toHaveText(name, { timeout: 4_000 }); }).toPass({ timeout: 24_000 });
     await check(page, name, bad);
     if (n > 20) expect((await ends(page)).rest, 'a long list needs no others').toBe(0);
   }

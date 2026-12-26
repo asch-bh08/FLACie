@@ -17,4 +17,23 @@ class MissingPlacesTest {
         assertEquals(mapOf(0 to listOf("Give Life Back to Music" to "Daft Punk", "The Game of Love" to "Daft Punk"), 1 to listOf("Within" to "Daft Punk"),
             3 to listOf("Touch" to "Daft Punk", "Contact" to "Daft Punk")), places)
     }
+
+    /** 4l0: with a way to reach them they are songs of the album like any other: in order, with their number, their length and its cover; none twice. */
+    @Test fun theAlbumIsWholeAndInOrder() {
+        val have = listOf(t(3, "Giorgio by Moroder").copy(artKey = "cover"), t(5, "Instant Crush"))
+        val whole = wholeAlbum(have, listOf(c(1, "Give Life Back to Music"), c(4, "Within"), c(13, "Contact"))) { s -> t(0, s.title).copy(path = "stream:" + s.title, album = "", artKey = null, durationMs = s.durationMs) }
+        assertEquals(listOf("Give Life Back to Music", "Giorgio by Moroder", "Within", "Instant Crush", "Contact"), whole.map { it.title })
+        assertEquals(listOf(1, 3, 4, 5, 13), whole.map { it.trackNo })
+        assertEquals(setOf("RAM"), whole.map { it.album }.toSet()); assertEquals("cover", whole[0].artKey); assertEquals(whole.size, whole.map { it.path }.toSet().size)
+        assertEquals(have, wholeAlbum(have, listOf(c(1, "Give Life Back to Music"))) { null })
+    }
+
+    /** 4l0, 3h9: an album that is not in the library is a page like any other: its songs in the catalogue's order, a file of yours where you have it. */
+    @Test fun anOnlineAlbumIsSongsThatPlay() {
+        val album = WebCatalog.Album(1, "Daft Punk", "RAM - EP", null, 3, "2013")
+        val got = onlineAlbum(album, listOf(c(1, "Give Life Back to Music"), c(2, "Within"), c(3, "Contact")), { title, _ -> if (title == "Within") t(2, title) else null }) { s -> t(0, s.title).copy(path = "stream:" + s.title, album = "", durationMs = s.durationMs) }
+        assertEquals(listOf("stream:Give Life Back to Music", "/2", "stream:Contact"), got.map { it.path })
+        assertEquals(listOf(1, 2, 3), got.map { it.trackNo }); assertEquals("RAM", got[0].album)
+        assertEquals(1, onlineAlbum(album, listOf(c(1, "A"), c(2, "Within")), { title, _ -> if (title == "Within") t(2, title) else null }) { null }.size)
+    }
 }

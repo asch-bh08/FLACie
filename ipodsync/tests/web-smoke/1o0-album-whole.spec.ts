@@ -48,17 +48,20 @@ test('missing songs of an album look like the others and are asked for without a
   await signIn(page); await services(page, true); await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 1' }).first().click();
   const rows = page.locator('.tracks > .track'), coming = page.getByTestId('coming-song'); await expect(coming).toHaveCount(2, { timeout: 30_000 }); await expect(rows).toHaveCount(6);
   await expect(coming.locator('.track-title')).toHaveText(['Copper Rain', 'Tin Parade']); await expect(coming.locator('.track-no')).toHaveText(['2', '6']);
+  await expect(rows.locator('.track-no')).toHaveText(['1', '2', '3', '4', '5', '6']);
   await expect.poll(() => ['copper rain', 'tin parade'].filter((t) => asked.some((a) => a.toLowerCase().includes(t))).length, { timeout: 30_000 }).toBe(2);
   // still no word and no button on them once the search came to nothing
   await page.waitForTimeout(1500); await expect(page.getByTestId('pending-state')).toHaveCount(0); await expect(page.locator('main')).not.toContainText(/Not downloaded yet|Searching|Couldn't find/);
-  await expect(coming.locator('button')).toHaveCount(2); expect(await coming.allInnerTexts()).toEqual(['2\nCopper Rain\nBrass Monkeys', '6\nTin Parade\nBrass Monkeys']);
-  await page.mouse.move(0, 0);   // the row under the pointer slides its words 5 px aside (moves.css), and a new width puts another row under it
+  // 4l0: each is just a song: its length, the heart and the menu of its neighbours, the album counts it, and a press plays it with the rest of the album after it
+  await expect(coming.locator('.track-time')).toHaveText(['3:20', '3:20']); await expect(coming.getByRole('button', { name: 'Add to liked songs' })).toHaveCount(2); await expect(coming.getByRole('button', { name: /^More for/ })).toHaveCount(2);
+  await expect(coming).not.toContainText([/Streaming|download/i, /Streaming|download/i]); await expect(page.locator('.detail-facts')).toContainText(/6\s+songs/);
   for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) {
-    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+    await page.setViewportSize({ width: w, height: h }); await page.mouse.move(2, 2); await page.waitForTimeout(400);   // (not on a row: that one lights up)
     const look = (r: string) => page.locator(r).first().evaluate((e) => { const t = e.querySelector('.track-title')!, c = getComputedStyle(t); return { ink: c.color, size: c.fontSize, faint: getComputedStyle(e).opacity, x: Math.round(t.getBoundingClientRect().x) }; });
-    expect(await look('.track.coming'), `${w}`).toEqual(await look('.tracks > .track:not(.coming):not(.now)'));
+    await expect(async () => expect(await look('.track.coming'), `${w}`).toEqual(await look('.tracks > .track:not(.coming):not(.now)'))).toPass({ timeout: 8000 });   // (colours glide to their new value)
     await page.screenshot({ path: `test-results/shots/1o0-${w}.png` });
   }
+  await coming.first().locator('.track-main').click(); await expect(page.locator('.player')).toContainText('Copper Rain', { timeout: 20_000 });
 });
 
 // 4l8 (26 Dec): once a missing song can be heard its row says Streaming with the format and kbps, and a press plays it; the one nothing is found for says no word
@@ -75,6 +78,6 @@ test('a missing song of an album says Streaming with its format once it can be h
       await page.screenshot({ path: `test-results/shots/4l8-${w}.png` });
     }
     const played = page.waitForRequest((r) => r.url().includes('/api/stream?') && r.url().includes('Copper'), { timeout: 20_000 });
-    await coming.nth(0).locator('button').click(); await played;
+    await coming.nth(0).locator('.track-main').click(); await played;
   } finally { streams = false; }
 });

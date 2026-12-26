@@ -18,7 +18,7 @@ const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shot
 setAdb(arg('adb', ''));
 fs.mkdirSync(SHOTS, { recursive: true });
 const MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--played', '30'], { stdio: 'ignore', windowsHide: true });
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--played', '30', '--covers'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
@@ -122,13 +122,13 @@ if (both) {
 }
 // 9b. Artists on repeat, See all (3u3): a picture for the eye, the artists must be round
 {
-  let more = null; for (let i = 0; i < 26 && !more; i++) { h = await dumpSure(); more = h.find((x) => label(x).startsWith('Artists on repeat') && x.cy > 300 && x.cy < 1800); if (!more) { down(); await sleep(900); } }
+  let more = null; for (let i = 0; i < 26 && !more; i++) { h = await dumpSure(); more = h.find((x) => label(x).startsWith('Artists on repeat') && !/^(Play|Pause)/.test(x.desc || '') && x.cy > 300 && x.cy < 1800); if (!more) { swipe(540, 1500, 540, 1000, 500); await sleep(900); } }
   if (more) {
     tapNode(more); await sleep(3000); h = await dumpSure();
     check('Artists on repeat: See all opens', h.some((x) => /artists? you play most/.test(label(x)))); shot(S('9b-artists'));
     sh('input keyevent KEYCODE_BACK'); await sleep(1500);
-  } else check('Artists on repeat is on Home', false);
-  up(12); await sleep(1500);
+  } else { check('Artists on repeat is on Home', false, h.map((x) => label(x)).filter(Boolean).slice(0, 14).join(' | ')); shot(S('9b-no-artists')); }
+  for (let i = 0; i < 24; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
 }
 // 10. where everything lives (3r8, 4a2): the picture opens your account and one row of Radio, Jam and Car mode; Import is in the Library, Jam and Car mode in Devices, the rest in Settings
 {
@@ -139,13 +139,13 @@ if (both) {
   sh('input keyevent KEYCODE_BACK'); await sleep(1200);
   const go = async (tab, row, opened) => {
     h = await dumpSure(); const t = h.find((x) => label(x) === tab && x.cy > 2050); if (t) { tapNode(t); await sleep(2500); }
-    let r = null; for (let i = 0; i < 9 && !r; i++) { h = await dumpSure(); r = h.find((x) => label(x).split(',')[0].startsWith(row) && x.cy > 250 && x.cy < 1950); if (!r) { down(); await sleep(900); } }
-    if (r) { tapNode(r); for (let i = 0; i < 5; i++) { await sleep(3000); h = await dumpSure(); if (has(opened)) break; } }   // (Car mode came just after the one look, 26 Dec)
+    let r = null; for (let i = 0; i < 9 && !r; i++) { h = await dumpSure(); r = h.find((x) => label(x).split(',')[0].startsWith(row) && x.cy > 250 && x.cy < 1950); if (!r) { swipe(540, 1500, 540, 1000, 500); await sleep(900); } }
+    if (r) { tapNode(r); await sleep(3000); h = await dumpSure(); for (let i = 0; i < 8 && !has(opened); i++) { await sleep(1500); h = await dumpSure(); } }
     check(`${tab}: ${row} opens`, !!r && has(opened) && !h.some((x) => label(x) === tab && x.cy < 300), names().filter(Boolean).slice(0, 5).join(' | ')); shot(S('10-' + row.replace(/\W/g, '')));
     sh('input keyevent KEYCODE_BACK'); await sleep(1800);
   };
-  await go('Library', 'Import music', /Import/); await go('Devices', 'Jam', /Jam/); await go('Devices', 'Car mode', /visuali[sz]er|breathing cover/i); await go('Settings', 'Audio test', /Audio test/); await go('Settings', 'Downloads', /Downloads/);
-  h = await dumpSure(); const home = h.find((x) => label(x) === 'Home' && x.cy > 2050); check('back in the app', !!home); if (home) { tapNode(home); await sleep(2500); } up(6); await sleep(1500);
+  await go('Library', 'Import music', /Import/); await go('Devices', 'Jam', /Jam/); await go('Devices', 'Car mode', /visuali[sz]er|^(close|leave|exit) car mode/i); await go('Settings', 'Audio test', /Audio test/); await go('Settings', 'Downloads', /Downloads/);
+  h = await dumpSure(); const home = h.find((x) => label(x) === 'Home' && x.cy > 2050); check('back in the app', !!home); if (home) { tapNode(home); await sleep(2500); } for (let i = 0; i < 6; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
 }
 // 11. narrow phones
 {

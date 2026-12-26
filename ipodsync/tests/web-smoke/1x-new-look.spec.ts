@@ -195,7 +195,7 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       // owner, 9 Dec: the song's details first; 10 Dec: the visualisers have their own tab, so Info has no graph
       expect(await page.locator('.info > *').first().getAttribute('class')).toContain('info-file');
       await expect(page.locator('.ls-info .graph-box')).toHaveCount(0);
-      await expect(page.locator('.info-stats .stat', { hasText: 'kHz rate' })).toBeVisible();
+      await expect(page.locator('.info-stats .stat', { hasText: 'kHz' })).toBeVisible();
       await page.getByRole('tab', { name: 'Visualisers', exact: true }).click();
       await page.locator('.viz-tile[data-viz="curve"]').click();   // the wall of every graph first (17 Dec, 2a5)
       await expect(page.locator('.ls-viz .graph-box')).toBeVisible({ timeout: 20_000 });

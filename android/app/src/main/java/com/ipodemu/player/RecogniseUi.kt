@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -243,14 +244,14 @@ internal fun stopRecorder(r: MediaRecorder): Boolean {
     return ok
 }
 
-/** The cover's colours behind everything (as Now Playing): the ground fading from the cover's tone into the app's slate; buttons take its main colour. */
+/** The ground of every other page (3t0): the plain dark with the glow at its top, in the found song's colours, else what the page behind it wears. */
 @Composable
 private fun CoverGround(artKey: String?, content: @Composable () -> Unit) {
-    val cols = rememberCoverColours(artKey)
+    val cols = rememberPageColours(artKey)
     val main = Color(cols.main)
-    val scheme = remember(cols) { Scheme(Color(cols.ground), Kit.bg, main, Kit.ink, Kit.dim, Kit.surface, Kit.line, true) }
+    val scheme = remember(cols) { Scheme(Color(cols.ground), Palette.bg, main, Kit.ink, Kit.dim, Kit.surface, Kit.line, true) }
     CompositionLocalProvider(LocalScheme provides scheme) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to main.mix(Color.Black, .55f), .45f to Color(cols.ground), 1f to Kit.bg))) {
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Palette.bg); drawPageGlow(Color(cols.glow).copy(alpha = .75f), Offset.Zero, size.width) }) {
             Box(Modifier.fillMaxSize().safeArea()) { content() }
         }
     }
@@ -268,9 +269,15 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
             IconAction(Glyph.CLOSE, "Close", onClose, tint = sc.onBg)
         }
         // the switch at the top (L2): a song playing nearby, or a tune hummed or sung
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallButton("Song playing", { if (hum) onHum(false) }, Modifier.weight(1f), selected = !hum, icon = Glyph.WAVE)
-            SmallButton("Hum or sing it", { if (!hum) onHum(true) }, Modifier.weight(1f), selected = hum, icon = Glyph.NOTE)
+        // under each other where the letters are too big for two on a row: their words were cut (26 Dec)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val pair: @Composable (Modifier) -> Unit = { m ->
+                SmallButton("Song playing", { if (hum) onHum(false) }, m, selected = !hum, icon = Glyph.WAVE)
+                SmallButton("Hum or sing it", { if (!hum) onHum(true) }, m, selected = hum, icon = Glyph.NOTE)
+            }
+            val each = (96 * androidx.compose.ui.platform.LocalDensity.current.fontScale + 48).dp
+            if (maxWidth >= each * 2 + 8.dp) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair(Modifier.weight(1f)) }
+            else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { pair(Modifier.fillMaxWidth()) }
         }
         if (hum && phase != Phase.LISTEN && phase != Phase.CHECK) HumStage() else WaveStage(levels, live = phase == Phase.LISTEN)
         val (big, small) = when {
@@ -422,7 +429,7 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Listen again", onAgain)
-                Label(top, Modifier.weight(1f), align = TextAlign.Center, color = LocalScheme.current.onBg.copy(alpha = .8f))
+                Label(top, Modifier.weight(1f), maxLines = 2, align = TextAlign.Center, color = LocalScheme.current.onBg.copy(alpha = .8f))
                 IconAction(Glyph.CLOSE, "Close", { onClose(false) })
             }
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),

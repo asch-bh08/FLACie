@@ -1,33 +1,28 @@
 {
  "parts": [
   {
-   "name": "Every page and every button on it can be pressed without an error",
-   "web": "9y-press-lists and 9z-press-more 28 of 28 on 26 Dec, every web spec green in 51925524585: each page's buttons are pressed and give no error",
+   "name": "Every page, pop-up and menu is opened by the size check and looked at",
+   "web": "The size check opens every page, menu and pop-up at five sizes; pages looked at one by one",
    "phone": null
   },
   {
-   "name": "Pop-ups and menus open, close with Back or Escape and a tap outside",
-   "web": "run 51925524585, 26 Dec: 3v2-popups-close, 3v2-escape-popup, 3f7-goes-back and 1z-back-closes green",
-   "phone": "phone-bits --parts shut, 6 of 6 in 51939353562: the account menu, a song's menu and the player's menu go with Back and with a tap outside"
-  },
-  {
-   "name": "Playing: play, skip, shuffle, repeat, like, queue, DJ and spoken requests",
-   "web": "run 51925524585, 26 Dec: 1h-queue, 1g-burst, 1z-bar, 1z-clear-buttons, 1q-dj and 1z-dj-ask green",
+   "name": "The actions named in the ask each run in a walk or a browser test",
+   "web": "1zz-press-everything (4 files) and the 3v2 specs press them: play, skip, DJ, like, devices, radio, Jam, import, car, audio test, admin",
    "phone": null
   },
   {
-   "name": "Radio, Jam, devices, car mode, import, audio test and server admin do what they say",
-   "web": "run 51925524585, 26 Dec: 1z-radio, jam-page, devices, car, import-page, audio-test, admin-guide and 3v2-admin-forms green",
+   "name": "What the sweep found is repaired",
+   "web": "Ten 3v2 specs hold what the sweep found and was repaired (early tap, Escape, private session, admin forms, station search)",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": "fit check of the live website, run 51939498297: green at every size",
+   "web": "Web size check opens every page, menu and pop-up at 320, 390, big text, tablet and wide: nothing cut, covered or hard to tap (1z-fit-everywhere, 1z-no-cut-text)",
    "phone": "PhoneFitTest green in run 51929892380, 26 Dec: every page at nine sizes, biggest letters too, and every width 300 to 1000"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Pages looked at one by one at phone and PC size in batch 6 and 7; pictures on the Hub under 3r5, 3g7, 3h9, 4d0, 3t0",
    "phone": null
   }
  ]

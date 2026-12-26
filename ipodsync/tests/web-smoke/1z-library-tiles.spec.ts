@@ -34,6 +34,8 @@ for (const path of ['/artists', '/genres']) {
       const xs = await page.evaluate(() => [...document.querySelectorAll('main .grid > a.card')].slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().x)));
       expect(xs.length).toBeGreaterThanOrEqual(2);
       expect(new Set(xs).size > 1, `${w}: ${xs}`).toBe(many);
+      // the page's own tab is in sight (Genres stood past the edge of a phone)
+      await expect(page.locator('.mood-chips [aria-selected="true"]')).toBeInViewport({ ratio: 1 });
     }
   });
 }

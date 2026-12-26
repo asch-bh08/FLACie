@@ -1,23 +1,23 @@
 {
  "parts": [
   {
-   "name": "Every page looked at for clutter, small text above big, cut words and unclear controls",
-   "web": null,
+   "name": "No small text above big, no cut-off text, one set of buttons, sizes and motion on every page",
+   "web": "3t3-text-drawn (shared text sizes), 1z-page-buttons, 1o6-one-colour, 3r6-motion-set, 1z-no-cut-text",
    "phone": null
   },
   {
-   "name": "One set of movements, no jumps while a page fills",
-   "web": "run 51925524585, 26 Dec: 3f7-motion-check, 1z-skeleton and 4l1-page-frame green: one set of lengths, nothing moves as the page fills",
-   "phone": "EveryPopUpMovesTest green in 51929892380; motion-frames walk 16 of 16 beside 149.114, run 51912014266"
+   "name": "Features that were unclear say what they do",
+   "web": "Make a version, sound check, Radio in More and holding Search explain themselves (3r1, 3h0, 4d1)",
+   "phone": "Shuffle on a station says why it is faint, WEAK opens what it means, Player at the top and Private session say their state in a line; seen 26 Dec"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": "fit check of the live website, run 51939498297: green at every size",
+   "web": "Web size check opens every page, menu and pop-up at 320, 390, big text, tablet and wide: nothing cut, covered or hard to tap (1z-fit-everywhere, 1z-no-cut-text)",
    "phone": "PhoneFitTest green in run 51929892380, 26 Dec: every page at nine sizes, biggest letters too, and every width 300 to 1000"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Pages looked at one by one at phone and PC size in batch 6 and 7; pictures on the Hub under 3r5, 3g7, 3h9, 4d0, 3t0",
    "phone": null
   }
  ]

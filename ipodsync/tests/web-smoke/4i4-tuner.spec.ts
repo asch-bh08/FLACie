@@ -161,6 +161,10 @@ test('the player bar says ON AIR on every page, whole on the smallest phone', as
   await page.locator('.tuner-stop').nth(1).click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library' }).click(); await expect(page.locator('.tuner')).toHaveCount(0); const bar = page.locator('.player .bar-live'); await expect(bar).toContainText('ON AIR', { timeout: 20_000 }); await expect(page.locator('.player')).toContainText(dial[1]);
   for (const w of [320, 390]) { await page.setViewportSize({ width: w, height: 640 }); await page.waitForTimeout(250); const b = (await bar.boundingBox())!; expect(b.x >= 0 && b.x + b.width <= w && b.height < 24, `${w}: ${JSON.stringify(b)}`).toBe(true); }
+  // on a wide window the line stood through "ON AIR", and Shuffle and Repeat looked usable though a station picks the order (4l0, 26 Dec)
+  await page.setViewportSize({ width: 1440, height: 900 }); const word = page.locator('.player .bar-live-l'), line = page.locator('.player .bar-live-seek input'); await expect(line).toBeVisible();
+  const [a, l] = [(await word.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right; })), (await line.boundingBox())!.x]; expect(l, `the line begins at ${l}, the word ends at ${a}`).toBeGreaterThanOrEqual(a);
+  for (const n of [/^Shuffle/, /^Repeat/]) await expect(page.locator('.player .bar-controls').getByRole('button', { name: n })).toBeDisabled();
 });
 
 test.describe('the station list is away', () => {

@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "Lyrics use the whole card and fade at both edges",
-   "web": null,
-   "phone": null
+   "web": "Phone and web share the same fade (0, .08, .84, 1); 1z-lyrics-top: no half line at PC, tablet and phone size",
+   "phone": "Walks np-edges and lyrics-look, run 51908875796: first line at 8.1 % of the card, fades at both edges, seen down to 84 %; also unfolded"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "1z-lyrics-top, 1z-lyrics-fit and zz-lyrics-look at PC, tablet and phone size, 6 passed here",
+   "phone": "np-cards run 51932126414: phone, smallest and smallest with big text: first line at 8 to 9 % of the card, both edges fade, lines seen to 84 %; page tests at every size"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "Looked at the words at phone and PC size: whole card, fading at both edges; picture sent",
+   "phone": "Walk pictures seen 26 Dec: first line whole near the top, lines fade out at the foot"
   }
  ]
 }

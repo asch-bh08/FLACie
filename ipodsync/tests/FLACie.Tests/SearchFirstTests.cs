@@ -21,8 +21,13 @@ public class SearchFirstTests(ITestOutputHelper output)
     {
         long Ms(Action a) { var s = Stopwatch.StartNew(); a(); return s.ElapsedMilliseconds; }
         Big().Search("love");                                  // the code itself compiled
-        var cold = Big(); var c1 = Ms(() => cold.Search("love")); var c2 = Ms(() => cold.Search("love night"));
-        var warm = Big(); var w = Ms(warm.WarmSearch); var w1 = Ms(() => warm.Search("love"));
+        // the best of three each: one pause of a busy test machine is not the search (26 Dec: 94 ms warmed against 27)
+        long c1 = long.MaxValue, c2 = c1, w = c1, w1 = c1;
+        for (var i = 0; i < 3; i++)
+        {
+            var cold = Big(); c1 = Math.Min(c1, Ms(() => cold.Search("love"))); c2 = Math.Min(c2, Ms(() => cold.Search("love night")));
+            var warm = Big(); w = Math.Min(w, Ms(warm.WarmSearch)); w1 = Math.Min(w1, Ms(() => warm.Search("love")));
+        }
         output.WriteLine($"cold {c1} then {c2}; warming {w}, first {w1}");
         Assert.True(w1 < c1, $"cold {c1} ms, warmed {w1} ms");
     }

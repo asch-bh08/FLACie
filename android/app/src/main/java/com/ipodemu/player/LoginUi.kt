@@ -113,6 +113,8 @@ fun LoginScreen() {
     var server by rememberSaveable { mutableStateOf(app.prefs.accountServer.ifEmpty { app.prefs.jellyfinUrl }) }
     // what went wrong is said on the step it happened on, not carried to the next one
     var asked by remember { mutableStateOf(false) }
+    // a button pressed with an empty box says what it needs (the web's words)
+    var lacking by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(acct.signedIn) {
         if (acct.signedIn) {
             ui.setLogin("account")
@@ -128,11 +130,11 @@ fun LoginScreen() {
         val c = acct.quickCode
         if (c != null) { lastCode = c; step = Step.CODE } else if (step == Step.CODE && !acct.busy && !acct.signedIn) step = Step.SERVER
     }
-    fun go(to: Step) { acct.cancelQuickConnect(); asked = false; step = to }
-    fun code(at: String) { server = at; if (at.isNotBlank() && !acct.busy) { asked = true; acct.startQuickConnect(at) } }
+    fun go(to: Step) { acct.cancelQuickConnect(); asked = false; lacking = null; step = to }
+    fun code(at: String) { server = at; lacking = if (at.isBlank()) "Enter the server's address." else null; if (at.isNotBlank() && !acct.busy) { asked = true; acct.startQuickConnect(at) } }
     val back = { go(if (step == Step.CODE || step == Step.PASSWORD) Step.SERVER else Step.START) }
     BackHandler(enabled = step != Step.START) { back() }
-    val said = if (asked && !acct.busy && acct.quickCode == null) acct.status else null
+    val said = lacking ?: if (asked && !acct.busy && acct.quickCode == null) acct.status else null
 
     BoxWithConstraints(Modifier.fillMaxSize().background(SiGround)) {
         val wide = maxWidth >= 600.dp
@@ -140,7 +142,7 @@ fun LoginScreen() {
         val low = maxHeight < 480.dp
         CoverWall(if (wide) 6 else 3, wide)
         AnimatedContent(step, Modifier.fillMaxSize(), label = "sign in", transitionSpec = {
-            val ms = if (Tweaks.motion) 280 else 0
+            val ms = if (Tweaks.motion) KitTokens.MOTION_PAGE_MS else 0
             (fadeIn(tween(ms)) + slideInVertically(tween(ms, easing = MoveEase)) { it / 12 }) togetherWith fadeOut(tween(ms / 2))
         }) { at ->
             // a phone: the ways in are a sheet over the wall, every step after it a whole page; a tablet: a card in the middle
@@ -193,14 +195,17 @@ fun LoginScreen() {
                         Step.PASSWORD -> {
                             var user by rememberSaveable { mutableStateOf("") }
                             var pass by remember { mutableStateOf("") }
-                            val enter = { if (server.isNotBlank() && user.isNotBlank() && !acct.busy) { asked = true; acct.signInWithPassword(server, user.trim(), pass) } }
+                            val enter = {
+                                lacking = if (server.isBlank() || user.isBlank()) "Enter the server and your username." else null
+                                if (lacking == null && !acct.busy) { asked = true; acct.signInWithPassword(server, user.trim(), pass) }
+                            }
                             SiTitle("Your account", size)
                             Refused(said)
                             SiField("Address", server, { server = it }, "https://jellyfin.example.com", KeyboardType.Uri)
                             SiField("Username", user, { user = it })
                             SiField("Password", pass, { pass = it }, type = KeyboardType.Password, last = true, onDone = enter)
                             SiMain(if (acct.busy) "Signing in…" else "Sign in", onClick = enter)
-                            SiLink("Use a code instead") { val at0 = server; go(Step.SERVER); code(at0) }
+                            SiLink("Use a code instead") { val at0 = server; go(Step.SERVER); if (at0.isNotBlank()) code(at0) }
                         }
                         Step.NAS -> {
                             var host by rememberSaveable { mutableStateOf("") }
@@ -209,7 +214,10 @@ fun LoginScreen() {
                             var user by rememberSaveable { mutableStateOf("") }
                             var pass by remember { mutableStateOf("") }
                             // the login is checked against the share before anything is saved
-                            val enter = { if (host.isNotBlank() && share.isNotBlank() && !acct.busy) { asked = true; acct.signInWithNas(host, share, folder, user, pass, "") } }
+                            val enter = {
+                                lacking = if (host.isBlank() || share.isBlank()) "Enter the NAS address and share." else null
+                                if (lacking == null && !acct.busy) { asked = true; acct.signInWithNas(host, share, folder, user, pass, "") }
+                            }
                             SiTitle("Your NAS", size)
                             Refused(said)
                             SiField("Address", host, { host = it }, "nas.local", KeyboardType.Uri)

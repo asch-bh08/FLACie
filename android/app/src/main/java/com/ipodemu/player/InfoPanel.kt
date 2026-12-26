@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.heightIn
@@ -230,7 +231,7 @@ private fun Modifier.softCard(tone: Color): Modifier = this.fillMaxWidth().clip(
 /**
  * The Info view of Now Playing, the same as the web's (TrackInfoPanel.razor): the GRAPH first (Spectrum, Visualizer, Spectrogram, Loudness, Stereo,
  * Bit rate, drawn in the cover's colours with DM Mono labels), then one card with the format badge, the quality tier and the sampling over number tiles
- * (kbps, kHz rate, bit, channels), then the song's and the file's details on soft cards.
+ * (kbps, kHz, bit, stereo), then the song's and the file's details on soft cards.
  */
 @OptIn(ExperimentalLayoutApi::class, UnstableApi::class)
 @Composable
@@ -366,6 +367,13 @@ internal object LoudLabel { fun pick(room: Float, full: Float): String = if (ful
 /** Room at each side of a graph with numbers, behind the player and on its own page. */
 internal const val GRAPH_SIDE = 16f
 
+/** Goes out to nothing over the last 40 dp at both sides. */
+private fun Modifier.sidesOut(): Modifier = graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val f = minOf(40.dp.toPx() / size.width, .25f)
+    drawRect(Brush.horizontalGradient(0f to Color.Transparent, f to Color.Black, 1f - f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+}
+
 /** The chosen graph under the whole player, edge to edge, from the top of the screen down to the song's name; it grows out of the wall as it opens. */
 @Composable
 internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean, accent: Color, tone: Color, ground: Color, modifier: Modifier) {
@@ -374,10 +382,13 @@ internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean
     val grow = remember { androidx.compose.animation.core.Animatable(if (Tweaks.motion) .72f else 1f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .72f, stiffness = 260f)) }
     var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    Box(modifier.onGloballyPositioned { top = it.positionInRoot().y }) {
+    // beside the cover (a tablet) its sides are no screen edges: a glow cut straight there stood as a lighter box on the page, so it goes out
+    var beside by remember { mutableStateOf(false) }
+    Box(modifier.onGloballyPositioned { top = it.positionInRoot().y; beside = it.size.width < it.findRootCoordinates().size.width }) {
         val h = with(androidx.compose.ui.platform.LocalDensity.current) { (pick.foot - top).toDp() }
         val under = VizCover.top(mode).dp
         if (h > 80.dp) Box(Modifier.fillMaxWidth().height(h).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .72f) / .28f).coerceIn(0f, 1f) }
+            .then(if (beside && mode in EDGE_GRAPHS) Modifier.sidesOut() else Modifier)
             // the graphs with numbers get room at both sides so none is cut by the screen's edge (owner, 18 Dec, 2h5: Loudness "…"); Dust and Aura are pictures and stay edge to edge
             .padding(top = under)
             .padding(horizontal = if (mode in EDGE_GRAPHS) 0.dp else GRAPH_SIDE.dp)) { LiveGraph(mode, analysis, playing, h - under, accent, tone, ground) }
@@ -414,10 +425,10 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
                     val shape = RoundedCornerShape(18.dp)
                     if (id == "rate") { Box(Modifier.vizIn(i)) { RateLine(info.kbps, label, accent, groundC) { pick.graph = id } }; return@items }
                     // they rise onto the wall one after another, as the web's cards (VizIn)
-                    Box(Modifier.vizIn(i).lively().fillMaxWidth().height(tileH).clip(shape).background(groundC.copy(alpha = .55f))
+                    Box(Modifier.vizIn(i).lively().fillMaxWidth().height(tileH).clip(shape).background(VizTile)
                         .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
                         Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
-                        KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 7.dp))
+                        KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 7.dp))
                     }
                 }
                 item(key = "cover", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { VizCoverRow(accent, groundC, Modifier.vizIn(graphs.size)) }
@@ -616,18 +627,18 @@ private fun FileGlance(info: AudioInfo, toneC: Color, width: Float) {
         }
         val tiles = buildList {
             if (info.kbps > 0) add(info.kbps.toString() to "kbps")
-            add((if (info.sampleRate > 0) "%.1f".format(info.sampleRate / 1000.0).removeSuffix(".0") else "?") to "kHz rate")
+            add((if (info.sampleRate > 0) "%.1f".format(info.sampleRate / 1000.0).removeSuffix(".0") else "?") to "kHz")
             if (info.bits > 0) add(info.bits.toString() to "bit")
-            add((if (info.channels > 0) info.channels.toString() else "2") to if (info.channels == 1) "mono" else "channels")
+            add((if (info.channels > 0) info.channels.toString() else "2") to when { info.channels == 1 -> "mono"; info.channels > 2 -> "ch"; else -> "stereo" })   // (short words: four fit beside each other on a small phone; "KHZ RAT", 26 Dec)
         }
         // two to a row when four would cut the numbers ("1411" was "1…" on a small phone at big text; InfoFit)
         val perRow = InfoFit.tileColumns(width - 28f, androidx.compose.ui.platform.LocalDensity.current.fontScale)
         for (row in tiles.chunked(perRow)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((v, k) in row) Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, InfoInk.copy(alpha = .22f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 12.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, InfoInk.copy(alpha = .22f), RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                MonoLabel(v, size = 20f, color = InfoInk, upper = false)
+                MonoLabel(v, size = if (v.length > 4) 15f else 20f, color = InfoInk, upper = false)
                 MonoLabel(k, size = 11f, color = InfoDim)
             }
             // a short last row keeps its tiles the same width as the row above
@@ -781,11 +792,14 @@ private fun RateBars(kbps: Int, accent: Color) {
     }
 }
 
+/** What the wall's tiles stand on, the web's .viz-tile: a shade over whatever is behind. In the ground's own colour they were not to be seen on the dimmed ground (4d4). */
+internal val VizTile = Color(0x42000000)
+
 /** The Bit rate tile on the visualisers' wall: one line across the row, its name, how full against a CD, and the number (the web's .viz-tile.rate). */
 @Composable
 private fun RateLine(kbps: Int, label: String, accent: Color, groundC: Color, onClick: () -> Unit) {
     val frac = if (kbps > 0) (kbps / max(1411, kbps).toFloat()).coerceIn(0f, 1f) else 0f
-    Row(Modifier.lively().fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp)).background(groundC.copy(alpha = .55f))
+    Row(Modifier.lively().fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp)).background(VizTile)
         .semantics(mergeDescendants = true) { contentDescription = "$label, ${if (kbps > 0) "$kbps kbps" else "not known yet"}"; role = androidx.compose.ui.semantics.Role.Button }
         .clickable(onClick = onClick).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, maxLines = 1)

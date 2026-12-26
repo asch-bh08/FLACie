@@ -45,7 +45,7 @@ internal fun SayingSpot(shown: Boolean = true, most: Int = Snack.MOST) {
 @Composable
 private fun Modifier.saysIn(key: Any): Modifier {
     val at = remember(key) { Animatable(if (Tweaks.motion) 0f else 1f) }
-    LaunchedEffect(key) { at.animateTo(1f, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f))) }
+    LaunchedEffect(key) { at.animateTo(1f, androidx.compose.animation.core.tween(KitTokens.MOTION_OPEN_MS, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f))) }
     return graphicsLayer { alpha = at.value; translationY = (1 - at.value) * 8.dp.toPx() }
 }
 

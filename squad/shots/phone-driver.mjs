@@ -419,9 +419,9 @@ const go = {
     console.log(ok ? 'long-play: all passed' : 'long-play: FAILED'); process.exit(ok ? 0 : 1);
   },
   // the picture at the top opened; Devices at its foot
-  menu: async () => { for (let i = 0; i < 4 && !(dump() || []).some((x) => label(x) === 'Private session' || /^Private session/.test(x.desc || '')); i++) await tap(/^Account/, 0, 500); }, devices: async () => { await tap(/^Devices$/, 1800); for (let i = 0; i < 4; i++) sh('input swipe 540 1600 540 700 300'); },
+  menu: async () => { for (let i = 0; i < 4 && !(dump() || []).some((x) => label(x) === 'Private session' || /^Private session/.test(x.desc || '')); i++) await tap(/^Account/, 0, 500); }, 'devices-page': async () => { await tap(/^Devices$/, 2500); }, devices: async () => { await tap(/^Devices$/, 1800); for (let i = 0; i < 4; i++) sh('input swipe 540 1600 540 700 300'); },
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
-  audiotest: async () => { await go.settings(); await tap(/^About/); for (let i = 0; i < 12 && !(dump() || []).some((x) => /^Audio test/.test(label(x))); i++) sh('input swipe 540 900 540 1500 250'); await tap(/^Audio test/); },
+  audiotest: async () => { await go.settings(); for (let i = 0; i < 12 && !(dump() || []).some((x) => /^Audio test/.test(label(x))); i++) sh('input swipe 540 1500 540 1100 400'); await tap(/^Audio test/); },
   // (at 320 dp the made-up library's few named songs fill the first screen: down to a numbered one)
   playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850, true); await waitUi((x) => x.some((y) => /Open Now Playing/.test(label(y))), 12000, 700); /* (by its name: at another size the bar stands at another height, and it was looked for between 1930 and 2130, 24 Dec) */
     // (tapped while the bar still slid in, nothing opened and the walk went on over the list of songs: the bar still there means it did not open, 24 Dec)

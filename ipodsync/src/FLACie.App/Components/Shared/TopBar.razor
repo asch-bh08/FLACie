@@ -99,7 +99,7 @@
     ElementReference chipEl;
     bool chipMenu;
     // on a live station the order is the station's: Shuffle and Repeat say so and can't be pressed (as on the phone)
-    bool OnStation => StationPlayer.For(Player).On;
+    bool OnStation => StationPlayer.For(Player).On || Player.Current is { } c && LiveRadio.IsLive(c);   // (DAB too: a station picks the order, 4l0)
     string ShuffleLabel => "Shuffle, " + (OnStation ? "Station's order" : Player.Shuffle ? "On" : "Off");
     string RepeatLabel => "Repeat, " + (OnStation ? "Station's order" : Player.Repeat == 1 ? "All" : Player.Repeat == 2 ? "One" : "Off");
     async Task StopFromChip() { chipMenu = false; await Player.StopAsync(); }

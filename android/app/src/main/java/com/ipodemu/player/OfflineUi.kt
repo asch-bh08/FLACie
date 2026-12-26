@@ -119,7 +119,7 @@ fun OfflineScreen(nav: PlayerNav) {
                     }
                 }
                 item { SectionHeader("Offline music") }
-                if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Nothing yet. Open a song's menu and choose Save offline, or switch on Keep liked songs offline.", color = sc.onBgDim) } }
+                if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Nothing yet. Open a song's menu and choose Save offline, or switch on Keep liked songs offline.", color = sc.onBgDim, maxLines = 4) } }
                 items(entries.sortedWith(compareBy({ it.state != OfflineState.DONE }, { -it.addedMs })), key = { it.key }) { e ->
                     Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { play(app, entries, e) }, onRemove = { askRemove(nav, m, e) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) }
                 }

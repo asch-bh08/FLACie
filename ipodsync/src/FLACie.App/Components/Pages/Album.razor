@@ -12,9 +12,10 @@ else
     var head = g.Tracks[0];
     // the whole tracklist (owner, 13 Nov: Random Access Memories showed 3 of 13): the catalog's songs in order, the missing ones in their place
     var (rows, waiting) = AlbumRows.Build(listed ?? [], g.Tracks, (a, t) => Downloads.JobFor(Session, a, t));
+    var whole = AlbumRows.Whole(listed ?? [], g.Tracks);   // every song of the album is just a song: its number, its length, its heart, and it plays (4l0)
     var missing = waiting.Count(w => !w.Failed && w.Status == "Not downloaded yet");
     <PageTitle>@g.Name · FLACie</PageTitle>
-<Frame Title="@g.Name" Hero="true"><Actions><PageCBar Songs="g.Tracks" Context="@g.Name" ArtKey="@g.ArtKey" /></Actions></Frame>
+<Frame Title="@g.Name" Hero="true"><Actions><PageCBar Songs="whole" Context="@g.Name" ArtKey="@g.ArtKey" /></Actions></Frame>
 @* option C (queue 1b1, as the phone's FullPageUi; page-c.css) *@
     List<string> band = g.ArtKey is { } bandArt ? [bandArt] : [];
 <PageBand Arts="band" />
@@ -24,13 +25,13 @@ else
             @* each kind of page says what it is, with its own icon (owner, 21 Dec, 3m0: "…") *@
             <h1 class="k-title">@Title(g.Name)</h1>
             <p class="detail-artist"><a href="/artist/@Uri.EscapeDataString(head.AlbumArtist)">@head.AlbumArtist</a></p>
-            <p class="detail-facts"><KindMark Kind="Album" Mark="albums" />@KindMark.Whole(Facts(g.Tracks, head.Year, rows.Count + waiting.Count))@if (Formats(g.Tracks) is { Length: > 0 } fm) { <span class="pc-more-facts"> · @fm</span> }</p>
-            <PageButtons Changed="StateHasChanged" SaveWord="Save album" Songs="g.Tracks" Context="@g.Name" RadioFrom="@head.AlbumArtist" Have="rows.Count" Of="rows.Count + waiting.Count"
+            <p class="detail-facts"><KindMark Kind="Album" Mark="albums" />@KindMark.Whole(Facts(whole, head.Year, whole.Count))@if (Formats(g.Tracks) is { Length: > 0 } fm) { <span class="pc-more-facts"> · @fm</span> }</p>
+            <PageButtons Changed="StateHasChanged" SaveWord="Save album" Songs="whole" Context="@g.Name" RadioFrom="@head.AlbumArtist" Have="rows.Count" Of="rows.Count + waiting.Count"
                          OnDownload="@(missing > 0 && Downloads.Ready(Session) ? () => { FetchAll(waiting); return Task.CompletedTask; } : null)"
                          After="@([new("-", "-", () => Task.CompletedTask), new("artists", $"Go to {head.AlbumArtist}", () => { Nav.NavigateTo("/artist/" + Uri.EscapeDataString(head.AlbumArtist)); return Task.CompletedTask; })])" />
         </div>
     </header>
-    <TrackList Tracks="rows" Waiting="waiting" QuietWaiting="true" Heard="w => heard.GetValueOrDefault(StreamAhead.Key(w.Artist, w.Title))" OnHear="w => Hear(rows, waiting, w)" AheadGroup="@Ahead.Group" OnFetch="@(Downloads.Ready(Session) ? Fetch : null)" PlayContext="@g.Name" Numbered="true" ShowAlbum="false" />
+    <TrackList Tracks="whole" QuietWaiting="true" StreamOf="@(t => heard.GetValueOrDefault(StreamAhead.Key(t.Artist, t.Title)))" AheadGroup="@Ahead.Group" PlayContext="@g.Name" Numbered="true" ShowAlbum="false" />
 }
 @code {
     [Parameter] public string Key { get; set; } = "";
@@ -100,22 +101,6 @@ else
             await InvokeAsync(StateHasChanged);
             return;
         }
-    }
-    /// <summary>A missing song that can be heard, pressed: the album from there on, the songs here and the ones that stream, in its order.</summary>
-    async Task Hear(IReadOnlyList<Track> rows, IReadOnlyList<WaitingSong> waiting, WaitingSong from)
-    {
-        var g = Lib.AlbumOf(Uri.UnescapeDataString(Key)); if (g is null) return;
-        Track? Of(WaitingSong w) => heard.GetValueOrDefault(StreamAhead.Key(w.Artist, w.Title)) is { } u ? new Track(u, w.Title, w.Artist, g.Name, g.Tracks[0].AlbumArtist, 0, 0, 0, 0, g.ArtKey, 0, TrackSource.Cloud) : null;
-        var queue = new List<Track>(); var at = 0;
-        for (var i = 0; i <= rows.Count; i++)
-        {
-            foreach (var w in waiting.Where(w => i < rows.Count ? w.Before == i : w.Before >= i)) { if (w == from) at = queue.Count; if (Of(w) is { } t) queue.Add(t); }
-            if (i < rows.Count) queue.Add(rows[i]);
-        }
-        if (Of(from) is not { } stream) return;
-        if (Downloads.Ready(Session) && Downloads.JobFor(Session, from.Artist, from.Title) is null or { Stage: DownloadStage.Failed }) Fetch(from, quiet: true);
-        await Player.Play(queue, at, g.Name);
-        if (Tap is { } tap) _ = Search.SwapWhenHere(tap, from.Artist, from.Title, 0, "", stream, Player, Session, InvokeAsync);
     }
     public override void Dispose() { _ = ahead?.DisposeAsync().AsTask(); base.Dispose(); }
 

@@ -25,6 +25,17 @@ public class AlbumRowsTests
     }
 
     [Fact]
+    public void The_album_whole_is_only_songs_in_order_with_their_place_and_the_albums_cover()
+    {
+        var have = new[] { T("Giorgio by Moroder", 3) with { ArtKey = "cover" }, T("Hidden Bonus", 14) };
+        var whole = AlbumRows.Whole([C("Give Life Back to Music", 1), C("Giorgio by Moroder", 3), C("Contact", 13)], have);
+        Assert.Equal(["Give Life Back to Music", "Giorgio by Moroder", "Contact", "Hidden Bonus"], whole.Select(t => t.Title));
+        Assert.Equal([1, 3, 13, 14], whole.Select(t => t.TrackNo)); Assert.Equal(have[0], whole[1]);
+        Assert.All(whole.Take(3), t => { Assert.Equal("cover", t.ArtKey); Assert.Equal("Random Access Memories", t.Album); Assert.Equal(300_000, t.DurationMs); });
+        Assert.Equal(have, AlbumRows.Whole([], have));
+    }
+
+    [Fact]
     public void Without_a_tracklist_the_album_is_its_own_songs()
     {
         var have = new[] { T("Giorgio by Moroder", 3), T("Instant Crush", 5) };

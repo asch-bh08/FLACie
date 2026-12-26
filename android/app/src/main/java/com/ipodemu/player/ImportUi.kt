@@ -101,7 +101,7 @@ fun ImportScreen() {
                 }
                 KitTxt("Or a playlist file", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
                 // the kinds the web's drop box lists (Import.razor)
-                KitTxt("iTunes Library.xml, M3U, a Spotify CSV, or text with one “Artist - Title” a line (## starts a playlist)", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                KitTxt("iTunes Library.xml, M3U, a Spotify CSV, or text with one “Artist - Title” a line (## starts a playlist)", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
                 SmallButton("Choose a file", { pick.launch(arrayOf("*/*")) }, icon = Glyph.IMPORT)
                 msg?.let { KitTxt(it, KitStyle.SMALL, ipod = 13f, color = sc.accent, maxLines = 4) }
                 // as the web: recent imports, then the finished ones from over a week ago folded under Older (N)

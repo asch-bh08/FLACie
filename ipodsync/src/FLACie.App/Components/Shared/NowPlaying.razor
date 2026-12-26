@@ -130,7 +130,7 @@
                             var djOn = Player.DjOn;
                             <button class="ls-plain ls-dj @(djOn ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ is on: open its settings" : "DJ is off: open its settings"). Hold, or right-click, for Settings → DJ."><Icon Name="dj" Size="22" /></button>
                         }
-                        <button class="ls-plain ls-shuf @(Player.Shuffle && station is null ? "on" : "")" disabled="@(station is not null)" @onclick="() => { Player.PressShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="22" /></button>
+                        <button class="ls-plain ls-shuf @(Player.Shuffle && !NoOrder ? "on" : "")" disabled="@NoOrder" @onclick="() => { Player.PressShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="22" /></button>
                         <button class="ls-pillbtn ls-prev" disabled="@(station is not null)" @onclick="Player.Prev" aria-label="Previous" title="Previous"><Icon Name="prev" Size="24" /></button>
                         @* the seek bar is a ring: the song's own loudness as bars round the play button (flacie.npWave draws it and turns a press or drag on it into a
                            seek); the range input inside is for the keyboard and screen readers *@
@@ -140,7 +140,7 @@
                             <button class="ls-play" @onclick="Player.Toggle" aria-label="@(Player.Playing ? "Pause" : "Play")" title="@(Player.Playing ? "Pause" : "Play")"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="34" /></button>
                         </div>
                         <button class="ls-pillbtn ls-next" @onclick="Player.Next" aria-label="@NextWord" title="@NextWord"><Icon Name="next" Size="24" /></button>
-                        <button class="ls-plain ls-rep @(Player.Repeat > 0 && station is null ? "on" : "")" disabled="@(station is not null)" @onclick="() => { Player.CycleRepeat(); }" aria-label="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })" title="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })"><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" Size="22" /></button>
+                        <button class="ls-plain ls-rep @(Player.Repeat > 0 && !NoOrder ? "on" : "")" disabled="@NoOrder" @onclick="() => { Player.CycleRepeat(); }" aria-label="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })" title="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })"><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" Size="22" /></button>
                         @* talk to the DJ: at the other end of the row from the DJ button *@
                         <DjMic />
                     </div>
@@ -378,11 +378,11 @@
                         </div>
                         }
                         <div class="ls-side-tr">
-                            <button class="ls-slot ls-slot-shuf @(Player.Shuffle ? "on" : "")" @onclick="() => { Player.PressShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")"><Icon Name="shuffle" Size="20" /><span>Shuffle</span></button>
+                            <button class="ls-slot ls-slot-shuf @(Player.Shuffle && !NoOrder ? "on" : "")" disabled="@NoOrder" @onclick="() => { Player.PressShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")"><Icon Name="shuffle" Size="20" /><span>Shuffle</span></button>
                             <button class="ls-pillbtn" @onclick="Player.Prev" aria-label="Previous"><Icon Name="prev" Size="24" /></button>
                             <button class="ls-side-play" @onclick="Player.Toggle" aria-label="@(Player.Playing ? "Pause" : "Play")"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="30" /></button>
                             <button class="ls-pillbtn" @onclick="Player.Next" aria-label="Next"><Icon Name="next" Size="24" /></button>
-                            <button class="ls-slot ls-slot-rep @(Player.Repeat > 0 ? "on" : "")" @onclick="() => { Player.CycleRepeat(); }" aria-label="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })" aria-pressed="@(Player.Repeat > 0 ? "true" : "false")"><Icon Name="repeat" Size="20" /><span>@(Player.Repeat == 2 ? "Repeat 1" : "Repeat")</span></button>
+                            <button class="ls-slot ls-slot-rep @(Player.Repeat > 0 && !NoOrder ? "on" : "")" disabled="@NoOrder" @onclick="() => { Player.CycleRepeat(); }" aria-label="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })" aria-pressed="@(Player.Repeat > 0 ? "true" : "false")"><Icon Name="repeat" Size="20" /><span>@(Player.Repeat == 2 ? "Repeat 1" : "Repeat")</span></button>
                         </div>
                     </div>
                 }
@@ -437,6 +437,8 @@
     }
 </div>
 @code {
+    /// <summary>A station plays, FLACie's own or DAB: it picks the order, so Shuffle and Repeat are faint (4l0; the phone's App.stationOrder).</summary>
+    bool NoOrder => StationPlayer.For(Player).On || Player.Current is { } c && LiveRadio.IsLive(c);
     /// <summary>The song after this one for the line that opens Up next: the queue's, else the one Autoplay goes on with (4j7: a song alone in its queue showed no line).</summary>
     Track? AfterThis => Player.UpNext(1).Select(x => x.Track).FirstOrDefault() ?? (Player.Autoplay && Player.Repeat == 0 && !Player.OnStation ? Player.AutoplayNext.FirstOrDefault() : null);
 

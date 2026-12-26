@@ -116,10 +116,10 @@ fun DownloadsScreen() {
             }
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlossPill("All", { pick = "all" }, primary = pick == "all", height = 36.dp)
+                    DesignChip("All", pick == "all", { pick = "all" })
                     for ((id, name) in sections) {
                         val n = if (id == "running") running.size else by[id]?.size ?: 0
-                        GlossPill("$name $n", { pick = id }, primary = pick == id, height = 36.dp)
+                        DesignChip("$name $n", pick == id, { pick = id })
                     }
                 }
             }

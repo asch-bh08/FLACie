@@ -52,6 +52,8 @@ const nextSong = async (how) => { await server(how); key('KEYCODE_MEDIA_NEXT'); 
 /** A tap on a line: at which moment of the song it is. */
 const lineAt = async (re) => {
   let last = '';
+  // the song is long past the line when a slow emulator took its time: back to the song's start, where the line is in sight (26 Dec)
+  if (/Hold on/.test(re.source) && mediaSession().position > 9000) { key('KEYCODE_MEDIA_PREVIOUS'); await sleep(1500); await pause(); await sleep(1200); }
   for (let i = 0; i < 9; i++) {
     const n = await look(), h = Math.max(...n.map((x) => x.y2)), l = n.find((x) => re.test(label(x)) && x.cy > h * .12 && x.cy < h * .5 && x.h > 40);
     if (l) { await sleep(700); const m = (await look()).find((x) => label(x) === label(l)); if (!m || Math.abs(m.cy - l.cy) > 4) continue;   /* the lines were still on their way: the one above was pressed (23 Dec) */ tapNode(m); await sleep(1500); await pause(); await sleep(500); return mediaSession().position; }
@@ -80,7 +82,7 @@ if (PART === 'usual') {
   check('early, late and the cross are there, words above them', !!early && !!late && !!at(n, CLOSE) && n.some((x) => LINE.test(label(x)) && x.cy < early.cy), said(n)); if (!early || !late) done();
   for (const d of [-1, -1, 1, 1]) { const y = early.cy - Math.round(H * .08), z = y - Math.round(H * .18); sh(`input swipe 400 ${d < 0 ? y : z} 400 ${d < 0 ? z : y} 250`); await sleep(700); ys.push(at(await look(), EARLY)?.cy); } pic('scrolled');
   check('they stay put while the words scroll', ys.every((y) => y === early.cy), `${early.cy}: ${ys.join(' ')}`);
-  tapNode(early); await sleep(700); n = await look(); const one = shown(n); check('still under the finger once the shift is shown', at(n, EARLY)?.cy === early.cy, `${early.cy} / ${at(n, EARLY)?.cy}`); tapNode(early); await sleep(700); const two = shown(await look()); pic('nudged');
+  tapNode(early); await sleep(700); n = await look(); const one = shown(n); check('still under the finger once the shift is shown', at(n, EARLY)?.cy === early.cy, `${early.cy} / ${at(n, EARLY)?.cy}`); tapNode(early); let two = ''; for (let i = 0; i < 6 && two !== 'Shown 0.2 s later'; i++) { await sleep(700); two = shown(await look()) || two; } pic('nudged');
   check('a tenth of a second a press', one === 'Shown 0.1 s later' && two === 'Shown 0.2 s later', `${one} / ${two}`);
   { const ms = await lineAt(/^Hold on hold on/); check('the words moved with it: the line sung at 5.5 s starts at 5.7 s', near(ms, 5700), `${ms}`); }
   { const b = at(await look(), LATE); sh(`input swipe ${b.cx} ${b.cy} ${b.cx} ${b.cy} 4500`); /* (1.7 s was two steps on a machine that draws a frame a second: from 0.2 s later back to nothing moved, so nothing was shown, 24 Dec) */ await sleep(700); const held = shown(await look()); await sleep(1000); const after = shown(await look()); check('held down it goes on, and stops when let go', /* three steps or more from 0.2 s later: one press is one. How many in this time is LyricsHeldButtonTest's: GitHub's emulator takes seconds for a frame (24 Dec) */ /^Shown \d\.\d s earlier$/.test(held) && held === after, `${held} / ${after}`); }
@@ -96,7 +98,7 @@ if (PART === 'usual') {
   { const x = at(await look(), CLOSE); if (x) tapNode(x); await sleep(900); n = await look(); check('the cross closes it, the words stay', !!x && !at(n, EARLY) && wordsOn(n)); pic('closed'); }
   // judged by an older rule: shown as it was, asked again by itself, and right without a touch once the server has heard it again
   await nextSong('&again=1'); n = await openWords(); check('another song: no timing buttons on it', !at(n, CLOSE)); await sleep(2500); { const ms = await lineAt(/^Hold on hold on/), asked = (await (await fetch(`${MOCK}/__lyrics?stats=1`)).json()).asked; check('a song being heard again shows its old times until then', near(ms, 5500) && asked > 0, `${ms}, asked ${asked} times`); }
-  await server(`&moved=${Date.now()}`); { let a = 0; for (let i = 0; i < 60 && a < 1; i++) { await sleep(1000); a = (await (await fetch(`${MOCK}/__lyrics?stats=1`)).json()).asked; } await sleep(1500); const ms = await lineAt(/^Hold on hold on/); check('heard again: the open page moves its lines by itself', near(ms, 6700), `${ms}, asked again ${a} times`); }
+  await server(`&moved=${Date.now()}`); { let a = 0; for (let i = 0; i < 60 && a < 1; i++) { await sleep(1000); a = (await (await fetch(`${MOCK}/__lyrics?stats=1`)).json()).asked; } await sleep(1500); let ms = await lineAt(/^Hold on hold on/); if (!near(ms, 6700)) ms = await lineAt(/^Hold on hold on/);   /* (the lines moved between the look and the press, so the one above was pressed, 26 Dec) */ check('heard again: the open page moves its lines by itself', near(ms, 6700), `${ms}, asked again ${a} times`); }
   await nextSong(`&fit=1&moved=${Date.now()}`); await openWords(); await sleep(2500); { const a = await lineAt(/^Hold on hold on/), b = await lineAt(/^Sing it loud/); check('stretch by stretch: 0.7 s later at the start, 2.6 s after the break', near(a, 6200) && near(b, 15600), `${a} and ${b}`); }
   await nextSong('&wrong=1'); await openWords(); await sleep(2500); await again(); { const v = await menu(); check('a song that follows none of its lines: plain words, and no Lyrics timing in More', !at(v, ROW), said(v)); key('KEYCODE_BACK'); }
   done();

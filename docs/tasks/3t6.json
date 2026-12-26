@@ -1,23 +1,23 @@
 {
  "parts": [
   {
-   "name": "Every page of one side is on the other, or it is written down why not",
-   "web": "docs/FEATURES.md, made from the code: 115 features, each side written down; the two not by design have their place on the web (files saved to the computer, Account page)",
-   "phone": "docs/FEATURES.md, made from the code; the ones only on the web are a server's set-up, each with its reason; InventoryTests keeps the list true"
+   "name": "Web and phone have the same pages, names and actions",
+   "web": "Page by page beside the phone: Home, Search, Library, Devices, Settings, Now Playing, the four page kinds, menus; same names and actions",
+   "phone": "dial walk 26 Dec: the same places as the web (4a2): Import in Library, Jam and Car mode in Devices, Audio test and Downloads in Settings"
   },
   {
-   "name": "The same menus, words and results on web and phone",
-   "web": null,
+   "name": "Same colours, text sizes and motion",
+   "web": "Theme colour (3u8), text sizes (3t3) and motion times (3r6) come from the same numbers on both, held by tests",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": "fit check of the live website, run 51939498297: green at every size",
+   "web": "Web size check at five sizes (1z-fit-everywhere)",
    "phone": "PhoneFitTest green in run 51929892380, 26 Dec: every page at nine sizes, biggest letters too, and every width 300 to 1000"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Web and phone pictures side by side under 3h9, 4d0, 4k9, 3t0",
    "phone": null
   }
  ]

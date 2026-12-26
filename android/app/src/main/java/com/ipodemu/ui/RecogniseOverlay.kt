@@ -28,18 +28,17 @@ import android.widget.TextView
 import kotlin.math.abs
 
 /**
- * "What's this song?" over the app you're in (owner, 7 Dec, over TikTok: "…"; mockup approved the same evening). While it listens the screen's edges breathe in FLACie's amber and a pill at the bottom says so, with Stop;
+ * "What's this song?" over the app you're in (owner, 7 Dec, over TikTok: "…"; mockup approved the same evening). While it listens the screen's edges breathe in FLACie's accent and a pill at the bottom says so, with Stop;
  * the moment it's sure the pill grows into the song's card (its cover, Carry on, From the start, Open), the glow takes the cover's colour, and it
  * fades after 10 s or swipes away. Not found: says so for a moment, with Search when there's a name. Only the pill and card take touches: the glow is
  * a window touches pass through (Android lets them through an overlay drawn at 80% or less), so TikTok scrolls, pauses and skips underneath as usual.
  * Plain views, not Compose: a service has no lifecycle for Compose to hang on. Needs "Display over other apps"; without it the notification alone
  * says the answer, as before.
  */
-class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit) {
+class RecogniseOverlay(private val ctx: Context, private val accent: Int, private val onStop: () -> Unit) {
     private val wm = ctx.getSystemService(WindowManager::class.java)
     private val dp = ctx.resources.displayMetrics.density
     private fun Int.dp() = (this * dp).toInt()
-    private val amber = Color.rgb(0xE9, 0xA1, 0x5B)
     private val ink = Color.rgb(0xF4, 0xEF, 0xE6)
 
     private var glow: Glow? = null
@@ -67,7 +66,7 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
     fun listening() {
         if (!allowed(ctx) || pill != null) return
         try {
-            val g = Glow(ctx, amber)
+            val g = Glow(ctx, accent)
             // touches go through an untrusted overlay only when it is drawn at 80% or less (Android 12+)
             wm.addView(g, params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, false).apply { alpha = 0.8f })
             glow = g; g.breathe(true)
@@ -106,10 +105,10 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
         acts.addView(button("From the start", false) { onStart(); close() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 6.dp() })
         acts.addView(button("Open", false) { onOpen(); close() }, LinearLayout.LayoutParams(0, -2, 0.8f).apply { marginStart = 6.dp() })
         card.addView(acts, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10.dp() })
-        val timer = Timer(ctx, amber)
+        val timer = Timer(ctx, accent)
         card.addView(timer, LinearLayout.LayoutParams(-1, 3.dp()).apply { topMargin = 10.dp() })
         swap(p, row(card))
-        glow?.let { g -> g.breathe(false); g.tint(cover?.let(::average) ?: amber) }
+        glow?.let { g -> g.breathe(false); g.tint(cover?.let(::average) ?: accent) }
         fadeIn(10_000L, timer)
     }
 
@@ -162,15 +161,15 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
         val t = texts("Listening…", "FLACie · stops as soon as it's sure", 19f)
         sub = t.getChildAt(1) as TextView
         r.addView(t, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 10.dp(); marginEnd = 8.dp() })
-        val b = Bars(ctx, amber); bars = b
+        val b = Bars(ctx, accent); bars = b
         r.addView(b, LinearLayout.LayoutParams(30.dp(), 24.dp()).apply { marginEnd = 8.dp() })
         r.addView(button("Stop", false) { android.util.Log.i("FLACie", "recognise overlay: Stop pressed"); onStop() })
         return r
     }
 
-    /** The pill's dark, amber-ringed body round [content]. */
+    /** The pill's dark, ringed body round [content]. */
     private fun row(content: View): View = FrameLayout(ctx).apply {
-        background = GradientDrawable().apply { cornerRadius = 30f * dp; setColor(Color.rgb(0x14, 0x12, 0x10)); setStroke((1.5f * dp).toInt(), amber) }
+        background = GradientDrawable().apply { cornerRadius = 30f * dp; setColor(Color.rgb(0x14, 0x12, 0x10)); setStroke((1.5f * dp).toInt(), accent) }
         elevation = 14f * dp
         setPadding(12.dp(), 10.dp(), 12.dp(), 10.dp())
         addView(content)
@@ -203,7 +202,7 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
         // shrinks a little before it would cut a word, and may take two lines
         maxLines = 2
         if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        background = GradientDrawable().apply { cornerRadius = 14f * dp; setColor(if (main) amber else Color.argb(0x1C, 0xFF, 0xFF, 0xFF)) }
+        background = GradientDrawable().apply { cornerRadius = 14f * dp; setColor(if (main) accent else Color.argb(0x1C, 0xFF, 0xFF, 0xFF)) }
         setPadding(12.dp(), 10.dp(), 12.dp(), 10.dp())
         minHeight = 44.dp(); minWidth = 44.dp()
         isClickable = true; isFocusable = true
@@ -214,7 +213,7 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
     private fun average(b: Bitmap): Int = try {
         val c = Bitmap.createScaledBitmap(b, 1, 1, true).getPixel(0, 0)
         val hsv = FloatArray(3); Color.colorToHSV(c, hsv); hsv[1] = maxOf(hsv[1], 0.45f); hsv[2] = maxOf(hsv[2], 0.75f); Color.HSVToColor(hsv)
-    } catch (_: Exception) { amber }
+    } catch (_: Exception) { accent }
 
     /** The edges of the screen glowing, breathing while it listens. */
     private class Glow(ctx: Context, private var color: Int) : View(ctx) {

@@ -3,22 +3,23 @@
   {
    "name": "The Jellyfin mark wears the page's theme colour, readable on every colour",
    "web": "1w-np-quality-row.spec: with five theme colours, from black to cream, the mark has contrast over 4.5 on its chip, and is the colour itself where that reads",
-   "phone": null
+   "phone": "now-playing walk, run 51893482751, phone, tablet and big text: the mark is whole, reads on its ground 4.7 to 1 and wears the Play button's colour"
   },
   {
    "name": "No wave sign before the quality",
    "web": "same spec: no sign inside the quality label",
-   "phone": null
+   "phone": "Fold and S22 pictures of run 51893482751: FLAC 16-BIT / 44.1 KHZ stands alone, no wave sign and no quality words before or after it"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "same spec at 1440, 1024, 844x390, 390 and 320 wide, also with letters 3 percent wider",
-   "phone": null
+   "phone": "now-playing walk, run 51893482751, phone, tablet and big text: the mark is whole, reads on its ground 4.7 to 1 and wears the Play button's colour"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "before and after on the Hub, looked at: green mark on the green page",
-   "phone": null
+   "phone": "Looked at the player on S22, unfolded, 320 wide and the biggest letters (run 51893482751): mark in the page's colour on the quality's ground, no wave sign"
   }
- ]
+ ],
+ "done": true
 }

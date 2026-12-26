@@ -1,19 +1,19 @@
 {
  "parts": [
   {
-   "name": "No full-screen button beside Stop; the bar itself opens Now Playing",
-   "web": "bar at 1440 looked at 26 Dec: no such button, a press on the bar opens Now Playing",
-   "phone": "none: only the web bar had that button"
+   "name": "No full-screen button beside Stop; the doubled buttons stay, as answered",
+   "web": "3r6-motion-set.spec: no full-screen button in the bar, the bar opens Now Playing; pick duplicates-2 closed as keep both",
+   "phone": "none: the phone's bar never had that button; pick duplicates-2 closed as keep both"
   },
   {
-   "name": "One set of quick movements everywhere",
-   "web": "3r6-motion-set.spec green 26 Dec",
-   "phone": null
+   "name": "Menus, pop-ups, sheets and pages move in the one shared set of times",
+   "web": "3r6-motion-set.spec reads 160, 240, 300 ms from design/tokens.json on menu, dialog, DJ, toast, share, rows",
+   "phone": "Motion walk on the emulator 26 Dec (run 51908478553): 21 of 21, sheets, menus and pages in the shared times"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": "fit check of the live website, run 51939498297: green at every size",
-   "phone": "PhoneFitTest green in run 51929892380, 26 Dec: every page at nine sizes, biggest letters too, and every width 300 to 1000"
+   "web": "Fit run 51896672083 at GitHub: no finds left",
+   "phone": "none: only the length of moves changed, no sizes"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

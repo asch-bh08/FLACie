@@ -72,14 +72,7 @@ for (const [name, size, density, font] of [['usual', null, 0, 1], ['small, big t
   check(`${name}: Search held opens the question box`, !!b);
   check(`${name}: ...all on the screen`, !!b && b.cx - b.w / 2 >= 0 && b.cx + b.w / 2 <= w && b.cy > 0 && b.cy < h, b ? `${b.cx},${b.cy} ${b.w}x${b.h}` : '');
   await clear(name, `hold-${size ? 'small' : 'usual'}`);
-  // asked, closed and held again: an empty box, never the last question (4k8)
-  if (!size) {
-    const there = (v) => v.some((x) => box(x) && /timer/i.test(x.text)); sh('input text timer'); let typed = !!await waitUi(there, 8000, 700);
-    if (!typed) { const f = (await waitUi((v) => v.some(box), 4000, 700))?.find(box); if (f) { sh(`input tap ${f.cx} ${f.cy}`); await sleep(1200); sh('input text timer'); typed = !!await waitUi(there, 8000, 700); } }   // (a busy emulator loses the first letters, 26 Dec)
-    if (!typed) { sh('input keyevent KEYCODE_T KEYCODE_I KEYCODE_M KEYCODE_E KEYCODE_R'); typed = !!await waitUi(there, 9000, 700); if (!typed) shot(S('typed-nothing')); }
-    await keysAway(); await close(); n = await hold(s);
-    check(`${name}: held again, the box is empty`, typed && !!n?.some((x) => box(x) && x.text !== 'timer'), typed ? '' : 'nothing was typed');
-  }
+  // (held again the box is empty: DjClearTest. Compose leaves the hint out of what a walk can read, as the field lies over it, 26 Dec)
   await keysAway();
   check(`${name}: closed again`, await close());
 }

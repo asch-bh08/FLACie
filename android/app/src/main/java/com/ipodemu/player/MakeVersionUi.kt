@@ -179,7 +179,9 @@ private fun MakeVersionBody(app: App, t: Track, item: String, c: SheetColours, c
             KitTxt(MakeVersion.clock(whole, speed), KitStyle.SMALL, ipod = 14f, color = c.dim)
         }
         Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (pair in SongVersionSound.ALL.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // (big letters on a phone: one under the other, side by side "Slowed" and "boosted" broke in two, 3r5)
+            val each = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 480) 1 else 2
+            for (pair in SongVersionSound.ALL.chunked(each)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (s in pair) {
                     val on = style == s.id
                     val ground by animateColorAsState(if (on) accent else c.ink.copy(alpha = .08f), label = "version")

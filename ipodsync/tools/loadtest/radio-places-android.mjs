@@ -52,7 +52,7 @@ const shut = async () => { sh('cmd statusbar collapse'); await sleep(1500); };
  *  under the finger once started (25 Dec, run 51733494845). What plays is looked at after each drag, so a scroll that starts something is seen ([scrolledInto]). */
 let scrolledInto = '';
 async function pull(y1, y2) { const was = on(); drag(540, y1, 540, y2, 8); await sleep(900); if (on() !== was && !scrolledInto) { scrolledInto = `${was} became ${on()}, dragged from ${y1} to ${y2}`; shot(path.join(SHOTS, 'scrolled-into.png')); } }
-async function down(re, { most = 14, here = false } = {}) { if (!here) for (let i = 0; i < 4; i++) await pull(700, 1700);
+async function down(re, { most = 14, here = false, up = 4 } = {}) { if (!here) for (let i = 0; i < up; i++) await pull(700, 1700);
   for (let i = 0; i < most; i++) { const u = await dumpSure(), x = u.find((v) => re.test(label(v)) && v.cy < 1800); if (x) return { x, u }; await pull(1600, 900); } return null; }
 
 if (!check('signed in', await signIn(`http://10.0.2.2:${PORT}`))) done();
@@ -92,6 +92,9 @@ check('scrolling Home and Radio starts no station by itself', !scrolledInto, scr
 const freq = await down(/^Frequently played$/); check('Radio: Frequently played', !!freq, words(dump()));
 if (freq) { drag(540, 1500, 540, 1100); await sleep(1200); const u = await dumpSure(), h = u.find((x) => label(x) === 'Frequently played'), end = u.find((x) => /^(Local radio|Popular)/.test(label(x)) && x.cy > (h?.cy ?? 0));
   const in_ = (name) => u.some((x) => label(x).includes(name) && x.cy > (h?.cy ?? 0) && x.cy < (end?.cy ?? 9999)); check('both stations that were played are in it', in_(FM) && in_(GOLD), words(u)); shot(path.join(SHOTS, 'frequent.png')); }
+// 4i4: the dial at the top took nothing away: everything the page had is under it (Local radio only where the station list names regions: the one here does not)
+for (const [name, re] of [['Popular', /^Popular/], ['Mixes for you', /^Mixes for you$/], ['Browse all', /^Browse all$/]]) check(`Radio: ${name}`, !!await down(re, { here: true, most: 14 }), words(dump()));
+check('Radio: Find a station or make a mix', !!await down(/^Find a station or make a mix$/, { most: 3, up: 16 }), words(dump()));
 
 // the station list is gone: Search still knows the stations that were played
 key('KEYCODE_BACK'); await sleep(1000); station.names = []; const again = await search(FM); check('Search finds a played station by its name when the list has it no more', !!again, words(dump()));

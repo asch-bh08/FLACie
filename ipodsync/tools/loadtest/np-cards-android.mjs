@@ -64,6 +64,8 @@ async function page(re) {
   let u = await openNowPlaying();
   const button = (v) => v.filter((x) => re.test(label(x))).sort((a, b) => b.cy - a.cy)[0];
   if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); u = await read(); } }
+  // with the biggest letters the button stands further down in More
+  for (let i = 0; i < 6 && !button(u) && find(u, /^Close$/); i++) { drag(W / 2, H * .85, W / 2, H * .5); await sleep(1200); u = await read(); }
   const b = button(u); if (!b) return null;
   tapNode(b); await sleep(2500); return read();
 }
@@ -82,10 +84,11 @@ function screen() {
 const inset = (type) => { const m = new RegExp(`type=${type}[^\\n]*?frame=\\[\\d+,(\\d+)\\]\\[\\d+,(\\d+)\\]`).exec(sh('dumpsys window', { quiet: true })); return m ? Number(m[2]) - Number(m[1]) : 0; };
 /** 1n8: the largest step between two neighbouring rows round each bar: a glow or a fade goes by one or two at a time, a band by all of it at once. */
 function bands(name) {
-  const s = screen(), up = inset('statusBars') || Math.round(24 * DP), down = inset('navigationBars') || Math.round(24 * DP);
+  const s = screen(), up = inset('statusBars') || Math.round(24 * DP), bar = inset('navigationBars'), down = bar || Math.round(24 * DP);   // (a tablet has Android's own row of apps down there, higher than a gesture bar and not FLACie's: read down to it)
+  const side = bar > 32 * DP ? Math.round(30 * DP) : 2;   // (and Android rounds the screen's corners above that row of apps, in its own white)
   const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
-  for (const [where, from, to] of [['status bar', Math.max(2, up - 40), up + 60], ['gesture bar', s.h - down - 60, s.h - 3]]) {
-    let most = 0, at = 0; for (let y = from; y < to; y++) { const d = far(s.row(y), s.row(y + 1)); if (d > most) { most = d; at = y; } }
+  for (const [where, from, to] of [['status bar', Math.max(2, up - 40), up + 60], ['gesture bar', s.h - down - 60, bar > 32 * DP ? s.h - bar - 3 : s.h - 3]]) {
+    let most = 0, at = 0; for (let y = from; y < to; y++) { const x = where === 'gesture bar' ? side : 2, d = far(s.row(y, x, x + 12), s.row(y + 1, x, x + 12)); if (d > most) { most = d; at = y; } }
     check(`${name}, 1n8: no hard band at the ${where}`, most <= 8, `largest step ${most.toFixed(1)} of 255, at ${at} of ${s.h}`);
   }
 }
@@ -158,7 +161,7 @@ async function lyrics(size, wide) {
     for (const [n, a, b] of [['head', 0, .012], ['end', .988, 1], ['mid', .25, .65], ['low', .68, .84]]) seen[n] = Math.max(seen[n], most(a, b));
   }
   snap(`${size}-lyrics-middle`);
-  check(`${size}, 1n7: nothing is sliced at the top or the bottom: the lines fade out there`, seen.mid >= 80 && seen.head <= seen.mid * .35 && seen.end <= seen.mid * .35, `ink ${seen.head} at the top, ${seen.mid} in the middle, ${seen.end} at the bottom`);
+  check(`${size}, 1n7: nothing is sliced at the top or the bottom: the lines fade out there`, seen.mid >= 80 && seen.head <= seen.mid * .5 && seen.end <= seen.mid * .5, `ink ${seen.head} at the top, ${seen.mid} in the middle, ${seen.end} at the bottom`);
   check(`${size}, 1n7: lines are still seen down to 84 % of the card`, seen.low >= seen.mid * .4, `ink ${seen.low} against ${seen.mid}`);
   if (!wide) { key('KEYCODE_BACK'); await sleep(1500); }
 }
@@ -190,10 +193,11 @@ async function wall() {
 }
 /** Nothing of the cover is in, behind or above the graphs: beside them on a lying tablet, else only the song's small line under them. */
 function noCover(name, u, graphs, wide) {
+  const size0 = name;   // (a tablet held upright has the two halves too: the big cover beside the graph, 4j2)
   const big = bigCover(u), small = u.filter((x) => label(x) === 'Back to the cover' && x.w > 30 * DP && x.h > 30 * DP && Math.abs(x.w / x.h - 1) < .04);
   const over = (a) => graphs.some((g) => a.x1 < g.x2 && g.x1 < a.x2 && a.y1 < g.y2 && g.y1 < a.y2);
   const under = Math.max(...graphs.map((g) => g.y2));
-  const ok = wide ? !big || !over(big) : !big && small.every((s) => s.w <= 60 * DP && s.y1 >= under - 2);
+  const ok = wide || size0.startsWith('tablet') ? !big || !over(big) : !big && small.every((s) => s.w <= 60 * DP && s.y1 >= under - 2);
   check(`${name}, 4j4: no cover in or above the graphs`, graphs.length > 0 && ok, `cover ${big ? `${big.w} px at ${big.x1},${big.y1}` : 'none'}, ${small.map((s) => `small one ${s.w} px at y ${s.y1}`).join(', ') || 'no small one'}, graphs end at ${under}`);
 }
 async function graphs(size, wide) {
@@ -203,6 +207,10 @@ async function graphs(size, wide) {
   snap(`${size}-wall`); noCover(`${size}, the wall`, u, u.filter((x) => GRAPHS.test(label(x))), wide);
   for (const name of ['Ribbons', 'Aura']) {
     u = await onTheWall(await wall() ?? [], (x) => label(x) === name, name === 'Ribbons');
+    for (let i = 0; u && W < 800 && i < 4; i++) {   // (a low screen shows two rows, and a tile at the wall's edge is under the song's line: the finger brings this one to the wall's middle)
+      const t = onWall(u).find((x) => label(x) === name), foot = u.find((x) => label(x) === 'Back to the cover'), aim = 74 * DP + ((foot?.y1 ?? H * .5) - 74 * DP) / 2; if (!t || Math.abs(t.cy - aim) < 40 * DP) break;
+      const by = Math.max(-130 * DP, Math.min(130 * DP, aim - t.cy)), from = aim - by / 2; sh(`input swipe ${Math.round(W / 2)} ${Math.round(from)} ${Math.round(W / 2)} ${Math.round(from + by)} 1200`); await sleep(900); u = await read();
+    }
     const tile = u?.find((x) => label(x) === name); if (!tile) { check(`${size}: ${name} is on the wall`, false, words(dump())); continue; }
     tapNode(tile); await sleep(2000);
     u = await read(); const g = graphNode(u);

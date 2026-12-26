@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 /** The mini bar's second line: the DJ's words while it talks (Captions), else [otherwise] (the artist). A cross-fade between them, nothing more. */
 @Composable
 fun DjCaptionOr(caption: String?, modifier: Modifier = Modifier, otherwise: @Composable () -> Unit) {
-    Crossfade(caption, modifier, animationSpec = tween(300), label = "dj-caption") { c ->
+    Crossfade(caption, modifier, animationSpec = tween(KitTokens.MOTION_OPEN_MS), label = "dj-caption") { c ->
         if (c == null) otherwise()
         else KitTxt(c, KitStyle.SMALL, ipod = 12.5f, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = LocalScheme.current.onBg, weight = FontWeight.SemiBold)
     }
@@ -39,7 +39,7 @@ fun DjCaptionCard(caption: String?, modifier: Modifier = Modifier) {
     // the last words stay in the card while it fades out
     var shown by remember { mutableStateOf(caption) }
     if (caption != null) shown = caption
-    AnimatedVisibility(caption != null, modifier, enter = fadeIn(tween(300)), exit = fadeOut(tween(400)), label = "dj-caption-card") {
+    AnimatedVisibility(caption != null, modifier, enter = fadeIn(tween(KitTokens.MOTION_OPEN_MS)), exit = fadeOut(tween(KitTokens.MOTION_QUICK_MS)), label = "dj-caption-card") {
         Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xB8000000)).padding(horizontal = 16.dp, vertical = 10.dp)
             .semantics { liveRegion = LiveRegionMode.Polite }) {
             KitTxt(shown ?: "", KitStyle.BODY, ipod = 16f, color = Color.White, maxLines = 3, align = TextAlign.Center)

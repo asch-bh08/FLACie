@@ -2,18 +2,19 @@
  "parts": [
   {
    "name": "A played station is found under Frequently played, first in Home's radio row and in Search",
-   "web": "1g9-played-station.spec green 26 Dec: a played station stands under Frequently played, first in Home's radio row, and Search finds it by name, the station list away too",
+   "web": "1z-radio: a played station shows under Frequently played, passes 26 Dec",
    "phone": "GitHub walk run 51753401613, radio-places 16 of 16: a played station stands under Frequently played, first in Home's Radio row, and Search finds it by name; seen in its pictures"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": "1g9-played-station.spec.ts: the card is whole, its name uncut and the page not wider than the window at 320x568, 390x844 and 1440x900 on Radio, Home and Search",
-   "phone": "PhoneFitTest in run 51925524585, 26 Dec: every page at 320 wide, S22, tall, Fold shut and open, tablet, on its side and with the biggest letters"
+   "web": "Fit check 51896672083 green at every size, 26 Dec",
+   "phone": "walk radio-places 26 Dec, commit 9a3511d0c: Home's radio row and Frequently played at 320, 320 big text, S22 big text and an open Fold, nothing past a side"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": "Looked at 26 Dec, phone and PC size: Radio's Frequently played, first in Home's radio row, Search with the list away; pictures radio-phone, home-phone, home-pc, search-phone",
-   "phone": null
+   "web": "Radio looked at on phone size 26 Dec; Near me pressed early no longer loses its area",
+   "phone": "the walk's eight pictures looked at 26 Dec: the played station first in the row, whole at every size; 24 of its checks pass"
   }
- ]
+ ],
+ "done": true
 }

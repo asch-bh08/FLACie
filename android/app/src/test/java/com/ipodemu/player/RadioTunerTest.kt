@@ -47,4 +47,10 @@ class RadioTunerTest {
         assertEquals(listOf("c", "a", "b"), Dial.keepPlaces(listOf(st("b"), st("c"), st("a"), st("b")), places).map { it.id })
         assertEquals(listOf("c", "a", "b", "d"), Dial.keepPlaces(listOf(st("d"), st("c"), st("a"), st("b")), places).map { it.id })
     }
+
+    /** "soundtrac ks": the longest word of a mix's name stands on one line of its cover, whatever the size of the letters. */
+    @Test fun a_mix_names_longest_word_is_never_broken() {
+        for (room in listOf(116f, 136f, 196f)) for (scale in listOf(1f, 1.3f)) { val sp = radioNameSp("soundtracks".length, room, 18f, scale); assertTrue("$room $scale: $sp", sp in 11f..18f && 11 * sp * scale * .62f <= room + .5f) }
+        assertEquals(18f, radioNameSp(4, 136f, 18f, 1f), 0f)
+    }
 }

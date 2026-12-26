@@ -68,3 +68,17 @@ test('it stays still for someone who asked for less motion', async ({ page }) =>
   await page.goto('/login');
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
+
+test('Sign in with no connection says so and stays on the page', async ({ page, context }) => {
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.fill('#user', 'tester'); await page.fill('#password', 'pw');
+  await context.setOffline(true);
+  await page.locator('#jf-form button[type="submit"]').click();
+  await expect(page.getByRole('alert')).toHaveText("FLACie can't be reached. Check your connection and try again.");
+  await expect(page.locator('#password')).toBeVisible();
+  // back on line, the same press goes through
+  await context.setOffline(false);
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 });
+});

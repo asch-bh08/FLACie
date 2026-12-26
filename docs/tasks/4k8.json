@@ -18,7 +18,7 @@
   {
    "name": "Scrolling Home costs no more than in beta 112",
    "web": "scroll4.mjs, whole Home, middle of 5 rounds: phone size 252 ms of work against 257 in the old one, desktop 276 against 277; with the button moving aside it was 422",
-   "phone": null
+   "phone": "Scroll of Home beside beta 149.112, run 51925016139 (3 rounds): app thread 2.2 against 4.0 ms a frame down, 1.9 against 2.8 back; drawing the same"
   },
   {
    "name": "Fits: smallest phone, big text, wide window",
@@ -43,7 +43,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "as 4; the page no longer looks for buttons to step aside for",
-   "phone": null
+   "phone": "cold-start walk 51871334573 against b149.113, same emulator: app opens 774 against 799 ms, scrolling Home 350 against 450 ms a frame"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

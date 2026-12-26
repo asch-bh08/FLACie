@@ -19,7 +19,7 @@ export function sideways(ui, w) {
 export async function fitsEverywhere({ name, there, check, shots, at = [0.7, 0.4], x = () => 0.5, before, round, most = 6 }) {
   try {
     for (const [n, w, h, dens, font] of SIZES) {
-      sh(`wm size ${w}x${h}`, { quiet: true }); sh(`wm density ${dens}`, { quiet: true }); sh(`settings put system font_scale ${font}`, { quiet: true }); await sleep(4000);
+      sh(`wm size ${w}x${h}`, { quiet: true }); sh(`wm density ${dens}`, { quiet: true }); sh(`settings put system font_scale ${font}`, { quiet: true }); await sleep(4000); for (let i = 0; i < 5; i++) { sh('cmd statusbar collapse', { quiet: true }); await sleep(900); if (!(dump() ?? []).some((x) => /^(Do Not Disturb|Bluetooth)/.test(label(x)))) break; await sleep(1500); }   // (a shade a walk pulled open comes back with a new size, 26 Dec)
       const swipe = (from, to) => drag(w * x(n), h * from, w * x(n), h * to);
       if (before) await before(n); let ui = dump() ?? [], found = false; const past = new Set();
       for (let i = 0; i < most; i++) {

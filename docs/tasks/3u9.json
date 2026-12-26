@@ -1,28 +1,28 @@
 {
  "parts": [
   {
-   "name": "Page colour: the changing parts take the colour of the album, artist or station you are on; Home follows Now Playing",
-   "web": "run 51925524585, 26 Dec: 3u8-theme-colour, 3u8-theme-hard and 1o6-one-colour green: an album, artist or playlist page wears its cover's colour",
-   "phone": "theme-colour walk 19 of 19, run 51933437011, 26 Dec: an album wears its cover's colour, Home the song's"
+   "name": "A page wears the colour of its cover, artist or station; Home follows what plays",
+   "web": "3u8-theme-colour and 3u8-theme-online: an album wears its own colour, Home the playing song's",
+   "phone": "seen on the emulator 26 Dec: album online brown from its cover, Radio in the station's purple, Home in the playing song's colour"
   },
   {
-   "name": "Plain pages: the playing song's colour, else the last cover seen, else one steady friendly colour; an abstract cover falls back the same way",
-   "web": "run 51925524585, 26 Dec: 3u8-theme-colour green: Settings takes the song's colour, a grey or many-coloured cover the one seen last",
-   "phone": "theme-colour walk 19 of 19, run 51933437011, 26 Dec: a plain page the cover seen last, also after a restart offline"
+   "name": "A plain page takes the playing song's colour, else the last cover's, else one calm colour",
+   "web": "3u8-theme-colour: grey and colourless covers: the song's, else the cover seen last",
+   "phone": "seen on the emulator 26 Dec: Jam, Devices, Mixes and the account take the playing song's pink; one accent at a time"
   },
   {
-   "name": "One language of movement and touch for every element, rich at the best moments and calm elsewhere",
-   "web": "run 51925524585, 26 Dec: 3f7-motion-check, 3b1-moves-seen green; one rule in moves.js leans every card, page and station cover to the mouse",
-   "phone": "EveryPopUpMovesTest green in 51929892380, motion-frames 16 of 16 in 51912014266; covers lean to the finger by one rule (Touches.kt)"
+   "name": "One set of motion on web and phone",
+   "web": "3r6-motion-set: menus, pages and rows move in the one shared set of times",
+   "phone": "Motion walk 26 Dec (run 51908478553): 21 of 21; MotionSpecTest reads the same times as the web's"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": "fit check of the live website, run 51939498297: green at every size",
+   "web": "Web size check opens every page, menu and pop-up at 320, 390, big text, tablet and wide: nothing cut, covered or hard to tap (1z-fit-everywhere, 1z-no-cut-text)",
    "phone": "PhoneFitTest green in run 51929892380, 26 Dec: every page at nine sizes, biggest letters too, and every width 300 to 1000"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Pages looked at one by one at phone and PC size in batch 6 and 7; pictures on the Hub under 3r5, 3g7, 3h9, 4d0, 3t0",
    "phone": null
   }
  ]

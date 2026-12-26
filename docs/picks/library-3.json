@@ -36,5 +36,9 @@
    "mockup": "docs/mockups/library-3/o.html"
   }
  ],
- "recommend": "K"
+ "recommend": "K",
+ "built": {
+  "at": "2026-12-26T06:45:38.741Z",
+  "commit": "ebffdcdbb"
+ }
 }

@@ -309,7 +309,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             SettingRow(TasteImportWords.TITLE, null, desc = tasteSays ?: TasteImportWords.HOW, action = "Choose file") { pickTaste.launch(arrayOf("*/*")) }
                         }
                         if (!ui.guest) SettingRow("Download log", "Open", chevron = true) { ui.downloadsOpen = true }
-                        SettingRow("Audio test", "Tones, test tunes, speakers", chevron = true) { ui.headphonesOpen = true }
+                        SettingRow("Audio test", desc = "Tones, test tunes, speakers", chevron = true) { ui.headphonesOpen = true }
                         // linking an Echo, the same one-time code as the web's Settings makes
                         if (!ui.guest && prefs.flacieWebUrl.isNotBlank()) SettingRow("Alexa", "Link an Echo", desc = "Play your music on an Echo by voice", chevron = true) { alexaSheet(app, nav) }
                         SettingRow("iPod sync", lib.syncDeviceLabel ?: "Off", chevron = true) { ui.syncSetupOpen = true }
@@ -335,7 +335,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingRow("Compact lists", if (prefs.compactLists) "On" else "Off", toggle = true, desc = "Tighter rows in song lists, so more fit on the screen.") { prefs.compactLists = !prefs.compactLists; ui.refreshFromPrefs() }
                         SettingRow("Format and source badges", if (prefs.showBadges) "On" else "Off", toggle = true, desc = "The small FLAC / MP3 and NAS / Streaming labels next to songs.") { prefs.showBadges = !prefs.showBadges; ui.refreshFromPrefs() }
                         SettingRow("Ask the DJ how", "Ask", desc = "Hold Search on any page and ask how to do anything in FLACie. It shows you the button.") { DjSpot.asked = true }
-                        SettingRow("Player at the top", if (ui.miniCoverOnly) "On" else "Off", toggle = true, desc = if (ui.miniCoverOnly) "What is playing is a small chip beside your account at the top of every page, never the bar along the bottom." else "The bar along the bottom; its ✕ makes it a small chip at the top until you pick another song. On: always the chip.") { ui.changeMiniCoverOnly(!ui.miniCoverOnly); if (!ui.miniCoverOnly) ui.tuckMini(false) }
+                        SettingRow("Player at the top", if (ui.miniCoverOnly) "On" else "Off", toggle = true, desc = if (ui.miniCoverOnly) "What is playing is a small chip beside your account at the top of every page, never the bar along the bottom." else "The bar along the bottom; swiped away, it is a small chip at the top until you pick another song. On: always the chip.") { ui.changeMiniCoverOnly(!ui.miniCoverOnly); if (!ui.miniCoverOnly) ui.tuckMini(false) }
                         SettingRow("Animations", if (prefs.motion) "On" else "Off", toggle = true, desc = "Fades, the pulsing download dot and moving highlights. Turn off for a calmer, lighter app. Always off while the phone's Remove animations is on.") { prefs.motion = !prefs.motion; ui.refreshFromPrefs() }
                         // as the web's "Reset look and feel" (parity list 1j): the accent, cover colours, compact lists, badges and animations as they came
                         SettingRow("Reset look and feel", "", chevron = false) {
@@ -534,9 +534,9 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         "Version" to remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" },
                         "Server" to prefs.flacieWebUrl.ifBlank { "Not linked to FLACie Web" },
                     ))
-                    if (canAdmin) SettingRow("Server admin", "Only for whoever runs the server", chevron = true) { nav.push(Screen.Dashboard) }
-                    SettingRow("Licences", "FLACie is MIT licensed, provided as is; the software it uses", chevron = true) { nav.push(Screen.Legal(privacy = false)) }
-                    SettingRow("Privacy", "What is kept and sent, and where", chevron = true) { nav.push(Screen.Legal(privacy = true)) }
+                    if (canAdmin) SettingRow("Server admin", desc = "Only for whoever runs the server", chevron = true) { nav.push(Screen.Dashboard) }
+                    SettingRow("Licences", desc = "FLACie is MIT licensed, provided as is; the software it uses", chevron = true) { nav.push(Screen.Legal(privacy = false)) }
+                    SettingRow("Privacy", desc = "What is kept and sent, and where", chevron = true) { nav.push(Screen.Legal(privacy = true)) }
                 }
             }
             }

@@ -18,6 +18,7 @@ import androidx.compose.ui.text.TextLayoutResult
  *   squashed    a button with words squeezed to zero width or height by its neighbours
  *   rolls       a button's word squeezed so it has to scroll sideways (the marquee)
  *   small-tap   a button under 44 dp whose 48 dp touch area runs into another button (Compose stretches it otherwise)
+ *   broken      a button's word broken in two, for want of width
  *   under-bar   a button or words under the player bar or the tabs, outside anything that scrolls
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -53,8 +54,20 @@ object PhoneFit {
                         // words wider than the space they get roll sideways (the marquee) - fine for a long song title, but a
                         // button's word must never need to ("Und" for Undo, owner 20 Dec, 3j0)
                         val rolls = r.size.width - n.size.width
+                        // (inside the marquee the words keep their whole width and are cut around them: what is seen of them counts, 26 Dec: "Hum or sin")
+                        val seen = n.boundsInRoot.width; val drawn = r.size.width * drawnScale(n).first
+                        if (rolls <= 1.5f * c.density && t.length <= 18 && drawn - seen > 2f * c.density && n.boundsInRoot.left >= 0f && n.boundsInRoot.right < c.widthPx - 1f
+                            && ancestors(n).take(2).any { isClickable(it) && it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Button }
+                            && ancestors(n).none { it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null })
+                            out += "rolls | ${c.page} | \"${t.take(40)}\" is cut by its button (${(seen / c.density).toInt()} of ${(drawn / c.density).toInt()} dp)"
+                        // a small caption in capitals under a number never rolls either ("KHZ RAT" on the Info page, 26 Dec)
+                        if (t.length <= 12 && t == t.uppercase() && t.any { it.isLetter() } && drawn - seen > 2f * c.density && n.boundsInRoot.left >= 0f && n.boundsInRoot.right < c.widthPx - 1f
+                            && ancestors(n).none { isClickable(it) || it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null })
+                            out += "rolls | ${c.page} | caption \"${t.take(40)}\" is cut (${(seen / c.density).toInt()} of ${(drawn / c.density).toInt()} dp)"
                         if (rolls > 1.5f * c.density && (isClickable(n) || ancestors(n).take(2).any { isClickable(it) }))
                             out += "rolls | ${c.page} | \"${t.take(40)}\" is squeezed and has to scroll (${(n.size.width / c.density).toInt()} of ${(r.size.width / c.density).toInt()} dp)"
+                        // a button's word broken in two ("playlis/t" at the biggest letters, 26 Dec)
+                        if (isClickable(n) || ancestors(n).take(2).any { isClickable(it) }) for (i in 0 until r.lineCount - 1) { val e = r.getLineEnd(i); if (e in 1 until t.length && t[e - 1].isLetter() && t[e].isLetter()) out += "broken | ${c.page} | \"${t.take(40)}\" breaks in the middle of a word, ${(n.size.width / c.density).toInt()} dp wide" }
                         if (wide > 1.5f * c.density || (r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)) || tall > 3 * c.density)
                             out += "cut-off | ${c.page} | \"${t.take(40)}\" runs past its box" + (if (DEBUG) " [wide ${wide / c.density} ell ${r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)} tall ${tall / c.density} box ${r.size} para ${r.multiParagraph.width}x${r.multiParagraph.height}]" else "")
                     }
@@ -77,10 +90,13 @@ object PhoneFit {
                     // Compose stretches a small button's touch to 48 dp around it by itself, so it only misses taps where that
                     // stretch runs into another button (the neighbour takes them): those are the ones worth fixing
                     if (!isField(n) && !isRailLetter(n) && (n.size.width < minPx || n.size.height < minPx)) {
-                        val b = n.boundsInRoot; val half = 24f * c.density
+                        // (40 dp and more is a whole finger already: it only loses taps where the other one lies over the button itself, 26 Dec)
+                        val b = n.boundsInRoot; val half = if (n.size.width >= 40f * c.density - 1f && n.size.height >= 40f * c.density - 1f) 0f else 24f * c.density
                         val reach = Rect(minOf(b.left, b.center.x - half), minOf(b.top, b.center.y - half), maxOf(b.right, b.center.x + half), maxOf(b.bottom, b.center.y + half))
                         // (a floating note drawn OVER the button covers it for its few seconds: that is the note's place, not a neighbour taking its taps)
                         val crowd = clickable.firstOrNull { o -> o.id != n.id && !isAncestor(o, n) && !isAncestor(n, o) && overlapArea(reach, o.boundsInRoot) > (4 * c.density) * (4 * c.density)
+                            // (and one drawn under it takes nothing from it: the finger meets the upper one first; the signal chip's reach under Shuffle, 26 Dec)
+                            && !(half == 0f && clickable.indexOf(o) < clickable.indexOf(n))
                             && !(floating(o) && !floating(n) && overlapArea(b, o.boundsInRoot) > 0f)
                             && !(closes(n) && (closes(o) || scroller(o) != scroller(n))) }   // (a menu's handle: beside its own X, or over rows that scroll away under it)
                         if (crowd != null) out += "small-tap | ${c.page} | $what (${(n.size.width / c.density).toInt()} x ${(n.size.height / c.density).toInt()} dp) next to ${name(crowd)}"

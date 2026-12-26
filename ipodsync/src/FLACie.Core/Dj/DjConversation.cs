@@ -28,7 +28,7 @@ public static partial class DjConversation
     /// <summary>What the DJ says to "thanks" and its kind. A fixed line, made ahead in the voice (DjAskEngine.FixedReplies), so it is heard at once.</summary>
     public const string Anytime = "Anytime.";
 
-    [GeneratedRegex(@"^(ok(ay)?[, ]+)?(that'?s (all|it|everything)|thanks?( you)?( dj)?|thank you( very much| so much)?|cheers|no,? thanks?( you)?|bye( bye)?|good ?bye|see (you|ya)|never ?mind|nothing( else)?|i'?m (good|done|fine)|all good|stop listening|that will be all|we'?re done|done)[.!]*$",
+    [GeneratedRegex(@"^(ok(ay)?[, ]+)?(that'?s (all|it|everything)|thanks?( you)?( dj)?|thank you( very much| so much)?|cheers|no,? thanks?( you)?|bye( bye)?|good ?bye|see (you|ya)|never ?mind|cancel( that)?|forget (it|that)|nothing( else)?|i'?m (good|done|fine)|all good|stop listening|that will be all|we'?re done|done)[.!]*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex GoodbyeRx();
 

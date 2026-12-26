@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "No hard band behind the status bar or the gesture bar, on Lyrics and with a graph",
-   "web": null,
-   "phone": null
+   "web": "Asked for the phone; the web's Lyrics and visualiser seen at phone size 26 Dec, one even ground",
+   "phone": "Edges walk 26 Dec (run 51908875796) 10 of 10: no step over 8 of 255 at either bar, Lyrics and Ribbons playing"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Size sweep green in run 51908512086, 26 Dec",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "Lyrics and visualiser seen at phone and PC size 26 Dec",
+   "phone": "Walk pictures of Lyrics, the graph list and Ribbons seen 26 Dec: one even ground from top to foot"
   }
  ]
 }

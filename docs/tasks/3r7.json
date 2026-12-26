@@ -1,28 +1,23 @@
 {
  "parts": [
   {
-   "name": "Every page of the phone app gone over",
-   "web": "none: this ask is about the phone app",
+   "name": "Settings as in the picked mockup",
+   "web": "The web's Settings page has the same groups and order as the phone's",
    "phone": null
   },
   {
-   "name": "Settings built as the mockup that was liked",
-   "web": "none: this ask is about the phone app",
-   "phone": null
-  },
-  {
-   "name": "No feature taken away",
-   "web": "none: this ask is about the phone app",
+   "name": "Every phone page looked at and repaired where it was weak",
+   "web": "Phone app only; the web's pages were looked at under 3v2 and 3s1",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": "fit check of the live website, run 51939498297: green at every size",
+   "web": "Web size check: every page at 320, 390, big text, tablet and wide (1z-fit-everywhere)",
    "phone": "PhoneFitTest green in run 51929892380, 26 Dec: every page at nine sizes, biggest letters too, and every width 300 to 1000"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Seen beside the phone's; pictures of 3h9 and 4d0",
    "phone": null
   }
  ]

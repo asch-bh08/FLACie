@@ -14,4 +14,8 @@ class DjClearTest {
     @Test fun itIsReachedBySearchHeldAndBySettings() {
         assertTrue("DjSpot.asked = true" in src("Modern.kt")); assertTrue("SettingRow(\"Ask the DJ how\"" in src("SettingsUi.kt"))
     }
+    /** Asked, closed and held again: an empty box, never the last question (4k8). */
+    @Test fun itOpensEmptyEachTime() {
+        org.junit.Assert.assertTrue(Regex("""if \(!open\) \{ q = ""; answer = null; doIt = null \}""").containsMatchIn(src("DjHelperUi.kt")))
+    }
 }

@@ -1,0 +1,25 @@
+{
+ "parts": [
+  {
+   "name": "The page as picked: four checks, each says what it tests, the answer stays there",
+   "web": "1z-audio-test green 26 Dec; page seen beside the picked mockup, four checks with their words",
+   "phone": "walk audio-test 26 Dec on an emulator: four checks, each with its question; the answer stands on its row afterwards (right, or what to look at)"
+  },
+  {
+   "name": "Every single test in the list under it plays, the level and Stop at the foot",
+   "web": "1z-audio-test green 26 Dec: single tests play, level and Stop at the foot",
+   "phone": "same walk: a test tune plays from the list, with its spectrum, the level and Stop at the foot; Stop ends it"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Fit run 51896672083 at GitHub: no finds left; seen at phone and desktop size",
+   "phone": "PhoneFitTest walks the page at 320 dp, 320 with double text, closed and open Fold and 300 to 1000 dp: nothing cut on it"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Audio test pictures at phone and desktop size looked at 26 Dec",
+   "phone": "the walk's four pictures looked at 26 Dec: empty, a question, the report, one test playing"
+  }
+ ],
+ "done": true
+}

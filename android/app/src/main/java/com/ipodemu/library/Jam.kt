@@ -261,7 +261,7 @@ class Jam(private val app: App) {
 
     private fun setStatus(s: String?) = main.post { status = s }
     private fun toast(m: String) = main.post { app.ui.sayAnywhere(app, m, glyph = com.ipodemu.player.Glyph.JAM) }
-    private fun problem(e: Exception) = if (e.message?.contains("403") == true) "Your Jellyfin user isn't allowed to use SyncPlay. An admin can turn it on in Dashboard > Users." else "Jam failed: ${e.message}"
+    private fun problem(e: Exception) = if (e.message?.contains("403") == true) "Your Jellyfin user isn't allowed to use SyncPlay. An admin can turn it on in Dashboard > Users." else "The Jam could not start. Check your connection and try again."
 
     private fun auth() = "MediaBrowser Client=\"${AccountSync.CLIENT}\", Device=\"${android.os.Build.MODEL.replace("\"", "")}\", DeviceId=\"${prefs.deviceId}\", Version=\"${AccountSync.VERSION}\", Token=\"${prefs.accountToken}\""
 

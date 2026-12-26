@@ -20,5 +20,6 @@
    "web": "none: nothing of it is on a page, it works on the saved files",
    "phone": "none: nothing of it is on a page, it works on the saved files"
   }
- ]
+ ],
+ "done": true
 }

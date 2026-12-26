@@ -18,7 +18,7 @@ class LikedHeartCoverTest {
     /** 4e0 (23 Dec): on a phone on its side the big cover is drawn before the top bar, so it lies behind it; under the bar it began with an edge and cut the account's circle in half. */
     @Test fun theBigCoverLiesBehindTheBar() {
         val page = java.io.File("src/main/java/com/ipodemu/player/PlayerUi.kt").readText()
-        val cover = page.indexOf("DetailKind.FAVORITES && look != null && tracks.isNotEmpty()"); val bar = page.indexOf("if (!fullPage) TopBar(if (heroPage)")
+        val cover = page.indexOf("DetailKind.FAVORITES && look != null && tracks.isNotEmpty()"); val bar = page.indexOf("if (!fullPage) TopBar(")
         org.junit.Assert.assertTrue("cover at $cover, bar at $bar", cover in 1 until bar && "PageCover(" !in page.substring(bar))
     }
     @Test fun likedSongsHasItsCoversAndTheHeart() {

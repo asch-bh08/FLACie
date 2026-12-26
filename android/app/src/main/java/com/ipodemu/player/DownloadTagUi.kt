@@ -59,7 +59,7 @@ object TagClock {
 
 private val RecentInk = Color(0xFF4EE0A1)
 private val FailedInk = Color(0xFFFF9C9C)
-private val StreamingInk = Color(0xFF6DB3FF)
+internal val StreamingInk = Color(0xFF6DB3FF)
 
 /**
  * The status tag under a song's artist: "Downloading · <stage>", "Recently downloaded · 12s ago" (within an hour of the download finishing),

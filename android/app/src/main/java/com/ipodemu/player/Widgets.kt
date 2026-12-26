@@ -638,6 +638,8 @@ fun rememberArt(key: String?, thumb: Boolean, full: Boolean = false): Bitmap? {
 
 @Composable
 fun ArtImage(key: String?, modifier: Modifier = Modifier, thumb: Boolean = false, corner: Dp = 8.dp, circle: Boolean = false, full: Boolean = false) {
+    // a picture of the catalogue (an album that is not in the library) is fetched by its address
+    if (key?.startsWith("http") == true) { RemoteArtImage(key, if (circle) modifier.clip(CircleShape) else modifier, corner); return }
     val bmp = rememberArt(key, thumb, full)
     val sc = LocalScheme.current
     val shape = remember(circle, corner) { if (circle) CircleShape else RoundedCornerShape(corner) }
@@ -876,7 +878,7 @@ fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: 
     LaunchedEffect(Unit) { try { first.requestFocus() } catch (_: Exception) {} }
     // the scrim fades in and the sheet slides up; tapping outside slides it down again before it is removed
     val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
-    val scrim = androidx.compose.animation.core.animateFloatAsState(if (shown.targetState) 1f else 0f, androidx.compose.animation.core.tween(220), label = "scrim")
+    val scrim = androidx.compose.animation.core.animateFloatAsState(if (shown.targetState) 1f else 0f, androidx.compose.animation.core.tween(if (shown.targetState) KitTokens.MOTION_OPEN_MS else KitTokens.MOTION_QUICK_MS), label = "scrim")
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun closeAnimated() { if (!shown.targetState) return; shown.targetState = false; scope.launch { kotlinx.coroutines.delay(230L); onDismiss() } }
     Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .6f * scrim.value)) }.pointerInput(Unit) { detectTapGestures { closeAnimated() } }) {

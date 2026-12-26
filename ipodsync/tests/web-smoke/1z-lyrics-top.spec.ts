@@ -6,6 +6,8 @@ for (const [name, w, h] of [['PC', 1440, 900], ['tablet', 900, 1100], ['phone', 
   test(`no half line at the top of the lyrics (${name})`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
+    // slowed: a test song lasts three seconds, and on a busy machine the next one, which may have no words, was there before Pause was pressed (26 Dec)
+    await page.addInitScript(() => { const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.playbackRate = this.defaultPlaybackRate = 0.1; return play.call(this); }; });
     await page.goto('/login');
     await page.locator('#jf-form summary').click();
     await page.locator('#user').fill('tester');

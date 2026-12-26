@@ -52,6 +52,7 @@
 .radio-actions .k-btn { display: inline-flex; align-items: center; gap: 8px; }
 .radio-others { display: flex; gap: 8px; flex-wrap: wrap; }
 .radio-up { margin: 0 0 8px; }
+.radio-sec > .k-h2:has(+ .st-tiles) { margin-bottom: 14px; }   /* (the tiles cut off the feet of its letters, 3s1) */
 .radio-song { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--ink, #fff) 7%, transparent); animation: radio-row-in var(--m-page) var(--m-ease) both; }
 .radio-song:nth-child(-n+12) { animation-delay: calc(var(--i, 0) * 1ms); }
 @keyframes radio-row-in { from { transform: translateY(10px); opacity: 0; } }

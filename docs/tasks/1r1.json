@@ -40,5 +40,6 @@
    "web": "none: nothing in the app changed, a test was added",
    "phone": "none: nothing in the app changed, a test was added"
   }
- ]
+ ],
+ "done": true
 }

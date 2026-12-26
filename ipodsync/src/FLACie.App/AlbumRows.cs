@@ -19,4 +19,22 @@ public static class AlbumRows
         play.AddRange(have.Where(t => !placed.Contains(t.Path)));
         return (play, wait);
     }
+
+    /// <summary>The album whole and in order (4l0): the library's file where it has the song, the rest as songs that play like any other, each with its place, its length and the
+    /// album's cover. Songs the catalog doesn't list follow at the end.</summary>
+    public static List<Track> Whole(IReadOnlyList<CatalogSong> catalog, IReadOnlyList<Track> have)
+    {
+        if (catalog.Count == 0 || have.Count == 0) return have.ToList();
+        static string Key(string title) => Matching.NormTitle(WebCatalog.BaseTitle(title));
+        var mine = have.GroupBy(t => Key(t.Title)).ToDictionary(g => g.Key, g => g.First());
+        var head = have[0]; var placed = new HashSet<string>(); var res = new List<Track>();
+        foreach (var c in catalog)
+        {
+            if (mine.GetValueOrDefault(Key(c.Title)) is { } t) { if (placed.Add(t.Path)) res.Add(t); continue; }
+            var other = RadioStations.Queue([new WebTrack(c.Title, c.Artist, c.DurationMs)], (_, _) => null)[0];
+            if (placed.Add(other.Path)) res.Add(other with { Album = head.Album, AlbumArtist = head.AlbumArtist, TrackNo = c.TrackNo, DiscNo = c.DiscNo, ArtKey = head.ArtKey });
+        }
+        res.AddRange(have.Where(t => !placed.Contains(t.Path)));
+        return res;
+    }
 }

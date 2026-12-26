@@ -97,6 +97,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -228,9 +230,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     val statusPx = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toFloat() }
     val navPx = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toFloat() }
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
-        drawRect(palette.ground.value)
-        drawRect(if (coloured) palette.tone.value else palette.ground.value, topLeft = androidx.compose.ui.geometry.Offset(0f, -statusPx - 1f), size = androidx.compose.ui.geometry.Size(size.width, statusPx + 2f))
-        drawRect(palette.ground.value, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1f), size = androidx.compose.ui.geometry.Size(size.width, navPx + 2f))
+        drawRect(calmBrush(palette, coloured, -statusPx, size.height + statusPx + navPx), topLeft = androidx.compose.ui.geometry.Offset(0f, -statusPx - 1f), size = androidx.compose.ui.geometry.Size(size.width, size.height + statusPx + navPx + 2f))
     }.drawWithContent {
         drawContent()
         // pulled down into the bar: its own ground comes over everything on it as it gets small ([NpPull])
@@ -256,7 +256,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             // across the whole screen, as on a phone held upright, not a box inside the right half (owner, 11 Dec 19:50: "Bug", a fold's screenshot)
             val wholeGround = SleeveGround.glows(tab, coloured)
             if (wholeGround) SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize(), calm = !SleeveGround.moves(tab, coloured))
-            Column(Modifier.fillMaxSize().then(if (wholeGround) Modifier else Modifier.calmGround(palette, coloured, .75f))) {
+            Column(Modifier.fillMaxSize().then(if (wholeGround) Modifier else Modifier.calmGround(palette, coloured))) {
                 Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     SleeveTopBar(snap, nav, t, palette) { moreMode = "playback" }
                 }
@@ -273,7 +273,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             if (SleeveGround.moves(pane, coloured)) SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize())
             // Visualisers: the chosen graph behind everything, the player on top of it (owner's pick B, 16 Dec, 1r5); none chosen = the wall, on the page
             if (pane == "viz") {
-                Box(Modifier.matchParentSize().calmGround(palette, coloured, .7f))
+                Box(Modifier.matchParentSize().calmGround(palette, coloured))
                 val analysis = remember { com.ipodemu.playback.LiveAnalysis(app.player.live) }
                 GraphBehind(viz, analysis, snap.playing, palette.main.value, palette.tone.value, palette.ground.value, Modifier.matchParentSize())
             }
@@ -320,17 +320,29 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     }
 }
 
-/** A line of text that is tapped: at least 36 dp high for the finger, while it takes no more room than its words (3g6: 26 dp on a phone on its side). */
+/** A line of text that is tapped: at least 44 dp high for the finger, while it takes no more room than its words (3g6: 26 dp on a phone on its side). */
 internal fun Modifier.fingerTall(): Modifier = layout { m, c ->
-    val own = m.maxIntrinsicHeight(c.maxWidth); val tall = maxOf(own, 36.dp.roundToPx())
+    // up over the title, which has no taps, and only 8 dp down: the signal's chip stands right under it (26 Dec)
+    val foot = 8.dp.roundToPx(); val own = m.maxIntrinsicHeight(c.maxWidth) - foot; val tall = maxOf(own + foot, 44.dp.roundToPx())
     val p = m.measure(c.copy(minHeight = tall, maxHeight = maxOf(c.maxHeight, tall)))
-    layout(p.width, own) { p.place(0, (own - p.height) / 2) }
+    layout(p.width, own) { p.place(0, own + foot - p.height) }
 }
 
-/** The still ground of every page but Lyrics (3h3a, 23 Dec; the web's .ls-calm): the cover's tone at the top sinking into its ground by [share] of the height.
- *  Drawn once, again only when the song's colours change. [coloured] false (the setting): the plain ground alone. */
-private fun Modifier.calmGround(p: SleevePalette, coloured: Boolean, share: Float): Modifier = drawBehind {
-    drawRect(Brush.verticalGradient(listOf(if (coloured) p.tone.value else p.ground.value, p.ground.value), endY = size.height * share))
+/** The still ground of every page but Lyrics (3h3a, 23 Dec; the web's .ls): the cover's tone at the top sinking into its ground, both dimmed as on the web
+ *  (4d4, 26 Dec: the phone's was a good deal brighter). [coloured] false (the setting): the plain ground alone. */
+private fun calmBrush(p: SleevePalette, coloured: Boolean, top: Float, height: Float): Brush =
+    if (!coloured) androidx.compose.ui.graphics.SolidColor(p.ground.value)
+    else Brush.verticalGradient(listOf(Color(SleeveGround.top(p.tone.value.toArgb())), Color(SleeveGround.foot(p.ground.value.toArgb()))), startY = top, endY = top + height * SleeveGround.SHARE)
+
+/** The same fade behind a page of its own that starts under the clock: the page's piece of the one over the whole screen, so nothing shows where it ends.
+ *  Drawn once, again only when the song's colours change. */
+@Composable
+private fun Modifier.calmGround(p: SleevePalette, coloured: Boolean): Modifier {
+    val d = LocalDensity.current; val up = WindowInsets.statusBars.getTop(d).toFloat(); val down = WindowInsets.navigationBars.getBottom(d).toFloat()
+    val whole = remember { floatArrayOf(0f) }   // the player's own height, from the box it is laid out in: a page may end above the row at the foot
+    return onPlaced { c -> whole[0] = c.findRootCoordinates().size.height.toFloat() }.drawBehind {
+        drawRect(calmBrush(p, coloured, -up, whole[0].takeIf { it > 0f } ?: (size.height + up + down)))
+    }
 }
 
 /** One of the side panes on a phone: a serif title with the way back to the cover, then Lyrics, Info or Up next filling the screen. */
@@ -344,7 +356,7 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
     Box(Modifier.fillMaxSize()) {
     if (whole) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize(), calm = !SleeveGround.moves(id, coloured))
     Column(
-        Modifier.fillMaxSize().then(if (whole) Modifier else Modifier.calmGround(p, coloured, .6f))
+        Modifier.fillMaxSize().then(if (whole) Modifier else Modifier.calmGround(p, coloured))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp),
     ) {
         // F: no tabs; Up next has no button at the foot, so its page keeps a way back to the cover at the top
@@ -407,7 +419,7 @@ internal fun coverReading(artKey: String, bmp: android.graphics.Bitmap): Pair<Sl
 }
 
 /** Fades the top and bottom edges of a scrolling panel into the background instead of cutting the text off. */
-private fun Modifier.fadeEdges(top: Dp = 40.dp, bottom: Dp = 64.dp): Modifier = this
+private fun Modifier.fadeEdges(top: Dp = 40.dp, bottom: Dp = 64.dp): Modifier = this.bleed()
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
@@ -420,6 +432,15 @@ private fun Modifier.fadeEdges(top: Dp = 40.dp, bottom: Dp = 64.dp): Modifier = 
             blendMode = BlendMode.DstIn,
         )
     }
+    .padding(horizontal = GLOW_ROOM)
+
+/** The room beside the words for the sung line's glow: a layer of its own is cut at its edge, and the glow ended there in a straight line down (26 Dec). */
+private val GLOW_ROOM = 16.dp
+/** [GLOW_ROOM] wider to both sides, without taking that room from anything. */
+private fun Modifier.bleed(): Modifier = layout { m, c ->
+    val e = GLOW_ROOM.roundToPx(); val p = m.measure(if (c.hasBoundedWidth) c.copy(minWidth = c.minWidth + 2 * e, maxWidth = c.maxWidth + 2 * e) else c)
+    layout(p.width - 2 * e, p.height) { p.place(-e, 0) }
+}
 
 /** The fade at the foot of a page, or none while the lyrics' timing buttons are there: they stood in it, half gone on a phone and nearly all on a tablet
  *  (23 Dec, 3z5). The words above them have a fade of their own. */
@@ -438,7 +459,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
     // the cover's tone at the top sinking into the ground, as on the web player; in the 50/50 view the whole screen has the one fade
     // (each half painting its own, starting under the top bar, made hard edges of colour: owner, 4 Dec)
     // Lyrics: the whole screen is the lyrics' ground, drawn under the pages by LivingSleeveBody (owner, 10 Dec: "…")
-    BoxWithConstraints(modifier.then(if (topBar && card != "lyrics" && card != "viz") Modifier.calmGround(p, coloured, .7f) else Modifier)) {
+    BoxWithConstraints(modifier.then(if (topBar && card != "lyrics" && card != "viz") Modifier.calmGround(p, coloured) else Modifier)) {
         val h = maxHeight
         // nothing scrolls: a short phone shrinks the cover, then the frame's band, then puts the secondary things behind More (NowPlayingFit), and a phone
         // on its side puts the cover beside the controls. Only a split-screen sliver that no plan fits still scrolls, as a last resort
@@ -687,7 +708,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             // the artist has this line to itself (owner, 21 Dec, 3t2)
             if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().fingerTall().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
-            }.wrapContentHeight(), size = 15f, weight = FontWeight.Bold)
+            }.wrapContentHeight(Alignment.Bottom).padding(bottom = 8.dp), size = 15f, weight = FontWeight.Bold)
             // the quality under it, one chip; no source word (Song info has it), only Jellyfin's mark (4d2). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.
@@ -792,6 +813,7 @@ private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifie
     // NowPlayingFit says big or a step down; only a very narrow screen shrinks them further, gaps too, so the three always fit
     // a live station has its own order and only goes forwards; Next asks the others (owner, 1v1)
     val onStation = app.stations.on
+    val noOrder = onStation || snap.track?.let { com.ipodemu.library.LiveRadio.isLive(it) } == true
     BoxWithConstraints(modifier.fillMaxWidth().widthIn(max = 520.dp)) {
         // fixed sizes from design/tokens.json, the web's too (owner, 29 Nov: the phone's shuffle was a stretched bar, the web's a square: "ONE APP");
         // only a screen too narrow for the five shrinks them all together
@@ -810,12 +832,12 @@ private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifie
         val k = if (tall > 1f || fill > 1.01f) 1f else kw
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !onStation, p, ts.toggleH.value * k, ts.icon) { app.shuffleTap() } }
+            Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !noOrder, p, ts.toggleH.value * k, ts.icon, usable = !noOrder) { app.shuffleTap() } }
             Box(if (onStation) Modifier.graphicsLayer { alpha = .4f } else Modifier) { SleevePillButton(Glyph.PREV, "Previous", p, sized = ts, k = k) { app.player.prev() } }
             SleevePlay(snap.playing, p, focus = true, sized = ts, k = k) { app.player.toggle() }
             SleevePillButton(Glyph.NEXT, if (onStation) "Ask to skip" else "Next", p, sized = ts, k = k) { app.player.next() }
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) {
-                SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !onStation, p, ts.toggleH.value * k, ts.icon) { repeatTap(app) }
+                SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !noOrder, p, ts.toggleH.value * k, ts.icon, usable = !noOrder) { repeatTap(app) }
             }
         }
         // an audiobook, a podcast or a long item, or a changed speed: back 10 / forward 10 under the play row (owner, 19 Dec, 3c1: "…"), as the web's (it had only the
@@ -840,20 +862,20 @@ private fun SleeveTimeRow(snap: PlayerSnap, p: SleevePalette, modifier: Modifier
     // layout B (1g-2): Shuffle and Repeat are in the slot row, so the time or the seek line has the whole width (it was squashed between them)
     if (!toggles) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { middle() }; return }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SleeveToggle(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !app.stations.on, p) { app.shuffleTap() }
+        SleeveToggle(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !app.stationOrder, p, usable = !app.stationOrder) { app.shuffleTap() }
         Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { middle() }
         // off, all (the queue starts again at its end, Autoplay adds nothing), one; a short note says which, as the glyph alone did not
-        SleeveToggle(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !app.stations.on, p) { repeatTap(app) }
+        SleeveToggle(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !app.stationOrder, p, usable = !app.stationOrder) { repeatTap(app) }
     }
 }
 
 /** Shuffle or repeat: a 48 dp rounded square of glass; on, it is lit: a fill tinted with the cover's colour and the icon in it (no dot: owner, 27 Nov,
  *  "…"; the web does the same). Repeat one keeps its "1" glyph. */
 @Composable
-private fun SleeveToggle(g: Glyph, label: String, on: Boolean, p: SleevePalette, onClick: () -> Unit) {
+private fun SleeveToggle(g: Glyph, label: String, on: Boolean, p: SleevePalette, usable: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     Box(
-        Modifier.lively().size(NowPlayingFit.ROUND.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = .22f) else Glass) }.focusRing(shape)
+        Modifier.faintUnless(usable).lively().size(NowPlayingFit.ROUND.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = .22f) else Glass) }.focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(g, Modifier.size(22.dp), if (on) p.main.value else InkDim) }
@@ -861,10 +883,10 @@ private fun SleeveToggle(g: Glyph, label: String, on: Boolean, p: SleevePalette,
 
 /** Shuffle or repeat at an end of the play row: as wide as its share of the row, [h] dp tall (smaller than previous / next), lit when on. */
 @Composable
-private fun SleeveToggleFill(g: Glyph, label: String, on: Boolean, p: SleevePalette, h: Float, icon: Dp = 22.dp, onClick: () -> Unit) {
+private fun SleeveToggleFill(g: Glyph, label: String, on: Boolean, p: SleevePalette, h: Float, icon: Dp = 22.dp, usable: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(KitTokens.rToggle)
     Box(
-        Modifier.lively().fillMaxWidth().height(h.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = KitTokens.ON_TINT) else Glass) }.focusRing(shape)
+        Modifier.faintUnless(usable).lively().fillMaxWidth().height(h.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = KitTokens.ON_TINT) else Glass) }.focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button; stateDescription = if (on) "On" else "Off" }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(g, Modifier.size(icon), if (on) p.main.value else InkDim) }
@@ -1537,7 +1559,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             // measured, as the room over the first line goes by the card's height (1n7, 25 Dec)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val over = LyricsFit.over(maxHeight.value, if (big) 14f else 8f, if (big) 32f else 24f).dp
-            LazyColumn(Modifier.fillMaxSize()
+            LazyColumn(Modifier.fillMaxSize().bleed()
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -1546,7 +1568,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     // "…")
                     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .08f to Color.Black, .84f to Color.Black, 1f to Color.Transparent),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                }, state = list, contentPadding = PaddingValues(top = 0.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
+                }, state = list, contentPadding = PaddingValues(start = GLOW_ROOM, end = GLOW_ROOM, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
                 item { Spacer(Modifier.height(over)) }
                 itemsIndexed(l.lines) { i, line ->
                     val cur = l.synced && i == current
@@ -1751,7 +1773,7 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
             drawRect(Brush.radialGradient(0f to Color.Transparent, .45f to Color.Transparent, 1f to Color(0x9E000000),
                 center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .42f), radius = maxOf(size.width, size.height) * .75f))
         })
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Transparent, 1f to p.ground.value.copy(alpha = .85f))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Transparent, 1f to Color(SleeveGround.foot(p.ground.value.toArgb())).copy(alpha = .9f))))
     }
 }
 
@@ -1791,7 +1813,7 @@ private class MoreRow(val label: String, val icon: @Composable (Color) -> Unit, 
 private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav: PlayerNav, p: SleevePalette, onDismiss: () -> Unit, onOpen: (String) -> Unit, panes: Boolean = false, upNext: Boolean = false) {
     val app = LocalApp.current
     val ctx = LocalContext.current
-    val scrim = animateFloatAsState(if (open) 1f else 0f, tween(if (Tweaks.motion) 220 else 0), label = "moreScrim")
+    val scrim = animateFloatAsState(if (open) 1f else 0f, tween(if (Tweaks.motion) KitTokens.MOTION_OPEN_MS else 0), label = "moreScrim")
     // only whether there is a dim is composed, as in the kit's Sheet: read here, every row was composed again in each frame it opened (3f7)
     val dimmed by remember { androidx.compose.runtime.derivedStateOf { scrim.value > 0f } }
     val pull = rememberSheetPull(onDismiss)
@@ -1955,14 +1977,16 @@ private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, mod
         modifier.lively().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
             .drawBehind { drawRect(if (on) p.main.value else p.tone.value) }
             .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = label; if (g == Glyph.HEART || g == Glyph.HEART_FILLED) stateDescription = if (on) "On" else "Off" }
-            .clickable(src, null, onClick = onClick).padding(8.dp),
+            .clickable(src, null, onClick = onClick).padding(horizontal = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) 4.dp else 8.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         // on, the tile is the cover's colour: its ink is the one that reads on it (white on a dark cover), not a fixed dark
         val onInk = Color(DesignColour.readableOn(p.main.value.toArgb()))
         GlyphIcon(g, Modifier.size(28.dp), if (on) onInk else p.toneFg.value)
         // the word under it, as the web's tile; two short lines at most, never cut with "…" (owner's rule)
-        if (word != null) SText(AnnotatedString(word), Modifier.padding(top = 4.dp), size = 11f, weight = FontWeight.Medium, color = if (on) onInk else p.toneFg.value, maxLines = 2, align = TextAlign.Center)
+        if (word != null) WholeWords(word, (minOf(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp, 560) - 56) / 4f - 8f, 11f) {
+            SText(AnnotatedString(word), Modifier.padding(top = 4.dp), size = 11f, weight = FontWeight.Medium, color = if (on) onInk else p.toneFg.value, maxLines = 2, align = TextAlign.Center)
+        }
     }
 }
 
@@ -2058,10 +2082,7 @@ fun RemoteSleeveBody(s: com.ipodemu.library.JellyfinConnect.Session, onClose: ()
     SeenEffect(Unit) { while (true) { val x = latest; pos.longValue = x.estimatedMs(System.currentTimeMillis()); dur.longValue = x.durationMs; delay(250) } }
     val scrub = remember { mutableFloatStateOf(-1f) }
     fun seek(ms: Long) { val x = latest; if (x.controllable && x.durationMs > 0) c.seek(x, ms.coerceIn(0, x.durationMs)) }
-    BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
-        drawRect(p.ground.value)
-        drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
-    }) {
+    BoxWithConstraints(Modifier.fillMaxSize().calmGround(p, app.ui.dynamicColor)) {
         val h = maxHeight
         val nav0 = 0.dp   // AppRoot's safeArea already keeps clear of Android's navigation: adding it again left a big gap on three-button phones (S22)
         val top0 = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()

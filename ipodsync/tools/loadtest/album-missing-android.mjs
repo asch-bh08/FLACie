@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
 import { fitsEverywhere } from './sizes.mjs';
+import { signIn } from './signin-ui.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -47,26 +48,8 @@ async function main() {
   const webLog = []; web.stdout.on('data', (d) => webLog.push(String(d))); web.stderr.on('data', (d) => webLog.push(String(d)));
   if (!await waitOk(`${WEBURL}/healthz`)) { log(webLog.join('').slice(-3000)); throw new Error('FLACie Web did not start'); }
   // 4. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
-  requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-  sh('logcat -c', { quiet: true });
-  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-  tapNode(find(ui, 'Sign in with Jellyfin'));
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-  const field = ui?.find((n) => /EditText/.test(n.cls));
-  // the field may hold a suggested address: cleared first, and typed again until it reads right (as v1-shots.mjs does)
-  const addr = `http://10.0.2.2:${PORT}`;
-  for (let i = 0; i < 4; i++) {
-    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-    typeText(addr); await sleep(1000);
-    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === addr)) break;
-  }
-  key('KEYCODE_BACK'); await sleep(800);
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-  tapNode(find(ui, 'Sign in with Quick Connect'));
-  await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
+  // (the shared sign-in: typed by itself here, the address never arrived on a slow machine and the walk ran on outside the app, 26 Dec)
+  requireEmulator(); await signIn(`http://10.0.2.2:${PORT}`); sh('logcat -c', { quiet: true });
   const step = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
   step('signed-in');
   const results = []; const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); return ok; };
@@ -85,12 +68,12 @@ async function main() {
   await sleep(800); typeText('random access memories'); await sleep(1500); key('KEYCODE_BACK'); await sleep(4000); step('1-search');
   asked.length = 0;   // (from here on nothing is tapped but the album itself)
   let al = null; for (let i = 0; i < 8 && !al; i++) { al = (dump() ?? []).find((x) => /^Open album Random Access Memories/.test(label(x)) && x.cy > 350 && x.cy < 2050); /* the library's own album says exactly this; suggestions, songs, a stranger's record and the Albums chip only carry its name (25 Dec: a stranger's song was opened) */ if (!al) { sh('input swipe 540 1700 540 900 500'); await sleep(900); } }
-  if (al) tapNode(al); const page = await waitUi((n) => has(n, 'Contact') || has(n, 'Get Lucky'), 20000, 900); check('the album opens', !!page);
+  if (al) tapNode(al); const isAlbum = (n) => has(n, 'Give Life Back to Music') && n.some((x) => /^13 songs/.test(label(x))); let page = await waitUi(isAlbum, 180000, 900); if (!page) { const n = dump(); if (isAlbum(n ?? [])) page = n; }   /* its first song and its count: the ones further down are not on a phone's first screen (26 Dec) */ check('the album opens', !!page, page ? '' : (dump() ?? []).map((x) => label(x)).filter(Boolean).slice(0, 12).join(' | '));
   const until = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(700)) if (f()) return true; return false; };
   const got = await until(() => new Set(asked).size >= 8, 60000); step('2-album');
   check('its missing songs are asked for without a tap', got, `${asked.length}: ${asked.slice(0, 14).join(' | ')}`);
   check('not the ones that are here', !asked.some((t) => /^(Get Lucky|Contact)$/i.test(t)), asked.join(' | '));
-  const seen = new Set(); let words = []; for (let i = 0; i < 6; i++) { const l = (dump() ?? []).map(label).filter(Boolean); l.forEach((x) => seen.add(x)); words.push(...l.filter((x) => /Finding|Fetch|Not downloaded|Downloading|Searching|Queued|Download all|Couldn't find|^Download /i.test(x))); sh('input swipe 540 1700 540 1000 500'); await sleep(1000); }
+  const seen = new Set(); let words = []; for (let i = 0; i < 6; i++) { const l = (dump() ?? []).map(label).filter(Boolean); l.forEach((x) => seen.add(x)); words.push(...l.filter((x) => /Finding|Fetch|Not downloaded|Downloading|Searching|Queued|Download all|Couldn't|Streaming|^Download /i.test(x))); sh('input swipe 540 1700 540 1000 500'); await sleep(1000); }
   step('3-album-end');
   check('the whole track list is there', ['Get Lucky', 'Contact', 'Within', 'Motherboard'].every((t) => [...seen].some((x) => x.startsWith(t))), [...seen].slice(0, 40).join(' | '));
   check('no word and no button on them', words.length === 0, [...new Set(words)].join(' | '));
@@ -98,6 +81,20 @@ async function main() {
   // the page on every size, from its top (25 Dec)
   for (let i = 0; i < 8; i++) { sh('input swipe 540 700 540 1900 200', { quiet: true }); await sleep(300); }
   await fitsEverywhere({ name: 'album', there: /^(Get Lucky|Contact|Within|Motherboard)/, check, shots: SHOTS });
+
+  // an album that is not in the library is the same page: Shuffle, Share and More beside Play, its songs with a heart and their length, and it plays (4l0, 3h9)
+  for (let i = 0; i < 4 && !(dump() ?? []).some((x) => /EditText/.test(x.cls) || /^Songs, albums/.test(label(x))); i++) { await tapWord(/^Search$/, 1900); await sleep(1500); }
+  await tapWord(/^Clear search$/); await sleep(800); { const q = (dump() ?? []).find((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)); if (q) tapAt(q.cx, q.cy); }
+  await sleep(800); typeText('daft punk discovery'); await sleep(1500); key('KEYCODE_BACK'); await sleep(4000);
+  let on = null; for (let i = 0; i < 9 && !on; i++) { on = (dump() ?? []).find((x) => /^Discovery, Album by Daft Punk$/.test(label(x)) && x.cy > 350 && x.cy < 2050); if (!on) { sh('input swipe 540 1700 540 900 500'); await sleep(900); } }
+  if (on) tapAt(on.cx, on.y1 + 60);
+  const theirs = await waitUi((n) => n.some((x) => /^One More Time/.test(label(x))) && has(n, 'Shuffle'), 30000, 900); step('4-online-album'); check('an online album: its songs carry no word either', !(dump() ?? []).some((x) => /^Streaming$/.test(label(x))));
+  if (check('an album that is not in the library opens as an album page', !!theirs, texts().slice(0, 30).join(' | '))) {
+    const u = theirs; check('with Share and More', has(u, 'Share') && has(u, 'More')); check('its songs have a heart and their length', u.some((x) => /^(Like|Add to liked)/i.test(label(x))) && u.some((x) => /^\d:\d\d$/.test(label(x))), u.map(label).filter(Boolean).slice(0, 40).join(' | '));
+    await fitsEverywhere({ name: 'online-album', there: /^(One More Time|Aerodynamic|Digital Love)/, check, shots: SHOTS });
+    await tapWord(/^Aerodynamic/); const bar = await waitUi((n) => n.some((x) => /^Pause$/.test(label(x))), 30000, 900); step('5-online-plays');
+    check('a tap plays a song of it', !!bar && bar.some((x) => /^Aerodynamic/.test(label(x)) && x.cy > 1700), texts().slice(-12).join(' | '));
+  }
 
   const failed = results.filter((x) => !x).length; console.log(`album-missing: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

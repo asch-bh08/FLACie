@@ -2,6 +2,7 @@
 // Albums, Artists and a playlist of 1,500 songs. GitHub's emulators draw in software, so how late a frame is says little there; the app's own work does compare.
 //   check.mjs --walk "list-scroll-android.mjs --old v1.0.0-b149.111" "list-scroll-android.mjs --old v1.0.0-b149.111 --first new" --no-wait
 // --old: that release and this build by turns on one emulator (--rounds, default 2). Down goes over rows never seen, back over the same ones, their covers in memory.
+// --pages home (4k8): Home has no rows to count, so the same slow drags are done on both and a drag counts as 20 rows.
 // --profile --opens library,songs,album,playlist,search,now: the same for opening a page, three times each (4l1).
 // --profile: this build only, and where the app thread's time goes (Android's sampling profiler, trace-top.mjs), one table a page. Build it with -dontobfuscate to read it.
 import { spawn } from 'node:child_process';
@@ -61,6 +62,7 @@ async function there(re, what, lo, hi, swipe = false) {
   shot(path.join(SHOTS, `missing-${what.replace(/\W+/g, '-')}.png`)); throw new Error(`${what} is not there; ${onScreen()}`);
 }
 async function open(page) {
+  if (page === 'home') { for (let i = 0; i < 2; i++) { tapNode(await there(/^Home$/, 'the tab Home', 2000)); await sleep(2500); } await homeDrags(true); await homeDrags(false); return; }   // (once down and up first: its covers in memory)
   for (let i = 0; i < 2; i++) { tapNode(await there(/^Library$/, 'the tab Library', 2000)); await sleep(1500); }
   // (the playlists stand on the Library page itself)
   tapNode(await there(page === 'playlist' ? /^Long\b/ : new RegExp(`^${{ songs: 'Songs', albums: 'Albums', artists: 'Artists' }[page]}$`), `the ${page} tile`, 300, 2050, true)); await sleep(3000);
@@ -68,8 +70,11 @@ async function open(page) {
   sh('input swipe 540 1700 540 600 180; sleep 0.7; input swipe 540 1700 540 600 180; sleep 2'); await there(ROW[page].re, `a row of ${page}`, 500, 1900);
 }
 const where = async (page) => { const r = ROW[page]; for (let i = 0; i < 4; i++) { const l = (dump() ?? []).filter((n) => r.re.test(label(n)) && n.cy > 300 && n.cy < 2000).map((n) => r.at(label(n))); if (l.length) return Math.min(...l); await sleep(1000); } throw new Error(`no row of ${page}; ${onScreen()}`); };
+const HOME_DRAGS = 5;
+async function homeDrags(down) { sh(`input swipe 1040 ${down ? 1600 : 800} 1040 ${down ? 800 : 1600} 600; sleep 0.4; `.repeat(HOME_DRAGS) + 'sleep 1.2', { quiet: true }); }
 /** One pass: some flings one way. */
 async function pass(page, down) {
+  if (page === 'home') { const a = cost(); await homeDrags(down); const b = cost(); return { rows: 20 * HOME_DRAGS, ui: (b.ui - a.ui) / 1e6, draw: (b.draw - a.draw) / 1e6, all: (b.all - a.all) / 1e6, frames: b.frames - a.frames }; }
   const n = ROW[page].swipes, a0 = await where(page); await sleep(500); const a = cost();
   sh(`input swipe 540 ${down ? 1700 : 600} 540 ${down ? 600 : 1700} 180; sleep 0.7; `.repeat(n) + 'sleep 1.5', { quiet: true });
   const b = cost(), rows = Math.abs(await where(page) - a0); return { rows, ui: (b.ui - a.ui) / 1e6, draw: (b.draw - a.draw) / 1e6, all: (b.all - a.all) / 1e6, frames: b.frames - a.frames };

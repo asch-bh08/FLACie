@@ -254,8 +254,19 @@ private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, mod
     ) {
         // four of them: icons only (owner, 28 Nov: "…"); the name is the tile's description
         GlyphIcon(item.glyph, Modifier.size(28.dp), if (item.selected) accent else colours.ink)
-        if (words) KitTxt(item.label, KitStyle.BODY, ipod = 14f, color = colours.ink, weight = FontWeight.SemiBold, maxLines = 2, align = TextAlign.Center)
+        // (at the biggest letters on the narrowest phone "playlist" broke as playlis/t: there they grow only as far as the longest word fits, 3r5)
+        if (words) WholeWords(item.label, (minOf(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp, 560) - 48) / 3f - 12f, 15f) {
+            KitTxt(item.label, KitStyle.BODY, ipod = 14f, color = colours.ink, weight = FontWeight.SemiBold, maxLines = 2, align = TextAlign.Center)
+        }
     }
+}
+
+/** Big letters in a narrow tile grow only as far as the longest word of [label] still stands on one line: [room] dp wide, letters of [sp]. Never under their usual size. */
+@Composable
+internal fun WholeWords(label: String, room: Float, sp: Float, content: @Composable () -> Unit) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    val most = (room / (label.split(' ').maxOf { it.length } * sp * .57f)).coerceAtLeast(1f)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides if (d.fontScale > most) androidx.compose.ui.unit.Density(d.density, most) else d, content = content)
 }
 
 // ---- buttons -------------------------------------------------------------------------------------------------------
@@ -651,7 +662,7 @@ fun Sheet(
     val open = spec != null
     // starts closed, so a sheet composed already open still slides and fades in
     val scrim = remember { Animatable(0f) }
-    LaunchedEffect(open) { scrim.animateTo(if (open) 1f else 0f, tween(Moves.ms(if (open) 260 else Moves.EXIT_MS, Tweaks.motion), easing = MoveEase)) }
+    LaunchedEffect(open) { scrim.animateTo(if (open) 1f else 0f, tween(Moves.ms(if (open) KitTokens.MOTION_OPEN_MS else Moves.EXIT_MS, Tweaks.motion), easing = MoveEase)) }
     val shown = remember { MutableTransitionState(false) }
     shown.targetState = open
     // one step back where the sheet came from another (4d7), else closed. [onPick] closes this one at once, so the one it goes to is not closed after it

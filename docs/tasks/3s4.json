@@ -43,7 +43,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "fit.mjs 24 Dec: Devices, Jam, Downloads, Server admin and Import at 320, 390, 820 and 1920 px, with bar, chip and Now Playing: 0 problems",
-   "phone": "PhoneFitTest in run 51925524585, 26 Dec: every page at 320 wide, S22, tall, Fold shut and open, tablet, on its side and with the biggest letters"
+   "phone": "PhoneFitTest walks every page the app has (a test fails if one is missing) at 320 to 1280 wide, on its side, Fold open and 2x letters: 0 findings, run 51893491540"
   },
   {
    "name": "Not slower than before, opening and scrolling",
@@ -90,5 +90,6 @@
    "web": "test_server.py: across disks a song is filed whole or not at all, red before; DownloadTidyTests: the full disk is said, asked once; 44 of 44",
    "phone": "OfflineHardCasesTest aFullPhoneLeavesNoHalfSongAndSaysSo; GitHub run 51862293767, 26 Dec"
   }
- ]
+ ],
+ "done": true
 }

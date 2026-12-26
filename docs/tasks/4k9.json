@@ -3,27 +3,28 @@
   {
    "name": "The ground behind the Jellyfin mark follows the theme and the mark stays readable",
    "web": "1w-np-quality-row.spec: five theme colours give five grounds, mark at least 4.5 to 1 on each",
-   "phone": null
+   "phone": "now-playing walk, run 51893482751, phone, tablet and big text: the mark is whole, reads on its ground 4.7 to 1 and wears the Play button's colour"
   },
   {
    "name": "No sign left of the quality words",
    "web": "looked at Now Playing at 390 and 1280: the quality's words start the row, no sign before them",
-   "phone": null
+   "phone": "Fold and S22 pictures of run 51893482751: FLAC 16-BIT / 44.1 KHZ stands alone, no wave sign and no quality words before or after it"
   },
   {
    "name": "New before and after",
    "web": "Now Playing at desktop size, before and after on the Hub, 25 Dec",
-   "phone": null
+   "phone": "The new picture is on the Hub (playing-mark); the one from the beta before the change is being taken"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "fit.mjs, Now Playing at 11 sizes from 320x568 to 1920x1080: no problem found; looked at the sheet",
-   "phone": null
+   "phone": "now-playing walk, run 51893482751, phone, tablet and big text: the mark is whole, reads on its ground 4.7 to 1 and wears the Play button's colour"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at 390 and 1440: the mark stands on the page's own tone, no sign before FLAC",
-   "phone": null
+   "phone": "Looked at the player on S22, unfolded, 320 wide and the biggest letters (run 51893482751): mark in the page's colour on the quality's ground, no wave sign"
   }
- ]
+ ],
+ "done": true
 }

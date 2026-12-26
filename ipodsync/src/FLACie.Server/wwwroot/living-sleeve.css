@@ -1754,8 +1754,8 @@ ol.tracks > li.track.held { border-radius: 16px; background: color-mix(in srgb, 
   .ls .ls-dock .ls-dock-next .ls-peek > span { display: flex !important; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
   .ls-dock-next .ls-peek .cover, .ls-dock-next .ls-peek .ls-peek-logo { flex: none; width: 36px; height: 36px; border-radius: 7px; overflow: hidden; }
   .ls .ls-dock .ls-dock-next .ls-peek > span.ls-peek-logo { display: grid !important; flex: none; }
-  .ls-dock-next .ls-peek small { font-size: var(--k-type-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
-  .ls-dock-next .ls-peek b { font-size: var(--k-type-body); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ls-dock-next .ls-peek small { font-size: var(--k-type-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; /* fit: ok, two short words */ }
+  .ls-dock-next .ls-peek b { font-size: var(--k-type-body); font-weight: 500; white-space: nowrap; overflow: hidden; /* fit: ok, a name too long for it glides (flacie.js, the moving lines) */ }
   .ls-dock-next .ls-peek > svg { display: none; flex: none; }
   @container (max-width: 169px) { .ls .ls-dock .ls-dock-next .ls-peek .cover, .ls .ls-dock .ls-dock-next .ls-peek > span.ls-peek-logo { display: none !important; } }
   /* hardly any room (1024 px): the sign alone, the song's name is the button's accessible name and its hover */

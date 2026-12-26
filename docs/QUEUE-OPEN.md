@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4p1** (owner, 26 Dec ~21:40): So: Web, with 4o9: the mini player opens by itself when the owner leaves the tab while music plays, in the owner's own browser (Brave). Find out whether Brave ever calls the page's handler (flacie.js:1660, enterpictureinpicture); if it does, repair ours; if it does not, say so in the app, and make one press keep it open over every tab
 - [ ] **4p0** (owner, 26 Dec ~21:37): So: Web, Home on a PC: the half circle stands in the true middle, on one line with the Play button of the bar below, at every width and with the side menu open or closed; checked by measuring
 - [ ] **4o9** (owner, 26 Dec ~21:37): So: Web: find out where the mini player (small window that stays on top) went or where its button is, make it easy to find again, and prove it opens, plays, skips and closes
 - [ ] **4o8** (owner, 26 Dec ~21:36): So: Hub, Review: every change to something that existed has a before picture, so the slider is there; a picture without one is refused unless it is marked as new, and then the page says New, nothing to compare. The spot it is about is marked on the picture. Later does not stand alone on a row

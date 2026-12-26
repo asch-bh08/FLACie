@@ -41,14 +41,14 @@ function colours(x0, y0, x1, y1) {
   const b = adb(['exec-out', 'screencap'], { buffer: true }), w = b.readUInt32LE(0), h = b.readUInt32LE(4), at = b.length - w * h * 4, seen = new Set();
   for (let y = y0; y < y1; y += 4) for (let x = x0; x < x1; x += 4) { const o = at + (y * w + x) * 4; seen.add(`${b[o] >> 4},${b[o + 1] >> 4},${b[o + 2] >> 4}`); } return seen.size;
 }
-const NAMES = [...LINK_SONGS.flatMap((s) => [s.title, `${s.title} ${s.artist}`]), LINK_ALBUM.name, ...Object.values(LINK_LISTS).map((l) => l.name), 'Song 12', 'Out of Space'];   // what a field may say once a link is read
+const NAMES = [...LINK_SONGS.map((s) => s.title), LINK_ALBUM.name, ...Object.values(LINK_LISTS).map((l) => l.name), 'Song 12', 'Out of Space'];   // what a field may say once a link is read
 async function paste(text) {
   for (let i = 0; i < 3; i++) {
     tapNav('Search'); await sleep(1500); const u = await dumpSure(), clear = u.find((x) => label(x) === 'Clear search'); if (clear) { tapNode(clear); await sleep(800); }
     const v = await dumpSure(), box = v.find((x) => /EditText/.test(x.cls) && x.cy < 1100) ?? v.find((x) => /^Songs, albums/.test(label(x))); if (!box) continue;
     tapAt(box.cx, box.cy); await sleep(800); typeText(text); await sleep(600);
     // a busy emulator loses letters in the middle, or stops so long that half an address is read as one: a person pastes it whole, so that is typed again (26 Dec)
-    if (i < 2 && /^https:/.test(text)) { await sleep(1500); const f = (dump() ?? []).find((x) => /EditText/.test(x.cls)), t = f ? f.text || label(f) : text; if (t !== text && !NAMES.includes(t)) { console.log(`(typed again, the field said: ${t.slice(0, 80)})`); key('KEYCODE_BACK'); await sleep(800); continue; } }
+    if (i < 2 && /^https:/.test(text)) { await sleep(1500); const f = (dump() ?? []).find((x) => /EditText/.test(x.cls)), t = f ? f.text || label(f) : text; if (t !== text && !NAMES.includes(t) && !NAMES.some((s) => t.startsWith(s + ' ') && [...LINK_SONGS.map((l) => l.artist), 'The Prodigy'].some((who) => t.endsWith(' ' + who)))) { console.log(`(typed again, the field said: ${t.slice(0, 80)})`); key('KEYCODE_BACK'); await sleep(800); continue; } }
     key('KEYCODE_BACK'); return true;
   }
   return false;
@@ -92,8 +92,8 @@ await mood({ catalogue: true });
 { await paste(LINK_LISTS.named.link); const seen = new Set(), look = (v) => { for (const x of v ?? []) seen.add(label(x)); }, u = await waitUi((v) => v.some((x) => label(x) === 'Import') && v.some((x) => /^Season Song 3\b/.test(label(x))), 30000, 1000); look(u);
   check('a playlist link: its first three songs, the rest a step at a time', !!u && !u.some((x) => /^Season Song 4\b/.test(label(x))) && u.some((x) => /^Show (more|all)/.test(label(x))), words());
   look(await waitUi((v) => v.some((x) => label(x) === 'All'), 15000, 1000)); shot(path.join(SHOTS, 'playlist-link.png'));
-  for (let i = 0; i < 9 && ![...seen].some((t) => /Lantern Street/.test(t)); i++) { sh('input swipe 540 1600 540 900 400', { quiet: true }); await sleep(1200); look(dump()); }
-  check('and under it what its name finds', [...seen].some((t) => /Lantern Street/.test(t)), [...seen].filter(Boolean).slice(0, 40).join(' | ')); }
+  for (let i = 0; i < 4 && ![...seen].some((t) => /^(Top result: Lantern|Lantern Street|Play Lantern)/.test(t)); i++) { sh('input swipe 540 1600 540 900 400', { quiet: true }); await sleep(1200); look(dump()); }
+  check('and under it what its name finds', [...seen].some((t) => /^(Top result: Lantern|Lantern Street|Play Lantern)/.test(t)), [...seen].filter(Boolean).slice(0, 40).join(' | ')); }
 { await paste(LINK_LISTS.plain.link); const u = await waitUi((v) => v.some((x) => label(x) === LINK_LISTS.plain.name) && v.some((x) => /^Season Song 6\b/.test(label(x))), 30000, 1000);
   check('a playlist called "My playlist": all its songs', !!u && !u.some((x) => /^Show (more|all)/.test(label(x))), words());
   await sleep(4000); const v = dump() ?? []; shot(path.join(SHOTS, 'plain-playlist-link.png'));

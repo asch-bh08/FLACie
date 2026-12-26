@@ -90,7 +90,7 @@ else
        Downloadable (owner, 25 Nov) shows only the catalog's music below *@
     @* a search naming a version ("fancy hoodtrap"): SoundCloud's remixes lead (owner, 6 Dec) *@
     @if (Leading && kind is "" or "songs" or "downloadable") { <RemixSection Query="@SQ" /> }
-    <ResultSections Query="@SQ" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(songsIn && webAlbums.Count == 0 && !ShownWebSongs().Any(x => Lib.Find(x.Title, x.Artist) is null))" OnQuery="Suggest" Link="@(linkSong is { } ls ? new(Typed, Lib.Find(ls.Title, ls.Artist)) : null)" Downloadable="@(webSongs.Count + webAlbums.Count)"
+    <ResultSections Query="@SQ" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(songsIn && stations.Count == 0 && webAlbums.Count == 0 && !ShownWebSongs().Any(x => Lib.Find(x.Title, x.Artist) is null))" OnQuery="Suggest" Link="@(linkSong is { } ls ? new(Typed, Lib.Find(ls.Title, ls.Artist)) : null)" Downloadable="@(webSongs.Count + webAlbums.Count)"
                    CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogArtists="@(webSongs.Select(s => s.Artist).ToList())" CatalogSongs="webSongs" CatalogTop="CatalogHero" SongsList="@(kind == "downloadable" ? null : MixedSongs)" KindsExtra="CatalogAlbums" UnderTop="StationsRow" />
     @if (webPaused) { <p class="hint" role="status">Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here.</p> }
     }

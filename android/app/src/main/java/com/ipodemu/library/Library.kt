@@ -606,16 +606,24 @@ class Library(ctx: Context, val art: ArtCache) {
     fun byPath(): Map<String, Track> = derive().byPath
 
     /** Albums with the newest files first. */
-    fun recentAlbums(limit: Int = 24): List<Group> = derive().albums.sortedByDescending { g -> g.tracks.maxOf { it.mtime } }.take(limit)
+    fun recentAlbums(limit: Int = 24): List<Group> = derive().newestAlbums.take(limit)
+    /** The songs added last, newest first. */
+    fun recentSongs(limit: Int): List<Track> = derive().newestSongs.take(limit)
 
-    val memos: List<Track> get() = tracks.filter { !it.isMusic }.sortedByDescending { it.mtime }
+    val memos: List<Track> get() = derive().memos
 
     // Derived views are rebuilt (off the UI thread) whenever the track list changes.
     private class Derived(
         val src: List<Track>, val songs: List<Track>, val artists: List<Group>, val albums: List<Group>,
         val genres: List<Group>, val playlists: List<Group>, val byPath: Map<String, Track> = emptyMap(), val fixVer: Int = -1,
         val lists: Map<String, List<String>> = emptyMap(),
-    )
+    ) {
+        // sorted once per list and not each time a page opens: Search and Library sorted all songs again on the main thread at every opening (4l1)
+        val newestSongs: List<Track> by lazy { songs.sortedByDescending { it.mtime } }
+        val newestAlbums: List<Group> by lazy { albums.map { g -> g to g.tracks.maxOf { it.mtime } }.sortedByDescending { it.second }.map { it.first } }
+        val memos: List<Track> by lazy { src.filter { !it.isMusic }.sortedByDescending { it.mtime } }
+        fun ready() = apply { newestSongs; newestAlbums; memos }
+    }
     @Volatile private var derived = Derived(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
 
     /** The list about to be shown, its views made already: whoever asks in the moment between the two assignments of [show] gets them. */
@@ -625,7 +633,7 @@ class Library(ctx: Context, val art: ArtCache) {
      * Shows [list] as the library, its sorted views made first, on the thread this is called from (never the main one). The saved library used to be shown
      * without them, so on every start the main thread sorted all of it while Home was being drawn: about 0.3 s with 10,000 songs (3y8, 22 Dec).
      */
-    private fun show(list: List<Track>) { val d = views(list, LibraryFixes.version); incoming = list; derived = d; tracks = list }
+    private fun show(list: List<Track>) { val d = views(list, LibraryFixes.version).ready(); incoming = list; derived = d; tracks = list }
 
     /** The server's fixes were read, off the main thread: the views are made again with them, if they say anything new. */
     @Synchronized fun fixesCame() { if (tracks.isNotEmpty() && derived.fixVer != LibraryFixes.version) { show(tracks); notifyChange() } }

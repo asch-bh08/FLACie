@@ -30,7 +30,8 @@ class RollingLineTest {
     @get:Rule(order = 1) val rule = createComposeRule()
 
     private fun rolls(): Boolean {
-        rule.mainClock.advanceTimeBy(200)
+        // (what the measuring notes is heard through the main thread's queue, and drawn in the frame after that)
+        repeat(3) { rule.mainClock.advanceTimeBy(200); rule.waitForIdle() }
         return rule.onNodeWithTag("line").fetchSemanticsNode().layoutInfo.getModifierInfo().any { (it.modifier as? InspectableValue)?.nameFallback == "basicMarquee" || "Marquee" in it.modifier.javaClass.name }
     }
 

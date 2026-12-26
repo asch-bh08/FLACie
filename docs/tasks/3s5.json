@@ -1,0 +1,34 @@
+{
+ "parts": [
+  {
+   "name": "Every state (weak signal, lost line, ad break, download, import, a new station, another device, the Jam) is said in the one place: the chip or the bar's second line",
+   "web": "1z-says.spec: weak signal, lost line, ad break, a finished import, download, a new station, another device; bar and chip; 26 Dec",
+   "phone": null
+  },
+  {
+   "name": "The pop-up only when neither is in sight, or when it has a button",
+   "web": "1z-says.spec: nothing playing gives the pop-up, clear of the tabs; with the bar or the chip in sight there is none",
+   "phone": null
+  },
+  {
+   "name": "Whole on the smallest phone, a phone and a wide window",
+   "web": "1z-says.spec at 320, 390 and 1440: whole, inside its place, nothing pressable under it",
+   "phone": null
+  },
+  {
+   "name": "The same words on web and phone",
+   "web": "Read side by side 26 Dec: a song that won't play, joined and left the Jam, playing next, added, weak and no signal are the same words on both; SaysTest holds the phone to the web's",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "1z-says.spec at 320, 360, 390 and 1440, with the longest message (80 letters)",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "1z-says pictures at 320, 390 and 1440 wide looked at 26 Dec: every state stands whole in the bar's second line, no pop-up over it",
+   "phone": null
+  }
+ ]
+}

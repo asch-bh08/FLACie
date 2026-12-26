@@ -131,15 +131,15 @@ object RoundShade : IndicationNodeFactory {
     override fun hashCode() = 41
 }
 private class ShadeNode(private val src: InteractionSource) : Modifier.Node(), DrawModifierNode {
-    private var pressed = 0; private var over = 0
-    private fun shade() = if (pressed > 0) .3f else if (over > 0) .1f else 0f
+    private var downs = 0; private var over = 0
+    private fun shade() = if (downs > 0) .3f else if (over > 0) .1f else 0f
     override fun onAttach() {
         coroutineScope.launch {
             src.interactions.collect { i ->
                 val was = shade()
                 when (i) {
-                    is PressInteraction.Press -> pressed++
-                    is PressInteraction.Release, is PressInteraction.Cancel -> pressed--
+                    is PressInteraction.Press -> downs++
+                    is PressInteraction.Release, is PressInteraction.Cancel -> downs--
                     is FocusInteraction.Focus, is HoverInteraction.Enter -> over++
                     is FocusInteraction.Unfocus, is HoverInteraction.Exit -> over--
                 }

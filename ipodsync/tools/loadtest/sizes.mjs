@@ -16,13 +16,13 @@ export function sideways(ui, w) {
 // at: where to swipe, from and to as parts of the height (a panel of its own scrolls only under the finger). before(n): what the page needs at that size first.
 // x(n): how far across to swipe, where the page has two columns: on the line between them nothing scrolls (song info on an unfolded screen, 25 Dec)
 // round: a button that must keep its shape: as wide as it is high, 44 dp or more (25 Dec: Search's Play was squashed at 320 dp, and gone with big text)
-export async function fitsEverywhere({ name, there, check, shots, at = [0.7, 0.4], x = () => 0.5, before, round }) {
+export async function fitsEverywhere({ name, there, check, shots, at = [0.7, 0.4], x = () => 0.5, before, round, most = 6 }) {
   try {
     for (const [n, w, h, dens, font] of SIZES) {
       sh(`wm size ${w}x${h}`, { quiet: true }); sh(`wm density ${dens}`, { quiet: true }); sh(`settings put system font_scale ${font}`, { quiet: true }); await sleep(4000);
       const swipe = (from, to) => sh(`input swipe ${Math.round(w * x(n))} ${Math.round(h * from)} ${Math.round(w * x(n))} ${Math.round(h * to)} 400`, { quiet: true });
       if (before) await before(n); let ui = dump() ?? [], found = false; const past = new Set();
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < most; i++) {
         sideways(ui, w).forEach((x) => past.add(x));
         if (i === 0) try { shot(path.join(shots, `size-${n}-${name}-top.png`)); } catch { }
         if ((found = ui.some((v) => there.test(label(v))))) break;

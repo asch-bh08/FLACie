@@ -33,7 +33,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "3u8-theme-hard: a change of the page's colour takes under one frame (16 ms), written once",
-   "phone": null
+   "phone": "Lists scroll on the emulator beside b149.112: albums 55 ms of app work for 17 rows against 255 to 296, artists 81 against 322 (26 Dec)"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",

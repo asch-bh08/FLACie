@@ -150,6 +150,11 @@
   .sr-kinds > * { flex: none; }
   .sr-kinds, main.content .mood-chips { padding-right: 32px; }   /* the last one clears the fade at the edge (Charts was half faded, 3s1) */
   .sr-kinds, .mood-chips, .sr-complete { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  /* scrolled on, the near edge fades too instead of cutting a word in two (3s1) */
+  @supports (animation-timeline: scroll(self x)) {
+    .sr-kinds, .mood-chips, .sr-complete { --near: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--near), #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--near), #000 calc(100% - 28px), transparent);
+      animation: chips-near linear both !important; animation-timeline: scroll(self x) !important; animation-range: 0px 28px !important; }
+  }
 }
 
 /* a clearer play button on a row of a song you haven't got (owner, 13 Dec: "…"): a FLACie rounded square in the accent,
@@ -181,3 +186,5 @@
 .sr-listpic.four .cover:nth-child(4), .sr-listpic.four .cover:nth-child(4) img { border-bottom-right-radius: 18px; }
 /* on the narrowest phones the songs lose their "Song" tag (the heading says it): it ran under the FLAC badge */
 @media (max-width: 380px) { .sr-section[aria-label="Songs"] .track .kind-tag { display: none; } }
+@property --near { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes chips-near { to { --near: 28px; } }

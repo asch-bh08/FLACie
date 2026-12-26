@@ -221,8 +221,10 @@ class DjLine private constructor(val cue: DjCue, private val songAt: Long, phone
     /** Its time ran out at [now]. Not heard yet: a clip the server is still making (1.5-4.5 s after a skip) is waited for until [CLIP_WAIT_MS] into the
      *  song; then the phone's voice reads it when the cue allows that and the voice is awake ([phoneReady]: [PHONE]), else the clip is waited for until
      *  [SLOW_CLIP_MS] ([WAIT]). A clip set going (its swoosh has played) is given [START_WITHIN_MS] to sound. A line already heard, or past all that,
-     *  stops ([GIVE_UP]). */
+     *  stops ([GIVE_UP]). A line for the phone's voice alone is waited for until [CLIP_WAIT_MS] too: the first of a session wakes the engine, which
+     *  takes longer than [START_WITHIN_MS]. */
     fun late(now: Long, phoneReady: Boolean = true): Late {
+        if (!heard && phoneVoice && now - songAt < CLIP_WAIT_MS) { stopAt = songAt + CLIP_WAIT_MS; return Late.WAIT }
         if (heard || phoneVoice) return Late.GIVE_UP
         if (beginsAt >= 0 && now < beginsAt + START_WITHIN_MS) { stopAt = beginsAt + START_WITHIN_MS; return Late.WAIT }
         val into = now - songAt
@@ -231,6 +233,12 @@ class DjLine private constructor(val cue: DjCue, private val songAt: Long, phone
         if (into < SLOW_CLIP_MS) { stopAt = songAt + SLOW_CLIP_MS; return Late.WAIT }
         return Late.GIVE_UP
     }
+
+    /** The phone's voice may have to read this line (the cue allows it and nothing is heard yet): it is woken while the clip is still waited for. */
+    val mayNeedPhone: Boolean get() = !heard && !phoneVoice && canFallBack(cue, 0L)
+
+    /** The phone's voice woke up at [now], after the clip's own time was over: true = it reads the line now, once. Never when the clip was set going. */
+    fun phoneAwake(now: Long): Boolean = beginsAt < 0 && now - songAt >= CLIP_WAIT_MS && clipFailed(now)
 
     /** Its clip is set going at [at] (the cue sound, then the voice). */
     fun begins(at: Long) { beginsAt = at; if (stopAt < at + START_WITHIN_MS) stopAt = at + START_WITHIN_MS }

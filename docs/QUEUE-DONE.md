@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3g4** [DONE: by a2, in 149.114 and live] [20 Dec BUILT 0992fcf6: a new picture for one cover size drops the other (ArtCache); proof CoverSizesAgreeTest; NOT seen on a device, NOT in a beta] (owner, 20 Dec ~16:33): So: the same song shows two different covers on the phone - Now Playing uses the album it is playing from (Kryptonite), the Lyrics view's small cover uses another copy's (Nextlevelism). Make every place show the cover of the copy that is playing, web + phone; check whether the 3b6 tagged-copy change caused it
 - [x] **3s4** [DONE: by a2, in 149.114 and live] (owner, 21 Dec ~21:00): So: Feature sweep includes the back end: downloads, storage, transcoding, the Devices tab, radio stations syncing to another account, account invites, the floating DJ's links.
 - [x] **3z7** [DONE: by a2, in 149.114 and live] (owner, 22 Dec ~20:49): So: Home, web and phone: the cover art itself fades out into the page's background colour (asked before, still not there)
 - [x] **4j3** [DONE: by a2, in 149.114 and live] (owner, 24 Dec ~19:46): So: Now Playing, web and phone: the small Jellyfin logo takes the page's theme colour instead of its own blue and purple, and the little wave sign in front of FLAC in the quality label goes; readable on every colour

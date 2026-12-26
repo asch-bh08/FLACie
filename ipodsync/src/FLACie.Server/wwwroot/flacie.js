@@ -1,14 +1,12 @@
 // The audio element for FLACie Web. The queue lives on the server (PlayerState); this plays one song at a time and
 // reports time, state and the end of each song back. Media Session gives lock-screen and headphone controls.
 // a short message (3s5): the pop-up steps aside, before it is ever drawn, when the chip or the bar's second line is in plain sight to say it (Says.razor)
+const flacieSaysSeen = () => [...document.querySelectorAll("[data-says]")].some((e) => {
+  const r = e.getBoundingClientRect(); if (r.width < 40 || r.height < 12) return false;
+  const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2); return !!hit && (e.contains(hit) || hit.contains(e));
+});
 customElements.define("flacie-said", class extends HTMLElement {
-  connectedCallback() {
-    const seen = [...document.querySelectorAll("[data-says]")].some((e) => {
-      const r = e.getBoundingClientRect(); if (r.width < 40 || r.height < 12) return false;
-      const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2); return !!hit && (e.contains(hit) || hit.contains(e));
-    });
-    this.closest(".toast")?.toggleAttribute("data-quiet", seen);
-  }
+  connectedCallback() { this.closest(".toast")?.toggleAttribute("data-quiet", flacieSaysSeen()); }
 });
 window.flacie = (() => {
   // option C's sticky bar (PageCBar.razor): "pc-past" on the page once the big Play of an option C page slides under the top bar, so the top bar's small
@@ -411,6 +409,34 @@ window.flacie = (() => {
     // (not through a timer when it is to happen now: a silent tab in the background gets its timers late)
     if (wait) liveTimer = setTimeout(go, wait); else go();
   };
+  // a line that is gone (to the server, or a station's sound) is said in the same places as every short message (3s5): the server can draw nothing then, so
+  // the words are put on the chip and the bar's second line here (data-line, living-sleeve.css). The notice itself only shows when neither is in sight, or
+  // when it has a button (Reload). A short gap says nothing.
+  {
+    let since = 0, tick = 0;
+    const words = (box) => {
+      if (box.matches(".components-reconnect-failed, .components-reconnect-rejected")) return null;
+      const say = (q, after) => [box.querySelector(q).textContent, after];
+      if (box.matches(".components-reconnect-show")) return say(".rc-show", 1500);
+      if (box.matches(".rc-wait")) return say(".rc-slow", 0);
+      return root.classList.contains("live-reconnecting") && isLive(audio.src) && !liveOff && document.querySelector("[data-says]") ? say(".rc-show", 1500) : null;
+    };
+    const look = () => {
+      const box = document.getElementById("components-reconnect-modal"); if (!box) return;
+      const w = words(box), spots = document.querySelectorAll("[data-says]");
+      if (!w) { clearInterval(tick); tick = since = 0; for (const e of spots) e.removeAttribute("data-line"); box.removeAttribute("data-quiet"); box.removeAttribute("data-live"); return; }
+      since ||= performance.now(); tick ||= setInterval(look, 400);   // (Now Playing may be opened or closed meanwhile)
+      if (performance.now() - since < w[1]) return;
+      for (const e of spots) if (e.getAttribute("data-line") !== w[0]) e.setAttribute("data-line", w[0]);
+      box.toggleAttribute("data-live", !box.matches(".components-reconnect-show, .rc-wait"));
+      box.setAttribute("data-quiet", ""); box.toggleAttribute("data-quiet", flacieSaysSeen());   // (out of the way first: it may lie over the place that is looked at)
+    };
+    const start = () => {
+      const box = document.getElementById("components-reconnect-modal"); if (!box) return;
+      const watch = new MutationObserver(look); watch.observe(box, { attributes: true, attributeFilter: ["class"] }); watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+    };
+    if (document.readyState === "loading") addEventListener("DOMContentLoaded", start); else start();
+  }
   // the network is back: at once, whatever wait was left
   addEventListener("online", () => { if (liveTimer) { clearTimeout(liveTimer); liveTimer = 0; liveTries = 0; liveReconnect("online"); } });
   // sound again: a reconnect still waiting to happen is called off (owner, 14 Dec: "…": one queued during a slow start

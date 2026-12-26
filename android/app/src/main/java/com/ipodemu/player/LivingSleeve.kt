@@ -407,7 +407,7 @@ internal fun coverReading(artKey: String, bmp: android.graphics.Bitmap): Pair<Sl
 }
 
 /** Fades the top and bottom edges of a scrolling panel into the background instead of cutting the text off. */
-private fun Modifier.fadeEdges(top: Dp = 40.dp, bottom: Dp = 64.dp): Modifier = this
+private fun Modifier.fadeEdges(top: Dp = 40.dp, bottom: Dp = 64.dp): Modifier = this.bleed()
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
@@ -420,6 +420,15 @@ private fun Modifier.fadeEdges(top: Dp = 40.dp, bottom: Dp = 64.dp): Modifier = 
             blendMode = BlendMode.DstIn,
         )
     }
+    .padding(horizontal = GLOW_ROOM)
+
+/** The room beside the words for the sung line's glow: a layer of its own is cut at its edge, and the glow ended there in a straight line down (26 Dec). */
+private val GLOW_ROOM = 16.dp
+/** [GLOW_ROOM] wider to both sides, without taking that room from anything. */
+private fun Modifier.bleed(): Modifier = layout { m, c ->
+    val e = GLOW_ROOM.roundToPx(); val p = m.measure(if (c.hasBoundedWidth) c.copy(minWidth = c.minWidth + 2 * e, maxWidth = c.maxWidth + 2 * e) else c)
+    layout(p.width - 2 * e, p.height) { p.place(-e, 0) }
+}
 
 /** The fade at the foot of a page, or none while the lyrics' timing buttons are there: they stood in it, half gone on a phone and nearly all on a tablet
  *  (23 Dec, 3z5). The words above them have a fade of their own. */
@@ -1534,7 +1543,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             // measured, as the room over the first line goes by the card's height (1n7, 25 Dec)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val over = LyricsFit.over(maxHeight.value, if (big) 14f else 8f, if (big) 32f else 24f).dp
-            LazyColumn(Modifier.fillMaxSize()
+            LazyColumn(Modifier.fillMaxSize().bleed()
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -1543,7 +1552,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     // "…")
                     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .08f to Color.Black, .84f to Color.Black, 1f to Color.Transparent),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                }, state = list, contentPadding = PaddingValues(top = 0.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
+                }, state = list, contentPadding = PaddingValues(start = GLOW_ROOM, end = GLOW_ROOM, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
                 item { Spacer(Modifier.height(over)) }
                 itemsIndexed(l.lines) { i, line ->
                     val cur = l.synced && i == current

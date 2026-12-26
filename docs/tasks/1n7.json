@@ -2,8 +2,8 @@
  "parts": [
   {
    "name": "Lyrics use the whole card and fade at both edges",
-   "web": null,
-   "phone": null
+   "web": "Phone and web share the same fade (0, .08, .84, 1); 1z-lyrics-top: no half line at PC, tablet and phone size",
+   "phone": "Walks np-edges and lyrics-look, run 51908875796: first line at 8.1 % of the card, fades at both edges, seen down to 84 %; also unfolded"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

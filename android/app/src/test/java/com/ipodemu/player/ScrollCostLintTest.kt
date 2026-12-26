@@ -21,11 +21,13 @@ class ScrollCostLintTest {
             Regex("""if \(q != placed\) \{[^}]*invalidatePlacement\(\)""").containsMatchIn(node))
     }
 
-    /** A cover card's press lean (pressLift, on every shelf and grid card): one collector of its touches, not one per thing it watches. */
-    @Test fun aCoverCardWatchesItsTouchesOnce() {
-        val motion = File("src/main/java/com/ipodemu/player/Motion.kt").readText()
-        val body = motion.substringAfter("fun Modifier.pressLift(").substringBefore("\n}\n")
-        assertTrue("pressLift must not add collectIsPressedAsState: it is a second coroutine per card", !body.contains("collectIsPressedAsState"))
-        assertTrue("pressLift must collect its touches from one place", Regex("""\.interactions\.collect""").findAll(body).count() == 1)
+    /** A row and a cover card know they are pressed or focused without a coroutine each to listen for it (4i2): every row that scrolls in would start one. */
+    @Test fun rowsAndCoverCardsHearTheirTouchesWithoutACoroutine() {
+        val dir = File("src/main/java/com/ipodemu/player"); fun body(file: String, from: String) = File(dir, file).readText().replace("\r\n", "\n").substringAfter(from).substringBefore("\n}\n")
+        for (b in listOf(body("Widgets.kt", "fun IpodRow("), body("PlayerUi.kt", "fun AlbumCard("), body("PlayerUi.kt", "fun TrackCard("), body("PlayerUi.kt", "private fun PlaylistCard("), body("LibraryCovers.kt", "private fun PlaylistPress("))) {
+            assertTrue("its touches are noted by Touches", b.contains("remember { Touches() }"))
+            assertTrue("no coroutine for them", listOf("collectIs", "LaunchedEffect", ".interactions").none { it in b })
+        }
+        assertTrue("only a line that rolls has the marquee", File(dir, "NoCut.kt").readText().contains("if (!rolls.value) line else line.basicMarquee("))
     }
 }

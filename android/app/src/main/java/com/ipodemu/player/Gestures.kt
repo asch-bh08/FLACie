@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -131,7 +132,8 @@ fun SwipeRow(right: SwipeAction?, left: SwipeAction?, modifier: Modifier = Modif
                 }
             }
         }
-        Box(Modifier.graphicsLayer { translationX = x }) { content() }
+        // (a layer only while it is pulled: every row of every list had one, 4i2)
+        Box(Modifier.layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { if (x == 0f) p.place(0, 0) else p.placeWithLayer(0, 0) { translationX = x } } }) { content() }
     }
 }
 

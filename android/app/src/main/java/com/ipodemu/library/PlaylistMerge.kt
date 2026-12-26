@@ -12,14 +12,15 @@ object PlaylistMerge {
     /**
      * The account's own Jellyfin playlists (see AccountSync.pullJellyfinPlaylists): new ones are added, ones deleted on the server go unless edited
      * here since [syncedAt]. [deletedIds] / [deletedJf] are the playlists deleted here (by the app's id, and by their Jellyfin id): one still on the
-     * server because its delete has not gone through yet is not brought back.
+     * server because its delete has not gone through yet is not brought back. [unread]: listed by the server, but its songs could not be read now: it stays as it is
+     * (one refused question took a playlist off the phone, and with it the songs Jellyfin does not have; 2d1, 25 Dec).
      */
     fun fromJellyfin(playlists: MutableList<UserPlaylist>, server: List<ServerList>, syncedAt: Long, deletedIds: Set<String>, deletedJf: Set<String>,
                      meta: MutableMap<String, Pair<String, String>>, theirs: Set<String> = emptySet(), toMe: Set<String> = emptySet(),
-                     sharing: Map<String, Pair<Boolean, List<String>>> = emptyMap()) {
+                     sharing: Map<String, Pair<Boolean, List<String>>> = emptyMap(), unread: Set<String> = emptySet()) {
         // one the account has under its own id too: FLACie Web made its Jellyfin copy while this phone was reading (2d1, 25 Dec)
         playlists.removeAll { p -> p.id == "jf${p.jfId}" && playlists.any { it !== p && it.jfId == p.jfId } }
-        val ids = server.mapTo(HashSet()) { it.first }
+        val ids = server.mapTo(HashSet(unread)) { it.first }
         playlists.removeAll { it.jfId != null && it.jfId !in ids && it.mtime <= syncedAt }
         for ((jf, name, tracks) in server) {
             if (isDeleted(jf, deletedIds, deletedJf)) continue
@@ -35,6 +36,8 @@ object PlaylistMerge {
             if (mine == null) playlists.add(UserPlaylist("jf$jf", name, paths, syncedAt.coerceAtLeast(1), jf,
                 // who may see it as Jellyfin has it: taken for public, a private one made in Jellyfin was opened to everyone by the next sync (25 Dec)
                 pub = sharing[jf]?.first ?: true, with = sharing[jf]?.second ?: emptyList(), theirs = jf in theirs, toMe = jf in theirs && jf in toMe))
+            // somebody else's is as they have it now: their new songs and its new name never came to this phone (2d1, 25 Dec)
+            else if (mine.theirs) { if (mine.name != name) mine.name = name; if (mine.paths != paths) { mine.paths.clear(); mine.paths.addAll(paths) } }
             // the account profile is the master copy of a playlist it already holds (FLACie Web edits it without touching the Jellyfin playlist, which the next push brings up to date); the server only fills one that is empty here
             // (not one emptied or renamed here since: that is still to be sent)
             else if (mine.paths.isEmpty() && mine.mtime <= syncedAt) { mine.name = name; mine.paths.addAll(paths) }

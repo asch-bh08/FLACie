@@ -214,16 +214,18 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   // Last of all: run before the heart, everything after it went red (runs 51828045083, 51862280042). Next station, round your two, tunes the song's station in again
   const fits = []; const fitCheck = (...a) => fits.push(a); fs.mkdirSync(SHOTS, { recursive: true });
   const isOpen = () => (dump() ?? []).some((n) => /^Close Now Playing/.test(label(n)));
-  const openNp = async () => { for (let i = 0; i < 4 && !isOpen(); i++) { const b = (dump() ?? []).find((n) => /Open Now Playing/.test(label(n))); if (b) tapNode(b); await sleep(2000); } };
+  const openNp = async () => { for (let i = 0; i < 4 && !isOpen(); i++) { const u = dump() ?? [], b = u.find((n) => /Open Now Playing/.test(label(n)));
+    // (on the bar's cover: its middle can be the DJ button, whose sheet then lay over every size, 26 Dec)
+    if (u.some((n) => label(n) === 'Drag to close')) key('KEYCODE_BACK'); else if (b) tapNode({ cx: b.x1 + Math.round((b.y2 - b.y1) / 2), cy: b.cy }); await sleep(2000); } };
   const onB = () => { const d = mediaSession().description ?? ''; return d.startsWith(B.title + ',') && /LAB DANCE/.test(d); };
   try {
     if (!/LAB DANCE/.test(mediaSession().description ?? '')) await inShade(/^Next station$/);
     for (let i = 0; i < 60 && !onB(); i++) await sleep(1000);
     fitCheck('1g2: the song on air is back for the size pictures', onB(), mediaSession().description ?? '');
     await openNp();
-    await fitsEverywhere({ name: 'on-air-now-playing', there: new RegExp(`^${B.title}$`), check: fitCheck, shots: SHOTS });
+    await fitsEverywhere({ name: 'on-air-now-playing', there: new RegExp(`^(${A.title}|${B.title})$`), before: openNp, check: fitCheck, shots: SHOTS });
     for (let i = 0; i < 4 && isOpen(); i++) { key('KEYCODE_BACK'); await sleep(1300); }
-    await fitsEverywhere({ name: 'on-air-bar', there: new RegExp(`^${B.title}\\b.*Open Now Playing`), check: fitCheck, shots: SHOTS });
+    await fitsEverywhere({ name: 'on-air-bar', there: new RegExp(`^(${A.title}|${B.title})\\b.*Open Now Playing`), check: fitCheck, shots: SHOTS });
   } catch (e) { fitCheck('1g2: Now Playing and the bar were looked at on every size', false, String(e).slice(0, 200)); }
   voice.close(); stopAll();
   const checks = []; const check = (name, pass, detail = '') => { checks.push(!!pass); log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); };

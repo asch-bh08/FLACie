@@ -210,7 +210,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val slop = viewConfiguration.touchSlop
-                    var turning = false; val p0 = pos.value
+                    var turning = false; var p0 = pos.value; var x0 = down.position.x
                     var lastTop = DialLayout.index(pos.value, n)
                     // recent (time, position) for the fling, in covers a second
                     val hist = ArrayDeque<Pair<Long, Float>>()
@@ -226,10 +226,11 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         if (!turning) {
                             if (kotlin.math.abs(dx) < slop && kotlin.math.abs(dy) < slop) continue
                             if (kotlin.math.abs(dy) > kotlin.math.abs(dx)) break   // the page's scroll
-                            turning = true
+                            // it goes from where it is now, not from where the finger came down: those first pixels were a jump (3o4)
+                            turning = true; p0 = pos.value; x0 = ch.position.x
                         }
                         ch.consume()
-                        val to = p0 - dx / per
+                        val to = p0 - (ch.position.x - x0) / per
                         scope.launch { pos.snapTo(to) }
                         hist.addLast(ch.uptimeMillis to to); while (hist.size > 6) hist.removeFirst()
                         val top = DialLayout.index(to, n)
@@ -255,17 +256,19 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     }
                 }
             }) {
-                for (k in 0 until n) {
-                    val o = DialLayout.offset(k, pos.value, n)
-                    val al = DialLayout.alpha(o, out)
-                    if (al <= .02f) continue
-                    val a = DialLayout.angle(o); val s = DialLayout.scale(o); val d = arc.cover
-                    val x = arc.cx + arc.radius * Math.cos(a).toFloat(); val y = arc.cy + arc.radius * Math.sin(a).toFloat()
+                // where each cover stands is read as it is placed and drawn, not here: read here, every cover was composed again at each step of a turn (4l1)
+                val shown by remember(pos, n, out) { androidx.compose.runtime.derivedStateOf { (0 until n).filter { DialLayout.alpha(DialLayout.offset(it, pos.value, n), out) > .02f } } }
+                for (k in shown) androidx.compose.runtime.key(k) {
+                    val d = arc.cover
                     val on = k == pick && centre == null
                     val shape = RoundedCornerShape((d * .2f).dp)
                     val it = all[k]
-                    ArtImage(it.artKey, Modifier.offset((x - d / 2).dp, (y - d / 2).dp).lively().size(d.dp)
-                        .graphicsLayer { alpha = al; scaleX = s; scaleY = s }
+                    ArtImage(it.artKey, Modifier.offset {
+                            val a = DialLayout.angle(DialLayout.offset(k, pos.value, n))
+                            val x = arc.cx + arc.radius * Math.cos(a).toFloat(); val y = arc.cy + arc.radius * Math.sin(a).toFloat()
+                            androidx.compose.ui.unit.IntOffset((x - d / 2).dp.roundToPx(), (y - d / 2).dp.roundToPx())
+                        }.lively().size(d.dp)
+                        .graphicsLayer { val o = DialLayout.offset(k, pos.value, n); val s = DialLayout.scale(o); alpha = DialLayout.alpha(o, out); scaleX = s; scaleY = s }
                         .border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                         .clickable { choose(k) }
                         .semantics { contentDescription = (if (onList) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },

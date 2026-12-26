@@ -44,9 +44,11 @@ test('Back shows the page as it was left, at its place, before the line has answ
 test('Songs left at its very end comes back at its very end', async ({ page }) => {
   await signIn(page); await page.goto('/songs'); await expect(page.locator('main .track-main').first()).toBeVisible(); await page.waitForTimeout(800);
   const end = () => page.evaluate(() => { scrollTo(0, 1e6); return scrollY; }); let y = 0; await expect.poll(async () => { const was = y; await page.waitForTimeout(250); y = await end(); return y > 1000 && y === was; }).toBe(true);
+  const last = () => page.evaluate(() => { const r = [...document.querySelectorAll('main .tracks.virtual > .track')].at(-1) as HTMLElement; return { song: r.dataset.song, at: Math.round(r.getBoundingClientRect().top), left: document.documentElement.scrollHeight - innerHeight - scrollY }; }); const was = await last();
   await page.evaluate(() => (document.querySelector('.rail-main a[href="/"]') as HTMLElement).click()); await expect(page).toHaveURL(/\/$/); await page.waitForTimeout(100); await gone(page); await page.waitForTimeout(900);
   await page.evaluate(() => history.back()); await expect(page).toHaveURL(/\/songs$/); await page.waitForTimeout(100); await gone(page); await page.waitForTimeout(500);
-  expect(Math.abs(await page.evaluate(() => scrollY) - y)).toBeLessThan(4);
+  // what is seen, not the number of pixels above it: the rows not drawn count at the average height of the drawn ones, and that average differs from visit to visit (3y8, 26 Dec)
+  const now = await last(); expect(now.song).toBe(was.song); expect(Math.abs(now.at - was.at)).toBeLessThan(4); expect(now.left).toBeLessThan(4);
 });
 
 test('a link in the kept page works, and going on while it still shows leaves nothing behind', async ({ page }) => {

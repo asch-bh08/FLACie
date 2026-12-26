@@ -4,6 +4,7 @@
 // --stacks 12: as many more starts with the main thread sampled every 100 ms, kept in <build>-<mode>-stacks.txt (names are the build's: read back with its mapping.txt).
 // --queue: a long list is played and paused first, so every start has a queue to bring back (4i2). --warm 5: as many times back to the app after the Home key.
 // --feel: then also opening the pages, late frames while scrolling, a tap to its sound, and memory (feel.mjs), a line per number. --settle 20: seconds for the first sync.
+// With builds named before and after: each number of --feel also beside its limit (1q4, beside() in feel.mjs), and the walk fails over one.
 // Prints the middle one of --starts per build and mode: Android's TotalTime, and when each of the app's own marks (Boot.kt) came. All of it: cold-start.json.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { requireEmulator, adb, sh, sleep, setAdb, dump, find, label, tapNode, tapAt, openSongs, key, waitUi, mediaSession, onScreen } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { signIn, welcomeAway } from './signin-ui.mjs';
-import { feel, line } from './feel.mjs';
+import { beside, feel, line, numbers } from './feel.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -75,7 +76,7 @@ try {
       if (FEEL) {
         const at = (re) => runs.map((r) => Object.entries(r.marks).find(([k]) => re.test(k))?.[1].at);
         console.log(line(`${name} ${mode}`, 'cold start', runs.map((r) => r.total), 'ms')); console.log(line(`${name} ${mode}`, "cold start to Home's rows", at(/^home: shelves drawn/), 'ms'));
-        unfelt += await feel(PKG, `${name} ${mode}`, { opens: Number(arg('opens', 3)), taps: Number(arg('taps', 3)) });
+        unfelt += await feel(PKG, `${name} ${mode}`, { opens: Number(arg('opens', 3)), taps: Number(arg('taps', 3)), only: arg('page', '') });
       }
       const keys = [...new Set(runs.flatMap((r) => Object.keys(r.marks)))].map((k) => [k, mid(runs.map((r) => r.marks[k]?.at)), mid(runs.map((r) => r.marks[k]?.took))]).sort((a, b) => a[1] - b[1]);
       for (const [k, at, took] of keys) console.log(`   ${String(at).padStart(5)} ms  ${k}${took ? ` (${took} ms)` : ''}`);
@@ -93,5 +94,9 @@ try {
     const of = all.filter((x) => x.name === name && x.mode === mode), rs = of.flatMap((x) => x.runs), at = (re) => rs.map((r) => Object.entries(r.marks).find(([k]) => re.test(k))?.[1].at);
     console.log(`TOGETHER ${name} ${mode}: opens ${spread(rs.map((r) => r.total))} | first frame ${spread(at(/^frame 1 drawn/))} | Home's rows ${spread(at(/^home: shelves drawn/))} | library ${spread(at(/^library loaded/))}${WARM ? ` | back again ${spread(of.flatMap((x) => x.warm))}` : ''}`);
   }
-  process.exit(unfelt || all.some((x) => QUEUE && x.queued < x.runs.length) ? 1 : 0);
+  let over = 0; if (FEEL) for (const mode of MODES) {
+    const b = numbers.get(`before ${mode}`), a = numbers.get(`after ${mode}`); if (!a || !b) continue;
+    for (const r of beside(b, a)) { if (r.over) over++; console.log(`${r.over ? 'FAIL' : 'NUMBER'} limit | ${r.what} | ${r.before} ${r.unit} | ${r.after} ${r.unit} | ${r.most == null ? 'no limit' : 'at most ' + r.most}`); }
+  }
+  process.exit(over || unfelt || all.some((x) => QUEUE && x.queued < x.runs.length) ? 1 : 0);
 } catch (e) { console.log('FAILED: ' + e.message); process.exit(1); }

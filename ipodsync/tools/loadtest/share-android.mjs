@@ -174,11 +174,11 @@ async function main() {
   check('Dad takes it back: gone from the open phone by itself', !!await until(async () => apart() === '1 playlist', 60000), `${apart()}, ${Date.now() - said2} ms`); step('9-went');
   check("Dad's shared playlist is in Library", !!dads && await tapWord(/^Dad's mix$/)); await sleep(2500); step('4-dads');
   check('the syncs so far sent nothing to it', (await dadList())?.writes === 0, JSON.stringify(await dadList()));
-  // Delete playlist is on the playlist's Edit page (More → Edit), lower down
+  // Dad's is his to change: no Edit in its More, and it goes from this Library alone (25 Dec)
   let del = false;
-  if (await tapWord(/^More$/) && (await sleep(1200), await tapWord(/^Edit$/))) { await sleep(2000);
-    for (let k = 0; k < 8 && !del; k++) { const d = (dump() ?? []).find((y) => label(y) === 'Delete playlist' && y.cy < 2250); if (d) { tapNode(d); del = true; } else { sh('input swipe 540 1900 540 1000 400', { quiet: true }); await sleep(900); } } }
-  check('Delete takes it off this phone', del && (await sleep(1200), await tapWord(/^Delete$/)));
+  if (await tapWord(/^More$/)) { await sleep(1200); check("somebody else's has no Edit", !texts().includes('Edit') && !texts().includes('Rename'), texts().slice(-14).join(' | '));
+    for (let k = 0; k < 8 && !del; k++) { const d = (dump() ?? []).find((y) => label(y) === 'Remove from my Library' && y.cy < 2250); if (d) { tapNode(d); del = true; } else { sh('input swipe 540 1900 540 1000 400', { quiet: true }); await sleep(900); } } }
+  check('Delete takes it off this phone', del && (await sleep(1200), await tapWord(/^Remove$/)));
   const gone = await until(async () => { const r = await (await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
     return (JSON.parse(r.CustomPrefs?.['ipodplayer.profile'] ?? '{}').deleted ?? []).includes('jf' + dadId); }, 120000);
   check('a sync went by after the delete', !!gone);

@@ -2,7 +2,7 @@
 // At each: the screen is still there (`there` finds one of its words, scrolled to when it is lower down), nothing on it reaches past a side, and a picture is kept to look at.
 // (Compose says a cut word in full, so a cut is only seen on the picture.) The size and the text are always put back.
 import path from 'node:path';
-import { sh, sleep, dump, label, shot } from './adbui.mjs';
+import { sh, sleep, dump, label, shot, drag } from './adbui.mjs';
 
 export const SIZES = [['320', 720, 1280, 360, 1.0], ['320-big', 720, 1280, 360, 1.3], ['s22-big', 1080, 2340, 480, 1.3], ['open', 1812, 2176, 400, 1.0]];
 
@@ -14,17 +14,18 @@ export function sideways(ui, w) {
 }
 
 // at: where to swipe, from and to as parts of the height (a panel of its own scrolls only under the finger). before(n): what the page needs at that size first.
+// x(n): how far across to swipe, where the page has two columns: on the line between them nothing scrolls (song info on an unfolded screen, 25 Dec)
 // round: a button that must keep its shape: as wide as it is high, 44 dp or more (25 Dec: Search's Play was squashed at 320 dp, and gone with big text)
-export async function fitsEverywhere({ name, there, check, shots, at = [0.7, 0.4], before, round, most = 6 }) {
+export async function fitsEverywhere({ name, there, check, shots, at = [0.7, 0.4], x = () => 0.5, before, round, most = 6 }) {
   try {
     for (const [n, w, h, dens, font] of SIZES) {
       sh(`wm size ${w}x${h}`, { quiet: true }); sh(`wm density ${dens}`, { quiet: true }); sh(`settings put system font_scale ${font}`, { quiet: true }); await sleep(4000);
-      const swipe = (from, to) => sh(`input swipe ${w / 2} ${Math.round(h * from)} ${w / 2} ${Math.round(h * to)} 400`, { quiet: true });
+      const swipe = (from, to) => drag(w * x(n), h * from, w * x(n), h * to);
       if (before) await before(n); let ui = dump() ?? [], found = false; const past = new Set();
       for (let i = 0; i < most; i++) {
         sideways(ui, w).forEach((x) => past.add(x));
         if (i === 0) try { shot(path.join(shots, `size-${n}-${name}-top.png`)); } catch { }
-        if ((found = ui.some((x) => there.test(label(x))))) break;
+        if ((found = ui.some((v) => there.test(label(v))))) break;
         swipe(...at); await sleep(1000); ui = dump() ?? [];
       }
       found ||= ui.some((x) => there.test(label(x)));   // (what the last swipe brought was never looked at: it said the word it then listed was not there, 25 Dec)

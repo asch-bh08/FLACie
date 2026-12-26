@@ -135,8 +135,9 @@
   const live = () => document.querySelector("main.content:not(.kept-page)"), at = () => location.pathname + location.search;
   let shown = null, url = at(), high = scrollY;   // url: the whole address (a search is a page of its own to come back to); high: how far down that page is
   addEventListener("scroll", () => { if (at() === url) high = scrollY; }, { passive: true });
+  const tint = (f, card) => window.flacie?.npAccent?.(f.querySelector(".detail-head"), card.src.split("?")[0]);
   const keep = url => {
-    const m = live(); if (shown || !m || retro(url)) return;
+    const m = live(); if (shown || !m || retro(url)) return; model(m, url);
     const n = m.getElementsByTagName("*").length;
     // (not a page that is still empty, has gone wrong, or is so big that a copy would be felt; nor one with a form half filled in)
     if (n < 12 || n > BIG || m.querySelector("[data-testid=page-problem], [aria-busy=true].page-wait, canvas, video, iframe, input[type=password], .menu")) { pages.delete(url); return; }
@@ -145,25 +146,74 @@
     for (const e of [c, ...c.getElementsByTagName("*")]) for (const a of [...e.attributes]) if (a.name.startsWith("_bl_")) e.removeAttribute(a.name);
     pages.delete(url); pages.set(url, { copy: c, h, y: high, when: Date.now() }); if (pages.size > KEEP) pages.delete(pages.keys().next().value);
   };
+  // ---- a page not seen before (4l1, 26 Dec): an album or artist pressed on a slow line stood still for 0.2 to 0.3 s. Its frame is there first: the head of the
+  // last such page (kept on this device without anything that was in it), with the cover and the name of the card pressed. The rest fills in below it
+  const KIND = /^\/(album|artist)\//, MODEL = "flacie.frame.", build = () => [...document.querySelectorAll("script[src]")].map(e => e.getAttribute("src")).find(u => /(^|\/)(page|flacie)\.[^/]*js/.test(u)) || "";   // (its name changes with every version)
+  const model = (m, url) => {
+    const kind = KIND.exec(url)?.[1], head = kind && m.querySelector(":scope > .detail-head"); if (!head?.querySelector("h1") || !head.querySelector(".cover img")) return;
+    const box = document.createElement("div"), band = m.querySelector(":scope > .pg-band"); if (band) box.append(band.cloneNode(true)); box.append(head.cloneNode(true));
+    for (const e of box.querySelectorAll(".m-ghost, .m-pill, .menu, .pc-more-facts, .pb-more [role=menu]")) e.remove();
+    for (const e of [...box.getElementsByTagName("*")]) for (const a of [...e.attributes]) if (/^(_bl_|id$|style$|data-accent|data-calm)/.test(a.name)) e.removeAttribute(a.name);
+    for (const i of box.querySelectorAll("img")) i.removeAttribute("src");
+    const h1 = box.querySelector("h1"), by = box.querySelector(".detail-artist"), facts = box.querySelector(".detail-facts"), play = box.querySelector(".pb-play");
+    h1.textContent = ""; if (by) by.textContent = "\u00a0"; if (facts) { const mark = facts.querySelector(".kind-mark"); facts.textContent = "\u00a0"; if (mark) facts.prepend(mark); }
+    play?.setAttribute("aria-label", "Play"); box.querySelector(".detail-head").classList.remove("name-l", "name-xl");
+    // (the buttons every such page has; one more or less, to save it or fetch the missing songs, comes with the page)
+    for (const b of box.querySelectorAll(".page-buttons button")) if (!/^(Shuffle|Share|More)$/.test(b.getAttribute("aria-label") || "")) b.remove();
+    // (how many lines the facts took, for a window as wide: two on the smallest phone)
+    try { localStorage.setItem(MODEL + kind, JSON.stringify({ build: build(), html: box.innerHTML, wide: innerWidth, facts: head.querySelector(".detail-facts")?.offsetHeight || 0 })); } catch { }
+  };
+  // what the card pressed says, read before its page goes
+  const cardOf = (hero, url) => {
+    const kind = KIND.exec(url)?.[1], card = kind && hero?.closest(".card, a[href]"), name = card?.querySelector(".card-title")?.textContent.trim(), src = hero?.querySelector("img")?.getAttribute("src");
+    return name && src ? { kind, name, src, sub: card.querySelector(".card-sub")?.textContent.trim() || "" } : null;
+  };
+  const frame = card => {
+    if (!card) return null;
+    let kept; try { kept = JSON.parse(localStorage.getItem(MODEL + card.kind)); } catch { }
+    if (!kept?.html || kept.build !== build()) return null;
+    const c = document.createElement("main"); c.className = "content kept-page page-frame"; c.innerHTML = kept.html;
+    const head = c.querySelector(".detail-head"), h1 = head?.querySelector("h1"); if (!h1) return null;
+    const cut = card.name.lastIndexOf(" ") + 1, last = document.createElement("i"); last.textContent = card.name.slice(cut); h1.replaceChildren(card.name.slice(0, cut), last);
+    if (card.name.length > 22) head.classList.add(card.name.length > 34 ? "name-xl" : "name-l");
+    for (const i of c.querySelectorAll("img")) { i.setAttribute("loading", "eager"); i.setAttribute("src", card.src); }
+    // the artist's name only where the card's second line is that and nothing else (the address of an album begins with it)
+    const by = head.querySelector(".detail-artist"); if (by) { let of = ""; try { of = decodeURIComponent(location.pathname.slice(7)).split("|")[0]; } catch { } if (card.sub && card.sub.toLowerCase() === of) by.textContent = card.sub; }
+    head.querySelector(".pb-play")?.setAttribute("aria-label", "Play " + card.name);
+    const facts = head.querySelector(".detail-facts"); if (facts && kept.facts && kept.wide === innerWidth) facts.style.minHeight = kept.facts + "px";
+    return c;
+  };
+  // the page is here while its cover is still flying: what is under its head goes into the frame, which stands until the cover has landed
+  const fill = s => {
+    const head = s.copy.querySelector(".detail-head"), h = s.m.querySelector(":scope > .detail-head"); if (!head || !h || s.filled) return; s.filled = true;
+    const plain = e => { const c = e.cloneNode(true); for (const x of [c, ...c.getElementsByTagName("*")]) for (const a of [...x.attributes]) if (a.name.startsWith("_bl_") || a.name === "id") x.removeAttribute(a.name); return c; };
+    for (const q of [".detail-artist", ".detail-facts"]) { const to = head.querySelector(q), from = h.querySelector(q); if (to && from) { to.replaceChildren(...plain(from).childNodes); to.style.minHeight = ""; } }
+    const parts = []; for (let e = h.nextElementSibling; e; e = e.nextElementSibling) { const c = plain(e); while (c.childElementCount > 40) c.lastElementChild.remove(); s.copy.append(c); parts.push(c); }
+    parts.slice(0, 3).forEach((e, i) => { for (const a of e.getAnimations({ subtree: true })) if (a.animationName && ENTER.test(a.animationName)) a.cancel(); if (on()) e.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: i * 40, easing: ease, fill: "backwards" }); });
+  };
+
   const drop = () => {
     if (!shown) return; const s = shown; shown = null; s.mo.disconnect(); clearTimeout(s.t); clearTimeout(s.late); s.copy.remove(); root.classList.remove("kept-on"); s.m.removeAttribute("style");
   };
   // the live page is in: it goes on where the copy's arrival is, so nothing begins again
   const swap = () => {
     const s = shown; if (!s) return;
+    // (a cover flying into the copy would stop in the air: the browser ends the whole move when the thing it flies to goes)
+    if (s.fly && M.vt === s.fly) { if (s.frame) fill(s); const on = () => { s.landing = false; if (shown === s) swap(); }; s.fly.finished.then(on, on); s.fly = null; s.landing = true; return; }
+    if (s.landing) return;
     for (const a of s.m.getAnimations({ subtree: true })) if (a.animationName && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
     drop(); M.swapped = performance.now() - s.from;
-    if (on() && performance.now() - s.from < 900) choreo(performance.now() - s.from);
+    if (on() && !s.frame && performance.now() - s.from < 900) choreo(performance.now() - s.from);
     if (s.press) window.flacie?.pressAgain?.(s.press);
   };
   // (the live page waits at the copy's place and size, and follows it when the window changes: it stayed as wide as the window had been, 26 Dec)
   const lay = (m, copy) => { m.style.cssText = `left:${copy.offsetLeft}px;top:${copy.offsetTop}px;width:${copy.offsetWidth}px`; };
   addEventListener("resize", () => { const s = shown; if (s) { lay(s.m, s.copy); s.h = s.copy.offsetHeight; } }, { passive: true });
-  const offer = (url, back) => {
-    const p = pages.get(url), m = live(); if (shown || !p || !m || Date.now() - p.when > OLD) return false;
+  const offer = (url, back, made) => {
+    const p = made ? { copy: made, h: 1, y: 0 } : pages.get(url), m = live(); if (shown || !p || !m || !made && Date.now() - p.when > OLD) return false;
     m.before(p.copy); lay(m, p.copy); root.classList.add("kept-on");
     scrollTo({ top: back ? p.y : 0, behavior: "instant" });
-    const s = shown = { copy: p.copy, m, h: p.h, from: performance.now(), t: 0, late: 0, press: null, mo: null };
+    const s = shown = { copy: p.copy, m, h: p.h, from: performance.now(), t: 0, late: 0, press: null, mo: null, frame: !!made, fly: null };
     // ready: as tall as the copy (Home's lower shelves come a moment after its top), or after a while tall enough for what is on the screen; its covers in
     // sight there, and standing still
     const ready = () => m.offsetHeight >= (performance.now() - s.from < 1200 ? s.h * .9 : Math.min(s.h * .9, scrollY + innerHeight * 1.1)) && [...m.querySelectorAll("img")].slice(0, 60).every(i => i.complete || i.getBoundingClientRect().top > innerHeight);
@@ -211,18 +261,20 @@
     M.slideFrom?.(from);
     if (!vtOK()) { drop(); if (offer(at(), back)) { if (on()) choreo(); } else if (on()) arriveAt = performance.now(); return; }
     name(hero, "m-hero");
-    const main = document.querySelector("main.content") || document.body, settled = watch(main, 40);
+    const main = document.querySelector("main.content") || document.body, settled = watch(main, 40), card = cardOf(hero, location.pathname);
     slides = [];
     const vt = run("page", async () => {
       unname(hero);   // the old page is in the snapshot; the same name must not be on two things in the new one
-      drop(); const ready = offer(at(), back);
+      drop(); let ready = offer(at(), back);
+      // (on a quick line the page itself is there before its frame would be)
+      if (!ready && card) { const here = await new Promise(r => { const t0 = performance.now(), see = () => came ? r(true) : performance.now() - t0 > 70 ? r(false) : setTimeout(see, 8); see(); }), f = !here && frame(card); if (f && offer(at(), back, f)) { ready = true; M.frames = (M.frames || 0) + 1; tint(f, card); } }
       // (it waited up to 0.7 s for the new page to settle, holding the old one still meanwhile, so the slide seemed not to happen: 19 Dec audit, 3b1)
       if (!ready) await settled(160, 320);
       const waiting = slides ?? []; slides = null;
       for (const a of waiting) if (a[0].isConnected && a[1].isConnected && a[2].isConnected) slide(...a);
       // an album's cover, or a playlist's four-cover square (else its one cover): a playlist opened with no cover flying, unlike an album (owner,
       // 19-20 Dec, 3c8: "…")
-      if (hero) { const to = [...document.querySelectorAll(".detail-head .cover, .pl-hero > .pl-mosaic, .pl-hero > .pl-cover")].find(visible) || document.querySelector(".pg-band") /* a wide window's covers across the top (4a5): the card opens into them */; if (to) name(to, "m-hero"); }
+      if (hero) { const to = [...document.querySelectorAll(".detail-head .cover, .pl-hero > .pl-mosaic, .pl-hero > .pl-cover")].find(visible) || document.querySelector(".pg-band") /* a wide window's covers across the top (4a5): the card opens into them */; if (to) name(to, "m-hero"); if (shown && to && shown.copy.contains(to)) shown.fly = M.vt; }
       choreo();   // the new page's parts start arriving as its picture is taken: the new view is live, so they play in it
     });
     if (!vt) slides = null;

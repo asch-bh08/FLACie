@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Every scrolling page uses the same light rows and covers",
-   "web": null,
+   "web": "Songs, playlists, albums and Liked share one row (.track) and its styles, made lighter for all of them; the long list has its rows before the scroll and never jumps (4i2-rows-light, 390 and 1440)",
    "phone": null
   },
   {
    "name": "Each page measured beside the last beta",
-   "web": null,
+   "web": "The same run: 26 pages at two sizes beside 16 Dec, busy time and late frames of each in docs/BENCHMARKS.md; Songs is the only page with more late frames (0 to 5 %)",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Run 51904053791, 26 Dec: 1692 web tests passed on this very code, the scrolling pages at the smallest phone, big text and a wide window among them",
    "phone": null
   },
   {

@@ -43,7 +43,8 @@ object PhoneFit {
                 val what = name(n)
                 // words cut short
                 text(n)?.let { t ->
-                    if (t.trimEnd().endsWith("…") || t.trimEnd().endsWith("...")) out += "cut-off | ${c.page} | \"${t.take(40)}\" ends in …"
+                    if (only == null && (t.trimEnd().endsWith("…") || t.trimEnd().endsWith("...")))   // (in a menu "Rate…" is a row that opens another one, not a cut word)
+                        out += "cut-off | ${c.page} | \"${t.take(40)}\" ends in …"
                     else layout(n)?.let { r ->
                         // wider than its box, an ellipsis, or more than 3 dp taller than its box (a line height a touch under the font's own is not a cut)
                         val tall = r.multiParagraph.height - r.size.height
@@ -80,13 +81,15 @@ object PhoneFit {
                         val reach = Rect(minOf(b.left, b.center.x - half), minOf(b.top, b.center.y - half), maxOf(b.right, b.center.x + half), maxOf(b.bottom, b.center.y + half))
                         // (a floating note drawn OVER the button covers it for its few seconds: that is the note's place, not a neighbour taking its taps)
                         val crowd = clickable.firstOrNull { o -> o.id != n.id && !isAncestor(o, n) && !isAncestor(n, o) && overlapArea(reach, o.boundsInRoot) > (4 * c.density) * (4 * c.density)
-                            && !(floating(o) && !floating(n) && overlapArea(b, o.boundsInRoot) > 0f) }
+                            && !(floating(o) && !floating(n) && overlapArea(b, o.boundsInRoot) > 0f)
+                            && !(closes(n) && (closes(o) || scroller(o) != scroller(n))) }   // (a menu's handle: beside its own X, or over rows that scroll away under it)
                         if (crowd != null) out += "small-tap | ${c.page} | $what (${(n.size.width / c.density).toInt()} x ${(n.size.height / c.density).toInt()} dp) next to ${name(crowd)}"
                     }
                 }
             }
             for (i in clickable.indices) for (j in i + 1 until clickable.size) {
                 val a = clickable[i]; val b = clickable[j]
+                if (closes(a) && closes(b)) continue   // (the handle and the X in it do the same)
                 if (isAncestor(a, b) || isAncestor(b, a) || isField(a) || isField(b) || floating(a) || floating(b)) continue
                 // a floating button over a list (a list's own Back to the top): the list scrolls its rows out from under it
                 if (scroller(a) != scroller(b)) continue
@@ -149,6 +152,7 @@ object PhoneFit {
         val from = if (handle > 0 && name(all[handle - 1]) == "\"Close\"") handle - 1 else maxOf(handle, last("Close"))
         return if (from < 0) emptyList() else all.drop(from)
     }
+    private fun closes(n: SemanticsNode) = name(n).let { it == "\"Close\"" || it == "\"Drag to close\"" }
     /** The button whose name begins with [what], the topmost of them. */
     fun button(roots: List<SemanticsNode>, what: String): SemanticsNode? = roots.flatMap { all(it) }.lastOrNull { visible(it) && isClickable(it) && name(it).startsWith("\"$what") }
     fun all(root: SemanticsNode): List<SemanticsNode> { val l = ArrayList<SemanticsNode>(); collect(root, l); return l }

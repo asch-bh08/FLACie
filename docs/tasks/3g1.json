@@ -7,7 +7,7 @@
   },
   {
    "name": "Each page measured beside the last beta",
-   "web": null,
+   "web": "The same run: 26 pages at two sizes beside 16 Dec, busy time and late frames of each in docs/BENCHMARKS.md; Songs is the only page with more late frames (0 to 5 %)",
    "phone": null
   },
   {

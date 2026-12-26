@@ -83,7 +83,7 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "run 51925524585: every web spec green, with the lost line, page gone, load and empty library ones",
-   "phone": null
+   "phone": "Offline walk 17 of 17 (51940415900); empty, slow, error: FirstSongsTest, OfflineHardCasesTest; names: LongNameRowTest, green in 51958247249"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",

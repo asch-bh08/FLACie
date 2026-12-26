@@ -112,7 +112,7 @@ fun SearchPill(
             if (value.isEmpty()) Txt(placeholder, size = textSize + 1f, color = sc.onBgDim)
             BasicTextField(
                 tfv, { tfv = it; if (it.text != value) onValueChange(it.text) }, singleLine = true, cursorBrush = SolidColor(sc.accent),
-                textStyle = TextStyle(color = sc.onBg, fontSize = textSize.sp), readOnly = !editing,
+                textStyle = TextStyle(fontFamily = LocalStyle.current.font, color = sc.onBg, fontSize = textSize.sp), readOnly = !editing,
                 keyboardOptions = KeyboardOptions(autoCorrect = false, imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); refocusTarget = true; editing = false; onSubmit() }),
                 modifier = Modifier.fillMaxWidth()

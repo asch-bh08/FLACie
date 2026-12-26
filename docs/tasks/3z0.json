@@ -3,22 +3,22 @@
   {
    "name": "3r4 Home's picker: simple, fits, easy to just play",
    "web": "26 Dec, run here: spec 1y-home green, Home seen at 390 and 1440",
-   "phone": null
+   "phone": "dial-android 34 of 34 in run 51930363166, 26 Dec: half circle at 360 and 320 dp, one tap plays; a new account's big cover since 2ee3ec167"
   },
   {
    "name": "3r8 Navigation: everything has a clear place, nothing dumped in More",
    "web": "26 Dec, run here: spec 1-pages green; side menu and tabs seen on Radio, Import, Settings, Account at 390 and 1440",
-   "phone": null
+   "phone": "dial-android 34 of 34 in run 51930363166, 26 Dec: the picture opens the account menu; AccountMenuTest and LibMoreTest green in 51929892380"
   },
   {
    "name": "3s6 DJ button: easy, quiet, hold for options and off",
    "web": "2g5-dj-helper and 4d1-dj-hold-search green 26 Dec",
-   "phone": null
+   "phone": "dial-android 34 of 34 in run 51930363166, 26 Dec: small and quiet, wakes, hold, off and back; DjQuietTest and LatestAskTest green in 51929892380"
   },
   {
    "name": "3s7 Home uses the whole screen",
    "web": "26 Dec, run here: spec 1y-home green; Home seen at 390 and 1440, no empty band",
-   "phone": null
+   "phone": "dial-android 34 of 34 in run 51930363166, 26 Dec: no greeting, rows to the edge; PhoneFitTest green in 51929892380"
   },
   {
    "name": "3t2 Now Playing: artist and quality on separate rows",
@@ -38,7 +38,7 @@
   {
    "name": "3t7 A film never shows as music on Devices or the strip",
    "web": "26 Dec, run here: ConnectMusicOnlyTests green: a film or an episode is not music",
-   "phone": null
+   "phone": "phone-bits device checks green in run 51930363166, 26 Dec: a song shows the strip, a film neither strip nor on Devices; ConnectMusicOnlyTest"
   },
   {
    "name": "3t8 The account button always answers",
@@ -53,7 +53,7 @@
   {
    "name": "3u6 A cover dragged with the mouse shows no white box",
    "web": "3u6-cover-drag green 26 Dec",
-   "phone": null
+   "phone": "none: the phone app has no dragging of covers, and no mouse"
   },
   {
    "name": "3u7 Page buttons look like the rest",
@@ -73,7 +73,7 @@
   {
    "name": "3w8 Listening history in one place from every device",
    "web": "26 Dec, run here: ListeningOnePlaceTests green",
-   "phone": null
+   "phone": "ListenQueueTest, HistorySyncTest and PlayLogTest green in run 51929892380, 26 Dec: phone and car plays told, the last song too"
   },
   {
    "name": "3p2, 3p3 Queue split and rules split still true",
@@ -88,7 +88,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "run 51925524585 of 26 Dec, every web spec green, with 1z-fit-everywhere, 1w-sizes and 1z-bar-fit",
-   "phone": null
+   "phone": "PhoneFitTest green in run 51929892380, every page at nine sizes and biggest letters; fit walk green in 51929928826"
   },
   {
    "name": "Not slower than before, opening and scrolling",

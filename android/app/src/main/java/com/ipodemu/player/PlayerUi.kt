@@ -1586,7 +1586,7 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
             }
             androidx.compose.foundation.text.BasicTextField(field, { field = it; app.ui.searchQuery = it.text; if (it.text.isNotEmpty()) app.ui.homeSearching = true },
                 Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { typing = it.isFocused }.semantics { contentDescription = "Search" },
-                singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                singleLine = true, textStyle = TextStyle(fontFamily = DesignFonts.sans, color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 // the keyboard's search key opens all the results, as "All results" does (owner, 6 Dec: it only hid the keyboard)
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keys?.hide(); onSubmit() }))

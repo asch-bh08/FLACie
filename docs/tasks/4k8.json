@@ -43,7 +43,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "as 4; the page no longer looks for buttons to step aside for",
-   "phone": null
+   "phone": "cold-start walk 51871334573 against b149.113, same emulator: app opens 774 against 799 ms, scrolling Home 350 against 450 ms a frame"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

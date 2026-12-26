@@ -3,22 +3,22 @@
   {
    "name": "Buttons, clipping, menus and pop-ups checked at every size and shape",
    "web": "fit.mjs --pops, 26 Dec: every menu, sheet and pop-up on 40 pages at 11 sizes, 0 problems",
-   "phone": null
+   "phone": "PhoneFitTest pops: 24 menus and pop-ups at six shapes, 0 problems on 26 Dec (the stars and the equaliser's presets were too small: repaired)"
   },
   {
    "name": "Web on a PC and on a phone, and the phone app",
-   "web": null,
+   "web": "fit run 51893173231 green 26 Dec: PC and phone sizes, main and quieter pages, menus and pop-ups",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "fit run 51893173231 green 26 Dec; 3r5-pops-low-window.spec for a phone on its side and an upright tablet",
+   "phone": "the same test: 320 dp with letters twice as big, S22 with big text, Fold open, on its side, tablet: 0 problems"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "looked at 26 Dec: sort list at 844x390 is whole and scrolls; picture on the Hub",
+   "phone": "looked at 26 Dec: song menu, its More, Rate, queue row and song info at S22 size, stars now a finger wide; before the check found 56 to 63 per shape"
   }
  ]
 }

@@ -12,17 +12,17 @@
   },
   {
    "name": "Every known problem repaired",
-   "web": null,
+   "web": "baseline.txt is empty and fit run 51893173231 green 26 Dec with no problem let through",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "fit run 51893173231 green 26 Dec: every width 300 to 2000 px at two heights",
+   "phone": "PhoneFitTest: the same shapes with menus since 26 Dec, 0 problems and no let-through list"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "looked at 26 Dec: the search box on a 320 px phone has room to type; picture on the Hub",
    "phone": null
   }
  ]

@@ -3,22 +3,22 @@
   {
    "name": "Mix page: no button for own songs only, no library count, no words about streaming, no Streaming label on rows; Play plays the whole mix",
    "web": "3v2-station-search.spec: Play plays every song of the mix, no second button, no count, no Streaming label; 4 passed 25 Dec; RadioStationsTests 9 passed",
-   "phone": null
+   "phone": "tuner-android walk run 51828045083 green: nothing on the mix page says which songs are here, Play plays from its first song"
   },
   {
    "name": "A song that is not in the library plays from the mix, also from Start a radio",
    "web": "3v2-station-search.spec: a press on a row plays the whole mix, songs that are no file here included; RadioStationsTests Queue with and without files",
-   "phone": null
+   "phone": "tuner-android run 51828045083: a song that is no file here is played at a tap on its row"
   },
   {
    "name": "Without a connection the mix plays what is saved",
    "web": "none: the website itself needs the connection; the bar says so when it is lost",
-   "phone": null
+   "phone": "LiveRadioTest: with no way to reach the others, what is saved plays, in its order"
   },
   {
    "name": "A row never says Streaming and Recently downloaded at once",
    "web": "RadioStationsTests: a streamed row carries no added date, so Recently downloaded cannot show; 3v2 spec finds no Streaming on a row",
-   "phone": null
+   "phone": "TapToEarTest: a song played by its name never says it was downloaded; the walk finds no Recently downloaded on the mix"
   },
   {
    "name": "The other pages: search, playlists, albums, shared links, What's this song say nothing about in or not in your library",
@@ -28,7 +28,7 @@
   {
    "name": "A word test keeps such words out of both apps",
    "web": "WordsTests.No_page_says_which_songs_are_in_the_library_and_which_are_not: 40 passed 25 Dec",
-   "phone": null
+   "phone": "WordsTest keeps the words out of every page and menu of the phone app; in every beta's unit tests"
   },
   {
    "name": "New before and after",
@@ -38,17 +38,17 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "3v2-station-search.spec 'a mix fits every size': 320x568, 390, 820, 1280, 1920, nothing past a side, nothing cut; passed 25 Dec",
-   "phone": null
+   "phone": "PhoneFitTest page radio-station at 320 with letters twice as big, S22, Fold, tablet, on its side: 0 problems"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "3v2 spec: a mix that cannot be made says so with a way back; search with nothing found says so while albums load; long names",
-   "phone": null
+   "phone": "read in the code: nothing found says so, no connection says so at Play and at a tap, the last answer kept shows at once; long names in PhoneFitTest"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "same spec: five sizes, also with a name of 103 letters without a space (it ran off the screen: fixed)",
-   "phone": null
+   "phone": "PhoneFitTest radio-station at seven shapes, 0 problems, run 51881555717"
   },
   {
    "name": "Not slower than before, opening and scrolling",

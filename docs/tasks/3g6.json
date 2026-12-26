@@ -17,12 +17,12 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "fit run 51893173231 green 26 Dec: main pages at every width 300 to 2000 px, quieter pages at 11 sizes, menus and pop-ups",
+   "phone": "PhoneFitTest: pages, quieter pages and menus at 320 dp 2x, S22, tall, Fold, tablet, on its side: 0 problems"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "looked at 26 Dec: Home at 320 and 1280x720, the sort list on a phone on its side; picture on the Hub",
    "phone": null
   }
  ]

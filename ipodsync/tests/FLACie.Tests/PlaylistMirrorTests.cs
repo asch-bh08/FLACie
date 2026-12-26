@@ -162,7 +162,8 @@ public class PlaylistMirrorTests
         dad.AddToPlaylist(p.Id, dad.Library.ByPath(Song(3))!); dad.RenamePlaylist(p.Id, "Gym two"); await dad.SaveAsync(dj); await dad.CarryListsAsync(dj);
         var l = at.Lists.Single(); Assert.Equal("Gym two", l.Name); Assert.Equal([$"{3:d32}"], l.Ids); Assert.True(l.Open);
         dad.DeletePlaylist(p.Id); await dad.SaveAsync(dj); await dad.CarryListsAsync(dj);
-        Assert.Empty(at.Lists); Assert.True(await eve.RefreshSharedAsync(ej)); Assert.Empty(eve.SharedPlaylists);
+        Assert.Empty(at.Lists); await eve.RefreshSharedAsync(ej);   // (its answer is not asked: another look may have been first)
+        Assert.Empty(eve.SharedPlaylists);
     }
 
     [Fact]

@@ -60,7 +60,7 @@ internal object VizCover {
 internal fun VizCoverRow(accent: Color, ground: Color, modifier: Modifier = Modifier) {
     val prefs = LocalApp.current.prefs; val on = VizCover.on(prefs); val ink = Color(0xFFF4EFE6); val shape = RoundedCornerShape(18.dp)
     Box(modifier.fillMaxWidth()) {
-        Row(Modifier.lively().widthIn(max = 380.dp).fillMaxWidth().heightIn(min = 60.dp).clip(shape).background(ground.copy(alpha = .55f))
+        Row(Modifier.lively().widthIn(max = 380.dp).fillMaxWidth().heightIn(min = 60.dp).clip(shape).background(VizTile)
             .semantics(mergeDescendants = true) { contentDescription = VizCover.says(on); role = Role.Switch }
             .clickable { VizCover.set(prefs, !on) }.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

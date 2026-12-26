@@ -1769,7 +1769,7 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
             drawRect(Brush.radialGradient(0f to Color.Transparent, .45f to Color.Transparent, 1f to Color(0x9E000000),
                 center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .42f), radius = maxOf(size.width, size.height) * .75f))
         })
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Transparent, 1f to p.ground.value.copy(alpha = .85f))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Transparent, 1f to Color(SleeveGround.foot(p.ground.value.toArgb())).copy(alpha = .9f))))
     }
 }
 

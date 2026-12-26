@@ -137,7 +137,9 @@ async function main() {
 
   // the line back: the note goes (a failure counts against the line for a minute)
   // counted from the moment the phone itself gets an answer again: the emulator's own line is back later than it says, and that was counted as the app's (26 Dec)
-  const reachMs = async () => { for (const t0 = Date.now(); Date.now() - t0 < 180000;) { const s = Number(sh(`curl -s -o /dev/null -m 10 -w '%{time_total} %{http_code}' ${DEVICE_MOCK}/System/Info/Public`, { quiet: true })?.trim().match(/^([\d.]+) 200$/)?.[1] ?? NaN); if (s < 1) return Date.now() - t0; await sleep(1000); } return -1; };
+  // (with nc, a part of every Android: curl gave no answer on GitHub's emulator while the app played over the same line in 227 ms)
+  const answerMs = () => Number(/^(\d+) \d+$/m.exec(sh(`a=$(date +%s%3N); n=$(printf 'GET /System/Info/Public HTTP/1.0\\r\\n\\r\\n' | nc -w 8 10.0.2.2 ${PORT} | grep -c ' 200 '); b=$(date +%s%3N); [ "$n" -gt 0 ] && echo "$((b-a)) $n"`, { quiet: true }) ?? '')?.[1] ?? NaN);
+  const reachMs = async () => { for (const t0 = Date.now(); Date.now() - t0 < 180000;) { if (answerMs() < 1500) return Date.now() - t0; await sleep(1000); } return -1; };
   const lineMs = await reachMs();
   check('the emulator itself has its line back (else nothing after this says anything of the app)', lineMs >= 0, lineMs + ' ms');
   const offAt = Date.now(), seen = [];

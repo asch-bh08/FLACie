@@ -126,7 +126,8 @@ async function main() {
       const open = dump() ?? [];
       const first = open.find((n) => /^On for what's playing now|^Off for what's playing now|^DJ$/.test(label(n)) && n.cy > 600);
       let rows = open.filter((n) => /^DJ volume/.test(label(n)));
-      for (let i = 0; i < 4 && !rows.length; i++) { sh('input swipe 540 2100 540 1300 400', { quiet: true }); await sleep(900); rows = (dump() ?? []).filter((n) => /^DJ volume/.test(label(n))); }
+      for (let i = 0; i < 4 && !(rows[0]?.cy < 2250); i++)   // (a swipe ends a little higher or lower each time: 2273 passed, 2307 failed, 26 Dec)
+        { sh('input swipe 540 2100 540 1300 400', { quiet: true }); await sleep(900); rows = (dump() ?? []).filter((n) => /^DJ volume/.test(label(n))); }
       sheetCheck = [`the DJ sheet opens tall and its volume row is there (top setting y ${first ? first.cy : 'not found'}, volume ${rows.length ? 'y ' + rows[0].cy : 'not found'})`,
         !!first && first.cy < 1600 && rows.length > 0 && rows[0].cy < 2300, ''];
       sh('input keyevent KEYCODE_BACK', { quiet: true }); await sleep(800);

@@ -55,7 +55,7 @@
                 @if (Player.Dj is not null)
                 {
                     var djOn = Player.DjOn;
-                    <button class="icon-btn bar-dj @(djOn ? "on" : "")" data-pip="dj" @onclick="Player.ToggleDjPanel" aria-label="DJ" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ is on: open its settings" : "DJ is off: open its settings")"><Icon Name="dj" Size="20" /></button>
+                    <button class="icon-btn bar-dj @(djOn ? "on" : "")" data-pip="dj" @onclick="Player.ToggleDjPanel" aria-label="DJ" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ is on: open its panel" : "DJ is off: open its panel")"><Icon Name="dj" Size="20" /></button>
                 }
                 <DjMic Class="icon-btn" Size="20" />
                 @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="liveNow" Class="icon-btn fav" Pip="heart" /> }

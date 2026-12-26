@@ -18,7 +18,7 @@ export function sideways(ui, w) {
 export async function fitsEverywhere({ name, there, check, shots, at = [0.7, 0.4], before, round }) {
   try {
     for (const [n, w, h, dens, font] of SIZES) {
-      sh(`wm size ${w}x${h}`, { quiet: true }); sh(`wm density ${dens}`, { quiet: true }); sh(`settings put system font_scale ${font}`, { quiet: true }); await sleep(4000);
+      sh(`wm size ${w}x${h}`, { quiet: true }); sh(`wm density ${dens}`, { quiet: true }); sh(`settings put system font_scale ${font}`, { quiet: true }); await sleep(4000); sh('cmd statusbar collapse', { quiet: true }); await sleep(600);   // (a shade a walk pulled open comes back with a new size, 26 Dec)
       const swipe = (from, to) => sh(`input swipe ${w / 2} ${Math.round(h * from)} ${w / 2} ${Math.round(h * to)} 400`, { quiet: true });
       if (before) await before(n); let ui = dump() ?? [], found = false; const past = new Set();
       for (let i = 0; i < 6; i++) {

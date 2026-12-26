@@ -1805,8 +1805,8 @@ private fun ShuffleHeader(tracks: List<Track>, nav: PlayerNav, sortLabel: String
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GlossPill("Play", { app.player.play(tracks, 0, null) }, icon = Glyph.PLAY, primary = true)
-        GlossPill("Shuffle", { app.player.play(tracks, tracks.indices.random(), true) }, icon = Glyph.SHUFFLE)
-        if (sortLabel != null) GlossPill(sortLabel, onSort, height = 32.dp)
+        GlossPill("Shuffle", { app.player.play(tracks, tracks.indices.random(), true) }, Modifier.align(Alignment.CenterVertically), icon = Glyph.SHUFFLE)
+        if (sortLabel != null) GlossPill(sortLabel, onSort, Modifier.align(Alignment.CenterVertically), height = 32.dp)
         KitTxt(songCount(tracks.size), KitStyle.SMALL, ipod = 13f, modifier = Modifier.align(Alignment.CenterVertically).padding(start = 4.dp), color = LocalScheme.current.onBgDim)
     }
 }
@@ -2923,7 +2923,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GlossPill("Play", { app.player.play(tracks, 0, false, title, djKey) }, icon = Glyph.PLAY, primary = true, height = 40.dp)
-        GlossPill("Shuffle", { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, icon = Glyph.SHUFFLE, height = 40.dp)
+        GlossPill("Shuffle", { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.align(Alignment.CenterVertically), icon = Glyph.SHUFFLE, height = 40.dp)
     }
     }
     // an album or a playlist can be kept on the phone as a whole; a playlist then also keeps itself up to date

@@ -319,8 +319,12 @@ there. "Busy" = how much of the time the browser works while the page is scrolle
 
 - **Home and Songs while scrolling, looked into:** Home has more on it than on 16 Dec and still has far fewer late frames on a PC (94 to 6 %). Its slow glow is not what costs: held still, a
   scroll takes the same work (694 to 706 against 661 to 686 ms a second, NUC, phone size). Rules with `:is()` written out one by one: the same too.
-- **Songs:** what is left is putting new rows on the page (style 150 to 250 ms a second, script 150 to 290, NUC). It is not the row's own key, tried without it: 843 against 811 ms a
-  second. The program's watchers over the page are about a tenth of the script time. `--script` lists the functions, `--js` tries a change in the page before anything is built.
+- **Songs, repaired the same day.** Three causes, all from after 16 Dec: (1) the long list measures its rows while they are still tipping in, so with 14,000 songs it thought it was
+  300 rows further on in the middle of a scroll, swapped every row and swapped them back; (2) it drew its first 22 rows only in the first step of a scroll; (3) one row put in
+  restyled all 42 rows with all they hold (35 ms), mostly for three rules of the form `input:checked + span`, one with `:is(... :nth-child())`, one `:has()` in the search box. All
+  written differently with the same look: 6 ms. NUC, 14,000 songs, CPU 4x slower, last release against now: slowest frame 383 to 433 ms, now 100 to 150 (phone size), 433 to 517 now 233
+  (PC size); work 835 to 871 ms a second, now 740 to 758. 16 Dec was 428 with a slowest frame of 67: what is left of the difference is the rows' tip-up, which it did not have.
+- **To find such rules:** put one empty element among the rows by hand and time it, with each suspect rule alone (`scroll-walk.mjs --js`); `--slowest` names what is in the longest tasks.
 - **`scroll-walk.mjs --size phone` measured a page at rest until today:** the browser ignores its "touch" swipe. It scrolls now and says FAIL when a page hardly moved. The PC-size numbers
   further down were of real scrolling.
 - **A radio mix** shows its page before the mix is made since 24 Dec: making one asks the internet and took up to 40 s with nothing on the screen. Every later visit is quicker than before.

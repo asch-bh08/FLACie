@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "A limit for each number of the website's weight, and a test that fails above it: first visit, opening again, other pages, requests, the page at rest, memory",
-   "web": null,
+   "web": "1q4-light.spec.ts holds a limit for each number (first visit, again, pages, requests, at rest, memory) and is green in the full run 51868656347 of 26 Dec",
    "phone": null
   },
   {

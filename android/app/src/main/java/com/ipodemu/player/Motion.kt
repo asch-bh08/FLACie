@@ -52,6 +52,18 @@ fun rememberEntrance(): Long {
     return remember { Cascade.since(back, android.os.SystemClock.uptimeMillis()) ?: 0L }
 }
 
+/**
+ * A page whose rows come in one after another builds them so too (4l1): the parts below are still unseen when it opens, and building all of them in its first
+ * frame made that one frame the longest of the whole opening. 0 in the first frame, one more in each after it, to [last]. All of it at once ([all]) where
+ * nothing comes in: Back, Animations off, or a list that stands scrolled.
+ */
+@Composable
+fun rememberSteps(last: Int, all: Boolean): androidx.compose.runtime.State<Int> {
+    val step = remember { androidx.compose.runtime.mutableIntStateOf(if (all) last else 0) }
+    LaunchedEffect(Unit) { while (step.intValue < last) { androidx.compose.runtime.withFrameNanos { }; step.intValue++ } }
+    return step
+}
+
 /** True on a page that came in by Back (PageMove.BACK): its rows were seen already, so they do not cascade again. */
 val LocalPageBack = androidx.compose.runtime.staticCompositionLocalOf { false }
 /** Whether this page is the one sliding out: its buttons go with it. */

@@ -17,7 +17,7 @@
   },
   {
    "name": "Scrolling every other page",
-   "web": null,
+   "web": "every-page.mjs run 51899759323, 26 pages, 2 sizes: only Songs has late frames above 16 Dec; Genre 90 to 2 %, Home on a PC 94 to 6 %; table in docs/BENCHMARKS.md (26 Dec)",
    "phone": null
   },
   {

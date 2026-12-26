@@ -278,8 +278,11 @@ fun LibraryHome(nav: PlayerNav) {
     val since = rememberEntrance()
     val rev = LocalLibRev.current
     val pics = remember(rev, ud.favorites.size, ud.recents.firstOrNull(), ud.downloads.size) { LibPics.kept(app, rev) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val stood = remember { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 }
+    val step = rememberSteps(3, since == 0L || !Tweaks.motion || stood)
     Column(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), state = list, contentPadding = PaddingValues(bottom = 16.dp)) {
             // design I: the serif heading, as on the web; a tab's root has no back button
             item {
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp).entranceRise(since, 0), verticalAlignment = Alignment.CenterVertically) {
@@ -309,6 +312,7 @@ fun LibraryHome(nav: PlayerNav) {
                     if (app.prefs.accountKind.isEmpty()) null else LibTile("Import music", Glyph.IMPORT, LibMore.IMPORT) { app.ui.importOpen = true },
                 ))
             }
+            if (step.value < 1) return@LazyColumn
             // yours (your own and the public ones, all in "All N"), then "Shared with you" (someone shared these with you by name) as a shelf of its own
             // (owner, 18 Dec, 2g2: "…"; 19-20 Dec, 3d2: "…")
             val groups = com.ipodemu.library.SharedWithYou.split(shownPlaylists(app))
@@ -329,6 +333,7 @@ fun LibraryHome(nav: PlayerNav) {
                 item(key = "sw-head") { SharedWithYouHead(groups.shared.size, Modifier.entranceRise(since, 7).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) }
                 item(key = "sw-row") { PlaylistShelf(nav, groups.shared, since, shared = true) }
             }
+            if (step.value < 2) return@LazyColumn
             // everything lives in the Library, each saying what it is (owner, 21 Dec, 3m4; the web's .lib-more): Radio split into the real stations on
             // air and the endless ones made from your songs, then Jams and Devices
             item(key = "radio-head") { Section("Radio", Modifier.entranceRise(since, 7).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
@@ -343,6 +348,7 @@ fun LibraryHome(nav: PlayerNav) {
                     LibTile("Jams", Glyph.JAM, app.invites.waiting.let { if (it > 0) "$it ${if (it == 1) "invite" else "invites"} waiting" else LibMore.JAMS }, dot = app.invites.waiting > 0) { nav.push(Screen.Together()) },
                     LibTile("Devices", Glyph.DEVICES, LibMore.DEVICES) { nav.push(Screen.Devices) }))
             }
+            if (step.value < 3) return@LazyColumn
             // the two that only the profile menu had (3h9): hard to find there
             item(key = "sound-head") { Section("Sound and players", Modifier.entranceRise(since, 9).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "sound") {

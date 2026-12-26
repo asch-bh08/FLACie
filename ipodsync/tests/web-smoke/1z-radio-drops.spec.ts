@@ -69,6 +69,8 @@ async function listen(what: string, secs: number, wrong: () => unknown) {
   console.log(line); if (did) console.log(`  what the player did (s): ${did}`); test.info().annotations.push({ type: 'silence', description: line }); if (process.env.DROPS_LOG) fs.appendFileSync(process.env.DROPS_LOG, `${line}\n  ${did}\n`);
   return { secs: sum / 1000, hand: dry ? (dry - from) / 1000 : Infinity, late: dry ? (since ? Infinity : (back - over) / 1000) : 0, line: line + (did ? `\nWhat the player did (s): ${did}` : '') + '\n' + said.join('\n') };
 }
+/** Every silence is in the radio's own log, with its cause (1h4). */
+const cause = (why: RegExp) => expect.poll(() => { try { return fs.readFileSync(path.join(data, 'radio-log.txt'), 'utf8').split('\n').filter((l) => /was silent for/.test(l)).pop() ?? ''; } catch { return ''; } }, { message: 'the radio log says why', timeout: 15_000 }).toMatch(why);
 const within = (r: { secs: number; line: string }, most: number) => expect(r.secs, r.line).toBeLessThanOrEqual(most);
 /** Away for longer than what is in hand: some silence there must be, and how much was luck. Chrome plays whole blocks of 32 kB only, 2.05 s of this station, so of the
  *  ten seconds in hand 8 to 10 are heard, by where the block falls (24 Dec: it always ran dry at 8.9 blocks, one look before the ninth, or at the eighth). What counts
@@ -83,11 +85,11 @@ test('how far behind the station the sound is', async () => {
   console.log(`behind the station's own sound: ${behind.toFixed(1)} s, 10 s of it the cushion`); expect(behind).toBeLessThan(15);
 });
 for (const secs of [5, 10, 20])
-  test(`the station holds its sound back for ${secs} s`, async () => { test.setTimeout(150_000); const r = await listen(`station held ${secs} s`, secs + 25, () => held(secs)); if (secs < 8) within(r, 0); else soonBack(r, 1.5); });
+  test(`the station holds its sound back for ${secs} s`, async () => { test.setTimeout(150_000); const r = await listen(`station held ${secs} s`, secs + 25, () => held(secs)); if (secs < 8) within(r, 0); else soonBack(r, 1.5); if (secs === 20) await cause(/in the browser, \d+ s in: the station sent nothing for (1[5-9]|2\d)/); });
 test('the station freezes on this listener and answers a new one', async () => { test.setTimeout(150_000); within(await listen('station frozen', 25, () => station.freeze()), 0); });
 test('the station hangs up', async () => { test.setTimeout(150_000); within(await listen('station hung up', 25, () => station.hangUp()), 0); });
 for (const secs of [5, 10, 20])
-  test(`the line to FLACie is held back for ${secs} s`, async () => { test.setTimeout(150_000); const r = await listen(`line held ${secs} s`, secs + 25, () => line.hold(secs)); if (secs < 8) within(r, 0); else soonBack(r, 1.5); });
+  test(`the line to FLACie is held back for ${secs} s`, async () => { test.setTimeout(150_000); const r = await listen(`line held ${secs} s`, secs + 25, () => line.hold(secs)); if (secs < 8) within(r, 0); else soonBack(r, 1.5); if (secs === 20) await cause(/: the line to the listener/); });
 test('the line dies without a word, a new one works (another network)', async () => { test.setTimeout(150_000); within(await listen('line dead', 30, () => line.die()), 1.5); });
 for (const secs of [1, 5, 20])
   test(`the line is cut for ${secs} s and comes back as another`, async () => { test.setTimeout(150_000); const r = await listen(`line cut ${secs} s`, secs + 30, () => line.lose(secs)); if (secs < 8) within(r, 1); else soonBack(r, 2.5); });   // (tried again every 1.5 s)

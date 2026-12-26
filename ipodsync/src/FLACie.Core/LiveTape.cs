@@ -37,6 +37,10 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
     /// <summary>When the last reader went, for the recording to end when nobody comes back.</summary>
     public DateTime Idle { get; private set; } = DateTime.UtcNow;
 
+    readonly List<(DateTime From, DateTime To)> pauses = []; DateTime cameAt = DateTime.UtcNow;
+    /// <summary>When the station sent nothing, the pause it may be in now too: for the cause of a silence ([LiveGap]).</summary>
+    public List<(DateTime From, DateTime To)> Pauses(DateTime now) { lock (gate) return (now - cameAt).TotalSeconds >= LiveGap.PauseSecs ? [.. pauses, (cameAt, now)] : [.. pauses]; }
+
     void Wake() { var m = more; more = new(TaskCreationOptions.RunContinuationsAsynchronously); m.TrySetResult(); }
     public void Add(ReadOnlySpan<byte> b)
     {
@@ -44,7 +48,8 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         lock (gate)
         {
             if (end == 0 && b.Length >= 44 && b[..4].SequenceEqual("RIFF"u8)) head = b[..44].ToArray();
-            sound.Add((end, b.ToArray())); end += b.Length;
+            var now = DateTime.UtcNow; if ((now - cameAt).TotalSeconds >= LiveGap.PauseSecs) { pauses.Add((cameAt, now)); if (pauses.Count > 50) pauses.RemoveAt(0); }
+            cameAt = now; sound.Add((end, b.ToArray())); end += b.Length;
             // all of [most] only while a song of the listener's own covers a break; else the last five minutes, and whatever a listener has yet to be sent
             var keep = LeftAt is not null ? most : Math.Clamp(end - (readers.Count > 0 ? readers.Min(x => x.At) : end), Math.Min(most, (long)(AlwaysSecs * perSec)), most);
             var old = 0; while (old < sound.Count - 1 && end - sound[old + 1].At >= keep) old++;

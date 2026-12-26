@@ -2227,15 +2227,35 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         }
     }
 
+    // a silence on a station that was heard: since when, on which one and how far in; told to the server once it is over, which writes it down with its cause (1h4)
+    private var liveQuietAt = 0L
+    private var liveQuietOf: String? = null
+    private var liveQuietPos = 0L
+    private fun liveQuiet() {
+        val path = current?.path ?: return
+        if (liveQuietAt == 0L && liveNow && liveHeard && livePosOf == path && exo.playWhenReady) { liveQuietAt = android.os.SystemClock.elapsedRealtime(); liveQuietOf = path; liveQuietPos = livePosMs }
+    }
+    private fun liveHeardAgain() {
+        val since = liveQuietAt; if (since == 0L) return
+        liveQuietAt = 0L
+        val path = liveQuietOf; val id = path?.let { LiveRadio.idOf(it) } ?: return
+        if (current?.path != path || !exo.playWhenReady) return
+        val secs = (android.os.SystemClock.elapsedRealtime() - since) / 1000.0; if (secs < 0.3) return
+        Diag.add("radio", "\"${current?.title}\" silent for ${"%.1f".format(java.util.Locale.ROOT, secs)} s")
+        val at = liveQuietPos / 1000.0; val web = com.ipodemu.library.FlacieWebClient(prefs)
+        if (web.available) liveAskExec.execute { try { web.radioSilent(id, liveKey, secs, at) } catch (_: Exception) { } }
+    }
+
     private fun liveState(state: Int) {
-        if (!liveNow) { liveBufferingSince = -1L; handler.removeCallbacks(liveStall); return }
+        if (!liveNow) { liveQuietAt = 0L; liveBufferingSince = -1L; handler.removeCallbacks(liveStall); return }
         when (state) {
-            Player.STATE_READY -> { liveRetry.playing(); liveServerFails = 0; handler.post(liveWatch); liveBufferingSince = -1L; handler.removeCallbacks(liveStall); handler.post(onAirPoll) }
+            Player.STATE_READY -> { liveHeardAgain(); liveRetry.playing(); liveServerFails = 0; handler.post(liveWatch); liveBufferingSince = -1L; handler.removeCallbacks(liveStall); handler.post(onAirPoll) }
             Player.STATE_BUFFERING -> if (exo.playWhenReady) {
+                liveQuiet()
                 if (liveBufferingSince < 0) liveBufferingSince = android.os.SystemClock.elapsedRealtime()
                 handler.removeCallbacks(liveStall); handler.postDelayed(liveStall, 1_000L)
             }
-            Player.STATE_ENDED -> liveReconnect("its stream ended")
+            Player.STATE_ENDED -> { liveQuiet(); liveReconnect("its stream ended") }
             else -> {}
         }
     }
@@ -2251,6 +2271,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
     private fun liveError(error: androidx.media3.common.PlaybackException) {
         val t = current ?: return; var toServer = false
+        liveQuiet()
         val code = ((error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode) ?: 0
         // the station's own address, when the phone has it: at once if the server forgot the station (it restarted and nobody listed it since),
         // after a few tries in a row if the server can't be reached or fails (owner, 13 Dec: "…")
@@ -2291,7 +2312,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** Play pressed on a paused live station: it joins the station where it is now. */
-    private fun rejoinIfLive() { if (liveNow && !exo.playWhenReady) rejoinLive(exo.currentMediaItemIndex) }
+    private fun rejoinIfLive() { if (liveNow && !exo.playWhenReady) { liveQuietAt = 0L; liveHeard = false }; if (liveNow && !exo.playWhenReady) rejoinLive(exo.currentMediaItemIndex) }
 
     // ---- weak connections -------------------------------------------------------------------------------------------------------------
     // Songs from Jellyfin stream as the original file, read straight through a big buffer (StreamSupport.loadControl: three to ten minutes ahead) and the

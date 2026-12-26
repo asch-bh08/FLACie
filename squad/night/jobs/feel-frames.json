@@ -1,0 +1,23 @@
+{
+ "prompt": "A unit test for frames and opening: how a phone's list of drawn frames is read, and how long a page took to open.",
+ "file": "ipodsync/tools/loadtest/feel-frames.test.mjs",
+ "tests": "ipodsync/tools/loadtest/feel.mjs",
+ "read": [
+  "ipodsync/tools/loadtest/feel.mjs#frames",
+  "ipodsync/tools/loadtest/feel.mjs#opening"
+ ],
+ "check": [
+  "node",
+  "squad/night/check-test.mjs"
+ ],
+ "breaks": [
+  ["due > 0 && done >= due", "due >= 0 && done >= due"],
+  ["done >= due && done", "done"],
+  ["done - due < 60000", "done - due < 6e9"],
+  ["out.sort((a, b) => a.due - b.due)", "out"],
+  ["if (l.startsWith('---')) { at = null; continue; }", ""],
+  ["f.due - t0 <= within", "f.due - t0 < within"],
+  ["within = 1500", "within = 2500"],
+  ["l.map((f) => f.done - f.due)", "l.map((f) => f.done - t0)"]
+ ]
+}

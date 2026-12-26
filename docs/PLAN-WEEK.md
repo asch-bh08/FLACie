@@ -12,7 +12,7 @@ Right after the waiting release, before batches 1 and 2:
   - Everything since beta 149.100, from the release notes on GitHub (b149.101 on), QUEUE-DONE and what waits on the release branch. Each thing says: website, phone, or waiting for the release. Small ones of a kind together in one line.
   - Pictures: "now" is taken from the newest build, website and phone, never an older picture of the app. "Before" only beside it and only of the part that changed, cropped to it: a new font is shown on today's Home, never on an old Home. No true before picture: only the now picture. Use the Hub's Review pictures where they are still how it looks today, else take new ones.
   - Benchmarks: only numbers really measured, with what they were measured on; worse ones too (the phone's Library and memory).
-  - The page reads a file of facts, so tomorrow's sit rep is a new file, not new code. Pictures and facts stay on the Hub, not in the public repo. Hub tests, then live; looked at 390 and 1440 wide.
+  - The page reads a file of facts, so tomorrow's sit rep is a new file, not new code. Pictures and facts stay on the Hub, not in the public repo. Hub tests, then live; looked at 390 and 1440 wide. Push to ui/living-sleeve, then on the NUC `bash ~/squad/deploy-hub.sh` puts what is pushed live. A first version that is right beats a full one that is late: 09:00 is the last moment.
 Batches 1, 2, 3 and 4 follow in their order; a page opened for speed or fit has its own small asks done at the same time.
 
 ## So that nothing is lost and nothing gets worse

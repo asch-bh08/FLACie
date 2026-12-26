@@ -51,7 +51,7 @@
     <div class="set-head"><h2>Shortcuts</h2></div>
     <ul class="links">
         @if (Policy.MayBulk(Session)) { <li><Icon Name="download" Size="20" /><span><b>Import playlists</b><small>Send an iTunes, M3U or text file and let the server fetch it</small></span><a class="btn ghost" href="/import">Open</a></li> }
-        <li><Icon Name="playlists" Size="20" /><span><b>Playlists</b><small>@Session.Playlists.Count playlists, kept in sync with your phone</small></span><a class="btn ghost" href="/playlists">Open</a></li>
+        <li><Icon Name="playlists" Size="20" /><span><b>Playlists</b><small>@Session.Playlists.Count @(Session.Playlists.Count == 1 ? "playlist" : "playlists"), kept in sync with your phone</small></span><a class="btn ghost" href="/playlists">Open</a></li>
         <li><Icon Name="jam" Size="20" /><span><b>Jam</b><small>Listen together, in sync</small></span><a class="btn ghost" href="/jam">Open</a></li>
     </ul>
 </section>

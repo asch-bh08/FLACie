@@ -45,7 +45,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   test(`a link to a song the library has: its own copy first (${w} wide)`, async ({ page }) => {
     test.setTimeout(60_000); await start(page, w, h); Object.assign(mood, { name: 'Heads Will Roll', artist: 'Yeah Yeah Yeahs' });
     await search(page, LINK); const hero = part(page, 'Top result');
-    await expect(hero.locator('.sr-hero-title')).toHaveText('Heads Will Roll'); await expect(hero).toContainText('In your library');
+    await expect(hero.locator('.sr-hero-title')).toHaveText('Heads Will Roll'); await expect(hero).toContainText('FLAC');   // (its own copy by its quality: no page says any more what is in the library, 4l0)
     await expect(part(page, 'Songs')).toContainText('Heads Will Roll Again', { timeout: 20_000 });
   });
 

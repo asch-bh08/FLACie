@@ -13,7 +13,7 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "1z-one-cover, 24 Dec: covers that can't be had leave no broken picture; the next song's cover replaces the old one everywhere",
-   "phone": null
+   "phone": "CoverSizesAgreeTest: a picture the server dropped is kept in neither size; GitHub run 51862293767, 26 Dec"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
@@ -23,22 +23,22 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "none: only a test was added on the web, no code changed",
-   "phone": null
+   "phone": "none: only which picture is kept changed, no page draws more"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "none: the rules of 25 Dec ask for nothing beyond the ask and no second reviewer; the end-of-batch check covers it",
+   "phone": "none: the rules of 25 Dec ask for nothing beyond the ask and no second reviewer; the end-of-batch check covers it"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "none: the rules of 25 Dec ask for nothing beyond the ask and no second reviewer; the end-of-batch check covers it",
+   "phone": "none: the rules of 25 Dec ask for nothing beyond the ask and no second reviewer; the end-of-batch check covers it"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: the rules of 25 Dec ask for nothing beyond the ask and no second reviewer; the end-of-batch check covers it",
+   "phone": "none: the rules of 25 Dec ask for nothing beyond the ask and no second reviewer; the end-of-batch check covers it"
   }
  ]
 }

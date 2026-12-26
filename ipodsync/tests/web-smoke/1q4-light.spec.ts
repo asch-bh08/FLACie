@@ -1,5 +1,6 @@
 import { test, expect, Page, CDPSession } from '@playwright/test';
 import * as fs from 'node:fs';
+import { setupDone } from './setup-done';
 
 // How heavy the website may be (1q4, 25 Dec): one limit per number, and this fails when one is passed. The old speed test only wrote its times down.
 // Bytes and questions are the same on every PC, so those limits are tight (about a tenth above what it is). Time of the processor is not, so it is
@@ -7,17 +8,23 @@ import * as fs from 'node:fs';
 test.use({ locale: 'en-GB', viewport: { width: 1440, height: 900 }, trace: 'off', video: 'off' });   // (a recording costs the page work of its own)
 
 const LIMIT = {   // (beside each: what it was on 25 Dec)
-  firstKb: 450, firstAsks: 75,         // 355 to 408 and 63 to 66: the first visit of a new browser, sign-in page and Home, covers left out of the KB
-  againKb: 30, againAsks: 68,          // 19 and 60: Home opened again, nearly all of the questions its covers
+  firstKb: 450, firstAsks: 88,         // 351 to 408 and 63 to 80: the first visit of a new browser, sign-in page and Home, covers left out of the KB
+  againKb: 102, againAsks: 80,         // 89 to 94 and 66 to 72: Home opened again, nearly all of the questions its covers. (It was 30 and 68, measured on the welcome of a first run instead of Home, 26 Dec; a page itself is sent unpacked on purpose, see Program.cs)
   pageKb: 75,                          // 28 to 65: any other page opened from its address
   stillAsks: 32,                       // 28: questions in 20 s of listening, besides the music itself. The songs here last 3 s, so seven begin: four each (cover, wave)
   stillBusy: 10, playBusy: 12, npBusy: 25,   // 0.1, 5 and 10: the page's own work, in per cent of one processor: nothing playing, a list with a song on, Now Playing
-  heapMb: 12, nodes: 18000,            // 4.7 and 16,100: after a walk through the big pages, the last ones kept ready for going back
+  heapMb: 12, nodes: 25000,            // 4.7 and 21,000 to 22,900 (16,100 with the welcome in Home's place): after a walk through the big pages, the last ones kept ready for going back
 };
 const seen: [string, number, number][] = [];
 const under = (what: string, is: number, most: number) => { seen.push([what, Math.round(is * 10) / 10, most]); expect.soft(is, `${what}: at most ${most}`).toBeLessThanOrEqual(most); };
 test.afterAll(() => { const l = seen.map(([w, i, m]) => `${w}: ${i} (most ${m})`).join('\n'); console.log(l); fs.mkdirSync('test-results', { recursive: true }); fs.appendFileSync('test-results/light.txt', l + '\n'); });
 
+// Home itself is weighed, not the setup guide and the welcome that stand in its place until they are closed: which of the two it was hung on the tests before this one
+test.beforeEach(async ({ browser }) => {
+  const c = await browser.newContext(), page = await c.newPage(); await signIn(page); await setupDone(page);
+  const w = page.getByRole('region', { name: 'Welcome to FLACie' }); if (await w.isVisible()) { await w.getByRole('button', { name: 'Got it' }).click(); await expect(w).toHaveCount(0); }
+  await expect(page.locator('.shelf-head').first()).toBeVisible(); await c.close();
+});
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();

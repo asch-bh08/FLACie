@@ -33,7 +33,9 @@ Asks: 4j7, 4j9, 1r1, 1y5, 2d1, 1o0, 1o6, 3g4, 3j7, 1h7, 1d2, 4k3, 3k1, 3h2, 3s4
 
 Mostly built: prove, finish, close.
 
-Written at the end: 
+Also, found 25 Dec and seen in the code: phone Autoplay.kt, `added` is a HashSet, so past 400 marked songs `takeLast(200)` keeps any 200 instead of the newest; songs Autoplay chose then count as the listener's own. Built 26 Dec with AutoplayMarksTest, on squad/a3, lands after the beta.
+
+Written at the end: (25 Dec, not finished) every part done: 4j7, 1r1, 3j7, 1h7, 4k3, 2d1, 1y5, 3h2; they close once the release is on the shared branch. 3k1 closed 25 Dec. Open on the phone: 1d2 parts 3 and 5 (link walk), 3s4 part 9, 3g4 part 4 (size test again), 1o0 part 4, 1o6 part 3 (pictures). For the main PC: 4j9 parts 8 and 9, which need a copy of the server's data.
 
 ## 3. Now Playing and Lyrics
 27 to 28 Dec · a1
@@ -66,6 +68,8 @@ Written at the end:
 Asks: 3z0, 3v2, 3u9, 3u8, 3u2, 3t6, 3t0, 3s1, 3r7, 3r6, 3r5, 3r3, 3r1, 3h9, 3h0, 4d0, 4e2, 4d1, 3f3, 3f7, 3g6, 3g7, 3j4
 
 These ask the same thing from different sides: every page and menu clean, one colour rule, one motion, nothing cut off, every button and action works and is quick, web and phone the same. So one pass, page by page, with all of these lines open beside it: Home, Search, Library and lists, album/artist/playlist, Now Playing and queue, Lyrics, DJ, Radio, Devices, Downloads, Import, History and graphs, Settings, sharing and Jam, pop-ups and menus. A page counts when every one of these lines is true for it. New looks through a pick.
+
+Two old mockups without an answer on record: cube motion everywhere (19 Dec) and what waiting and sideways scrolling look like (17 Dec). When their pages come up: ask again as a pick, or leave them out and say so here.
 
 Written at the end: 
 

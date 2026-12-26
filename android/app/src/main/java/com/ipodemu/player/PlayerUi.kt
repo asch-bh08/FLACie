@@ -1401,7 +1401,11 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                     // your live stations first: saved, then most played (owner, 14 Dec: "…")
                     LaunchedEffect(Unit) { SavedStations.load(app); FrequentStations.load(app) }
                     val mine = (SavedStations.list + FrequentStations.list).distinctBy { it.id }.take(6)
-                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // they arrive after the row is drawn, and a row holds on to the card it began with: put back at its start, or they stand out of sight to the left (1g9)
+                    val row = androidx.compose.foundation.lazy.rememberLazyListState()
+                    var led by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }   // (only when they arrive: a row you scrolled yourself stays where it is)
+                    LaunchedEffect(mine.firstOrNull()?.id) { val first = mine.firstOrNull()?.id?.toString() ?: return@LaunchedEffect; if (first != led) { led = first; if (row.firstVisibleItemIndex <= mine.size) row.scrollToItem(0) } }
+                    SideRow(Modifier.entranceRise(entrance, 1), state = row, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(mine.size, key = { "mine-" + mine[it].id }) { i ->
                             PopularStationCard(mine[i], snap, Modifier.width(140.dp)) {
                                 val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""

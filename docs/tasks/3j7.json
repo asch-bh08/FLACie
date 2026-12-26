@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "A kept song gets the bigger new file; a same or smaller one leaves the old",
+   "web": "none: songs saved on the phone exist only in the phone app",
+   "phone": "OfflineUpgradeTest: bigger comes, same or smaller stays, a copy made smaller is judged by its original; GitHub run 51862293767, 26 Dec"
+  },
+  {
+   "name": "The old copy plays until the new one is whole, also after a restart",
+   "web": "none: songs saved on the phone exist only in the phone app",
+   "phone": "OfflineUpgradeTest the_old_copy_goes_only_once_the_new_one_has_finished, the_link_survives_a_restart; GitHub run 51862293767, 26 Dec"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: nothing of it is on a page, it works on the saved files",
+   "phone": "none: nothing of it is on a page, it works on the saved files"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: nothing of it is on a page, it works on the saved files",
+   "phone": "none: nothing of it is on a page, it works on the saved files"
+  }
+ ]
+}

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const tools = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'ipodsync', 'tools', 'loadtest');
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from '../../ipodsync/tools/loadtest/adbui.mjs';
+import { requireEmulator, sh, drag, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from '../../ipodsync/tools/loadtest/adbui.mjs';
 import { seedProfile } from '../../ipodsync/tools/loadtest/signin-android.mjs';
 import { typeAddress } from '../../ipodsync/tools/loadtest/signin-ui.mjs';
 import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
@@ -479,7 +479,8 @@ const go = {
     check('Pause on the strip turns into Play', !!await sees(/^Play on Chrome$/, 8000)); await sleep(5000); check('and stays so', !!await sees(/^Play on Chrome$/, 4000));
     // Home with the strip scrolls as well as without it: the middle frame of the same swipes, in the same run
     // (in turns, twice each and the better one counted: whichever came first was the slower one on GitHub's emulator, 450 against 300 ms)
-    const frames = async () => { sh('dumpsys gfxinfo app.flacie reset', { quiet: true }); for (let i = 0; i < 3; i++) { sh('input swipe 540 1500 540 700 300'); sh('input swipe 540 700 540 1500 300'); } return Number(/50th percentile: (\d+)ms/.exec(sh('dumpsys gfxinfo app.flacie', { quiet: true }))?.[1]); };
+    // (a finger that always moves: a swipe reached the busy app as a tap, opened a mix and played it, 25 Dec)
+    const frames = async () => { sh('dumpsys gfxinfo app.flacie reset', { quiet: true }); for (let i = 0; i < 3; i++) { drag(540, 1500, 540, 700, 12); drag(540, 700, 540, 1500, 12); } return Number(/50th percentile: (\d+)ms/.exec(sh('dumpsys gfxinfo app.flacie', { quiet: true }))?.[1]); };
     const strips = (yes) => waitUi((x) => x.length > 5 && x.some((y) => /^Listening on/.test(label(y))) === yes, 20000, 500); await tap(/^Home$/, 1800); const withIt = [], without = [];
     for (let i = 0; i < 2; i++) { await other('?play=song&at=20'); await strips(true); withIt.push(await frames()); await other('?play=none'); await strips(false); without.push(await frames()); }
     check('Home scrolls as fast with the strip', Math.min(...withIt) > 0 && Math.min(...withIt) <= Math.min(...without) * 1.3 + 4, `${withIt.join(' and ')} ms a frame with it, ${without.join(' and ')} without`);

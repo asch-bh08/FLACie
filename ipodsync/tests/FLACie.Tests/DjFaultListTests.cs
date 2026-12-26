@@ -43,6 +43,42 @@ public class DjFaultListTests
         Assert.True(Songs(u, a).Count >= 10); Assert.All(Songs(u, a), t => Assert.Equal(tag, t.Genre));
     }
 
+    // 2: the feeling alone, and two kinds of music mixed
+    [Theory]
+    [InlineData("chill", "Chill")][InlineData("party", "Party")][InlineData("make me a mix of country and dance", "Country and dance")][InlineData("play a mix of pop and rap", "Pop and rap")]
+    public async Task A_feeling_said_alone_or_a_mix_of_two_kinds_plays(string said, string title)
+    {
+        var (u, a) = await Ask(said);
+        Assert.Equal(DjAskDo.Play, a.Do); Assert.Equal(title, a.Title); Assert.True(a.Paths!.Count >= 10); Assert.Empty(u.Fetched);
+        if (title.Contains(" and ")) Assert.True(Songs(u, a).Select(t => t.Genre).Distinct().Count() >= 2);
+    }
+
+    // 5
+    [Theory]
+    [InlineData("shuffle my music")][InlineData("shuffle all my songs")][InlineData("shuffle my whole library")]
+    public async Task Shuffling_my_music_is_the_library_not_a_song_by_that_name(string said)
+    {
+        var (u, a) = await Ask(said);
+        Assert.Equal(DjAskDo.Play, a.Do); Assert.Equal("Your library", a.Title); Assert.Empty(u.Fetched);
+    }
+
+    // 11
+    [Fact]
+    public async Task Two_songs_queued_come_in_the_order_said()
+    {
+        var (u, a) = await Ask("queue humble then n95");
+        Assert.Equal(DjAskDo.UpNext, a.Do); Assert.Equal(["HUMBLE.", "N95"], Songs(u, a).Select(t => t.Title));
+        Assert.Empty(u.Fetched);
+    }
+
+    [Theory]
+    [InlineData("play humble and then turn it up", DjAskDo.VolumeUp)][InlineData("play something chill and turn it down", DjAskDo.VolumeDown)]
+    public async Task A_song_and_then_the_volume_is_both(string said, DjAskDo volume)
+    {
+        var (u, a) = await Ask(said);
+        Assert.Equal([DjAskDo.Play, volume], a.AllSteps.Select(s => s.Do)); Assert.Empty(u.Fetched); Assert.DoesNotContain("couldn't", a.Say);
+    }
+
     // 3: said straight after "play the prodigy"
     [Theory]
     [InlineData("play more by them")][InlineData("more of them")][InlineData("another one by them")][InlineData("play something else by them")][InlineData("play another of theirs")][InlineData("play their other songs")][InlineData("play the rest of their stuff")]

@@ -92,6 +92,12 @@ public static partial class DjAskRules
 
     static bool HasWord(string s, string w) => Regex.IsMatch(s, $@"(?:^|\s){Regex.Escape(w)}(?:\s|$)");
     public static bool IsMoody(string s) => MoodWords.Any(m => HasWord(s, m.Word)) || GenreWords.Any(g => HasWord(s, g)) || HasDecade(s);
+    /// <summary>What was said when it is a mood or a genre and nothing more ("chill"), or a mix of them ("make me a mix of country and dance"); else null.</summary>
+    public static string? OnlyMood(string s)
+    {
+        s = Regex.Replace(s, @"^(?:(?:play|make|give|do)(?: me| us)? )?(?:a |some )?mix of ", "");
+        return Regex.Split(s, " and ").All(x => MoodWords.Any(m => m.Word == x) || GenreWords.Contains(x)) && s is not ("quiet" or "loud" or "soft") ? s : null;
+    }
     /// <summary>A decade said ("90s", "the nineties", "2000s"): a request for that era, which the library answers by year.</summary>
     public static bool HasDecade(string s) => Regex.IsMatch(s, @"(?:^|\s)(?:(?:19|20)?\d0s|sixties|seventies|eighties|nineties|noughties)(?:\s|$)");
 
@@ -713,7 +719,9 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         {
             // "played", "plays", "place", "plate": how "play" is written down when it runs into the name, so only before a name they have
             var named = Regex.Replace(DjAskRules.Normalise(text), @"^(?:played|plays|place|plate|clay) (?=\S)", "");
-            parse = (DjAskRules.Unclipped(text) is { } whole ? DjAskRules.Parse(whole) : null) ?? (OnlyAName(u, named) ? new(AskIntent.Play, named) : null);
+            parse = (DjAskRules.Unclipped(text) is { } whole ? DjAskRules.Parse(whole) : null) ?? (OnlyAName(u, named) ? new AskParse(AskIntent.Play, named) : null)
+                // "chill", "party", "a mix of country and dance": the feeling alone, or the kinds of music to mix
+                ?? (DjAskRules.OnlyMood(named) is { } mood ? new AskParse(AskIntent.Mood, mood) : null);
         }
         DjAskAnswer answer;
         if (DjAskRules.Without(text) is { } unwanted && AllBut(u, unwanted, cur, recent) is { } others) { answer = others; parse = null; }
@@ -1145,7 +1153,8 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         if (genres.Count == 0 && energy != MoodEnergy.Any && list.Count is > 0 and < DjMix.Full)
             list.AddRange(Free(u).Where(t => u.VibeOf(t) is not null && EnergyFits(t)).OrderBy(_ => Random.Shared.Next()).Take(DjMix.Full));
         var paths = DjMix.Of(list).Select(t => t.Path).ToList();
-        var name = genres.FirstOrDefault() ?? moods.FirstOrDefault().Word ?? words;
+        // "a mix of rap and pop" is both, so both are said
+        var name = words.Contains(" and ", StringComparison.Ordinal) && genres.Count == 2 && !genres[1].Contains(genres[0]) && !genres[0].Contains(genres[1]) ? $"{genres[0]} and {genres[1]}" : genres.FirstOrDefault() ?? moods.FirstOrDefault().Word ?? words;
         if (paths.Count == 0) return DjAskAnswer.Said($"I couldn't find anything {name} in your library.");
         var say = genres.Count > 0 ? $"Here's some {name}." : name switch
         {

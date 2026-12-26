@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "Page colour: the changing parts take the colour of the album, artist or station you are on; Home follows Now Playing",
-   "web": null,
-   "phone": null
+   "web": "run 51925524585, 26 Dec: 3u8-theme-colour, 3u8-theme-hard and 1o6-one-colour green: an album, artist or playlist page wears its cover's colour",
+   "phone": "theme-colour walk 19 of 19, run 51933437011, 26 Dec: an album wears its cover's colour, Home the song's"
   },
   {
    "name": "Plain pages: the playing song's colour, else the last cover seen, else one steady friendly colour; an abstract cover falls back the same way",
-   "web": null,
-   "phone": null
+   "web": "run 51925524585, 26 Dec: 3u8-theme-colour green: Settings takes the song's colour, a grey or many-coloured cover the one seen last",
+   "phone": "theme-colour walk 19 of 19, run 51933437011, 26 Dec: a plain page the cover seen last, also after a restart offline"
   },
   {
    "name": "One language of movement and touch for every element, rich at the best moments and calm elsewhere",
-   "web": null,
-   "phone": null
+   "web": "run 51925524585, 26 Dec: 3f7-motion-check, 3b1-moves-seen green; one rule in moves.js leans every card, page and station cover to the mouse",
+   "phone": "EveryPopUpMovesTest green in 51929892380, motion-frames 16 of 16 in 51912014266; covers lean to the finger by one rule (Touches.kt)"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

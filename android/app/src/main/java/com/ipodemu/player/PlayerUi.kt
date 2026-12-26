@@ -613,7 +613,7 @@ fun PlayerHost(nav: PlayerNav) {
                     else fadeOut(tween(160))
                 // the bar slides up from the bottom the first time a song starts (and when coming back from the full player); it fades out as the full player opens, the cover flies on
                 AnimatedVisibility(miniState, enter = enter, exit = exit) {
-                    snap.track?.let { MiniPlayer(snap, nav) }
+                    snap.track?.let { if (!Ab.off(64)) MiniPlayer(snap, nav) }
                 }
             }
             if (modern && !rail && !typing) BottomNav(nav)
@@ -1159,7 +1159,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
     Box(Modifier.fillMaxSize().drawBehind {
         val from = androidx.compose.ui.geometry.Offset(0f, -bar); val all = androidx.compose.ui.geometry.Size(size.width, size.height + bar)
         drawRect(Palette.bg, from, all)
-        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.value, Palette.bg), startY = -bar, endY = HomeBackdrop.darkAt(size.width, size.height, density)), from, all)
+        if (!Ab.off(4)) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.value, Palette.bg), startY = -bar, endY = HomeBackdrop.darkAt(size.width, size.height, density)), from, all)
     }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) {
             HomeScreenBody(nav, snap, picture)

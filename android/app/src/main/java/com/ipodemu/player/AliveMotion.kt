@@ -119,7 +119,7 @@ private fun startedAt(): Long = remember { AliveClock.now() }
 /** A slow drift and zoom, for a big picture behind text (28 s each way, as the web). */
 @Composable
 fun Modifier.drift(): Modifier {
-    if (!Tweaks.ambient) return this
+    if (!Tweaks.ambient || Ab.off(16)) return this
     val t = aliveClock(AliveClock.slow); val t0 = startedAt()
     return this.graphicsLayer {
         val k = AliveCurves.drift(t.value - t0)
@@ -131,7 +131,7 @@ fun Modifier.drift(): Modifier {
 /** A band of light that sweeps across now and then (every 7 s; [phase] staggers tiles side by side), over what is drawn. */
 @Composable
 fun Modifier.sheen(phase: Int): Modifier {
-    if (!Tweaks.ambient) return this
+    if (!Tweaks.ambient || Ab.off(16)) return this
     val t = aliveClock(AliveClock.mid); val t0 = startedAt()
     return this.drawWithContent {
         drawContent()
@@ -149,7 +149,7 @@ fun Modifier.sheen(phase: Int): Modifier {
 /** A soft round glow that wanders inside the thing (9 s each way; [phase] makes neighbours differ). */
 @Composable
 fun Modifier.blob(color: Color, phase: Int): Modifier {
-    if (!Tweaks.ambient) return this
+    if (!Tweaks.ambient || Ab.off(16)) return this
     val t = aliveClock(AliveClock.mid); val t0 = startedAt()
     return this.drawWithContent {
         val k = AliveCurves.blob(t.value - t0, phase)
@@ -178,7 +178,7 @@ fun Modifier.turningRing(color: Color, on: Boolean, width: Float = 3f): Modifier
 /** A slow pan from side to side, breathing a little (a minute each way): the song playing now behind Home's greeting (owner, 12 Nov). */
 @Composable
 fun Modifier.pan(): Modifier {
-    if (!Tweaks.ambient) return this.graphicsLayer { scaleX = 1.1f; scaleY = 1.1f }
+    if (!Tweaks.ambient || Ab.off(16)) return this.graphicsLayer { scaleX = 1.1f; scaleY = 1.1f }
     val t = aliveClock(AliveClock.slow); val t0 = startedAt()
     return this.graphicsLayer {
         val k = AliveCurves.pan(t.value - t0)

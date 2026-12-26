@@ -26,7 +26,8 @@ async function read(when) {
   for (const l of maps.split('\n')) { const h = /^[0-9a-f]+-[0-9a-f]+ \S+ \S+ \S+ \d+ *(.*)$/.exec(l); if (h) name = h[1].replace(/\d{3,}/g, '#') || '(no name)'; else { const p = /^Pss: +(\d+)/.exec(l); if (p) by.set(name, (by.get(name) ?? 0) + Number(p[1])); } }
   for (const [n, kb] of [...by].sort((a, b) => b[1] - a[1]).slice(0, 14)) console.log(`NUMBER ${when} block | ${(kb / 1024).toFixed(0)} MB ${n.slice(0, 90)}`);
 }
-const to = async (re) => { const ui = await waitUi((n) => !!find(n, re), 30000); if (!ui) throw new Error(`${re} is not there; ${onScreen()}`); tapNode(find(ui, re)); await sleep(6000); };
+// (Library is longer than the screen: what is not on it yet is scrolled to)
+const to = async (re) => { let ui = await waitUi((n) => !!find(n, re), 12000); for (let i = 0; i < 6 && !ui; i++) { sh('input swipe 540 1600 540 900 300', q); await sleep(900); ui = await waitUi((n) => !!find(n, re), 1500); } if (!ui) throw new Error(`${re} is not there; ${onScreen()}`); tapNode(find(ui, re)); await sleep(6000); };
 try {
   await signIn(`http://10.0.2.2:${PORT}`); await welcomeAway(); await sleep(20000);
   await read('first Home after signing in');

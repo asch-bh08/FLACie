@@ -93,7 +93,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "Run 51926171928 beside the page before: Album, Stations, Search, Library, Genres and Server admin opened quicker; Settings 56 to 84 ms and Retro 82 to 90 ms slower; no late frames",
-   "phone": null
+   "phone": "Runs 51895878015, 51912505349 beside b149.114, 26 Dec: every number within its limit. Search mixed: 620 and 776 ms, was 630 and 593. Songs scroll a third faster"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

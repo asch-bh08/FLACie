@@ -86,6 +86,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -103,6 +104,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -4599,18 +4602,21 @@ internal fun AccountAction() {
     LaunchedEffect(nav?.accountAskAt, leaving) {
         if (nav != null && !leaving && AccountAsk.fresh(nav.accountAskAt, android.os.SystemClock.uptimeMillis())) { nav.accountAskAt = 0L; closing = false; opened++; open = true }
     }
-    Box {
+    val again = { closing = false; opened++; open = true }
+    val spot = remember { FloatArray(4) }   // where the button is on the screen, for a tap its menu's window catches
+    val view = androidx.compose.ui.platform.LocalView.current
+    Box(Modifier.onGloballyPositioned { val r = it.boundsInWindow(); val at = IntArray(2); view.rootView.getLocationOnScreen(at); spot[0] = r.left + at[0]; spot[1] = r.top + at[1]; spot[2] = r.right + at[0]; spot[3] = r.bottom + at[1] }) {
         // as on the web: the account button opens a small menu (it opened the Account page); Settings is in it, so it is a tap away on every screen
         // bigger to press (owner, 13 Dec: "…"): a 56 dp target, a 40 dp dot, drawn above the hero
         Box(Modifier.lively().zIndex(2f).size(56.dp).clip(CircleShape).semantics { contentDescription = if (name.isNotEmpty()) "Account: $name" else "Account"; stateDescription = if (open) "Menu open" else "" }
             // a tap counts even while the list under it settles (owner, 20 Dec, 3d1: Library's took two or three tries after a scroll)
-            .sureTap(if (name.isNotEmpty()) "Account: $name" else "Account") { if (nav == null) app.ui.accountOpen = true else if (open && !closing) open = false else { closing = false; opened++; open = true } }, contentAlignment = Alignment.Center) {
+            .sureTap(if (name.isNotEmpty()) "Account: $name" else "Account") { if (nav == null) app.ui.accountOpen = true else if (open && !closing) open = false else again() }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(if (name.isNotEmpty()) sc.accent else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
                 if (name.isNotEmpty()) KitTxt(name.take(1).uppercase(), KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.Bold)
                 else GlyphIcon(Glyph.ARTIST, Modifier.size(22.dp), sc.onBg)
             }
         }
-        if (open && nav != null) androidx.compose.runtime.key(opened) { AccountMenu(name, closing, onClosing = { closing = true }, onClose = { open = false; closing = false }) { pick ->
+        if (open && nav != null) androidx.compose.runtime.key(opened) { AccountMenu(name, closing, onClosing = { closing = true }, onClose = { open = false; closing = false }, onAgain = { x, y -> (x >= spot[0] && x < spot[2] && y >= spot[1] && y < spot[3]).also { if (it) again() } }) { pick ->
             closing = false
             open = false
             when (pick) {
@@ -4633,7 +4639,7 @@ fun accountPicks(signedIn: Boolean): List<AccountPick> = AccountPick.entries.fil
 
 /** The account menu: a small card under the button, as on the web; a tap outside or Back closes it. */
 @Composable
-private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, onClose: () -> Unit, onPick: (AccountPick) -> Unit) {
+private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, onClose: () -> Unit, onAgain: (Float, Float) -> Boolean, onPick: (AccountPick) -> Unit) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val kind = when (app.prefs.accountKind) { "nas" -> "NAS"; "" -> "Not signed in"; else -> "Jellyfin" }
@@ -4649,6 +4655,14 @@ private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, o
     val roll: () -> Unit = { if (!closing) { onClosing(); scope.launch { if (Tweaks.motion) out.animateTo(0f, unfoldClose()); onClose() } } }
     androidx.compose.ui.window.Popup(alignment = if (narrow) Alignment.TopCenter else Alignment.TopEnd, offset = androidx.compose.ui.unit.IntOffset(0, 140), onDismissRequest = roll,
         properties = androidx.compose.ui.window.PopupProperties(focusable = !closing)) {
+        // Android hands over the touch a frame or more after the menu says it is no longer in the way; a tap on the button in between still lands in this
+        // window, which knows where on the screen it was: on the button it opens the menu again (3t8: with slow frames two of three were lost)
+        val win = androidx.compose.ui.platform.LocalView.current.rootView
+        val rolling by rememberUpdatedState(closing); val reopen by rememberUpdatedState(onAgain)
+        DisposableEffect(win) {
+            win.setOnTouchListener { _, e -> e.actionMasked == android.view.MotionEvent.ACTION_DOWN && rolling && reopen(e.rawX, e.rawY) }
+            onDispose { win.setOnTouchListener(null) }
+        }
         // at most the screen less a margin, scrolling: on a phone on its side at big text Sign out was below the screen (SheetFit)
         Column((if (narrow) Modifier.padding(horizontal = 8.dp).width((cfg.screenWidthDp - 16).dp) else Modifier.padding(end = 8.dp).widthIn(min = 300.dp, max = 340.dp))
             .heightIn(max = SheetFit.popupMaxHeight(cfg.screenHeightDp.toFloat()).dp).unfold(Unit, out.asState(), up = false)

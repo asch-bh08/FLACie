@@ -420,6 +420,11 @@
                     <button class="ls-dbtn ls-dj @(djDock ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djDock ? "true" : "false")" title="@(djDock ? "DJ is on: open its settings" : "DJ is off: open its settings"). Right-click for Settings → DJ."><Icon Name="dj" Size="22" /><span>DJ</span></button>
                 }
                 <span class="ls-dbtn-wrap ls-dock-mic"><DjMic Class="ls-dbtn" Size="22" Word="Mic" /></span>
+                @* a PC: the next song between the mic and Shuffle, as the phone's line at its foot; a tap opens Up next (4n3) *@
+                @if ((Player.Repeat != 2 || station is not null) && AfterThis is { } nd)
+                {
+                    <div class="ls-dock-next"><button type="button" class="ls-peek" @onclick='() => Show("queue")' aria-label="Up next: @nd.Title" title="Up next: @nd.Title">@PeekOf(nd)<Icon Name="queue" Size="22" /></button></div>
+                }
                 @* on a PC the times round sit in the bar, between the mic and shuffle (owner, 12 Dec: "…") *@
                 @if (Player.Repeat == 2) { @OnRepeat(t, "in-dock") }
             </div>

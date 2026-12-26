@@ -1741,3 +1741,27 @@ ol.tracks > li.track.held { border-radius: 16px; background: color-mix(in srgb, 
   .ls .ls-stage .ls-times { grid-column: 2; grid-row: 3; margin: 0; justify-self: start; }
   .ls .ls-names h2 { font-size: 30px; }
 }
+
+/* Jellyfin's mark where its name stood (4n2): the size of the letters round it, on their line */
+.src-jf { display: inline-flex; align-items: center; vertical-align: -0.2em; }
+.src-jf svg { width: 1.2em; height: 1.2em; }
+
+/* a PC: the next song in the bar, between the mic and Shuffle (4n3). It takes only the room left there (nothing else moves): the cover and
+   both lines where they fit, the lines alone where it is narrower, a square with the Up next sign where there is hardly any */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .ls-dock-next { flex: 1 1 0; min-width: 0; container-type: inline-size; }
+  .ls .ls-dock .ls-dock-next .ls-peek { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 340px; height: 52px; box-sizing: border-box; padding: 4px 10px 4px 8px; border: 0; border-radius: 14px; background: #f4efe612; color: var(--ink); font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+  .ls .ls-dock .ls-dock-next .ls-peek > span { display: flex !important; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
+  .ls-dock-next .ls-peek .cover, .ls-dock-next .ls-peek .ls-peek-logo { flex: none; width: 36px; height: 36px; border-radius: 7px; overflow: hidden; }
+  .ls .ls-dock .ls-dock-next .ls-peek > span.ls-peek-logo { display: grid !important; flex: none; }
+  .ls-dock-next .ls-peek small { font-size: var(--k-type-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+  .ls-dock-next .ls-peek b { font-size: var(--k-type-body); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ls-dock-next .ls-peek > svg { display: none; flex: none; }
+  @container (max-width: 169px) { .ls .ls-dock .ls-dock-next .ls-peek .cover, .ls .ls-dock .ls-dock-next .ls-peek > span.ls-peek-logo { display: none !important; } }
+  /* hardly any room (1024 px): the sign alone, the song's name is the button's accessible name and its hover */
+  @container (max-width: 103px) {
+    .ls .ls-dock .ls-dock-next .ls-peek { justify-content: center; padding: 0; }
+    .ls .ls-dock .ls-dock-next .ls-peek > span { display: none !important; }
+    .ls-dock-next .ls-peek > svg { display: block; }
+  }
+}

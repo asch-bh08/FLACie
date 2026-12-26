@@ -50,5 +50,6 @@
    "web": "none: nothing on the screen changes; the proof is measured sound",
    "phone": "none: nothing on the screen changes; the proof is measured sound"
   }
- ]
+ ],
+ "done": true
 }

@@ -28,7 +28,7 @@
   {
    "name": "Everything the Radio page had is still there: find or make a mix, your stations, frequently played, local radio, popular, mixes, browse all",
    "web": "4i4-tuner.spec: find or make a mix, local radio, popular, mixes and browse all are there; live stations seen in the picture",
-   "phone": null
+   "phone": "Walk tuner-android 37 of 37 (run 51897851046, 26 Dec): live stations, mixes and the way back; radio-places walk 16 of 16 (run 51753401613): your stations, frequently played, search"
   },
   {
    "name": "Before and after pictures",
@@ -62,8 +62,8 @@
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: the rules since 25 Dec have no second reviewer; the walks and specs of 26 Dec used it, and I looked at the page at phone and PC size",
+   "phone": "none: the rules since 25 Dec have no second reviewer; the tuner walk of 26 Dec (37 of 37) used strip, dial and player"
   }
  ]
 }

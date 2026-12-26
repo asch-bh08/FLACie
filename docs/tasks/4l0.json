@@ -3,22 +3,22 @@
   {
    "name": "Mix page: no button for own songs only, no library count, no words about streaming, no Streaming label on rows; Play plays the whole mix",
    "web": "3v2-station-search.spec: Play plays every song of the mix, no second button, no count, no Streaming label; 4 passed 25 Dec; RadioStationsTests 9 passed",
-   "phone": null
+   "phone": "Walk tuner-android 37 of 37 (run 51897851046, 26 Dec): nothing on the mix page says which songs are files here, and Play plays the mix from its first song"
   },
   {
    "name": "A song that is not in the library plays from the mix, also from Start a radio",
    "web": "3v2-station-search.spec: a press on a row plays the whole mix, songs that are no file here included; RadioStationsTests Queue with and without files",
-   "phone": null
+   "phone": "Walk tuner-android 37 of 37 (run 51897851046, 26 Dec): a mix of 8 own songs and 40 others: the second, no file here, is played too"
   },
   {
    "name": "Without a connection the mix plays what is saved",
    "web": "none: the website itself needs the connection; the bar says so when it is lost",
-   "phone": null
+   "phone": "LiveRadioTest in run 51895787808 (green): with no way to reach the others, the mix plays what is saved"
   },
   {
    "name": "A row never says Streaming and Recently downloaded at once",
    "web": "RadioStationsTests: a streamed row carries no added date, so Recently downloaded cannot show; 3v2 spec finds no Streaming on a row",
-   "phone": null
+   "phone": "TapToEarTest in run 51895787808 (green): a song played by its name was never downloaded, so its row cannot say Recently downloaded"
   },
   {
    "name": "The other pages: search, playlists, albums, shared links, What's this song say nothing about in or not in your library",
@@ -28,7 +28,7 @@
   {
    "name": "A word test keeps such words out of both apps",
    "web": "WordsTests.No_page_says_which_songs_are_in_the_library_and_which_are_not: 40 passed 25 Dec",
-   "phone": null
+   "phone": "WordsTest in run 51895787808 (green): no label may say In your library, Not in your library or Streaming beside a song"
   },
   {
    "name": "New before and after",

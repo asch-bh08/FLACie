@@ -71,13 +71,14 @@ try {
   check('3t8 the profile button opens its menu each time', opened === 5, `${opened}/5`);
   opened = 0;
   // (under a tenth of a second is no person's second tap: Android still sends it to the menu's window, 22 Dec)
-  const gaps = [0.15, 0.2, 0.25, 0.15, 0.2, 0.3];
+  const said = [], gaps = [0.15, 0.2, 0.25, 0.15, 0.2, 0.3];
   for (const g of gaps) {
-    tapAt(b.cx, b.cy); await sleep(1200); if (!menuOpen()) { console.log(`  gap ${g}: the menu was not open to begin with`); continue; }
-    sh(`input tap 540 2250; sleep ${g}; input tap ${b.cx} ${b.cy}`); await sleep(900);   // shut it, and again while it rolls up
-    const again = menuOpen(); if (again) opened++; console.log(`  gap ${g} s: ${again ? 'open again' : 'stayed shut'}`); await shut();
+    tapAt(b.cx, b.cy); await sleep(1200); if (!menuOpen()) { said.push(`${g} not open to begin with`); await shut(); continue; }
+    // the emulator's own clock says how far apart the two taps really were: a slow one is told from an app that lets the tap go
+    const ms = sh(`a=$(date +%s%N); input tap 540 2250; sleep ${g}; input tap ${b.cx} ${b.cy}; b=$(date +%s%N); echo $(( (b-a)/1000000 ))`, { quiet: true }).trim(); await sleep(900);   // shut it, and again while it rolls up
+    const again = menuOpen(); if (again) opened++; said.push(`${g} ${again ? 'open' : 'shut'} in ${ms} ms`); await shut();
   }
-  check('3t8 a tap while the menu rolls up opens it again', opened === gaps.length, `${opened}/${gaps.length}`);
+  check('3t8 a tap while the menu rolls up opens it again', opened === gaps.length, `${opened}/${gaps.length}: ${said.join(', ')}`);
   opened = 0;
   const lib = find(dump(), 'Library', { minY: 1800 }), home = find(dump(), 'Home', { minY: 1800 });
   for (let i = 0; i < 6; i++) {

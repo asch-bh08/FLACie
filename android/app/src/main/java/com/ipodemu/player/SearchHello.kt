@@ -58,6 +58,8 @@ internal fun SearchHello(quiet: Boolean, hint: @Composable () -> Unit) {
     val hello = greeting()
     var step by remember { mutableStateOf(0) }
     var due by remember { mutableStateOf(!quiet && HelloTime.due(HelloSaid.at, HelloSaid.words, System.currentTimeMillis(), hello)) }
+    // back on the screen after a while: a music app stays open for days, and it was said only when the app started anew (25 Dec)
+    SeenEffect { if (HelloTime.due(HelloSaid.at, HelloSaid.words, System.currentTimeMillis(), greeting())) due = true }
     if (!due || quiet) { if (due) LaunchedEffect(Unit) { due = false; step = 0 }; hint(); return }
     val (hi, line) = helloWords(null)
     val week = com.ipodemu.library.ListeningWeek.short(line)

@@ -320,6 +320,13 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     }
 }
 
+/** A line of text that is tapped: at least 36 dp high for the finger, while it takes no more room than its words (3g6: 26 dp on a phone on its side). */
+internal fun Modifier.fingerTall(): Modifier = layout { m, c ->
+    val own = m.maxIntrinsicHeight(c.maxWidth); val tall = maxOf(own, 36.dp.roundToPx())
+    val p = m.measure(c.copy(minHeight = tall, maxHeight = maxOf(c.maxHeight, tall)))
+    layout(p.width, own) { p.place(0, (own - p.height) / 2) }
+}
+
 /** The still ground of every page but Lyrics (3h3a, 23 Dec; the web's .ls-calm): the cover's tone at the top sinking into its ground by [share] of the height.
  *  Drawn once, again only when the song's colours change. [coloured] false (the setting): the plain ground alone. */
 private fun Modifier.calmGround(p: SleevePalette, coloured: Boolean, share: Float): Modifier = drawBehind {
@@ -678,9 +685,9 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             }
             SayingSpot(chips)
             // the artist has this line to itself (owner, 21 Dec, 3t2)
-            if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
+            if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().fingerTall().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
-            }, size = 15f, weight = FontWeight.Bold)
+            }.wrapContentHeight(), size = 15f, weight = FontWeight.Bold)
             // the quality under it, one chip; no source word (Song info has it), only Jellyfin's mark (4d2). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.

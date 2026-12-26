@@ -50,7 +50,7 @@ test('opening the website stays light: what is fetched and how often it asks', a
   const first = m.take(); under('first visit KB', first.kb, LIMIT.firstKb); under('first visit requests', first.asks, LIMIT.firstAsks);
   await page.goto('/'); await live(page);
   const again = m.take(); under('Home again KB', again.kb, LIMIT.againKb); console.log('first visit, the heaviest: ' + first.big + '\nHome again, the heaviest: ' + again.big); under('Home again requests', again.asks, LIMIT.againAsks);
-  for (const p of ['/library', '/songs', '/albums', '/search', '/radio', '/settings']) { await page.goto(p); await live(page); under(`${p} KB`, m.take().kb, LIMIT.pageKb); }
+  for (const p of ['/library', '/songs', '/albums', '/search', '/radio', '/settings']) { await page.goto(p); await live(page); const t = m.take(); if (t.kb > 60) console.log(`${p}, the heaviest: ${t.big}`); under(`${p} KB`, t.kb, LIMIT.pageKb); }
 });
 
 test('a page nobody touches rests, and long use does not fill the memory', async ({ page }) => {

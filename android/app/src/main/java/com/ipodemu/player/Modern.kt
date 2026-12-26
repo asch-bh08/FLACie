@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -166,14 +167,28 @@ fun tabsFor(guest: Boolean, docked: Boolean = false): List<Tab> = Tab.entries.fi
 private fun tabPress(nav: PlayerNav): (Tab) -> Unit {
     val app = LocalApp.current
     // every tab opens its page now: Devices is a Standard page of the frame (ONE APP 1k), not a panel over the screen
-    return { t -> nav.selectTab(t) }
+    // the tab is marked in the very next frame and its page built in the one after: both in one frame left the tap without an answer until the whole
+    // page stood there, a good part of a second on a slow phone (4l1)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val going = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    return { t ->
+        going[0]?.cancel()
+        if (t == nav.currentTab()) { nav.asked = null; nav.selectTab(t) }
+        else {
+            nav.asked = t
+            going[0] = scope.launch {
+                repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+                nav.selectTab(t); nav.asked = null
+            }
+        }
+    }
 }
 
 /** Bottom navigation bar for phones and the Fold's cover screen. */
 @Composable
 fun BottomNav(nav: PlayerNav) {
     val sc = LocalScheme.current
-    val cur = nav.currentTab()
+    val cur = nav.asked ?: nav.currentTab()
     // the plain dark of every page (its glow, on a short screen, goes on behind the tabs: 3u8)
     // no room for Android's own navigation here: AppRoot's safeArea keeps the tabs above it (lifting them too doubled the gap on an S22)
     Row(Modifier.fillMaxWidth().pageGround().drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -200,7 +215,7 @@ object NavRailRule {
  * bottom bar would eat too much of the short height). */
 @Composable
 fun NavRail(nav: PlayerNav) {
-    val cur = nav.currentTab()
+    val cur = nav.asked ?: nav.currentTab()
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(80.dp).fillMaxHeight().pageGround()) {
         // the items share the height there is (a landscape phone is only about 400dp tall): they shrink to fit, and still scroll if even that is too much
         val itemH = ((maxHeight - 16.dp) / Tab.entries.size - 2.dp).coerceIn(50.dp, 68.dp)

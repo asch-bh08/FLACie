@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, label, tapNode, shot, waitUi, key } from './adbui.mjs';
+import { adb, requireEmulator, sh, sleep, setAdb, label, tapNode, shot, waitUi, key } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { signIn, dumpSure, dismissGuide } from './signin-android.mjs';
 
@@ -74,7 +74,10 @@ for (const [name, size, density, font] of [['usual', null, 0, 1], ['small, big t
   await clear(name, `hold-${size ? 'small' : 'usual'}`);
   // asked, closed and held again: an empty box, never the last question (4k8)
   if (!size) {
-    sh('input text timer'); const typed = !!await waitUi((v) => v.some((x) => box(x) && x.text === 'timer'), 6000, 700); await keysAway(); await close(); n = await hold(s);
+    const there = (v) => v.some((x) => box(x) && /timer/i.test(x.text)); sh('input text timer'); let typed = !!await waitUi(there, 8000, 700);
+    if (!typed) { const f = (await waitUi((v) => v.some(box), 4000, 700))?.find(box); if (f) { sh(`input tap ${f.cx} ${f.cy}`); await sleep(1200); sh('input text timer'); typed = !!await waitUi(there, 8000, 700); } }   // (a busy emulator loses the first letters, 26 Dec)
+    if (!typed) { sh('input keyevent KEYCODE_T KEYCODE_I KEYCODE_M KEYCODE_E KEYCODE_R'); typed = !!await waitUi(there, 9000, 700); if (!typed) shot(S('typed-nothing')); }
+    await keysAway(); await close(); n = await hold(s);
     check(`${name}: held again, the box is empty`, typed && !!n?.some((x) => box(x) && x.text !== 'timer'), typed ? '' : 'nothing was typed');
   }
   await keysAway();
@@ -97,6 +100,19 @@ for (const c of ['wm size reset', 'wm density reset', 'settings put system font_
   // Back closes the box and stays on the page
   await keysAway(); key('KEYCODE_BACK'); n = await waitUi((v) => !v.some(box), 6000, 700); check('Back closes the box, the page stays', !!n && !!tab(n, 'Search') && !n.some(search));
   n = await dumpSure(); check('closed, nothing stays on the page', !n.some(box) && !n.some(shut) && !n.some(button));
+  // its row in Settings, for who can't hold one: it opens the same box
+  let row = null; for (let i = 0; i < 25 && !row; i++) { n = await dumpSure(); row = n.find((x) => label(x).startsWith('Ask the DJ how') && x.cy > 300 && x.cy < 1950); if (!row) { sh('input swipe 540 1500 540 900 400'); await sleep(900); } }
+  if (row) { shot(S('settings-row')); tapNode(row); n = await waitUi((v) => v.some(box), 9000, 700); } check('its row in Settings opens the box', !!row && !!n?.some(box), row ? '' : 'no such row'); shot(S('settings-asked'));
+  await keysAway(); await close();
   if (s) tapNode(s); n = await waitUi((v) => v.some(search), 9000, 700); check('a short press goes to Search', !!n && !n.some(box), (n ?? await dumpSure()).map(label).filter(Boolean).slice(0, 8).join(' | '));
+}
+// the first time after signing in it is said, once: how to ask (it was said behind the sign-in page, seen by nobody, 25 Dec). Read from pictures: the screen
+// reader's list waits until a page is still, and the tip is there for 9 seconds. No covers here, so its near-white card is the only one of its colour
+{
+  const card = () => { const b = adb(['exec-out', 'screencap'], { buffer: true }), w = b.readUInt32LE(0), h = b.readUInt32LE(4), at = b.length - w * h * 4; let n = 0, all = 0;
+    for (let y = h * .72 | 0; y < h * .9; y += 6) for (let x = w * .3 | 0; x < w * .85; x += 6) { const o = at + (y * w + x) * 4; all++; if (Math.abs(b[o] - 0xF4) < 3 && Math.abs(b[o + 1] - 0xF2) < 3 && Math.abs(b[o + 2] - 0xF6) < 3) n++; } return n / all; };
+  let seen = 0; const ok = await signIn(DEVICE_MOCK, async () => { const t0 = Date.now(); while (Date.now() - t0 < 20000 && !seen) { if (card() > .12) { seen = Date.now() - t0; await sleep(500); shot(S('tip')); } else await sleep(200); } });
+  check('signed in anew: a tip says that holding Search asks the DJ', ok && !!seen, `${seen} ms`);
+  await sleep(10000); shot(S('tip-gone')); check('...and goes by itself', card() < .05);
 }
 done();

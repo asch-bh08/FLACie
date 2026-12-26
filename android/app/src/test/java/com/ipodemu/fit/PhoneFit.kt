@@ -28,10 +28,11 @@ object PhoneFit {
 
     class Ctx(val page: String, val density: Float, val widthPx: Float, val heightPx: Float)
 
-    fun check(roots: List<SemanticsNode>, c: Ctx): List<String> {
+    /** [only]: a menu or pop-up over a page, whose own parts alone count (the page under it stays in the tree). */
+    fun check(roots: List<SemanticsNode>, c: Ctx, only: Set<Int>? = null): List<String> {
         val out = LinkedHashSet<String>()
         for (root in roots) {
-            val all = ArrayList<SemanticsNode>(); collect(root, all)
+            val all = ArrayList<SemanticsNode>(); collect(root, all); if (only != null) all.retainAll { it.id in only }
             val shown = all.filter { visible(it) }
             // a button with words squeezed to nothing by its neighbours (the toast's Undo at 0 dp wide, owner 20 Dec, 3j0)
             for (n in all) if (isClickable(n) && text(n) != null && (n.size.width < 2f * c.density || n.size.height < 2f * c.density) && ancestors(n).all { it.size.width >= 2f * c.density && it.size.height >= 2f * c.density })
@@ -42,7 +43,8 @@ object PhoneFit {
                 val what = name(n)
                 // words cut short
                 text(n)?.let { t ->
-                    if (t.trimEnd().endsWith("…") || t.trimEnd().endsWith("...")) out += "cut-off | ${c.page} | \"${t.take(40)}\" ends in …"
+                    if (only == null && (t.trimEnd().endsWith("…") || t.trimEnd().endsWith("...")))   // (in a menu "Rate…" is a row that opens another one, not a cut word)
+                        out += "cut-off | ${c.page} | \"${t.take(40)}\" ends in …"
                     else layout(n)?.let { r ->
                         // wider than its box, an ellipsis, or more than 3 dp taller than its box (a line height a touch under the font's own is not a cut)
                         val tall = r.multiParagraph.height - r.size.height
@@ -79,13 +81,15 @@ object PhoneFit {
                         val reach = Rect(minOf(b.left, b.center.x - half), minOf(b.top, b.center.y - half), maxOf(b.right, b.center.x + half), maxOf(b.bottom, b.center.y + half))
                         // (a floating note drawn OVER the button covers it for its few seconds: that is the note's place, not a neighbour taking its taps)
                         val crowd = clickable.firstOrNull { o -> o.id != n.id && !isAncestor(o, n) && !isAncestor(n, o) && overlapArea(reach, o.boundsInRoot) > (4 * c.density) * (4 * c.density)
-                            && !(floating(o) && !floating(n) && overlapArea(b, o.boundsInRoot) > 0f) }
+                            && !(floating(o) && !floating(n) && overlapArea(b, o.boundsInRoot) > 0f)
+                            && !(closes(n) && (closes(o) || scroller(o) != scroller(n))) }   // (a menu's handle: beside its own X, or over rows that scroll away under it)
                         if (crowd != null) out += "small-tap | ${c.page} | $what (${(n.size.width / c.density).toInt()} x ${(n.size.height / c.density).toInt()} dp) next to ${name(crowd)}"
                     }
                 }
             }
             for (i in clickable.indices) for (j in i + 1 until clickable.size) {
                 val a = clickable[i]; val b = clickable[j]
+                if (closes(a) && closes(b)) continue   // (the handle and the X in it do the same)
                 if (isAncestor(a, b) || isAncestor(b, a) || isField(a) || isField(b) || floating(a) || floating(b)) continue
                 // a floating button over a list (a list's own Back to the top): the list scrolls its rows out from under it
                 if (scroller(a) != scroller(b)) continue
@@ -140,6 +144,17 @@ object PhoneFit {
     private fun scroller(n: SemanticsNode): Int? = ancestors(n).firstOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null || it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }?.id
     /** The smallest box round [inside] that fills most of the screen: a full-screen view (Now Playing) drawn over the page, which is what is checked there. */
     fun screenOf(inside: SemanticsNode, c: Ctx): SemanticsNode = ancestors(inside).firstOrNull { it.boundsInRoot.width * it.boundsInRoot.height >= 0.85f * c.widthPx * c.heightPx } ?: inside
+    /** What is in the menu that lies on top: everything drawn from its close X (or its handle) on; nothing when no menu is open. */
+    fun menu(roots: List<SemanticsNode>): List<SemanticsNode> {
+        val all = roots.flatMap { all(it) }
+        fun last(what: String) = all.indexOfLast { visible(it) && isClickable(it) && name(it) == "\"$what\"" }
+        val handle = last("Drag to close")
+        val from = if (handle > 0 && name(all[handle - 1]) == "\"Close\"") handle - 1 else maxOf(handle, last("Close"))
+        return if (from < 0) emptyList() else all.drop(from)
+    }
+    private fun closes(n: SemanticsNode) = name(n).let { it == "\"Close\"" || it == "\"Drag to close\"" }
+    /** The button whose name begins with [what], the topmost of them. */
+    fun button(roots: List<SemanticsNode>, what: String): SemanticsNode? = roots.flatMap { all(it) }.lastOrNull { visible(it) && isClickable(it) && name(it).startsWith("\"$what") }
     fun all(root: SemanticsNode): List<SemanticsNode> { val l = ArrayList<SemanticsNode>(); collect(root, l); return l }
     // a toast (a polite live region) floats over the page on purpose, so only its own fit counts, not what it covers
     private fun floating(n: SemanticsNode) = (sequenceOf(n) + ancestors(n)).any { it.config.getOrNull(SemanticsProperties.LiveRegion) != null }

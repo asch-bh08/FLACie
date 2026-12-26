@@ -522,10 +522,10 @@ window.flacie = (() => {
     setTimeout(() => { if (audio.src !== src) return; if (audio.paused) { brokeAt = at || brokeAt; return; } audio.src = src; selfSeek = true; audio.currentTime = at; audio.play().catch(() => {}); }, failures === 1 ? 300 : 1500);
   });
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.setActionHandler("play", () => { if (!(stopNext && holdNext())) window.flacie.play(); });
-    navigator.mediaSession.setActionHandler("pause", () => { if (!(stopNext && inGap()) && !holdNext()) window.flacie.pause(); });
-    navigator.mediaSession.setActionHandler("nexttrack", () => send("OnNext"));
-    navigator.mediaSession.setActionHandler("previoustrack", () => send("OnPrev"));
+    navigator.mediaSession.setActionHandler("play", () => { skipStop = false; if (!(stopNext && holdNext())) window.flacie.play(); });
+    navigator.mediaSession.setActionHandler("pause", () => { if (skipping() && !inGap()) keyPlay(false); else if (!(stopNext && inGap()) && !holdNext()) window.flacie.pause(); });
+    navigator.mediaSession.setActionHandler("nexttrack", () => { skipAsked(); send("OnNext"); });
+    navigator.mediaSession.setActionHandler("previoustrack", () => { skipAsked(); send("OnPrev"); });
     navigator.mediaSession.setActionHandler("seekto", e => { selfSeek = false; audio.currentTime = e.seekTime; });
   }
   // The AI DJ (docs/spec/ai-dj.md): a short clip on a second small player over the start of a song, or the device's own voice when no clip could be
@@ -1465,11 +1465,11 @@ window.flacie = (() => {
     const t = e.target, tag = t && t.tagName ? t.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "textarea" || tag === "select" || (t && t.isContentEditable)) return;
     const k = e.key;
-    if (k === " " || k === "Spacebar") { if (tag === "button" || tag === "a" || tag === "summary") return; e.preventDefault(); window.flacie.toggle(); }
+    if (k === " " || k === "Spacebar") { if (tag === "button" || tag === "a" || tag === "summary") return; e.preventDefault(); if (skipping() && !inGap()) keyPlay(pendingLoad ? !pendingPlay : skipStop || audio.paused); else window.flacie.toggle(); }
     else if (k === "ArrowRight") { e.preventDefault(); audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + 5); }
     else if (k === "ArrowLeft") { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 5); }
-    else if (k === "n" || k === "N") send("OnNext");
-    else if (k === "p" || k === "P") send("OnPrev");
+    else if (k === "n" || k === "N") { skipAsked(); send("OnNext"); }
+    else if (k === "p" || k === "P") { skipAsked(); send("OnPrev"); }
     // volume to max and back (owner, 30 Nov: "…")
     else if (k === "M" && e.shiftKey) send("OnMax");
   });
@@ -1629,6 +1629,15 @@ window.flacie = (() => {
   let endedAt = 0, stopNext = false;
   const inGap = () => endedAt > 0 && performance.now() - endedAt < 4000;
   const holdNext = () => { if (!inGap()) return false; stopNext = !stopNext; send("OnState", !stopNext); return true; };
+  // The space bar or a media key pressed while Next or Previous is still on its way to the server (26 Dec, 3o9): it paused the song being left, and the one
+  // that came played on. The Pause button goes through the server behind the skip, so it never had this. Pause is kept for the song that comes
+  let skips = 0, skipAt = 0, skipStop = false;
+  const skipping = () => skips > 0 && performance.now() - skipAt < 3000;
+  const skipAsked = () => { skips = skipping() ? skips + 1 : 1; skipAt = performance.now(); skipStop = false; };
+  const keyPlay = (on) => { skipStop = !on; if (on) window.flacie.play(); else { if (!pendingSet(false)) { audio.pause(); send("OnState", false); } } };
+  document.addEventListener("click", e => {
+    if (e.target.closest?.('.ls-next, .ls-prev, button[aria-label="Next"], button[aria-label="Previous"]')) skipAsked(); else { skips = 0; skipStop = false; }
+  }, true);
   let ipod = null, touchOs = null;
   // Search's ask-ahead watchers (aheadWatch), one per group of rows
   const aheads = {};
@@ -1718,7 +1727,8 @@ window.flacie = (() => {
     },
     load(ref, url, title, artist, album, art, autoplay, dur, startAt, nextUrl) {
       dotnet = ref;
-      if (stopNext && inGap()) autoplay = false;
+      if ((stopNext && inGap()) || (skipStop && skipping())) autoplay = false;
+      if (skips > 0 && --skips === 0) skipStop = false;
       endedAt = 0; stopNext = false;
       swapMatch = 1; swapGain = 1;
       vizArt = art || ""; pip.meta(title, artist, art);
@@ -2712,18 +2722,34 @@ window.flacie = (() => {
     // the DJ panel over the DJ button that opened it (the bar's or Now Playing's, whichever is on screen), kept inside the window; a phone keeps its
     // bottom sheet (orbit/living-sleeve CSS)
     placeDjPop() {
-      const pop = document.querySelector('.dj-pop'); if (!pop || innerWidth <= 760) return;
+      // (an upright tablet has the sheet too, the same rule as its CSS: placed by a button at the top it went off the screen, 3r5)
+      const pop = document.querySelector('.dj-pop'); if (!pop || matchMedia('(max-width: 760px), (max-width: 1100px) and (orientation: portrait)').matches) return;
       const btn = [...document.querySelectorAll('.ls-dj, .bar-dj')].find((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; });
       if (!btn) return;
       // (its size without the opening spring: offsetWidth, not the box read mid-animation)
       const b = btn.getBoundingClientRect(), w = pop.offsetWidth, m = 16;
       pop.style.left = Math.max(m, Math.min(innerWidth - w - m, b.left + b.width / 2 - w / 2)) + 'px';
-      pop.style.right = 'auto'; pop.style.bottom = (innerHeight - b.top + 10) + 'px';
+      pop.style.right = 'auto';
+      // its button at the top of a low window (a phone on its side): it opens under it (3r5)
+      const under = innerHeight - b.bottom - 10 - m, over = b.top - 10 - m;
+      if (over < 240 && under > over) {
+        pop.style.top = (b.bottom + 10) + 'px'; pop.style.bottom = 'auto'; pop.style.maxHeight = under + 'px';
+        pop.style.setProperty('--m-o', `${Math.round(Math.max(0, Math.min(w, b.left + b.width / 2 - parseFloat(pop.style.left))))}px 0px`);
+        return;
+      }
+      pop.style.top = 'auto'; pop.style.bottom = (innerHeight - b.top + 10) + 'px';
       pop.style.maxHeight = Math.max(240, b.top - 10 - m) + 'px';
       // (counted from its foot, which stays put: the panel grows upwards when its last rows arrive, and the point was 30 px off, 22 Dec)
       // it springs out of the button (3e8): the point of the button in the panel's own box, now that the panel is where it stays
       const left = parseFloat(pop.style.left), h = pop.offsetHeight, top = innerHeight - (innerHeight - b.top + 10) - h;
       pop.style.setProperty('--m-o', `${Math.round(Math.max(0, Math.min(w, b.left + b.width / 2 - left)))}px calc(100% - ${Math.round(h - Math.max(0, Math.min(h, b.top + b.height / 2 - top)))}px)`);
+    },
+    // a pop-up that opens upwards is never taller than the room over its foot: on a phone on its side its first rows and its X were off the screen (3r5)
+    keepIn(pop) {
+      if (getComputedStyle(pop).position !== 'absolute') return;
+      const host = pop.offsetParent, top = (host ? host.getBoundingClientRect().top : 0) + pop.offsetTop, foot = top + pop.offsetHeight;
+      if (top >= 8 || foot > innerHeight || foot < 128) return;
+      pop.style.setProperty('box-sizing', 'border-box'); pop.style.setProperty('max-height', Math.floor(foot - 8) + 'px', 'important'); pop.style.overflowY = 'auto'; pop.style.overscrollBehavior = 'contain';
     },
     fitPop(root) {
       const pop = root && root.querySelector('.chip-pop'); if (!pop) return;
@@ -2733,7 +2759,7 @@ window.flacie = (() => {
       // where the menu is laid out (offsetTop: not where its opening animation has it this frame), and its list's full height
       const m = 8, host = pop.offsetParent, need = pop.scrollHeight;
       const top = (host ? host.getBoundingClientRect().top : 0) + pop.offsetTop, below = innerHeight - m - top;
-      if (need <= below) return;
+      if (need <= below) { window.flacie.keepIn(pop); return; }
       const a = (root.firstElementChild || root).getBoundingClientRect(), above = a.top - m - 8;
       // too little room under it: it opens upward from its button instead
       if (below < 160 && above > below) {
@@ -2764,9 +2790,11 @@ window.flacie = (() => {
     },
     ddPlace(root) {
       const menu = root && root.querySelector(".dd-menu"); if (!menu) return;
-      menu.classList.remove("up", "right");
+      menu.classList.remove("up", "right"); menu.style.maxHeight = "";
       const r = root.getBoundingClientRect(), h = Math.min(menu.scrollHeight, 240), below = innerHeight - r.bottom - 12, above = r.top - 12;
-      if (below < h && above > below) menu.classList.add("up");
+      const up = below < h && above > below; if (up) menu.classList.add("up");
+      // no side has room for all of it (a phone on its side): as tall as the room there, and it scrolls; a sheet keeps its own height (3r5)
+      if (Math.max(below, above) < h && getComputedStyle(menu).position === "absolute") menu.style.maxHeight = Math.max(96, Math.floor(up ? above : below)) + "px";
       if (r.left + menu.offsetWidth > innerWidth - 8) menu.classList.add("right");
       const sel = menu.querySelector(".sel"); if (sel) menu.scrollTop = Math.max(0, sel.offsetTop - menu.clientHeight / 2 + sel.offsetHeight / 2);
     },
@@ -4263,6 +4291,10 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
   const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".sm-p")) into(root); if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
   try { new MutationObserver(ms => { for (const m of ms) for (const n of m.removedNodes) if (from.has(n)) outOf(n, m.target); for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
   addEventListener("resize", () => document.querySelectorAll(".menu.nps").forEach(place));
+  // Now Playing's own menus open upwards from its buttons: kept under the window's top edge, also when their last rows come later (keepIn, 3r5)
+  const NP = ".np-menu:not(.m-ghost), .ls-volpill-pop:not(.m-ghost)", keep = (m) => window.flacie.keepIn(m), taller = new ResizeObserver(es => { for (const { target: m } of es) if (m.isConnected) keep(m); else taller.unobserve(m); });
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element && n.matches(NP)) { keep(n); taller.observe(n); } }).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener("resize", () => document.querySelectorAll(NP).forEach(m => { m.style.removeProperty("max-height"); keep(m); }));
 })();
 
 // A song swiped right or left with a finger (owner, 17 Dec, 1y4), as the phone's rows (Gestures.kt SwipeRow): off until Settings says what each way does.
@@ -4478,7 +4510,9 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const t = document.querySelector(".home-hero .home-tri, .home-tri"); if (!t) return;
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
-    if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] }); }
+    if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] });
+      // and once more when its covers and words have come in: measured while they rise, the letters read up to 12 px off on a slow PC (a low window, 26 Dec)
+      Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; soon(); } }); }
     for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
@@ -4524,7 +4558,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   // where the words of an element end, as laid out: the covers and rows rise and turn into their places, and that is not counted
   const low = e => { let y = e.offsetHeight; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };
   // ... and where the letters themselves end: their boxes leave another 1 to 3 px under them in each column, so lines that ended together looked uneven (1280x720, 25 Dec)
-  const ink = e => { const r = document.createRange(); r.selectNodeContents(e); const a = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return low(e) + (a.height ? a.bottom - b.bottom : 0); };
+  const ink = e => { const r = document.createRange(); r.selectNodeContents(e); const a = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return low(e) + (a.height && b.height ? (a.bottom - b.bottom) * e.offsetHeight / b.height : 0); };
   // two columns (a tablet): the songs' one is as high as the half circle with its buttons, or their last words stood up to 150 px apart (4i0)
   const trim = t => {
     const dial = t.querySelector(".htri-dial"), mid = t.querySelector(".htri-mid"); if (!dial || !mid || t.classList.contains("whole") || matchMedia("(max-width: 760px), (min-width: 1280px)").matches || dial.offsetTop !== mid.offsetTop) return;

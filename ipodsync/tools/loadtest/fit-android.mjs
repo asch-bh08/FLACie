@@ -1,7 +1,7 @@
 // fit-android.mjs: the phone half of ipodsync/tools/fit/fit.mjs (owner, 20 Dec, 3e6: "…" that proves every screen fits).
 // Walks Home, Search, Library, Settings and Now Playing at: the emulator's own size, a Galaxy S22 (1080 x 2340 at 480 dpi = 360 x 780 dp),
 // the Fold open (2176 x 1812 at 420) and an S22 with bigger text (font scale 1.3). --every adds every 30 dp from 320 to 900 dp wide,
-// --big the smallest phone (320 dp) with big text, 1.3 and 2.0.
+// --big the smallest phone (320 dp) with big text, 1.3 and 2.0; --shapes only the others: 320, tall, the Fold shut, a tablet, on its side.
 // On each, from the screen reader's tree (uiautomator dump):
 //   outside      a node with words or a tap reaches outside the screen
 //   cut-off      a node's words end in "…" (Compose's own ellipsis keeps the full words in the tree, so only a literal "…" is seen here)
@@ -30,6 +30,8 @@ const t0 = Date.now();
 // [name, size or null (the emulator's own), density or null, font scale]
 const CONFIGS = [['emulator', null, null, 1], ['S22', '1080x2340', 480, 1], ['Fold-open', '2176x1812', 420, 1], ['S22-big-text', '1080x2340', 480, 1.3]];
 // --big: the smallest phone with big and the biggest text (3t3)
+// --shapes: the other shapes a phone comes in (3g6, 3r5, 26 Dec): the smallest at normal text, tall and narrow, the Fold shut, a tablet, a phone on its side
+if (argv.includes('--shapes')) CONFIGS.splice(0, CONFIGS.length, ['320', '720x1280', 360, 1], ['tall', '1080x2640', 480, 1], ['Fold-shut', '1080x2520', 420, 1], ['tablet', '1600x2560', 320, 1], ['side', '2340x1080', 480, 1]);
 if (argv.includes('--big')) CONFIGS.push(['320-big-text', '720x1280', 360, 1.3], ['320-biggest-text', '720x1280', 360, 2]);
 if (EVERY) for (let dp = 320; dp <= 900; dp += 30) CONFIGS.push([`${dp}dp`, `${Math.round(dp * 420 / 160)}x2400`, 420, 1]);
 
@@ -111,7 +113,9 @@ async function look(cfg, name) {
   const footTop = Math.min(mini ? mini.y1 : H, tabs.length ? Math.min(...tabs.map((t) => t.y1)) : H);
   // a node cut by the edge of its list (a row half scrolled out) is as small as the cut: not a small button
   // (or by the mini player's top, where a list ends)
-  const cutByList = (n) => lists.some((l) => l !== n && n.x1 >= l.x1 - 1 && n.x2 <= l.x2 + 1 && (Math.abs(n.y1 - l.y1) <= 2 || Math.abs(n.y2 - l.y2) <= 2)) || Math.abs(n.y2 - footTop) <= 3;
+  const cutByList = (n) => lists.some((l) => l !== n && n.x1 >= l.x1 - 1 && n.x2 <= l.x2 + 1 && (Math.abs(n.y1 - l.y1) <= 2 || Math.abs(n.y2 - l.y2) <= 2)) || Math.abs(n.y2 - footTop) <= 3
+    // the first or last row's button, half scrolled away: the others of its kind in the list are whole (the open Fold's queue ends above its panel's edge, 26 Dec)
+    || (/^More for /.test(words(n)) && inList(n) && ((k) => k.some((x) => x.w === n.w && dp(x.h) >= 43.5) && (k[0] === n || k.at(-1) === n))(u.filter((x) => x.clickable && x.h > 0 && /^More for /.test(words(x))).sort((a, b) => a.y1 - b.y1)));
   for (const n of u) {
     if (n.w <= 0 || n.h <= 0) continue;
     const what = words(n);

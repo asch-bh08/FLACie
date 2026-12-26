@@ -279,6 +279,8 @@ class PlayerNav {
     /** The song whose menu was opened last (its row is lit while a menu is open: [HeldSong]). */
     var heldPath by mutableStateOf<String?>(null)
     val top: Screen get() = stack.last()
+    /** The tab just tapped, lit before its page is there (4l1); null once it is. */
+    var asked by mutableStateOf<Tab?>(null)
     /** The profile button was tapped while the pages slide past each other: when (uptime); the arriving page's button opens its menu ([AccountAsk], 3t8). */
     var accountAskAt by androidx.compose.runtime.mutableLongStateOf(0L)
     var nowPlaying by mutableStateOf(false)
@@ -473,6 +475,11 @@ fun PlayerHost(nav: PlayerNav) {
         }
     }
     val libRev = rememberLibRev(app.library)
+    // the Library's covers are looked for ahead of its first opening, off the main thread and once the start is over (4l1): the page finds them ready
+    LaunchedEffect(libRev, app.userData.favorites.size, app.userData.recents.firstOrNull(), app.userData.downloads.size) {
+        kotlinx.coroutines.delay(1500)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { LibPics.kept(app, libRev) } }
+    }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalLibRev provides libRev) {
     var backDrag by remember { mutableFloatStateOf(0f) }
@@ -1571,7 +1578,7 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
                         if (words.isNotEmpty()) KitTxt(words, KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
                     }
                 }
-                if (greets) SearchHello(quiet = typing || app.ui.homeSearching, hint) else hint()
+                if (greets && app.ui.loginMode.isNotEmpty()) SearchHello(quiet = typing || app.ui.homeSearching, hint) else hint()
             }
             androidx.compose.foundation.text.BasicTextField(field, { field = it; app.ui.searchQuery = it.text; if (it.text.isNotEmpty()) app.ui.homeSearching = true },
                 Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { typing = it.isFocused }.semantics { contentDescription = "Search" },
@@ -2229,7 +2236,7 @@ fun SharedWithYouHead(count: Int, modifier: Modifier = Modifier) {
 }
 
 /** A playlist's long-press menu: share it with someone on the same Jellyfin, or delete it (asked first). */
-private fun playlistSheet(app: com.ipodemu.App, nav: PlayerNav, p: com.ipodemu.library.UserPlaylist): SheetSpec {
+internal fun playlistSheet(app: com.ipodemu.App, nav: PlayerNav, p: com.ipodemu.library.UserPlaylist): SheetSpec {
     val ud = app.userData
     // someone else's (Shared with you): theirs to share or delete, so only opening it is offered here
     if (p.theirs) return SheetSpec(p.name, songCount(p.paths.size), listOf(SheetItem("Open", Glyph.LIST) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }))
@@ -3493,6 +3500,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val names = remember(libData) { com.ipodemu.library.PlaylistHits.Names() }
         var owned by remember { mutableStateOf(SearchOwned()) }
         LaunchedEffect(libData) {
+            // needed from the first letter on, so not in the frames the page opens in (4l1)
+            if (query.isBlank()) delay(300)
             val songs = app.library.songs(); val albums = app.library.albums(); val artists = app.library.artists(); val paths = app.library.byPath()
             val inLists = shownPlaylists(app).flatMap { it.paths }
             owned = withContext(Dispatchers.Default) {
@@ -4476,7 +4485,7 @@ private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
 }
 
 /** The Up Next screen lists the queue in its stored order: its row actions move a song in that order (the playing song keeps playing). */
-private fun queueRowSheet(app: App, t: Track, i: Int, current: Int, count: Int): SheetSpec {
+internal fun queueRowSheet(app: App, t: Track, i: Int, current: Int, count: Int): SheetSpec {
     val items = ArrayList<SheetItem>()
     if (app.player.canEditQueue) {
         if (com.ipodemu.playback.QueueEdit.playNextTarget(current, i) != null) items += SheetItem("Play next", Glyph.CHEVRON) { app.player.playNextInQueue(i) }
@@ -4529,7 +4538,7 @@ val SORTS = listOf("A-Z", "Artist", "Recent", "Most played")
 
 fun sortedSongs(lib: com.ipodemu.library.Library, ud: com.ipodemu.library.UserData, sort: Int): List<Track> = when (sort) {
     1 -> songsByArtist(lib.songs())
-    2 -> lib.songs().sortedByDescending { it.mtime }
+    2 -> lib.recentSongs(Int.MAX_VALUE)
     3 -> lib.songs().sortedByDescending { ud.plays[it.path] ?: 0 }.filter { (ud.plays[it.path] ?: 0) > 0 }.ifEmpty { lib.songs() }
     else -> lib.songs()
 }
@@ -4779,9 +4788,14 @@ internal fun hideOnHome(t: Track) { if (t.matchKey !in HomeCache.gone) HomeCache
 @Composable
 private fun SearchIdle(nav: PlayerNav) {
     val app = LocalApp.current
-    val genres = remember(LocalLibRev.current) { app.library.genres().filter { it.name.lowercase() !in setOf("genre", "other", "unknown", "") }.sortedByDescending { it.tracks.size }.take(16) }
-    Column(Modifier.fillMaxSize().then(Modifier.verticalScroll(rememberScrollState())).padding(bottom = 24.dp)) {
-        val lib = app.library
+    val lib = app.library
+    val rev = LocalLibRev.current
+    val newSongs = remember(rev) { lib.recentSongs(5) }
+    val newAlbums = remember(rev) { lib.recentAlbums(12) }
+    val genres = remember(rev) { lib.genres().filter { it.name.lowercase() !in setOf("genre", "other", "unknown", "") }.sortedByDescending { it.tracks.size }.take(16) }
+    // only what is on the screen is built: the whole page used to be built before its first frame, the covers and genres far below included (4l1)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item(key = "top") { Column(Modifier.fillMaxWidth()) {
         MonoLabel("${lib.songs().size} songs · ${lib.albums().size} albums · ${lib.artists().size} artists. Type above to search; anything you don't have shows up under More music, ready to play.",
             Modifier.padding(horizontal = 16.dp, vertical = 4.dp), size = 11f, maxLines = 4)
         var recent by remember { mutableStateOf(app.prefs.recentSearches) }
@@ -4808,6 +4822,8 @@ private fun SearchIdle(nav: PlayerNav) {
             DesignChip("Genres", false, { nav.push(Screen.Lib(LibKind.GENRES)) })
             DesignChip("Explore", false, { nav.push(Screen.Library) })
         }
+        } }
+        item(key = "jump") { Column(Modifier.fillMaxWidth()) {
         SectionHeader("Jump to")
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlossPill("Liked songs", { nav.push(Screen.Detail(DetailKind.FAVORITES)) }, icon = Glyph.HEART, height = 36.dp)
@@ -4817,27 +4833,26 @@ private fun SearchIdle(nav: PlayerNav) {
             GlossPill("Albums", { nav.push(Screen.Lib(LibKind.ALBUMS)) }, icon = Glyph.ALBUM, height = 36.dp)
             GlossPill("Artists", { nav.push(Screen.Lib(LibKind.ARTISTS)) }, icon = Glyph.ARTIST, height = 36.dp)
         }
+        } }
         // as the web's Search page before anything is typed
-        val newSongs = remember(LocalLibRev.current) { lib.songs().sortedByDescending { it.mtime }.take(5) }
-        if (newSongs.isNotEmpty()) {
+        if (newSongs.isNotEmpty()) item(key = "songs") { Column(Modifier.fillMaxWidth()) {
             SectionHeader("Recently added songs")
             val snap = rememberSnap(app.player, app.prefs)
             newSongs.forEachIndexed { i, t -> TrackRow(t, nav, snap, { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(newSongs, i, found = true); app.player.play(after, at, null, "Recently added") }) }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { SmallButton("See all songs", { nav.push(Screen.Lib(LibKind.SONGS)) }) }
-        }
-        val newAlbums = remember(LocalLibRev.current) { lib.recentAlbums(12) }
-        if (newAlbums.isNotEmpty()) {
+        } }
+        if (newAlbums.isNotEmpty()) item(key = "albums") { Column(Modifier.fillMaxWidth()) {
             SectionHeader("Recently added albums")
             SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(newAlbums, key = { it.tracks.first().albumKey }) { g -> AlbumCard(g, Modifier.width(150.dp)) { nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) } }
             }
-        }
-        if (genres.isNotEmpty()) {
+        } }
+        if (genres.isNotEmpty()) item(key = "genres") { Column(Modifier.fillMaxWidth()) {
             SectionHeader("Browse by genre")
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 genres.forEach { g -> GlossPill(g.name, { nav.push(Screen.Detail(DetailKind.GENRE, g.name)) }, height = 36.dp) }
             }
-        }
+        } }
     }
 }
 

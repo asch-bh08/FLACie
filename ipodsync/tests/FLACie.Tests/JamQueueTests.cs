@@ -64,6 +64,40 @@ public class JamQueueTests
         Assert.True(took < 2.5, $"{took:0.0} s");   // one by one: 4.8 s and more
     }
 
+    // 3v2: a press on Start a Jam or Look again answers at once, takes no second press meanwhile, and one that works takes the last failure's words away
+    sealed class Lists : HttpMessageHandler
+    {
+        public bool Fails = true; public int Asked, New; public TaskCompletionSource Go = new();
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var u = r.RequestUri!.ToString();
+            if (u.Contains("/SyncPlay/List")) { Asked++; await Go.Task; }
+            if (u.Contains("/SyncPlay/New")) { New++; await Go.Task; }
+            return Fails ? new(HttpStatusCode.InternalServerError) : new(HttpStatusCode.OK) { Content = new StringContent(u.Contains("List") ? "[]" : "{}") };
+        }
+    }
+
+    [Fact]
+    public async Task The_jam_pages_buttons_say_that_they_are_busy_and_an_old_failure_goes_away()
+    {
+        var jf = new Lists();
+        using var c = new Connect(new JellyfinClient(new HttpClient(jf), "dev"), new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "Dad", "tok"), null) { Id = "u1" });
+        var jam = new Jam(c);
+        var look = jam.LoadGroupsAsync();
+        Assert.True(jam.Looking); await jam.LoadGroupsAsync(); Assert.Equal(1, jf.Asked);
+        jf.Go.SetResult(); await look;
+        Assert.False(jam.Looking); Assert.NotNull(jam.Status);
+        jf.Fails = false; await jam.LoadGroupsAsync();
+        Assert.Null(jam.Status);
+
+        jf.Fails = true; await jam.StartAsync(); Assert.NotNull(jam.Status); Assert.False(jam.Starting);
+        await jam.LoadGroupsAsync(); jf.Fails = false; jf.Go = new(); jf.New = 0;
+        var start = jam.StartAsync();
+        Assert.True(jam.Starting); Assert.Null(jam.Status); await jam.StartAsync();
+        jf.Go.SetResult(); await start;
+        Assert.False(jam.Starting); Assert.Equal(1, jf.New);
+    }
+
     [Fact]
     public async Task An_older_queue_never_replaces_a_newer_one()
     {

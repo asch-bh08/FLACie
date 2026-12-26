@@ -108,11 +108,11 @@ fun JamScreen() {
             } else {
                 Title("Listen together", color = Color.White)
                 Small("Everyone in a Jam hears the same song at the same moment, and anyone can play, pause, skip or add songs.", color = Color(0xCCFFFFFF), maxLines = 3)
-                GlossPill("Start a Jam", { jam.start() }, primary = true, icon = Glyph.JAM, height = 44.dp)
+                GlossPill(if (jam.starting) "Starting…" else "Start a Jam", { jam.start() }, primary = true, icon = Glyph.JAM, height = 44.dp)
                 KitTxt("JOIN ONE", KitStyle.LABEL, ipod = 12f, color = Color(0x99FFFFFF), weight = FontWeight.Bold)
                 if (jam.groups.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Small("No Jams going on right now.", color = Color(0x99FFFFFF), modifier = Modifier.weight(1f))
-                    GlossPill("Look again", { jam.loadGroups() }, height = 36.dp)
+                    GlossPill(if (jam.looking) "Looking…" else "Look again", { jam.lookAgain() }, height = 36.dp)
                 }
                 for (g in jam.groups) Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(16.dp),

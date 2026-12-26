@@ -1442,7 +1442,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                     GlossPill("Recent", { nav.push(Screen.Detail(DetailKind.RECENT)) }, icon = Glyph.CLOCK, height = 32.dp)
                     if (app.ui.isAdmin) GlossPill("Offline music", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 32.dp)   // admins only (0v)
                     GlossPill("Recently added", { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) }, icon = Glyph.PLUS, height = 32.dp)
-                    moodList.forEach { m -> GlossPill(m, { mood = if (mood == m) null else m }, height = 32.dp, primary = mood == m) }
+                    moodList.forEach { m -> DesignChip(m, mood == m, { mood = if (mood == m) null else m }) }
                 }
             }
             // YT Music style shelves (see library/Recommend.kt); the Daily Mix moves on every hour
@@ -4733,7 +4733,7 @@ private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, o
                         GlyphIcon(Glyph.NOTE, Modifier.size(20.dp), sc.onBg)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             KitTxt("Player at the top", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
-                            KitTxt(if (coverOnly) "A small chip by your account, no bar" else "Off: the bar, its ✕ for the chip", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
+                            KitTxt(if (coverOnly) "A small chip by your account, no bar" else "Off: the bar; swipe it away for the chip", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
                         }
                         SwitchPill(coverOnly)
                     }

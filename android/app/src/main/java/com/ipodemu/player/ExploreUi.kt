@@ -282,7 +282,7 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
     val libRev = LocalLibRev.current
     val owned = remember(libRev) { app.library.byMatch() }   // (made once per library, Library.byMatch)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((id, name) in charts) GlossPill(name, { current = id }, primary = current == id, height = 34.dp)
+        for ((id, name) in charts) DesignChip(name, current == id, { current = id })
     }
     val list = songs
     when {

@@ -86,7 +86,8 @@ object PhoneFit {
                     // Compose stretches a small button's touch to 48 dp around it by itself, so it only misses taps where that
                     // stretch runs into another button (the neighbour takes them): those are the ones worth fixing
                     if (!isField(n) && !isRailLetter(n) && (n.size.width < minPx || n.size.height < minPx)) {
-                        val b = n.boundsInRoot; val half = 24f * c.density
+                        // (40 dp and more is a whole finger already: it only loses taps where the other one lies over the button itself, 26 Dec)
+                        val b = n.boundsInRoot; val half = if (n.size.width >= 40f * c.density - 1f && n.size.height >= 40f * c.density - 1f) 0f else 24f * c.density
                         val reach = Rect(minOf(b.left, b.center.x - half), minOf(b.top, b.center.y - half), maxOf(b.right, b.center.x + half), maxOf(b.bottom, b.center.y + half))
                         // (a floating note drawn OVER the button covers it for its few seconds: that is the note's place, not a neighbour taking its taps)
                         val crowd = clickable.firstOrNull { o -> o.id != n.id && !isAncestor(o, n) && !isAncestor(n, o) && overlapArea(reach, o.boundsInRoot) > (4 * c.density) * (4 * c.density)

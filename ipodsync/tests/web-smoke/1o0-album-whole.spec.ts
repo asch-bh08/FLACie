@@ -54,7 +54,7 @@ test('missing songs of an album look like the others and are asked for without a
   await expect(coming.locator('.track-time')).toHaveText(['3:20', '3:20']); await expect(coming.getByRole('button', { name: 'Add to liked songs' })).toHaveCount(2); await expect(coming.getByRole('button', { name: /^More for/ })).toHaveCount(2);
   await expect(coming).not.toContainText([/Streaming|download/i, /Streaming|download/i]); await expect(page.locator('.detail-facts')).toContainText(/6\s+songs/);
   for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) {
-    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+    await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400);   // (a row at the page's edge is drawn a little smaller)
     const look = (r: string) => page.locator(r).first().evaluate((e) => { const t = e.querySelector('.track-title')!, c = getComputedStyle(t); return { ink: c.color, size: c.fontSize, faint: getComputedStyle(e).opacity, x: Math.round(t.getBoundingClientRect().x) }; });
     await expect(async () => expect(await look('.track.coming'), `${w}`).toEqual(await look('.tracks > .track:not(.coming):not(.now)'))).toPass({ timeout: 8000 });   // (colours glide to their new value)
     await page.screenshot({ path: `test-results/shots/1o0-${w}.png` });

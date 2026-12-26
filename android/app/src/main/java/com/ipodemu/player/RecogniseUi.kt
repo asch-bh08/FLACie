@@ -429,7 +429,7 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Listen again", onAgain)
-                Label(top, Modifier.weight(1f), align = TextAlign.Center, color = LocalScheme.current.onBg.copy(alpha = .8f))
+                Label(top, Modifier.weight(1f), maxLines = 2, align = TextAlign.Center, color = LocalScheme.current.onBg.copy(alpha = .8f))
                 IconAction(Glyph.CLOSE, "Close", { onClose(false) })
             }
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),

@@ -137,6 +137,23 @@ const tunePcm = (id, secs = 45) => { let seed = [...id].reduce((a, c) => a * 31 
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   for (let i = 0; i < n; i++) { if (i % 2000 === 0) f = 220 + Math.floor(rnd() * 24) * 40; b.writeInt16LE(Math.round(5000 * Math.sin(i * 2 * Math.PI * f / 8000)), i * 2); } return b; };
 const tuneOf = (id) => { if (!tuneCache.has(id)) { const pcm = tunePcm(id, id === 'h1' ? 150 : 45), h = Buffer.from(wav.subarray(0, 44)); h.writeUInt32LE(36 + pcm.length, 4); h.writeUInt32LE(pcm.length, 40); tuneCache.set(id, Buffer.concat([h, pcm])); } return tuneCache.get(id); };
+// 4n1: with /__flac?on=1 Lab 1 is a real FLAC of 150 s, written here (no ffmpeg on every machine) as most are: with no table of where each second lies, so a
+// browser that jumps in it asks for one place after another until it has found the second. Loud and quiet parts take turns, so it can't guess the place from the length.
+let flacOn = false, flacFile = null;
+const flacSong = () => flacFile ??= (() => {
+  const table = (width, poly) => Array.from({ length: 256 }, (_, i) => { let c = i << (width - 8); for (let k = 0; k < 8; k++) c = c & (1 << (width - 1)) ? (c << 1) ^ poly : c << 1; return c & ((1 << width) - 1); });
+  const t8 = table(8, 0x07), t16 = table(16, 0x8005), crc8 = (b) => b.reduce((c, x) => t8[c ^ x], 0), crc16 = (b) => { let c = 0; for (const x of b) c = ((c << 8) & 0xffff) ^ t16[(c >> 8) ^ x]; return c; };
+  const BLOCK = 4096, RATE = 44100, frames = Math.floor(150 * RATE / BLOCK), out = [];
+  const info = Buffer.alloc(42); info.write('fLaC'); info.writeUInt32BE(0x80000000 + 34 >>> 0, 4); info.writeUInt16BE(BLOCK, 8); info.writeUInt16BE(BLOCK, 10);
+  info.writeBigUInt64BE((BigInt(RATE) << 44n) | (1n << 41n) | (15n << 36n) | BigInt(frames * BLOCK), 18); out.push(info);   // (44.1 kHz, two channels, 16 bit)
+  const loud = Buffer.alloc(1 + BLOCK * 2); loud[0] = 0x02; for (let i = 0; i < BLOCK; i++) loud.writeInt16BE(Math.round(4000 * Math.sin(i * 2 * Math.PI * 40 / BLOCK) + 300 * Math.sin(i * i)), 1 + i * 2);
+  const still = Buffer.from([0x00, 0, 0]);
+  for (let n = 0; n < frames; n++) {
+    const no = n < 0x80 ? [n] : [0xc0 | (n >> 6), 0x80 | (n & 63)], head = [0xff, 0xf8, 0xc9, 0x18, ...no], sec = n * BLOCK / RATE, quiet = Math.floor(sec / 13) % 3 === 1 || n % 5 === 0;
+    const body = Buffer.concat([Buffer.from([...head, crc8(head)]), quiet ? still : loud, quiet ? still : loud]), end = Buffer.alloc(2); end.writeUInt16BE(crc16(body)); out.push(body, end);
+  }
+  return Buffer.concat(out);
+})();
 let syncMp3 = null;
 const syncSound = () => syncMp3 ??= (() => { const secs = 200, pcm = Buffer.alloc(8000 * 2 * secs), lab1 = tunePcm('h1', 150);
   lab1.copy(pcm, 0, 10 * 16000, 150 * 16000);   // Lab 1 (2.5 min) from 10 s to its end (140 s), then quiet
@@ -317,6 +334,7 @@ http
       return json(res, 200, all);
     }
     if (p === '/__radio/asks') return json(res, 200, radioAsks);
+    if (p === '/__flac') { flacOn = q.get('on') === '1'; return json(res, 200, { flac: flacOn, bytes: flacOn ? flacSong().length : 0 }); }
     if (p === '/__tunes') { tunes = q.get('on') === '1'; if (q.get('forget')) staticReads.clear(); return json(res, 200, { tunes, read: [...staticReads] }); }
     if (p === '/__radio/live/lab-gb-sync' || p === '/__radio/live/lab-gb-quiet') {
       const named = p.endsWith('sync'); radioPlays.push(p.slice(14));
@@ -475,12 +493,12 @@ http
     }
     if (/^\/Audio\/(h[1-8]|s([2-9]|[1-9]\d|9\d\d)|p\d+)\/stream/.test(p)) {
       const mm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-      const id = p.split('/')[2], src = tunes ? tuneOf(id) : wav; if (tunes && !mm && /static=true/.test(req.url)) staticReads.add(id);   // (whole songs: a player asks for a part)
+      const id = p.split('/')[2], flac = flacOn && id === 'h1', src = flac ? flacSong() : tunes ? tuneOf(id) : wav; if (tunes && !mm && /static=true/.test(req.url)) staticReads.add(id);   // (whole songs: a player asks for a part)
       const from = mm && mm[1] !== '' ? +mm[1] : 0, to = mm && mm[2] !== '' ? Math.min(+mm[2], src.length - 1) : src.length - 1;
       if (hang === 'next' && !hungId) hungId = id;
       if (hungId === id) { counts.streamHung++; return; }   // never answered: the request stays open until the caller lets go
       if (firstByte > 0) await new Promise((r) => setTimeout(r, firstByte));
-      res.writeHead(mm ? 206 : 200, { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(mm ? { 'content-range': `bytes ${from}-${to}/${src.length}` } : {}) });
+      res.writeHead(mm ? 206 : 200, { 'content-type': flac ? 'audio/flac' : 'audio/wav', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(mm ? { 'content-range': `bytes ${from}-${to}/${src.length}` } : {}) });
       // the server's early read of the next song asks for its start only: the first 30 s, 1 to 8 MiB (F4.2)
       if (mm && mm[1] === '0' && mm[2] !== '' && +mm[2] >= 1048575 && +mm[2] < 8 * 1048576) counts.streamCapped++;
       res.on('close', () => { if (!res.writableFinished) counts.streamAborted++; });

@@ -489,7 +489,7 @@ window.flacie = (() => {
   // __flaciePlayingAt: when sound last started, for the song-start timing test (1z-song-start)
   audio.addEventListener("playing", () => { failures = 0; jfTries = 0; jfSkips = 0; cutOff = false; window.__flaciePlayingAt = performance.now(); });
   // the music stopped to wait for the line: said once it has lasted 3 s, at most once a minute (3s5). Not live radio, which says so itself
-  let slowTimer = 0, slowSaid = -60000;
+  let slowTimer = 0, slowSaid = -60000, slowUp = false;
   const slowOver = () => { clearTimeout(slowTimer); slowTimer = 0; };
   audio.addEventListener("waiting", () => {
     if (slowTimer || !audio.src || isLive(audio.src)) return;
@@ -497,10 +497,16 @@ window.flacie = (() => {
     slowTimer = setTimeout(() => {
       slowTimer = 0;
       if (audio.src !== src || audio.paused || audio.readyState >= 3 || performance.now() - slowSaid < 60000) return;
-      slowSaid = performance.now(); send("OnStreamProblem", "slow", "wait");
+      slowSaid = performance.now(); slowUp = true; send("OnStreamProblem", "slow", "wait");
     }, 3000);
   });
   for (const e of ["playing", "pause", "emptied", "ended"]) audio.addEventListener(e, slowOver);
+  // and taken away once the sound has gone on for half a second (4n1)
+  audio.addEventListener("playing", () => {
+    if (!slowUp) return;
+    const from = audio.currentTime;
+    setTimeout(() => { if (slowUp && !audio.seeking && audio.readyState >= 3 && audio.currentTime !== from) { slowUp = false; send("OnStreamProblem", "slow", "over"); } }, 500);
+  });
   // why a song that sent nothing failed: "jellyfin" when Jellyfin did not answer it in time (an audio element never sees the HTTP status, so the server is asked)
   const failedWhy = async (src) => {
     try {

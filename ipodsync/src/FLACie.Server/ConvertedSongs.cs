@@ -5,6 +5,8 @@ namespace FLACie.Server;
 /// <summary>
 /// Songs Jellyfin converts on the way (WMA, APE ...; Opus and Ogg for Safari). As they came they had no length and no seeking, and Safari may refuse a song it cannot
 /// ask for in parts. So the conversion is written to a file here while it plays: from then on, and at once for a song read ahead, it is an ordinary MP3 (3q8, 22 Dec).
+/// Whole FLAC files are kept here too while they play (4n1): most have no table of where each second lies, so for one jump the browser asks for the file in up to a dozen
+/// places in turn, and Jellyfin took its time over each: seconds of silence. From the copy they are answered at once.
 /// One conversion a song however many ask; it stops when nobody has wanted it for a while. The files are temporary: gone at a restart, the least used first.
 /// </summary>
 public sealed class ConvertedSongs : IDisposable
@@ -52,7 +54,26 @@ public sealed class ConvertedSongs : IDisposable
     {
         internal readonly CancellationTokenSource Stop = new(TimeSpan.FromMinutes(15));
         internal readonly TaskCompletionSource<bool> OpenedSource = new(TaskCreationOptions.RunContinuationsAsynchronously), DoneSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal int Wanted; internal long Used, Written;
+        internal int Wanted; internal long Used, Written, Began = Environment.TickCount64;
+        /// <summary>How long the file is, where Jellyfin said so (a file sent as it is; a conversion has no length yet), and what it is.</summary>
+        public long Total { get; internal set; }
+        public string ContentType { get; internal set; } = "application/octet-stream";
+        /// <summary>True once the copy holds [from] and a little more, waiting for it while it is about to (at its speed so far, within [most]). Until its first bytes
+        /// came it says no at once: Jellyfin is then asked for the part itself.</summary>
+        public async Task<bool> HoldsAsync(long from, TimeSpan most, CancellationToken ct)
+        {
+            var until = Environment.TickCount64 + (long)most.TotalMilliseconds;
+            while (true)
+            {
+                if (Done.IsCompleted) return Complete && Total > 0 && from < Total;
+                long have = Interlocked.Read(ref Written), t = Environment.TickCount64;
+                if (have == 0 || Total <= 0 || from >= Total) return false;
+                var need = Math.Min(Total, from + (256 << 10)) - have;
+                if (need <= 0) return true;
+                if (t + need * Math.Max(1, t - Began) / have > until) return false;
+                await Task.Delay(20, ct);
+            }
+        }
         internal volatile bool Gone;
         public string Path => path;
         /// <summary>True once Jellyfin sends the song; false when it did not.</summary>
@@ -85,9 +106,12 @@ public sealed class ConvertedSongs : IDisposable
         public void Dispose() { if (Interlocked.Exchange(ref over, 1) == 0) owner.LetGo(key, job); }
     }
 
+    /// <summary>A play has begun and the file is [total] long: a copy of another length is of a file that was changed since, and goes.</summary>
+    public void Changed(string key, long total) { lock (jobs) if (jobs.TryGetValue(key, out var job) && job.Total > 0 && job.Total != total) { Drop(key, job); job.Stop.Cancel(); if (job.Wanted == 0) Delete(job); } }
+
     void LetGo(string key, Job job)
     {
-        lock (jobs) { if (--job.Wanted > 0 || job.Done.IsCompleted) return; }
+        lock (jobs) { if (--job.Wanted > 0) return; if (job.Done.IsCompleted) { if (job.Gone) Delete(job); return; } }
         _ = Task.Delay(Unwanted).ContinueWith(_ => { lock (jobs) { if (job.Wanted > 0 || job.Done.IsCompleted) return; Drop(key, job); } job.Stop.Cancel(); }, TaskScheduler.Default);
     }
 
@@ -101,6 +125,8 @@ public sealed class ConvertedSongs : IDisposable
             var ct = job.Stop.Token;
             using var res = await open(ct);
             if ((int)res.StatusCode != 200) return;
+            job.ContentType = res.Content.Headers.ContentType?.ToString() ?? job.ContentType; job.Total = res.Content.Headers.ContentLength ?? 0; job.Began = Environment.TickCount64;
+            if (job.Total > MaxBytes / 2) return;   // (an hour's mix in Hi-Res: it would push every other song out)
             await using var body = await res.Content.ReadAsStreamAsync(ct);
             await using var file = new FileStream(job.Path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1, true);
             var buf = new byte[81920]; byte[]? first = null; int n;
@@ -116,7 +142,7 @@ public sealed class ConvertedSongs : IDisposable
                 Interlocked.Add(ref job.Written, n);
                 job.OpenedSource.TrySetResult(true);
             }
-            whole = first is not null && IsWhole(first, job.Written, durationMs);
+            whole = first is not null && (job.Total <= 0 || job.Written == job.Total) && IsWhole(first, job.Written, durationMs);
         }
         catch (Exception) { }
         finally
@@ -144,15 +170,20 @@ public sealed class ConvertedSongs : IDisposable
     }
 
     /// <summary>Sends the song as it is being converted, from its start. False when the conversion broke off.</summary>
-    public static async Task<bool> FollowAsync(Job job, Stream to, CancellationToken ct)
+    public static Task<bool> FollowAsync(Job job, Stream to, CancellationToken ct) => FollowAsync(job, to, 0, long.MaxValue, ct);
+
+    /// <summary>The same for a part of it: from byte [from] up to and including [last].</summary>
+    public static async Task<bool> FollowAsync(Job job, Stream to, long from, long last, CancellationToken ct)
     {
         await using var file = job.OpenRead();
-        var buf = new byte[81920]; long sent = 0;
+        file.Position = from;
+        var buf = new byte[81920]; long sent = from;
         while (true)
         {
             var over = job.Done.IsCompleted;   // (looked at before reading: what was written before the end is still sent)
             int n;
-            while (sent < Interlocked.Read(ref job.Written) && (n = await file.ReadAsync(buf, ct)) > 0) { await to.WriteAsync(buf.AsMemory(0, n), ct); sent += n; }
+            while (sent <= last && sent < Interlocked.Read(ref job.Written) && (n = await file.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length - 1, last - sent) + 1), ct)) > 0) { await to.WriteAsync(buf.AsMemory(0, n), ct); sent += n; }
+            if (sent > last) return true;
             if (over) return job.Complete;
             await to.FlushAsync(ct);
             await Task.WhenAny(job.Done, Task.Delay(50, ct)); ct.ThrowIfCancellationRequested();

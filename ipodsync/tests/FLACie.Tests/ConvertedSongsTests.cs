@@ -64,6 +64,33 @@ public class ConvertedSongsTests
         Assert.False(File.Exists(jobs[0].Path)); Assert.True(File.Exists(jobs[1].Path)); Assert.True(File.Exists(jobs[2].Path));
     }
 
+    // 4n1: a FLAC sent as it is, of a known length: the jumps in it are answered from the copy as soon as that has the place
+    [Fact]
+    public async Task A_jump_is_answered_from_the_copy_once_it_has_the_place()
+    {
+        using var songs = new ConvertedSongs(); var go = new TaskCompletionSource(); var all = new byte[2_000_000]; new Random(4).NextBytes(all);
+        HttpResponseMessage Known() { var r = Ok(new Slow(all, go.Task)); r.Content.Headers.ContentLength = all.Length; return r; }
+        using var a = songs.Want("whole", 1000, _ => Task.FromResult(Known()));
+        Assert.True(await a.Job.Opened.WaitAsync(Soon)); Assert.Equal(all.Length, a.Job.Total);
+        for (var i = 0; i < 200 && !await a.Job.HoldsAsync(500_000, TimeSpan.Zero, default); i++) await Task.Delay(10);
+        var part = new MemoryStream(); Assert.True(await ConvertedSongs.FollowAsync(a.Job, part, 500_000, 599_999, default).WaitAsync(Soon));
+        Assert.Equal(all[500_000..600_000], part.ToArray());
+        Assert.False(await a.Job.HoldsAsync(1_900_000, TimeSpan.FromMilliseconds(100), default).WaitAsync(Soon));   // not there yet: Jellyfin is asked
+        go.SetResult(); Assert.True(await a.Job.Done.WaitAsync(Soon));
+        Assert.True(await a.Job.HoldsAsync(1_900_000, TimeSpan.Zero, default)); Assert.False(await a.Job.HoldsAsync(all.Length, TimeSpan.Zero, default));
+        var end = new MemoryStream(); Assert.True(await ConvertedSongs.FollowAsync(a.Job, end, 1_900_000, all.Length - 1, default).WaitAsync(Soon)); Assert.Equal(all[1_900_000..], end.ToArray());
+    }
+
+    [Fact]
+    public async Task A_copy_of_a_file_that_was_changed_since_is_let_go()
+    {
+        using var songs = new ConvertedSongs(); var asked = 0;
+        Task<HttpResponseMessage> Open(CancellationToken _) { asked++; var r = Ok(new MemoryStream(Mp3(32_000))); r.Content.Headers.ContentLength = 32_000; return Task.FromResult(r); }
+        using (var a = songs.Want("whole", 1000, Open)) Assert.True(await a.Job.Done.WaitAsync(Soon));
+        songs.Changed("whole", 32_000); using (songs.Want("whole", 1000, Open)) Assert.Equal(1, asked);
+        songs.Changed("whole", 40_000); using var b = songs.Want("whole", 1000, Open); await b.Job.Done.WaitAsync(Soon); Assert.Equal(2, asked);
+    }
+
     // Jellyfin went quiet in the middle with the connection still open: everyone who tried the song again was given the same dead conversion, silent for 15 minutes
     [Fact]
     public async Task One_that_goes_quiet_half_way_is_given_up_and_the_next_try_plays()

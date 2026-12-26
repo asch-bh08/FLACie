@@ -43,12 +43,32 @@ public static class MediaEndpoints
             var quiet = wave is "1";   // the seek bar's shape being worked out: the whole file, but not a play and behind any song someone is listening to
             // the start of this song kept by an early read, waiting (up to 4 s) for one still on its way: before this request counts as a song being served,
             // which would hold that early read back
-            var kept = early || quiet ? null : await heads.GetAsync(s.Id, t.Path, TimeSpan.FromSeconds(4));
+            // (a jump past that start has nothing to wait for)
+            var asksFrom = ctx.Request.GetTypedHeaders().Range?.Ranges.FirstOrDefault()?.From ?? 0;
+            var kept = early || quiet || asksFrom >= MaxAheadBytes ? null : await heads.GetAsync(s.Id, t.Path, TimeSpan.FromSeconds(4));
             using var busy = early || quiet ? null : activity.BeginStream();   // background jobs wait while a song is being served
             using var prio = JellyfinGate.Use(early || quiet ? GatePriority.Prefetch : GatePriority.Playing);   // and the song being played goes to the front of every queue
             // where this play really comes from, decided here where the stream is resolved: Jellyfin plays are announced by Jellyfin's own watcher, so only
             // NAS files and the file mover's direct fallback (a song Jellyfin has not scanned yet) are ever reported as "music played"
             if (!early && !quiet && !notify.PlaysQuietFor(s.DisplayName)) plays.Served(s.Id, t.Path, t.Source switch { TrackSource.Nas => "NAS", TrackSource.Cloud => "direct", TrackSource.Jellyfin when notify.Current.JellyfinPlays => "Jellyfin", _ => null });
+            // a FLAC being listened to is copied whole behind its first seconds (songs passed over are not), so every jump in it is answered from here (4n1)
+            var copyKey = $"whole|{s.Jellyfin?.Server}|{t.JellyfinId}";
+            ConvertedSongs.Lease CopyOf(GatePriority p) => converted.Want(copyKey, t.DurationMs, async stop =>
+            {
+                using var turn = JellyfinGate.Use(p);
+                return await JellyfinFirstReply.SendSongAsync(hf.CreateClient("media"), () => jf.Authorized(s.Jellyfin!, jf.StreamUrl(s.Jellyfin!, t.JellyfinId!)), JellyfinFirstReply.Limit, stop);
+            });
+            if (!early && !quiet) Heard[s.Id] = t.Path;
+            // (whether this answer is still being sent says nothing: on a fast line all of it is there in a second)
+            async Task CopyBehind(string? type, long? total)
+            {
+                if (early || quiet || asksFrom > 0 || t.Source != TrackSource.Jellyfin || total is not long all || type?.Contains("flac", StringComparison.OrdinalIgnoreCase) != true) return;
+                bool On() => Heard.TryGetValue(s.Id, out var now) && now == t.Path;
+                converted.Changed(copyKey, all);
+                await Task.Delay(CopyAfter); if (!On()) return;
+                using var copy = CopyOf(GatePriority.Prefetch);
+                while (!copy.Job.Done.IsCompleted && On()) await Task.WhenAny(copy.Job.Done, Task.Delay(1000));
+            }
             async Task<IResult> Proxy(Func<HttpRequestMessage> make, bool ranges = true, bool keepHead = false, Action? keptNow = null)
             {
                 HttpRequestMessage Ranged()
@@ -71,6 +91,7 @@ public static class MediaEndpoints
                     using var res = early || quiet ? await http.SendAsync(Ranged(), HttpCompletionOption.ResponseHeadersRead, upstream)
                         : await JellyfinFirstReply.SendSongAsync(http, Ranged, JellyfinFirstReply.Limit, upstream);
                     if (!early && !quiet) stalls.Clear(s.Id, t.Path);
+                    if (res.IsSuccessStatusCode) _ = CopyBehind(res.Content.Headers.ContentType?.MediaType, TotalOf(res));
                     // Jellyfin refused the person's own token (removed on its side while they listen): signed out, so the page goes to sign in
                     // instead of skipping every song (flacie.js asks /api/stream/why, which then answers "sign in")
                     if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized && t.Source == TrackSource.Jellyfin) store.MarkDead(ctx.User);
@@ -115,6 +136,7 @@ public static class MediaEndpoints
             }
             async Task<IResult> FromHead(SongHeadCache.Head head, SongHeadCache.Served plan, Func<HttpRequestMessage> rest)
             {
+                _ = CopyBehind(head.ContentType, head.Total);
                 ctx.Response.StatusCode = plan.Partial ? 206 : 200;
                 ctx.Response.ContentType = head.ContentType;
                 ctx.Response.ContentLength = plan.To - plan.From + 1;
@@ -147,6 +169,29 @@ public static class MediaEndpoints
                 // the start of this song was kept by the early read: sent at once, the rest asked of Jellyfin from where it ends
                 if (!transcode && kept is { } head && SongHeadCache.Plan(ctx.Request.Headers.Range.ToString(), head.Bytes.Length, head.Total) is { } plan)
                     return await FromHead(head, plan, () => jf.Authorized(a, jf.StreamUrl(a, t.JellyfinId!)));
+                // a jump in a FLAC: from its copy when that has the place (a new one is started now if there is none), else from Jellyfin
+                if (!transcode && !early && !quiet && asksFrom > 0 && string.Equals(MediaInfo.FromExtension(t.FilePath ?? ""), "flac", StringComparison.OrdinalIgnoreCase))
+                {
+                    using var copy = CopyOf(GatePriority.Playing);
+                    try
+                    {
+                        if (await copy.Job.HoldsAsync(asksFrom, TimeSpan.FromSeconds(1), ctx.RequestAborted)
+                            && ByteRanges.Resolve(ctx.Request.Headers.Range.ToString(), copy.Job.Total) is { Satisfiable: true, Partial: true } part)
+                        {
+                            ctx.Response.StatusCode = 206;
+                            ctx.Response.ContentType = copy.Job.ContentType;
+                            ctx.Response.ContentLength = part.To - part.From + 1;
+                            ctx.Response.Headers.AcceptRanges = "bytes";
+                            ctx.Response.Headers.ContentRange = $"bytes {part.From}-{part.To}/{copy.Job.Total}";
+                            if (!await ConvertedSongs.FollowAsync(copy.Job, ctx.Response.Body, part.From, part.To, ctx.RequestAborted)) ctx.Abort();
+                            return Results.Empty;
+                        }
+                    }
+                    catch (OperationCanceledException) { return Results.Empty; }
+                    catch (IOException) { if (ctx.Response.HasStarted) { ctx.Abort(); return Results.Empty; } ctx.Response.Clear(); }
+                    // (the copy goes on while this part is played from Jellyfin)
+                    return await Proxy(() => jf.Authorized(a, jf.StreamUrl(a, t.JellyfinId!)));
+                }
                 var url = transcode ? $"{a.Server}/Audio/{t.JellyfinId}/stream.mp3?AudioCodec=mp3&AudioBitRate=256000&MaxAudioChannels=2" : jf.StreamUrl(a, t.JellyfinId!);
                 if (transcode)
                 {
@@ -596,6 +641,10 @@ public static class MediaEndpoints
 
     /// <summary>How much of the next song the early read asks for: enough for it to start at once, nowhere near the whole file.</summary>
     public const int PrefetchBytes = 1 << 20;
+    /// <summary>How long a song plays before it is copied whole for the jumps in it: one that is passed over is not.</summary>
+    static readonly TimeSpan CopyAfter = TimeSpan.FromSeconds(3);
+    /// <summary>The song each person asked for last (not one read ahead): once they have gone on to another, the one before is not copied any more.</summary>
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Heard = new();
     /// <summary>F4.2: how much of the next song is read ahead: its first <see cref="AheadSeconds"/> (from its size and length), at least
     /// <see cref="PrefetchBytes"/> and at most <see cref="MaxAheadBytes"/>; 4 MB (about 30 s of CD-quality FLAC) when its size is not known.</summary>
     public const int AheadSeconds = 30, MaxAheadBytes = 8 << 20, UnknownAheadBytes = 4 << 20;

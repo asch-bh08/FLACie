@@ -97,6 +97,7 @@ export const NOT_ALONE = {
   'phone-pages-android.mjs': 'takes pictures, checks nothing',
   'compare-android.mjs': 'numbers beside an old release, for a person; over half an hour',
   'motion-frames-android.mjs': 'numbers beside the last release, for a person',
+  'memory-where-android.mjs': 'shows where the memory is, for a person',
   'np-cpu-android.mjs': 'numbers beside a release it has to be told, for a person',
   'scroll-android.mjs': 'numbers for a person',
 };

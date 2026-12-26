@@ -3,4 +3,4 @@
 
 FREEZE a2 since 26 Dec 00:10: website 26 Dec, then beta 149.114. No app code on the shared branch until OPEN; commit to your own branch.
 a2 | 4j6 | batch 0, the release: branch land/release-26dec (a3: phone walks on the same) | since 25 Dec 23:06
-a3 | 3s4 | batch 2: end check; phone walks for the beta | since 26 Dec 00:18
+a3 | 3r9 | handed over from a3 | since 26 Dec 00:18

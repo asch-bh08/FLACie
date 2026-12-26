@@ -137,17 +137,25 @@ fun GlyphIcon(g: Glyph, modifier: Modifier = Modifier, tint: Color = LocalScheme
  * The heart, wherever it is drawn: turning solid in front of you it pops (squashed small, springing back past its size) and eight dots fly out
  * from it and fade (the overhaul, 10 Dec: "a pop plus a small burst on like"). A heart that is solid when it first shows does nothing; un-liking
  * just changes. Drawing only (the burst and the pop are read in the draw, so nothing recomposes); off with Animations off.
+ * Until it is turned over it is a drawing and nothing else (24 Dec, 4i2): every row of a list has one, and hardly any is pressed.
  */
 @Composable
 private fun HeartGlyph(filled: Boolean, modifier: Modifier, tint: Color) {
+    val first = remember { filled }
+    val turned = remember { booleanArrayOf(false) }
+    if (filled != first) turned[0] = true
+    if (turned[0]) TurnedHeart(filled, modifier, tint)
+    else { val g = if (filled) Glyph.HEART_FILLED else Glyph.HEART; Canvas(modifier) { drawGlyph(g, tint) } }
+}
+
+/** A heart that has been turned over at least once: it first shows as it turns, so solid now means it was just liked. */
+@Composable
+private fun TurnedHeart(filled: Boolean, modifier: Modifier, tint: Color) {
     val g = if (filled) Glyph.HEART_FILLED else Glyph.HEART
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     val burst = remember { androidx.compose.animation.core.Animatable(1f) }
-    val was = remember { booleanArrayOf(filled) }
     LaunchedEffect(filled) {
-        val liked = filled && !was[0]
-        was[0] = filled
-        if (!liked || !Tweaks.motion) return@LaunchedEffect
+        if (!filled || !Tweaks.motion) return@LaunchedEffect
         kotlinx.coroutines.coroutineScope {
             launch { burst.snapTo(0f); burst.animateTo(1f, tween(520, easing = MoveEase)) }
             pop.snapTo(.55f); pop.animateTo(1f, androidx.compose.animation.core.spring(.4f, 520f))
@@ -555,27 +563,10 @@ fun IpodRow(
 ) {
     val sc = LocalScheme.current
     val style = LocalStyle.current
-    val src = remember { MutableInteractionSource() }
-    // pressed or focused, from ONE collector (the two collectIs...AsState calls were two coroutines per row, and a list builds dozens of rows while it scrolls)
-    val hiState = remember { androidx.compose.runtime.mutableStateOf(false) }
-    val ringState = remember { androidx.compose.runtime.mutableStateOf(false) }
-    LaunchedEffect(src) {
-        val presses = ArrayList<androidx.compose.foundation.interaction.PressInteraction.Press>()
-        var focused = false
-        src.interactions.collect { i ->
-            when (i) {
-                is androidx.compose.foundation.interaction.PressInteraction.Press -> presses.add(i)
-                is androidx.compose.foundation.interaction.PressInteraction.Release -> presses.remove(i.press)
-                is androidx.compose.foundation.interaction.PressInteraction.Cancel -> presses.remove(i.press)
-                is androidx.compose.foundation.interaction.FocusInteraction.Focus -> focused = true
-                is androidx.compose.foundation.interaction.FocusInteraction.Unfocus -> focused = false
-            }
-            hiState.value = presses.isNotEmpty() || focused
-            ringState.value = focused
-        }
-    }
-    val hi = hiState.value
-    val ring = ringState.value
+    // pressed or focused, noted by the touches themselves: no coroutine a row (4i2)
+    val src = remember { Touches() }
+    val hi = src.pressed || src.focused
+    val ring = src.focused
     // what wheelTracked() does, without the composed{} modifier (its remember + node chain per row was measurable on a 10 000-song list)
     val wheelFr = remember { androidx.compose.ui.focus.FocusRequester() }
     Row(

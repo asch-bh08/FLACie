@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -811,8 +810,8 @@ fun TrackRow(
                 // on the phone for listening without signal (a dim mark while it is still on its way)
                 DownloadedMark(t.path, 15.dp)
                 // the heart and the small rounded "+" on every row, as the web's (owner, 12 Dec, 0r: mark, time, heart, +, ⋯)
-                if (!LocalNoHearts.current && showMenu) Box(Modifier.lively(sparks = true).size(tapDp).clip(CircleShape).semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs" }
-                    .clickable { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
+                if (!LocalNoHearts.current && showMenu) Box(Modifier.lively(sparks = true).size(tapDp).semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs" }
+                    .clickable(null, RoundShade) { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(iconDp), if (fav) sc.accent else rowDim())
                 } else if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
                 val timed = t.durationMs > 0 && showTime && timeRoom && showMenu
@@ -832,7 +831,7 @@ fun TrackRow(
                 // no "+" on the row since 21 Dec (owner, 3l2: "mockup verison"): adding to a playlist is in the ⋯ sheet
                 val moreLabel = remember(t.title) { "More options for ${t.title}" }
                 Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (showMenu) Box(Modifier.lively().size(if (full) tapDp else 44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = moreLabel }.clickable { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
+                if (showMenu) Box(Modifier.lively().size(if (full) tapDp else 44.dp).semantics { contentDescription = moreLabel }.clickable(null, RoundShade) { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.MORE, Modifier.size(if (full) iconDp else 22.dp), rowDim())
                 }
                 }
@@ -1705,8 +1704,8 @@ private fun MenuRow(title: String, g: Glyph, count: String, onClick: () -> Unit)
 /** [sub]: the line under the name (a playlist's "18 songs", as the web's); null: the album's artist. */
 fun AlbumCard(g: Group, modifier: Modifier = Modifier, sub: String? = null, subLines: Int = 1, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    val src = remember { MutableInteractionSource() }
-    val focused by src.collectIsFocusedAsState()
+    val src = remember { Touches() }
+    val focused = src.focused
     val spoken = remember(g.name) { g.name + (g.tracks.firstOrNull()?.let { t -> t.albumArtist.ifEmpty { t.artist } }?.takeIf { it.isNotEmpty() }?.let { ", $it" } ?: "") }
     // the cover flies from here to the album page's big one, and home again on Back (owner, 13 Dec, motion pick 2B)
     val cover = rememberSpot()
@@ -1723,8 +1722,8 @@ fun AlbumCard(g: Group, modifier: Modifier = Modifier, sub: String? = null, subL
 @Composable
 internal fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    val src = remember { MutableInteractionSource() }
-    val focused by src.collectIsFocusedAsState()
+    val src = remember { Touches() }
+    val focused = src.focused
     Column(modifier.lively().clip(RoundedCornerShape(14.dp)).clickable(src, null, onClick = onClick).padding(4.dp)) {
         ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f).frontInRow().flungIn().pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), thumb = true, corner = 12.dp)
         KitTxt(t.title, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
@@ -2186,7 +2185,7 @@ private fun NewPlaylistTile() {
 private fun PlaylistCard(name: String, sub: String, art: String?, modifier: Modifier = Modifier, heart: Boolean = false, onLong: (() -> Unit)? = null,
                          mark: (@Composable () -> Unit)? = null, flight: String? = null, subLines: Int = 1, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    val src = remember { MutableInteractionSource() }
+    val src = remember { Touches() }
     // [flight]: the playlist page's cover key; this card's cover flies up into the page's collage as an album card's does, and home again on Back (3c8)
     val cover = rememberSpot()
     Column(modifier.pressLift(src).clip(RoundedCornerShape(14.dp)).semantics(mergeDescendants = true) { contentDescription = "$name, $sub" }

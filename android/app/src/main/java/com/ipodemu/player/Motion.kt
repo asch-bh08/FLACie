@@ -19,7 +19,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.drawscope.clipPath
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 
 /** Small shared motion: things pop, rise and spring instead of just appearing. */
 
@@ -163,40 +162,6 @@ object QueueKeys {
     fun of(paths: List<String>): List<String> {
         val seen = HashMap<String, Int>()
         return paths.map { p -> val n = seen.getOrDefault(p, 0); seen[p] = n + 1; "$p#$n" }
-    }
-}
-
-/** A cover card dips a little while pressed and springs back (as the web's covers lift on press). */
-@Composable
-fun Modifier.pressLift(src: androidx.compose.foundation.interaction.MutableInteractionSource, to: Float = 0.96f): Modifier {
-    // pressed, and where, from ONE collector (owner, 20 Dec, 3g0: scrolling was laggy): it was two coroutines per cover, and a shelf or a grid
-    // builds a cover for every card that scrolls into view. The same as Compose's own: pressed while any press is still down.
-    var pressed by remember { androidx.compose.runtime.mutableStateOf(false) }
-    // it leans towards the finger, with a light sliding to where it is (owner's pick 10A, gentler, 17 Dec; the web's does it under the mouse)
-    var at by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
-    LaunchedEffect(src) {
-        val presses = ArrayList<androidx.compose.foundation.interaction.PressInteraction.Press>()
-        src.interactions.collect { i ->
-            when (i) {
-                is androidx.compose.foundation.interaction.PressInteraction.Press -> { presses.add(i); at = i.pressPosition }
-                is androidx.compose.foundation.interaction.PressInteraction.Release -> presses.remove(i.press)
-                is androidx.compose.foundation.interaction.PressInteraction.Cancel -> presses.remove(i.press)
-            }
-            pressed = presses.isNotEmpty()
-        }
-    }
-    if (!Lively.on) return pressSpring(pressed, to)
-    val k by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = .45f, stiffness = 420f), label = "lean")
-    return this.graphicsLayer {
-        val s = 1f - (1f - to) * k; scaleX = s; scaleY = s
-        if (k != 0f && at != androidx.compose.ui.geometry.Offset.Unspecified && size.width > 0f) {
-            val (x, y) = LivelyRules.lean(at.x / size.width, at.y / size.height, size.width > 260 * density)
-            rotationX = x * k; rotationY = y * k; cameraDistance = 10f
-        }
-    }.drawWithContent {
-        drawContent()
-        if (k > .01f && at != androidx.compose.ui.geometry.Offset.Unspecified) drawRect(androidx.compose.ui.graphics.Brush.radialGradient(
-            listOf(androidx.compose.ui.graphics.Color(0x52FFFFFF), androidx.compose.ui.graphics.Color.Transparent), at, size.maxDimension * .52f), alpha = k.coerceIn(0f, 1f))
     }
 }
 

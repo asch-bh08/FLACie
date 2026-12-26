@@ -136,6 +136,10 @@ async function main() {
   } finally { airplane(false); }
 
   // the line back: the note goes (a failure counts against the line for a minute)
+  // counted from the moment the phone itself gets an answer again: the emulator's own line is back later than it says, and that was counted as the app's (26 Dec)
+  const reachMs = async () => { for (const t0 = Date.now(); Date.now() - t0 < 180000;) { const s = Number(sh(`curl -s -o /dev/null -m 10 -w '%{time_total} %{http_code}' ${DEVICE_MOCK}/System/Info/Public`, { quiet: true })?.trim().match(/^([\d.]+) 200$/)?.[1] ?? NaN); if (s < 1) return Date.now() - t0; await sleep(1000); } return -1; };
+  const lineMs = await reachMs();
+  check('the emulator itself has its line back (else nothing after this says anything of the app)', lineMs >= 0, lineMs + ' ms');
   const offAt = Date.now(), seen = [];
   let back = null;
   while (Date.now() - offAt < 150000 && !back) {

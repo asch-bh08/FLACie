@@ -180,7 +180,7 @@
 .lyrics:not(.synced) li, .ls-lyrics:not(.synced) li { font-weight: var(--k-type-lyrics-weight, 700); }
 
 /* Wide screens (item 11, owner 30 Nov: "…"): the settings-style pages were 1400 px at most and sat on the left, so a big
-   screen showed an empty band on the right. They sit in the middle and grow, and Settings' cards run in three columns from 1760 px */
+   screen showed an empty band on the right. They sit in the middle and grow, and Server admin's cards run in three columns from 1760 px */
 @media (min-width: 1280px) { body .sp { margin-inline: auto; } }
 @media (min-width: 1760px) { body .sp { max-width: 1680px; } body .sp:is(.sp-cols, #sp-never) { columns: 3; } }
 

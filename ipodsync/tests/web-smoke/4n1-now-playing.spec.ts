@@ -55,3 +55,14 @@ for (const [name, wait] of [['read before', 0], ['still on its way', 2_500]] as 
     expect(coloured.slice(0, 3)).toEqual([]);
     await expect(page.locator('.np')).toHaveAttribute('data-accent', 'cover', { timeout: 10_000 });
   });
+
+for (const w of [1366, 1920])
+  test(`Settings' sections stand one under another, at ${w}`, async ({ page }) => {
+    await songs(page, w, 1000); await page.goto('/settings');
+    await expect(page.locator('.sp > .panel.set').nth(5)).toBeVisible({ timeout: 20_000 });
+    const at = await page.locator('.sp > .panel.set').evaluateAll((els) => (els as HTMLElement[]).filter((e) => e.offsetHeight > 0).map((e) => ({ left: e.offsetLeft, top: e.offsetTop, bottom: e.offsetTop + e.offsetHeight })));   // (where they are laid out: they slide in as they come into view)
+    await page.screenshot({ path: `test-results/shots/settings-${w}.png`, fullPage: true });
+    expect(at.length).toBeGreaterThan(5);
+    expect(new Set(at.map((r) => r.left)).size).toBe(1);
+    for (let i = 1; i < at.length; i++) expect(at[i].top).toBeGreaterThanOrEqual(at[i - 1].bottom);
+  });

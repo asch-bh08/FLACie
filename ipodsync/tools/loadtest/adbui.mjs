@@ -104,8 +104,9 @@ export function typeText(s) {
   // a slow emulator still types when the command is back, so an address is waited for (22 Dec); and it can lose the end for good ("http://10.0.2.2:",
   // 23 Dec, the viz and devices walks, then "Can't reach the server"): once the field stands still, what is missing is typed after it
   let was = null;
-  if (/^https?:/.test(s)) for (let i = 0; i < 14; i++) {
-    const rest = missing(s, (dump() ?? []).map((n) => n.text || label(n) || '')); if (rest === '') return;
+  // (every longer text, 26 Dec: "contact daft punk" came in as "contact daft p" and the walk searched for that)
+  const url = /^https?:/.test(s); if (url || s.length >= 8) for (let i = 0; i < (url ? 14 : 6); i++) {
+    const rest = missing(s, (dump() ?? []).map((n) => n.text || label(n) || '')); if (rest === '' || (rest === null && !url && i > 1)) return;
     if (rest && rest === was) { sh(`input text '${rest}'`); was = null; } else was = rest;
     sh('sleep 0.4');
   }

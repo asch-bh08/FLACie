@@ -5,7 +5,7 @@
 // Its own flags go before cold-start.mjs's defaults: --starts 8, --modes installed,profile, --no-queue. Each build once and compiled, to stay short;
 // --rounds 2: both twice in turns, for a difference smaller than the machine's own noise. --no-feel: the starts only.
 // --only after (or before): that build alone, about half the time.
-// --page Radio: opening that one page only (its name in feel.mjs's PAGES).
+// --page Radio: opening that one page only (its name in feel.mjs's PAGES). --page scroll: only scrolling Home, Songs and Library, each frame split into the app's work and the drawing.
 const apks = String(process.env.MF_APKS ?? '').split(',').filter(Boolean), has = (n) => process.argv.includes('--' + n);
 if (!has('apks')) {
   if (apks.length < 2) { console.log('FAIL nothing to compare: set MF_APKS=old.apk,new.apk'); process.exit(2); }

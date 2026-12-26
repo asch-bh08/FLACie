@@ -31,7 +31,7 @@ Asks: 4l2, 4l1, 4i2, 4l0, 4k6, 4j6, 4i7, 3t3
 
 Both branches together, the red tests by the rule for red tests, website out, then the beta. 4i2 and 4l1 stay open for batch 5 after it. Nothing else until both are out.
 
-Written at the end: 
+Written at the end: (26 Dec) out: beta 149.115 at 15:28 UTC, the website twice, the second time at 19:25 with Now Playing and the evening's repairs (d69da2aaa). The phone's side of that second part comes with the next beta. 4i2 and 4l1 stay open for batch 5.
 
 ## 1. Home
 26 to 27 Dec · a2
@@ -67,7 +67,7 @@ Written at the end:
 
 Asks: 4k7, 4i4, 1d0, 1g2, 1g9, 1h4, 3s5
 
-Written at the end: (26 Dec, not finished) every part done: 1d0, 1g2, 1h4. Open on the phone only, each a picture somebody has to look at: 4k7 parts 1, 3, 4, 5; 4i4 part 7; 1g9 part 3; 3s5 part 6. 3s5 part 4 (the same words on both sides) is open too. The station walk of 26 Dec had one red: five seconds after another song was put on, the station still counted the phone as listening. Cause not known; the walk now says how long leaving takes and runs again.
+Written at the end: (26 Dec, not finished) closed: 4k7, 4i4, 3s5. Every part done: 1d0, 1g2, 1h4. Open on the phone only: 1g9 part 3, a picture somebody has to look at. The station walk of 26 Dec had one red: five seconds after another song was put on, the station still counted the phone as listening. Cause not known; the walk now says how long leaving takes and runs again.
 
 ## 5. Speed, the phone first
 28 to 30 Dec · a1 and a3

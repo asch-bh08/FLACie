@@ -5,6 +5,7 @@
 //     --only="part of a test's name"   just those tests of the specs, while repairing one: the whole spec still has to pass before it lands
 //   node squad/test/check.mjs --walk "smoke-android.mjs" "moves-android.mjs --only 1A"   phone walks on GitHub's machines: up to 6 at once, an emulator each
 //   node squad/test/check.mjs --why <run id> [...]   what a run says so far, any account's, tests or walks: how far it is, each red test with its reason (instead of gh run view and its log)
+//   node squad/test/check.mjs --runs [branch or commit ...]   the newest runs in a line each, a finished one with its red lines; reads GitHub's public pages, so it also works when the questions of the hour are used up
 //   --replace   kill your run that is still going and start this one: only when its commit is known to be broken
 //   --no-wait   start it and come back later: the same command again picks the running one up
 // A pass is remembered by the code itself: the same code is never tested twice. Exit 0 = passed, 1 = failed, 2 = could not run.
@@ -16,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Refused, cli, gitIn, sleep, withLock } from '../board/lib.mjs';
+import { listed, said } from './run-pages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), git = gitIn(root), smoke = path.join(root, 'ipodsync/tests/web-smoke');
 const args = process.argv.slice(2), flag = (n) => args.includes('--' + n), only = args.find((a) => a.startsWith('--only='))?.slice(7), names = args.filter((a) => !a.startsWith('--')).map((a) => a.trim());
@@ -26,7 +28,9 @@ const text = (s) => String(s ?? '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s
 /** GitHub's public answers; signed in when gh is (more questions an hour), else as anyone. */
 async function api(p) {
   const g = spawnSync('gh', ['api', p], { encoding: 'utf8', windowsHide: true, maxBuffer: 32 << 20 }); if (g.status === 0) return JSON.parse(g.stdout);
-  const r = await fetch(`https://api.github.com/${p}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'check' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Refused(r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0' ? `GitHub answers no more questions until ${new Date(Number(r.headers.get('x-ratelimit-reset')) * 1000).toTimeString().slice(0, 5)} (60 an hour without gh): build on, look again then` : `GitHub says ${r.status}`, 2); return r.json();
+  const list = /\/actions\/workflows\/([^/]+)\/runs\?branch=([^&]+)/.exec(p);
+  const r = await fetch(`https://api.github.com/${p}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'check' }, signal: AbortSignal.timeout(20000) }); if (r.status === 403 && list) return { workflow_runs: await listed(SLUG, { file: list[1], branch: decodeURIComponent(list[2]) }) };   // (a run is started and found again without them)
+  if (!r.ok) throw new Refused(r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0' ? `GitHub answers no more questions until ${new Date(Number(r.headers.get('x-ratelimit-reset')) * 1000).toTimeString().slice(0, 5)} (60 an hour without gh): build on, look again then` : `GitHub says ${r.status}`, 2); return r.json();
 }
 async function failures(id) {
   const jobs = (await api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`)).jobs, out = [], flaky = []; let tests = 0;
@@ -107,12 +111,24 @@ async function onEmulators() {
   return r.conclusion === 'success' ? 0 : 1;
 }
 
+/** The newest runs from the public page: whose, how far, and what a finished one said. */
+async function runs() {
+  const all = (await listed(SLUG)).filter((r) => !names.length || names.some((n) => r.head_sha.startsWith(n) || r.head_branch.includes(n))).slice(0, names.length ? 8 : 25);
+  const words = await Promise.all(all.map((r) => names.length && r.status === 'completed' ? said(SLUG, r.id).catch((e) => [String(e.message)]) : []));
+  all.forEach((r, i) => { console.log(`${r.id} ${(r.conclusion ?? r.status).toUpperCase()} ${r.head_sha.slice(0, 7)} ${r.head_branch}, ${r.conclusion ? r.took : `${Math.round((Date.now() - Date.parse(r.created_at)) / 60000)} min`}`); for (const l of words[i].slice(0, 25)) console.log(`   ${l}`); });
+  if (!all.length) console.log('no such run among the newest 25'); return 0;
+}
+
 /** Any run in a few lines, one still going too: what is red already can be repaired while the rest goes on. */
 async function why() {
   if (!names.length || names.some((n) => !/^\d+$/.test(n))) throw new Refused('--why <run id>: the number at the end of the run\'s address', 2);
   let red = 0;
   for (const id of names) {
-    const [r, all, f] = await Promise.all([api(`repos/${SLUG}/actions/runs/${id}`), api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`), failures(id)]), done = all.jobs.filter((j) => j.status === 'completed'), min = Math.round((Date.parse(r.status === 'completed' ? r.updated_at : new Date().toISOString()) - Date.parse(r.run_started_at)) / 60000);
+    let got; try { got = await Promise.all([api(`repos/${SLUG}/actions/runs/${id}`), api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`), failures(id)]); } catch (e) {
+      if (!/no more questions/.test(e.message)) throw e;   // the page says less (not which parts are still going), but it always answers
+      const l = await said(SLUG, id), bad = l.filter((x) => !/passed, exit 0|^\d+ passed/.test(x)); console.log(`${id}, from its public page (${/until \S+/.exec(e.message)?.[0] ?? ''} no more questions): ${l.length ? '' : 'nothing said yet'}`); for (const x of l.slice(0, 25)) console.log(`- ${x}`); red += bad.length; continue;
+    }
+    const [r, all, f] = got, done = all.jobs.filter((j) => j.status === 'completed'), min = Math.round((Date.parse(r.status === 'completed' ? r.updated_at : new Date().toISOString()) - Date.parse(r.run_started_at)) / 60000);
     console.log(`${(r.conclusion ?? r.status).toUpperCase()} ${r.head_sha.slice(0, 9)} on ${r.head_branch}, ${min} min, ${done.length} of ${all.jobs.length} parts done, ${f.tests} passed`);
     const going = all.jobs.filter((j) => j.status !== 'completed').map((j) => j.name.replace(/^run \/ /, '')); if (going.length) console.log(`still going: ${going.join(', ').slice(0, 300)}`);
     if (f.flaky.length) console.log(`flaky (passed the second time): ${f.flaky.join(' | ').slice(0, 400)}`);
@@ -165,5 +181,5 @@ async function onThisPC() {
     for (const b of bad.slice(0, 10)) console.log(`- ${b}`); return bad.length ? 1 : 0;
   }, 20 * 60000);
 }
-if (flag('help')) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 11).filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); process.exit(0); }   // (it started a whole run, 24 Dec)
-await cli(() => flag('why') ? why() : flag('here') ? onThisPC() : flag('walk') ? onEmulators() : onGitHub());
+if (flag('help')) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 12).filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); process.exit(0); }   // (it started a whole run, 24 Dec)
+await cli(() => flag('runs') ? runs() : flag('why') ? why() : flag('here') ? onThisPC() : flag('walk') ? onEmulators() : onGitHub());

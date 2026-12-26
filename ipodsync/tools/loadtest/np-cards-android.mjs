@@ -85,9 +85,10 @@ const inset = (type) => { const m = new RegExp(`type=${type}[^\\n]*?frame=\\[\\d
 /** 1n8: the largest step between two neighbouring rows round each bar: a glow or a fade goes by one or two at a time, a band by all of it at once. */
 function bands(name) {
   const s = screen(), up = inset('statusBars') || Math.round(24 * DP), bar = inset('navigationBars'), down = bar || Math.round(24 * DP);   // (a tablet has Android's own row of apps down there, higher than a gesture bar and not FLACie's: read down to it)
+  const side = bar > 32 * DP ? Math.round(30 * DP) : 2;   // (and Android rounds the screen's corners above that row of apps, in its own white)
   const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
   for (const [where, from, to] of [['status bar', Math.max(2, up - 40), up + 60], ['gesture bar', s.h - down - 60, bar > 32 * DP ? s.h - bar - 3 : s.h - 3]]) {
-    let most = 0, at = 0; for (let y = from; y < to; y++) { const d = far(s.row(y), s.row(y + 1)); if (d > most) { most = d; at = y; } }
+    let most = 0, at = 0; for (let y = from; y < to; y++) { const x = where === 'gesture bar' ? side : 2, d = far(s.row(y, x, x + 12), s.row(y + 1, x, x + 12)); if (d > most) { most = d; at = y; } }
     check(`${name}, 1n8: no hard band at the ${where}`, most <= 8, `largest step ${most.toFixed(1)} of 255, at ${at} of ${s.h}`);
   }
 }
@@ -206,7 +207,10 @@ async function graphs(size, wide) {
   snap(`${size}-wall`); noCover(`${size}, the wall`, u, u.filter((x) => GRAPHS.test(label(x))), wide);
   for (const name of ['Ribbons', 'Aura']) {
     u = await onTheWall(await wall() ?? [], (x) => label(x) === name, name === 'Ribbons');
-    if (u && W < 800) { await wallDrag(u); u = (await read()); if (!u.some((x) => label(x) === name)) u = await onTheWall(u, (x) => label(x) === name, true) ?? u; }   // (a low screen: off the wall's very edge, where a tap lands on what is under it)
+    for (let i = 0; u && W < 800 && i < 4; i++) {   // (a low screen shows two rows, and a tile at the wall's edge is under the song's line: the finger brings this one to the wall's middle)
+      const t = onWall(u).find((x) => label(x) === name), foot = u.find((x) => label(x) === 'Back to the cover'), aim = 74 * DP + ((foot?.y1 ?? H * .5) - 74 * DP) / 2; if (!t || Math.abs(t.cy - aim) < 40 * DP) break;
+      const by = Math.max(-130 * DP, Math.min(130 * DP, aim - t.cy)), from = aim - by / 2; sh(`input swipe ${Math.round(W / 2)} ${Math.round(from)} ${Math.round(W / 2)} ${Math.round(from + by)} 1200`); await sleep(900); u = await read();
+    }
     const tile = u?.find((x) => label(x) === name); if (!tile) { check(`${size}: ${name} is on the wall`, false, words(dump())); continue; }
     tapNode(tile); await sleep(2000);
     u = await read(); const g = graphNode(u);

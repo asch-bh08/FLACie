@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.heightIn
@@ -366,6 +367,13 @@ internal object LoudLabel { fun pick(room: Float, full: Float): String = if (ful
 /** Room at each side of a graph with numbers, behind the player and on its own page. */
 internal const val GRAPH_SIDE = 16f
 
+/** Goes out to nothing over the last 40 dp at both sides. */
+private fun Modifier.sidesOut(): Modifier = graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val f = minOf(40.dp.toPx() / size.width, .25f)
+    drawRect(Brush.horizontalGradient(0f to Color.Transparent, f to Color.Black, 1f - f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+}
+
 /** The chosen graph under the whole player, edge to edge, from the top of the screen down to the song's name; it grows out of the wall as it opens. */
 @Composable
 internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean, accent: Color, tone: Color, ground: Color, modifier: Modifier) {
@@ -374,10 +382,13 @@ internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean
     val grow = remember { androidx.compose.animation.core.Animatable(if (Tweaks.motion) .72f else 1f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .72f, stiffness = 260f)) }
     var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    Box(modifier.onGloballyPositioned { top = it.positionInRoot().y }) {
+    // beside the cover (a tablet) its sides are no screen edges: a glow cut straight there stood as a lighter box on the page, so it goes out
+    var beside by remember { mutableStateOf(false) }
+    Box(modifier.onGloballyPositioned { top = it.positionInRoot().y; beside = it.size.width < it.findRootCoordinates().size.width }) {
         val h = with(androidx.compose.ui.platform.LocalDensity.current) { (pick.foot - top).toDp() }
         val under = VizCover.top(mode).dp
         if (h > 80.dp) Box(Modifier.fillMaxWidth().height(h).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .72f) / .28f).coerceIn(0f, 1f) }
+            .then(if (beside && mode in EDGE_GRAPHS) Modifier.sidesOut() else Modifier)
             // the graphs with numbers get room at both sides so none is cut by the screen's edge (owner, 18 Dec, 2h5: Loudness "…"); Dust and Aura are pictures and stay edge to edge
             .padding(top = under)
             .padding(horizontal = if (mode in EDGE_GRAPHS) 0.dp else GRAPH_SIDE.dp)) { LiveGraph(mode, analysis, playing, h - under, accent, tone, ground) }
@@ -417,7 +428,7 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
                     Box(Modifier.vizIn(i).lively().fillMaxWidth().height(tileH).clip(shape).background(VizTile)
                         .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
                         Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
-                        KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 7.dp))
+                        KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 7.dp))
                     }
                 }
                 item(key = "cover", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { VizCoverRow(accent, groundC, Modifier.vizIn(graphs.size)) }

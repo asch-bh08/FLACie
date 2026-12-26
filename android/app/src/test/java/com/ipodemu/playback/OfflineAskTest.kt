@@ -172,10 +172,10 @@ class OfflineAskTest {
     }
 
     @Test fun aQuestionTheServerIsNeededForSaysWhy() {
-        val a = OfflineAsk.answer("what is this song", OfflineAsk.Why.NO_SIGNAL, lib(heads))
+        val a = OfflineAsk.answer("what is the weather", OfflineAsk.Why.NO_SIGNAL, lib(heads))
         assertEquals(DjAskDo.NONE, a.doThis)
         assertEquals("No signal. I can play your downloads: say play and a song, album, artist or playlist.", a.say)
-        assertEquals("I couldn't reach the server.", OfflineAsk.answer("what is this song", OfflineAsk.Why.NO_SERVER, lib()).say)
+        assertEquals("I couldn't reach the server.", OfflineAsk.answer("what is the weather", OfflineAsk.Why.NO_SERVER, lib()).say)
     }
 
     @Test fun politeWordsAndTheDjAreIgnored() {

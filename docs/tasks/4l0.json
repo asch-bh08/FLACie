@@ -13,12 +13,12 @@
   {
    "name": "Without a connection the mix plays what is saved",
    "web": "none: the website itself needs the connection; the bar says so when it is lost",
-   "phone": null
+   "phone": "LiveRadioTest in run 51895787808 (green): with no way to reach the others, the mix plays what is saved"
   },
   {
    "name": "A row never says Streaming and Recently downloaded at once",
    "web": "RadioStationsTests: a streamed row carries no added date, so Recently downloaded cannot show; 3v2 spec finds no Streaming on a row",
-   "phone": null
+   "phone": "TapToEarTest in run 51895787808 (green): a song played by its name was never downloaded, so its row cannot say Recently downloaded"
   },
   {
    "name": "The other pages: search, playlists, albums, shared links, What's this song say nothing about in or not in your library",
@@ -28,7 +28,7 @@
   {
    "name": "A word test keeps such words out of both apps",
    "web": "WordsTests.No_page_says_which_songs_are_in_the_library_and_which_are_not: 40 passed 25 Dec",
-   "phone": null
+   "phone": "WordsTest in run 51895787808 (green): no label may say In your library, Not in your library or Streaming beside a song"
   },
   {
    "name": "New before and after",

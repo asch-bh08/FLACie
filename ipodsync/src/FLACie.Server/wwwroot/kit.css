@@ -142,6 +142,13 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .k-search, .top-search { box-sizing: border-box; height: 48px; border-radius: 24px; background: var(--surface-2); border: 1px solid var(--k-rim); box-shadow: none; }
 .k-search:focus-within, .top-search:focus-within { background: var(--surface-2); border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
 @media (max-height: 700px), (max-width: 360px) { .k-search, .top-search { height: 44px; } }
+/* the search box at the top of a narrow phone (3g7, 26 Dec): its two buttons left 4 to 35 px to type in. They stand closer, and make room while there are words in it */
+@media (max-width: 480px) {
+  .topbar .sbox-top > .top-search { padding: 0 2px 0 10px; gap: 2px; }
+  .topbar .sbox-top > .top-search > .icon-btn { width: 38px; min-width: 38px; margin: 0; }
+  .topbar .sbox-top > .top-search:has(> [aria-label="Clear search"]) > .icon-btn:not([aria-label="Clear search"]) { display: none; }
+}
+@media (max-width: 350px) { .topbar .sbox-top > .top-search > .ic { display: none; } }
 
 /* ---------------------------------------------------------------- the settings family (ONE APP 1d: Settings, Account, Downloads, sign-in, headphone test):
    their buttons are the kit's small button (44, r16, sans 15/600; primary = the accent, danger = red outline), their choices and tabs the small

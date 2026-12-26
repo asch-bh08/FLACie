@@ -7,8 +7,8 @@
 //                                                        merge-base with origin/ui/living-sleeve, plus uncommitted and new files
 //   node ipodsync/tools/fit/fit.mjs --every              every width from 300 to 2000 px in 20 px steps, at a short and a tall height, layout
 //                                                        checks only (no pictures); each problem once, with the widths it shows at
-//   node ipodsync/tools/fit/fit.mjs --changed --every --gate    what ship-web.sh runs before a deploy: fails only on problems that are not in
-//                                                        baseline.txt (today's known ones). --write-baseline adds this run's problems to it.
+//   node ipodsync/tools/fit/fit.mjs --changed --every --gate    what ship-web.sh runs before a deploy: fails on any problem. There is no list of
+//                                                        known ones any more (3g7): repair the page
 //   node ipodsync/tools/fit/fit.mjs --quiet              only the quieter pages of pages.mjs, at the usual sizes (GitHub's fit check walks them beside --every)
 //   options: --web-only | --phone-only   --phone-run (run the emulator part too, at the same time as the web part, through the heavy-job queue)
 //            --sizes 390x844,S22-360x780   --zoom 125,150 (browser zoom on top of each size)   --workers 4   --no-build (reuse the last build)
@@ -52,7 +52,6 @@ const WEB = Number(process.env.WEB_PORT || 5391), MOCK = Number(process.env.MOCK
 const BASE = `http://127.0.0.1:${WEB}`;
 const EVERY = flag('every');
 const SHOTS = flag('shots') || (!EVERY && !flag('no-shots') && !flag('gate')) || flag('look') || flag('look-save');
-const BASELINE = path.join(here, 'baseline.txt');
 let playlistHref = null;
 
 // Playwright from the web specs' own install (this checkout's, else the main checkout's)
@@ -185,20 +184,11 @@ async function webSweep() {
   await browser.close(); stop();
 
   const lines = report(found).concat(look);
-  // the gate: only problems that are not in the baseline count
-  const known = fs.existsSync(BASELINE) ? new Set(fs.readFileSync(BASELINE, 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#'))) : new Set();
-  if (flag('write-baseline')) {
-    const all = new Set([...known, ...lines.flatMap((l) => l.keys)]);
-    fs.writeFileSync(BASELINE, '# fit.mjs --gate lets these through (known on ' + new Date().toISOString().slice(0, 10) + '; fix them, then take their lines out). kind | page | what\n' + [...all].sort().join('\n') + '\n');
-    console.log(`web: baseline.txt now has ${all.size} known problems`);
-  }
-  let shown = lines;
-  if (flag('gate')) shown = lines.filter((l) => l.keys.some((k) => !known.has(k)));
-  for (const l of shown) console.log((flag('gate') ? 'fit: NEW ' : 'fit: ') + l.line.replace(/^fit: /, ''));
+  for (const l of lines) console.log((flag('gate') ? 'fit: NEW ' : 'fit: ') + l.line.replace(/^fit: /, ''));
   if (SHOTS && !EVERY) console.log(`web: pictures in ${OUT} (one per page)`);
-  console.log(`fit: ${shown.length} ${flag('gate') ? `new problems (${lines.length - shown.length} known ones in baseline.txt let through)` : 'problems'} (web ${Math.round((Date.now() - t0) / 1000)} s)`);
-  if (flag('gate') && shown.length) console.log('FAILED: fit');
-  return shown.length;
+  console.log(`fit: ${lines.length} ${flag('gate') ? 'new problems' : 'problems'} (web ${Math.round((Date.now() - t0) / 1000)} s)`);
+  if (flag('gate') && lines.length) console.log('FAILED: fit');
+  return lines.length;
 }
 
 /** Signs in once (the windows share it), presses Done on Home's setup guide as the owner's account has it, and makes a playlist to look at. */
@@ -358,7 +348,7 @@ async function sweepEvery(win, { pages: ps, height: [hn, h] }, found) {
   await untuck(win); await widths(p.id, '3-bar-again');
 }
 
-/** The found problems as lines: the same problem on several pages, states and sizes is one line. Each line keeps its baseline keys. */
+/** The found problems as lines: the same problem on several pages, states and sizes is one line. */
 function report(found) {
   const merged = new Map();
   for (const f of found) {
@@ -377,8 +367,7 @@ function report(found) {
   return [...merged.values()].map((m) => {
     const pg = m.pages.size >= walked && walked > 3 ? 'every page' : [...m.pages].join(',');
     const where = EVERY ? Object.entries(m.ws).map(([hn, ws]) => `${ranges(ws)} (${hn})`).join('; ') : [...m.sizes].sort((a, b) => order(a) - order(b) || a.localeCompare(b)).join(' ');
-    const what = m.detail.replace(/ is \d+x\d+$/, '').replace(/ ends \d+px/, ' ends');
-    return { line: `fit: ${pg} [${[...m.states].sort().join(',')}] @ ${where}: ${m.kind}: ${m.detail}`, keys: [...m.pages].map((p) => `${m.kind} | ${p} | ${what.replace(/\d{2,}/g, '#')}`) };
+    return { line: `fit: ${pg} [${[...m.states].sort().join(',')}] @ ${where}: ${m.kind}: ${m.detail}` };
   }).sort((a, b) => a.line.localeCompare(b.line));
 }
 
@@ -556,7 +545,7 @@ async function lookGuard(browser, shots) {
         for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 60) d++;
         return d / (p.length / 4);
       }, [pathToFileURL(old).href, pathToFileURL(f).href]);
-      if (share > 0.005) lines.push({ line: `fit: ${pg} [${s}] @ ${sz}: look-changed: ${(share * 100).toFixed(1)}% of the picture changed, though none of its files did (${path.basename(f)})`, keys: [`look-changed | ${pg} | ${s}`] });
+      if (share > 0.005) lines.push({ line: `fit: ${pg} [${s}] @ ${sz}: look-changed: ${(share * 100).toFixed(1)}% of the picture changed, though none of its files did (${path.basename(f)})` });
     }
   }
   await page.close();

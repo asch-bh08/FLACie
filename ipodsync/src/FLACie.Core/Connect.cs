@@ -434,7 +434,7 @@ public sealed class Connect : IDisposable
         var began = DateTime.UtcNow; var finding = ResolveManyAsync(ids);
         if (slow is not null && await Task.WhenAny(finding, Task.Delay(500)) != finding) slow();
         var resolved = await finding; var tracks = resolved.Select(x => x.Track).ToList(); var kept = resolved.Select(x => x.Id).ToList();
-        if (tracks.Count == 0 && !await AnswersAsync()) return $"Couldn’t reach your music server, so {s.Device} keeps playing";
+        if (tracks.Count == 0 && !await AnswersAsync()) return $"Couldn't reach your music server, so {s.Device} keeps playing";
         if (tracks.Count == 0) return $"“{s.Title}” can't be found, so it can't play here";
         // the other device may have gone to its next song meanwhile: the old one began here again at its last second (24 Dec). Asked again only when that can be
         if (DateTime.UtcNow - began > TimeSpan.FromSeconds(1) || s.DurationMs > 0 && Handover.StartAt(s.PositionMs, s.Paused, Ms(asOf), Ms(DateTime.UtcNow), s.DurationMs) >= s.DurationMs)
@@ -443,14 +443,14 @@ public sealed class Connect : IDisposable
         if (!ReferenceEquals(latest, s)) { s = latest; asOf = SessionsAsOf; }
         var idx = Handover.Place(ids, kept, s.ItemId ?? "");
         // (no answer about the very song that plays: another one began in its place, and the music there was stopped, 24 Dec)
-        if (kept[idx] != s.ItemId && !await AnswersAsync()) return $"Couldn’t reach your music server, so {s.Device} keeps playing";
+        if (kept[idx] != s.ItemId && !await AnswersAsync()) return $"Couldn't reach your music server, so {s.Device} keeps playing";
         // where the other device is now, not where it was at its last report, nor before finding the songs took its time (3k1: "10s behind")
         var at = Handover.StartAt(s.PositionMs, s.Paused, Ms(asOf), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), s.DurationMs);
         await p.PlayFromAsync(tracks, idx, kept[idx] == s.ItemId ? at : 0, false);
         // asked again when it did not get through, or both would play on (as the phone does)
         var stopped = false;
         foreach (var wait in (int[])[500, 1500, 4000, 0]) { if (stopped = await PostSafe($"/Sessions/{s.Id}/Playing/Stop", null)) break; await Task.Delay(wait); }
-        if (!stopped) return $"Couldn’t reach {s.Device}. It may still be playing there.";
+        if (!stopped) return $"Couldn't reach {s.Device}. It may still be playing there.";
         await Task.Delay(800); await LoadSessionsAsync();
         return kept[idx] == s.ItemId ? null : $"“{s.Title}” can't be found, so another song of that queue plays";
     }

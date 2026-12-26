@@ -887,7 +887,7 @@ fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: 
     LaunchedEffect(Unit) { try { first.requestFocus() } catch (_: Exception) {} }
     // the scrim fades in and the sheet slides up; tapping outside slides it down again before it is removed
     val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
-    val scrim = androidx.compose.animation.core.animateFloatAsState(if (shown.targetState) 1f else 0f, androidx.compose.animation.core.tween(220), label = "scrim")
+    val scrim = androidx.compose.animation.core.animateFloatAsState(if (shown.targetState) 1f else 0f, androidx.compose.animation.core.tween(if (shown.targetState) KitTokens.MOTION_OPEN_MS else KitTokens.MOTION_QUICK_MS), label = "scrim")
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun closeAnimated() { if (!shown.targetState) return; shown.targetState = false; scope.launch { kotlinx.coroutines.delay(230L); onDismiss() } }
     Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .6f * scrim.value)) }.pointerInput(Unit) { detectTapGestures { closeAnimated() } }) {

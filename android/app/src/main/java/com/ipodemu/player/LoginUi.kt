@@ -142,7 +142,7 @@ fun LoginScreen() {
         val low = maxHeight < 480.dp
         CoverWall(if (wide) 6 else 3, wide)
         AnimatedContent(step, Modifier.fillMaxSize(), label = "sign in", transitionSpec = {
-            val ms = if (Tweaks.motion) 280 else 0
+            val ms = if (Tweaks.motion) KitTokens.MOTION_PAGE_MS else 0
             (fadeIn(tween(ms)) + slideInVertically(tween(ms, easing = MoveEase)) { it / 12 }) togetherWith fadeOut(tween(ms / 2))
         }) { at ->
             // a phone: the ways in are a sheet over the wall, every step after it a whole page; a tablet: a card in the middle

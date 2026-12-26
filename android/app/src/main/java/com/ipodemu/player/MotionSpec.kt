@@ -12,10 +12,10 @@ object Moves {
     /** The spring: a small overshoot, then rest (Compose spring(dampingRatio, stiffness); StiffnessMediumLow is 400). */
     const val SPRING_DAMPING = 0.62f
     const val SPRING_STIFFNESS = 400f
-    /** The ease, for things that grow or fill (a progress bar, a width): ~320 ms. */
-    const val EASE_MS = 320
+    /** The ease, for things that grow or fill (a progress bar, a width), from the set web and phone share (design/tokens.json, 3r6). */
+    const val EASE_MS = KitTokens.MOTION_PAGE_MS
     /** Things that go away go quickly. */
-    const val EXIT_MS = 160
+    const val EXIT_MS = KitTokens.MOTION_QUICK_MS
 
     /** Only the first [STAGGER_CAP] things of a screen come in one after another, 40 ms apart (owner, 13 Dec, motion pick 4A); any after that
      *  come with the last, all within [STAGGER_TOTAL_MS]. */

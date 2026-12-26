@@ -1788,7 +1788,7 @@ private class MoreRow(val label: String, val icon: @Composable (Color) -> Unit, 
 private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav: PlayerNav, p: SleevePalette, onDismiss: () -> Unit, onOpen: (String) -> Unit, panes: Boolean = false, upNext: Boolean = false) {
     val app = LocalApp.current
     val ctx = LocalContext.current
-    val scrim = animateFloatAsState(if (open) 1f else 0f, tween(if (Tweaks.motion) 220 else 0), label = "moreScrim")
+    val scrim = animateFloatAsState(if (open) 1f else 0f, tween(if (Tweaks.motion) KitTokens.MOTION_OPEN_MS else 0), label = "moreScrim")
     // only whether there is a dim is composed, as in the kit's Sheet: read here, every row was composed again in each frame it opened (3f7)
     val dimmed by remember { androidx.compose.runtime.derivedStateOf { scrim.value > 0f } }
     val pull = rememberSheetPull(onDismiss)

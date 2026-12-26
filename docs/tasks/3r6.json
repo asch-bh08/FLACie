@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "No full-screen button beside Stop; the doubled buttons stay, as answered",
+   "web": "3r6-motion-set.spec: no full-screen button in the bar, the bar opens Now Playing; pick duplicates-2 closed as keep both",
+   "phone": "none: the phone's bar never had that button; pick duplicates-2 closed as keep both"
+  },
+  {
+   "name": "Menus, pop-ups, sheets and pages move in the one shared set of times",
+   "web": "3r6-motion-set.spec reads 160, 240, 300 ms from design/tokens.json on menu, dialog, DJ, toast, share, rows",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Fit run 51896672083 at GitHub: no finds left",
+   "phone": "none: only the length of moves changed, no sizes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

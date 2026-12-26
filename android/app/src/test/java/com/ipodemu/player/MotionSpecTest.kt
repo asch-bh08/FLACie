@@ -47,6 +47,7 @@ class MotionSpecTest {
         assertTrue(Moves.SPRING_DAMPING < 1f)        // under 1 overshoots
         assertTrue(Moves.SPRING_DAMPING > 0.5f)      // but settles without wobbling
     }
+    @Test fun the_everyday_moves_take_the_shared_times() { assertEquals(KitTokens.MOTION_PAGE_MS, Moves.EASE_MS); assertEquals(KitTokens.MOTION_QUICK_MS, Moves.EXIT_MS) }
     @Test fun exits_are_quicker_than_entrances() = assertTrue(Moves.EXIT_MS < Moves.EASE_MS)
 
     // ---- the morphing download button ----

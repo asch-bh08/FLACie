@@ -662,7 +662,7 @@ fun Sheet(
     val open = spec != null
     // starts closed, so a sheet composed already open still slides and fades in
     val scrim = remember { Animatable(0f) }
-    LaunchedEffect(open) { scrim.animateTo(if (open) 1f else 0f, tween(Moves.ms(if (open) 260 else Moves.EXIT_MS, Tweaks.motion), easing = MoveEase)) }
+    LaunchedEffect(open) { scrim.animateTo(if (open) 1f else 0f, tween(Moves.ms(if (open) KitTokens.MOTION_OPEN_MS else Moves.EXIT_MS, Tweaks.motion), easing = MoveEase)) }
     val shown = remember { MutableTransitionState(false) }
     shown.targetState = open
     // one step back where the sheet came from another (4d7), else closed. [onPick] closes this one at once, so the one it goes to is not closed after it

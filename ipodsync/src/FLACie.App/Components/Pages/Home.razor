@@ -701,7 +701,7 @@ else
 
     // ---- the grid: random picks of every kind, labelled (owner, 12 Dec: "…") ----
     List<Sel> grid = []; long gridFor = -1;
-    sealed record Dealt(int Seed, long At);
+    sealed record Dealt(int Seed, long At, Built Drawn);
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UserSession, Dealt> dealt = new();
     void BuildGrid(bool again = false)
     {
@@ -712,8 +712,29 @@ else
         // the page the server draws and the live one that takes its place a moment later deal the same picks (4i2, 24 Dec): each dealt its own, so the tiles changed as
         // the page went live and both sets of covers were fetched. The drawn page leaves its seed, the live one takes it, once
         var seed = Random.Shared.Next();
-        if (!RendererInfo.IsInteractive) dealt.AddOrUpdate(Session, new Dealt(seed, Environment.TickCount64));
-        else if (!again && grid.Count == 0 && dealt.TryGetValue(Session, out var d)) { dealt.Remove(Session); if (Environment.TickCount64 - d.At < 60_000) seed = d.Seed; }
+        if (!RendererInfo.IsInteractive) dealt.AddOrUpdate(Session, new Dealt(seed, Environment.TickCount64, new(default, shelves, moods, RepeatArtists)));
+        else if (!again && grid.Count == 0 && dealt.TryGetValue(Session, out var d)) 
+        {
+            dealt.Remove(Session);
+            if (Environment.TickCount64 - d.At < 60_000)
+            {
+                seed = d.Seed;
+                // and from the shelves it was drawn with: newer ones are ready by now after anything was heard, and the same seed dealt other picks from them (4i2, 25 Dec).
+                // The rows under the top take the newer ones, or Listen again lacked the songs just heard (3e3, 26 Dec)
+                if (d.Drawn.Shelves.Count > 0)
+                {
+                    var now = (shelves, moods, RepeatArtists);
+                    (_, shelves, moods, RepeatArtists) = d.Drawn;
+                    try { Deal(seed); } finally { (shelves, moods, RepeatArtists) = now; }
+                    return;
+                }
+            }
+        }
+        Deal(seed);
+    }
+    void Deal(int seed)
+    {
+        if (Session is null) return;
         var rnd = new Random(seed); var picks = new List<Sel>();
         T? OneOf<T>(IReadOnlyList<T> l) => l.Count == 0 ? default : l[rnd.Next(l.Count)];
         IReadOnlyList<Track> AlbumOf(Track t) => Lib.AlbumOf(t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t];

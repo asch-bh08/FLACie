@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Buttons, clipping, menus and pop-ups checked at every size and shape",
+   "web": "fit.mjs --pops, 26 Dec: every menu, sheet and pop-up on 40 pages at 11 sizes, 0 problems",
+   "phone": null
+  },
+  {
+   "name": "Web on a PC and on a phone, and the phone app",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

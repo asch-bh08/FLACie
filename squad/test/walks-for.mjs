@@ -85,6 +85,7 @@ export const PARTS = {
   'show-more-android.mjs': ['--sizes phone,tablet', '--sizes smallest,smallest-big-text'],   // (all four ran past the half hour)
   'np-cards-android.mjs': ['--sizes phone,smallest,smallest-big-text', '--sizes tablet,tablet-lying'],   // (five sizes come close to the half hour a walk has)
   'lyrics-timing-android.mjs': ['--part usual', '--part hard', '--part sizes'],
+  'link-search-android.mjs': ['--part results', '--part hard'],   // (26 Dec: stopped at the half hour with a third to go)
   'page-android.mjs': ['--page song-menu', '--page liked-page', '--page library-page', '--page long-play'],
   'theme-colour-android.mjs': ['--part usual', '--part sizes', '--part online'],   // (--part speed is read beside a release, by a person)
   'phone-bits-android.mjs': ['--parts profile,search,device,cover', '--parts bar,barhard', '--parts pull'],   // (all in one took over 45 minutes)

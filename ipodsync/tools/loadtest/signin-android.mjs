@@ -13,8 +13,8 @@ export async function seedProfile(mock, profile) {
   if (!r.ok) throw new Error('profile not seeded: HTTP ' + r.status);
 }
 
-/** From clean to signed in on Home; true when the sign-in screens went away. */
-export async function signIn(deviceMock) {
+/** From clean to signed in on Home; true when the sign-in screens went away. [justIn] is run at that very moment. */
+export async function signIn(deviceMock, justIn) {
   requireEmulator();   // it clears the app: only ever on an emulator
   sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
@@ -33,6 +33,7 @@ export async function signIn(deviceMock) {
   }
   if (!typed) throw new Error('Back left the sign-in page three times: nothing was signed in, so nothing was tested');
   const ok = !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
+  if (ok && justIn) await justIn();
   await sleep(5000);
   const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); }
   return ok;

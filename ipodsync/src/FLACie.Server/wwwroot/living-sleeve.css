@@ -1124,6 +1124,7 @@ body.np-open .dj-bar { display: none; }
 .dj-pop .dj-level input[type=range]::-moz-range-progress { height: 6px; border-radius: 6px; background: var(--np-accent, var(--accent)); }
 .dj-pop .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 16px; background: color-mix(in srgb, var(--ink, #fff) 10%, transparent); }
 .dj-pop .seg button { flex: 1 1 auto; min-height: 34px; padding: 0 10px; border: 0; border-radius: 13px; background: none; color: var(--ink-2, inherit); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+@media (max-width: 760px) { .dj-pop .seg button { min-height: 38px; } }   /* a finger needs it (3r5) */
 .dj-pop .seg button[aria-pressed="true"] { background: var(--np-accent, #e8774f); color: #1a120c; }
 .dj-pop .dj-pop-all { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; margin-top: 6px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink, #fff) 14%, transparent); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {

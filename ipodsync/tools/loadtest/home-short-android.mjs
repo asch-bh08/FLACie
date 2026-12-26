@@ -59,7 +59,8 @@ const dp = Number((String(sh('wm density')).match(/(\d+)\s*$/) || [0, 420])[1]) 
 // 4j5 (25 Dec): the greeting is said inside the search box for a few seconds as the app opens, then the week, then it is the search box again. Nothing on the page
 // stands lower for it. Read from pictures, not from the screen reader's list: that list waits until nothing moves any more, and the greeting had gone by then (three
 // tries, nothing seen, 25 Dec). A picture with the greeting has other words in the box and the same page under it.
-{ const HI = /^Good (morning|afternoon|evening)/, hint = (x) => /^Search( songs, albums, artists)?$/.test(x.text || ''), PY = `
+// The box is found by its field's name: its grey words are not in the list, and the tab named Search was taken for it (run 51828045083).
+const HI = /^Good (morning|afternoon|evening)/, HELLO_PY = `
 import sys, json
 from PIL import Image, ImageChops
 after = Image.open(sys.argv[1]).convert('L'); x1, x2, y1, y2, p1, p2 = map(int, sys.argv[2:8]); out = []
@@ -67,18 +68,28 @@ part = lambda im, b: sum(im.crop(b).point(lambda v: 255 if v > 40 else 0).histog
 for n in sys.argv[8:]:
     im = Image.open(n).convert('L')
     if im.size != after.size: continue
-    d = ImageChops.difference(im, after); ink = im.crop((x1, y1, x2, y2)).point(lambda v: 255 if v > 150 else 0).getbbox()
+    d = ImageChops.difference(im, after); ink = im.crop((x1, y1, x2, y2)).point(lambda v: 255 if v > 215 else 0).getbbox()
     out.append({'n': n, 'box': round(part(d, (x1, y1, x2, y2)), 4), 'page': round(part(d, (0, p1, after.size[0], p2)), 4), 'end': ink[2] + x1 if ink else 0, 'high': ink[3] - ink[1] if ink else 0})
 print(json.dumps(out))`;
+/** Starts the app anew and photographs it: the greeting's white words stand in the box for a while, the page under it as it is without them. [week]: the week's line after it. */
+async function hello(name, d, week = false, turn = 0) {
   sh(`am force-stop ${PKG}`); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); const t0 = Date.now(), shots = [];
-  while (Date.now() - t0 < 20000) { const n = path.join(SHOTS, `hello-${String(Date.now() - t0).padStart(5, '0')}.png`); shot(n); shots.push(n); await sleep(250); }
-  await sleep(6000); u = await look(); m = big(u); pic('hello-after'); check('after it the search box is itself again', u.some(hint) && !u.some((x) => HI.test(label(x)))); if (!m) process.exit(1);
-  const h = u.find(hint), box = u.find((x) => /^What's this song/.test(label(x))), end = box?.x1 ?? 820;
-  const got = JSON.parse(execFileSync('python', ['-I', '-c', PY, path.join(SHOTS, 'hello-after.png'), h.x1, end, h.y1 - 14, h.y2 + 14, h.y2 + 60, Math.round(m.y2), ...shots].map(String), { encoding: 'utf8' }));
-  const said = got.filter((x) => x.box > .01 && x.page < .02 && x.high > 0), all = got.map((x) => `${path.basename(x.n, '.png').slice(6)} ${x.box}/${x.page}`).join(', ');
-  check('the greeting is said when the app opens, and nothing on the page moves for it', said.length > 0, all);
-  check('...inside the search box, whole', said.length > 0 && said.every((x) => x.end < end - 4), said.map((x) => x.end).join(', ') + ` of ${end}`);
-  for (const x of got) if (x !== said[0] && x !== said.at(-1)) fs.rmSync(x.n, { force: true }); }
+  while (Date.now() - t0 < 20000) { const n = path.join(SHOTS, `hello-${name}-${String(Date.now() - t0).padStart(5, '0')}.png`); shot(n); shots.push(n); await sleep(100); }
+  await sleep(6000); const v = await look(), b = big(v), end = path.join(SHOTS, `hello-${name}-after.png`); shot(end);
+  const h = v.filter((x) => x.desc === 'Search' && x.cy < 400 * d).sort((a, z) => a.cy - z.cy)[0], me = v.find((x) => /^Account/.test(x.desc)), edge = Math.round((v.find((x) => /^What's this song/.test(label(x)))?.x1 ?? (me?.x1 ?? 0) - 8 * d));
+  check(`${name}: the search box and the big cover are there after it`, !!h && !!b && !!me && !v.some((x) => HI.test(label(x)))); if (!h || !b || !me) return v;
+  const got = JSON.parse(execFileSync('python', ['-I', '-c', HELLO_PY, end, h.x1, edge, Math.round(h.cy - 20 * d), Math.round(h.cy + 20 * d), Math.round(h.cy + 28 * d), b.y2, ...shots, end].map(String), { encoding: 'utf8' }));
+  const last = got.at(-1), said = got.filter((x) => x.box > .01 && x.page < .02 && x.high > 0), all = got.map((x) => `${path.basename(x.n, '.png').split('-').at(-1)} ${x.box}/${x.page}/${x.end}`).join(', ');
+  // (the emulator stood still for seconds just while it was said, 3439 to 9643 ms on 26 Dec: opened once more, nothing was seen either way)
+  if (!said.length && turn < 2) return hello(name, d, week, turn + 1);
+  check(`${name}: the greeting is said when the app opens, and nothing on the page moves for it`, said.length > 0, all);
+  check(`${name}: ...inside the search box, whole`, said.length > 0 && said.every((x) => x.end < edge - 4), said.map((x) => x.end).join(', ') + ` of ${edge}`);
+  check(`${name}: ...then it is the search box again`, last.high === 0 && got.at(-2).box < .01, `${got.at(-2).box}`);
+  if (week && said.length < 3) console.log(`(${name}: only ${said.length} picture(s) while it was said, a slow emulator: the week after it is not judged)`); else if (week) check(`${name}: ...and the week after the greeting`, said.some((x) => Math.abs(x.end - said[0].end) > 6 * d), said.map((x) => `${x.end}/${x.high}`).join(', '));
+  for (const x of got) if (x !== last && !said.includes(x)) fs.rmSync(x.n, { force: true });
+  return v;
+}
+u = await hello('phone', dp); m = big(u); if (!m) process.exit(1);
 check('no DJ button floats over Home (4k8)', !u.some((x) => /^Ask the DJ how$/.test(label(x))));
 check('no Play and no Spin button', !u.some((x) => /^(Play|Spin|Spinning)$/.test(label(x)) && x.cy < 1500));
 check('nothing touches the big cover', ring(u, m).length >= 3 && [...ring(u, m), by(u, 'Its songs'), by(u, 'Shuffle')].every((x) => x && gap(m, x) >= 7 * dp), `${ring(u, m).map((x) => Math.round(gap(m, x) / dp)).join(', ')} dp`);
@@ -122,5 +133,8 @@ for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720
     // (nothing plays under it: a song that ends puts what plays back in the middle, and the picked playlist was gone from under the check, 25 Dec)
     if (playing()) key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); await level(W, d); }
 }
+// 4j5 on every width and with big text; songs were played by now, so the week has something to say
+for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360'], ['720x1280', 360, 1, '320'], ['720x1280', 360, 1.5, '320-big'], ['1080x2400', 420, 2, 'biggest-text']]) {
+  sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(3000); await hello(name, dens / 160, name === '360'); }
 sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); sh(`am force-stop ${PKG}`);
 console.log(ok ? 'home-short: all passed' : 'home-short: FAILED'); process.exit(ok ? 0 : 1);

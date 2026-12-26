@@ -99,10 +99,33 @@ class CarRadioTreeTest {
     // Library holds what used to be the Albums and Artists tabs, with the lists a driver reaches for
     @Test fun libraryListsItsFoldersWithIcons() {
         val lib = BrowseTree.children(BrowseTree.LIBRARY, 0, 100, Src())
-        assertEquals(listOf("Shuffle all", "Albums", "Artists", "Liked songs", "Recently played", "Offline music"), lib.map { it.title })
+        assertEquals(listOf("Shuffle all", "Albums", "Artists", "Liked songs", "Recently played", "Recently added", "Offline music"), lib.map { it.title })
         assertTrue(lib.all { it.icon != null })
         assertTrue(lib.first { it.id == BrowseTree.ALBUMS }.grid && lib.first { it.id == BrowseTree.ARTISTS }.grid)
         assertTrue(BrowseTree.children(BrowseTree.RECENT, 0, 100, Src()).all { it.playable })
+    }
+
+    // as the phone's Recently added: the newest albums as covers, each opening to its songs
+    @Test fun recentlyAddedShowsTheNewestAlbumsAsCovers() {
+        val songs = listOf(t(1, "Blur", "Parklife", 1994), t(2, "Oasis", "Untitled"))
+        val src = object : BrowseSource by Src(songs = songs) { override fun newAlbums() = songs.reversed().map { com.ipodemu.library.Group(it.album, listOf(it), it.artKey) } }
+        val rows = BrowseTree.children(BrowseTree.ADDED, 0, 100, src)
+        assertEquals(listOf("Untitled", "Parklife"), rows.map { it.title }); assertTrue(rows.all { it.browsable && it.grid })
+        assertTrue(BrowseTree.children(BrowseTree.LIBRARY, 0, 100, src).first { it.id == BrowseTree.ADDED }.grid && BrowseTree.isFolder(BrowseTree.ADDED))
+        assertEquals("opens to its songs", 3, BrowseTree.children(rows[0].id, 0, 100, src).size)
+    }
+
+    // each mix's cover looked at every word of every song; the same songs come out when only those that hold the words are looked at
+    @Test fun aMixOfABigLibraryIsTheSameAndFound_quicker() {
+        val genres = listOf("Hip-Hop", "House; Dance", "R&B", "Rock", "Drum & Bass", "")
+        val all = List(10_000) { Track("p$it", "Song $it", "Artist ${it % 700} & The Band", "Album ${it % 1500} (Deluxe)", "Artist ${it % 700}", genres[it % 6], 1, 1, 180_000, 2000, true, null, 0, 0, TrackSource.JELLYFIN) }
+        fun st(q: String, l: List<Track>) = com.ipodemu.library.RadioStations.fromLibrary(q, l, 40)
+        val qs = listOf("hip hop", "Hip-Hop", "house", "r&b", "artist 7", "drum & bass", "deluxe", "rock", "band", "nothing like it")
+        for (q in qs) assertEquals(q, st(q, all), st(q, CarRadio.near(q, all)))
+        val rare = List(10) { "Artist ${it + 20}" }
+        fun ms(run: () -> Unit): Long { val t = System.nanoTime(); run(); return (System.nanoTime() - t) / 1_000_000 }
+        val before = ms { rare.forEach { st(it, all) } }; val after = ms { rare.forEach { st(it, CarRadio.near(it, all)) } }
+        println("car: ten mixes of 10,000 songs: $before ms, now $after ms"); assertTrue("$after of $before ms", after < before)
     }
 
     @Test fun anAlbumSaysItsArtistAndYear() {

@@ -1400,7 +1400,11 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                     // your live stations first: saved, then most played (owner, 14 Dec: "…")
                     LaunchedEffect(Unit) { SavedStations.load(app); FrequentStations.load(app) }
                     val mine = (SavedStations.list + FrequentStations.list).distinctBy { it.id }.take(6)
-                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // they arrive after the row is drawn, and a row holds on to the card it began with: put back at its start, or they stand out of sight to the left (1g9)
+                    val row = androidx.compose.foundation.lazy.rememberLazyListState()
+                    var led by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }   // (only when they arrive: a row you scrolled yourself stays where it is)
+                    LaunchedEffect(mine.firstOrNull()?.id) { val first = mine.firstOrNull()?.id?.toString() ?: return@LaunchedEffect; if (first != led) { led = first; if (row.firstVisibleItemIndex <= mine.size) row.scrollToItem(0) } }
+                    SideRow(Modifier.entranceRise(entrance, 1), state = row, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(mine.size, key = { "mine-" + mine[it].id }) { i ->
                             PopularStationCard(mine[i], snap, Modifier.width(140.dp)) {
                                 val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
@@ -1576,7 +1580,7 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
                         if (words.isNotEmpty()) KitTxt(words, KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
                     }
                 }
-                if (greets) SearchHello(quiet = typing || app.ui.homeSearching, hint) else hint()
+                if (greets && app.ui.loginMode.isNotEmpty()) SearchHello(quiet = typing || app.ui.homeSearching, hint) else hint()
             }
             androidx.compose.foundation.text.BasicTextField(field, { field = it; app.ui.searchQuery = it.text; if (it.text.isNotEmpty()) app.ui.homeSearching = true },
                 Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { typing = it.isFocused }.semantics { contentDescription = "Search" },
@@ -2224,7 +2228,7 @@ fun SharedWithYouHead(count: Int, modifier: Modifier = Modifier) {
 }
 
 /** A playlist's long-press menu: share it with someone on the same Jellyfin, or delete it (asked first). */
-private fun playlistSheet(app: com.ipodemu.App, nav: PlayerNav, p: com.ipodemu.library.UserPlaylist): SheetSpec {
+internal fun playlistSheet(app: com.ipodemu.App, nav: PlayerNav, p: com.ipodemu.library.UserPlaylist): SheetSpec {
     val ud = app.userData
     // someone else's (Shared with you): theirs to share or delete, so only opening it is offered here
     if (p.theirs) return SheetSpec(p.name, songCount(p.paths.size), listOf(SheetItem("Open", Glyph.LIST) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }))
@@ -4439,7 +4443,7 @@ private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
 }
 
 /** The Up Next screen lists the queue in its stored order: its row actions move a song in that order (the playing song keeps playing). */
-private fun queueRowSheet(app: App, t: Track, i: Int, current: Int, count: Int): SheetSpec {
+internal fun queueRowSheet(app: App, t: Track, i: Int, current: Int, count: Int): SheetSpec {
     val items = ArrayList<SheetItem>()
     if (app.player.canEditQueue) {
         if (com.ipodemu.playback.QueueEdit.playNextTarget(current, i) != null) items += SheetItem("Play next", Glyph.CHEVRON) { app.player.playNextInQueue(i) }

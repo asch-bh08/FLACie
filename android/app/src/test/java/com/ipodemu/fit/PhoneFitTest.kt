@@ -2,6 +2,7 @@ package com.ipodemu.fit
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.text.TextLayoutResult
@@ -18,6 +19,25 @@ import com.ipodemu.player.DetailKind
 import com.ipodemu.player.FitHooks
 import com.ipodemu.player.LibKind
 import com.ipodemu.player.Screen
+import com.ipodemu.player.catalogSongSheet
+import com.ipodemu.player.djPanelSheet
+import com.ipodemu.player.djSongSheet
+import com.ipodemu.player.downloadOptions
+import com.ipodemu.player.eqSheet
+import com.ipodemu.player.hiResAsk
+import com.ipodemu.player.makeVersionSheet
+import com.ipodemu.player.musicBrainzSheet
+import com.ipodemu.player.openTrackSheet
+import com.ipodemu.player.playlistPicker
+import com.ipodemu.player.playlistSheet
+import com.ipodemu.player.queueRowSheet
+import com.ipodemu.player.ratingSheet
+import com.ipodemu.player.sleepSheet
+import com.ipodemu.player.songInfoSheet
+import com.ipodemu.player.soundSheet
+import com.ipodemu.player.speedSheet
+import com.ipodemu.player.upNextSheet
+import com.ipodemu.player.volumeDialSheet
 import com.ipodemu.ui.MainActivity
 import org.junit.Rule
 import org.junit.Test
@@ -61,10 +81,28 @@ class PhoneFitTest {
     @Test fun quietBigText() { walk("quiet-S22-big-text", "w360dp-h780dp-xxhdpi", font = 1.3f, quiet = true) }
     @Test fun quietFoldOpen() { walk("quiet-Fold-open-750x832", "w750dp-h832dp-xxhdpi", quiet = true) }
     @Test fun quietLandscape() { walk("quiet-side-780x360", "w780dp-h360dp-land-xxhdpi", quiet = true) }
+    // the shapes nobody had looked at (3g6, 3r5, 26 Dec): the smallest phone with the biggest letters, a tablet upright and on its side, a tall narrow phone and the
+    // Fold shut, with both the usual pages and the quieter ones
+    @Test fun smallestBiggest() { walk("smallest-320x569-2x", "w320dp-h569dp-360dpi", font = 2f) }
+    @Test fun quietSmallestBiggest() { walk("quiet-smallest-320x569-2x", "w320dp-h569dp-360dpi", font = 2f, quiet = true) }
+    @Test fun tablet() { walk("tablet-800x1280", "w800dp-h1280dp-xhdpi") }
+    @Test fun quietTablet() { walk("quiet-tablet-800x1280", "w800dp-h1280dp-xhdpi", quiet = true) }
+    @Test fun tabletSide() { walk("tablet-side-1280x800", "w1280dp-h800dp-land-xhdpi") }
+    @Test fun quietTabletSide() { walk("quiet-tablet-side-1280x800", "w1280dp-h800dp-land-xhdpi", quiet = true) }
+    @Test fun tall() { walk("tall-360x880", "w360dp-h880dp-xxhdpi") }
+    @Test fun quietFoldClosed() { walk("quiet-Fold-closed-411x960", "w411dp-h960dp-xxhdpi", quiet = true) }
+    @Test fun hardLandscape() { walk("hard-side-780x360", "w780dp-h360dp-land-xxhdpi", hard = true) }
     // the hard cases (3t3): pages for what isn't there, empty lists, very long names, and nothing answering (no signal), on the smallest phone with text
     // twice the size and on a tablet. Nothing cut, and every drawn word in one of the shared sizes
     @Test fun hardSmallest() { walk("hard-smallest-320x569-2x", "w320dp-h569dp-360dpi", font = 2f, hard = true) }
     @Test fun hardTablet() { walk("hard-tablet-800x1280", "w800dp-h1280dp-xhdpi", hard = true) }
+    // the menus and pop-ups (3r5, 26 Dec): the pages were walked at every shape, what opens over them never was. Each from its first row to its last
+    @Test fun popsSmallestBiggest() { pops("pops-smallest-320x569-2x", "w320dp-h569dp-360dpi", font = 2f) }
+    @Test fun popsS22() { pops("pops-S22-360x780", "w360dp-h780dp-xxhdpi") }
+    @Test fun popsS22BigText() { pops("pops-S22-big-text", "w360dp-h780dp-xxhdpi", font = 1.3f) }
+    @Test fun popsLandscape() { pops("pops-side-780x360", "w780dp-h360dp-land-xxhdpi") }
+    @Test fun popsFoldOpen() { pops("pops-Fold-open-750x832", "w750dp-h832dp-xxhdpi") }
+    @Test fun popsTabletSide() { pops("pops-tablet-side-1280x800", "w1280dp-h800dp-land-xhdpi") }
     @Test fun everyWidth() {
         val all = LinkedHashMap<String, MutableList<Int>>()
         for (w in 300..1000 step 50) for (p in walk("w$w", "w${w}dp-h780dp-xxhdpi", gate = false)) all.getOrPut(p) { ArrayList() } += w
@@ -81,12 +119,88 @@ class PhoneFitTest {
         if (missing.isNotEmpty()) throw AssertionError("the size check never opens: ${missing.joinToString(", ")}")
     }
 
-    private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true, quiet: Boolean = false, hard: Boolean = false): List<String> {
+    /** With FIT_SHOTS=<folder> every page and menu is also saved as a picture, to look at without a phone. */
+    private fun shot(size: String, page: String) {
+        val dir = System.getenv("FIT_SHOTS")?.takeIf { it.isNotBlank() } ?: return
+        rule.runOnUiThread {
+            val views = android.view.inspector.WindowInspector.getGlobalWindowViews().filter { it.width > 0 && it.height > 0 }
+            val all = android.graphics.Bitmap.createBitmap(views.maxOf { it.width }, views.maxOf { it.height }, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(all)
+            for (v in views) { val at = IntArray(2); v.getLocationOnScreen(at); canvas.save(); canvas.translate(at[0].toFloat(), at[1].toFloat()); v.draw(canvas); canvas.restore() }
+            val to = File(dir, "$size-${page.replace(Regex("[^A-Za-z0-9]+"), "-")}.jpg").apply { parentFile?.mkdirs() }
+            to.outputStream().use { all.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        }
+    }
+
+    private fun pops(size: String, qualifiers: String, font: Float = 1f) { walk(size, qualifiers, font, pops = true) }
+
+    /** Every menu and pop-up over its page: opened, looked at, scrolled on to its last row. */
+    private fun walkPops(size: String, app: App, songs: List<Track>, listId: String, online: com.ipodemu.library.WebCatalog.Song): List<String> {
+        val nav = FitHooks.nav ?: error("no nav")
+        val t = songs[2]
+        val d = app.resources.displayMetrics
+        fun roots() = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true)
+        fun settle(ms: Long = 1500) { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }
+        fun tap(what: String) {
+            val b = PhoneFit.button(roots(), what) ?: throw AssertionError("$size: no button \"$what\" to open its menu with")
+            rule.runOnUiThread { b.config[SemanticsActions.OnClick].action?.invoke() }
+        }
+        fun player() { rule.runOnUiThread { nav.nowPlaying = true }; settle() }
+        fun ui(what: () -> Unit) { rule.runOnUiThread { what() } }
+        val list = app.userData.playlists.first { it.id == listId }
+        val menus: List<Pair<String, () -> Unit>> = listOf(
+            "song menu" to { ui { openTrackSheet(app, nav, t) } },
+            "song menu, more" to { ui { openTrackSheet(app, nav, t) }; settle(); ui { nav.sheet?.more?.onClick?.invoke() } },
+            "song info" to { ui { nav.sheet = songInfoSheet(t) } },
+            "add to playlist" to { ui { nav.sheet = playlistPicker(app, nav, t) } },
+            "rate" to { ui { nav.sheet = ratingSheet(app, t) } },
+            "the DJ and this song" to { ui { nav.sheet = djSongSheet(app, t) } },
+            "hi-res" to { ui { nav.sheet = hiResAsk(app, t) } },
+            "make a version" to { ui { nav.sheet = makeVersionSheet(app, nav, t, "fit2") } },
+            "fix the match" to { ui { musicBrainzSheet(app, nav, t) } },
+            "a song not in the library" to { ui { catalogSongSheet(app, nav, online.artist, online.title, online.album, online.durationMs) } },
+            "save offline" to { ui { nav.sheet = downloadOptions(app, nav, songs.take(25), listId, list.name) } },
+            "playlist" to { ui { nav.sheet = playlistSheet(app, nav, list) } },
+            "row of Up next" to { ui { nav.sheet = upNextSheet(app, t, 2, 2, songs.size, more = true, current = false) } },
+            "row of the queue" to { ui { nav.sheet = queueRowSheet(app, t, 2, 0, songs.size) } },
+            "DJ" to { ui { nav.sheet = djPanelSheet(app, nav) } },
+            "equaliser" to { ui { nav.sheet = eqSheet(app) } },
+            "volume" to { ui { nav.sheet = volumeDialSheet(app) } },
+            "speed" to { ui { nav.sheet = speedSheet(app) } },
+            "sleep timer" to { ui { nav.sheet = sleepSheet(app) } },
+            "sound" to { ui { nav.sheet = soundSheet(app) } },
+            // the same menus over the player, and the player's own
+            "player, more" to { player(); tap("More options") },
+            "player, DJ" to { player(); ui { nav.sheet = djPanelSheet(app, nav) } },
+            "player, equaliser" to { player(); ui { nav.sheet = eqSheet(app) } },
+            "account" to { tap("Account") },
+        )
+        val found = ArrayList<String>()
+        for ((name, open) in menus) {
+            ui { nav.sheet = null; nav.nowPlaying = false; app.ui.snack = null; go(Screen.Home) }
+            settle(); open(); settle()
+            val page = "menu: $name"
+            for (step in 0..12) {
+                val now = roots()
+                // the account's menu is a window of its own, the last one
+                val own = if (name == "account") now.last().takeIf { now.size > 1 }?.let { PhoneFit.all(it) }.orEmpty() else PhoneFit.menu(now)
+                shot(size, "$name-$step")
+                if (own.isEmpty()) { found += "not-open | $page | no menu came up"; break }
+                found += PhoneFit.check(now, PhoneFit.Ctx(page, d.density, d.widthPixels.toFloat(), d.heightPixels.toFloat()), own.map { it.id }.toSet())
+                val rest = own.firstOrNull { n -> n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { it.value() < it.maxValue() - 1f } == true && n.config.getOrNull(SemanticsActions.ScrollBy) != null } ?: break
+                rule.runOnUiThread { rest.config[SemanticsActions.ScrollBy].action?.invoke(0f, rest.size.height * .7f) }
+                settle(600)
+            }
+        }
+        return found.distinct()
+    }
+
+    private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true, quiet: Boolean = false, hard: Boolean = false, pops: Boolean = false): List<String> {
         RuntimeEnvironment.setQualifiers(qualifiers)
         if (font != 1f) RuntimeEnvironment.setFontScale(font)
         val app = RuntimeEnvironment.getApplication() as App
         // a signed-in phone past its first-run cards and hints (they show once; the pages are what is checked)
-        app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true
+        app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true; app.prefs.djHoldTip = true
         app.ui.setLogin("account")
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)   // no "let FLACie notify" ask over the pages
         val songs = madeUpLibrary()
@@ -170,7 +284,8 @@ class PhoneFitTest {
                 "other-device" to { go(Screen.Home); app.connect.fitShow(listOf(com.ipodemu.library.JellyfinConnect.Session("s1", "The old laptop in the kitchen beside the window", "FLACie Web", "me", isSelf = false,
                     controllable = true, itemId = "a1", title = songs[0].title, artist = "Someone with quite a long name feat. Somebody Else", positionMs = 62_000, durationMs = 3_725_000, paused = false, queue = emptyList(), queueIndex = 0))) },
             )
-            run {
+            if (pops) found += walkPops(size, app, songs, list.id, online)
+            else run {
                 val d = app.resources.displayMetrics
                 for ((page, open) in pages) {
                     rule.runOnUiThread { FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.connect.fitShow(emptyList()); open() }
@@ -181,16 +296,12 @@ class PhoneFitTest {
                     // Now Playing covers the page: only what is in it is seen (the page under it stays in the screen reader's tree)
                     if (page == "np") roots.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Back to the start of the song\"" }?.let { roots = listOf(PhoneFit.screenOf(it, ctx)) }
                     if (page == "other-device" && roots.flatMap { PhoneFit.all(it) }.none { "Listening on" in PhoneFit.name(it) }) throw AssertionError("$size: the strip of the other device is not on the page")
-                    found += PhoneFit.check(roots, ctx)
+                    found += PhoneFit.check(roots, ctx); shot(size, page)
                     if (hard) offSize += offSizes(page, roots)
                 }
             }
         }
         if (offSize.isNotEmpty()) throw AssertionError("$size: text off the shared sizes:\n" + offSize.distinct().joinToString("\n"))
-        // the floating DJ button over the empty playlist's one button, on the smallest phone with text twice the size: not repaired, the button leaves every page (4j1, 25 Dec)
-        found.removeAll { it.startsWith("overlap | no-playlist |") && "Ask the DJ how" in it }
-        // and the same button stepping aside for a wide Play on a station's page, past the edge of the smallest phone: gone with the button too (4j1)
-        found.removeAll { it.startsWith("outside | radio-station |") && "\"Ask the DJ how\"" in it }
         if (gate) gate(size, found, found)
         return found
     }

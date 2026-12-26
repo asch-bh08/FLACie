@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { freshSongs } from './fresh-songs';
 
 // Two quick skips and then Pause (or the space bar): the second song waits a moment before it loads, so a song passed over opens no stream, and a
 // Pause pressed in that moment was taken for Play: the music went on. Now the song comes up paused, and Play starts it.
@@ -51,6 +52,7 @@ async function songEnds(page: Page, song: number, by: string) {
   await page.locator('#password').fill('pw');
   await page.locator('#jf-form button[type="submit"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await freshSongs(page, false);   // songs of 3 s, whatever length a test before this one had read ahead
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await page.evaluate((how) => {

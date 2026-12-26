@@ -52,7 +52,8 @@ test('the artist has its own line, the quality its own chip under it', async ({ 
   const grounds = new Set<string>();
   for (const [accent, own, tone] of [['rgb(232, 119, 79)', false, 'rgb(36, 82, 90)'], ['rgb(20, 24, 90)', false, 'rgb(45, 50, 110)'], ['rgb(60, 0, 0)', false, 'rgb(96, 34, 34)'], ['rgb(250, 240, 200)', true, 'rgb(90, 84, 60)'], ['rgb(0, 0, 0)', false, 'rgb(50, 50, 56)']] as const) {
     const r = await page.locator('.ls-chips .ls-from').evaluate(async (e, [a, t]) => {
-      let pl = e as HTMLElement; while (!pl.style.getPropertyValue('--np-accent')) pl = pl.parentElement!; pl.style.setProperty('--np-accent', a); pl.style.setProperty('--tone', t); await new Promise((ok) => setTimeout(ok, 1200));   // (a new colour glides in)
+      let pl = e as HTMLElement; while (!pl.style.getPropertyValue('--np-accent')) pl = pl.parentElement!;
+      for (let i = 0; i < 6; i++) { pl.style.setProperty('--np-accent', a); pl.style.setProperty('--tone', t); await new Promise((ok) => setTimeout(ok, 1200)); if (pl.style.getPropertyValue('--tone') === t) break; }   // (a song's own cover, read late on a busy machine, put its tone back in between, 26 Dec; a new colour glides in)
       const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!, px = (v: string) => { c.fillStyle = '#000'; c.fillRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
       const L = (v: number[]) => { const [x, y, z] = v.map((n) => n / 255).map((n) => (n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)); return .2126 * x + .7152 * y + .0722 * z; };
       const mark = px(getComputedStyle(e.querySelector('path')!).fill), chip = px(getComputedStyle(e).backgroundColor), p = L(mark), q = L(chip);

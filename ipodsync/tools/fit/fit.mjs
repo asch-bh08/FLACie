@@ -27,6 +27,7 @@
 //   under-bar    a content box sits under the player bar, the chip or the bottom tabs and no scrolling brings it clear; a column that scrolls
 //                by itself and is sized to the window (Home's three columns) must end above the bar, the tabs and the window's bottom
 //   cut-off      text cut with an ellipsis (text-overflow: ellipsis and wider than its box, or a visible "…" at the end)
+//   broken       a button's or link's word broken in two for want of width
 //   small-tap    a button or link under 36 x 36 at phone widths
 //   bar-overlap  two of the player bar's buttons overlap
 // The same problem on several pages, states and sizes prints once. Last line: "fit: N problems (web Xs)" (with --gate: "N new"). Exit 1 if any.
@@ -496,6 +497,13 @@ function checks({ np, phone }) {
   for (let n; (n = tw.nextNode());) {
     if (/^\s*(Connecting|Checking|Loading|Finding|Looking|Searching|Getting|Saving|Reading|Waiting)\b/.test(n.nodeValue)) continue;   // the app saying it is busy, not a cut-off text
     if (/…\s*$/.test(n.nodeValue) && n.parentElement && shown(n.parentElement)) out.push(['cut-off', `${name(n.parentElement)} ends in "…"`]);
+    // a button's word broken in two for want of width ("playlis/t"): its first and last letter stand on different lines
+    if (!n.nodeValue.trim() || !n.parentElement?.closest('button, a, label, [role=button], [role=tab]')) continue;
+    const all = document.createRange(); all.selectNodeContents(n); if (all.getClientRects().length < 2 || !shown(n.parentElement)) continue;
+    for (const m of n.nodeValue.matchAll(/\p{L}{3,14}/gu)) {
+      const top = (i) => { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 1); return g.getBoundingClientRect(); }, a = top(m.index), b = top(m.index + m[0].length - 1);
+      if (a.height && b.top > a.top + a.height * .6) out.push(['broken', `${name(n.parentElement)}: "${m[0]}" stands on two lines`]);
+    }
   }
 
   // the player bar's buttons

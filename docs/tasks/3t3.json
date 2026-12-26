@@ -23,7 +23,7 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "3t3-text-drawn.spec: no results, artist, album and playlist that are not there, failed downloads, empty lists: sizes as everywhere, buttons equally faint",
-   "phone": null
+   "phone": "PhoneFitTest's hard shapes (empty lists, very long names, a page that is gone, nothing answering) at 320 wide with 2x letters, on its side and on a tablet: 0 findings, run 51893491540"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",

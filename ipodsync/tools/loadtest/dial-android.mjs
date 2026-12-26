@@ -122,7 +122,7 @@ if (both) {
 }
 // 9b. Artists on repeat, See all (3u3): a picture for the eye, the artists must be round
 {
-  let more = null; for (let i = 0; i < 16 && !more; i++) { h = await dumpSure(); more = h.find((x) => label(x).startsWith('Artists on repeat') && x.clickable && x.cy > 300 && x.cy < 1800); if (!more) { down(); await sleep(900); } }
+  let more = null; for (let i = 0; i < 26 && !more; i++) { h = await dumpSure(); more = h.find((x) => label(x).startsWith('Artists on repeat') && x.cy > 300 && x.cy < 1800); if (!more) { down(); await sleep(900); } }
   if (more) {
     tapNode(more); await sleep(3000); h = await dumpSure();
     check('Artists on repeat: See all opens', h.some((x) => /artists? you play most/.test(label(x)))); shot(S('9b-artists'));

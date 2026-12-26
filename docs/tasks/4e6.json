@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "Decided by the owner's pick: no CD page in FLACie",
+   "web": "Pick burn-cd, closed 25 Dec as none: it stays out of the app, nothing of it is in the shared branch",
+   "phone": "Pick burn-cd, closed 25 Dec as none: it stays out of the app, nothing of it is in the shared branch"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: the pick keeps this out of the app, so there is no page",
+   "phone": "none: the pick keeps this out of the app, so there is no page"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: the pick keeps this out of the app, so there is no page",
+   "phone": "none: the pick keeps this out of the app, so there is no page"
+  }
+ ],
+ "done": true
+}

@@ -68,7 +68,7 @@
   {
    "name": "3v3 The action list has every action",
    "web": "26 Dec, run here: InventoryTests green after the phone's shared page was added to the list (3d9ced379)",
-   "phone": null
+   "phone": "docs/ACTIONS.md: 886 phone controls, and since 26 Dec its 58 swipes, drags, holds and taps and the home-screen widget's buttons; the check for gaps is green"
   },
   {
    "name": "3w8 Listening history in one place from every device",

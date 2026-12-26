@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4p2** (owner, 26 Dec ~21:43): So: Retro, web and phone: the lyrics come later than the voice. Measure how far behind they are against Now Playing at the same moment, repair the cause, and a test that holds both to the same line at the same time, also after a jump, a skip and with a nudge. The picture sent with it shows the stereo with its VU meter
 - [ ] **4p1** (owner, 26 Dec ~21:40): So: Web, with 4o9: the mini player opens by itself when the owner leaves the tab while music plays, in the owner's own browser (Brave). Find out whether Brave ever calls the page's handler (flacie.js:1660, enterpictureinpicture); if it does, repair ours; if it does not, say so in the app, and make one press keep it open over every tab
 - [ ] **4p0** (owner, 26 Dec ~21:37): So: Web, Home on a PC: the half circle stands in the true middle, on one line with the Play button of the bar below, at every width and with the side menu open or closed; checked by measuring
 - [ ] **4o9** (owner, 26 Dec ~21:37): So: Web: find out where the mini player (small window that stays on top) went or where its button is, make it easy to find again, and prove it opens, plays, skips and closes

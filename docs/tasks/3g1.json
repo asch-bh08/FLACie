@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "Every scrolling page uses the same light rows and covers",
-   "web": "4i2-rows-light.spec: Songs has its rows before the scroll and never jumps at 390 and 1440; playlists, albums and Liked use the same list and rows",
+   "web": "Songs, playlists, albums and Liked share one row (.track) and its styles, made lighter for all of them; the long list has its rows before the scroll and never jumps (4i2-rows-light, 390 and 1440)",
    "phone": null
   },
   {

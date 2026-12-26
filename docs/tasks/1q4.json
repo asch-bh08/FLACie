@@ -17,7 +17,7 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": "none: the limits are a test; a run without a number says not measured and fails",
+   "web": "none: the limits are a test; a page or number that never comes fails it (a number that is none is not under the limit)",
    "phone": "none: the limits are a walk; a part that can not be measured fails with its name and the rest goes on"
   },
   {

@@ -28,11 +28,15 @@ object LinkAnswers {
         return try { !java.net.URI(t).host.isNullOrBlank() } catch (_: Exception) { false }
     }
 
+    // made once: Search made both again each time it opened and at every letter, 5 % of its opening (4l1)
+    private val WHOLE = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
+    private val HALF = Regex("""(?<![\w.])((open|play)\.spotify\.com|music\.apple\.com|(www\.|m\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com|(listen\.)?tidal\.com|(www\.)?deezer\.com|deezer\.page\.link|spotify\.link)/\S+""", RegexOption.IGNORE_CASE)
     /** The web address in what was pasted, even with words round it (a share sheet's "Cheap Thrills by Sia https://...") or without its https://
      *  ("open.spotify.com/track/..."): the address alone is read, the words never searched for (owner, 13 Dec, 1d2; as the web's LinkIn). */
     fun linkIn(text: String): String? {
-        Regex("""https?://\S+""", RegexOption.IGNORE_CASE).find(text)?.let { return it.value.takeIf(::looksLikeLink) }
-        val m = Regex("""(?<![\w.])((open|play)\.spotify\.com|music\.apple\.com|(www\.|m\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com|(listen\.)?tidal\.com|(www\.)?deezer\.com|deezer\.page\.link|spotify\.link)/\S+""", RegexOption.IGNORE_CASE).find(text) ?: return null
+        if ('.' !in text && "://" !in text) return null   // (no address without either: this runs at every letter typed in Search)
+        WHOLE.find(text)?.let { return it.value.takeIf(::looksLikeLink) }
+        val m = HALF.find(text) ?: return null
         return ("https://" + m.value).takeIf(::looksLikeLink)
     }
 

@@ -3,17 +3,17 @@
   {
    "name": "Every state (weak signal, lost line, ad break, download, import, a new station, another device, the Jam) is said in the one place: the chip or the bar's second line",
    "web": "1z-says.spec: weak signal, lost line, ad break, a finished import, download, a new station, another device; bar and chip; 26 Dec",
-   "phone": null
+   "phone": "SaysTest in run 51899880355 (green, 26 Dec): short news, downloads and a line that fails are all said in the chip, whatever the titles; each kind has its own icon"
   },
   {
    "name": "The pop-up only when neither is in sight, or when it has a button",
    "web": "1z-says.spec: nothing playing gives the pop-up, clear of the tabs; with the bar or the chip in sight there is none",
-   "phone": null
+   "phone": "SaysTest, same run: the pop-up only for a line with a button or a long one; off the screen or in car mode Android says it"
   },
   {
    "name": "Whole on the smallest phone, a phone and a wide window",
    "web": "1z-says.spec at 320, 390 and 1440: whole, inside its place, nothing pressable under it",
-   "phone": null
+   "phone": "SaysTest theBarTakesOnlyWhatFitsItOnANarrowPhone and PhoneFitTest at nine sizes, run 51899880355, green"
   },
   {
    "name": "The same words on web and phone",

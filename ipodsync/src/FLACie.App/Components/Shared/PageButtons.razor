@@ -150,13 +150,13 @@
     {
         // the first song plays next, the rest straight after it, in order
         Player.Together(() => { foreach (var t in Songs.Reverse()) Player.PlayNext(t); });
-        Toast.Show(Songs.Count == 1 ? $"“{Songs[0].Title}” plays next" : $"{Context} plays next");
+        Toast.Show(Songs.Count == 1 ? $"“{Songs[0].Title}” plays next" : $"“{Context}” plays next");
         return Close(() => Task.CompletedTask);
     }
     Task AddLast()
     {
         Player.Together(() => { foreach (var t in Songs) Player.AddToQueue(t); });
-        Toast.Show($"Added {Context} to the queue");
+        Toast.Show($"Added “{Context}” to the queue");
         return Close(() => Task.CompletedTask);
     }
     Task AddAll(FLACie.Core.Playlist p)
@@ -175,8 +175,8 @@
         {
             var st = (await r.Themed(Session, Lib, RadioFrom, CancellationToken.None)).FirstOrDefault();
             var q = st is null ? [] : RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a));
-            if (q.Count > 0) { await Player.Play(q, 0, st!.Name); Toast.Show($"Radio from {Context}"); }
-            else Toast.Show($"No radio for {Context} yet", warn: true);
+            if (q.Count > 0) { await Player.Play(q, 0, st!.Name); Toast.Show($"Radio from “{Context}”"); }
+            else Toast.Show($"No radio for “{Context}” yet", warn: true);
         }
         catch (Exception) { Toast.Show("Radio isn't answering", warn: true); }
         finally { busy = false; }

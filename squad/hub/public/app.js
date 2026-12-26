@@ -112,7 +112,7 @@ function take(p) {
   if (p.said) drawHeard(p.said);
   if (p.screens) screen.take(p.screens);
   if (p.state) screen.fresh();
-  if (p.mockups !== undefined) mocks.fresh(p.mockups);
+  if (p.mockups !== undefined) { mocks.fresh(p.mockups); const none = !String(p.mockups).trim().includes(' '); for (const b of document.querySelectorAll('[data-go="mockups"]')) b.hidden = none; } // nothing waits: no page for it, the picks have their own
 }
 function follow() {
   source = new EventSource(`/hub/api/live?since=${seq}`);

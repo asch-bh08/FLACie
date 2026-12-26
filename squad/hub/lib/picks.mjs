@@ -74,12 +74,13 @@ export class Picks {
     for (const [id, d] of Object.entries(this.d.drafts)) if (now - d.at > 60 * 1440 * MIN && !this.d.list.some((p) => p.id === id)) { delete this.d.drafts[id]; this.file.touch(); }
     this.file.flush();
   }
-  /** The mockups worth looking at: those of a question that still waits, and those that belong to no question, newest round only (4h0). */
+  /** The mockups worth looking at: those of a question that still waits, and new ones that have no question yet, newest round only (4h0).
+   *  One without a question goes after three days: from before the picks, answered in a chat, they stayed for good (25 Dec). */
   shown() {
     // (a second question may use the first one's folder: its own name says the round)
     const of = new Map(this.view().flatMap((p) => p.options.map((o) => [o.mock, round(p.id).n])));
     const live = new Set(this.view().filter((p) => p.state === 'waiting').flatMap((p) => p.options.map((o) => o.mock))), asked = new Set(this.d.list.flatMap((p) => p.options.map((o) => MOCK.exec(o.mockup ?? '')?.[1])));
-    const all = this.mockups.d.files, own = new Set(newestFiles(all.filter((f) => !asked.has(f.path)))), files = all.filter((f) => live.has(f.id) || own.has(f)).map((f) => ({ ...f, round: Math.max(round(f.path.split('/').at(-2) ?? '').n, of.get(f.id) ?? 1) }));
+    const all = this.mockups.d.files, own = new Set(newestFiles(all.filter((f) => !asked.has(f.path) && (!f.made || this.now() - f.made < 3 * 1440 * MIN)))), files = all.filter((f) => live.has(f.id) || own.has(f)).map((f) => ({ ...f, round: Math.max(round(f.path.split('/').at(-2) ?? '').n, of.get(f.id) ?? 1) }));
     return { at: `${this.mockups.d.at} ${files.map((f) => f.id).join(' ')}`, left: this.mockups.d.left, old: all.length - files.length, files };
   }
   view() {

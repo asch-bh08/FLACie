@@ -58,3 +58,13 @@ test('an account that is kept here stays, until it is let go', () => {
 test('a full disk and full memory count too', () => {
   const x = make(); x.go(7, [20, 95], [10, 30]); assert.match(x.d.accounts.a1.leave.why, /memory/); const y = make(); y.go(7, [20, 40, 1], [10, 30]); assert.match(y.d.accounts.a1.leave.why, /disk/);
 });
+test('everyone on the PC that can release is at their limit: the account with most of its week left comes, after a while and once its turn is over (25 Dec)', () => {
+  const x = make(); x.w.set('a1', 'limit').set('a2', 'limit'); x.go(5, [10, 40], [10, 30]); assert.equal(x.d.accounts.a3.leave ?? null, null, 'not at once');
+  x.go(9, [10, 40], [10, 30]); assert.equal(x.d.accounts.a3.leave?.to, 'pc1'); assert.match(x.w.got('a3', 'prompt').at(-1).text, /at their limit/); assert.equal(x.d.accounts.a3.host, 'pc2', 'it finishes its step first');
+  x.turnOver('a3'); x.go(2, [10, 40], [10, 30]); assert.equal(x.d.accounts.a3.host, 'pc1');
+});
+test('nobody comes while one there still works, while the owner uses that PC, or when the account is kept where it is', () => {
+  let x = make(); x.w.set('a1', 'limit'); x.go(15, [10, 40], [10, 30]); assert.equal(x.d.accounts.a3.leave ?? null, null);
+  x = make(); x.w.set('a1', 'limit').set('a2', 'limit'); x.d.hosts.pc1.rest = true; x.go(15, [10, 40], [10, 30]); assert.equal(x.d.accounts.a3.leave ?? null, null);
+  x = make(); x.w.set('a1', 'limit').set('a2', 'limit'); x.b.pin('a3', true); x.go(15, [10, 40], [10, 30]); assert.equal(x.d.accounts.a3.leave ?? null, null);
+});

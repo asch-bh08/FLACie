@@ -111,6 +111,8 @@ await cli(async () => {
       await ctx.route((u) => !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) && /^https?:$/.test(u.protocol), (r) => r.abort());
       // --covers: every cover a made-up album cover that looks like a real one (the mock's are one see-through dot), for pages that show or wear their cover
       if (flag('covers')) await ctx.route('**/art/**', (r) => r.fulfill({ contentType: 'image/png', body: coverPng(new URL(r.request().url()).pathname) }));
+      // --cover-of <id>: every cover the made-up one of that id, the same picture a phone walk's mock (mock.mjs --covers) gives it, for web beside phone (4d4)
+      if (arg('cover-of')) await ctx.route('**/art/**', (r) => r.fulfill({ contentType: 'image/png', body: coverPng(arg('cover-of')) }));
       // --colours: every cover a picture of its own (the mock's are one see-through dot), for pages that show or wear their cover
       if (flag('colours')) await ctx.route('**/art/**', (r) => { let h = 7; for (const c of new URL(r.request().url()).pathname) h = (h * 31 + c.charCodeAt(0)) >>> 0; const u = h % 360, v = (u + 150) % 360;
         return r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><rect width="800" height="800" fill="hsl(${u},60%,42%)"/><circle cx="${250 + h % 300}" cy="300" r="190" fill="hsl(${v},75%,62%)"/><path d="M0 560 220 330 420 590 590 430 800 640V800H0Z" fill="hsl(${u},55%,20%)"/><path d="M60 60H330M60 100H240" stroke="#fff" stroke-width="16"/></svg>` }); });

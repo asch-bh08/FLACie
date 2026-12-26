@@ -26,6 +26,15 @@ class SleeveGroundTest {
         assertFalse("SleeveHero(" in body)
     }
 
+    /** 4d4: the still ground has the website's colours, dimmed by the same shares (living-sleeve.css: 62% of the tone, 52% of the ground, the rest #0a0a0f). */
+    @Test fun theStillGroundIsTheWebsites() {
+        val css = File("../../ipodsync/src/FLACie.Server/wwwroot/living-sleeve.css").readText()
+        assertTrue("--ls-top: color-mix(in srgb, var(--tone) 62%, #0a0a0f)" in css && "--ls-foot: color-mix(in srgb, var(--ground) 52%, #0a0a0f)" in css && "var(--ls-foot) 75%" in css)
+        assertEquals("ff804206", Integer.toHexString(SleeveGround.top(0xFFC86400.toInt())))
+        assertEquals("ff05050f", Integer.toHexString(SleeveGround.foot(0xFF00000F.toInt())))
+        assertEquals(.75f, SleeveGround.SHARE)
+    }
+
     /** 4j4: no cover behind a graph at any size. The Visualisers' ground is the calm one, and the calm ground draws no picture of the cover. */
     @Test fun noCoverOnTheGroundBehindAGraph() {
         assertFalse(SleeveGround.moves("viz", true))   // so it is asked for as calm

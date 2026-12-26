@@ -62,6 +62,9 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of APKS) {
   if (!isOpen()) { shot(path.join(SHOTS, `notopen-${name}-${r + 1}.png`)); console.log(`FAIL ${name}: Now Playing did not open, nothing measured`); process.exit(1); }
   await sleep(4000);
   say('Now Playing', await measure(SECS)); shot(path.join(SHOTS, `np-${name}-${r + 1}.png`));
+  // its Lyrics page, the one whose ground moves with the music
+  { const ly = find(dump() ?? [], /^Lyrics/); if (ly) { tapNode(ly); await sleep(5000); say('Lyrics page', await measure(SECS / 2)); shot(path.join(SHOTS, `lyrics-${name}-${r + 1}.png`)); }
+    for (let i = 0; i < 3 && !isOpen(); i++) { key('KEYCODE_BACK'); await sleep(2000); } if (ly) { const back = find(dump() ?? [], /^Back to the cover$/); if (back) { tapNode(back); await sleep(2000); } } }
   // Next, twenty times: what every new song costs
   sh('logcat -c', { quiet: true }); await fetch(`http://127.0.0.1:${PORT}/__reset`);
   for (let i = 0; i < 20; i++) { key('KEYCODE_MEDIA_NEXT'); await sleep(700); }
@@ -77,5 +80,5 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of APKS) {
 }
 console.log('\nmean over the rounds, % of a core (frames/s)');
 console.log('ready after 20 skips, ms: ' + Object.keys(all).map((n) => `${n}: ${(all[n].ready ?? []).join(', ')}`).join('   '));
-for (const s of ['list, playing', 'Now Playing', 'after 20 skips', 'paused']) console.log(`${s.padEnd(16)} ${Object.keys(all).map((n) => { const l = all[n][s] ?? [], m = (k) => l.reduce((q, x) => q + x[k], 0) / (l.length || 1); return `${n}: ${m('all').toFixed(1)} (${m('fps').toFixed(1)})`; }).join('   ')}`);
+for (const s of ['list, playing', 'Now Playing', 'Lyrics page', 'after 20 skips', 'paused']) console.log(`${s.padEnd(16)} ${Object.keys(all).map((n) => { const l = all[n][s] ?? [], m = (k) => l.reduce((q, x) => q + x[k], 0) / (l.length || 1); return `${n}: ${m('all').toFixed(1)} (${m('fps').toFixed(1)})`; }).join('   ')}`);
 process.exit(0);

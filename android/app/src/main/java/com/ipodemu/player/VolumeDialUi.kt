@@ -186,8 +186,12 @@ private fun ColumnScope.VolumeDialBody(app: App, c: SheetColours) {
         "Level" to "$pct%", "Loudness" to VolumeFeel.db(level), "Step" to "$step of $steps",
         "Output" to output, "Even out" to (if (app.prefs.levelVolume) "On" else "Off"), "Before max" to (VolumeMax.beforeMax?.let { "${(it * 100).roundToInt()}%" } ?: "—"),
     )
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        stats.chunked(3).forEach { row ->
+    // three to a row, fewer where big letters would cut "BEFORE MAX" (3r5)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
+    val word = 80f * androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val perRow = (3 downTo 2).firstOrNull { n -> (maxWidth.value - 8f * (n - 1)) / n - 20f >= word } ?: 1
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        stats.chunked(perRow).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (k, v) ->
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.ink.copy(alpha = .07f)).padding(horizontal = 10.dp, vertical = 9.dp)) {
@@ -197,6 +201,7 @@ private fun ColumnScope.VolumeDialBody(app: App, c: SheetColours) {
                 }
             }
         }
+    }
     }
 }
 

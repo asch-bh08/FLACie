@@ -627,7 +627,7 @@ private fun FileGlance(info: AudioInfo, toneC: Color, width: Float) {
                 Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, InfoInk.copy(alpha = .22f), RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                MonoLabel(v, size = if (v.length > 4) 16f else 20f, color = InfoInk, upper = false)
+                MonoLabel(v, size = if (v.length > 4) 15f else 20f, color = InfoInk, upper = false)
                 MonoLabel(k, size = 11f, color = InfoDim)
             }
             // a short last row keeps its tiles the same width as the row above

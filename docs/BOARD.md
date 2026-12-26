@@ -99,38 +99,34 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 69. Home scrolling stutter: measure and fix (started)  [3e4, 20 Dec ~10:49]
 70. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
 
-## 9. Re-check what was ticked off earlier (1)
-
-71. Everything to a much higher bar; re-check what was ticked off earlier, phone and web  [3z0, 22 Dec ~20:16]
-
 ## 10. iPhone, iPad and CarPlay (2)
 
-72. Apple CarPlay  [3s0, 21 Dec ~20:57]
-73. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+71. Apple CarPlay  [3s0, 21 Dec ~20:57]
+72. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (12)
 
-74. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
-75. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
-76. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
-77. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
-78. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
-79. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
-80. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
-81. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
-82. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
-83. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
-84. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
-85. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
+73. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
+74. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
+75. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
+76. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
+77. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
+78. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
+79. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
+80. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+81. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
+82. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
+83. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
+84. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
 
 ## 12. Behind the scenes: checks, tools, private notes (4)
 
-86. Security checklist: apply what fits (started)  [3a6, web]
-87. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-88. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
-89. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+85. Security checklist: apply what fits (started)  [3a6, web]
+86. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+87. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
+88. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (2)
 
-90. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-91. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+89. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+90. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

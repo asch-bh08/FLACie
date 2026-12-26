@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4p6** (owner, 26 Dec ~21:48): So: DJ BoBo, Love is All Around, on 25 Years - Greatest Hits: wrong lyrics. Find which source and version gave them and why the check by ear let them through; right ones or plain none; then the same check over every song whose lyrics came the same way
 - [ ] **4p5** (owner, 26 Dec ~21:46): So: Settles 4p4: Jellyfin mark gold beside Hi-Res, green beside FLAC; in every other case (another quality, or no label) both the mark and that label take the page's theme colour, readable on it, instead of grey
 - [ ] **4p4** (owner, 26 Dec ~21:46): So: With 4n2, web and phone, everywhere the two stand side by side (Now Playing, bar, song rows, info, menus): the Jellyfin mark always has the colours of the quality label beside it, gold with Hi-Res, green with FLAC, and so on: same ground, same ink, same outline and height. No label beside it: the quiet grey
 - [ ] **4p3** (owner, 26 Dec ~21:43): So: Retro, the stereo's VU meter, web and phone: the scale's numbers lie on the arc and the line runs through them. Numbers stand clear above the marks, the arc and the needle's tip below them, as on a real meter, at every size; a check measures that no number touches the arc, a mark or another number

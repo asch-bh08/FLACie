@@ -23,7 +23,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "3e8-press-opens: a song's menu 74 ms after the press (was 346), the account 48 ms (was 226)",
-   "phone": null
+   "phone": "walk 51895000438 beside b149.113: account menu 168 ms to first frame (was 233), song menu 144 (was 153), bar and songs list inside the margin"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

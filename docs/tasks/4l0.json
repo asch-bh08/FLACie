@@ -74,6 +74,11 @@
    "name": "A song of a playlist, an album or a shared link that is no file here plays at a tap, like any other row",
    "web": "1z-share.spec: a shared song that is no file here plays at a tap; same code in Playlist.razor",
    "phone": null
+  },
+  {
+   "name": "A song of an album that is no file here looks like its neighbours: its number on the album, its length, the heart and the menu",
+   "web": null,
+   "phone": null
   }
  ]
 }

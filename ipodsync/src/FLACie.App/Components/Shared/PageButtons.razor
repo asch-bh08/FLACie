@@ -87,9 +87,10 @@
 
     async Task SaveAll()
     {
-        var token = Saves.Make(Session.Id, Context, Songs.Select(t => t.Path).ToList());
+        var files = Songs.Where(t => !t.Path.StartsWith(StreamLabel.Prefix)).ToList();   // (what is no file here yet has none to save)
+        var token = Saves.Make(Session.Id, Context, files.Select(t => t.Path).ToList());
         await Js.InvokeVoidAsync("flacieSaveFile", "/api/save/" + token);
-        Toast.Show($"Saving {Songs.Count} {(Songs.Count == 1 ? "song" : "songs")} as one zip: your browser shows it as it downloads");
+        Toast.Show($"Saving {files.Count} {(files.Count == 1 ? "song" : "songs")} as one zip: your browser shows it as it downloads");
     }
     /// <summary>One choice in More: its icon, its word, what it does; [Ask] makes it ask first ("Delete “x”?"); a word of "-" is a thin line.</summary>
     public sealed record Item(string Icon, string Word, Func<Task> Do, bool Danger = false, string? Ask = null);

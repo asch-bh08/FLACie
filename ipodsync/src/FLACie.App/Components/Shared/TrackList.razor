@@ -4,13 +4,14 @@
     @for (var i = 0; i < Drawn; i++)
     {
         var idx = i; var t = Tracks[i];
-        @if (Waiting is { Count: > 0 }) { foreach (var w in Waiting.Where(w => w.Before == idx)) { @WaitingRow(w) } }
+        @if (Waiting is { Count: > 0 }) { foreach (var w in Waiting.Where(w => w.Before == idx)) { @LoudRow(w) } }
         if (gone.Contains(t.Path)) continue;
         var now = Player.Current?.Path == t.Path;
         var fmt = QuickFormats.Of(t);
+        var other = t.Path.StartsWith(StreamLabel.Prefix); var plain = Plain || other;   // a song that is no file here says nothing about that (4l0)
         var picked = selected.Contains(idx);
         @* the song whose menu is open stays lit with a ring, so it is plain which song the menu is for (owner, 20 Dec, 3k5) *@
-        <li class="track @(now ? "now" : "") @(picked ? "picked" : "") @(Owned ? "owned" : "") @(menu == idx ? "held" : "")" data-song="@(selecting ? null : t.Path)">
+        <li class="track @(now ? "now" : "") @(other && QuietWaiting ? "coming" : "") @(picked ? "picked" : "") @(Owned ? "owned" : "") @(menu == idx ? "held" : "")" data-song="@(selecting ? null : t.Path)" data-testid="@(other && QuietWaiting ? "coming-song" : null)">
             @if (selecting)
             {
                 <button class="track-pick" aria-pressed="@(picked ? "true" : "false")" aria-label="Select @t.Title" @onclick="() => Pick(idx)" title="Select @t.Title"><Icon Name="@(picked ? "check" : "plus")" Size="18" /></button>
@@ -21,14 +22,14 @@
                 <span class="track-text">
                     <span class="track-title">@Lib.DisplayTitle(t)</span>
                     @* the meaningful tags again, before the artist: a playlist on a phone shows them here instead of beside the time (design-i-playlists.css), as the phone app does *@
-                    <span class="track-sub">@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud && !Plain) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud && !Owned && !Plain) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@if (ShowAlbum && t.Album.Length > 0) { <span class="ts-album"> · @t.Album</span> }@if (t.Year > 0) { <span class="ts-year"> · @t.Year</span> }</span>
-                    <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" />
+                    <span class="track-sub">@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud && !plain) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud && !Owned && !Plain) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@if (ShowAlbum && t.Album.Length > 0) { <span class="ts-album"> · @t.Album</span> }@if (t.Year > 0) { <span class="ts-year"> · @t.Year</span> }</span>
+                    @if (!(other && QuietWaiting)) { <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /> }
                 </span>
             </button>
             <span class="pills">
                 @* search is one catalog (owner, 11 Dec): no "Jellyfin" chip on its rows, only "…" *@
                 @* a streamed song says so; a library song's mark is its format with a tick, ONE pill in the format's colour (owner, 12 Dec: "…", "…", the same colour on every page, platform and theme: --k-fmt-*). Search has no "Jellyfin" chip (11 Dec). *@
-                @if (!Owned && !Plain) { <span class="badge @t.Source.ToString().ToLowerInvariant()" title="@(t.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@SourceLabel.Short(t.Source)</span> }
+                @if (!Owned && !plain) { <span class="badge @t.Source.ToString().ToLowerInvariant()" title="@(t.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@SourceLabel.Short(t.Source)</span> }
                 @if (fmt.Length > 0)
                 {
                     var fk = fmt == "HI-RES" ? "hires" : MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "lossy";
@@ -57,7 +58,7 @@
     }
     @* the rows not drawn yet keep their height, so the scroll bar and a place scrolled back to are right *@
     @if (Drawn < Tracks.Count) { <li class="t-rest" aria-hidden="true" @key="@("rest" + shown)" @ref="restEl" style="height: calc(@(Tracks.Count - Drawn) * var(--row, 60px))"></li> }
-    @if (Waiting is { Count: > 0 }) { foreach (var w in Waiting.Where(w => w.Before >= Tracks.Count)) { @WaitingRow(w) } }
+    @if (Waiting is { Count: > 0 }) { foreach (var w in Waiting.Where(w => w.Before >= Tracks.Count)) { @LoudRow(w) } }
 </ol>
 @if (selecting)
 {
@@ -116,12 +117,8 @@
     </ol></li>;
     /// <summary>A song of a playlist found online that is not fetched yet: its Download button fetches it first (owner, 12 Nov).</summary>
     [Parameter] public Action<WaitingSong>? OnFetch { get; set; }
-    /// <summary>An album's missing songs look like its others: no word, no button, they come by themselves, and a click asks for one now (1o0, as on the phone).</summary>
+    /// <summary>An album's page: a song that is no file here says no word about its download, which comes by itself (1o0, as on the phone).</summary>
     [Parameter] public bool QuietWaiting { get; set; }
-    RenderFragment WaitingRow(WaitingSong w) => QuietWaiting ? QuietRow(w) : LoudRow(w);
-    RenderFragment QuietRow(WaitingSong w) => @<li class="track coming" data-testid="coming-song">
-        <button class="track-main" @onclick="() => (w.Failed ? OnRetry ?? OnFetch : OnFetch)?.Invoke(w)">@if (Numbered) { <span class="track-no">@(w.Before + Waiting!.TakeWhile(x => x != w).Count() + 1)</span> } else { <Cover Size="@ThumbSize" /> }<span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span></span></button>
-    </li>;
     RenderFragment LoudRow(WaitingSong w) => @<li class="track pending @(w.Failed ? "failed" : "")" data-testid="pending-song" aria-disabled="true">
         <span class="track-main"><Cover Size="@ThumbSize" /><span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span>
             <span class="pending-state" data-testid="pending-state">@w.Status@if (w.Percent is { } pc) {<span class="pending-bar" aria-hidden="true"><i style="width:@(pc)%"></i></span>}</span></span></span>

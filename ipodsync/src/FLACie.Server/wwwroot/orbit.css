@@ -1065,6 +1065,9 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .am-toggle small { opacity: .7; font-size: 13px; }
 .switch.on { background: var(--accent); }
 .switch.on::after { transform: translateX(18px); }
+/* off: an outlined track and a dim knob, as in Settings and on the phone (the track had the row's own colour and was not to be seen, 3h9) */
+.am-toggle > .switch:not(.on) { background: transparent; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--dim) 60%, transparent); }
+.am-toggle > .switch:not(.on)::after { background: var(--dim); transform: scale(.72); }
 
 /* Play, Shuffle and Spin under the dial's pick (owner, 8 Dec, of the phone's dial: "…"): pills, Play in the
    accent; the head's round Play goes (Play is the first pill now). Each song row has its menu; Show more doubles the rows (3, 6, 12 ... all). */

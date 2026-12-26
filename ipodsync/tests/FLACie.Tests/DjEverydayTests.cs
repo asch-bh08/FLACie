@@ -147,6 +147,24 @@ public class DjEverydayTests
     [InlineData("what genre is this", "Electronic")]
     public async Task What_is_there_is_said_as_it_is(string said, string has) => Assert.Contains(has, (await Ask(said)).Say);
 
+    [Theory]
+    [InlineData("play adele or kendrick")]
+    [InlineData("play kendrick lamar or adele")]
+    public async Task One_of_two(string said)
+    {
+        var u = User(); var a = await Ask(said); Assert.Equal(DjAskDo.Play, a.Do);
+        Assert.Contains(Assert.Single(a.Paths!.Select(p => u.Find(p)!.Artist).Distinct()), new[] { "Adele", "Kendrick Lamar" });
+    }
+
+    [Theory]
+    [InlineData("play humble then breathe then sweater weather")]
+    [InlineData("play humble and then breathe and then sweater weather")]
+    public async Task Three_songs_in_their_order(string said)
+    {
+        var u = User(); var a = await Ask(said); Assert.Equal(DjAskDo.Play, a.Do); Assert.False(a.Shuffle);
+        var got = a.Paths!.Select(p => u.Find(p)!.Title.ToLowerInvariant().TrimEnd('.')).ToList(); Assert.Equal(["humble", "breathe", "sweater weather"], got.Take(3));
+    }
+
     [Fact] public async Task A_first_name_as_it_sounds() => Assert.Contains("HUMBLE", string.Join(' ', (await Ask("play kendrik")).Paths!));
     [Fact]
     public async Task Two_artists_one_by_part_of_the_name()

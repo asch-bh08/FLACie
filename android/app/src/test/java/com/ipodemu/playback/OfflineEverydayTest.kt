@@ -128,6 +128,12 @@ class OfflineEverydayTest {
         assertEquals(DjAskDo.NONE, OfflineAsk.answer("play that nobody song with a name we lack", OfflineAsk.Why.NO_SERVER, l, null).doThis)
     }
 
+    @Test fun oneOfTwoAndThreeInARow() {
+        for (i in 0 until 6) assertTrue(artists(ask("play adele or kendrick")).let { it == setOf("Adele") || it == setOf("Kendrick Lamar") })
+        assertEquals(listOf("humble", "breathe", "sweater weather"), ask("play humble then breathe then sweater weather").songs.take(3).map { it.title.lowercase().trimEnd('.') })
+        assertTrue(ask("tell me about this song").say.startsWith("This is Firestarter, by The Prodigy, from The Fat of the Land"))
+    }
+
     @Test fun otherWordsForTheSame() {
         for ((said, what) in listOf("boring" to DjAskDo.NEXT, "change the song" to DjAskDo.NEXT, "turn the music off" to DjAskDo.PAUSE, "stop talking between songs" to DjAskDo.DJOFF, "turn on the dj" to DjAskDo.DJON, "crank it up" to DjAskDo.VOLUMEUP,
             "it's too loud" to DjAskDo.VOLUMEDOWN, "play a random song" to DjAskDo.PLAY, "find adele" to DjAskDo.PLAY, "play sweater weather from the start" to DjAskDo.PLAY, "cheer me up" to DjAskDo.PLAY, "help me sleep" to DjAskDo.PLAY,

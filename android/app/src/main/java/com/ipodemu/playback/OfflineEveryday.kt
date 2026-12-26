@@ -19,6 +19,8 @@ internal object OfflineEveryday {
     private val help = Regex("^(?:help|what (?:can|do) you do|what (?:else )?can i (?:say|ask)(?: you)?(?: for)?|how does this work)$")
     private val whatsNext = Regex("^(?:whats|what is|what's) (?:(?:playing|on|up|coming(?: up)?) )?next$")
     private val whoIsThis = Regex("^(?:whos|who is|who's|who) (?:is )?(?:this|that|singing|playing|the artist|it)(?: by)?$|^who (?:made|sings|sang|plays|did) (?:this|that|it)(?: song| one| track)?$")
+    private val tellMe = Regex("^tell me (?:something |more |a bit )?about $THIS$")
+    private val either = Regex("^(?:play |put on )(.+?),? or (?:play |maybe |some )?(.+)$")
     private val whatIsThis = Regex("^(?:whats|what is|what's) (?:(?:the )?name of )?(?:this|that|it|playing|on)(?: song| track| tune| one)?(?: called)?(?: now)?$|^(?:what|which) (?:song|track|tune) is (?:this|that|it|playing)$|^name (?:this|that) (?:song|tune|track)$")
     private val albumOf = Regex("^(?:what|which) album (?:is|s) $THIS(?: (?:on|from|off))?$|^what(?:'s| is|s) (?:this|the) album(?: called)?$")
     private val yearOf = Regex("^(?:what|which) year (?:is|was|did) $THIS(?: (?:from|made|released|come out|out))?$|^when (?:did|was|is) $THIS (?:come out|from|made|released)$|^how old is $THIS$")
@@ -161,6 +163,9 @@ internal object OfflineEveryday {
             })
         }
 
+        if (tellMe.matches(w)) return say(DjAskDo.NONE, if (playing == null) "Nothing's playing right now." else "This is ${playing.title}, by ${playing.artist}" +
+            (if (playing.album.isBlank()) "" else ", from ${playing.album.trim()}") + (if (playing.year in 1900..2100) ", ${playing.year}." else "."))
+
         // the controls
         volumeTo.matchEntire(w)?.let { m ->
             val n = num(m.groupValues[1]); val up = w.startsWith("turn ") && " up to " in w && n in 1..11
@@ -232,6 +237,8 @@ internal object OfflineEveryday {
             val a = again("play " + m.groupValues[1]); if (!plays(a)) return a
             return a.copy(say = a.say.trimEnd('.') + ", on repeat.", steps = a.allSteps + DjAskStep(DjAskDo.REPEAT, title = if (meant(a).size == 1) "one" else "all"))
         }
+        // "adele or kendrick": one of the two
+        either.matchEntire(w)?.let { m -> m.groupValues.drop(1).shuffled().map { again("play $it") }.firstOrNull { plays(it) }?.let { return it } }
         shuffled.matchEntire(w)?.let { return again("shuffle " + it.groupValues[1]) }
         upNext.matchEntire(w)?.let { m ->
             val a = again("play " + m.groupValues.drop(1).first { it.isNotEmpty() }); if (!plays(a)) return a

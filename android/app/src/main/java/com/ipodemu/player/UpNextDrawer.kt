@@ -304,10 +304,10 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
         if (moves) {
             val ink = sc.onBgDim.copy(alpha = sc.onBgDim.alpha * .8f)
             for ((label, go, turn) in listOf(Triple("Move ${t.title} up", onUp, 180f), Triple("Move ${t.title} down", onDown, 0f))) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = label }.then(if (go != null) Modifier.lively().clickable(onClick = go) else Modifier),
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = label }.then(if (go != null) Modifier.lively().clickable(onClick = go) else Modifier),
                     contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DOWN, Modifier.size(16.dp).graphicsLayer { rotationZ = turn }, if (go != null) ink else ink.copy(alpha = ink.alpha * .35f)) }
             }
-            Box(Modifier.lively().size(36.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Remove ${t.title}" }.clickable(onClick = onRemove!!),
+            Box(Modifier.lively().size(40.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Remove ${t.title}" }.clickable(onClick = onRemove!!),
                 contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(16.dp), ink) }
         }
         if (onMore != null) Box(
@@ -318,8 +318,8 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
     }
 }
 
-/** Whether an Up next row has room for its ↑ ↓ ✕: cover and gaps (~70 dp), the title at least 150 dp at the text size, the three (108) and ⋯ (48). */
-object UpNextFit { fun rowMoves(widthDp: Float, fontScale: Float): Boolean = widthDp >= 70f + 150f * fontScale + 108f + 48f }
+/** Whether an Up next row has room for its ↑ ↓ ✕: cover and gaps (~70 dp), the title at least 150 dp at the text size, the three (120) and ⋯ (48). */
+object UpNextFit { fun rowMoves(widthDp: Float, fontScale: Float): Boolean = widthDp >= 70f + 150f * fontScale + 120f + 48f }
 
 /** The line under a queue row's title: artist and album joined by a middle dot (written as · so a file saved in the wrong encoding can never garble it). */
 fun queueRowSubtitle(artist: String, album: String): String = listOf(artist, album).filter { it.isNotEmpty() }.joinToString(" · ")

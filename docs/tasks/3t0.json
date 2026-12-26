@@ -1,0 +1,39 @@
+{
+ "parts": [
+  {
+   "name": "The listening screen (What's this song?) looks like the rest of the app",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Import music is there and works",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "A pasted Spotify link finds its song or album in Search",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Every page, pop-up and menu is in the size check, also ones nobody named",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with own eyes",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

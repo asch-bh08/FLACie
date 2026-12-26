@@ -173,7 +173,7 @@ class RecogniseListenService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         var text: Answer? = null
         // over the app you're in: the glow and the pill, then the song's card (owner, 7 Dec); the notification says it all the same
-        val overlay = RecogniseOverlay(this) { stopNow() }.also { this.overlay = it }
+        val overlay = RecogniseOverlay(this, com.ipodemu.player.ThemeColour.outside(app.player.current?.artKey, app.ui.seenArt)) { stopNow() }.also { this.overlay = it }
         overlay.listening()
         try {
             val res = com.ipodemu.player.RecogniseListen.run(this, app.prefs, ::have,

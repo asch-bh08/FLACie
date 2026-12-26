@@ -70,6 +70,9 @@ object ThemeColour {
     /** The colours of a page's own buttons: its cover's when they lead, else what is worn around it, else the fixed colour. */
     fun buttons(own: SleeveColours?, worn: SleeveColours?, fixed: () -> SleeveColours): SleeveColours = own?.takeIf { it.leads } ?: worn ?: fixed()
 
+    /** The colour for what FLACie shows over other apps (3t0): the first of these covers whose read colours lead, else the fixed one. */
+    fun outside(vararg arts: String?): Int = arts.firstNotNullOfOrNull { k -> k?.let { CoverColourMemo.shared[it]?.first }?.takeIf { it.leads }?.main } ?: (Tweaks.accent ?: Palette.pink).toArgb()
+
     /** What the bar and the chip wear for a [song] on a [page] (null: a page with no colour of its own). */
     fun bar(page: SleeveColours?, song: SleeveColours): SleeveColours = if (page != null && near(page, song)) page else song
 

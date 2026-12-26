@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -243,14 +244,14 @@ internal fun stopRecorder(r: MediaRecorder): Boolean {
     return ok
 }
 
-/** The cover's colours behind everything (as Now Playing): the ground fading from the cover's tone into the app's slate; buttons take its main colour. */
+/** The ground of every other page (3t0): the plain dark with the glow at its top, in the found song's colours, else what the page behind it wears. */
 @Composable
 private fun CoverGround(artKey: String?, content: @Composable () -> Unit) {
-    val cols = rememberCoverColours(artKey)
+    val cols = rememberPageColours(artKey)
     val main = Color(cols.main)
-    val scheme = remember(cols) { Scheme(Color(cols.ground), Kit.bg, main, Kit.ink, Kit.dim, Kit.surface, Kit.line, true) }
+    val scheme = remember(cols) { Scheme(Color(cols.ground), Palette.bg, main, Kit.ink, Kit.dim, Kit.surface, Kit.line, true) }
     CompositionLocalProvider(LocalScheme provides scheme) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to main.mix(Color.Black, .55f), .45f to Color(cols.ground), 1f to Kit.bg))) {
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Palette.bg); drawPageGlow(Color(cols.glow).copy(alpha = .75f), Offset.Zero, size.width) }) {
             Box(Modifier.fillMaxSize().safeArea()) { content() }
         }
     }

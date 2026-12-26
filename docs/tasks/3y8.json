@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "How fast the app opens",
-   "web": null,
+   "web": "GitHub run 51790123408, 16 Dec against 25 Dec: Home drawn 796 to 500 ms, Library 876 to 720, Settings 708 to 388, Search 852 to 688; docs/BENCHMARKS.md",
    "phone": null
   },
   {
@@ -12,7 +12,7 @@
   },
   {
    "name": "Scrolling Home",
-   "web": null,
+   "web": "bench 51774646409, phone size: scrolling Home keeps the browser busy 45 % of the time, 52 before; on a PC 65 against 66; docs/BENCHMARKS.md",
    "phone": null
   },
   {
@@ -22,17 +22,17 @@
   },
   {
    "name": "Memory",
-   "web": null,
+   "web": "GitHub run 51790123408: the server's memory at the end 518 to 369 MB; with 30,000 songs 837 to 494 MB; docs/BENCHMARKS.md",
    "phone": null
   },
   {
    "name": "Battery and work in the background",
-   "web": null,
+   "web": "GitHub run 51790123408: Now Playing open keeps the browser 11.1 % busy, 71.5 before; the server 0.6 % of a core while a song plays, 1.8 before",
    "phone": null
   },
   {
    "name": "Android Auto",
-   "web": null,
+   "web": "none: Android Auto is part of the phone app",
    "phone": null
   },
   {
@@ -47,7 +47,7 @@
   },
   {
    "name": "Before and after numbers in docs/BENCHMARKS.md",
-   "web": null,
+   "web": "docs/BENCHMARKS.md: every web page and action, 16 Dec against 22 to 25 Dec, the slower ones named and taken apart",
    "phone": null
   },
   {
@@ -67,7 +67,7 @@
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "pages left are kept as they stood: Back to Library 160 to 76 ms, Home gone to again 1,643 to 135 ms at 80 ms and 10 Mbit (tap-speed.mjs)",
    "phone": null
   }
  ]

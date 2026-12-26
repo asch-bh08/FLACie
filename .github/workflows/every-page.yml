@@ -1,0 +1,42 @@
+# NOT RUNNING YET: copy to .github/workflows/every-page.yml from an account whose GitHub login may change workflows (the NUC one may not).
+# Every page and action of the web app, the version of 16 Dec against this one, on GitHub's machines with the mock server (3y8).
+# Runs only when bench-pages/** is pushed. Both builds are measured on the same machine, in turns; the machines share the pages.
+name: Every page, before and after
+on:
+  push:
+    branches: ["bench-pages/**"]
+permissions:
+  contents: read
+concurrency: { group: "pages-${{ github.ref }}", cancel-in-progress: true }
+env: { BEFORE: "66941a51bbb678ea62dae35e5095f6069acacf6f" }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy: { matrix: { which: [before, after] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - run: |
+          [ ${{ matrix.which }} = before ] && git checkout -q "$BEFORE"
+          echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
+          dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/pub --nologo -v q
+      - uses: actions/upload-artifact@v4
+        with: { name: "pub-${{ matrix.which }}", path: /tmp/pub, retention-days: 1, include-hidden-files: true }
+  measure:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { size: [desktop, phone], part: [1/4, 2/4, 3/4, 4/4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/pubs }
+      - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - run: node ipodsync/tools/perf/every-page.mjs --before /tmp/pubs/pub-before --after /tmp/pubs/pub-after --rounds 3 --sizes ${{ matrix.size }} --part ${{ matrix.part }}

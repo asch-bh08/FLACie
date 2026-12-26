@@ -45,6 +45,11 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       expect(await radius(row.locator('.cover').first())).toBeGreaterThanOrEqual(10);
       expect(await font(row.locator('.chart-text b'))).toContain('Archivo');
       expect(await font(row.locator('.rank'))).toContain('DM Mono');
+      // a row of chips opens at the page's margin, and its own chip is whole: neither at the edge nor under the fade (26 Dec)
+      if (size.width <= 720) for (const nav of await page.locator('.mood-chips').all()) {
+        const at = await nav.evaluate((r) => { const c = r.querySelector('.mood.on')!.getBoundingClientRect(), b = r.getBoundingClientRect(); return { left: c.left - b.left, right: b.right - c.right }; });
+        expect(at.left).toBeGreaterThanOrEqual(12); expect(at.right).toBeGreaterThanOrEqual(27);
+      }
       expect(await noSideScroll(page)).toBe(true);
       await page.screenshot({ path: `test-results/shots/polish-charts-${size.width}.png` });
     });

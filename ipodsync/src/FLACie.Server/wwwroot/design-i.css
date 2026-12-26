@@ -54,10 +54,10 @@
   .home-hero-row { flex-direction: column; align-items: stretch; }
   .home-hero .shuffle-all { align-self: flex-start; }
   /* the chips are one row that scrolls sideways, never two lines */
-  .mood-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: calc(-1 * clamp(16px, 4vw, 44px)); margin-right: calc(-1 * clamp(16px, 4vw, 44px)); padding: 0 clamp(16px, 4vw, 44px); }
+  .mood-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: calc(-1 * clamp(16px, 4vw, 44px)); margin-right: calc(-1 * clamp(16px, 4vw, 44px)); padding: 0 44px 0 clamp(16px, 4vw, 44px); scroll-padding-inline: clamp(16px, 4vw, 44px) 44px; }   /* 44: at the end the last chip stands clear of the fade */
   .mood-chips::-webkit-scrollbar { display: none; }
   /* the page's own chip is in sight when the row is longer than the screen (Charts is the last of six) */
-  .mood-chips > .mood.on { scroll-initial-target: nearest; scroll-margin-inline: 32px; }
+  .mood-chips > .mood.on { scroll-initial-target: nearest; }
   .mood { flex: none; white-space: nowrap; }
 }
 

@@ -71,13 +71,14 @@ try {
   check('3t8 the profile button opens its menu each time', opened === 5, `${opened}/5`);
   opened = 0;
   // (under a tenth of a second is no person's second tap: Android still sends it to the menu's window, 22 Dec)
-  const gaps = [0.15, 0.2, 0.25, 0.15, 0.2, 0.3];
+  const said = [], gaps = [0.15, 0.2, 0.25, 0.15, 0.2, 0.3];
   for (const g of gaps) {
-    tapAt(b.cx, b.cy); await sleep(1200); if (!menuOpen()) { console.log(`  gap ${g}: the menu was not open to begin with`); continue; }
-    sh(`input tap 540 2250; sleep ${g}; input tap ${b.cx} ${b.cy}`); await sleep(900);   // shut it, and again while it rolls up
-    const again = menuOpen(); if (again) opened++; console.log(`  gap ${g} s: ${again ? 'open again' : 'stayed shut'}`); await shut();
+    tapAt(b.cx, b.cy); await sleep(1200); if (!menuOpen()) { said.push(`${g} not open to begin with`); await shut(); continue; }
+    // the emulator's own clock says how far apart the two taps really were: a slow one is told from an app that lets the tap go
+    const ms = sh(`a=$(date +%s%N); input tap 540 2250; sleep ${g}; input tap ${b.cx} ${b.cy}; b=$(date +%s%N); echo $(( (b-a)/1000000 ))`, { quiet: true }).trim(); await sleep(900);   // shut it, and again while it rolls up
+    const again = menuOpen(); if (again) opened++; said.push(`${g} ${again ? 'open' : 'shut'} in ${ms} ms`); await shut();
   }
-  check('3t8 a tap while the menu rolls up opens it again', opened >= (process.env.CI ? gaps.length / 2 : gaps.length), `${opened}/${gaps.length}`);   // (GitHub's phone draws a few frames a second: there the menu's window goes later than the tap comes; 6 of 6 on a PC, 26 Dec)
+  check('3t8 a tap while the menu rolls up opens it again', opened === gaps.length, `${opened}/${gaps.length}: ${said.join(', ')}`);
   opened = 0;
   const lib = find(dump(), 'Library', { minY: 1800 }), home = find(dump(), 'Home', { minY: 1800 });
   for (let i = 0; i < 6; i++) {
@@ -104,8 +105,8 @@ try {
   check('3t5 the results stay', has(dump(), 'Song 12'));
   S('search-entered');
   // the same from the box at the top of Home
-  await tab('Home'); const atTop = (n) => n.find((x) => /^Search( songs, albums, artists)?$/.test(label(x)) && x.cy < 500), home = atTop((await waitUi((n) => atTop(n), 12000, 800)) ?? []);
-  if (!home) check('3t5 Home has its search box', false, (dump() ?? []).map(label).filter(Boolean).slice(0, 12).join(' | '));
+  await tab('Home'); const home = dump()?.find((n) => label(n) === 'Search' && n.cy < 500);
+  if (!home) check('3t5 Home has its search box', false);
   else {
     tapNode(home); await sleep(1200); typeText('song'); await sleep(900); typeText(' 12'); await sleep(2500); S('home-search-typing');
     check('3t5 Home: the top result shows above the keyboard', keyboard() && (dump() ?? []).some((n) => /Song 12\b/.test(label(n)) && !/EditText/.test(n.cls) && n.cy > 200 && n.cy < 1400));
@@ -138,16 +139,16 @@ try {
   const bar = await waitUi((n) => find(n, /^Song \d+$/, { minY: 1930 }), 15000, 1000); tapNode(find(bar, /^Song \d+$/, { minY: 1930 })); await sleep(2000); S('np');
   // 3t2: the quality's chip is on a line of its own under the artist, and no source word is beside them
   { const n = dump() ?? [], chip = n.find((x) => /kHz|kbps|^(Hi-Res|FLAC|MP3|AAC|ALAC|OPUS)\b/i.test(label(x)));
-    const beside = chip ? n.filter((x) => x !== chip && label(x) && Math.abs(x.cy - chip.cy) < 25 && !/kHz|kbps|Streaming|liked songs|^Playing from |signal, /i.test(label(x))) : [];
+    const beside = chip ? n.filter((x) => x !== chip && label(x) && Math.abs(x.cy - chip.cy) < 25 && !/kHz|kbps|Streaming|liked songs/i.test(label(x))) : [];
     check('3t2 the quality has its own line', !!chip && beside.length === 0, chip ? beside.map(label).join(' | ') : 'no quality chip');
     check('3t2 no source word on Now Playing', !n.some((x) => /^(Jellyfin|SoundCloud)$/i.test(label(x)))); }
   for (const p of ['Visuals', 'Info', 'Lyrics']) {
-    const pillIn = (u) => u.find((n) => new RegExp(p === 'Lyrics' ? '^Lyrics$' : `^(${p}|Visualisers|Song info)$`).test(label(n)) && n.cy > 1500 && (p === 'Info') === /info/i.test(label(n))), pill = pillIn((await waitUi((u) => pillIn(u), 25000, 700)) ?? []);   // (while the song plays the screen can often not be read at once)
+    const pill = dump()?.find((n) => new RegExp(p === 'Lyrics' ? '^Lyrics$' : `^(${p}|Visualisers|Song info)$`).test(label(n)) && n.cy > 1500 && (p === 'Info') === /info/i.test(label(n)));
     if (!pill) { check(`3t4 ${p} page`, false, `no button: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 40).join(' | ')}`); continue; }
     tapNode(pill); await sleep(1800); S(`np-${p.toLowerCase()}`);
-    const back = find(await waitUi((u) => find(u, 'Back to the cover'), 25000, 700), 'Back to the cover'); if (!back) { check(`3t4 ${p}: the small cover is a button`, false); continue; }
+    const back = find(dump(), 'Back to the cover'); if (!back) { check(`3t4 ${p}: the small cover is a button`, false); continue; }
     tapNode(back); await sleep(150); S(`np-${p.toLowerCase()}-flying`); await sleep(1300);
-    check(`3t4 ${p}: a tap on the small cover goes back`, !!(await waitUi((u) => !find(u, 'Back to the cover') && pillIn(u), 25000, 700)));
+    check(`3t4 ${p}: a tap on the small cover goes back`, !find(dump(), 'Back to the cover'));
   }
   S('np-back');
   }

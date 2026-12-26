@@ -145,7 +145,7 @@
 /* the kind chips and the Explore tabs: one row that scrolls sideways on a narrow screen, never wrapping one chip onto a row of its own (owner, 12 Dec
    picker: "…"); the far edge fades so the row reads as one that scrolls, not as cut-off words (as the phone's) */
 @media (max-width: 720px) {
-  .sr-kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
+  .sr-kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 44px; }
   .sr-kinds::-webkit-scrollbar { display: none; }
   .sr-kinds > * { flex: none; }
   .sr-kinds, main.content .mood-chips { padding-right: 32px; }   /* the last one clears the fade at the edge (Charts was half faded, 3s1) */

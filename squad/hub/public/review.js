@@ -2,7 +2,7 @@
 import { $, btn, calm, clock, day, el, icon, iconBtn, text, title } from './ui.js';
 import { compare } from './report.js';
 
-const SAID = { good: 'Good', change: 'Change it', old: 'Put the old one back' }, KEEP = 'hub-review';
+const SAID = { good: 'Good', change: 'Change it', old: 'Put the old one back', gone: 'Removed' }, KEEP = 'hub-review';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
 // Under a change's name: where it is, as far as the list says.
 export const whereWords = (x) => (x.done ? x.where || 'Finished' : 'Not finished yet');
@@ -87,7 +87,7 @@ export function review({ api, toast, name, colour, accounts }) {
     const d = draft(x.id), p = x.pics[Math.min(n, x.pics.length - 1)];
     if (what === 'change' && !d.t.trim() && !d.pics.length) { toast('Write what you would change, then press Change it.'); $('textarea', root).focus(); return; }
     if (!await post(x.id, { id: x.id, what, pic: { kind: p.kind, name: p.name }, seen: x.at })) return;
-    toast(what === 'good' && !d.t.trim() && !d.pics.length ? 'Marked as good.' : 'Saved. It is sent in a minute.');
+    toast(['good', 'gone'].includes(what) && !d.t.trim() && !d.pics.length ? (what === 'good' ? 'Marked as good.' : 'Removed. It is under Looked at if you want it back.') : 'Saved. It is sent in a minute.');
     x.waiting = false; x.answer = { what, note: d.t.trim(), shots: d.pics.length, at: Date.now(), sent: false }; badge(); next();
   }
   let from = null; // the change you were on before "Say something else"
@@ -113,8 +113,8 @@ export function review({ api, toast, name, colour, accounts }) {
         el('p', { className: 'soft' }, whereWords(x), by), el('p', { className: 'soft rvwhen' }, `Now: ${taken(p.info.after)}.${p.info.before ? ` Before: ${taken(p.info.before)}.` : ''}`),
         p.changed && el('p', { className: 'note rvold' }, icon('info'), el('span', {}, `This page was changed after the picture, ${clock(p.changed)}. ${p.asked ? 'A new picture is asked for.' : 'A new picture will be asked for.'}`))),
       el('div', { className: `rvpic ${p.kind}` }, compare(p), x.pics.length > 1 && el('div', { className: 'rvtabs', role: 'group', 'aria-label': 'Pictures of this change' }, ...x.pics.map((q, k) => { const o = place(q); return el('button', { type: 'button', 'aria-pressed': String(k === n), onclick: () => go(at, k, k < n ? -1 : 1) }, el('b', {}, o.screen), el('span', {}, o.on)); }))),
-      el('div', { className: 'rvsay' }, fresh, x.answer && el('p', { className: 'rvsaid' }, icon(x.waiting ? 'info' : 'check'), el('span', {}, x.waiting ? `New pictures since you said "${SAID[x.answer.what]}"` : `You said: ${SAID[x.answer.what]}`, x.answer.note && el('q', {}, x.answer.note), x.answer.shots > 0 && el('small', {}, `with ${x.answer.shots} screenshot${x.answer.shots === 1 ? '' : 's'}`), x.answer.what !== 'good' && el('small', {}, x.answer.sent ? 'Sent' : 'On its way'))),
-        ...compose(x.id, x.by, 'What would you change?'), el('div', { className: 'rvkeys' }, btn('check', 'Good', () => say(x, 'good'), 'main'), btn('pencil', 'Change it', () => say(x, 'change')), btn('back', 'Old one back', () => say(x, 'old')), !old && btn(null, 'Later', () => { order = [...order.filter((id) => id !== at), at]; const t = order.find((id) => find(id)?.waiting && id !== at); if (t) go(t); else toast('That was the last one.'); }, 'quiet')), btn('say', 'Say something else', other, 'quiet')));
+      el('div', { className: 'rvsay' }, fresh, x.answer && el('p', { className: 'rvsaid' }, icon(x.waiting ? 'info' : 'check'), el('span', {}, x.waiting ? `New pictures since you said "${SAID[x.answer.what]}"` : `You said: ${SAID[x.answer.what]}`, x.answer.note && el('q', {}, x.answer.note), x.answer.shots > 0 && el('small', {}, `with ${x.answer.shots} screenshot${x.answer.shots === 1 ? '' : 's'}`), x.answer.why && el('small', {}, x.answer.why), !['good', 'gone'].includes(x.answer.what) && el('small', {}, x.answer.sent ? 'Sent' : 'On its way'))),
+        ...compose(x.id, x.by, 'What would you change?'), el('div', { className: 'rvkeys' }, btn('check', 'Good', () => say(x, 'good'), 'main'), btn('pencil', 'Change it', () => say(x, 'change')), btn('back', 'Old one back', () => say(x, 'old')), x.answer?.what === 'gone' && !x.waiting ? btn('up', 'Put it back', async () => { if (await post(x.id, { id: x.id, what: 'back' })) toast('Back under New.'); }) : btn('close', 'Remove', () => say(x, 'gone')), !old && btn(null, 'Later', () => { order = [...order.filter((id) => id !== at), at]; const t = order.find((id) => find(id)?.waiting && id !== at); if (t) go(t); else toast('That was the last one.'); }, 'quiet')), btn('say', 'Say something else', other, 'quiet')));
     thumbs(x.id);
     marks();
     const tab = $('.rvtabs [aria-pressed=true]', root); if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - 40;

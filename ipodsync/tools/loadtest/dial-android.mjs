@@ -120,13 +120,13 @@ if (both) {
 }
 // 9b. Artists on repeat, See all (3u3): a picture for the eye, the artists must be round
 {
-  let more = null; for (let i = 0; i < 26 && !more; i++) { h = await dumpSure(); more = h.find((x) => label(x).startsWith('Artists on repeat') && x.clickable && x.cy > 300 && x.cy < 1800); if (!more) { swipe(540, 1500, 540, 1000, 500); await sleep(900); } }
+  let more = null; for (let i = 0; i < 26 && !more; i++) { h = await dumpSure(); more = h.find((x) => label(x).startsWith('Artists on repeat') && !/^(Play|Pause)/.test(x.desc || '') && x.cy > 300 && x.cy < 1800); if (!more) { swipe(540, 1500, 540, 1000, 500); await sleep(900); } }
   if (more) {
     tapNode(more); await sleep(3000); h = await dumpSure();
     check('Artists on repeat: See all opens', h.some((x) => /artists? you play most/.test(label(x)))); shot(S('9b-artists'));
     sh('input keyevent KEYCODE_BACK'); await sleep(1500);
-  } else check('Artists on repeat is on Home', false);
-  for (let i = 0; i < 12; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
+  } else { check('Artists on repeat is on Home', false, h.map((x) => label(x)).filter(Boolean).slice(0, 14).join(' | ')); shot(S('9b-no-artists')); }
+  for (let i = 0; i < 24; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
 }
 // 10. where everything lives (3r8, 4a2): the picture opens your account and one row of Radio, Jam and Car mode; Import is in the Library, Jam and Car mode in Devices, the rest in Settings
 {

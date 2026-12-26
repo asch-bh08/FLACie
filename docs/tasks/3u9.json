@@ -3,12 +3,12 @@
   {
    "name": "A page wears the colour of its cover, artist or station; Home follows what plays",
    "web": "3u8-theme-colour and 3u8-theme-online: an album wears its own colour, Home the playing song's",
-   "phone": null
+   "phone": "seen on the emulator 26 Dec: album online brown from its cover, Radio in the station's purple, Home in the playing song's colour"
   },
   {
    "name": "A plain page takes the playing song's colour, else the last cover's, else one calm colour",
    "web": "3u8-theme-colour: grey and colourless covers: the song's, else the cover seen last",
-   "phone": null
+   "phone": "seen on the emulator 26 Dec: Jam, Devices, Mixes and the account take the playing song's pink; one accent at a time"
   },
   {
    "name": "One set of motion on web and phone",

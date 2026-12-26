@@ -220,7 +220,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
             for (l in listOf("") + listOf("#") + ('A'..'Z').map { it.toString() }) {
                 val on = letter == l
                 Box(Modifier.weight(1f).lively().fillMaxWidth().background(if (on) sc.accent else Color.Transparent, RoundedCornerShape(6.dp)).clickable { letter = if (on) "" else l }, contentAlignment = Alignment.Center) {
-                    Txt(if (l.isEmpty()) "All" else l, size = if (l.isEmpty()) 8.5f else 10.5f, weight = FontWeight.ExtraBold, color = if (on) Color.White else sc.onBgDim)
+                    Txt(if (l.isEmpty()) "All" else l, size = if (l.isEmpty()) KitTokens.LABEL * NoCut.FLOOR else KitTokens.LABEL, weight = FontWeight.ExtraBold, color = if (on) Color.White else sc.onBgDim)
                 }
             }
         }

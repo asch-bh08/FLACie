@@ -8,7 +8,7 @@
   {
    "name": "Stations on both sides of the needle from the start",
    "web": "4i4-tuner.spec: stations on both sides from the first drawing",
-   "phone": null
+   "phone": "Walk tuner-android 37 of 37 (run 51897851046, 26 Dec): a swipe along the dial goes to the station on either side; a drag past the last one stays on the dial"
   },
   {
    "name": "The station's name in the display letters, with a clear Play",
@@ -28,12 +28,12 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "4i4-tuner.spec: station list away and Try again, very long names at 320, 390 and 1440, Mixes meanwhile",
-   "phone": null
+   "phone": "RadioTuneTest (green in run 51895787808): still coming, no answer, Try again, a very long name"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "fit.mjs, Radio at 11 sizes, 3 states: found the glow 6 px too wide at 768, 844 and 884, repaired, 0 problems; sizes added to 4i4-tuner.spec",
-   "phone": null
+   "phone": "Walk tuner-android 37 of 37 (run 51897851046, 26 Dec): strip and dial whole on Home and Radio at every size it walks"
   },
   {
    "name": "Not slower than before, opening and scrolling",

@@ -4691,7 +4691,7 @@ private fun AccountMenu(name: String, closing: Boolean, onClosing: () -> Unit, o
                         GlyphIcon(Glyph.NOTE, Modifier.size(20.dp), sc.onBg)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             KitTxt("Player at the top", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
-                            KitTxt(if (coverOnly) "A small chip by your account, no bar" else "Off: the bar, its ✕ for the chip", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
+                            KitTxt(if (coverOnly) "A small chip by your account, no bar" else "Off: the bar; swipe it away for the chip", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
                         }
                         SwitchPill(coverOnly)
                     }

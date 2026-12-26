@@ -34,6 +34,8 @@ test('a played station is found under Frequently played, in Search by name and f
   await live.getByRole('button', { name: `Play ${NAME}` }).click();
   await expect(page.locator('.player .live-heart > button').first()).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await (await page.request.get('/api/radio/frequent')).json()).map((x: { name: string }) => x.name), { timeout: 20_000 }).toContain(NAME);
+  // (26 Dec: ON AIR and STOPPED ran over the radio's line in the bar, in the 44 px meant for a time)
+  expect(await page.locator('.player .bar-live-seek').evaluate((s) => { const w = s.querySelector('span')!, l = s.querySelector('input')!.getBoundingClientRect(); return w.scrollWidth - w.clientWidth <= 1 && w.getBoundingClientRect().right <= l.left; }), 'the word beside the radio line is clear of it').toBe(true);
   try {
     for (const [w, h] of [[320, 568], [390, 844], [1440, 900]] as const) {
       await page.setViewportSize({ width: w, height: h });

@@ -41,6 +41,8 @@
 .sp .btn.ghost:hover { background: #ffffff0d; }
 .sp .links li, .sp .kv-sec { border-color: #f4efe61a; }
 .sp .kv dt { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+/* the narrowest screens: a name over its value; side by side the value was a sliver and "What" stood on two lines (3r5) */
+@media (max-width: 340px) { .sp .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; } .sp .kv dd { margin-bottom: 10px; } }
 
 /* ---- switches: the same pill as the full-screen player's, in a soft row ---- */
 .sp .switch-row, .sp .panel.set .switch-row { background: #ffffff0a; border-radius: 16px; padding: 12px 14px; }

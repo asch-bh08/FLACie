@@ -814,6 +814,8 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
   .lib-tile .lib-glyph { width: 34px; height: 34px; flex: none; }
   .lib-tile .lib-tile-text b { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
 }
+/* under 320 px two across broke "Playlists" and "headphones" in the middle (3r5) */
+@media (max-width: 319px) { .lib-tiles { grid-template-columns: minmax(0, 1fr); } }
 /* (4 Dec sweep) the Fold's cover screen: album and artist grids two across (one huge card a row before) */
 @media (max-width: 370px) { .grid:not(.chip-pop) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; } }
 /* (4 Dec) the volume dial: no sideways scroll (its tick ring was wider than the pop-up), a ring only for the keyboard, and the DJ pop-up's look:

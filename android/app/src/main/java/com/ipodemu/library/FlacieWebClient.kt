@@ -500,6 +500,11 @@ class FlacieWebClient(private val prefs: Prefs) {
     /** The account's most played live stations, most first (owner, 14 Dec: "…"). */
     fun radioFrequent(): List<LiveRadio.Station> = LiveRadio.parseStations(send("/api/radio/frequent", "GET"))
     fun setRadioSaved(id: String, on: Boolean) { once("/api/radio/saved/" + java.net.URLEncoder.encode(id, "UTF-8") + "?on=$on", "POST", "") }
+    /** A station was silent on this phone for [secs], [at] seconds in, and plays again: the server writes it down with its cause. */
+    fun radioSilent(id: String, key: String, secs: Double, at: Double) {
+        fun r(v: Double) = String.format(java.util.Locale.ROOT, "%.1f", v)
+        once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/silent?p=$key&on=phone&secs=${r(secs)}&at=${r(at)}", "POST", "")
+    }
     /** What the player named [key] hears [pos] seconds into its stream; with [words] (its lyrics are on show) the server finds its place in the song by ear. */
     fun radioNow(id: String, key: String, pos: Double, words: Boolean = false): LiveRadio.OnAir? =
         LiveRadio.parseNow(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/now?p=$key&pos=" + String.format(java.util.Locale.ROOT, "%.2f", pos) + (if (words) "&words=1" else ""), "GET", null))

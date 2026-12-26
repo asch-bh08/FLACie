@@ -1,0 +1,1 @@
+{ "url": "http://localhost:PORT", "model": "MODEL-NAME", "stateDir": "PATH-OUTSIDE-THE-REPO", "from": "01:00", "to": "07:00", "quietMinutes": 20 }

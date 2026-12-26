@@ -1,0 +1,55 @@
+{
+ "parts": [
+  {
+   "name": "The web plays a real station for 30 minutes without a gap",
+   "web": "KISS DANCE, 25 Dec 09:26 to 10:01: 35 min in a browser, 0 gaps, joined once; the app's radio log: longest wait for sound 0.4 s",
+   "phone": "none: the web's listen; the phone's is part 2"
+  },
+  {
+   "name": "The phone plays a real station for 30 minutes without a gap, the screen off",
+   "web": "none: the phone's listen; the web's is part 1",
+   "phone": "radio-drops walk --real, 25 Dec, run 51766562805: 31 min of a real station with the screen off, 0 s of silence"
+  },
+  {
+   "name": "The sound in hand is held to a number: the test fails when a hold-up of 5 seconds is heard",
+   "web": "1z-radio-drops.spec.ts: station held 5 s and line held 5 s, 0 s of silence allowed; 10 and 20 s: what is in hand is played, back within 1.5 s",
+   "phone": "radio-drops walk, run 51766562805, 16 of 16: station held 5 s and line held 5 s, at most 0.5 s of silence allowed"
+  },
+  {
+   "name": "Every gap is written down with its cause in the radio log",
+   "web": "1z-radio-drops.spec green 26 Dec with LiveGapTests: every silence goes into the radio log with its cause, told by the web once it is over",
+   "phone": "radio-drops walk, run 51766562805: after 20 s the radio log names the station, or the line"
+  },
+  {
+   "name": "Hard cases: empty, slow, offline, an error, very long names",
+   "web": "1z-radio-drops.spec.ts: station and line held, line cut or dead, station hung up, FLACie restarted, tab in the background (green in 51492018426)",
+   "phone": "none: nothing to see changes; the cases are the radio-drops walk's (held, cut, dead line, restart, Wi-Fi to mobile data)"
+  },
+  {
+   "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
+   "web": "none: nothing on the screen changes",
+   "phone": "none: nothing on the screen changes"
+  },
+  {
+   "name": "Not slower than before, opening and scrolling",
+   "web": "none: no page or list changes; the report is one small request after a silence is over",
+   "phone": "none: no page or list changes; the report is one small request after a silence is over"
+  },
+  {
+   "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
+   "web": "TuneIn (help pages) banks about 4 s before playing, more only by a setting. FLACie keeps 10 s by itself; a real station sounded after 3.5 s",
+   "phone": "TuneIn (help pages) banks about 4 s before playing, more only by a setting. FLACie keeps 10 s by itself; the phone gets the same 10 s from the server"
+  },
+  {
+   "name": "One step better than asked, inside this task (a new look goes to a pick)",
+   "web": "none: the rules of 25 Dec ask for nothing beyond the ask",
+   "phone": "none: the rules of 25 Dec ask for nothing beyond the ask"
+  },
+  {
+   "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
+   "web": "none: nothing on the screen changes; the proof is measured sound",
+   "phone": "none: nothing on the screen changes; the proof is measured sound"
+  }
+ ],
+ "done": true
+}

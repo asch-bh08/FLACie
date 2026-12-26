@@ -8,12 +8,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "none: nothing on the page was changed for this, only a test was added",
-   "phone": null
+   "phone": "none: nothing on a page was changed for it; the buttons are Android's own notification"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "none: the website has no such notification",
+   "phone": "radio-places walk 16 of 16 (run 51753401613) pressed both buttons in the notification: the station changed and was kept"
   }
- ]
+ ],
+ "done": true
 }

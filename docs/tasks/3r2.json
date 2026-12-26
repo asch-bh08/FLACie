@@ -8,7 +8,7 @@
   {
    "name": "Every step after it is the same clean page, and an empty or wrong answer says what it needs",
    "web": "1z-signin-look green 26 Dec with the new no-connection test; 2-login green: wrong and empty answers say what they need",
-   "phone": null
+   "phone": "signin-steps walk 26 Dec (run 51911379498): 40 of 40, each step and each empty or wrong answer"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

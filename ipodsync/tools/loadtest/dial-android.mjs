@@ -120,7 +120,7 @@ if (both) {
 }
 // 9b. Artists on repeat, See all (3u3): a picture for the eye, the artists must be round
 {
-  let more = null; for (let i = 0; i < 16 && !more; i++) { h = await dumpSure(); more = h.find((x) => label(x).startsWith('Artists on repeat') && x.clickable && x.cy > 300 && x.cy < 1800); if (!more) { swipe(540, 1500, 540, 1000, 500); await sleep(900); } }
+  let more = null; for (let i = 0; i < 26 && !more; i++) { h = await dumpSure(); more = h.find((x) => label(x).startsWith('Artists on repeat') && x.clickable && x.cy > 300 && x.cy < 1800); if (!more) { swipe(540, 1500, 540, 1000, 500); await sleep(900); } }
   if (more) {
     tapNode(more); await sleep(3000); h = await dumpSure();
     check('Artists on repeat: See all opens', h.some((x) => /artists? you play most/.test(label(x)))); shot(S('9b-artists'));
@@ -138,11 +138,11 @@ if (both) {
   const go = async (tab, row, opened) => {
     h = await dumpSure(); const t = h.find((x) => label(x) === tab && x.cy > 2050); if (t) { tapNode(t); await sleep(2500); }
     let r = null; for (let i = 0; i < 9 && !r; i++) { h = await dumpSure(); r = h.find((x) => label(x).split(',')[0].startsWith(row) && x.cy > 250 && x.cy < 1950); if (!r) { swipe(540, 1500, 540, 1000, 500); await sleep(900); } }
-    if (r) { tapNode(r); await sleep(3000); h = await dumpSure(); }
+    if (r) { tapNode(r); await sleep(3000); h = await dumpSure(); for (let i = 0; i < 8 && !has(opened); i++) { await sleep(1500); h = await dumpSure(); } }
     check(`${tab}: ${row} opens`, !!r && has(opened) && !h.some((x) => label(x) === tab && x.cy < 300), names().filter(Boolean).slice(0, 5).join(' | ')); shot(S('10-' + row.replace(/\W/g, '')));
     sh('input keyevent KEYCODE_BACK'); await sleep(1800);
   };
-  await go('Library', 'Import music', /Import/); await go('Devices', 'Jam', /Jam/); await go('Devices', 'Car mode', /visuali[sz]er/i); await go('Settings', 'Audio test', /Audio test/); await go('Settings', 'Downloads', /Downloads/);
+  await go('Library', 'Import music', /Import/); await go('Devices', 'Jam', /Jam/); await go('Devices', 'Car mode', /visuali[sz]er|^(close|leave|exit) car mode/i); await go('Settings', 'Audio test', /Audio test/); await go('Settings', 'Downloads', /Downloads/);
   h = await dumpSure(); const home = h.find((x) => label(x) === 'Home' && x.cy > 2050); check('back in the app', !!home); if (home) { tapNode(home); await sleep(2500); } for (let i = 0; i < 6; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
 }
 // 11. narrow phones

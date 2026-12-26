@@ -142,12 +142,12 @@ try {
     check('3t2 the quality has its own line', !!chip && beside.length === 0, chip ? beside.map(label).join(' | ') : 'no quality chip');
     check('3t2 no source word on Now Playing', !n.some((x) => /^(Jellyfin|SoundCloud)$/i.test(label(x)))); }
   for (const p of ['Visuals', 'Info', 'Lyrics']) {
-    const pill = dump()?.find((n) => new RegExp(p === 'Lyrics' ? '^Lyrics$' : `^(${p}|Visualisers|Song info)$`).test(label(n)) && n.cy > 1500 && (p === 'Info') === /info/i.test(label(n)));
+    const pillIn = (u) => u.find((n) => new RegExp(p === 'Lyrics' ? '^Lyrics$' : `^(${p}|Visualisers|Song info)$`).test(label(n)) && n.cy > 1500 && (p === 'Info') === /info/i.test(label(n))), pill = pillIn((await waitUi((u) => pillIn(u), 25000, 700)) ?? []);   // (while the song plays the screen can often not be read at once)
     if (!pill) { check(`3t4 ${p} page`, false, `no button: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 40).join(' | ')}`); continue; }
     tapNode(pill); await sleep(1800); S(`np-${p.toLowerCase()}`);
-    const back = find(dump(), 'Back to the cover'); if (!back) { check(`3t4 ${p}: the small cover is a button`, false); continue; }
+    const back = find(await waitUi((u) => find(u, 'Back to the cover'), 25000, 700), 'Back to the cover'); if (!back) { check(`3t4 ${p}: the small cover is a button`, false); continue; }
     tapNode(back); await sleep(150); S(`np-${p.toLowerCase()}-flying`); await sleep(1300);
-    check(`3t4 ${p}: a tap on the small cover goes back`, !find(dump(), 'Back to the cover'));
+    check(`3t4 ${p}: a tap on the small cover goes back`, !!(await waitUi((u) => !find(u, 'Back to the cover') && pillIn(u), 25000, 700)));
   }
   S('np-back');
   }

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
 import { fitsEverywhere } from './sizes.mjs';
+import { signIn } from './signin-ui.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, shot } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -47,26 +48,8 @@ async function main() {
   const webLog = []; web.stdout.on('data', (d) => webLog.push(String(d))); web.stderr.on('data', (d) => webLog.push(String(d)));
   if (!await waitOk(`${WEBURL}/healthz`)) { log(webLog.join('').slice(-3000)); throw new Error('FLACie Web did not start'); }
   // 4. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
-  requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-  sh('logcat -c', { quiet: true });
-  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-  tapNode(find(ui, 'Sign in with Jellyfin'));
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-  const field = ui?.find((n) => /EditText/.test(n.cls));
-  // the field may hold a suggested address: cleared first, and typed again until it reads right (as v1-shots.mjs does)
-  const addr = `http://10.0.2.2:${PORT}`;
-  for (let i = 0; i < 4; i++) {
-    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-    typeText(addr); await sleep(1000);
-    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === addr)) break;
-  }
-  key('KEYCODE_BACK'); await sleep(800);
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-  tapNode(find(ui, 'Sign in with Quick Connect'));
-  await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
+  // (the shared sign-in: typed by itself here, the address never arrived on a slow machine and the walk ran on outside the app, 26 Dec)
+  requireEmulator(); await signIn(`http://10.0.2.2:${PORT}`); sh('logcat -c', { quiet: true });
   const step = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
   step('signed-in');
   const results = []; const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); return ok; };

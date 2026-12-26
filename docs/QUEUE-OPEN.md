@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4m5** (owner, 26 Dec ~17:44): So: With 4l9: the FM scale with the needle on the Radio page is replaced too, for DAB radio, Live stations and Mixes. One new dial, the same on the Radio page and in Now Playing, web and phone; the five mockups show both places
 - [ ] **4m4** (owner, 26 Dec ~17:41): So: DAB radio: adverts are still heard on real stations; one of the listener's songs, with the DJ's words, should play over them. Seen on the web 26 Dec 17:40
 - [ ] **4m3** (owner, 26 Dec ~17:41): So: Home, the buttons under the half circle (Shuffle, Play next, Play, Spin, Album, Playing now): the new style of the playlist, album and artist pages: Play on the cover, the others quiet icons. Web and phone
 - [ ] **4m2** (owner, 26 Dec ~17:40): So: Home shows only one playlist in the half circle, and it has happened before: find where the others went, bring them back, and a test so it cannot come back

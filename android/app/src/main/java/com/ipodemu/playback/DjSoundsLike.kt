@@ -16,7 +16,8 @@ object DjSoundsLike {
     private val hardC = Regex("c(?!h)")
 
     /** The rough sound of [name], or "" for nothing to hear. */
-    fun key(name: String): String {
+    fun key(name: String): String = OfflineAsk.memo.get()?.sounds?.getOrPut(name) { keyNow(name) } ?: keyNow(name)
+    private fun keyNow(name: String): String {
         val b = StringBuilder()
         for (w in OfflineAsk.fold(name).split(' ')) {
             if (w.isEmpty() || w == "the") continue

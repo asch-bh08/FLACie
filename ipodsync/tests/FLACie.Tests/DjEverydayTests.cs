@@ -120,4 +120,37 @@ public class DjEverydayTests
         foreach (var s in new[] { "delete my driving playlist", "cancel", "yes" }) a = await e.AnswerAsync(u, s, Playing(u), []);
         Assert.DoesNotContain(a.AllSteps, s => s.Do == DjAskDo.Control); Assert.Contains(u.Playlists, p => p.Name == "Driving");
     }
+
+    [Theory]
+    [InlineData("cheer me up", "happy")]
+    [InlineData("help me sleep", "chill")]
+    [InlineData("i need energy", "energetic")]
+    [InlineData("let's party", "party")]
+    [InlineData("help me focus", "focus")]
+    public async Task A_need_is_the_mood_it_means(string said, string mood) { var a = await Ask(said); Assert.Equal(DjAskDo.Play, a.Do); Assert.Contains(mood, a.Say); }
+
+    [Theory]
+    [InlineData("boring", DjAskDo.Next)]
+    [InlineData("change the song", DjAskDo.Next)]
+    [InlineData("turn the music off", DjAskDo.Pause)]
+    [InlineData("stop talking between songs", DjAskDo.DjOff)]
+    [InlineData("play a random song", DjAskDo.Play)]
+    [InlineData("find adele", DjAskDo.Play)]
+    [InlineData("play sweater weather from the start", DjAskDo.Play)]
+    public async Task Other_words_for_the_same(string said, DjAskDo what) => Assert.Equal(what, (await Ask(said)).Do);
+
+    [Theory]
+    [InlineData("have i got sweater weather", "Yes, Sweater Weather")]
+    [InlineData("do i have any adele", "Yes, 1 song by Adele.")]
+    [InlineData("is adele in my library", "Yes, 1 song by Adele.")]
+    [InlineData("have i got any coldplay", "can't see Coldplay")]
+    [InlineData("what genre is this", "Electronic")]
+    public async Task What_is_there_is_said_as_it_is(string said, string has) => Assert.Contains(has, (await Ask(said)).Say);
+
+    [Fact] public async Task A_first_name_as_it_sounds() => Assert.Contains("HUMBLE", string.Join(' ', (await Ask("play kendrik")).Paths!));
+    [Fact]
+    public async Task Two_artists_one_by_part_of_the_name()
+    {
+        var u = User(); Assert.Equal(["Adele", "Kendrick Lamar"], (await Ask("play adele and kendrick")).Paths!.Select(p => u.Find(p)!.Artist).Distinct().Order());
+    }
 }

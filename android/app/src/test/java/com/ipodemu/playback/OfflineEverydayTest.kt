@@ -114,4 +114,29 @@ class OfflineEverydayTest {
         for (said in listOf("play adele then the killers", "no adele", "play adele on repeat", "play something else", "play the latest by adele", "play 90s music", "play a playlist", "queue adele", "x".repeat(400), "play " + "very long name ".repeat(40)))
             for (why in OfflineAsk.Why.entries) { val a = OfflineAsk.answer(said, why, none, null); assertEquals(said, DjAskDo.NONE, a.doThis); assertTrue(said, a.say.isNotBlank()) }
     }
+
+    @Test fun aNameIsFoldedAsBefore() {
+        for ((name, want) in listOf("The Prodigy" to "prodigy", "Beyoncé" to "beyonce", "Doses & Mimosas" to "doses and mimosas", "Don't Stop" to "dont stop", "It\u2019s Blitz!" to "its blitz", "HUMBLE." to "humble", "  A-Trak  (Remix) " to "a trak remix",
+            "R&B" to "r and b", "&" to "and", "The" to "the", "\u5b87\u591a\u7530 2" to "\u5b87\u591a\u7530 2", "Backroads \ud83d\ude97" to "backroads", "" to "")) assertEquals(name, want, OfflineAsk.fold(name))
+        assertEquals(0.5, OfflineAsk.like("abc", "abd"), 0.001)
+    }
+
+    /** A name a big library has not got: every way of saying it is tried, and it still answers (it took as many seconds as there were ways). */
+    @Test(timeout = 20_000) fun aBigLibraryAnswersSoon() {
+        val big = (0 until 12_000).map { t("Night River $it", "Artist ${it % 1500}", "Rock", 2000, "Album ${it % 3000}") }
+        val l = object : OfflineAsk.Lib { override fun songs() = big; override fun playlists() = emptyList<Pair<String, List<Track>>>(); override fun favourites() = emptyList<Track>(); override fun isDownloaded(path: String) = true }
+        assertEquals(DjAskDo.NONE, OfflineAsk.answer("play that nobody song with a name we lack", OfflineAsk.Why.NO_SERVER, l, null).doThis)
+    }
+
+    @Test fun otherWordsForTheSame() {
+        for ((said, what) in listOf("boring" to DjAskDo.NEXT, "change the song" to DjAskDo.NEXT, "turn the music off" to DjAskDo.PAUSE, "stop talking between songs" to DjAskDo.DJOFF, "turn on the dj" to DjAskDo.DJON, "crank it up" to DjAskDo.VOLUMEUP,
+            "it's too loud" to DjAskDo.VOLUMEDOWN, "play a random song" to DjAskDo.PLAY, "find adele" to DjAskDo.PLAY, "play sweater weather from the start" to DjAskDo.PLAY, "cheer me up" to DjAskDo.PLAY, "help me sleep" to DjAskDo.PLAY,
+            "let's party" to DjAskDo.PLAY, "sleep timer 30 minutes" to DjAskDo.CONTROL, "slow it down" to DjAskDo.CONTROL, "open my library" to DjAskDo.CONTROL)) assertEquals(said, what, ask(said).doThis)
+        assertEquals(setOf("Kendrick Lamar"), artists(ask("play kendrik")))
+        assertEquals(setOf("Adele", "Kendrick Lamar"), artists(ask("play adele and kendrick")))
+        assertEquals(setOf("The Prodigy"), artists(ask("play something like this")))
+        assertEquals("The Fat of the Land", ask("play this album").title)
+        assertEquals("Yes, 1 song by Adele.", ask("do i have any adele").say)
+        assertEquals("It's Electronic.", ask("what genre is this").say)
+    }
 }

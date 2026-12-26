@@ -19,7 +19,7 @@ internal object OfflineEveryday {
     private val help = Regex("^(?:help|what (?:can|do) you do|what (?:else )?can i (?:say|ask)(?: you)?(?: for)?|how does this work)$")
     private val whatsNext = Regex("^(?:whats|what is|what's) (?:(?:playing|on|up|coming(?: up)?) )?next$")
     private val whoIsThis = Regex("^(?:whos|who is|who's|who) (?:is )?(?:this|that|singing|playing|the artist|it)(?: by)?$|^who (?:made|sings|sang|plays|did) (?:this|that|it)(?: song| one| track)?$")
-    private val whatIsThis = Regex("^(?:whats|what is|what's) (?:this|that|it|playing|on)(?: song| track| tune| one)?(?: called)?(?: now)?$|^(?:what|which) (?:song|track|tune) is (?:this|that|it|playing)$|^name (?:this|that) (?:song|tune|track)$")
+    private val whatIsThis = Regex("^(?:whats|what is|what's) (?:(?:the )?name of )?(?:this|that|it|playing|on)(?: song| track| tune| one)?(?: called)?(?: now)?$|^(?:what|which) (?:song|track|tune) is (?:this|that|it|playing)$|^name (?:this|that) (?:song|tune|track)$")
     private val albumOf = Regex("^(?:what|which) album (?:is|s) $THIS(?: (?:on|from|off))?$|^what(?:'s| is|s) (?:this|the) album(?: called)?$")
     private val yearOf = Regex("^(?:what|which) year (?:is|was|did) $THIS(?: (?:from|made|released|come out|out))?$|^when (?:did|was|is) $THIS (?:come out|from|made|released)$|^how old is $THIS$")
     private val lengthOf = Regex("^how long is $THIS$")
@@ -72,13 +72,75 @@ internal object OfflineEveryday {
     private val decadeRx = Regex("^(?:19|20)?(\\d)0'?s$")
     private val beforeDecade = Regex("^(?:play |put on )?(?:(?:some|something|anything|songs|music|tunes|stuff|hits|from|the|of) )*")
 
+    /** Other words for an ask it knows ("cheer me up" is something happy): the server's DjEveryday.SameAs, and what only the server's other rules know. */
+    private val sameAs: List<Pair<Regex, String>> = listOf(
+        Regex("^(?:i (?:cant|can't) hear (?:it|this|you)|crank (?:it|this|the music) up|crank up (?:the )?(?:volume|music)|pump (?:it|up the volume) ?(?:up)?|not loud enough)$") to "louder",
+        Regex("^(?:(?:its|it's|this is|thats|that's) )?(?:too|way too|so) loud$") to "quieter",
+        Regex("^(?:keep (?:this|that|the) vibe(?: going)?|more of (?:this|that|the same)|more like (?:this|that)|play (?:more like (?:this|that)|something (?:like (?:this|that)|similar)))$") to "play more by this artist",
+        Regex("^play (?:the same|this|that) (?:artist|band|singer)$") to "play more by this artist",
+        Regex("^play something new$") to "play something else",
+        Regex("^not feeling (?:this|it)(?: one)?$") to "next",
+        Regex("^(?:i need (?:some )?energy|wake me up|pump me up|get me going)$") to "play something energetic",
+        Regex("^(?:cheer me up|make me happy|i need cheering up)$") to "play something happy",
+        Regex("^(?:calm me down|help me (?:sleep|relax|unwind|chill(?: out)?|calm down|wind down)|i (?:cant|can't) sleep|i need to (?:relax|unwind|chill))$") to "play something chill",
+        Regex("^(?:help me (?:focus|study|concentrate|work)|i need to (?:focus|study|concentrate|work))$") to "play something for focus",
+        Regex("^(?:(?:i want to|i wanna|lets|let's|let us) (?:dance|party)|(?:lets|let's) get the party started)$") to "play party music",
+        Regex("^play the (?:full|whole|entire) album$") to "play this album",
+        Regex("^(?:turn (?:it|this|the music|the song) off|turn off(?: the music| the song)?|shut it off|switch (?:it|the music) off|stop playing(?: music)?)$") to "pause",
+        Regex("^(?:turn (?:it|the volume|the music) all the way up|(?:full|max|maximum) volume)$") to "volume 100",
+        Regex("^half volume$") to "volume 50",
+        Regex("^(?:(?:skip|next)(?: (?:skip|next))+|boring|(?:im|i'm|i am) (?:sick|tired|bored) of (?:this|it)(?: (?:song|one|track))?|change (?:the|this) (?:song|track|tune|music)|change it)$") to "next",
+        Regex("^play (?:some )?new (?:music|songs|tunes|stuff)$") to "play something new",
+        Regex("^play more like (?:this|that) (?:artist|band|singer)$") to "play more like this",
+        Regex("^stop talking (?:between|over|in between)(?: the| my)? (?:songs|music|tracks)$|^(?:turn|switch) (?:off the dj|the dj off)$") to "dj off",
+        Regex("^(?:find|find me|search for|look for|look up) (?!.*\\b(?:playlist|lyrics|settings)\\b)(.+)$") to "play \$1",
+        Regex("^(play .+?) from the (?:start|beginning|top)$") to "\$1",
+        Regex("^(play .+?) but (?:quietly|quieter|quiet)$") to "\$1 quieter",
+        Regex("^(play .+?) but (?:louder|loud|loudly)$") to "\$1 louder",
+        Regex("^(?:play )?(?:a |any )?random(?: (?:song|track|tune|music|one|songs))?$|^play (?:a |any )?random (?:song|track|tune|music|one|songs)$|^you (?:choose|decide)$") to "play music",
+    )
+    private val sleepTimer = Regex("^(?:set |start |put on )?(?:a |the )?sleep (?:timer(?: (?:for|of))?|in) $N (?:minutes?|mins?)$")
+    private val sleepOff = Regex("^(?:cancel|stop|turn off|clear) (?:the |my )?sleep timer$|^sleep timer off$")
+    private val sleepWhen = Regex("^(?:set |start |put on )?(?:a |the )?sleep timer$")
+    private val djOn = Regex("^(?:turn (?:on the dj|the dj on)|dj on)$")
+    private val thisAlbum = Regex("^(?:play|put on|shuffle) (?:the (?:rest of )?)?(?:this|that) album$")
+    private val speed = listOf(Regex("^(?:slow (?:it|this) down|slow down)$") to "-", Regex("^(?:speed (?:it|this) up|speed up)$") to "+", Regex("^(?:back to )?(?:normal|regular) speed$") to "1")
+    private val genreOf = Regex("^(?:what|which) (?:genre|kind of music|style|type of music) is $THIS$")
+    private val have = Regex("^(?:do i have|have i got|have you got|do you have|is|are)(?: any| anything by| any songs by| some)? (.+?)(?: (?:in|on) (?:my|the) (?:library|phone|music))?$")
+    private val howManySongs = Regex("^how many songs (?:do i have|have i got)$")
+    private val openPage = Regex("^(?:open|show(?: me)?|go to) (?:the |my )?(library|settings|playlists|albums|artists|songs|downloads|home|search)$")
+
     /** [w]: what was said, tidied but whole. Null: the names ([OfflineAsk]) know better. [again] asks a part of it. */
     fun answer(w0: String, why: OfflineAsk.Why, lib: OfflineAsk.Lib, playing: Track?, again: (String) -> DjAskAnswer): DjAskAnswer? {
+        if (w0 == "dj off") return OfflineAsk.said(DjAskDo.DJOFF, "")
+        if (w0 == "dj on") return OfflineAsk.said(DjAskDo.DJON, "")
         val w = polite.replace(w0, "")
         if (w.isEmpty() || w.length > 120) return null
         val say = OfflineAsk::said; val control = OfflineAsk::control
         fun steps(line: String, vararg s: DjAskStep) = DjAskAnswer(s[0].doThis, line, intent = OfflineAsk.INTENT, steps = s.toList())
         fun step(d: DjAskDo) = DjAskStep(d)
+
+        val named = Regex("^(?:play|put on) ").replace(w, "").let { OfflineAsk.isNamed(it, lib) }
+        if (!named) for ((rx, ask) in sameAs) if (rx.matches(w)) rx.replace(w, ask).let { if (it != w) return again(it) }
+        sleepTimer.matchEntire(w)?.let { m -> val n = num(m.groupValues[1]); if (n > 0) return control("sleep", "$n").copy(say = "I'll stop in $n ${if (n == 1) "minute" else "minutes"}.") }
+        if (sleepOff.matches(w)) return control("sleep", "off").copy(say = "The sleep timer is off.")
+        if (sleepWhen.matches(w)) return say(DjAskDo.NONE, "For how long? Say stop in 30 minutes.")
+        if (djOn.matches(w)) return say(DjAskDo.DJON, "")
+        speed.firstOrNull { it.first.matches(w) }?.let { return control("speed", it.second) }
+        openPage.matchEntire(w)?.let { return control("open", it.groupValues[1]) }
+        if (genreOf.matches(w)) return say(DjAskDo.NONE, if (playing == null) "Nothing's playing right now." else if (playing.genre.isBlank()) "Its genre isn't written down." else "It's ${playing.genre.trim()}.")
+        if (howManySongs.matches(w)) return say(DjAskDo.NONE, lib.songs().size.let { if (it == 1) "You've got 1 song." else "You've got $it songs." })
+        if (playing != null && thisAlbum.matches(w) && playing.album.isNotBlank()) {
+            val l = OfflineAsk.pool(why, lib).filter { it.album == playing.album && it.albumArtist == playing.albumArtist }.sortedWith(compareBy({ it.discNo }, { it.trackNo }))
+            if (l.isNotEmpty()) return OfflineAsk.play(l, playing.album, w.startsWith("shuffle"), "${OfflineAsk.because(why)}playing ${playing.album}.")
+        }
+        have.matchEntire(w)?.let { m ->
+            val asked = m.groupValues[1]; val q = OfflineAsk.fold(asked); val songs = lib.songs()
+            val theirs = songs.filter { OfflineAsk.artistKey(it) == q }
+            if (theirs.isNotEmpty()) return say(DjAskDo.NONE, "Yes, ${theirs.size} ${if (theirs.size == 1) "song" else "songs"} by ${theirs[0].artist}.")
+            songs.firstOrNull { OfflineAsk.fold(it.title) == q }?.let { return say(DjAskDo.NONE, "Yes, ${it.title}, by ${it.artist}.") }
+            if (!w.startsWith("is ") && !w.startsWith("are ")) return say(DjAskDo.NONE, "I can't see $asked in your library.")
+        }
 
         // about the song on now, from its own tags
         if (w == "play") return say(DjAskDo.RESUME, "")

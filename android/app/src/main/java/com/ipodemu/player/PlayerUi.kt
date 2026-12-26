@@ -3630,7 +3630,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         }
         if (query.isBlank()) SearchIdle(nav)
         // a link has its own answer below, never the "nothing matches" words or a Download of the address (queue item 3)
-        else if (nothingAtAll && linkUrl == null) {
+        else if (nothingAtAll && stationHits.isEmpty() && linkUrl == null) {   // (a station found was not drawn at all: these words stood in its place, 1g9)
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) { EmptyState("Nothing matches “$q”.") }
                 if (!app.ui.guest) DownloadRequestBar(app, q)

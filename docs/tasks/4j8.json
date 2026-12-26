@@ -27,7 +27,7 @@
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "4d4-np-speed.spec, run 51961948793, 26 Dec: Now Playing opens in 127 to 142 ms, Lyrics and Visualisers in 32 to 184 ms, phone and PC size",
    "phone": "none: the fault is not on the phone (measured, runs 51670546410 and 51675246224), and nothing of the phone app was changed for it"
   },
   {

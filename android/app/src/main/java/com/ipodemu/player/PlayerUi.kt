@@ -769,9 +769,9 @@ fun TrackRow(
     // the 48 dp taps take more of the row: there the time steps aside sooner, so the name keeps its room (it is in the song's menu and on Now Playing)
     val timeRoom = !full || FullPage.rowTime(RowRoom.width(room, cfg.screenWidthDp).toFloat(), cfg.fontScale)
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
-    // on an album's page a song whose file is in looks like every other one: no Streaming badge, no download line (4l8)
+    // on an album's page a song whose file is in looks like every other one: no Streaming badge, no "Recently downloaded" (4l8); a download that runs still says so
     val quiet = LocalQuietCloud.current
-    val tagged = !quiet && isTagged(t, showNew = !badgeShown && look == null)
+    val tagged = isTagged(t, showNew = !quiet && !badgeShown && look == null, showRecent = !quiet)
     val offlineDim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(t.path, snap.signal) { app.player.onPhone(t) }
     val right = remember(t, fav, rCode, hw) { if (hw) null else swipeAction(rCode, app, t, fav) }
     val left = remember(t, fav, lCode, hw) { if (hw) null else swipeAction(lCode, app, t, fav) }
@@ -5085,8 +5085,8 @@ private fun rememberHeard(title: String, artist: String, gate: kotlinx.coroutine
         while (info == null && tries++ < 3) {
             if (tries > 1) delay(1_500)   // (the server looks on past its first answer, so the next one often has it)
             gate.acquire()
-            try { web.hasStreamOrStop(artist, title, 0) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } finally { gate.release() }
-                ?.let { com.ipodemu.library.TapToEar.remember(track, it); info = it }
+            val got = try { web.hasStreamOrStop(artist, title, 0) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } finally { gate.release() }
+            if (got != null) { com.ipodemu.library.TapToEar.remember(track, got); info = got }
         }
     }
     return info

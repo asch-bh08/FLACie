@@ -8,7 +8,7 @@
   {
    "name": "Even under the finger: no late or uneven frames while it is carried",
    "web": "3f5-bar-hard: in every drawn frame the carried bar is within 1 px of the pointer and a move costs under 4 ms, on a small phone, a tablet and a wide window",
-   "phone": null
+   "phone": "run 51912014266, 26 Dec: motion-frames walk beside 149.114, 16 of 16: the bar's frames while carried"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
@@ -23,7 +23,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "a move costs under 4 ms (asserted), nothing runs while the bar is not carried",
-   "phone": null
+   "phone": "run 51912014266, 26 Dec: motion-frames walk beside 149.114, 16 of 16: no slower than the release"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4l2** [DONE: by a2, A pasted link in Search shows that song as the top result, web and phone] (owner, 25 Dec ~13:02): So: Search with a pasted link, web and phone: under the linked song or album stand the same results as when its name had been typed (songs, artists, albums, playlists). Follows 1d2
 - [x] **4j5** [DONE: by a2, phone greeting in the search box, beta 149.114] (owner, 24 Dec ~19:50): So: Home on the phone only: the greeting takes no height of its own and never pushes the page down; it goes beside the dial or somewhere free, on every phone width. The web greeting stays as it is until the owner has looked at its picture, which is back on the Review page (follows 4i5)
 - [x] **4a7** [DONE: by a2, phone Home as picked, beta 149.114] (owner, 22 Dec ~21:36): So: Phone Home only: the circle selector sits higher and is shorter, its buttons stand in the empty space either side of the big cover, and a row fits below it above the Now Playing bar; decide where the picked playlist's songs go (mockups to pick from)
 - [x] **4j1** [DONE: by a2, 26 Dec: no floating button is left on web and phone, beta 149.114] (owner, 24 Dec ~19:42): So: BUG, phone Home: the floating DJ button lies over the Play button beside Mixes for you; the two must never overlap at any scroll place or size, web checked too

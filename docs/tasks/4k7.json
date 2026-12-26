@@ -3,7 +3,7 @@
   {
    "name": "The page wears the colour of the station under the needle",
    "web": "4i4-tuner.spec: the hue changes with the station; pictures radio-phone, radio-desktop",
-   "phone": null
+   "phone": "Walk pictures 26 Dec: page green, red, purple with the station under the needle, 320 to fold"
   },
   {
    "name": "Stations on both sides of the needle from the start",
@@ -13,17 +13,17 @@
   {
    "name": "The station's name in the display letters, with a clear Play",
    "web": "looked at: Lab FM London in the display letters, 60 px Play, Press Play or turn the dial",
-   "phone": null
+   "phone": "Walk pictures: name in the display letters, 48+ px Play beside it, also with a three line name"
   },
   {
    "name": "Headings in FLACie's own letters, glass dial, needle clear of the names",
    "web": "looked at 320, 390, 1280 and 1440: headings in the display letters, glass dial, short needle marks clear of the names",
-   "phone": null
+   "phone": "Walk pictures: display headings, glass dial, needle stops above and below the names"
   },
   {
    "name": "New before and after",
    "web": "sent: radio-phone and radio-desktop, before and after",
-   "phone": null
+   "phone": "Before 149.113 and after side by side, run 51962334795"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",

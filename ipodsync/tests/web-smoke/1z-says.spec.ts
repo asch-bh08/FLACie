@@ -62,7 +62,7 @@ async function whole(page: Page, spot: string, words: RegExp, shot: string) {
     const line = e.dataset.line, own = e.querySelector<HTMLElement>('.says'), text = (line ?? own?.textContent ?? '').trim(); if (!new RegExp(source).test(text)) return null;
     document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'says-in').forEach((a) => a.finish());
     const r = (line ? e : own!).getBoundingClientRect(), box = (e.closest('.player') ?? document.documentElement).getBoundingClientRect(), t = line ? e : own!.querySelector('span')!;
-    const under = [...(e.closest('.player, .np') ?? document).querySelectorAll<HTMLElement>('button, a[href], input')].filter((b) => !b.contains(e) && !e.contains(b) && b.checkVisibility({ opacityProperty: true, visibilityProperty: true })).filter((b) => {
+    const under = [...(e.closest('.player, .np') ?? document).querySelectorAll<HTMLElement>('button, a[href], input')].filter((b) => !b.contains(e) && !e.contains(b) && b.getAttribute('aria-label') !== 'Seek' /* the thin line along the bar's edge, on top of the words */ && b.checkVisibility({ opacityProperty: true, visibilityProperty: true })).filter((b) => {
       const q = b.getBoundingClientRect(); if (!(q.left < r.right - 1 && q.right > r.left + 1 && q.top < r.bottom - 1 && q.bottom > r.top + 1)) return false;
       const hit = document.elementFromPoint((Math.max(q.left, r.left) + Math.min(q.right, r.right)) / 2, (Math.max(q.top, r.top) + Math.min(q.bottom, r.bottom)) / 2); return !!hit && (b.contains(hit) || e.contains(hit));
     }).map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
@@ -84,6 +84,8 @@ for (const [w, h] of SIZES)
       if (down) { void ws.close({ code: 1011 }); return; }
       const server = ws.connectToServer(); lines.push({ close: () => { void server.close(); void ws.close({ code: 1011 }); } });
     });
+    // (without this the page came back over plain requests, and the line was never gone)
+    await page.route(/_blazor/, (r) => (down ? r.abort() : r.fallback()));
     const cut = () => { down = true; for (const l of lines.splice(0)) l.close(); };
     const back = async () => { down = false; await expect(page.locator('[data-line]')).toHaveCount(0, { timeout: 30_000 }); await expect(page.locator('#components-reconnect-modal')).toBeHidden(); };
     await open(page, w, h); await expect(page.locator('.track').first()).toBeVisible(); await page.waitForTimeout(1000);
@@ -96,7 +98,7 @@ for (const [w, h] of SIZES)
     // the test songs last 3 s: kept playing
     await page.evaluate(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
     await page.locator('.track').first().locator('button.track-main').click(); await expect(page.locator(BAR)).toBeVisible(); await page.waitForTimeout(1000);
-    const imported = () => page.request.post(`/api/import?name=${encodeURIComponent('Road trip.txt')}`, { data: Buffer.from('Nobody At All - No Such Song\n'), headers: { 'Content-Type': 'text/plain' } });
+    const imported = () => page.request.post(`/api/import?name=${encodeURIComponent('Road trip.txt')}`, { data: Buffer.from('Nobody At All - No Such Song\n'), headers: { 'Content-Type': 'text/plain', 'X-Emby-Token': 'mock-token' } });
     expect((await imported()).ok()).toBe(true); await whole(page, BAR, /^Imported “Road trip”: \d of 1 songs?$/, `says-import-bar-${w}`);
     cut(); await whole(page, BAR, /^Reconnecting…$/, `says-lost-bar-${w}`); await back();
     await expect(page.locator(BAR).locator('small').first()).toBeVisible();

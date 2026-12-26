@@ -43,7 +43,7 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "3v2 spec: a mix that cannot be made says so with a way back; search with nothing found says so while albums load; long names",
-   "phone": null
+   "phone": "PhoneFitTest's hard cases in run 51925524585, 26 Dec: empty lists, pages that are not there, very long names and nothing answering, smallest phone, tablet and on its side"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",

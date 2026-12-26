@@ -43,12 +43,12 @@
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "Run 51904053791, 26 Dec: 1692 web tests passed on this very code, among them the empty, slow, offline, error and long-name cases of Home, Songs, Search and Radio",
-   "phone": null
+   "phone": "PhoneFitTest's hard cases in run 51925524585, 26 Dec: empty lists, pages that are not there, very long names and nothing answering, smallest phone, tablet and on its side"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "Run 51904053791, 26 Dec: 1692 web tests passed on this very code, among them the pages at 320, 390, tablet and wide; 4i2-rows-light at 390 and 1440",
-   "phone": null
+   "phone": "PhoneFitTest in run 51925524585, 26 Dec: every page at 320 wide, S22, tall, Fold shut and open, tablet, on its side and with the biggest letters"
   },
   {
    "name": "Not slower than before, opening and scrolling",

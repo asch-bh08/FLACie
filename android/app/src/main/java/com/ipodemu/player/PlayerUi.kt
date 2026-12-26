@@ -3001,7 +3001,6 @@ internal fun downloadOptions(app: App, nav: PlayerNav, tracks: List<Track>, list
     ))
 }
 
-private fun isTheirs(app: App, id: String) = app.userData.playlists.any { it.id == id && it.theirs }
 private fun takeOff(app: App, nav: PlayerNav, title: String, id: String) = SheetItem("Remove from my Library", Glyph.CLOSE) {
     nav.sheet = SheetSpec("Remove “$title” from your Library?", "Its owner keeps it, and so does everyone else.", listOf(SheetItem("Remove", Glyph.CLOSE) { app.userData.deletePlaylist(id); nav.pop() }, SheetItem("Keep it", Glyph.BACK) {}))
 }

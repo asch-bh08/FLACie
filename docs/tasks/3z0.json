@@ -3,7 +3,7 @@
   {
    "name": "3r4 Home's picker: simple, fits, easy to just play",
    "web": "1z-home-pick, 3o4-dial-swap pass 26 Dec; Home rebuilt since (4b1, 4f0)",
-   "phone": null
+   "phone": "dial walk 26 Dec (run 51911379498): the dial turns, a flick settles, a tap on a cover brings it up, one tap on the big one plays; 32 passed"
   },
   {
    "name": "3r8 Navigation: everything has a clear place, nothing dumped in More",
@@ -13,17 +13,17 @@
   {
    "name": "3s6 DJ button: easy, quiet, hold for options and off",
    "web": "2g5-dj-helper passes 26 Dec; the floating button is gone since (4k8), Search held asks the DJ",
-   "phone": null
+   "phone": "dial walk 26 Dec: no DJ button on Home any more (4k8); the DJ is in Now Playing's row and in Settings"
   },
   {
    "name": "3s7 Home uses the whole screen",
    "web": "4f0-home-even passes 26 Dec at every width",
-   "phone": null
+   "phone": "Home seen on the emulator 26 Dec (1-home.png) and in the fit pictures at 320, 412, 800 and 1280 dp: the page fills the width"
   },
   {
    "name": "3t2 Now Playing: artist and quality on separate rows",
    "web": "1w-np-quality-row passes 26 Dec",
-   "phone": null
+   "phone": "phone-bits walk 26 Dec (run 51911379498): the quality has its own line, no source word on Now Playing"
   },
   {
    "name": "3t4 A tap on the cover from Visualizer or Info moves back cleanly",
@@ -63,7 +63,7 @@
   {
    "name": "3v0 One set of fonts on every page",
    "web": "No css outside the iPods names a font of its own; all through the kit's three (checked 26 Dec)",
-   "phone": null
+   "phone": "3v0 is done (b149.110), and the pages seen in the fit pictures of 26 Dec all use the same two families"
   },
   {
    "name": "3v3 The action list has every action",

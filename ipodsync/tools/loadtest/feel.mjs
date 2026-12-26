@@ -16,6 +16,32 @@ export function frames(text) {
   }
   return out.sort((a, b) => a.due - b.due);
 }
+/** Where each frame's time went, from the same lines, in ms: [ui] the app's own thread (building, laying out, noting what to draw), [draw] the drawing itself, [all] from when it was due. */
+export function parts(text) {
+  const out = []; let h = null;
+  for (const l of text.split('\n').map((x) => x.trim())) {
+    if (l.startsWith('Flags,')) { h = l.split(','); continue; }
+    if (l.startsWith('---')) { h = null; continue; }
+    if (!h || !/^\d+,/.test(l)) continue;
+    const c = l.split(','), at = (n) => Number(c[h.indexOf(n)]) / 1e6, due = at('IntendedVsync'), ui = at('SyncQueued') - at('HandleInputStart'), draw = at('FrameCompleted') - at('SyncStart'), all = at('FrameCompleted') - due;
+    if (due > 0 && ui >= 0 && draw >= 0 && all >= 0 && all < 60000 && ui < 60000) out.push({ due, ui, draw, all });
+  }
+  return out;
+}
+/** Eight flicks down and up ([size] 1, or .5 on a screen set to half its points), [rounds] times: every frame's parts. */
+export async function flicks(pkg, { rounds = 3, size = 1 } = {}) {
+  const got = [], y = (v) => Math.round(v * size), step = (a, b) => `input swipe ${y(540)} ${y(a)} ${y(540)} ${y(b)} 180; sleep 0.4; `;
+  for (let i = 0; i < rounds; i++) {
+    got.push(parts(sh(`dumpsys gfxinfo ${pkg} reset > /dev/null; ` + step(1700, 600).repeat(4) + step(600, 1700).repeat(4) + `dumpsys gfxinfo ${pkg} framestats`, { quiet: true }))); await sleep(400);
+  }
+  return got;
+}
+const at = (l, p) => { const s = [...l].sort((a, b) => a - b); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(s.length * p))]) : null; };
+/** The lines of [flicks]: middle and slowest tenth of each part, a value a round, and how many frames were drawn. */
+export function flickLines(name, what, got) {
+  const l = []; for (const [part, says] of [['all', 'whole frame'], ['ui', "app's thread"], ['draw', 'drawing']]) for (const [p, w] of [[.5, 'middle'], [.9, '90 of 100 within']]) l.push(line(name, `scroll ${what}, ${says}, ${w}`, got.map((r) => at(r.map((f) => f[part]), p)), 'ms'));
+  return [...l, line(name, `scroll ${what}, frames drawn`, got.map((r) => r.length), 'frames')];
+}
 /** How long a page took to stand there, and its longest frame; null without a frame. */
 export function opening(list, within = 1500) {
   if (!list.length) return null;
@@ -76,6 +102,21 @@ export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = co
     let m = null; for (let i = 0; i < looks; i++) { if (i) await sleep(15000); await tidy(); const x = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); if (!m || (x.all ?? 1e9) < (m.all ?? 1e9)) m = x; }
     say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics}, code ${m.code})`); };
   const bar = /\. Open Now Playing/, library = async () => { const n = await tab('Library'); tapNode(n); await sleep(700); tapNode(n); await sleep(900); };   // (the second tap: from a page inside it back to its own first page)
+  // --page scroll: scrolling alone, split into the app's own work and the drawing (4l1): as the walk always was (animations off), as a phone has it (on), and on a quarter of the points,
+  // where the emulator's slow drawing counts four times less and what is left is the app's
+  if (only === 'scroll') {
+    const pages = [['Home', async () => tapNode(await tab('Home'))], ['Songs', async () => { await library(); tapNode(await there(/^Songs$/, 250, 2000, true)); }], ['Library', library]];
+    const motion = (on) => sh(['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'].map((k) => `settings put global ${k} ${on}`).join('; '), { quiet: true });
+    for (const [what, open] of pages) await part(`scrolling ${what}`, async () => {
+      await open(); await sleep(2500);
+      try {
+        for (const l of flickLines(name, what, await flicks(pkg))) say(l);
+        motion(1); await sleep(2500); for (const l of flickLines(name, `${what} with animations`, await flicks(pkg))) say(l);
+        sh('wm size 540x1200; wm density 210', { quiet: true }); await sleep(4000); for (const l of flickLines(name, `${what}, a quarter of the points`, await flicks(pkg, { size: .5 }))) say(l);
+      } finally { sh('wm size reset; wm density reset', { quiet: true }); motion(0); await sleep(3000); }
+    });
+    return bad;
+  }
   await mem('after opening', 4);   // (read once it said anything from 242 to 753 MB, the released build too: the moment the first pictures come in)
 
   // each gives what to tap, from the page it stands on; opened again after Back it is only looked for once more, where it stood

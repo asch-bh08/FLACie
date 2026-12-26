@@ -2,6 +2,13 @@
 
 Every open ask is in a batch below (checked by script on 25 Dec: 112 lines, none left out). The full text of an ask is its line in QUEUE-OPEN.md; that line decides what done means, not the few words here. One release a day from 16:00: website, then beta. 1 January is the last release of the plan; 2 January is spare.
 
+## Order changed on 26 Dec: the two big ones first
+Right after the waiting release, before batches 1 and 2:
+- **a3: speed (4l1, 4i2, 3y8, 1q4, 3g0, 3g1, 3o4), the phone first.** Library slower and memory up in the last measurement: repair that first. Then, one landing each: a tap answers in the next frame; the last Home at once from the device; the next page and song ready before they are asked for; lists draw only what is seen. Measured before and after on the same machine; each finished piece goes out in that day's release.
+- **a2: every size fits (3g6, 3g7, 3r5).** ipodsync/tools/fit/baseline.txt down to nothing, then the gate allows none; PhoneFitTest and fit-android over every page and shape (320 wide, S22, tall, Fold shut and open, tablet, on its side, big text). Small pieces: a2 has little of its week left; a1 takes over from it on 27 Dec.
+- a1 from 27 Dec: speed on the web, side by side with a3 on the phone.
+Batches 1, 2, 3 and 4 follow in their order; a page opened for speed or fit has its own small asks done at the same time.
+
 ## So that nothing is lost and nothing gets worse
 - A batch is finished when each part of each of its lines has been seen working on web and phone (or the line says why one side has none). What is not, stays open and is named under the batch.
 - At the end of a batch: one careful look at its pages as a listener would use them, at phone and PC size, beside the last release. Anything worse is repaired before it lands.

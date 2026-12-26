@@ -28,22 +28,22 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "3u8-theme-hard: 320x568, 820x1180 and 1920x1080, nothing wider than the screen",
-   "phone": null
+   "phone": "PhoneFitTest in run 51925524585, 26 Dec: every page at 320 wide, S22, tall, Fold, tablet, on its side and big text"
   },
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "3u8-theme-hard: a change of the page's colour takes under one frame (16 ms), written once",
-   "phone": null
+   "phone": "run 51912505349, 26 Dec, beside 149.114: an album opens in 235 ms (was 243), Songs in 234 (was 533), every number within its limit"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "3u8-theme-colour: a grey or many-coloured cover, and its buttons, wear the song's or the cover seen last",
-   "phone": null
+   "phone": "none: the week plan of 25 Dec took extras beyond the ask and a second reviewer out; the check at the end of the batch stands in for it"
   },
   {
    "name": "Found 24 Dec: a song or album found online wears its cover's colour too",
    "web": "3u8-theme-online.spec, phone and wide: Play and the light are the cover's blue, closed the song's gold is back; looked at",
-   "phone": null
+   "phone": "2f36ea908 with ThemePagesTest in run 51925524585, 26 Dec: a song and an album found online wear their cover's colour"
   }
  ]
 }

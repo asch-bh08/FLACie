@@ -258,6 +258,10 @@ public static class BreakSong
         return near.Count == 0 ? null : near[(dice ?? Random.Shared).Next(near.Count)];
     }
 
+    /// <summary>[Pick], not one played in the last hours either ([lately]); few songs, and every one played in those hours: one of them, rather than the adverts (26 Dec). Never one of [covered].</summary>
+    public static Track? PickFresh(Library lib, IReadOnlyList<(string Artist, string Title)> heard, ISet<string> covered, ISet<string> lately, double secs, string? kind = null, ISet<string>? played = null) =>
+        Pick(lib, heard, new HashSet<string>(covered.Concat(lately)), secs, kind: kind, played: played) ?? Pick(lib, heard, covered, secs, kind: kind, played: played);
+
     static readonly (string Word, string[] Genres)[] kindWords =
     [
         ("dance", ["dance", "house", "edm", "electro"]), ("house", ["house"]), ("trance", ["trance"]), ("techno", ["techno"]), ("electronic", ["electro", "dance"]), ("hip hop", ["hip hop", "hip-hop", "rap"]), ("hiphop", ["hip hop", "hip-hop", "rap"]),

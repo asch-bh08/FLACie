@@ -36,6 +36,7 @@ for (const path of ['/artists', '/genres']) {
       expect(new Set(xs).size > 1, `${w}: ${xs}`).toBe(many);
       // the page's own tab is in sight (Genres stood past the edge of a phone)
       await expect(page.locator('.mood-chips [aria-selected="true"]')).toBeInViewport({ ratio: 1 });
+      if (w === 390) expect(await page.locator('.mood-chips').evaluate((r) => r.scrollHeight - r.clientHeight), 'the row moves sideways only').toBeLessThanOrEqual(0);
     }
   });
 }

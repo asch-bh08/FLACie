@@ -50,6 +50,17 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
   });
 }
 
+// 26 Dec: the page came with the dial at its left end, under another station's name, until the connection was there
+test('the page as it arrives, before any script: the needle is on the station it names', async ({ page, browser }) => {
+  await open(page, 390, 844); await names(page);
+  const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() });
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const p = await plain.newPage(); await p.setViewportSize({ width: w, height: h }); await p.goto(page.url());
+    const at = await needle(p); expect(at.off, `${w}`).toBeLessThan(2); expect(at.id).toBe(await p.locator('.tuner-reel').getAttribute('data-start'));
+  }
+  await plain.close();
+});
+
 test('a tap, the arrow keys, Stop and Next all keep the needle on what plays', async ({ page }) => {
   await open(page, 390, 844);
   const dial = await names(page);

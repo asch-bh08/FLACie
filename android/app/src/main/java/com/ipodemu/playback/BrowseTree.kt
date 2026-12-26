@@ -58,6 +58,8 @@ interface BrowseSource {
     fun station(id: String): LiveRadio.Station? = null
     /** The Radio tab is coming: its lists from the web are asked for now, all at once. */
     fun radioComing() {}
+    /** The albums that came in last, newest first, as the phone's Recently added has them. */
+    fun newAlbums(): List<Group> = emptyList()
     /** Nothing can be fetched now: only what is on the phone plays. */
     fun offline(): Boolean = false
     /** A search is coming: what must be asked of the web is asked now, all at once. */
@@ -98,6 +100,8 @@ object BrowseTree {
     const val SAVED = "saved"; const val LOCAL = "local"; const val POPULAR = "popular"
     /** How many stations each of Radio's lists shows (the phone's page shows about as many). */
     const val RADIO_EACH = 14
+    /** Recently added: albums, and how many. */
+    const val ADDED = "added"; const val NEW_ALBUMS = 30
     const val QUICK = "quick"; const val RECENT = "recent"; const val FAVORITES = "favorites"; const val PLAYLISTS = "playlists"; const val ALBUMS = "albums"; const val ARTISTS = "artists"; const val DOWNLOADED = "downloaded"
     private const val SEP = '\u001F'
     const val MAX_PAGE = 100
@@ -120,7 +124,7 @@ object BrowseTree {
      * a car that connected before FLACie had loaded anything showed "No items" in every tab until it was restarted. */
     // not Radio: its lists come from the web (kept 10 minutes), not the library, and working them out (each mix's cover) on every change of the library
     // or of what was played, about once a second while a song plays, took the phone from ~5 % to ~110 % of a core with Now Playing open (smoke, 14 Dec)
-    val LIVE = listOf(HOME, LIBRARY, RECENT, FAVORITES, PLAYLISTS, ALBUMS, ARTISTS, DOWNLOADED, DOWNLOADED_SONGS)
+    val LIVE = listOf(HOME, LIBRARY, RECENT, ADDED, FAVORITES, PLAYLISTS, ALBUMS, ARTISTS, DOWNLOADED, DOWNLOADED_SONGS)
 
     fun songId(parent: String, path: String) = "s:$parent$SEP$path"
     /** An id the car or a voice command asks to play, which the player resolves through [resolve]. Shuffle all, Play all and Shuffle were missing here
@@ -169,6 +173,16 @@ object BrowseTree {
         }
         return list.takeIf { it.startsWith("pl:") }?.removePrefix("pl:")?.takeIf { it.isNotEmpty() }
     }
+    /** The list a play request stands in: "pl:x" for the playlist itself, its Play all, its Shuffle and each of its songs. */
+    fun listBehind(mediaId: String): String = when {
+        mediaId.startsWith("s:") -> mediaId.removePrefix("s:").substringBefore(SEP, "")
+        mediaId.startsWith("all:") -> mediaId.removePrefix("all:")
+        mediaId.startsWith("shuf:") -> mediaId.removePrefix("shuf:")
+        else -> mediaId
+    }
+    /** Whether the library must be read before [id] can be answered or played: not for the tabs, the Library tab's own rows, the songs on the phone and live
+     *  stations, which a car that had just started FLACie waited seconds for all the same (3r9, 25 Dec). */
+    fun needsLibrary(id: String): Boolean = listBehind(id).let { l -> !(l == ROOT || l == LIBRARY || l == DOWNLOADED_SONGS || l == RESUME || (l == DOWNLOADED && l != id) || l.startsWith("st:")) }
     /** The name of the playlist, album or artist a play request came from (what the DJ announces: "Shuffling Pop"), or null for Home's shelves, a search or an unknown id. */
     fun listName(mediaId: String, src: BrowseSource): String? {
         val list = when {
@@ -227,11 +241,12 @@ object BrowseTree {
     private fun mixNode(q: String, name: String, line: String?, cover: String?, group: String?) =
         BrowseNode(mixId(q), name, line, browsable = false, playable = true, artKey = cover, group = group, icon = "ic_car_radio")
 
-    /** Library: Shuffle all, then Albums and Artists (covers), Favourites, Recently played and Offline music, each with its own icon. */
+    /** Library: Shuffle all, then Albums and Artists (covers), Favourites, Recently played, Recently added and Offline music, each with its own icon. */
     private fun library(src: BrowseSource): List<BrowseNode> = listOf(
         BrowseNode(SHUFFLE, "Shuffle all", "Your whole library", browsable = false, playable = true, artKey = null, icon = "ic_car_shuffle"),
         folder(ALBUMS, "Albums", "ic_car_albums", grid = true), folder(ARTISTS, "Artists", "ic_car_artists", grid = true),
         folder(FAVORITES, "Liked songs", "ic_car_favourites"), folder(RECENT, "Recently played", "ic_car_recent"),
+        folder(ADDED, "Recently added", "ic_car_queue_add", grid = true),
         downloadsFolder(src, null),
     )
 
@@ -346,6 +361,7 @@ object BrowseTree {
             parent == DOWNLOADED -> downloads(src)
             parent == DOWNLOADED_SONGS -> src.downloaded().let { t -> if (t.isEmpty()) emptyList() else buttons(parent) + t.map { songNode(src, parent, it) } }
             parent == PLAYLISTS -> playlistNodes(src)
+            parent == ADDED -> { val dl = src.downloadedAlbums().mapTo(HashSet()) { it.tracks.firstOrNull()?.albumKey ?: it.name }; src.newAlbums().map { g -> albumNode(g, offline = (g.tracks.firstOrNull()?.albumKey ?: g.name) in dl) } }
             parent == ALBUMS -> src.downloadedAlbums().mapTo(HashSet()) { it.tracks.firstOrNull()?.albumKey ?: it.name }.let { dl -> sorted(src.albums()).map { g -> albumNode(g, offline = (g.tracks.firstOrNull()?.albumKey ?: g.name) in dl) } }
             parent == ARTISTS -> sorted(mergedArtists(src)).map { g -> artistNode(g) }
             parent.startsWith("pl:") || parent.startsWith("al:") || parent.startsWith("ar:") ->
@@ -387,7 +403,7 @@ object BrowseTree {
 
     /** A list that can be opened: the car may follow it, to be told when it changes. */
     fun isFolder(id: String) = id in FOLDERS || listOf("pl:", "al:", "ar:", AZ, MORE, "search:").any { id.startsWith(it) }
-    private val FOLDERS = setOf(ROOT, HOME, RADIO, LIBRARY, QUICK, RECENT, FAVORITES, PLAYLISTS, ALBUMS, ARTISTS, DOWNLOADED, DOWNLOADED_SONGS)
+    private val FOLDERS = setOf(ROOT, HOME, RADIO, LIBRARY, QUICK, RECENT, ADDED, FAVORITES, PLAYLISTS, ALBUMS, ARTISTS, DOWNLOADED, DOWNLOADED_SONGS)
 
     /** One row by its id, as its list shows it. A song is looked up by itself: its whole list used to be made for it, and a search done again. */
     fun item(id: String, src: BrowseSource): BrowseNode? = when {

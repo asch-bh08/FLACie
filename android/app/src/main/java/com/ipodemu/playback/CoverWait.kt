@@ -9,7 +9,7 @@ import java.io.File
 object CoverWait {
     /** Waits (on a background thread) until [ready] says yes, up to [waitMs]; true when it did. The car keeps the first answer it gets for a list, so an
      * answer given while the library is still loading must wait for it instead of being empty. */
-    fun until(ready: () -> Boolean, waitMs: Long, stepMs: Long = 200): Boolean {
+    fun until(ready: () -> Boolean, waitMs: Long, stepMs: Long = 50): Boolean {
         val end = System.currentTimeMillis() + waitMs
         while (true) { if (ready()) return true; if (System.currentTimeMillis() >= end) return false; Thread.sleep(stepMs) }
     }

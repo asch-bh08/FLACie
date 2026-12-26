@@ -67,7 +67,7 @@ async function there(re, lo, hi, scroll = false) {
 const tab = (name) => there(new RegExp(`^${name}$`), 2000, 9999);
 
 /** All of it for the app as it is open now, with a queue and the song paused. A part that fails is said and the rest goes on; returns how many failed. */
-export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log } = {}) {
+export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = console.log } = {}) {
   let bad = 0; const part = async (what, f) => { try { await f(); } catch (e) { bad++; say(`FAIL ${name}: ${what}: ${String(e.message).slice(0, 420)}`); } };
   // what is no longer used is thrown away first (Android's own signal for it): Android does so when it likes, and one build read 57 MB of pictures, the other 256, by the moment alone (25 Dec)
   const tidy = async () => { for (let i = 0; i < 2; i++) { sh(`su 0 kill -10 $(pidof ${pkg})`, { quiet: true }); await sleep(2500); } };
@@ -84,10 +84,12 @@ export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log }
     ['Songs', async (i) => { if (!i) await library(); return there(/^Songs$/, 250, 2000, true); }],
     ['an album', async (i) => { if (!i) { await library(); tapNode(await there(/^Albums$/, 250, 2000, true)); await sleep(1500); } return there(/Artist \d+ Album \d/, 400, 1800); }],
     ['a playlist of 1,500', async (i) => { if (!i) await library(); return there(/^Long\b/, 250, 2000, true); }],
+    ['Radio', async (i) => { if (!i) await library(); return there(/^Stations from your music$/, 250, 2000, true); }],
     ['Search', async () => { await library(); return tab('Search'); }],
     ['Now Playing', async (i) => { if (!i) await library(); const b = await there(bar, 1200, 2400); return { ...b, cx: Math.round(b.x1 + b.w * .35) }; }],
   ];
-  for (const [what, from] of PAGES) await part(`opening ${what}`, async () => {
+  // [only]: just this page, for a question about one page; the scrolling, the sound and the memory of the whole app are left out then
+  for (const [what, from] of PAGES.filter(([w]) => !only || w === only)) await part(`opening ${what}`, async () => {
     const got = [];
     for (let i = 0; i < opens; i++) {
       const n = await from(i); await sleep(400);
@@ -98,6 +100,7 @@ export async function feel(pkg, name, { opens = 3, taps = 3, say = console.log }
     if (got.every((o) => !o)) throw new Error('no frame was drawn');
   });
 
+  if (only) return bad;
   await part('scrolling', async () => {
     for (const [what, open] of [['Home', async () => tapNode(await tab('Home'))], ['Songs', async () => { await library(); tapNode(await there(/^Songs$/, 250, 2000, true)); }]]) {
       await open(); await sleep(1500);

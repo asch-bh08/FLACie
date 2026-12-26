@@ -76,7 +76,7 @@ try {
       if (FEEL) {
         const at = (re) => runs.map((r) => Object.entries(r.marks).find(([k]) => re.test(k))?.[1].at);
         console.log(line(`${name} ${mode}`, 'cold start', runs.map((r) => r.total), 'ms')); console.log(line(`${name} ${mode}`, "cold start to Home's rows", at(/^home: shelves drawn/), 'ms'));
-        unfelt += await feel(PKG, `${name} ${mode}`, { opens: Number(arg('opens', 3)), taps: Number(arg('taps', 3)) });
+        unfelt += await feel(PKG, `${name} ${mode}`, { opens: Number(arg('opens', 3)), taps: Number(arg('taps', 3)), only: arg('page', '') });
       }
       const keys = [...new Set(runs.flatMap((r) => Object.keys(r.marks)))].map((k) => [k, mid(runs.map((r) => r.marks[k]?.at)), mid(runs.map((r) => r.marks[k]?.took))]).sort((a, b) => a[1] - b[1]);
       for (const [k, at, took] of keys) console.log(`   ${String(at).padStart(5)} ms  ${k}${took ? ` (${took} ms)` : ''}`);

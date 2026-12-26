@@ -74,7 +74,9 @@ for (const [name, size, density, font] of [['usual', null, 0, 1], ['small, big t
   await clear(name, `hold-${size ? 'small' : 'usual'}`);
   // asked, closed and held again: an empty box, never the last question (4k8)
   if (!size) {
-    sh('input text timer'); const typed = !!await waitUi((v) => v.some((x) => box(x) && x.text === 'timer'), 6000, 700); await keysAway(); await close(); n = await hold(s);
+    const there = (v) => v.some((x) => box(x) && /timer/i.test(x.text)); sh('input text timer'); let typed = !!await waitUi(there, 8000, 700);
+    if (!typed) { const f = (await waitUi((v) => v.some(box), 4000, 700))?.find(box); if (f) { sh(`input tap ${f.cx} ${f.cy}`); await sleep(1200); sh('input text timer'); typed = !!await waitUi(there, 8000, 700); } }   // (a busy emulator loses the first letters, 26 Dec)
+    await keysAway(); await close(); n = await hold(s);
     check(`${name}: held again, the box is empty`, typed && !!n?.some((x) => box(x) && x.text !== 'timer'), typed ? '' : 'nothing was typed');
   }
   await keysAway();

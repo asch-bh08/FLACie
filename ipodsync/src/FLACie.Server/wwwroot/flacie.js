@@ -673,6 +673,9 @@ window.flacie = (() => {
     for (let i = 0; i < 6; i++) { const d = (bx(t + 1e-4) - bx(t)) / 1e-4; if (!d) break; t = Math.min(1, Math.max(0, t - (bx(t) - x) / d)); }
     return by(t);
   };
+  // the words painted one by one go back to what their line says. Also when the lyrics are sent again in the middle of a line (its timing moved, its word times
+  // came in): forgotten there, that line stayed half empty after it was sung
+  const unlight = () => { for (const w of lyr?.lit || []) w.style.removeProperty("background-position-x"); };
   const lyricTick = () => {
     if (lyr) {
       const ms = audio.currentTime * 1000;
@@ -682,7 +685,7 @@ window.flacie = (() => {
         const items = document.querySelectorAll("#lyrics li");
         if (items.length === lyr.times.length) {
           items.forEach((li, i) => { li.classList.toggle("cur", i === c); li.classList.toggle("past", i < c); });
-          for (const w of lyr.lit || []) w.style.removeProperty("background-position-x");   // (a line sung is full, one to come empty: lyrics-words.css)
+          unlight();   // (a line sung is full, one to come empty: lyrics-words.css)
           lyr.lit = lyr.words && lyr.words[c] ? [...items[c].querySelectorAll(".lw")] : null; lyr.fill = [];
           lyr.cur = c;
           const el = items[c];
@@ -1894,9 +1897,9 @@ window.flacie = (() => {
         return Math.max(t - 450, Math.min(t, sung));
       });
       for (let i = 1; i < on.length; i++) on[i] = Math.max(on[i], on[i - 1]);
-      lyr = { times, words, on, cur: -2 };
+      unlight(); lyr = { times, words, on, cur: -2 };
     },
-    clearLyrics() { lyr = null; },
+    clearLyrics() { unlight(); lyr = null; },
     // keeps the line being sung in the middle of the lyrics panel, scrolling only that panel (never the page behind it)
     scrollLyric() {
       const el = document.querySelector("#lyrics .cur");

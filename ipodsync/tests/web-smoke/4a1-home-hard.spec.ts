@@ -26,13 +26,21 @@ async function open(page: Page) {
 const WORDS = '.htri-title, .htri-sel-text small, .htri-kind, .htri-list-head, .htri-all, .htri-tabs button:not(:disabled), .htri-grid-head h2, .htri-grid-head button, .htri-tile-title, .htri-tile-line, .htri-mid .track-title, .htri-mid .track-sub';
 /** What each piece of text stands on, as painted: a picture of the page without its words, and the worst contrast of each. */
 async function contrast(page: Page) {
-  const texts = await page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => (e as HTMLElement).offsetParent && e.getBoundingClientRect().bottom < innerHeight - 90).map((e) => {
+  const read = () => page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => (e as HTMLElement).offsetParent && e.getBoundingClientRect().bottom < innerHeight - 90).map((e) => {
     const c = document.createElement('canvas').getContext('2d')!; c.fillStyle = getComputedStyle(e).color; c.fillRect(0, 0, 1, 1); const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(), s = getComputedStyle(e);
     return { what: String(e.className || e.tagName) + ' ' + (e.textContent ?? '').trim().slice(0, 14), big: parseFloat(s.fontSize) >= 24, rgb: [...c.getImageData(0, 0, 1, 1).data].slice(0, 3), x: r.x, y: r.y, w: r.width, h: r.height };
   }).filter((t) => t.w > 2 && t.x >= 0), WORDS);
-  const hide = await page.addStyleTag({ content: '.home-hero *{color:transparent!important;transition:none!important}' });
-  const png = (await page.screenshot({ animations: 'disabled', scale: 'css' })).toString('base64');
-  await hide.evaluate((e) => (e as HTMLElement).remove());
+  let texts = await read(), png = '';
+  // the picture and the places of the words belong together: a list that comes in between (the station's strip, a second row) pushes the words down, and
+  // their old places then lie on a cover (white on white, 1.1: 26 Dec). So the places are read again after the picture, and both again if they moved
+  const places = (l: typeof texts) => JSON.stringify(l.map((t) => [t.what, Math.round(t.x), Math.round(t.y)]));
+  await expect.poll(async () => {
+    texts = await read();
+    const hide = await page.addStyleTag({ content: '.home-hero *{color:transparent!important;transition:none!important}' });
+    png = (await page.screenshot({ animations: 'disabled', scale: 'css' })).toString('base64');
+    await hide.evaluate((e) => (e as HTMLElement).remove());
+    return places(await read()) === places(texts);
+  }, { timeout: 20_000, message: 'the words of Home stand still' }).toBe(true);
   return page.evaluate(async ([texts, png]) => {
     const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(i, 0, 0);
     const lum = (r: number, gr: number, b: number) => [r, gr, b].map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, k) => s + v * [.2126, .7152, .0722][k], 0);

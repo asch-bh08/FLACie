@@ -1,8 +1,8 @@
 package com.ipodemu.player
 
 import com.ipodemu.library.LiveRadio
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import assertEquals
+import assertTrue
 import org.junit.Test
 
 /** The dial's own rules (4i4, 24 Dec); how it moves under a finger is walked on the emulator. */
@@ -46,5 +46,11 @@ class RadioTunerTest {
         // a star puts it first in the list, and local ones come in between: what is on the dial stays where it is, the new one joins at an end
         assertEquals(listOf("c", "a", "b"), Dial.keepPlaces(listOf(st("b"), st("c"), st("a"), st("b")), places).map { it.id })
         assertEquals(listOf("c", "a", "b", "d"), Dial.keepPlaces(listOf(st("d"), st("c"), st("a"), st("b")), places).map { it.id })
+    }
+
+    /** "soundtrac ks": the longest word of a mix's name stands on one line of its cover, whatever the size of the letters. */
+    @Test fun a_mix_names_longest_word_is_never_broken() {
+        for (room in listOf(116f, 136f, 196f)) for (scale in listOf(1f, 1.3f)) { val sp = radioNameSp("soundtracks".length, room, 18f, scale); assertTrue("$room $scale: $sp", sp in 11f..18f && 11 * sp * scale * .62f <= room + .5f) }
+        assertEquals(18f, radioNameSp(4, 136f, 18f, 1f), 0f)
     }
 }

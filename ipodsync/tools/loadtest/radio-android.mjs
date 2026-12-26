@@ -220,7 +220,8 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     if (!/LAB DANCE/.test(mediaSession().description ?? '')) await inShade(/^Next station$/);
     for (let i = 0; i < 60 && !onB(); i++) await sleep(1000);
     fitCheck('1g2: the song on air is back for the size pictures', onB(), mediaSession().description ?? '');
-    await openNp();
+    sh('cmd statusbar collapse'); await sleep(1500);   // (Next station was pressed in the shade: it still stood open over the bar, 26 Dec)
+    await openNp(); fitCheck('1g2: Now Playing is open for the size pictures', isOpen());
     await fitsEverywhere({ name: 'on-air-now-playing', there: /^Close Now Playing/, check: fitCheck, shots: SHOTS });
     for (let i = 0; i < 4 && isOpen(); i++) { key('KEYCODE_BACK'); await sleep(1300); }
     await fitsEverywhere({ name: 'on-air-bar', there: new RegExp(`^${B.title}\\b.*Open Now Playing`), check: fitCheck, shots: SHOTS });

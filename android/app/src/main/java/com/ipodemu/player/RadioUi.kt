@@ -63,6 +63,9 @@ import kotlinx.coroutines.withContext
 /** A steady colour per name, the web's Radio.Hue: the same station always gets the same cover. */
 internal fun radioHue(s: String): Float { var h = 0; for (c in s.lowercase()) h = (h * 31 + c.code) % 360; return h.toFloat() }
 
+/** The name's size on a radio cover with [room] dp for it: [usual], or smaller when its [longest] word would not stand on one line; never under 11. */
+internal fun radioNameSp(longest: Int, room: Float, usual: Float, fontScale: Float): Float = (room / (longest.coerceAtLeast(1) * .62f * fontScale)).coerceIn(11f, usual)
+
 /**
  * A station's cover (the canvas's page 3): a 2x2 of its songs' real covers (owner, 13 Dec: "…"), one cover when
  * fewer are known, else a glow with the radio mark; the MIX tag (3w4: DAB radio is the real stations), the name big at the bottom.
@@ -91,7 +94,13 @@ internal fun RadioCover(name: String, modifier: Modifier = Modifier, big: Boolea
         Box(Modifier.padding(10.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x5C000000)).padding(horizontal = 7.dp, vertical = 3.dp)) {
             MonoLabel(label, size = 11f, color = Color.White)
         }
-        RText(name, Modifier.align(Alignment.BottomStart).padding(12.dp), color = Color.White, size = if (big) 28f else 18f, weight = FontWeight.ExtraBold, maxLines = 3)
+        // no word is broken over two lines ("soundtrac ks" with big letters): then the name is as big as its longest word still stands on one (26 Dec)
+        val longest = remember(name) { name.split(' ').maxOf { it.length } }; val usual = if (big) 28f else 18f
+        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        if (longest * usual * scale < if (big) 280f else 126f) RText(name, Modifier.align(Alignment.BottomStart).padding(12.dp), color = Color.White, size = usual, weight = FontWeight.ExtraBold, maxLines = 3)
+        else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize().padding(12.dp), contentAlignment = Alignment.BottomStart) {
+            RText(name, color = Color.White, size = radioNameSp(longest, maxWidth.value, usual, scale), weight = FontWeight.ExtraBold, maxLines = 3)
+        }
     }
 }
 

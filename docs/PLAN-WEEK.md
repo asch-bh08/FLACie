@@ -121,6 +121,11 @@ Written at the end:
 ## Speed: the targets (4p8, 26 Dec, goes before everything else in 4l1 and 4n4)
 As fast as it can be. "Quicker than before" does not close anything.
 - Measured on the real library, by a local build, on a real graphics card and a real phone. Emulator and mock numbers only guard against getting slower; they are never reported as results.
-- Targets, 95 of 100 times: a press shows something in the next frame; a page seen before is there in 50 ms, a new one in 150 ms; Search answers in 100 ms after the last letter; tap to sound 200 ms, Next 100 ms; scrolling and animations drop no frames at the screen's own rate.
+- Targets (4q0): the next frame. A page, a letter in Search and a menu are drawn whole in the frame after the press; tap to sound 50 ms and Next 20 ms on the phone's own speaker (Bluetooth adds its own time, reported apart); no dropped frame at the screen's own rate, 120 included.
+- How: nothing is fetched or worked out after a press. Trials first, each with numbers on a real device, kept only when it wins:
+  1. Phone: the whole library's index in memory, small covers of all of it in one file, Search answered on the phone.
+  2. Phone: the first 2 s of songs kept in Opus (about 32 KB each, 10,000 songs about 320 MB, a limit in Settings), joined without a gap to the lossless stream; the player already holds the next song decoded.
+  3. Phone and web: work starts at the touch down, not at the release; Home, Library, Search and Now Playing stay alive.
+  4. Web: the server draws the first page as now, lists and Search are then handed to the browser in the background (docs/BENCHMARKS.md, trial of 25 Dec: 0.01 s a page against 0.2 to 0.3 s, but 2 to 9 s to start by itself; so never as the start).
 - For each action: measure, find the largest cost, take it away, measure again. It is finished at its target, or when the report names what limits it (the line, the disk, the decoder) with a number.
 - The list goes from what is used most to least. Each line: before, now, target, on which device.

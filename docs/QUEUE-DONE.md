@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3s4** [DONE: by a2, in 149.114 and live] (owner, 21 Dec ~21:00): So: Feature sweep includes the back end: downloads, storage, transcoding, the Devices tab, radio stations syncing to another account, account invites, the floating DJ's links.
 - [x] **3z7** [DONE: by a2, in 149.114 and live] (owner, 22 Dec ~20:49): So: Home, web and phone: the cover art itself fades out into the page's background colour (asked before, still not there)
 - [x] **4j3** [DONE: by a2, in 149.114 and live] (owner, 24 Dec ~19:46): So: Now Playing, web and phone: the small Jellyfin logo takes the page's theme colour instead of its own blue and purple, and the little wave sign in front of FLAC in the quality label goes; readable on every colour
 - [x] **4i0** [DONE: by a2, landed d2caa88e7, next website and beta] (owner, 24 Dec ~11:41): So: Home, wide windows and an opened fold: no Play sign on the big cover (Play is the button under it; a tap on the cover still plays), and the random picks, the buttons and the last song end on one line (follows 4h5)

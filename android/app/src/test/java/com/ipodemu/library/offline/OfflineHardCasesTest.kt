@@ -35,7 +35,7 @@ class OfflineHardCasesTest {
     private val whole = "fLaC".toByteArray() + ByteArray(60_000) { (it % 251).toByte() }
     private val half = whole.copyOf(30_000)
 
-    private enum class Says { SONG, HALF_THEN_GONE, ERROR, NOT_FOUND, PART }
+    private enum class Says { SONG, HALF_THEN_GONE, ERROR, NOT_FOUND, PART, NOTHING }
     /** What the server answers, by the request line. */
     @Volatile private var says: (String) -> Says = { Says.SONG }
     private val asked = java.util.Collections.synchronizedList(ArrayList<String>())
@@ -71,6 +71,7 @@ class OfflineHardCasesTest {
             Says.PART -> { head("206 Partial Content", whole.size, "Content-Range: bytes 0-${whole.size - 1}/${whole.size}\r\n"); out.write(whole) }
             Says.ERROR -> head("500 Server Error", 0)
             Says.NOT_FOUND -> head("404 Not Found", 0)
+            Says.NOTHING -> head("200 OK", 0)
         }
         out.flush()
     }
@@ -145,6 +146,16 @@ class OfflineHardCasesTest {
 
     @Test fun aDownloadThatBreaksOffNeverBecomesASong() {
         says = { Says.HALF_THEN_GONE }
+        val m = start(); val t = song("a")
+        m.enqueue(listOf(t), OfflineReason.MANUAL); prefs.offlinePaused = false; m.kick()
+        until("given up") { m.entry(t.path)?.state == OfflineState.FAILED }
+        assertNull(m.localFile(t)); assertFalse(files().contains(name("a")))
+        m.remove(t.path); assertEquals(emptyList<String>(), files())
+    }
+
+    // a conversion that fails on the server answers 200 and sends nothing: an empty file stood in the list as a saved song (26 Dec)
+    @Test fun anEmptyAnswerNeverBecomesASong() {
+        says = { Says.NOTHING }
         val m = start(); val t = song("a")
         m.enqueue(listOf(t), OfflineReason.MANUAL); prefs.offlinePaused = false; m.kick()
         until("given up") { m.entry(t.path)?.state == OfflineState.FAILED }

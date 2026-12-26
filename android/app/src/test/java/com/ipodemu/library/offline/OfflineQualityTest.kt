@@ -29,6 +29,7 @@ class OfflineQualityTest {
         assertTrue(OfflineQuality.whole(page(239_000), 240_000))
         assertFalse(OfflineQuality.whole(page(120_000), 240_000))
         assertTrue(OfflineQuality.whole(ByteArray(40), 240_000))   // not Ogg: nothing to go by
+        assertFalse(OfflineQuality.whole(ByteArray(0), 240_000))   // the server sent nothing
     }
 
     @Test fun the_quality_is_kept_with_the_song() {

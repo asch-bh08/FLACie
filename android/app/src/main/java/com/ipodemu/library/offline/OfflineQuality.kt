@@ -61,6 +61,6 @@ enum class OfflineQuality(val kbps: Int, val label: String, val says: String) {
         }
 
         /** Whether a converted copy came whole: the server sends no size for one, so a connection that broke off would pass for the whole song. */
-        fun whole(tail: ByteArray, durationMs: Long): Boolean { val ms = oggMs(tail) ?: return true; return durationMs <= 0 || ms >= durationMs - 5_000 }
+        fun whole(tail: ByteArray, durationMs: Long): Boolean { if (tail.isEmpty()) return false; val ms = oggMs(tail) ?: return true; return durationMs <= 0 || ms >= durationMs - 5_000 }
     }
 }

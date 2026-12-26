@@ -1635,7 +1635,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
         web = g.first; webMore = g.second
     }
     // the catalog's song goes first unless the library already has a song of that very name among the rows; one that is in the library plays from it
-    val webOwned = remember(web, libData) { web?.let { w -> app.library.owned(w.title, w.artist) } }
+    val webOwned = remember(web, libData) { web?.let { w -> app.library.findSong(w.title, w.artist) } }
     val webTop = web?.takeIf { w -> songs.none { it.title.equals(w.title, true) } }
     val words = remember(q, songs, artists) {
         (app.prefs.recentSearches.filter { it.startsWith(q, true) && !it.equals(q, true) } +
@@ -2725,7 +2725,7 @@ private fun CatalogSongPage(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerS
     val s = d.song
     BackdropArt(nav, s.artUrl)
     val libRev = rememberLibRev(app.library)
-    val owned = remember(libRev) { app.library.owned(s.title, s.artist) }
+    val owned = remember(libRev) { app.library.findSong(s.title, s.artist) }
     val status = remember(libRev) { app.library.downloads[app.library.songKey(s.artist, s.title)] }
     var year by remember(s) { mutableStateOf(s.year) }
     LaunchedEffect(s) { if (year.isBlank()) year = withContext(Dispatchers.IO) { try { WebCatalog.yearOf(s) } catch (_: Exception) { "" } } }
@@ -2756,7 +2756,7 @@ private fun CatalogSongPage(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerS
             if (d.versions.isNotEmpty()) {
                 item { SectionHeader("Other versions") }
                 items(d.versions, key = { "v" + it.artist + it.title + it.album }) { v ->
-                    val vOwned = remember(libRev, v) { app.library.owned(v.title, v.artist) }
+                    val vOwned = remember(libRev, v) { app.library.findSong(v.title, v.artist) }
                     val vStatus = app.library.downloads[app.library.songKey(v.artist, v.title)]
                     WebRow(v.title, "${v.artist} · ${v.album}", v.artUrl, vOwned, vStatus,
                         onPlay = { vOwned?.let { app.player.play(listOf(it), 0, null, from = "search") } },

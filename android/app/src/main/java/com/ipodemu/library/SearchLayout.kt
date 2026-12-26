@@ -141,7 +141,8 @@ object SearchLayout {
     /** A search's outside songs with those already on their way to the library ([coming]) that it names put first, each song once: a song being fetched is
      *  never "nothing found" (owner, 15 Dec). */
     fun onTheirWay(query: String, coming: List<WebCatalog.Song>, found: List<WebCatalog.Song>): List<WebCatalog.Song> {
-        fun words(s: String) = s.lowercase().replace("'", "").replace("’", "").split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        val notWord = Regex("[^\\p{L}\\p{N}]+")
+        fun words(s: String) = s.lowercase().replace("'", "").replace("’", "").split(notWord).filter { it.isNotEmpty() }
         val asked = words(query)
         if (asked.isEmpty()) return found
         val mine = coming.filter { c -> words(c.title + " " + c.artist).let { have -> asked.all { a -> have.any { it.startsWith(a) } } } }.distinctBy { copyKey(it.title, it.artist) }

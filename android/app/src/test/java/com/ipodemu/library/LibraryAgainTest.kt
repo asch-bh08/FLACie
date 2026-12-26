@@ -34,14 +34,15 @@ class LibraryAgainTest {
         assertEquals("a song that is gone is gone", 199, lib.songs().size)
     }
 
-    /** 4l1, 26 Dec: a catalogue page asks which copy is the library's own; it is the first in the list's order, and a change of the library shows. */
+    /** 4l1, 26 Dec: a catalogue page asks which copy is the library's own; one lookup, the album's copy, and a change of the library shows. */
     @Test fun theLibrarysOwnCopyIsFoundByName() {
         val lib = (RuntimeEnvironment.getApplication() as App).library
-        val all = List(50) { song(it) } + song(60, "Song 7").copy(artist = "Artist 2", albumArtist = "Artist 2", album = "Zz later")
+        val all = List(50) { song(it) }
         lib.fitShow(all)
-        for (t in listOf(song(7), song(49))) assertEquals(lib.songs().first { it.matchKey == t.matchKey }.path, lib.owned(t.title, t.artist)?.path)
-        assertEquals(null, lib.owned("Not here", "Nobody"))
+        for (t in listOf(song(8), song(49))) assertEquals(t.path, lib.findSong(t.title, t.artist)?.path)
+        assertSame("made once per library", lib.byMatch(), lib.byMatch())
+        assertEquals(null, lib.findSong("Not here", "Nobody"))
         lib.fitShow(all.filter { it.title != "Song 49" })
-        assertEquals("a song that is gone is not owned any more", null, lib.owned("Song 49", "Artist 4"))
+        assertEquals("a song that is gone is not owned any more", null, lib.findSong("Song 49", "Artist 4"))
     }
 }

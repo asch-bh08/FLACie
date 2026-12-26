@@ -72,7 +72,7 @@ for n in sys.argv[8:]:
     out.append({'n': n, 'box': round(part(d, (x1, y1, x2, y2)), 4), 'page': round(part(d, (0, p1, after.size[0], p2)), 4), 'end': ink[2] + x1 if ink else 0, 'high': ink[3] - ink[1] if ink else 0})
 print(json.dumps(out))`;
 /** Starts the app anew and photographs it: the greeting's white words stand in the box for a while, the page under it as it is without them. [week]: the week's line after it. */
-async function hello(name, d, week = false) {
+async function hello(name, d, week = false, turn = 0) {
   sh(`am force-stop ${PKG}`); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); const t0 = Date.now(), shots = [];
   while (Date.now() - t0 < 20000) { const n = path.join(SHOTS, `hello-${name}-${String(Date.now() - t0).padStart(5, '0')}.png`); shot(n); shots.push(n); await sleep(100); }
   await sleep(6000); const v = await look(), b = big(v), end = path.join(SHOTS, `hello-${name}-after.png`); shot(end);
@@ -80,6 +80,8 @@ async function hello(name, d, week = false) {
   check(`${name}: the search box and the big cover are there after it`, !!h && !!b && !!me && !v.some((x) => HI.test(label(x)))); if (!h || !b || !me) return v;
   const got = JSON.parse(execFileSync('python', ['-I', '-c', HELLO_PY, end, h.x1, edge, Math.round(h.cy - 20 * d), Math.round(h.cy + 20 * d), Math.round(h.cy + 28 * d), b.y2, ...shots, end].map(String), { encoding: 'utf8' }));
   const last = got.at(-1), said = got.filter((x) => x.box > .01 && x.page < .02 && x.high > 0), all = got.map((x) => `${path.basename(x.n, '.png').split('-').at(-1)} ${x.box}/${x.page}/${x.end}`).join(', ');
+  // (the emulator stood still for seconds just while it was said, 3439 to 9643 ms on 26 Dec: opened once more, nothing was seen either way)
+  if (!said.length && turn < 2) return hello(name, d, week, turn + 1);
   check(`${name}: the greeting is said when the app opens, and nothing on the page moves for it`, said.length > 0, all);
   check(`${name}: ...inside the search box, whole`, said.length > 0 && said.every((x) => x.end < edge - 4), said.map((x) => x.end).join(', ') + ` of ${edge}`);
   check(`${name}: ...then it is the search box again`, last.high === 0 && got.at(-2).box < .01, `${got.at(-2).box}`);

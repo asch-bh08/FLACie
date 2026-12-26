@@ -8,17 +8,18 @@
   {
    "name": "It fits on every phone width and with large text, never over a cover",
    "web": "none: phone only",
-   "phone": null
+   "phone": "GitHub walk 51880403862, home-short: whole at 360, 320 and the biggest text; at 320 with big text its picture shows it whole"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "none: phone only",
-   "phone": null
+   "phone": "same walk: the smallest phone, big text; unfolded it greets at the top right, over the picked one"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "none: phone only, the web greeting is unchanged",
    "phone": "GitHub walk 51875810093, home-short: its pictures at five sizes looked at; the after picture is on the Hub"
   }
- ]
+ ],
+ "done": true
 }

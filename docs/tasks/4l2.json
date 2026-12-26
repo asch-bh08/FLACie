@@ -13,7 +13,7 @@
   {
    "name": "A pasted playlist link: results for a real name, none for a name that says nothing",
    "web": "4l2-link-results.spec.ts: a playlist link with a real name and one called My playlist",
-   "phone": null
+   "phone": "GitHub walk 51869095107, link-search: its first three songs, under them the results for its name (picture looked at); a list called My playlist shows all its songs and nothing is searched for it"
   },
   {
    "name": "The address itself is never searched for, also when its last letters come in late",
@@ -28,7 +28,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": null,
-   "phone": null
+   "phone": "GitHub walk 51869095107, link-search: its pictures looked at, a song, an album and a playlist link; after picture on the Hub"
   }
  ]
 }

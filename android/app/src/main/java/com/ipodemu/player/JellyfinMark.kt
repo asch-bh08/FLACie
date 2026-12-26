@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Jellyfin's own mark, its shape unchanged, its colour the page's (4j3) (jellyfin-ux branding/SVG/icon-transparent.svg, CC BY-SA 4.0, see THIRD-PARTY-NOTICES.md). */
@@ -51,3 +52,8 @@ fun JellyfinChip(theme: Color, tone: Color, modifier: Modifier = Modifier) = Box
         .semantics { contentDescription = "Playing from Jellyfin" },
     contentAlignment = Alignment.Center,
 ) { val c = JellyfinMark.lit(theme, tone); Canvas(Modifier.size(15.dp)) { JellyfinMark.draw(this, c) } }
+
+/** The mark where the name "Jellyfin" stood as a song's source (4n2): the word is only what TalkBack reads. */
+@Composable
+fun JellyfinWord(color: Color, size: Dp, modifier: Modifier = Modifier) =
+    Canvas(modifier.size(size).semantics { contentDescription = "Jellyfin" }) { JellyfinMark.draw(this, color) }

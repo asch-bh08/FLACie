@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import com.ipodemu.library.AudioFacts
@@ -759,7 +760,9 @@ private fun Detail(rows: List<Pair<String, String?>>, title: String, tone: Color
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for ((k, v) in shown) Column(if (v!!.length > 22) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.47f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 MonoLabel(k, size = 11f, color = InfoDim)
-                KitTxt(v, KitStyle.SMALL, ipod = 14.5f, color = InfoInk, maxLines = 4)
+                // where it is from: Jellyfin by its mark (4n2), as tall as the words in the cells beside it
+                if ((k == "Source" || k == "Lyrics") && v == "Jellyfin") JellyfinWord(InfoInk, with(androidx.compose.ui.platform.LocalDensity.current) { 17.sp.toDp() })
+                else KitTxt(v, KitStyle.SMALL, ipod = 14.5f, color = InfoInk, maxLines = 4)
             }
         }
     }

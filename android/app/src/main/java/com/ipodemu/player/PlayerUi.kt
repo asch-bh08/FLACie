@@ -908,7 +908,10 @@ private fun SourceBadge(source: com.ipodemu.library.TrackSource, compact: Boolea
     if (!Tweaks.badges) return
     val color = sourceColor(source)
     Box(Modifier.clip(RoundedCornerShape(50)).background(sourceBack(source, color)).padding(horizontal = if (compact) 5.dp else 7.dp, vertical = if (compact) 2.dp else 4.dp)) {
-        KitTxt(com.ipodemu.library.SourceLabel.badge(source), KitStyle.SMALL, ipod = if (compact) 10f else 11f, color = color, weight = FontWeight.SemiBold, maxLines = 1)
+        val sp = if (compact) 10f else 11f
+        // Jellyfin by its mark (4n2), as tall as the words in the tags beside it and growing with the text size
+        if (source == com.ipodemu.library.TrackSource.JELLYFIN) JellyfinWord(color, with(androidx.compose.ui.platform.LocalDensity.current) { (sp * 1.3f).sp.toDp() })
+        else KitTxt(com.ipodemu.library.SourceLabel.badge(source), KitStyle.SMALL, ipod = sp, color = color, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -1718,7 +1721,9 @@ private fun MenuRow(title: String, g: Glyph, count: String, onClick: () -> Unit)
     val sc = LocalScheme.current
     IpodRow(onClick, height = 52.dp, leading = { IconTile(g, size = 38.dp) },
         trailing = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { KitTxt(count, KitStyle.SMALL, ipod = 14f, color = sc.onBgDim); GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), sc.onBgDim) } }) { hi ->
-        KitTxt(title, KitStyle.BODY, ipod = 17f, color = if (hi) Color.White else sc.onBg, weight = FontWeight.Medium)
+        // the Jellyfin row is its logo (the tile before it) and the count (4n2)
+        if (g == Glyph.JELLYFIN) Box(Modifier.semantics { contentDescription = title })
+        else KitTxt(title, KitStyle.BODY, ipod = 17f, color = if (hi) Color.White else sc.onBg, weight = FontWeight.Medium)
     }
 }
 
@@ -1916,9 +1921,12 @@ private fun SourceFilterChips(all: List<Track>, current: com.ipodemu.library.Tra
     ) {
         @Composable
         fun chip(label: String, value: com.ipodemu.library.TrackSource?, count: Int) {
+            // Jellyfin's chip is its mark and the count (4n2); the name is what TalkBack reads
+            val mark = Glyph.JELLYFIN.takeIf { value == com.ipodemu.library.TrackSource.JELLYFIN }
+            val said = if (mark != null) Modifier.semantics { contentDescription = label } else Modifier
             // design I filters: outlined chips, the chosen one filled
-            if (LocalStyle.current.modern) DesignChip("$label  $count", current == value, { onChange(value) })
-            else GlossPill("$label ($count)", { onChange(value) }, height = 30.dp, primary = current == value)
+            if (LocalStyle.current.modern) DesignChip(if (mark != null) "$count" else "$label  $count", current == value, { onChange(value) }, said, icon = mark)
+            else GlossPill(if (mark != null) "($count)" else "$label ($count)", { onChange(value) }, said, icon = mark, height = 30.dp, primary = current == value)
         }
         chip("All", null, all.size)
         for (s in com.ipodemu.library.TrackSource.entries) {

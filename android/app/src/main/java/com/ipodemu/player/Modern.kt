@@ -416,7 +416,8 @@ private fun LibTiles(since: Long, first: Int, tiles: List<LibTile>) {
                     if (t.dot) Box(Modifier.align(Alignment.TopEnd).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFFF3B4E)).semantics { contentDescription = "Something waiting" })
                 }
                 Column(Modifier.padding(start = if (tight) 8.dp else if (narrow) 10.dp else 12.dp)) {
-                    Body(t.title, weight = FontWeight.SemiBold, maxLines = 2)   // two lines rather than "Favou…" at 360 (old bug 1)
+                    // the Jellyfin tile is its logo and the count (4n2); its name is still the tile's contentDescription
+                    if (t.glyph != Glyph.JELLYFIN) Body(t.title, weight = FontWeight.SemiBold, maxLines = 2)   // two lines rather than "Favou…" at 360 (old bug 1)
                     Small(t.sub, maxLines = 2)
                 }
             }

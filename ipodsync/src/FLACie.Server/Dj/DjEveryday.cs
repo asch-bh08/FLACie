@@ -57,6 +57,9 @@ public sealed partial class DjAskEngine
     [GeneratedRegex(@"^(?:do i have|have i got|have you got|do you have|is|are)(?: any| anything by| any songs by| some)? (.+?)(?: (?:in|on) (?:my|the) (?:library|phone|music))?$")] private static partial Regex HaveRx();
     [GeneratedRegex(@"^(?:set |start |put on )?(?:a |the )?sleep timer$")] private static partial Regex SleepWhenRx();
 
+    [GeneratedRegex(@"^(?:play|put on) (.+?),? or (?:play |maybe |some )?(.+)$")] private static partial Regex EitherRx();
+    [GeneratedRegex(@",? (?:and )?(?:then|after that|followed by)(?: play| put on)? ")] private static partial Regex ThenCutRx();
+
     static string Key(string x) { var n = Matching.NormTitle(x); return n.StartsWith("the ", StringComparison.Ordinal) ? n[4..] : n; }
     /// <summary>The artist of theirs called exactly this, as the library spells it.</summary>
     static string? ArtistCalled(IDjAskUser u, string name) => Key(name) is { Length: > 0 } k ? u.Songs.FirstOrDefault(t => Key(Matching.PrimaryArtist(t.Artist)) == k)?.Artist : null;
@@ -129,6 +132,23 @@ public sealed partial class DjAskEngine
             if (NotThemRx().IsMatch(said) && AllBut(u, them, cur, recent) is { } others) return others;
             if (TheirBestRx().Match(said) is { Success: true } tb) return await AnswerAsync(u, $"play the {tb.Groups[1].Value} {tb.Groups[2].Value} by {them}", current, recent, ct, hour);
             if (JustMoreRx().IsMatch(said)) return await AnswerAsync(u, talked is null ? "more like this" : "play more by them", current, recent, ct, hour);
+        }
+        // "adele or kendrick": one of the two, not a song by that name
+        if (EitherRx().Match(said) is { Success: true } or && !OnlyAName(u, said[(said.IndexOf(' ') + 1)..]) && (OnlyAName(u, or.Groups[1].Value) || OnlyAName(u, or.Groups[2].Value)))
+        {
+            string[] two = [or.Groups[1].Value, or.Groups[2].Value]; if (Random.Shared.Next(2) == 1) Array.Reverse(two);
+            foreach (var one in two) if (await AnswerAsync(u, "play " + one, current, recent, ct, hour) is { Do: DjAskDo.Play } got) return got;
+        }
+        // three or more in a row by name ("maps then breathe then humble"): each in its turn; the rules know two
+        if (said.StartsWith("play ", StringComparison.Ordinal) && ThenCutRx().Split(said[5..]) is { Length: >= 3 and <= 10 } row && row.All(x => OnlyAName(u, x)) && !OnlyAName(u, said[5..]))
+        {
+            var paths = new List<string>(); var names = new List<string>();
+            foreach (var one in row)
+            {
+                if (await AnswerAsync(u, "play " + one, current, recent, ct, hour) is not { Do: DjAskDo.Play, Paths: { Count: > 0 } ps }) { names.Clear(); break; }
+                var song = SaidTitle(u, one).Count > 0; paths.AddRange(song ? ps.Take(1) : ps); names.Add(song ? u.Find(ps[0])?.Title ?? Capital(one) : Capital(one));
+            }
+            if (names.Count == row.Length) return new(DjAskDo.Play, $"{string.Join(", then ", names)}.", paths.Distinct().ToList(), names[0], Intent: nameof(AskIntent.Play));
         }
         if (PlayLouderRx().Match(said) is { Success: true } pl && OnlyAName(u, Regex.Replace(pl.Groups[1].Value, "^(?:play|put on) ", "")))
             return Both(await AnswerAsync(u, pl.Groups[1].Value, current, recent, ct, hour), new(pl.Groups[2].Value == "louder" ? DjAskDo.VolumeUp : DjAskDo.VolumeDown, ""));

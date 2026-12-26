@@ -45,5 +45,6 @@
    "web": "none: songs saved on the phone exist only in the phone app",
    "phone": "none: nothing of it is on a page to look at or press; it works on the saved files by itself"
   }
- ]
+ ],
+ "done": true
 }

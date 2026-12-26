@@ -61,6 +61,17 @@ class PhoneFitTest {
     @Test fun quietBigText() { walk("quiet-S22-big-text", "w360dp-h780dp-xxhdpi", font = 1.3f, quiet = true) }
     @Test fun quietFoldOpen() { walk("quiet-Fold-open-750x832", "w750dp-h832dp-xxhdpi", quiet = true) }
     @Test fun quietLandscape() { walk("quiet-side-780x360", "w780dp-h360dp-land-xxhdpi", quiet = true) }
+    // the shapes nobody had looked at (3g6, 3r5, 26 Dec): the smallest phone with the biggest letters, a tablet upright and on its side, a tall narrow phone and the
+    // Fold shut, with both the usual pages and the quieter ones
+    @Test fun smallestBiggest() { walk("smallest-320x569-2x", "w320dp-h569dp-360dpi", font = 2f) }
+    @Test fun quietSmallestBiggest() { walk("quiet-smallest-320x569-2x", "w320dp-h569dp-360dpi", font = 2f, quiet = true) }
+    @Test fun tablet() { walk("tablet-800x1280", "w800dp-h1280dp-xhdpi") }
+    @Test fun quietTablet() { walk("quiet-tablet-800x1280", "w800dp-h1280dp-xhdpi", quiet = true) }
+    @Test fun tabletSide() { walk("tablet-side-1280x800", "w1280dp-h800dp-land-xhdpi") }
+    @Test fun quietTabletSide() { walk("quiet-tablet-side-1280x800", "w1280dp-h800dp-land-xhdpi", quiet = true) }
+    @Test fun tall() { walk("tall-360x880", "w360dp-h880dp-xxhdpi") }
+    @Test fun quietFoldClosed() { walk("quiet-Fold-closed-411x960", "w411dp-h960dp-xxhdpi", quiet = true) }
+    @Test fun hardLandscape() { walk("hard-side-780x360", "w780dp-h360dp-land-xxhdpi", hard = true) }
     // the hard cases (3t3): pages for what isn't there, empty lists, very long names, and nothing answering (no signal), on the smallest phone with text
     // twice the size and on a tablet. Nothing cut, and every drawn word in one of the shared sizes
     @Test fun hardSmallest() { walk("hard-smallest-320x569-2x", "w320dp-h569dp-360dpi", font = 2f, hard = true) }
@@ -187,10 +198,6 @@ class PhoneFitTest {
             }
         }
         if (offSize.isNotEmpty()) throw AssertionError("$size: text off the shared sizes:\n" + offSize.distinct().joinToString("\n"))
-        // the floating DJ button over the empty playlist's one button, on the smallest phone with text twice the size: not repaired, the button leaves every page (4j1, 25 Dec)
-        found.removeAll { it.startsWith("overlap | no-playlist |") && "Ask the DJ how" in it }
-        // and the same button stepping aside for a wide Play on a station's page, past the edge of the smallest phone: gone with the button too (4j1)
-        found.removeAll { it.startsWith("outside | radio-station |") && "\"Ask the DJ how\"" in it }
         if (gate) gate(size, found, found)
         return found
     }

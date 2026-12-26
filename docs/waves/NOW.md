@@ -2,5 +2,5 @@
 # Remove your line when you hand off. A line over 2 hours old with no commit since is stale.
 
 FREEZE a2 since 26 Dec 00:10: website 26 Dec, then beta 149.114. No app code on the shared branch until OPEN; commit to your own branch.
-a2 | 4j6 | batch 0, the release: branch land/release-26dec (a3: phone walks on the same) | since 25 Dec 23:06
-a3 | 4i2 | speed on the phone | since 26 Dec 00:22
+a3 | 1q4 | speed on the phone | since 26 Dec 00:38
+a2 | 3g6 | Every size fits (3g6, 3g7, 3r5) | since 26 Dec 00:54

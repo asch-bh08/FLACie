@@ -277,6 +277,54 @@ connection is three trips there and back (name, connection, encryption) before t
 Something of the same length was found in the server too: giving memory back stops everything for 0.2 to 0.5 s with 30,000 songs, and only music held it off, not somebody opening pages. It now waits until
 nobody has opened or pressed anything for half a minute (15 minutes at most, and not when three times as much is held). Whether that one slow request was this is not proven; it can no longer happen that way.
 
+## Web, 26 Dec: every page (3y8)
+16 Dec against the shared branch of 26 Dec, both built ahead, in turns on one GitHub machine, `every-page.mjs`, middle value (run 51899759323). "Drawn" = the page's biggest part is
+there. "Busy" = how much of the time the browser works while the page is scrolled, on a computer four times slower.
+
+| Drawn, ms | Phone size, 16 Dec | 26 Dec | PC size, 16 Dec | 26 Dec |
+|---|---|---|---|---|
+| Artist | 600 | **68** | 602 | **70** |
+| Album | 634 | **90** | 626 | **122** |
+| Genre | 1026 | **166** | 430 | **170** |
+| Genres | 920 | **604** | 982 | **686** |
+| Playlists | 708 | **476** | 716 | **470** |
+| Liked songs | 592 | **64** | 598 | **70** |
+| Recent | 620 | **74** | 602 | **60** |
+| Albums | 936 | **594** | 108 | 134 |
+| Songs | 112 | 90 | 58 | 114 (see below) |
+| Artists | 90 | 120 | 134 | 138 |
+| Search, empty | 894 | **548** | 850 | **524** |
+| Search, results | 1342 | **698** | 898 | **700** |
+| Charts | 864 | **678** | 862 | **636** |
+| Radio | 234 | **80** | 792 | **276** |
+| Stations | 656 | **72** | 654 | **84** |
+| A radio mix, opened for the first time | 106 | 382 (see below) | 94 | 62 |
+| Devices, Jam, Listen together, Account, Audio test, Downloads | 592 to 838 | **48 to 68** | 360 to 844 | **62 to 74** |
+| Library | 880 | **666** | 882 | **726** |
+| Settings | 100 | 92 | 736 | **400** |
+| Dashboard / Server admin | 854 / 886 | **624 / 632** | 962 / 1008 | **692 / 706** |
+| Car mode, Import | 658, 660 | **414, 426** | 640, 656 | **394, 414** |
+| Retro | 84 | 108 | 100 | 102 |
+| Home | 948 | 972 | 934 | 966: the same |
+
+| Scrolling: busy / late frames | Phone size, 16 Dec | 26 Dec | PC size, 16 Dec | 26 Dec |
+|---|---|---|---|---|
+| Genre | 202 % / 90 % | **46 % / 2 %** | 116 % / 67 % | **39 % / 2 %** |
+| Home | 24 % / 1 % | 61 % / 0 % | 10 % / 94 % | 53 % / **6 %** |
+| Songs | 16 % / 0 % | 49 % / 5 % | 56 % / 0 % | 54 % / 5 % |
+| Albums | 26 % / 0 % | 18 % / 0 % | 31 % / 0 % | 27 % / 0 % |
+| Artists | 23 % / 0 % | 17 % / 0 % | 33 % / 0 % | 29 % / 0 % |
+| Search, empty / results | 8 / 8 % | 13 / 11 %, none late | 6 / 6 % | 19 / 12 %, none late |
+| Every other page | 2 to 42 % | 2 to 9 %, none late | 2 to 30 % | 3 to 29 %, none late |
+
+- **Home and Songs while scrolling, looked into:** Home has more on it than on 16 Dec and still has far fewer late frames on a PC (94 to 6 %). Its slow glow is not what costs: held still, a
+  scroll takes the same work (694 to 706 against 661 to 686 ms a second, NUC, phone size). Rules with `:is()` written out one by one: the same too.
+- **Songs:** what is left is putting new rows on the page (style 150 to 250 ms a second, script 150 to 290, NUC). It is not the row's own key, tried without it: 843 against 811 ms a
+  second. The program's watchers over the page are about a tenth of the script time. `--script` lists the functions, `--js` tries a change in the page before anything is built.
+- **`scroll-walk.mjs --size phone` measured a page at rest until today:** the browser ignores its "touch" swipe. It scrolls now and says FAIL when a page hardly moved. The PC-size numbers
+  further down were of real scrolling.
+- **A radio mix** shows its page before the mix is made since 24 Dec: making one asks the internet and took up to 40 s with nothing on the screen. Every later visit is quicker than before.
+
 ## Phone
 Before = b149.82 (15 Dec), after = b149.110 (22 Dec). An emulator without a graphics card on two GitHub machines, each measuring both, in opposite order;
 10,000 songs. Slower than a real phone: compare the columns, not the numbers with a phone.

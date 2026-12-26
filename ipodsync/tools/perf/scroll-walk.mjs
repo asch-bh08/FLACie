@@ -64,6 +64,7 @@ else for (const p of PAGES) {
     const r = new RegExp(re); let n = 0;
     const walk = (box) => { for (let i = box.cssRules.length - 1; i >= 0; i--) { const x = box.cssRules[i]; if (x.selectorText && r.test(x.selectorText)) { box.deleteRule(i); n++; } else if (x.cssRules) walk(x); } };
     for (const s of document.styleSheets) try { walk(s); } catch { } return n; }, arg('drop'));
+  if (arg('js')) console.log(await page.evaluate(`(${fs.readFileSync(arg('js'), 'utf8')})()`));   // --js: a change tried in the page itself, before anything is built
   await page.waitForTimeout(400);
   const tall = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
   if (process.argv.includes('--anims')) for (const l of await page.evaluate(() => { const m = {}; for (const a of document.getAnimations()) { if (a.playState !== 'running') continue; const t = a.effect?.target, n = `${a.animationName || a.transitionProperty || 'script'} on ${a.effect?.pseudoElement ?? ''}${t?.tagName.toLowerCase()}.${String(t?.getAttribute?.('class') ?? '').split(' ').slice(0, 2).join('.')} (${a.timeline instanceof DocumentTimeline ? 'time' : 'scroll'}: ${[...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !/^(offset|easing|composite|computedOffset)$/.test(k)).join(' ')})`; m[n] = (m[n] ?? 0) + 1; } return Object.entries(m).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `   ${v} x ${k}`); })) console.log(l);
@@ -71,13 +72,27 @@ else for (const p of PAGES) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
   await page.evaluate(() => { const g = (window.__g = { f: [], l: 0, on: true }); let t = performance.now(); const tick = (n) => { g.f.push(n - t); t = n; if (g.on) requestAnimationFrame(tick); }; requestAnimationFrame((n) => { t = n; requestAnimationFrame(tick); });
     new PerformanceObserver((l) => { g.l += l.getEntries().length; }).observe({ entryTypes: ['longtask'] }); });
-  if (rules) await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-blink.debug', 'disabled-by-default-devtools.timeline'] });
+  if (rules) await browser.startTracing(page, { categories: ['disabled-by-default-devtools.timeline.invalidationTracking', 'devtools.timeline', 'disabled-by-default-blink.debug', 'disabled-by-default-devtools.timeline'] });
+  if (process.argv.includes('--script')) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }   // --script: which functions the script time is
   const a = await metrics(), t0 = Date.now(), far = Math.min(tall, 2400);
-  for (const dy of [-far, far]) await cdp.send('Input.synthesizeScrollGesture', { x: vp.width * .6, y: vp.height * .5, yDistance: dy, speed: 1600, gestureSourceType: phone ? 'touch' : 'mouse' });
+  await page.evaluate(() => { const w = (window.__moved = { n: 0, far: 0 }); addEventListener('scroll', () => { w.n++; w.far = Math.max(w.far, scrollY); }, { passive: true }); });
+  for (const dy of [-far, far]) await cdp.send('Input.synthesizeScrollGesture', { x: vp.width * .6, y: vp.height * (dy < 0 ? .8 : .3), yDistance: dy, speed: 1600, gestureSourceType: 'mouse' });
+  if (process.argv.includes('--script')) {
+    const { profile: P } = await cdp.send('Profiler.stop'), by = new Map(P.nodes.map((n) => [n.id, { ...n, own: 0 }])), up = new Map(); for (const n of P.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+    P.samples.forEach((id, i) => { by.get(id).own += P.timeDeltas[i] / 1000; }); const own = new Map(), all = new Map();
+    const name = (n) => `${n.callFrame.functionName || '(unnamed)'} ${n.callFrame.url.split('/').pop().split('?')[0]}:${n.callFrame.lineNumber + 1}:${n.callFrame.columnNumber + 1}`;
+    for (const n of by.values()) { if (!n.own || /^\((idle|program|root)\)/.test(n.callFrame.functionName)) continue; own.set(name(n), (own.get(name(n)) ?? 0) + n.own); const seen = new Set(); for (let i = n.id; i; i = up.get(i)) { const k = name(by.get(i)); if (!seen.has(k)) { seen.add(k); all.set(k, (all.get(k) ?? 0) + n.own); } } }
+    for (const [what, m] of [['with what it calls', all], ['itself', own]]) for (const [k, v] of [...m].sort((x, y) => y[1] - x[1]).slice(0, 16)) console.log(`   ${v.toFixed(0).padStart(6)} ms ${what}  ${k}`);
+  }
+  // (26 Dec: at phone size a 'touch' gesture moved no page at all in this browser, and the numbers were those of a page at rest)
+  const moved = await page.evaluate(() => window.__moved); if (moved.far < far / 2) console.log(`FAIL ${p}: the page hardly moved (${Math.round(moved.far)} of ${far} px, ${moved.n} steps): the numbers below are not of scrolling`);
   if (rules) {
     const ev = JSON.parse((await browser.stopTracing()).toString()).traceEvents, sum = new Map();
     for (const e of ev) for (const x of e.args?.selector_stats?.selector_timings ?? []) { const v = sum.get(x.selector) ?? { us: 0, n: 0, m: 0 }; v.us += x['elapsed (us)'] ?? 0; v.n += x.match_attempts ?? 0; v.m += x.match_count ?? 0; sum.set(x.selector, v); }
     const trees = ev.filter((e) => e.name === 'UpdateLayoutTree' && e.ph === 'X');
+    // (who asked for new styles: an animation, a class or an inline style, and on which part)
+    const why = new Map(); for (const e of ev) { const d = e.args?.data; if (!/InvalidationTracking$|ScheduleStyleInvalidation/.test(e.name) || !d) continue; const k = `${e.name.replace('InvalidationTracking', '')} | ${d.reason ?? d.invalidatedSelectorId ?? ''} ${d.extraData ?? d.changedClass ?? d.changedAttribute ?? ''} | ${d.nodeName ?? ''}${d.stackTrace?.[0] ? ` | ${d.stackTrace[0].functionName}:${d.stackTrace[0].lineNumber}:${d.stackTrace[0].columnNumber}` : ''}`; why.set(k, (why.get(k) ?? 0) + 1); }
+    for (const [k, n] of [...why].sort((x, y) => y[1] - x[1]).slice(0, 14)) console.log(`   ${String(n).padStart(6)} times  ${k.slice(0, 220)}`);
     console.log(`${p}: ${trees.length} style passes, ${trees.reduce((n, e) => n + (e.args?.elementCount ?? 0), 0)} elements, ${Math.round(trees.reduce((n, e) => n + e.dur, 0) / 1000)} ms; slowest: ${trees.sort((x, y) => y.dur - x.dur).slice(0, 6).map((e) => `${Math.round(e.dur / 1000)} ms/${e.args?.elementCount}`).join(', ')}`);
     for (const [k, v] of [...sum].sort((x, y) => y[1].us - x[1].us).slice(0, 14)) console.log(`   ${(v.us / 1000).toFixed(1).padStart(7)} ms ${String(v.n).padStart(7)} tried ${String(v.m).padStart(6)} matched  ${k.slice(0, 200)}`);
     continue;

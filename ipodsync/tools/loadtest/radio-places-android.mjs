@@ -92,6 +92,9 @@ check('scrolling Home and Radio starts no station by itself', !scrolledInto, scr
 const freq = await down(/^Frequently played$/); check('Radio: Frequently played', !!freq, words(dump()));
 if (freq) { sh('input swipe 540 1500 540 1100 400'); await sleep(1200); const u = await dumpSure(), h = u.find((x) => label(x) === 'Frequently played'), end = u.find((x) => /^(Local radio|Popular)/.test(label(x)) && x.cy > (h?.cy ?? 0));
   const in_ = (name) => u.some((x) => label(x).includes(name) && x.cy > (h?.cy ?? 0) && x.cy < (end?.cy ?? 9999)); check('both stations that were played are in it', in_(FM) && in_(GOLD), words(u)); shot(path.join(SHOTS, 'frequent.png')); }
+// 4i4: the dial at the top took nothing away: everything the page had is under it (Local radio only where the station list names regions: the one here does not)
+for (const [name, re] of [['Popular', /^Popular/], ['Mixes for you', /^Mixes for you$/], ['Browse all', /^Browse all$/]]) check(`Radio: ${name}`, !!await down(re, { here: true, most: 14 }), words(dump()));
+check('Radio: Find a station or make a mix', !!await down(/^Find a station or make a mix$/, { most: 3 }), words(dump()));
 
 // the station list is gone: Search still knows the stations that were played
 key('KEYCODE_BACK'); await sleep(1000); station.names = []; const again = await search(FM); check('Search finds a played station by its name when the list has it no more', !!again, words(dump()));

@@ -93,47 +93,46 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 66. New and old features fit any page and tablet automatically (started)  [3f1, 20 Dec ~12:51]
 67. Fit tool faster and more thorough (started)  [3f0, 20 Dec ~11:30]
 
-## 8. Speed, memory and battery (6)
+## 8. Speed, memory and battery (5)
 
-68. Your lag video: fix what stutters  [3o4, 21 Dec ~17:31]
-69. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
-70. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
-71. Home scroll lag fix, look unchanged (go-ahead) (started)  [3f9, 20 Dec ~14:50]
-72. Home scrolling stutter: measure and fix (started)  [3e4, 20 Dec ~10:49]
-73. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
+68. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
+69. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
+70. Home scroll lag fix, look unchanged (go-ahead) (started)  [3f9, 20 Dec ~14:50]
+71. Home scrolling stutter: measure and fix (started)  [3e4, 20 Dec ~10:49]
+72. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
 
 ## 9. Re-check what was ticked off earlier (1)
 
-74. Everything to a much higher bar; re-check what was ticked off earlier, phone and web  [3z0, 22 Dec ~20:16]
+73. Everything to a much higher bar; re-check what was ticked off earlier, phone and web  [3z0, 22 Dec ~20:16]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-75. Apple CarPlay  [3s0, 21 Dec ~20:57]
-76. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+74. Apple CarPlay  [3s0, 21 Dec ~20:57]
+75. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (12)
 
-77. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
-78. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
-79. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
-80. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
-81. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
-82. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
-83. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
-84. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
-85. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
-86. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
-87. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
-88. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
+76. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
+77. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
+78. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
+79. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
+80. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
+81. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
+82. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
+83. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+84. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
+85. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
+86. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
+87. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
 
 ## 12. Behind the scenes: checks, tools, private notes (4)
 
-89. Security checklist: apply what fits (started)  [3a6, web]
-90. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-91. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
-92. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+88. Security checklist: apply what fits (started)  [3a6, web]
+89. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+90. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
+91. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (2)
 
-93. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-94. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+92. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+93. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

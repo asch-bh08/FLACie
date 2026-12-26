@@ -18,7 +18,7 @@ const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shot
 setAdb(arg('adb', ''));
 fs.mkdirSync(SHOTS, { recursive: true });
 const MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--played', '30'], { stdio: 'ignore', windowsHide: true });
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--played', '30', '--covers'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);

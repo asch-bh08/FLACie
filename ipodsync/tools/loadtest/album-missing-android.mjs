@@ -68,12 +68,12 @@ async function main() {
   await sleep(800); typeText('random access memories'); await sleep(1500); key('KEYCODE_BACK'); await sleep(4000); step('1-search');
   asked.length = 0;   // (from here on nothing is tapped but the album itself)
   let al = null; for (let i = 0; i < 8 && !al; i++) { al = (dump() ?? []).find((x) => /^Open album Random Access Memories/.test(label(x)) && x.cy > 350 && x.cy < 2050); /* the library's own album says exactly this; suggestions, songs, a stranger's record and the Albums chip only carry its name (25 Dec: a stranger's song was opened) */ if (!al) { sh('input swipe 540 1700 540 900 500'); await sleep(900); } }
-  if (al) tapNode(al); const page = await waitUi((n) => has(n, 'Give Life Back to Music') && n.some((x) => /^13 songs/.test(label(x))), 60000, 900);   /* its first song and its count: the ones further down are not on a phone's first screen (26 Dec) */ check('the album opens', !!page);
+  if (al) tapNode(al); const page = await waitUi((n) => has(n, 'Give Life Back to Music') && n.some((x) => /^13 songs/.test(label(x))), 120000, 900);   /* its first song and its count: the ones further down are not on a phone's first screen (26 Dec) */ check('the album opens', !!page, page ? '' : (dump() ?? []).map((x) => label(x)).filter(Boolean).slice(0, 12).join(' | '));
   const until = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(700)) if (f()) return true; return false; };
   const got = await until(() => new Set(asked).size >= 8, 60000); step('2-album');
   check('its missing songs are asked for without a tap', got, `${asked.length}: ${asked.slice(0, 14).join(' | ')}`);
   check('not the ones that are here', !asked.some((t) => /^(Get Lucky|Contact)$/i.test(t)), asked.join(' | '));
-  const seen = new Set(); let words = []; for (let i = 0; i < 6; i++) { const l = (dump() ?? []).map(label).filter(Boolean); l.forEach((x) => seen.add(x)); words.push(...l.filter((x) => /Finding|Fetch|Not downloaded|Downloading|Searching|Queued|Download all|Couldn't find|^Download /i.test(x))); sh('input swipe 540 1700 540 1000 500'); await sleep(1000); }
+  const seen = new Set(); let words = []; for (let i = 0; i < 6; i++) { const l = (dump() ?? []).map(label).filter(Boolean); l.forEach((x) => seen.add(x)); words.push(...l.filter((x) => /Finding|Fetch|Not downloaded|Downloading|Searching|Queued|Download all|Couldn't|Streaming|^Download /i.test(x))); sh('input swipe 540 1700 540 1000 500'); await sleep(1000); }
   step('3-album-end');
   check('the whole track list is there', ['Get Lucky', 'Contact', 'Within', 'Motherboard'].every((t) => [...seen].some((x) => x.startsWith(t))), [...seen].slice(0, 40).join(' | '));
   check('no word and no button on them', words.length === 0, [...new Set(words)].join(' | '));

@@ -762,7 +762,8 @@ fun TrackRow(
     // a song that is no file here is just a song: its row says nothing about that, as the web's (4l0)
     @Suppress("NAME_SHADOWING") val owned = owned || com.ipodemu.library.TapToEar.byName(t)
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
-    val tagged = isTagged(t, showNew = !badgeShown && look == null)
+    // (on its album's page nor of a download nobody asked for: "Couldn't download" stood under every one)
+    val tagged = !(index != null && com.ipodemu.library.TapToEar.byName(t)) && isTagged(t, showNew = !badgeShown && look == null)
     val offlineDim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(t.path, snap.signal) { app.player.onPhone(t) }
     val right = remember(t, fav, rCode, hw) { if (hw) null else swipeAction(rCode, app, t, fav) }
     val left = remember(t, fav, lCode, hw) { if (hw) null else swipeAction(lCode, app, t, fav) }

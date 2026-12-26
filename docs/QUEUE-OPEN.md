@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4p0** (owner, 26 Dec ~21:37): So: Web, Home on a PC: the half circle stands in the true middle, on one line with the Play button of the bar below, at every width and with the side menu open or closed; checked by measuring
 - [ ] **4o9** (owner, 26 Dec ~21:37): So: Web: find out where the mini player (small window that stays on top) went or where its button is, make it easy to find again, and prove it opens, plays, skips and closes
 - [ ] **4o8** (owner, 26 Dec ~21:36): So: Hub, Review: every change to something that existed has a before picture, so the slider is there; a picture without one is refused unless it is marked as new, and then the page says New, nothing to compare. The spot it is about is marked on the picture. Later does not stand alone on a row
 - [ ] **4o7** (owner, 26 Dec ~18:56): So: Hub, Review: go through all that waits and take out what is gone or about to be replaced; good stays good; a Remove button; no account spends time on repairing or drawing something that is not in the app any more

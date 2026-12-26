@@ -148,6 +148,22 @@ object SignalText {
             else "No signal: this song isn't on the phone, so it waits for the signal."
     }
 
+    // What the player says when the line makes it change its plan (3s5), short enough for Now Playing's chip; a title that is too long for that is left out
+    private fun fits(text: String): String? = text.takeIf { it.length <= com.ipodemu.player.Snack.MOST }
+    private fun named(title: String?): String? = title?.takeIf { it.isNotBlank() }?.let { "“$it”" }
+
+    /** A song on the phone plays before the one that can't load. */
+    fun phoneFirst(state: SignalState, first: String?, then: String?): String {
+        val why = if (state == SignalState.OFFLINE) "No signal" else "Weak signal"; val a = named(first); val b = named(then)
+        return (if (a != null && b != null) fits("$why: $a from this phone first, then $b") else null)
+            ?: (if (a != null) fits("$why: $a from this phone first") else null) ?: "$why: a song from this phone first"
+    }
+    fun phoneMix(): String = "No signal: playing songs on this phone"
+    fun waits(title: String?): String = named(title)?.let { fits("No signal: $it plays when the signal is back") } ?: "No signal: this song plays when the signal is back"
+    fun later(title: String?): String = named(title)?.let { fits("Weak signal: $it plays after the next song") } ?: "Weak signal: this song plays after the next one"
+    /** A song that would not play, in the web's words (PlayerState). */
+    fun wouldNotPlay(title: String?, skipped: Boolean): String { val end = if (skipped) " wouldn't play, so it was skipped" else " wouldn't play"; return named(title)?.let { fits(it + end) } ?: ("A song" + end) }
+
     /** Said out loud before the DJ's first line in the phone's voice. */
     fun djOfflineSpoken(state: SignalState): String = when (state) {
         SignalState.OFFLINE -> "No signal right now, so you're getting my offline voice."

@@ -74,7 +74,14 @@ class UiState(private val prefs: Prefs) {
     /** The tab Explore opens on ("Charts"), until it has. */
     var exploreTab by androidx.compose.runtime.mutableStateOf<String?>(null)
 
-    fun say(text: String, actionLabel: String? = null, warn: Boolean = false, action: (() -> Unit)? = null) { snack = com.ipodemu.player.Snack(text, actionLabel, action, warn) }
+    fun say(text: String, actionLabel: String? = null, warn: Boolean = false, glyph: com.ipodemu.player.Glyph? = null, ms: Long? = null, action: (() -> Unit)? = null) { snack = com.ipodemu.player.Snack(text, actionLabel, action, warn, glyph, ms) }
+    /** True while the app is on the screen with the place its messages are drawn in (SnackHost sets it). */
+    @Volatile internal var snackSeen = false
+    /** [say] for what the player and the Jam have to tell, which also happens with the app off the screen or under a full screen of its own: there Android's own note says it. */
+    fun sayAnywhere(ctx: android.content.Context, text: String, warn: Boolean = false, glyph: com.ipodemu.player.Glyph? = null, ms: Long? = null) {
+        if (com.ipodemu.player.Snack.inApp(snackSeen, over = carOpen || remoteOpen || recogniseOpen)) say(text, warn = warn, glyph = glyph, ms = ms)
+        else android.widget.Toast.makeText(ctx, text, android.widget.Toast.LENGTH_LONG).show()
+    }
     /** A Spotify or Deezer playlist link shared to FLACie (MainActivity): Playlists opens its link box with it; null once taken. */
     var sharedLink by mutableStateOf<String?>(null)
     var sharedLinkRequest by mutableIntStateOf(0)

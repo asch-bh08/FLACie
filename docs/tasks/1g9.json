@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "A played station is found under Frequently played, first in Home's radio row and in Search",
-   "web": null,
+   "web": "1g9-played-station.spec green 26 Dec: a played station stands under Frequently played, first in Home's radio row, and Search finds it by name, the station list away too",
    "phone": "GitHub walk run 51753401613, radio-places 16 of 16: a played station stands under Frequently played, first in Home's Radio row, and Search finds it by name; seen in its pictures"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "1g9-played-station.spec.ts: the card is whole, its name uncut and the page not wider than the window at 320x568, 390x844 and 1440x900 on Radio, Home and Search",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Looked at 26 Dec, phone and PC size: Radio's Frequently played, first in Home's radio row, Search with the list away; pictures radio-phone, home-phone, home-pc, search-phone",
    "phone": null
   }
  ]

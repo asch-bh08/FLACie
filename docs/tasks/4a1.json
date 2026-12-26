@@ -3,57 +3,57 @@
   {
    "name": "Left: random picks; middle: the half circle with the cover; right: name, buttons and songs",
    "web": "4a1-home-three-parts at nine sizes from 768 to 2560 wide; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Rows of Home show under the top, no scroll boxes",
    "web": "4a1-home-three-parts: at least 60 px of the rows below show, no element scrolls by itself; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Calmer: one line under a name, no capitals, fewer words and boxes, row buttons only under the mouse",
    "web": "Looked at again 23 Dec at 390, 320, 1024, 1440 and 1920 wide: one line under a name, no capitals, boxes only on the buttons",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "The cover lies behind the top and fades into the page (3z7), soft on wide windows",
    "web": "3z7-home-cover (the cover fades into the page); 4a1-home-hard: words readable on a white, a black and a loud cover; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Fits 1366, 1920 and phone size",
    "web": "4a1-home-three-parts at 1366, 1920 and phone width; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "4a1-home-hard: covers that never come or come late, very long names, an empty playlist; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "4a1-home-three-parts 768 to 2560, phone width in 4a1-home-hard; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "1z-home-speed green in full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "Spotify's desktop Home previews a list without leaving it, arrow keys too; the half circle does that with the songs beside it, and the arrow keys turn it",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "A short pick runs on with songs like it (4f0), and the bar at the foot hides what scrolls under it on phones; 4a1-home-hard, 9 of 9",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec drops the second reviewer; the one look at the end of the batch was done 26 Dec at 320, 390, 1366 and 1920 wide, nothing wrong",
+   "phone": "none: asked for the web only"
   }
  ]
 }

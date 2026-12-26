@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "The size check runs by itself on every build, web and phone",
-   "web": null,
+   "web": "fit.yml runs fit.mjs on GitHub by itself (every, quiet, pops); ship-web runs it as its gate",
    "phone": null
   },
   {
    "name": "Every page at every shape: 320, S22, tall, Fold shut and open, tablet, on its side, big text",
-   "web": null,
+   "web": "fit.mjs --every: every width 300-2000 px at two heights; the usual run: 11 sizes with 320, S22, Fold, tablet and on its side",
    "phone": null
   },
   {
    "name": "It fails on cut off, overlapping, off screen or under a bar",
-   "web": null,
+   "web": "it went red on the narrow search box (26 Dec) and on eight menus out of the window, green after the repair",
    "phone": null
   },
   {

@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "No list of known problems let through",
-   "web": null,
+   "web": "baseline.txt is empty and fit.mjs --gate allows none",
    "phone": null
   },
   {
    "name": "Every width is checked, not a few sizes",
-   "web": null,
+   "web": "fit.mjs --every walks every width 300-2000 px",
    "phone": null
   },
   {

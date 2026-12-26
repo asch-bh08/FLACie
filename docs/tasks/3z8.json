@@ -3,57 +3,57 @@
   {
    "name": "The song list has no scroll bars of its own",
    "web": "4a1-home-three-parts: no scroll boxes at nine sizes; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "All buttons in one row",
    "web": "4a1-home-three-parts: the buttons stand in one row at every size; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Every song row the same height",
    "web": "4a1-home-three-parts: rows differ by 1 px at most; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "The column ends level with Random picks at every width",
    "web": "4a1-home-three-parts and 4f0-home-even: level at every width, with 0 to 30 songs",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "The selector itself unchanged",
    "web": "1z-home-orbit (the half circle's own tests) unchanged in what it does; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "4a1-home-hard and 4f0-home-even: empty, one song, long names, no covers",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "4a1-home-three-parts: 768 to 2560 wide and phone width; full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "1z-home-speed green in full run 51393731937 green",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
    "web": "YouTube Music names five related songs under a single song; a short pick here now goes on with songs like it, level with the rest (4f0)",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "Songs that go with a short pick fill the column, named More like this; 4f0-home-even",
-   "phone": null
+   "phone": "none: asked for the web only"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: the week plan of 25 Dec drops the second reviewer; the one look at the end of the batch was done 26 Dec at 320, 390, 1366 and 1920 wide, nothing wrong",
+   "phone": "none: asked for the web only"
   }
  ]
 }

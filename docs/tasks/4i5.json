@@ -17,7 +17,7 @@
   },
   {
    "name": "Fits: every width, a long name, a long account name, big text; columns still end on one line",
-   "web": null,
+   "web": "fit.mjs on Home at every width 300-2000 px and two heights, 26 Dec: nothing cut off or out of the window; seen at 320, 390, 1366, 1920: the columns end level",
    "phone": "phone walk home-short (GitHub 51636933886), all passed, and its pictures looked at: 360x800, 320 wide, big text and unfolded; the last song ends with the buttons within 2.4 dp"
   },
   {
@@ -37,7 +37,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
+   "web": "the same run of fit.mjs, every width, and the pop-up walk at 11 sizes: 0 problems on Home",
    "phone": "phone walk home-short (GitHub 51636933886), all passed, and its pictures looked at: 320 wide, text 1.5, unfolded"
   },
   {
@@ -47,12 +47,12 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
+   "web": "none: the week plan of 25 Dec asks for nothing beyond the ask",
    "phone": null
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "none: the week plan of 25 Dec asks for nothing beyond the ask",
    "phone": null
   },
   {

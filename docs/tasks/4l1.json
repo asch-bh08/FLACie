@@ -13,12 +13,12 @@
   {
    "name": "The next thing is ready before it is asked: pages at the press, back as it was, first seconds of the songs on screen and the next in the queue",
    "web": null,
-   "phone": null
+   "phone": "AheadQueueTest, TapWarmTest and ScrollAheadTest: the rows on screen get their link and first seconds before the tap, the next four covers and the next song are ready; tap to sound 395 to 306 ms"
   },
   {
    "name": "Opening shows the last Home at once from the device, then brings it up to date",
    "web": null,
-   "phone": null
+   "phone": "HomeSnapshot: Home as last drawn comes from the phone's own file, then is brought up to date; walk 51900873000: its rows after 458 ms, 531 in beta 149.114"
   },
   {
    "name": "Less to load and draw: only the scripts and styles a page needs, lists draw only what is seen, Home in small pieces",

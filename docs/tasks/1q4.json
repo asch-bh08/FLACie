@@ -3,32 +3,32 @@
   {
    "name": "A limit for each number of the website's weight, and a test that fails above it: first visit, opening again, other pages, requests, the page at rest, memory",
    "web": "1q4-light.spec.ts holds a limit for each number (first visit, again, pages, requests, at rest, memory) and is green in the full run 51868656347 of 26 Dec",
-   "phone": null
+   "phone": "none: the website's own limits"
   },
   {
    "name": "The same for the phone app: size of the APK, a list with a song on, tap to sound, cold start, memory",
-   "web": null,
-   "phone": null
+   "web": "none: the phone app's own limits",
+   "phone": "Limits for size, start, pages, tap to sound and memory in smoke-android and cold-start-android; run 51900873000 went red on Library over its limit, so they hold"
   },
   {
    "name": "One table before and after, web and phone, with the limit beside each number",
-   "web": null,
-   "phone": null
+   "web": "docs/BENCHMARKS.md, The limits, web and phone: weight, questions, processor and memory, 25 to 26 Dec, with the limit beside each",
+   "phone": "docs/BENCHMARKS.md, The limits, web and phone: each number of b149.114 with its limit beside it"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
-   "phone": null
+   "web": "none: the limits are a test; a run without a number says not measured and fails",
+   "phone": "none: the limits are a walk; a part that can not be measured fails with its name and the rest goes on"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: the limits are a test and show nothing on a page",
+   "phone": "none: the limits are a walk and show nothing on a page"
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
-   "phone": null
+   "web": "none: the limits are a test, they change nothing in the app; 1q4-light.spec is what keeps it from getting slower",
+   "phone": "none: the limits are a walk, they change nothing in the app"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

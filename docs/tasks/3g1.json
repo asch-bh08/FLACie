@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "Every scrolling page uses the same light rows and covers",
-   "web": null,
+   "web": "4i2-rows-light.spec: Songs has its rows before the scroll and never jumps at 390 and 1440; playlists, albums and Liked use the same list and rows",
    "phone": null
   },
   {
@@ -12,7 +12,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Run 51904053791, 26 Dec: 1692 web tests passed on this very code, the scrolling pages at the smallest phone, big text and a wide window among them",
    "phone": null
   },
   {

@@ -8,11 +8,11 @@
   {
    "name": "Measured beside the last beta on one emulator",
    "web": "The same run: both builds in turns on one GitHub machine, table in docs/BENCHMARKS.md (Web, 26 Dec: every page)",
-   "phone": null
+   "phone": "Walk 51900873000 beside beta 149.114 on one emulator, scrolling Home: middle frame 600 to 500 ms, slowest of 100 1350 to 1050 (no graphics card there: compare the two)"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Run 51904053791, 26 Dec: 1692 web tests passed on this very code, Home at 320, 390, 820 and wide among them",
    "phone": null
   },
   {

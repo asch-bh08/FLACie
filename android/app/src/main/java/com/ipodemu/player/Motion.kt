@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.draw.drawBehind
@@ -40,7 +41,7 @@ fun Modifier.riseIn(delayMs: Int = 0, key: Any? = Unit, riseDp: Float = 28f): Mo
     val a = remember(key) { Animatable(0f) }
     val seen = remember(key) { kotlinx.coroutines.CompletableDeferred<Unit>() }   // as popIn: from when it is first on the screen
     LaunchedEffect(key) { seen.await(); a.animateTo(1f, tween(420, delayMs, FastOutSlowInEasing)) }
-    return this.onPlaced { seen.complete(Unit) }.graphicsLayer { translationY = (1f - a.value) * riseDp * density; alpha = a.value }
+    return this.onPlaced { seen.complete(Unit) }.graphicsLayer { compositingStrategy = FADE; translationY = (1f - a.value) * riseDp * density; alpha = a.value }
 }
 
 /** When a list or grid screen first showed: its rows rise in only then, not every time one scrolls back into view (that would flicker), and not
@@ -76,6 +77,10 @@ fun <T> moveSpring(visibility: T? = null) = spring(dampingRatio = Moves.SPRING_D
 /** The ease for things that fill or grow (the web's --m-ease, cubic-bezier(.2,.8,.2,1)). */
 val MoveEase = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
+/** A row that fades in is drawn straight onto the page, not first into a picture of its own: a page opening has a dozen of them at once, in its very first
+ *  frames (4l1). */
+private val FADE = CompositingStrategy.ModulateAlpha
+
 /** Comes in after [delayMs]: rises [riseDp], grows from [from] and fades up, springing; again whenever [key] changes (a new menu). */
 @Composable
 fun Modifier.springIn(delayMs: Int, key: Any? = Unit, riseDp: Float = 14f, from: Float = 0.94f): Modifier {
@@ -83,6 +88,7 @@ fun Modifier.springIn(delayMs: Int, key: Any? = Unit, riseDp: Float = 14f, from:
     val a = remember(key) { Animatable(0f) }
     LaunchedEffect(key) { if (delayMs > 0) kotlinx.coroutines.delay(delayMs.toLong()); a.animateTo(1f, moveSpring()) }
     return this.graphicsLayer {
+        compositingStrategy = FADE
         val v = a.value
         val s = from + (1f - from) * v; scaleX = s; scaleY = s
         translationY = (1f - v) * riseDp * density
@@ -98,7 +104,7 @@ fun Modifier.cascadeIn(index: Int, menu: Any?, down: Boolean = false): Modifier 
     val c = Cascade.MENU
     val a = remember(menu) { Animatable(0f) }
     LaunchedEffect(menu) { kotlinx.coroutines.delay(c.delay(index).toLong()); a.animateTo(1f, tween(Unfold.ROW_MS, easing = MoveEase)) }
-    return this.graphicsLayer { val v = a.value; translationY = (1f - v) * (if (down) -c.riseDp else c.riseDp) * density; alpha = v.coerceIn(0f, 1f) }
+    return this.graphicsLayer { compositingStrategy = FADE; val v = a.value; translationY = (1f - v) * (if (down) -c.riseDp else c.riseDp) * density; alpha = v.coerceIn(0f, 1f) }
 }
 
 

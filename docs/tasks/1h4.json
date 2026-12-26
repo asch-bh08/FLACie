@@ -17,7 +17,7 @@
   },
   {
    "name": "Every gap is written down with its cause in the radio log",
-   "web": null,
+   "web": "1z-radio-drops.spec green 26 Dec with LiveGapTests: every silence goes into the radio log with its cause, told by the web once it is over",
    "phone": "radio-drops walk, run 51766562805: after 20 s the radio log names the station, or the line"
   },
   {

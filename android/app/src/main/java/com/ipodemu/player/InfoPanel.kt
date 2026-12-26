@@ -414,7 +414,7 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
                     val shape = RoundedCornerShape(18.dp)
                     if (id == "rate") { Box(Modifier.vizIn(i)) { RateLine(info.kbps, label, accent, groundC) { pick.graph = id } }; return@items }
                     // they rise onto the wall one after another, as the web's cards (VizIn)
-                    Box(Modifier.vizIn(i).lively().fillMaxWidth().height(tileH).clip(shape).background(groundC.copy(alpha = .55f))
+                    Box(Modifier.vizIn(i).lively().fillMaxWidth().height(tileH).clip(shape).background(VizTile)
                         .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
                         Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
                         KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 7.dp))
@@ -781,11 +781,14 @@ private fun RateBars(kbps: Int, accent: Color) {
     }
 }
 
+/** What the wall's tiles stand on, the web's .viz-tile: a shade over whatever is behind. In the ground's own colour they were not to be seen on the dimmed ground (4d4). */
+internal val VizTile = Color(0x42000000)
+
 /** The Bit rate tile on the visualisers' wall: one line across the row, its name, how full against a CD, and the number (the web's .viz-tile.rate). */
 @Composable
 private fun RateLine(kbps: Int, label: String, accent: Color, groundC: Color, onClick: () -> Unit) {
     val frac = if (kbps > 0) (kbps / max(1411, kbps).toFloat()).coerceIn(0f, 1f) else 0f
-    Row(Modifier.lively().fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp)).background(groundC.copy(alpha = .55f))
+    Row(Modifier.lively().fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp)).background(VizTile)
         .semantics(mergeDescendants = true) { contentDescription = "$label, ${if (kbps > 0) "$kbps kbps" else "not known yet"}"; role = androidx.compose.ui.semantics.Role.Button }
         .clickable(onClick = onClick).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, maxLines = 1)

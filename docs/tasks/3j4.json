@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "Now Playing's background behind the cover",
-   "web": null,
+   "web": "3h3a-calm-ground, 9 passed 23 Dec: the cover's own colour behind Now Playing at 390, 1366 and 1920, a white cover readable",
    "phone": null
   },
   {
@@ -12,8 +12,8 @@
   },
   {
    "name": "Radio picks itself up after a drop",
-   "web": null,
-   "phone": null
+   "web": "1z-radio-drops: held, dead, cut, hung up, restarted (full run 51492018426); KISS itself 7.7 minutes without a drop, longest wait 0.4 s, 24 Dec",
+   "phone": "radio-drops-android 14 of 14 in walk 51496276263, 24 Dec: line held, cut, dead and away for longer than 15 s"
   },
   {
    "name": "Offline test of the 20 Dec beta repaired",

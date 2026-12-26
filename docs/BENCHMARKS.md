@@ -324,3 +324,27 @@ of 3 or 4, lowest to highest behind it. Drawing is by far the slowest part there
 | Open a playlist of 1,500 songs | 400 ms (383 to 757) | 517 ms (251 to 950): the readings lie too far apart, no answer |
 | Open Search; Now Playing | 630 ms; 738 ms | 620 ms; 724 ms: **no better** |
 | Open Library | 840 ms (801 to 1,222) | 1,000 ms (883 to 1,003): **no better** |
+
+## The limits, web and phone (1q4)
+Web: `1q4-light.spec.ts` fails over a limit, in every run of the web tests. Phone: `smoke-android.mjs` fails over the app's size; `cold-start-android.mjs` measures the release and the new build by
+turns on one emulator and fails when the new one's middle is a third above the release's and all of its readings lie above all of the release's (a number read once: half more).
+
+| Web, a computer's size | 25 to 26 Dec | Limit |
+|---|---|---|
+| First visit (sign-in page and Home, without covers) | 351 to 408 KB, 63 to 80 questions | 450 KB, 88 |
+| Home opened again | 89 to 94 KB, 66 to 72 questions | 102 KB, 80 |
+| Any other page opened by its address | 28 to 65 KB | 75 KB |
+| 20 s of listening, besides the music | 28 questions | 32 |
+| Processor: nothing playing; a list with a song on; Now Playing | 0.1 %; 5 %; 10 % of one | 10 %; 12 %; 25 % |
+| Memory of the page after a walk through the big pages | 4.7 MB, 21,000 to 22,900 parts | 12 MB, 25,000 |
+
+| Phone | b149.114, run 51895878015 | Limit |
+|---|---|---|
+| Size of the app | 41.9 MB (b149.113; 54.0 in b149.82) | 46 MB |
+| Cold start | 1,248 ms | 1,660 ms |
+| Tap to sound | 395 ms | 525 ms |
+| Open Library; Songs; an album | 840; 285; 284 ms | 1,117; 379; 378 ms |
+| Open Search; Now Playing; a playlist of 1,500 | 630; 738; 400 ms | 838; 982; 532 ms |
+| Memory after opening; after use | 502; 183 MB, read once | 753; 275 MB |
+
+The phone's limits in milliseconds follow the release measured beside it, so they go down with every release that is faster. Battery is not measured.

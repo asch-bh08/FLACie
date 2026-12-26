@@ -115,6 +115,11 @@ async function main() {
     // then the line gets worse: answers come slower than the 12 s read timeout, so loads fail as they do in a dead spot
     await fetch(`${MOCK}/__config?latency=13000`);
     for (let i = 0; i < 2; i++) { await skipLands(15000); }
+    // a song that comes while the one before it still loads is watched as well: tried afresh after 12 s, not left silent (26 Dec)
+    key('KEYCODE_MEDIA_NEXT'); await sleep(1500); key('KEYCODE_MEDIA_NEXT'); await sleep(1500);
+    const second = (mediaSession().description ?? '').split(',')[0], tried = () => mediaSession().state === 3 || (sh('logcat -d -s FLACieDiag', { quiet: true }) ?? '').includes(`"${second}" loading`);
+    let watched = false; for (const t0 = Date.now(); Date.now() - t0 < 35000 && !(watched = tried());) await sleep(1000);
+    check('a song after one that still loads is tried afresh too', !!second && watched, second);
     // (nothing at all through for half a minute is "No signal", and says so)
     const w = await waitSignal(/^(Weak|No) signal/, 90000);
     check('a weak line says so under the song', !!w, w ?? 'no note in 90 s');

@@ -307,3 +307,20 @@ b149.82 (15 Dec) against b149.113, on two GitHub machines, each measuring both, 
 | Cold start | 1.44 s and 1.88 s | 1.53 s and 1.93 s: **no better** |
 | Scrolling Songs, the middle frame | 150 ms and 150 ms | 150 ms and 200 ms: **no better** |
 | The first songs after signing in for the first time | 12.2 s and 12.2 s | 17.0 s and 29.7 s: **slower as the test sees it**. The server had sent the last page after 9.5 s (before: 16.3 s) in one and 22.3 s (13.2 s) in the other: not explained yet |
+
+### Phone, 26 Dec: opening pages (4l1)
+b149.114 against the speed work of 25 and 26 Dec, by turns on one emulator without a graphics card (GitHub run 51895878015, `cold-start-android.mjs --old`); 6,000 songs, animations on. The middle
+of 3 or 4, lowest to highest behind it. Drawing is by far the slowest part there: compare the columns, not the numbers with a phone.
+
+| What | b149.114 | After |
+|---|---|---|
+| Cold start | 1,248 ms (1,034 to 1,331) | **1,079 ms** (942 to 1,227) |
+| Tap to sound | 395 ms (339 to 759) | **306 ms** (295 to 337) |
+| Scrolling Songs, the middle frame; the slowest of 100 | 450 ms; 1,000 ms | **300 ms; 650 ms** |
+| Scrolling Home, the middle frame; the slowest of 100 | 400 ms; 900 ms | 500 ms; 1,050 ms: **slower**, one round of about 30 frames each |
+| Memory after opening | 502 MB | **370 MB**, one reading each |
+| Memory after use | 183 MB | 181 MB: the same |
+| Open Songs; an album | 285 ms; 284 ms | 250 ms; 254 ms: the same within the spread |
+| Open a playlist of 1,500 songs | 400 ms (383 to 757) | 517 ms (251 to 950): the readings lie too far apart, no answer |
+| Open Search; Now Playing | 630 ms; 738 ms | 620 ms; 724 ms: **no better** |
+| Open Library | 840 ms (801 to 1,222) | 1,000 ms (883 to 1,003): **no better** |

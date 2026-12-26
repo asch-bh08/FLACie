@@ -1,8 +1,8 @@
 package com.ipodemu.player
 
 import com.ipodemu.library.LiveRadio
-import assertEquals
-import assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The dial's own rules (4i4, 24 Dec); how it moves under a finger is walked on the emulator. */

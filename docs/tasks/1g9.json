@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "A played station is found under Frequently played, first in Home's radio row and in Search",
-   "web": null,
+   "web": "1z-radio: a played station shows under Frequently played, passes 26 Dec",
    "phone": "GitHub walk run 51753401613, radio-places 16 of 16: a played station stands under Frequently played, first in Home's Radio row, and Search finds it by name; seen in its pictures"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Fit check 51896672083 green at every size, 26 Dec",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Radio looked at on phone size 26 Dec; Near me pressed early no longer loses its area",
    "phone": null
   }
  ]

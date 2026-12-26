@@ -172,6 +172,31 @@ export function hidden() {
   return { scripts, alexa: [...alexa].sort(), car: [...new Set(car)] };
 }
 
+/** What a finger can do on the phone beyond pressing a control (swipes, drags, holds, a tap on a place), and the buttons of the home-screen widget. */
+export function phoneHidden() {
+  const HOW = { detectHorizontalDragGestures: 'swipe or drag sideways', detectVerticalDragGestures: 'swipe or drag up or down', detectDragGestures: 'drag', detectTapGestures: 'tap', awaitEachGesture: 'own gesture', onLongClick: 'hold' };
+  const isNote = (l) => /^\s*(\/\/|\*|\/\*)/.test(l), tidy = (x) => clean(x.replace(/^\s*(\/\*\*?|\*\/|\*|\/\/)\s?|\*\/\s*$/gm, ' ')).replace(/\((?:[^()]*?\b(?:owner|queue)\b|[^()]*?"[^"()]*"?)[^)]*\)?/gi, '').replace(/\s+/g, ' ').trim();
+  const gestures = [], widget = [];
+  for (const f of files(PHONE, ['.kt'])) {
+    const s = read(f), lines = s.split('\n');
+    // a tap that does nothing only keeps the press from what lies under a sheet: not something a person can do
+    for (const m of s.matchAll(/\b(detect(?:Horizontal|Vertical)?DragGestures|detectTapGestures|awaitEachGesture|onLongClick)\b(?=\s*(\{(?!\s*\})|\(|=\s*\{))/g)) {
+      const n = lineAt(s, m.index); if (isNote(lines[n - 1])) continue;
+      const label = m[1] === 'onLongClick' ? /onLongClickLabel = "([^"]+)"/.exec(s.slice(Math.max(0, m.index - 200), m.index + 300))?.[1] : null;
+      const own = /[^:]\/\/ (.+)$/.exec(lines[n - 1]); let about = label ?? own?.[1] ?? '', where = '';
+      for (let k = n - 1, gone = 0; k >= 0 && gone < 60 && !where; k--, gone++) where = /\bfun (?:[\w<>.? ]+\.)?(\w+)\s*\(/.exec(lines[k])?.[1] ?? '';
+      for (let k = n - 2, gone = 0; !about && k >= 0 && gone < 12; k--, gone++) if (isNote(lines[k])) { let j = k; while (j > 0 && isNote(lines[j - 1])) j--; about = lines.slice(j, k + 1).join('\n'); }
+      gestures.push({ file: f, how: HOW[m[1]], where, about: tidy(about) });
+    }
+  }
+  const layout = files('android/app/src/main/res', ['.xml']).filter((f) => /\/widget_[^/]+\.xml$/.test(f)).map(read).join('\n');
+  for (const m of read(`${PHONE}/ui/widget/WidgetRender.kt`).matchAll(/setOnClickPendingIntent\((?:android\.)?R\.id\.(\w+)/g)) {
+    const tag = new RegExp(`<[^>]*@\\+id/${m[1]}"[^>]*>`).exec(layout)?.[0] ?? '';
+    widget.push(/contentDescription="([^"]+)"/.exec(tag)?.[1].replace(/\\'/g, "'") ?? `${{ background: 'the background', w_cover: 'the cover', w_text: 'the song and artist' }[m[1]] ?? m[1]}: opens Now Playing`);
+  }
+  return { gestures, widget: [...new Set(widget)] };
+}
+
 /** The text of every test, by kind: to say whether a control is named in one. */
 export function tests() {
   const of = (list) => list.map((f) => ({ name: path.basename(f).replace(/\.(spec\.ts|kt|cs|mjs)$/, ''), text: read(f) }));

@@ -4,9 +4,9 @@ Made from the code by `node ipodsync/tools/inventory/inventory.mjs`: do not edit
 
 **810 controls on the web, 886 on the phone.** "Test" is a test that names the control: a lead, not proof that it presses it. "-" = no test names it. "no words" = the control has no label of its own in the code (its words come from data, or it is a shared piece). "common word" = a word like Play, too common to look up.
 
-Named in a test: 68 % on the web, 65 % on the phone.
+Named in a test: 69 % on the web, 66 % on the phone.
 
-At the end: gestures and keys in the web's scripts, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
+At the end: gestures and keys in the web's scripts, the phone's gestures, its home-screen widget, Alexa, the car. Not in here: what the system itself draws, such as the lock screen.
 
 # Web
 
@@ -1129,8 +1129,8 @@ Part of: Jam
 | Control | How | Test |
 |---|---|---|
 | Leave the Jam | tap | 3d-sweep-h |
-| Start a Jam | tap | 1z-jam-in-line |
-| Look again | tap | - |
+| Starting… / Start a Jam | tap | 1z-jam-in-line |
+| Looking… / Look again | tap | 3f7-menu-stays |
 | … Join | tap | common word |
 
 ## Settings.razor
@@ -1779,8 +1779,8 @@ Part of: Jam
 |---|---|---|
 | jam | tap | common word |
 | Leave the Jam | tap | - |
-| Start a Jam | tap | phone-bits-android |
-| Look again | tap | - |
+| Starting… / Start a Jam | tap | DownloadActivityTest |
+| Looking… / Look again | tap | DownloadLogViewTest |
 | Join | tap | jam-line-android |
 
 ## JellyfinSetup.kt
@@ -2743,6 +2743,212 @@ Part of: Home screen widget
 | press or drag | (the key is sent cancelable and already cancelled, which the page's own shortcuts (flacie.js: the arrows seek  |
 | tap | (the key is sent cancelable and already cancelled, which the page's own shortcuts (flacie.js: the arrows seek  |
 | press or drag | a fader under a finger: its cap (a fifth of the slider's height, riding four of its own heights) goes to where |
+
+# Gestures on the phone
+
+58 places. "What" is the note the code has near it, cut short.
+
+## CarMode.kt
+
+| How | In | What |
+|---|---|---|
+| swipe or drag up or down | CarScreen | swipe down closes (every Full screen page); sideways stays the skip |
+| swipe or drag sideways | - | a swipe on the graph changes the graph, never the song |
+| tap | CarSeek | tap the time to go back to the start of the song, as the web's (plan D9) |
+| swipe or drag sideways | CarSeek | tap the time to go back to the start of the song, as the web's (plan D9) |
+
+## Carousel.kt
+
+| How | In | What |
+|---|---|---|
+| swipe or drag sideways | bring | a SIDEWAYS swipe turns the arc; up and down are the page's |
+
+## DeviceFrame.kt
+
+| How | In | What |
+|---|---|---|
+| own gesture | DeviceFrame | - |
+
+## DjHelperUi.kt
+
+| How | In | What |
+|---|---|---|
+| own gesture | helpSpot | Marks a button the DJ helper can light , by the same name the web gives it. |
+
+## EqUi.kt
+
+| How | In | What |
+|---|---|---|
+| tap | at | One band, -12 to +12 dB: tap or drag; filled from the middle (0 dB) to the value. |
+| swipe or drag sideways | at | One band, -12 to +12 dB: tap or drag; filled from the middle (0 dB) to the value. |
+
+## FullPageUi.kt
+
+| How | In | What |
+|---|---|---|
+| tap | LikedFour | Liked songs' square (4i6, 4k2; the web's Favorites .liked-four): four squares in a square. The heart, two of t |
+
+## Gestures.kt
+
+| How | In | What |
+|---|---|---|
+| own gesture | edgeSwipeBack | Swipe from the left edge to go back / close. Watches at the Initial pass so it works over lists and buttons; i |
+| swipe or drag sideways | settle | Horizontal flick that skips tracks: the element follows the finger, then springs back once it fires. |
+| swipe or drag sideways | settle | where the colour band is, so a swipe that does something throws 5A's sparks from it |
+
+## HeadphoneTestUi.kt
+
+| How | In | What |
+|---|---|---|
+| tap | TestSlider | A plain drag slider (0..1): this app does not pull in a Material slider. |
+| drag | TestSlider | A plain drag slider (0..1): this app does not pull in a Material slider. |
+| tap | Line | the dimmed page (over the top bar too): a tap beside the sheet ends the check without an answer |
+
+## HoldBar.kt
+
+| How | In | What |
+|---|---|---|
+| tap | calculatePosition | where this popup's own window starts on the screen: it may begin below the status bar while the bar is measure |
+| tap | ChipHoldPanel | - |
+
+## HomeTopUi.kt
+
+| How | In | What |
+|---|---|---|
+| hold | ShortSong | One of them; held, it opens the song's menu as every row does. |
+
+## Infinity.kt
+
+| How | In | What |
+|---|---|---|
+| swipe or drag sideways | spin | the switch: one set or the other; a sideways swipe on it swaps too |
+| own gesture | spin | - |
+
+## InfoPanel.kt
+
+| How | In | What |
+|---|---|---|
+| swipe or drag sideways | - | a sideways swipe on the graph moves to the next or previous graph (and keeps the player's own pages from movin |
+| swipe or drag sideways | VizPage | - |
+| swipe or drag sideways | FullGraph | the graphs as the kit's small buttons, the shown one in ink (1g-2) |
+| tap | - | - |
+| swipe or drag sideways | - | - |
+
+## InviteUi.kt
+
+| How | In | What |
+|---|---|---|
+| tap | InviteSheet | down to the screen's edge and no wider than the app's other sheets (25 Dec: the tabs stuck out under it, and o |
+| tap | PlaylistShareSheet | down to the screen's edge and no wider than the app's other sheets (25 Dec: the tabs stuck out under it, and o |
+
+## Kit.kt
+
+| How | In | What |
+|---|---|---|
+| tap | Sheet | whether there is a dim at all is all that is composed: its value read here, the sheet and every row were compo |
+
+## LivingSleeve.kt
+
+| How | In | What |
+|---|---|---|
+| own gesture | seek | - |
+| own gesture | SleeveSeekLine | one gesture, claimed the moment the finger is down: Lyrics and Info sit in a pager that swipes sideways, and a |
+| tap | PlayerMoreSheet | only whether there is a dim is composed, as in the kit's Sheet: read here, every row was composed again in eac |
+
+## MiniDock.kt
+
+| How | In | What |
+|---|---|---|
+| drag | DockCoverFace | - |
+| hold | - | - |
+| drag | NowChip | tapped or held; pulled, it comes along with the finger, and let go a third of the way down (or flung) it is th |
+| hold | NowChip | held: its own small menu grows out of it (2g3/2g7/2g9: Pause, Shuffle, Repeat, Stop); it used to pause |
+
+## Modern.kt
+
+| How | In | What |
+|---|---|---|
+| hold | tabPresses | Ask the DJ |
+
+## NowPlayingUi.kt
+
+| How | In | What |
+|---|---|---|
+| swipe or drag up or down | MiniPlayer | Now Playing grows out of this bar |
+| swipe or drag up or down | letGo | (in the bar: the player goes without playing its own close again, and the pull is cleared once it has gone, Ap |
+| hold | NpExtras | the AI DJ for this queue (lit when on); a long press opens its settings. Not there without FLACie Web |
+| drag | home | it only starts to move once the finger has clearly gone one way, up or sideways , so a brush or a scroll never |
+| hold | - | Shuffle, repeat and mini player |
+| hold | - | a long press is volume to max and back , with a tick |
+
+## PlayerUi.kt
+
+| How | In | What |
+|---|---|---|
+| tap | NameDialog | a short screen with the keyboard up leaves about 180 dp: the dialog sits at the top, is tighter, and scrolls,  |
+| own gesture | onFingerDown | Runs [action] the moment a finger touches, before the tap completes, leaving the touch to the button under it  |
+| drag | step | - |
+
+## PressWhileClosing.kt
+
+| How | In | What |
+|---|---|---|
+| own gesture | PressWhileClosing | A press on the player bar while Now Playing still shrinks into it (24 Dec). The closing player lies over the b |
+
+## SettingsUi.kt
+
+| How | In | What |
+|---|---|---|
+| tap | DjLevelRow | - |
+| swipe or drag sideways | DjLevelRow | sideways only, so a finger that drifts up or down doesn't scroll the page under it; saved once, when the finge |
+
+## SheetPull.kt
+
+| How | In | What |
+|---|---|---|
+| swipe or drag up or down | pullToClose | counted from the finger's own way: the sheet moves along under it, so where it is on the handle hardly changes |
+
+## SureTap.kt
+
+| How | In | What |
+|---|---|---|
+| own gesture | onScreen | the newest action, without starting the touch handling again each time the button is drawn (that could drop a  |
+
+## SyncModeUi.kt
+
+| How | In | What |
+|---|---|---|
+| tap | DialogFrame | - |
+
+## SyncSetup.kt
+
+| How | In | What |
+|---|---|---|
+| tap | SyncSetupScreen | - |
+
+## VolumeDialUi.kt
+
+| How | In | What |
+|---|---|---|
+| drag | apply | - |
+
+## Widgets.kt
+
+| How | In | What |
+|---|---|---|
+| own gesture | SeekBar | one gesture from touch-down: the bar owns the finger (consumed at once, so Now Playing's swipe-down, track swi |
+| tap | closeAnimated | the scrim fades in and the sheet slides up; tapping outside slides it down again before it is removed |
+
+## WidgetSetupActivity.kt
+
+| How | In | What |
+|---|---|---|
+| tap | at | - |
+| swipe or drag sideways | at | - |
+
+# On the phone's home-screen widget
+
+the background: opens Now Playing, Open Now Playing, the song and artist: opens Now Playing, Play, Previous song, Next song, What's this song?, Ask the DJ
 
 # Alexa understands
 

@@ -61,7 +61,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
       await page.waitForTimeout(400);   // (four looks a second while paused)
       // read when the words stand still: on a busy machine one was still on its way (31.6 instead of 0, 26 Dec)
       const read = () => page.locator('#lyrics li').nth(2).locator('.lw').evaluateAll((l) => l.map((w) => parseFloat(getComputedStyle(w).backgroundPositionX)));
-      let now = await read(); for (let i = 0; i < 12; i++) { await page.waitForTimeout(300); const next = await read(); if (String(next) === String(now)) break; now = next; }
+      let now = await read(), still = false; for (let i = 0; i < 12 && !still; i++) { await page.waitForTimeout(300); const next = await read(); still = String(next) === String(now); now = next; }
+      expect(still, 'the words of a paused song stand still').toBe(true);
       return now;
     };
     // half of the third line's words, then all of it (0 is full, 100 empty)

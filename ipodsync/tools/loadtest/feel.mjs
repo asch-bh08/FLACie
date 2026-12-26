@@ -85,12 +85,12 @@ export function beside(before, after) {
 }
 
 const SONG = /^Song \d+$/, seen = (re, lo = 250, hi = 2000) => (dump() ?? []).find((n) => re.test(label(n)) && n.cy > lo && n.cy < hi);
-async function there(re, lo, hi, scroll = false) {
+async function there(re, lo, hi, scroll = false, size = 1) {
   // down first, then back up: a page keeps its place, so what is looked for can also stand above (25 Dec: Songs was called missing on both builds)
-  for (let i = 0; i < (scroll ? 20 : 6); i++) { const n = seen(re, lo, hi); if (n) return n; if (scroll) sh(i < 8 ? 'input swipe 540 1600 540 900 500' : 'input swipe 540 900 540 1600 500'); await sleep(500); }
+  for (let i = 0; i < (scroll ? 20 : 6); i++) { const n = seen(re, lo, hi); if (n) return n; if (scroll) sh(`input swipe ${540 * size} ${(i < 8 ? 1600 : 900) * size} ${540 * size} ${(i < 8 ? 900 : 1600) * size} 500`); await sleep(500); }
   throw new Error(`${re} is not there; ${onScreen()}`);
 }
-const tab = (name) => there(new RegExp(`^${name}$`), 2000, 9999);
+const tab = (name, low = 2000) => there(new RegExp(`^${name}$`), low, 9999);
 
 /** All of it for the app as it is open now, with a queue and the song paused. A part that fails is said and the rest goes on; returns how many failed. */
 export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = console.log } = {}) {
@@ -101,20 +101,23 @@ export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = co
     // the lowest of [looks], a quarter of a minute apart: right after opening or use the pictures of the last pages are still held for a moment, and one look read that moment (182 or 393 MB on the same build, 26 Dec)
     let m = null; for (let i = 0; i < looks; i++) { if (i) await sleep(15000); await tidy(); const x = memory(sh(`dumpsys meminfo ${pkg}`, { quiet: true })); if (!m || (x.all ?? 1e9) < (m.all ?? 1e9)) m = x; }
     say(line(name, `memory ${when}`, [m.all], 'MB') + ` (Java ${m.java}, native ${m.native}, graphics ${m.graphics}, code ${m.code})`); };
-  const bar = /\. Open Now Playing/, library = async () => { const n = await tab('Library'); tapNode(n); await sleep(700); tapNode(n); await sleep(900); };   // (the second tap: from a page inside it back to its own first page)
-  // --page scroll: scrolling alone, split into the app's own work and the drawing (4l1): as the walk always was (animations off), as a phone has it (on), and on a quarter of the points,
-  // where the emulator's slow drawing counts four times less and what is left is the app's
+  const bar = /\. Open Now Playing/, library = async (low) => { const n = await tab('Library', low); tapNode(n); await sleep(700); tapNode(n); await sleep(900); };   // (the second tap: from a page inside it back to its own first page)
+  // --page scroll: scrolling alone, split into the app's own work and the drawing (4l1): with animations on, as a phone has it, and on a quarter of the points. On all of them GitHub's
+  // emulator needed 600 to 1000 ms to draw one frame of Home by itself, the readings came back empty and the app was no longer in front (26 Dec): that said nothing about the app
   if (only === 'scroll') {
-    const pages = [['Home', async () => tapNode(await tab('Home'))], ['Songs', async () => { await library(); tapNode(await there(/^Songs$/, 250, 2000, true)); }], ['Library', library]];
+    const pages = [['Home', async () => tapNode(await tab('Home', 1000))], ['Songs', async () => { await library(1000); tapNode(await there(/^Songs$/, 125, 1000, true, .5)); }], ['Library', async () => library(1000)]];
     const motion = (on) => sh(['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'].map((k) => `settings put global ${k} ${on}`).join('; '), { quiet: true });
-    for (const [what, open] of pages) await part(`scrolling ${what}`, async () => {
-      await open(); await sleep(2500);
-      try {
-        for (const l of flickLines(name, what, await flicks(pkg))) say(l);
-        motion(1); await sleep(2500); for (const l of flickLines(name, `${what} with animations`, await flicks(pkg))) say(l);
-        sh('wm size 540x1200; wm density 210', { quiet: true }); await sleep(4000); for (const l of flickLines(name, `${what}, a quarter of the points`, await flicks(pkg, { size: .5 }))) say(l);
-      } finally { sh('wm size reset; wm density reset', { quiet: true }); motion(0); await sleep(3000); }
-    });
+    const front = () => new RegExp(`mCurrentFocus=.*${pkg.replace(/\./g, '\\.')}/`).test(sh('dumpsys window | grep mCurrentFocus', { quiet: true }));
+    try {
+      motion(1); sh('wm size 540x1200; wm density 210', { quiet: true }); await sleep(5000);
+      for (const [what, open] of pages) await part(`scrolling ${what}`, async () => {
+        if (!front()) { sh(`am start -W -n ${pkg}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(6000); }
+        await open(); await sleep(2500); sh('logcat -b events -c', { quiet: true });
+        const got = await flicks(pkg, { size: .5 }); for (const l of flickLines(name, what, got)) say(l);
+        const gone = !front(), why = sh('logcat -b events -d | grep -E "am_anr|am_crash|am_kill|am_finish_activity|wm_finish_activity"', { quiet: true }).split('\n').filter((l) => l.includes(pkg)).slice(0, 4).join(' / ').slice(0, 300);
+        if (gone || got.some((r) => !r.length)) throw new Error(`${gone ? 'the app left the screen' : 'a round without a frame'}; Android says: ${why || 'nothing'}; ${onScreen()}`);
+      });
+    } finally { sh('wm size reset; wm density reset', { quiet: true }); motion(0); await sleep(3000); }
     return bad;
   }
   await mem('after opening', 4);   // (read once it said anything from 242 to 753 MB, the released build too: the moment the first pictures come in)

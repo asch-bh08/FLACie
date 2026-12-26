@@ -2697,18 +2697,34 @@ window.flacie = (() => {
     // the DJ panel over the DJ button that opened it (the bar's or Now Playing's, whichever is on screen), kept inside the window; a phone keeps its
     // bottom sheet (orbit/living-sleeve CSS)
     placeDjPop() {
-      const pop = document.querySelector('.dj-pop'); if (!pop || innerWidth <= 760) return;
+      // (an upright tablet has the sheet too, the same rule as its CSS: placed by a button at the top it went off the screen, 3r5)
+      const pop = document.querySelector('.dj-pop'); if (!pop || matchMedia('(max-width: 760px), (max-width: 1100px) and (orientation: portrait)').matches) return;
       const btn = [...document.querySelectorAll('.ls-dj, .bar-dj')].find((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; });
       if (!btn) return;
       // (its size without the opening spring: offsetWidth, not the box read mid-animation)
       const b = btn.getBoundingClientRect(), w = pop.offsetWidth, m = 16;
       pop.style.left = Math.max(m, Math.min(innerWidth - w - m, b.left + b.width / 2 - w / 2)) + 'px';
-      pop.style.right = 'auto'; pop.style.bottom = (innerHeight - b.top + 10) + 'px';
+      pop.style.right = 'auto';
+      // its button at the top of a low window (a phone on its side): it opens under it (3r5)
+      const under = innerHeight - b.bottom - 10 - m, over = b.top - 10 - m;
+      if (over < 240 && under > over) {
+        pop.style.top = (b.bottom + 10) + 'px'; pop.style.bottom = 'auto'; pop.style.maxHeight = under + 'px';
+        pop.style.setProperty('--m-o', `${Math.round(Math.max(0, Math.min(w, b.left + b.width / 2 - parseFloat(pop.style.left))))}px 0px`);
+        return;
+      }
+      pop.style.top = 'auto'; pop.style.bottom = (innerHeight - b.top + 10) + 'px';
       pop.style.maxHeight = Math.max(240, b.top - 10 - m) + 'px';
       // (counted from its foot, which stays put: the panel grows upwards when its last rows arrive, and the point was 30 px off, 22 Dec)
       // it springs out of the button (3e8): the point of the button in the panel's own box, now that the panel is where it stays
       const left = parseFloat(pop.style.left), h = pop.offsetHeight, top = innerHeight - (innerHeight - b.top + 10) - h;
       pop.style.setProperty('--m-o', `${Math.round(Math.max(0, Math.min(w, b.left + b.width / 2 - left)))}px calc(100% - ${Math.round(h - Math.max(0, Math.min(h, b.top + b.height / 2 - top)))}px)`);
+    },
+    // a pop-up that opens upwards is never taller than the room over its foot: on a phone on its side its first rows and its X were off the screen (3r5)
+    keepIn(pop) {
+      if (getComputedStyle(pop).position !== 'absolute') return;
+      const host = pop.offsetParent, top = (host ? host.getBoundingClientRect().top : 0) + pop.offsetTop, foot = top + pop.offsetHeight;
+      if (top >= 8 || foot > innerHeight || foot < 128) return;
+      pop.style.setProperty('box-sizing', 'border-box'); pop.style.setProperty('max-height', Math.floor(foot - 8) + 'px', 'important'); pop.style.overflowY = 'auto'; pop.style.overscrollBehavior = 'contain';
     },
     fitPop(root) {
       const pop = root && root.querySelector('.chip-pop'); if (!pop) return;
@@ -2718,7 +2734,7 @@ window.flacie = (() => {
       // where the menu is laid out (offsetTop: not where its opening animation has it this frame), and its list's full height
       const m = 8, host = pop.offsetParent, need = pop.scrollHeight;
       const top = (host ? host.getBoundingClientRect().top : 0) + pop.offsetTop, below = innerHeight - m - top;
-      if (need <= below) return;
+      if (need <= below) { window.flacie.keepIn(pop); return; }
       const a = (root.firstElementChild || root).getBoundingClientRect(), above = a.top - m - 8;
       // too little room under it: it opens upward from its button instead
       if (below < 160 && above > below) {
@@ -2749,9 +2765,11 @@ window.flacie = (() => {
     },
     ddPlace(root) {
       const menu = root && root.querySelector(".dd-menu"); if (!menu) return;
-      menu.classList.remove("up", "right");
+      menu.classList.remove("up", "right"); menu.style.maxHeight = "";
       const r = root.getBoundingClientRect(), h = Math.min(menu.scrollHeight, 240), below = innerHeight - r.bottom - 12, above = r.top - 12;
-      if (below < h && above > below) menu.classList.add("up");
+      const up = below < h && above > below; if (up) menu.classList.add("up");
+      // no side has room for all of it (a phone on its side): as tall as the room there, and it scrolls; a sheet keeps its own height (3r5)
+      if (Math.max(below, above) < h && getComputedStyle(menu).position === "absolute") menu.style.maxHeight = Math.max(96, Math.floor(up ? above : below)) + "px";
       if (r.left + menu.offsetWidth > innerWidth - 8) menu.classList.add("right");
       const sel = menu.querySelector(".sel"); if (sel) menu.scrollTop = Math.max(0, sel.offsetTop - menu.clientHeight / 2 + sel.offsetHeight / 2);
     },
@@ -4248,6 +4266,10 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
   const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".sm-p")) into(root); if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
   try { new MutationObserver(ms => { for (const m of ms) for (const n of m.removedNodes) if (from.has(n)) outOf(n, m.target); for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
   addEventListener("resize", () => document.querySelectorAll(".menu.nps").forEach(place));
+  // Now Playing's own menus open upwards from its buttons: kept under the window's top edge, also when their last rows come later (keepIn, 3r5)
+  const NP = ".np-menu:not(.m-ghost), .ls-volpill-pop:not(.m-ghost)", keep = (m) => window.flacie.keepIn(m), taller = new ResizeObserver(es => { for (const { target: m } of es) if (m.isConnected) keep(m); else taller.unobserve(m); });
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element && n.matches(NP)) { keep(n); taller.observe(n); } }).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener("resize", () => document.querySelectorAll(NP).forEach(m => { m.style.removeProperty("max-height"); keep(m); }));
 })();
 
 // A song swiped right or left with a finger (owner, 17 Dec, 1y4), as the phone's rows (Gestures.kt SwipeRow): off until Settings says what each way does.

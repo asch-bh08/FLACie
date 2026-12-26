@@ -7,17 +7,17 @@
   },
   {
    "name": "Pop-ups and menus open, close with Back or Escape and a tap outside",
-   "web": null,
+   "web": "run 51925524585, 26 Dec: 3v2-popups-close, 3v2-escape-popup, 3f7-goes-back and 1z-back-closes green",
    "phone": null
   },
   {
    "name": "Playing: play, skip, shuffle, repeat, like, queue, DJ and spoken requests",
-   "web": null,
+   "web": "run 51925524585, 26 Dec: 1h-queue, 1g-burst, 1z-bar, 1z-clear-buttons, 1q-dj and 1z-dj-ask green",
    "phone": null
   },
   {
    "name": "Radio, Jam, devices, car mode, import, audio test and server admin do what they say",
-   "web": null,
+   "web": "run 51925524585, 26 Dec: 1z-radio, jam-page, devices, car, import-page, audio-test, admin-guide and 3v2-admin-forms green",
    "phone": null
   },
   {

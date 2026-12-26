@@ -42,7 +42,7 @@
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "run 51925524585, 26 Dec: every web spec green, with the lost line, page gone, load and empty library ones",
    "phone": "PhoneFitTest's hard cases in run 51925524585, 26 Dec: empty lists, pages that are not there, very long names and nothing answering, smallest phone, tablet and on its side"
   },
   {

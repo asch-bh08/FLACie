@@ -710,7 +710,7 @@ object RemoteArt {
             } catch (x: Exception) { android.util.Log.i("FLACieSearch", "cover failed after ${android.os.SystemClock.elapsedRealtime() - tSlot} ms: ${x.javaClass.simpleName}"); null }
                 .also { tNet = android.os.SystemClock.elapsedRealtime() }
         } ?: return null
-        val bmp = try { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) } catch (_: Exception) { null }?.also { remoteArtCache.put(url, it) }
+        val bmp = try { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) } catch (_: Exception) { null }?.also { it.prepareToDraw(); remoteArtCache.put(url, it) }
         val t1 = android.os.SystemClock.elapsedRealtime()
         android.util.Log.i("FLACieSearch", if (cached != null) "cover disk ${bytes.size / 1024} KB decode ${t1 - t0} ms" else "cover wait ${tSlot - t0} ms net ${tNet - tSlot} ms ${bytes.size / 1024} KB decode ${t1 - tNet} ms ${bmp?.width}px")
         return bmp
@@ -752,14 +752,12 @@ fun EqualizerBars(modifier: Modifier = Modifier, playing: Boolean, color: Color)
     var ph by remember { mutableStateOf(0f) }
     SeenEffect(Unit) { val t0 = System.nanoTime(); while (true) { ph = (System.nanoTime() - t0) / 1e9f; kotlinx.coroutines.delay(83) } }
     fun tri(p: Float, ms: Float) = (p * 1000f / ms % 2f).let { if (it > 1f) 2f - it else it }
-    val a = .25f + .75f * tri(ph, 520f)
-    val b = 1f - .7f * tri(ph, 430f)
-    val c = .4f + .55f * tri(ph, 610f)
     Canvas(modifier) {
+        // (the time is read here, where it is drawn: read above, the bars were composed again at every step, also while their list scrolled)
+        val p = ph
         val bw = size.width / 5f
-        val hs = if (playing) listOf(a, b, c) else listOf(.3f, .3f, .3f)
-        hs.forEachIndexed { i, h ->
-            val bh = size.height * h
+        for (i in 0 until 3) {
+            val bh = size.height * when (i) { 0 -> .25f + .75f * tri(p, 520f); 1 -> 1f - .7f * tri(p, 430f); else -> .4f + .55f * tri(p, 610f) }
             drawRoundRect(color, Offset(i * bw * 2f, size.height - bh), Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(bw / 2))
         }
     }

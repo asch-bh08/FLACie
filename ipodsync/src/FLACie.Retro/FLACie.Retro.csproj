@@ -13,8 +13,8 @@
 
   <ItemGroup>
     <SupportedPlatform Include="browser" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="9.0.9" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="9.0.9" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="9.0.23" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="9.0.23" />
   </ItemGroup>
 
   <ItemGroup>

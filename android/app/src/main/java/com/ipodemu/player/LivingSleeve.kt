@@ -97,6 +97,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -228,9 +230,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     val statusPx = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toFloat() }
     val navPx = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toFloat() }
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
-        drawRect(palette.ground.value)
-        drawRect(if (coloured) palette.tone.value else palette.ground.value, topLeft = androidx.compose.ui.geometry.Offset(0f, -statusPx - 1f), size = androidx.compose.ui.geometry.Size(size.width, statusPx + 2f))
-        drawRect(palette.ground.value, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1f), size = androidx.compose.ui.geometry.Size(size.width, navPx + 2f))
+        drawRect(calmBrush(palette, coloured, -statusPx, size.height + statusPx + navPx), topLeft = androidx.compose.ui.geometry.Offset(0f, -statusPx - 1f), size = androidx.compose.ui.geometry.Size(size.width, size.height + statusPx + navPx + 2f))
     }.drawWithContent {
         drawContent()
         // pulled down into the bar: its own ground comes over everything on it as it gets small ([NpPull])
@@ -256,7 +256,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             // across the whole screen, as on a phone held upright, not a box inside the right half (owner, 11 Dec 19:50: "Bug", a fold's screenshot)
             val wholeGround = SleeveGround.glows(tab, coloured)
             if (wholeGround) SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize(), calm = !SleeveGround.moves(tab, coloured))
-            Column(Modifier.fillMaxSize().then(if (wholeGround) Modifier else Modifier.calmGround(palette, coloured, .75f))) {
+            Column(Modifier.fillMaxSize().then(if (wholeGround) Modifier else Modifier.calmGround(palette, coloured))) {
                 Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     SleeveTopBar(snap, nav, t, palette) { moreMode = "playback" }
                 }
@@ -273,7 +273,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             if (SleeveGround.moves(pane, coloured)) SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize())
             // Visualisers: the chosen graph behind everything, the player on top of it (owner's pick B, 16 Dec, 1r5); none chosen = the wall, on the page
             if (pane == "viz") {
-                Box(Modifier.matchParentSize().calmGround(palette, coloured, .7f))
+                Box(Modifier.matchParentSize().calmGround(palette, coloured))
                 val analysis = remember { com.ipodemu.playback.LiveAnalysis(app.player.live) }
                 GraphBehind(viz, analysis, snap.playing, palette.main.value, palette.tone.value, palette.ground.value, Modifier.matchParentSize())
             }
@@ -328,10 +328,21 @@ internal fun Modifier.fingerTall(): Modifier = layout { m, c ->
     layout(p.width, own) { p.place(0, own + foot - p.height) }
 }
 
-/** The still ground of every page but Lyrics (3h3a, 23 Dec; the web's .ls-calm): the cover's tone at the top sinking into its ground by [share] of the height.
- *  Drawn once, again only when the song's colours change. [coloured] false (the setting): the plain ground alone. */
-private fun Modifier.calmGround(p: SleevePalette, coloured: Boolean, share: Float): Modifier = drawBehind {
-    drawRect(Brush.verticalGradient(listOf(if (coloured) p.tone.value else p.ground.value, p.ground.value), endY = size.height * share))
+/** The still ground of every page but Lyrics (3h3a, 23 Dec; the web's .ls): the cover's tone at the top sinking into its ground, both dimmed as on the web
+ *  (4d4, 26 Dec: the phone's was a good deal brighter). [coloured] false (the setting): the plain ground alone. */
+private fun calmBrush(p: SleevePalette, coloured: Boolean, top: Float, height: Float): Brush =
+    if (!coloured) androidx.compose.ui.graphics.SolidColor(p.ground.value)
+    else Brush.verticalGradient(listOf(Color(SleeveGround.top(p.tone.value.toArgb())), Color(SleeveGround.foot(p.ground.value.toArgb()))), startY = top, endY = top + height * SleeveGround.SHARE)
+
+/** The same fade behind a page of its own that starts under the clock: the page's piece of the one over the whole screen, so nothing shows where it ends.
+ *  Drawn once, again only when the song's colours change. */
+@Composable
+private fun Modifier.calmGround(p: SleevePalette, coloured: Boolean): Modifier {
+    val d = LocalDensity.current; val up = WindowInsets.statusBars.getTop(d).toFloat(); val down = WindowInsets.navigationBars.getBottom(d).toFloat()
+    val whole = remember { floatArrayOf(0f) }   // the player's own height, from the box it is laid out in: a page may end above the row at the foot
+    return onPlaced { c -> whole[0] = c.findRootCoordinates().size.height.toFloat() }.drawBehind {
+        drawRect(calmBrush(p, coloured, -up, whole[0].takeIf { it > 0f } ?: (size.height + up + down)))
+    }
 }
 
 /** One of the side panes on a phone: a serif title with the way back to the cover, then Lyrics, Info or Up next filling the screen. */
@@ -345,7 +356,7 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
     Box(Modifier.fillMaxSize()) {
     if (whole) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize(), calm = !SleeveGround.moves(id, coloured))
     Column(
-        Modifier.fillMaxSize().then(if (whole) Modifier else Modifier.calmGround(p, coloured, .6f))
+        Modifier.fillMaxSize().then(if (whole) Modifier else Modifier.calmGround(p, coloured))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp),
     ) {
         // F: no tabs; Up next has no button at the foot, so its page keeps a way back to the cover at the top
@@ -448,7 +459,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
     // the cover's tone at the top sinking into the ground, as on the web player; in the 50/50 view the whole screen has the one fade
     // (each half painting its own, starting under the top bar, made hard edges of colour: owner, 4 Dec)
     // Lyrics: the whole screen is the lyrics' ground, drawn under the pages by LivingSleeveBody (owner, 10 Dec: "…")
-    BoxWithConstraints(modifier.then(if (topBar && card != "lyrics" && card != "viz") Modifier.calmGround(p, coloured, .7f) else Modifier)) {
+    BoxWithConstraints(modifier.then(if (topBar && card != "lyrics" && card != "viz") Modifier.calmGround(p, coloured) else Modifier)) {
         val h = maxHeight
         // nothing scrolls: a short phone shrinks the cover, then the frame's band, then puts the secondary things behind More (NowPlayingFit), and a phone
         // on its side puts the cover beside the controls. Only a split-screen sliver that no plan fits still scrolls, as a last resort
@@ -2067,10 +2078,7 @@ fun RemoteSleeveBody(s: com.ipodemu.library.JellyfinConnect.Session, onClose: ()
     SeenEffect(Unit) { while (true) { val x = latest; pos.longValue = x.estimatedMs(System.currentTimeMillis()); dur.longValue = x.durationMs; delay(250) } }
     val scrub = remember { mutableFloatStateOf(-1f) }
     fun seek(ms: Long) { val x = latest; if (x.controllable && x.durationMs > 0) c.seek(x, ms.coerceIn(0, x.durationMs)) }
-    BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
-        drawRect(p.ground.value)
-        drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
-    }) {
+    BoxWithConstraints(Modifier.fillMaxSize().calmGround(p, app.ui.dynamicColor)) {
         val h = maxHeight
         val nav0 = 0.dp   // AppRoot's safeArea already keeps clear of Android's navigation: adding it again left a big gap on three-button phones (S22)
         val top0 = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()

@@ -469,6 +469,16 @@ object SleeveGround {
     fun moves(page: String?, coloured: Boolean): Boolean = coloured && page == "lyrics"
     /** The glows at all: Lyrics' moving, the Visualisers' standing still. Every other page has the calm fade. */
     fun glows(page: String?, coloured: Boolean): Boolean = moves(page, coloured) || coloured && page == "viz"
+
+    /** The still ground is one fade over the whole screen, clock and gesture bar too: this share of the height, then the foot's colour (.ls, 75%). */
+    const val SHARE = .75f
+    /** The fade's colours: the cover's tone and its ground, both dimmed toward black by the web's shares (living-sleeve.css --ls-top and --ls-foot). */
+    fun top(tone: Int): Int = toward(tone, .62)
+    fun foot(ground: Int): Int = toward(ground, .52)
+    private fun toward(c: Int, share: Double): Int {
+        fun part(shift: Int, dark: Int) = (((c shr shift) and 255) * share + dark * (1 - share)).roundToInt() shl shift
+        return (0xFF shl 24) or part(16, 0x0A) or part(8, 0x0A) or part(0, 0x0F)
+    }
 }
 
 object SleeveMotion {

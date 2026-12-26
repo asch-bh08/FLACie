@@ -33,7 +33,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "Whole page restyled in one page, in turns, 24 Dec: Songs 15.5 ms with the rule, 19.6 without; Settings 10.6 and 10.9: no cost to be seen",
-   "phone": null
+   "phone": "Cold-start walk 51871334573, this build beside b149.113 on one emulator: Home opens in 774 ms (was 799), first frame 442 (488), scrolling Home p50 350 (450)"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",

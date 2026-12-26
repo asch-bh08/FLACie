@@ -574,6 +574,8 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     val away = snap.breakOn
                     if (said != null) SaysLine(said.text, said.glyph, if (said.warn) Kit.amber else main, Modifier.weight(1f))
+                    // (a station on a weak line: its name is above and the chip has the room; "ON AIR" beside it was squeezed to "● … ON", 4l0)
+                    else if (away == null && snap.djCaption == null && (fit.chip || fit.tag) && signalShown(snap) && com.ipodemu.library.LiveRadio.isLive(t)) {}
                     else DjCaptionOr(snap.djCaption, Modifier.weight(1f, fill = false)) {
                         if (away != null) SaysLine((if (snap.breakEnding) "Music’s back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(away), Glyph.RADIO, main)
                         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
@@ -640,7 +642,7 @@ internal object MiniRing {
 /** The Repeat button (Now Playing, the sleeve): the next of off, all, one, and a short note of what that means, as the glyph alone did not say it
  *  (the owner heard Autoplay's picks after a playlist in the car and asked for a repeat all, 30 Oct). */
 internal fun repeatTap(app: com.ipodemu.App) {
-    if (app.stations.on) { app.ui.say("The station picks the order"); return }
+    if (app.stationOrder) { app.ui.say("The station picks the order"); return }
     val r = RepeatCycle.next(app.prefs.repeat)
     // no pop-up any more: the icon (lit, with a 1 for repeat one) says it, as in other players (owner, 26 Nov)
     app.prefs.repeat = r; app.player.applyModes()

@@ -478,7 +478,7 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
                 Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RadioCover(st.name, Modifier.width(220.dp).graphicsLayer { scaleX = s; scaleY = s; rotationZ = (1f - s) * -20f }, big = true, covers = headCovers)
                     SerifTitle(st.name, maxLines = 3)
-                    KitTxt((if (st.lists == 1) "From 1 playlist, " else if (st.lists > 1) "From ${st.lists} playlists, " else "") + "${st.songs.size} songs." + " A mix is only yours and never ends: every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 6)
+                    KitTxt((if (st.lists == 1) "From 1 playlist, " else if (st.lists > 1) "From ${st.lists} playlists, " else "") + "${st.songs.size} songs." + " A mix is only yours: every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 6)
                     // (they wrap: at 320 dp with big text the second one was cut at the side)
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallButton(if (playing) "Playing" else "Play", { pairs().map { it.second }.let { if (it.isEmpty()) app.ui.say("This mix needs a connection to play") else app.player.play(it, 0, context = st.name) } }, selected = true, icon = if (playing) Glyph.WAVE else Glyph.PLAY)

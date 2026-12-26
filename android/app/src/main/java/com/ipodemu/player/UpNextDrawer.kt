@@ -174,10 +174,11 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
                 // Save: the queue, in play order, as a new playlist; just "Save" when the full words would crush the list's name (QueueFit)
                 val cfg = androidx.compose.ui.platform.LocalConfiguration.current
                 val paneW = if (cfg.screenWidthDp >= 600) cfg.screenWidthDp / 2 else cfg.screenWidthDp
-                if (cur != null && next.isNotEmpty()) DesignChip(QueueFit.saveLabel(paneW.toFloat(), cfg.fontScale), false, { saveQueueAsPlaylist(app) }, Modifier.semantics { contentDescription = "Save the queue as a playlist" }, icon = Glyph.PLUS)   // a word with the plus: a bare + read as "add a song" (owner, 9 Nov: fewer bare icons)
+                if (cur != null && next.isNotEmpty() && !app.stations.on) DesignChip(QueueFit.saveLabel(paneW.toFloat(), cfg.fontScale), false, { saveQueueAsPlaylist(app) }, Modifier.semantics { contentDescription = "Save the queue as a playlist" }, icon = Glyph.PLUS)   // a word with the plus: a bare + read as "add a song" (owner, 9 Nov: fewer bare icons)
             }
         }
-        item {
+        // (a station goes on by itself: nothing to add, nothing of yours to save; the web's the same, 4l0)
+        if (!app.stations.on) item {
             var on by remember { androidx.compose.runtime.mutableStateOf(app.prefs.autoplay) }
             Row(Modifier.lively().fillMaxWidth().clickable { on = !on; app.prefs.autoplay = on }.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

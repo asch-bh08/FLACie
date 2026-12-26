@@ -792,6 +792,7 @@ private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifie
     // NowPlayingFit says big or a step down; only a very narrow screen shrinks them further, gaps too, so the three always fit
     // a live station has its own order and only goes forwards; Next asks the others (owner, 1v1)
     val onStation = app.stations.on
+    val noOrder = onStation || snap.track?.let { com.ipodemu.library.LiveRadio.isLive(it) } == true
     BoxWithConstraints(modifier.fillMaxWidth().widthIn(max = 520.dp)) {
         // fixed sizes from design/tokens.json, the web's too (owner, 29 Nov: the phone's shuffle was a stretched bar, the web's a square: "ONE APP");
         // only a screen too narrow for the five shrinks them all together
@@ -810,12 +811,12 @@ private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifie
         val k = if (tall > 1f || fill > 1.01f) 1f else kw
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !onStation, p, ts.toggleH.value * k, ts.icon) { app.shuffleTap() } }
+            Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !noOrder, p, ts.toggleH.value * k, ts.icon, usable = !noOrder) { app.shuffleTap() } }
             Box(if (onStation) Modifier.graphicsLayer { alpha = .4f } else Modifier) { SleevePillButton(Glyph.PREV, "Previous", p, sized = ts, k = k) { app.player.prev() } }
             SleevePlay(snap.playing, p, focus = true, sized = ts, k = k) { app.player.toggle() }
             SleevePillButton(Glyph.NEXT, if (onStation) "Ask to skip" else "Next", p, sized = ts, k = k) { app.player.next() }
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) {
-                SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !onStation, p, ts.toggleH.value * k, ts.icon) { repeatTap(app) }
+                SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !noOrder, p, ts.toggleH.value * k, ts.icon, usable = !noOrder) { repeatTap(app) }
             }
         }
         // an audiobook, a podcast or a long item, or a changed speed: back 10 / forward 10 under the play row (owner, 19 Dec, 3c1: "…"), as the web's (it had only the
@@ -840,20 +841,20 @@ private fun SleeveTimeRow(snap: PlayerSnap, p: SleevePalette, modifier: Modifier
     // layout B (1g-2): Shuffle and Repeat are in the slot row, so the time or the seek line has the whole width (it was squashed between them)
     if (!toggles) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { middle() }; return }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SleeveToggle(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !app.stations.on, p) { app.shuffleTap() }
+        SleeveToggle(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !app.stationOrder, p, usable = !app.stationOrder) { app.shuffleTap() }
         Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { middle() }
         // off, all (the queue starts again at its end, Autoplay adds nothing), one; a short note says which, as the glyph alone did not
-        SleeveToggle(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !app.stations.on, p) { repeatTap(app) }
+        SleeveToggle(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !app.stationOrder, p, usable = !app.stationOrder) { repeatTap(app) }
     }
 }
 
 /** Shuffle or repeat: a 48 dp rounded square of glass; on, it is lit: a fill tinted with the cover's colour and the icon in it (no dot: owner, 27 Nov,
  *  "…"; the web does the same). Repeat one keeps its "1" glyph. */
 @Composable
-private fun SleeveToggle(g: Glyph, label: String, on: Boolean, p: SleevePalette, onClick: () -> Unit) {
+private fun SleeveToggle(g: Glyph, label: String, on: Boolean, p: SleevePalette, usable: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     Box(
-        Modifier.lively().size(NowPlayingFit.ROUND.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = .22f) else Glass) }.focusRing(shape)
+        Modifier.faintUnless(usable).lively().size(NowPlayingFit.ROUND.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = .22f) else Glass) }.focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(g, Modifier.size(22.dp), if (on) p.main.value else InkDim) }
@@ -861,10 +862,10 @@ private fun SleeveToggle(g: Glyph, label: String, on: Boolean, p: SleevePalette,
 
 /** Shuffle or repeat at an end of the play row: as wide as its share of the row, [h] dp tall (smaller than previous / next), lit when on. */
 @Composable
-private fun SleeveToggleFill(g: Glyph, label: String, on: Boolean, p: SleevePalette, h: Float, icon: Dp = 22.dp, onClick: () -> Unit) {
+private fun SleeveToggleFill(g: Glyph, label: String, on: Boolean, p: SleevePalette, h: Float, icon: Dp = 22.dp, usable: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(KitTokens.rToggle)
     Box(
-        Modifier.lively().fillMaxWidth().height(h.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = KitTokens.ON_TINT) else Glass) }.focusRing(shape)
+        Modifier.faintUnless(usable).lively().fillMaxWidth().height(h.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = KitTokens.ON_TINT) else Glass) }.focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button; stateDescription = if (on) "On" else "Off" }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(g, Modifier.size(icon), if (on) p.main.value else InkDim) }

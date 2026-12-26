@@ -86,7 +86,7 @@ class PhoneFitTest {
         if (font != 1f) RuntimeEnvironment.setFontScale(font)
         val app = RuntimeEnvironment.getApplication() as App
         // a signed-in phone past its first-run cards and hints (they show once; the pages are what is checked)
-        app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true
+        app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true; app.prefs.djHoldTip = true
         app.ui.setLogin("account")
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)   // no "let FLACie notify" ask over the pages
         val songs = madeUpLibrary()

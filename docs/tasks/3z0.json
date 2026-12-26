@@ -28,22 +28,22 @@
   {
    "name": "3t4 A tap on the cover from Visualizer or Info moves back cleanly",
    "web": "1w-np-back-to-cover passes 26 Dec",
-   "phone": null
+   "phone": "Walk 51908478553: a tap on the small cover goes back from Visuals, Info and Lyrics"
   },
   {
    "name": "3t5 Search: enter shows results, the top result in sight with the keyboard up",
    "web": "1z-search-keyboard passes 26 Dec",
-   "phone": null
+   "phone": "Walk 51908478553: the search key shows the results, the top one stands above the keyboard"
   },
   {
    "name": "3t7 A film never shows as music on Devices or the strip",
    "web": "3m5-music-only passes 26 Dec",
-   "phone": null
+   "phone": "Walk 51908478553: a film shows no strip and is not on Devices, a song is"
   },
   {
    "name": "3t8 The account button always answers",
    "web": "1z-early-tap passes 26 Dec",
-   "phone": null
+   "phone": "Walk phone-bits: opens 5/5, again while it rolls up 6/6, and while the page slides in 6/6 (on this PC, 26 Dec)"
   },
   {
    "name": "3u3 Artist pictures round on every See all page",

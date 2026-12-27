@@ -39,7 +39,16 @@ window.flacie = (() => {
   }
   // the page behind the full-screen player is out of reach while it is covered: Tab and a screen reader stay in the player
   {
-    const cover = () => { const m = document.querySelector('main.content'), on = document.body.classList.contains('np-open'); if (m && m.inert !== on) m.inert = on; };
+    const cover = () => { const m = document.querySelector('main.content'), on = document.body.classList.contains('np-open'); if (m && m.inert !== on) m.inert = on; unseen(on); };
+    // and it is not drawn while nobody can see it (4d4): every row of a long list was a picture of its own there, put together again for each frame of the player.
+    // Only once the player has grown over it; back at once as it is pulled down or closes
+    let hide = 0;
+    const unseen = (on) => {
+      const r = document.documentElement;
+      if (!on) { clearTimeout(hide); hide = 0; r.classList.remove('np-covers'); return; }
+      if (hide || r.classList.contains('np-covers')) return;
+      hide = setTimeout(() => { hide = 0; if (!document.body.classList.contains('np-open')) return; if (r.classList.contains('np-growing')) unseen(true); else r.classList.add('np-covers'); }, 800);
+    };
     const follow = () => { new MutationObserver(cover).observe(document.body, { attributes: true, attributeFilter: ['class'] }); cover(); };
     if (document.body) follow(); else document.addEventListener('DOMContentLoaded', follow);
   }

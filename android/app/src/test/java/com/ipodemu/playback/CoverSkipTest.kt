@@ -90,4 +90,23 @@ class CoverSkipTest {
         assertTrue("nothing known: an ordinary cover is read", !CoverSkip.worth(700_000, 0)); assertTrue("a very big one is not", CoverSkip.worth(5_000_000, 0)); assertTrue("next to nothing", !CoverSkip.worth(9_000, 100_000))
         val file = with(6, 700_000); val (_, all, opens) = play(file, CoverSkip(FlacExtractor(), { 100_000_000L })); val (_, plain, once) = play(file, FlacExtractor()); assertEquals(plain, all); assertEquals(once, opens)
     }
+    @Test fun aCoverWhoseMusicIsHereAlreadyIsJumpedOverOnAnyLine() {
+        val file = with(6, 700_000); val (_, read, _) = play(file, CoverSkip(FlacExtractor(), { 1_000_000_000L }, { true })); assertTrue("$read", read < tone.size + 40_000)
+        val small = with(6, 20_000); val (_, all, _) = play(small, FlacExtractor()); val (_, same, _) = play(small, CoverSkip(FlacExtractor(), { 1_000_000_000L }, { true })); assertEquals("a small one is read", all, same)
+    }
+
+    @Test fun whatASongNeedsToSoundAtOnce() {
+        val front = with(6, 700_000).copyOf(RowsReady.FRONT.toInt()); val behind = 42L + 4 + 700_000
+        assertEquals("behind the cover", behind, CoverSkip.behindCover(front)); assertEquals("a cover that is no jump", null, CoverSkip.behindCover(with(6, 20_000))); assertEquals("none", null, CoverSkip.behindCover(tone)); assertEquals("an mp3", null, CoverSkip.behindCover(ByteArray(70_000) { 7 }))
+        // 30 MB in 4 minutes: 3 s of it, a third more to be sure
+        val r = RowsReady.rest(front, 30_000_000, 240_000); assertEquals(behind, r.first); assertEquals(487_500L, r.last - r.first + 1)
+        assertEquals("no cover: on from the front", RowsReady.FRONT, RowsReady.rest(tone.copyOf(RowsReady.FRONT.toInt()), 30_000_000, 240_000).first)
+        assertTrue("never past the end", RowsReady.rest(tone.copyOf(RowsReady.FRONT.toInt()), 100_000, 3_000).last < 100_000); assertEquals("a whole file in the front", 0, RowsReady.rest(tone.copyOf(RowsReady.FRONT.toInt()), RowsReady.FRONT, 3_000).count())
+        assertTrue(RowsReady.soundBytes(0, 0) > 0); assertTrue("a long recording", RowsReady.soundBytes(4_000_000_000, 60_000) <= 2 * 1024 * 1024)
+    }
+
+    @Test fun theRowsInViewAreFoundByTheirKeys() {
+        val songs = listOf("jellyfin:a", "jellyfin:b", "http://x/7"); assertEquals(listOf("jellyfin:b", "http://x/7"), RowsReady.seen(listOf("select", 4, "1jellyfin:b", "2http://x/7", "0jellyfin:z", "9jellyfin:a"), songs) { it })
+        assertEquals("no more than a screen", RowsReady.ROWS, RowsReady.seen((0..40).map { "${it}p" }, List(41) { "p" }) { it }.size)
+    }
 }

@@ -1996,6 +1996,13 @@ fun SongList(
     }
     Box(Modifier.fillMaxSize()) {
     val groups = remember(tracks, sections) { if (sections > 0) tracks.withIndex().groupBy { letterOf(sortKey(if (sections == 2) it.value.artist.ifEmpty { "#" } else it.value.title)) } else emptyMap() }
+    // the songs the list came to rest on can sound at once (4r7)
+    LaunchedEffect(tracks, listState) {
+        androidx.compose.runtime.snapshotFlow { if (listState.isScrollInProgress) emptyList() else listState.layoutInfo.visibleItemsInfo.map { it.key } }.collectLatest { keys ->
+            if (keys.isEmpty()) return@collectLatest
+            kotlinx.coroutines.delay(com.ipodemu.playback.RowsReady.REST_MS); app.player.warmRows(com.ipodemu.playback.RowsReady.seen(keys, tracks) { it.path })
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         if (header != null) item(contentType = "header") { header() }
         // a plain button to start choosing (the song's menu has Select too), so ticking songs to download or queue is easy to find

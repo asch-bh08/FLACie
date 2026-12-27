@@ -168,8 +168,8 @@ class Prefetcher(private val ctx: Context, private val newSource: () -> CacheDat
  */
 @UnstableApi
 object HeadWarm {
-    suspend fun cache(source: CacheDataSource, url: String, bytes: Long) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val w = CacheWriter(source, DataSpec(Uri.parse(url), 0, bytes), null, null)
+    suspend fun cache(source: CacheDataSource, url: String, bytes: Long, from: Long = 0) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val w = CacheWriter(source, DataSpec(Uri.parse(url), from, bytes), null, null)
         val h = coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion { w.cancel() }
         try { w.cache() } catch (_: java.io.IOException) { } finally { h?.dispose() }
     }

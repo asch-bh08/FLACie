@@ -85,6 +85,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     // lower-bitrate (HLS) streams of Jellyfin songs for weak connections
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.4.1")   // a song takes the connection that stands ready (4q1)
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
@@ -100,6 +101,7 @@ dependencies {
     // SMB/CIFS network-share browsing for the NAS source (pure-Java SMB2/3 client, no native code).
     implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // the phone fit check (owner, 20 Dec, 3g6): every page drawn at every phone size on every build, no emulator
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation(platform("androidx.compose:compose-bom:2024.09.03"))

@@ -61,6 +61,34 @@ object JellyfinNet {
         OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS)
             .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).followRedirects(true).build()
     }
+    /** The songs' own calls ([streamsOver]). */
+    val streams: OkHttpClient by lazy { streamsOver(client) }
+
+    /**
+     * A song's connection ends with the song when it is cut off, so each tap made a new secure one first: some 110 ms of a tap's wait on a real phone, more
+     * on mobile data (4q1, 27 Dec). Now a spare one stands open ([spare]). One connection for each song on purpose: over HTTP/2 all share one, and a new
+     * song then waited 1.7 s behind the megabytes of the last that were on their way. No limit on a whole call: a song may take minutes.
+     */
+    fun streamsOver(shared: OkHttpClient): OkHttpClient = shared.newBuilder().protocols(listOf(okhttp3.Protocol.HTTP_1_1)).callTimeout(0, TimeUnit.MILLISECONDS)
+        .connectionPool(okhttp3.ConnectionPool(2, 4, TimeUnit.MINUTES)).dispatcher(Dispatcher())
+        .connectTimeout(com.ipodemu.playback.StreamTimeouts.CONNECT_MS.toLong(), TimeUnit.MILLISECONDS)
+        .readTimeout(com.ipodemu.playback.StreamTimeouts.READ_MS.toLong(), TimeUnit.MILLISECONDS).build()
+
+    @Volatile private var spareAsked = 0L
+
+    /** Opens a connection to [server] for the next song, unless one stands open or was asked for a moment ago. Never waits; no answer is no harm. */
+    fun spare(server: String, songs: OkHttpClient = streams, now: Long = System.nanoTime() / 1_000_000) {
+        if (server.isBlank() || songs.connectionPool.idleConnectionCount() > 0 || now - spareAsked in 0 until SPARE_EVERY_MS) return
+        spareAsked = now
+        try {
+            songs.newCall(Request.Builder().url(server.trimEnd('/') + "/System/Ping").build()).enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) { }
+                override fun onResponse(call: Call, response: Response) { try { response.use { it.body?.bytes() } } catch (_: IOException) { } }
+            })
+        } catch (_: IllegalArgumentException) { /* no address yet */ }
+    }
+    private const val SPARE_EVERY_MS = 300L
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val gate: JellyfinGate by lazy {

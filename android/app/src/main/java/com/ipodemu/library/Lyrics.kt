@@ -179,7 +179,11 @@ class LyricsProvider(private val app: App) {
     }
 
     /** [l] as it is shown away from the lyrics page (the car, Retro): where the server heard its lines, moved by the nudge. */
-    fun shown(t: Track, l: Lyrics): Lyrics = LyricsTiming.shown(l, timing(t), nudge(t))
+    fun shown(t: Track, l: Lyrics): Lyrics = LyricsTiming.shown(l, timing(t), nudge(t), wordsKept(t))
+
+    private val heardWords = object : LinkedHashMap<String, List<SungLine>>(16, .75f, true) { override fun removeEldestEntry(e: Map.Entry<String, List<SungLine>>) = size > 40 }
+    /** [serverWords] as last answered, or null: Retro, the mini player and the car show the lines at the same moments as Now Playing (4p2). */
+    fun wordsKept(t: Track): List<SungLine>? = synchronized(heardWords) { heardWords[cacheKey(t)] }
 
     /** [serverOffset] and whether FLACie Web heard the song and found it doesn't follow these lines (then they show as plain words: owner, 20-21 Dec,
      *  3k3 / 3k6). Every song playing is asked once, whatever its sources say (DJ BoBo's sources agreed and were both off). */
@@ -223,6 +227,7 @@ class LyricsProvider(private val app: App) {
                 if (c.responseCode != 200) return null
                 val arr = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONArray("words") ?: return emptyList()
                 List(arr.length()) { i -> arr.getJSONObject(i).let { o -> SungLine(o.optLong("t"), o.optString("text"), o.optJSONArray("w")?.let { w -> LongArray(w.length()) { w.getLong(it) } }) } }
+                    .also { if (it.isNotEmpty()) synchronized(heardWords) { heardWords[cacheKey(t)] = it } }
             } finally { c.disconnect() }
         } catch (_: Exception) { null }
     }

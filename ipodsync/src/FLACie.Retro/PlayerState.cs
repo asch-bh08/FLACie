@@ -13,7 +13,11 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public List<Track> Queue { get; private set; } = [];
     public int Index { get; private set; } = -1;
     public bool Playing { get; private set; }
-    public double Position { get; private set; }
+    public double Position { get => position; private set { position = value; positionAt = System.Diagnostics.Stopwatch.GetTimestamp(); } }
+    double position; long positionAt;
+    /// <summary>Where the song is this moment: <see cref="Position"/> is told twice a second, and what follows the voice was that much late (4p2). The last
+    /// one told when nothing was heard of the player for a while (stopped, loading, the line down).</summary>
+    public double PositionNow => Playing && System.Diagnostics.Stopwatch.GetElapsedTime(positionAt).TotalSeconds is < 1.2 and var gone ? position + gone * Speed : position;
     public double Duration { get; private set; }
     public bool Shuffle { get; private set; }
     public int Repeat { get; private set; } // 0 off, 1 all, 2 one

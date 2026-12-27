@@ -205,6 +205,8 @@ public static class LyricsShown
     public static Lyrics? Shown(this ILyricsTiming? timing, UserSession s, Track t, Lyrics? l, long nudge)
     {
         if (l is not { Synced: true } || LiveRadio.IsLive(t)) return l;
+        // the word times heard to be right are what the lyrics page shows: these places left them out, and their lines ran seconds beside it (4p2)
+        if (nudge == 0 && timing?.Worded(s, t, l) is { } worded) return worded;
         var shift = nudge;
         if (timing?.Wrong(t) == true) { if (timing.Fitted(s, t, l) is { Synced: true } fit) l = fit; else return l with { Synced = false }; }
         else shift += timing?.OffsetFor(s, t, l, played: true) ?? 0;

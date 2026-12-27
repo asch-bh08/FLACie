@@ -386,7 +386,7 @@ else
 
     /// <summary>The song's words as the colour iPods showed them (23 Dec, 3t9): a plain page of text under the title bar, moved by the wheel; the line being sung in full ink, the rest grey.</summary>
     RenderFragment WordsPage(Track t, Lyrics ly) => @<text>
-        @{ var at = IpodContent.LyricAt(ly, Player.Position * 1000); var top = LyricTop(ly); }
+        @{ var at = IpodContent.LyricAt(ly, SungMs); var top = LyricTop(ly); }
         @if (tall) { <div class="tnp-art words"><Cover ArtKey="@(t.ArtKey)" Full="true" Class="lcd-art" /></div> }
         @Header(t.Title, tall)
         <div class="lcd-body has-bar @(tall ? "over" : "")">
@@ -621,7 +621,7 @@ else
         deskLyricsFor = t.Path; deskLyrics = null;
         Lyrics? got = null;
         try { got = await LyricsSvc.GetAsync(t, Session.Jellyfin); } catch (Exception e) { Console.WriteLine("FLACie retro lyrics: " + e.Message); }
-        if (!timingHooked) { timingHooked = true; deskTiming = Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming; if (deskTiming is not null) deskTiming.Done += DeskTimed; }
+        if (!timingHooked) { timingHooked = true; deskTiming = Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming; if (deskTiming is not null) deskTiming.Done += DeskTimed; LyricsSvc.Nudged += DeskTimed; }
         got = deskTiming.Shown(Session, t, got, LyricsSvc.Nudge(t));
         if (DeskLyrics.Accept(t.Path, Player.Current?.Path)) { deskLyrics = got; await InvokeAsync(StateHasChanged); }
     }
@@ -724,7 +724,7 @@ else
             ticker = new System.Threading.Timer(_ => { RefreshClock(); InvokeAsync(StateHasChanged); }, null, 20_000, 20_000);
             StateHasChanged(); return;
         }
-        _ = DeskLyricsFollow(); _ = DeskInfoFollow();
+        _ = DeskLyricsFollow(); _ = DeskInfoFollow(); WakeForLine();
         if (desk && !deskDayAsked) { deskDayAsked = true; _ = DeskDayFromBrowser(); }
         if (retro)
         {
@@ -942,13 +942,24 @@ else
     }
 
     // ---- the lyrics on Now Playing: they follow the song; moved by the wheel they stay where they were put for a few seconds (lyrics without times: until the next song)
+    /// <summary>The moment the lines go by: a quarter second ahead, as on the phone's Now Playing and the desk (desk.js LEAD).</summary>
+    double SungMs => Player.PositionNow * 1000 + 250;
+    System.Threading.Timer? lyricTimer;
+    /// <summary>Drawn again just as the next line's turn comes, not at the player's next word of where it is (4p2).</summary>
+    void WakeForLine()
+    {
+        if (!lyricsOn || !Player.Playing || deskLyrics is not { Synced: true } l) return;
+        var now = SungMs; var next = l.Lines.FirstOrDefault(x => x.TimeMs > now); if (next is null) return;
+        lyricTimer ??= new(_ => { try { InvokeAsync(StateHasChanged); } catch (ObjectDisposedException) { } });
+        lyricTimer.Change((long)Math.Clamp((next.TimeMs - now) / Math.Max(.25, Player.Speed), 30, 60_000), System.Threading.Timeout.Infinite);
+    }
     int lyricMove; string? lyricMoveFor; DateTime lyricMoved;
     bool HasLyrics => Player.Current is { } t && deskLyricsFor == t.Path && deskLyrics is { Lines.Count: > 0 };
     bool lyricsOn => npMode == 3 && HasLyrics;
     int LyricTop(Lyrics l)
     {
         if (lyricMoveFor != deskLyricsFor || (l.Synced && (DateTime.UtcNow - lyricMoved).TotalSeconds > 4)) lyricMove = 0;
-        return Math.Clamp(Math.Max(0, IpodContent.LyricAt(l, Player.Position * 1000) - 1) + lyricMove, 0, Math.Max(0, l.Lines.Count - 1));
+        return Math.Clamp(Math.Max(0, IpodContent.LyricAt(l, SungMs) - 1) + lyricMove, 0, Math.Max(0, l.Lines.Count - 1));
     }
     void MoveLyrics(int n)
     {
@@ -1182,7 +1193,7 @@ else
     {
         Player.Changed -= SongArrived;
         if (deskTiming is not null) deskTiming.Done -= DeskTimed;
-        hudCts?.Cancel(); letterCts?.Cancel(); ticker?.Dispose(); watchTimer?.Dispose();
+        hudCts?.Cancel(); letterCts?.Cancel(); ticker?.Dispose(); watchTimer?.Dispose(); lyricTimer?.Dispose(); LyricsSvc.Nudged -= DeskTimed;
         try { await Js.InvokeVoidAsync("flacie.ipodDispose"); } catch (Exception) { }
         self?.Dispose();
     }

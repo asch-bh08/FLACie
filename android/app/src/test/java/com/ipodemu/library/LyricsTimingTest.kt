@@ -83,4 +83,12 @@ class LyricsTimingTest {
         // another copy of the lyrics: the answer isn't about it
         assertEquals(null, LyricsTiming.readTiming(LyricsTiming.writeTiming(moved, own.lines), listOf(LyricLine(3000, "one"))))
     }
+
+    /** Retro and the mini player showed the lines' plain times beside Now Playing's word times (4p2). */
+    @Test fun theWordTimesHeardToBeRightAreShownEverywhere() {
+        val own = Lyrics(listOf(LyricLine(1000, "one"), LyricLine(5000, "two")), true, "x")
+        val heard = listOf(SungLine(3000, "one", null), SungLine(7200, "two", null))
+        assertEquals(listOf(3000L, 7200L), LyricsTiming.shown(own, null, 0, heard).lines.map { it.timeMs })
+        assertEquals("moved by hand: the lines as they were moved", listOf(1200L, 5200L), LyricsTiming.shown(own, null, 200, heard).lines.map { it.timeMs })
+    }
 }

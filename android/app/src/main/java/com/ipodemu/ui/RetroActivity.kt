@@ -124,7 +124,7 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
     /** What the player is doing, as the main thread last saw it (ten times a second while Retro is open). The page reads this, never the player:
      * a call that waited for the main thread could deadlock, as the main thread itself waits for the WebView to draw. */
     private class Snap(val path: String?, val playing: Boolean, val pos: Long, val dur: Long, val index: Int, val queue: List<String>, val ready: Boolean, val volume: Float,
-                       val sleep: String = "off", val sleepLeft: Long = 0)
+                       val sleep: String = "off", val sleepLeft: Long = 0, val at: Long = android.os.SystemClock.elapsedRealtime())
     @Volatile private var snap = Snap(null, false, 0, 0, -1, emptyList(), false, 1f)
     private var queueRev = -1
     private var queueNow: List<String> = emptyList()
@@ -264,7 +264,10 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
         val id = fetchId.incrementAndGet().toString()
         Thread {
             fetches[id] = try {
+                // the word times heard to be right are what Now Playing goes by: asked beside the lines, waited for a moment at most (4p2)
+                val words = Thread { app.lyrics.serverWords(t) }.apply { start() }
                 val l = kotlinx.coroutines.runBlocking { app.lyrics.get(t) }?.let { own ->
+                    if (own.synced && app.lyrics.wordsKept(t) == null) words.join(1_500)
                     // asked once when nothing is known yet; offline the last answer stands
                     if (app.lyrics.timing(t) == null) app.lyrics.refreshTiming(t, own)
                     app.lyrics.shown(t, own)
@@ -329,7 +332,9 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - analysedAt >= 25) { analysedAt = now; player.live.watching = true; analysis.update() }
         val n = snap
-        val playing = n.playing; val pos = n.pos; val dur = n.dur
+        val playing = n.playing; val dur = n.dur
+        // the snapshot is up to a tenth of a second old: the lyrics go by where the song is now (4p2)
+        val pos = if (playing && n.pos > 0) n.pos + (now - n.at).coerceIn(0, 250) else n.pos
         val sb = StringBuilder(4200)
         sb.append(analysis.sampleRate).append('|').append(if (playing) '1' else '0').append('|').append(pos).append('|').append(dur).append('|')
         val f = analysis.freq

@@ -60,8 +60,9 @@ public class LyricsLineUpTests
         Assert.Equal(song.Count, r.Lines.Count); Assert.Equal("", r.Lines[12].Text); Assert.Equal(song[12].TimeMs - 1100, r.Lines[12].TimeMs); Assert.Equal(song.Count - 1, r.Of);
     }
 
-    sealed class Timing(long offset, bool wrong, Lyrics? fitted) : ILyricsTiming
+    sealed class Timing(long offset, bool wrong, Lyrics? fitted, Lyrics? worded = null) : ILyricsTiming
     {
+        public Lyrics? Worded(UserSession s, Track t, Lyrics l) => worded;
         public long OffsetFor(UserSession s, Track t, Lyrics l, bool played = false) => offset;
         public bool Wrong(Track t) => wrong;
         public Lyrics? Fitted(UserSession s, Track t, Lyrics l) => fitted;
@@ -75,6 +76,10 @@ public class LyricsLineUpTests
         Assert.Equal([1500L, 5500L], new Timing(400, false, null).Shown(null!, t, l, 100)!.Lines.Select(x => x.TimeMs));
         Assert.False(new Timing(0, true, null).Shown(null!, t, l, 0)!.Synced);
         Assert.Equal(7100, new Timing(0, true, new([new(7000, "one")], true, "x")).Shown(null!, t, l, 100)!.Lines[0].TimeMs);
+        // the word times heard to be right, as the lyrics page shows them; not once the lines are moved by hand (4p2)
+        var heard = new Lyrics([new(3000, "one"), new(7200, "two")], true, "x");
+        Assert.Equal([3000L, 7200L], new Timing(400, false, null, heard).Shown(null!, t, l, 0)!.Lines.Select(x => x.TimeMs));
+        Assert.Equal([1500L, 5500L], new Timing(400, false, null, heard).Shown(null!, t, l, 100)!.Lines.Select(x => x.TimeMs));
         Assert.Equal([1100L, 5100L], ((ILyricsTiming?)null).Shown(null!, t, l, 100)!.Lines.Select(x => x.TimeMs));
     }
 }

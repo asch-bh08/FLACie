@@ -9,18 +9,20 @@
 <div class="desk-vu desk-preamp lift meter-@mode" data-testid="desk-preamp" data-meter-mode="@mode">
   <div class="vu-face">
     <div class="face-vu" aria-hidden="true">
-      <svg class="vu-scale" viewBox="0 0 100 60">
-        <path d="M 12 46 A 46 46 0 0 1 88 46" fill="none" stroke="#3a2a1a" stroke-width=".7"/>
-        <path d="M 70.6 22.6 A 46 46 0 0 1 88 46" fill="none" stroke="#c0392b" stroke-width="2.2"/>
+      @* one circle for all of it, round the needle's own pivot (50, 72): the needle's tip, the arc, the marks, the numbers, from the inside out. The arc had
+         a centre of its own and ran through the numbers (4p3) *@
+      <div class="vu-dial"><svg class="vu-scale" viewBox="0 0 100 60">
+        <path d="@Arc(-42, 42)" fill="none" stroke="#3a2a1a" stroke-width=".7"/>
+        <path d="@Arc(22, 42)" fill="none" stroke="#c0392b" stroke-width="2.2"/>
         @foreach (var (deg, label) in VuTicks)
         {
           var r = deg * Math.PI / 180;
-          <line x1="@F(50 + Math.Sin(r) * 41)" y1="@F(60 - Math.Cos(r) * 41)" x2="@F(50 + Math.Sin(r) * 46)" y2="@F(60 - Math.Cos(r) * 46)" stroke="@(deg >= 22 ? "#c0392b" : "#3a2a1a")" stroke-width=".8"/>
-          @((MarkupString)$"<text x=\"{F(50 + Math.Sin(r) * 35)}\" y=\"{F(60 - Math.Cos(r) * 35 + 2)}\" text-anchor=\"middle\" font-size=\"5.2\" fill=\"{(deg >= 22 ? "#c0392b" : "#3a2a1a")}\">{label}</text>")
+          <line x1="@F(50 + Math.Sin(r) * 52)" y1="@F(72 - Math.Cos(r) * 52)" x2="@F(50 + Math.Sin(r) * 57)" y2="@F(72 - Math.Cos(r) * 57)" stroke="@(deg >= 22 ? "#c0392b" : "#3a2a1a")" stroke-width=".8"/>
+          @((MarkupString)$"<text x=\"{F(50 + Math.Sin(r) * 62.5)}\" y=\"{F(72 - Math.Cos(r) * 62.5 + 2)}\" text-anchor=\"middle\" font-size=\"5.2\" fill=\"{(deg >= 22 ? "#c0392b" : "#3a2a1a")}\">{label}</text>")
         }
         <text x="50" y="44" text-anchor="middle" font-size="8" font-weight="700" fill="#3a2a1a">VU</text>
       </svg>
-      <i class="needle" data-needle></i><i class="pivot"></i>
+      <i class="needle" data-needle></i><i class="pivot"></i></div>
     </div>
     <div class="face-spec" aria-label="@($"Spectrum, 40 Hz to {Khz(Nyquist)}")">
       <canvas data-spectrum aria-hidden="true"></canvas>
@@ -77,6 +79,11 @@
     static string Short(double hz) => hz >= 1000 ? (hz >= 10_000 ? $"{hz / 1000:0}k" : $"{hz / 1000:0.#}k") : $"{hz:0}";
     static string Khz(double hz) => $"{hz / 1000:0.#} kHz";
 
+    static string Arc(double from, double to)
+    {
+        static string At(double deg) => $"{F(50 + Math.Sin(deg * Math.PI / 180) * 52)} {F(72 - Math.Cos(deg * Math.PI / 180) * 52)}";
+        return $"M {At(from)} A 52 52 0 0 1 {At(to)}";
+    }
     // the VU meter's scale: degrees from upright, and the marks
     static readonly (double Deg, string Label)[] VuTicks = [(-42, "20"), (-27, "10"), (-17, "7"), (-8, "5"), (2, "3"), (13, "1"), (22, "0"), (31, "1"), (42, "3")];
     static readonly (string Key, string Name)[] Modes = [("vu", "VU"), ("spec", "SPECTRUM"), ("eq", "EQ")];

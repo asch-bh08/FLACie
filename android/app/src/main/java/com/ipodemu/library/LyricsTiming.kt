@@ -93,7 +93,9 @@ object LyricsTiming {
         return LyricsProvider.ServerTiming(h[2].toLongOrNull() ?: return null, h[3] == "true", lines, false, h[4].toLongOrNull() ?: 0L, h[5] == "true")
     }
 
-    fun shown(l: Lyrics, x: LyricsProvider.ServerTiming?, nudge: Long): Lyrics = when {
+    /** [words]: the lines with every word's time, heard to be right in this recording: those are what Now Playing shows while nothing is moved by hand. */
+    fun shown(l: Lyrics, x: LyricsProvider.ServerTiming?, nudge: Long, words: List<SungLine>? = null): Lyrics = when {
+        l.synced && nudge == 0L && !words.isNullOrEmpty() -> Lyrics(words.map { LyricLine(it.timeMs, it.text) }, true, l.source)
         x?.lines != null -> Lyrics(x.lines, true, l.source).shifted(nudge)
         !showTimed(l.synced, x?.wrong == true) -> Lyrics(l.lines, false, l.source)
         else -> l.shifted((x?.offsetMs ?: 0L) + nudge)

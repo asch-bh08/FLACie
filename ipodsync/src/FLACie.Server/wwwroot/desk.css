@@ -236,9 +236,11 @@
   background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 .12cqh, rgba(0,0,0,.05) .12cqh .24cqh), linear-gradient(160deg, #e6e7ea, #b9bcc2 45%, #d7d9dd 60%, #a7abb2);
   box-shadow: inset 0 .2cqh 0 rgba(255,255,255,.7), inset 0 -.25cqh .3cqh rgba(0,0,0,.25), var(--desk-box); }
 .desk-vu .vu-face { position: absolute; left: 4%; top: 12%; width: 62%; height: 76%; border-radius: .5cqh; overflow: hidden; background: radial-gradient(120% 90% at 50% 100%, #fff3c4, #f3dc93 55%, #d9b766); box-shadow: inset 0 0 0 .25cqh #2a2a2e, inset 0 .5cqh 1cqh rgba(0,0,0,.35); }
-.desk-vu .vu-scale { position: absolute; inset: 6% 4% 0; width: 92%; height: 94%; font-family: "Helvetica Neue", Arial, sans-serif; }
-.desk-vu .needle { position: absolute; left: 50%; bottom: -8%; width: .22cqh; height: 92%; margin-left: -.11cqh; background: linear-gradient(#b8211a, #2a0d08); transform-origin: 50% 100%; rotate: calc(var(--a, -42) * 1deg); border-radius: .2cqh; box-shadow: .3cqh .4cqh .3cqh rgba(0,0,0,.25); }
-.desk-vu .pivot { position: absolute; left: 50%; bottom: -5%; width: 2.2cqh; height: 2.2cqh; translate: -50% 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #555, #111); }
+/* the dial keeps the scale's own shape at every size, so the needle and the scale turn round the same point, which lies a fifth of its height below it (4p3) */
+.desk-vu .vu-dial { position: absolute; left: 3%; right: 3%; bottom: 0; aspect-ratio: 100 / 60; }
+.desk-vu .vu-scale { position: absolute; inset: 0; width: 100%; height: 100%; font-family: "Helvetica Neue", Arial, sans-serif; }
+.desk-vu .needle { position: absolute; left: 50%; bottom: -20%; width: .22cqh; height: 85%; margin-left: -.11cqh; background: linear-gradient(#b8211a, #2a0d08); transform-origin: 50% 100%; rotate: calc(var(--a, -42) * 1deg); border-radius: .2cqh; box-shadow: .3cqh .4cqh .3cqh rgba(0,0,0,.25); }
+.desk-vu .pivot { position: absolute; left: 50%; bottom: -8%; width: 2.2cqh; height: 2.2cqh; translate: -50% 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #555, #111); }
 .desk-vu .glass { position: absolute; inset: 0; background: linear-gradient(125deg, rgba(255,255,255,.45), rgba(255,255,255,0) 35%, rgba(255,255,255,0) 70%, rgba(255,255,255,.15)); pointer-events: none; }
 /* the preamp: the meter window (VU, SPECTRUM or EQ, picked with the keys under it), a strip saying what the file is played at, and three knobs (VOLUME
    bigger, BASS and TREBLE) with their marks; a knob turns to --r */

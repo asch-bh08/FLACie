@@ -212,10 +212,10 @@ window.desk = (() => {
 
   // cors: the picture is drawn into a canvas (which must stay readable); the disc picture is only shown, from FLACie itself
   // the journal's lyrics, timed from the song's own clock (flacie.clock) ten times a second, whatever the motion setting: every line up to the one being
-  // sung is shown, that one is written in (its --dur from its length), and it is kept in view when the page is full. A quarter second early: the pen
+  // sung is shown, that one is written in (its --dur from its length), and it is kept in view when the page is full. A quarter second early, as Now Playing on the phone: the pen
   // starts as the line is sung. Lines without times are spread over the song.
-  const LEAD = 0.35;
-  // (the pen writes a line in 0.6 to 1.8 s: quick enough that it is written while it is sung, not after)
+  const LEAD = 0.25;
+  // (the pen writes a line in 0.25 to 0.45 s: at up to 1.8 s its last words stood there long after the voice, 4p2)
   function follow() {
     const box = s && s.el.querySelector('.j-lines'); if (!box) return;
     const lines = box.children, n = lines.length; if (!n) return;
@@ -231,7 +231,7 @@ window.desk = (() => {
     for (let i = 0; i < n; i++) {
       const l = lines[i];
       l.classList.toggle('on', i <= cur);
-      if (i === cur) { if (!l.classList.contains('writing')) { l.classList.add('writing'); writeIn(l, Math.min(1800, Math.max(600, 300 + l.textContent.length * 26))); } }
+      if (i === cur) { if (!l.classList.contains('writing')) { l.classList.add('writing'); writeIn(l, Math.min(450, Math.max(250, l.textContent.length * 11))); } }
       else l.classList.remove('writing');
     }
     const l = lines[cur]; if (!l) { box.scrollLeft = 0; box._page = 0; return; }

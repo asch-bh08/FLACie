@@ -3,6 +3,7 @@
 // The line is slowed by a small relay between the browser and the server, not by the browser: the browser's own throttle leaves the live connection (a
 // WebSocket), which carries every tap, at full speed. Local mock server only. Windows and Linux. About a minute for one build.
 //   --audio <file.flac>  the songs are this file: how soon a real one starts (the mock's own are tiny)
+//   --server <ms>  how long the music server takes to begin an answer (15; one at home on a slow disk: 400 and more)
 //   --trace  after each step, what went over the line and when (> to the server, < back, with sizes as the browser reads them)
 //   new    the page's words are other words than before the tap      whole  nothing in it changed any more and its covers in sight are in
 import { spawn } from 'node:child_process';
@@ -76,7 +77,7 @@ const watch = () => {
 
 async function build(which, i) {
   const MP = 8420 + i * 10, WP = MP + 1, LP = MP + 2, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-tap-')); dirs.push(data); const MOCK = `http://127.0.0.1:${MP}`, web = `http://127.0.0.1:${LP}`;
-  kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180', ...(arg('audio') ? ['--audio', arg('audio')] : [])].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
+  kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', arg('server', '15'), '--played', '60', '--wavsec', '180', ...(arg('audio') ? ['--audio', arg('audio')] : [])].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
   kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIRS[which], stdio: 'ignore', windowsHide: true, env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${WP}`, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
     FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
   await up(`http://127.0.0.1:${WP}/healthz`); await relay(LP, WP);
@@ -97,15 +98,18 @@ async function build(which, i) {
     if (sound) await page.waitForFunction(() => window.__r.sound !== undefined, null, { timeout: 5000, polling: 50 }).catch(() => { });
     const r = await page.evaluate(() => window.__r); if (sound) put(which, `${name}: sound`, r.sound); else { put(which, `${name}: new`, r.fresh); put(which, `${name}: whole`, r.whole); } await sleep(250); if (TRACE) { from = 0; console.log(`--- ${which} ${name}: ${JSON.stringify(r)}\n${seen.slice(0, 40).join('\n')}`); }
   };
-  const tab = (h) => () => page.locator(`.rail-main a[href="${h}"]`).tap();
+  // a finger: down, 80 ms, up (Playwright's own tap is down and up at once, which no finger does); counted from up
+  const touch = await ctx.newCDPSession(page), finger = async (l) => { await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(), points = [{ x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 60) }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points }); await sleep(80); await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+  const tab = (h) => () => finger(page.locator(`.rail-main a[href="${h}"]`));
   return { round: async () => {
     if (!/song/.test(ONLY || '')) {   // (only the song steps asked for: the rest is not walked)
     await go('/');
     await step('Library tab', tab('/library'));
-    await step('Songs from Library', () => page.locator('main a[href="/songs"]').first().tap());
+    await step('Songs from Library', () => finger(page.locator('main a[href="/songs"]').first()));
     await step('Back to Library', () => page.evaluate(() => { window.__start?.(); history.back(); }));
-    await step('Albums from Library', () => page.locator('main a[href="/albums"]').first().tap());
-    await step('An album', () => page.locator('main a[href^="/album/"]').nth(2).tap());
+    await step('Albums from Library', () => finger(page.locator('main a[href="/albums"]').first()));
+    await step('An album', () => finger(page.locator('main a[href^="/album/"]').nth(2)));
     await step('Back to Albums', () => page.evaluate(() => { window.__start?.(); history.back(); }));
     await step('Search tab', tab('/search'));
     const box = page.locator('.topbar input, main input[type="search"], main input[type="text"]').filter({ visible: true }).first(); await box.tap(); await sleep(400);
@@ -113,9 +117,9 @@ async function build(which, i) {
     await step('Home tab', tab('/'));
     }
     await go('/songs');
-    await step('A song', () => page.locator('.track button.track-main').nth(3).tap(), { sound: true });
-    await step('Next song', () => page.getByRole('button', { name: /^Next/ }).filter({ visible: true }).first().tap(), { sound: true });
-    await step('Now Playing opens', () => page.getByRole('button', { name: 'Open Now Playing' }).tap());
+    await step('A song', () => finger(page.locator('.track button.track-main').nth(3)), { sound: true });
+    await step('Next song', () => finger(page.getByRole('button', { name: /^Next/ }).filter({ visible: true }).first()), { sound: true });
+    await step('Now Playing opens', () => finger(page.getByRole('button', { name: 'Open Now Playing' })));
   }, close: () => browser.close() };
 }
 const names = Object.keys(DIRS), b = Object.fromEntries(await Promise.all(names.map(async (w, i) => [w, await build(w, i)])));

@@ -82,3 +82,22 @@ public sealed class SongHeadCache(int maxEntries, long maxBytes, TimeSpan keep, 
             : new Served(r.Partial, r.From, r.To, r.From, headTo, headLength, r.To);
     }
 }
+
+/// <summary>The very first bytes of the songs on the screen and up next (4l1, 27 Dec), so any of them pressed starts without waiting for Jellyfin's first byte:
+/// 32 KB a song, 20 MB at most for everyone together, for ten minutes. Apart from <see cref="SongHeadCache"/>, whose six long starts they would push out.</summary>
+public sealed class SongStarts
+{
+    public const int Bytes = 32 << 10, OnScreen = 16, Next = 4;
+    public const long MostBytes = 20L << 20;
+    public SongHeadCache Kept { get; } = new((int)(MostBytes / Bytes), MostBytes, TimeSpan.FromMinutes(10));
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, CancellationTokenSource> reading = new();
+
+    /// <summary>A new list for this account: the one still being read stops here.</summary>
+    public CancellationToken Take(string owner)
+    {
+        var mine = new CancellationTokenSource();
+        reading.AddOrUpdate(owner, mine, (_, was) => { was.Cancel(); return mine; });
+        return mine.Token;
+    }
+}

@@ -45,7 +45,7 @@ public static class PageUse
 /// Looks once a minute at what the server holds, whatever took it (3s4, 23 Dec: the first reading of a 30,000 song library left 970 MB taken, 250 were in use),
 /// and lets go of the song starts nobody came for.
 /// </summary>
-public sealed class MemoryKeeper(PlaybackActivity activity, SongHeadCache heads, ILogger<MemoryKeeper> log) : BackgroundService
+public sealed class MemoryKeeper(PlaybackActivity activity, SongHeadCache heads, SongStarts starts, ILogger<MemoryKeeper> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
@@ -55,7 +55,7 @@ public sealed class MemoryKeeper(PlaybackActivity activity, SongHeadCache heads,
         {
             while (await timer.WaitForNextTickAsync(stop))
             {
-                heads.DropOld();
+                heads.DropOld(); starts.Kept.DropOld();
                 var held = GC.GetGCMemoryInfo(GCKind.Any).TotalCommittedBytes;
                 // (a page left open that reports now and then does not hold it off for ever: a quarter of an hour at most)
                 var since = DateTime.UtcNow - last; var due = Memory.Due(held, afterLast, activity.Busy, since);

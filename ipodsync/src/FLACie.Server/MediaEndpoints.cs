@@ -32,7 +32,7 @@ public static class MediaEndpoints
         // never ahead of a song someone waits for, waits out a slow Jellyfin, and asks only for the start of the file (a small Range), never the whole song.
         // none=1 with it (4l1, 25 Dec): nothing is sent back. The page never played those bytes (the song itself has another address), so they cost 1 to 8 MB of
         // someone's data for every song, and on a slow line Next waited up to 4 s: the start counted as kept only once the browser had taken all of it.
-        app.MapGet("/stream", async (HttpContext ctx, string p, string? pre, string? none, string? wave, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, AlacCache alac, PlayTracker plays, Notifier notify, PlaybackActivity activity, SongHeadCache heads, StreamStalls stalls, ConvertedSongs converted) =>
+        app.MapGet("/stream", async (HttpContext ctx, string p, string? pre, string? none, string? wave, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, AlacCache alac, PlayTracker plays, Notifier notify, PlaybackActivity activity, SongHeadCache heads, SongStarts starts, StreamStalls stalls, ConvertedSongs converted) =>
         {
             var s = store.For(ctx.User);
             var t = s.FindByPath(p);
@@ -45,7 +45,8 @@ public static class MediaEndpoints
             // which would hold that early read back
             // (a jump past that start has nothing to wait for)
             var asksFrom = ctx.Request.GetTypedHeaders().Range?.Ranges.FirstOrDefault()?.From ?? 0;
-            var kept = early || quiet || asksFrom >= MaxAheadBytes ? null : await heads.GetAsync(s.Id, t.Path, TimeSpan.FromSeconds(4));
+            // (4l1: its very first bytes may be here from when it came on the screen or up next: sent at once, and the longer start behind them)
+            var kept = early || quiet || asksFrom >= MaxAheadBytes ? null : heads.Get(s.Id, t.Path) ?? starts.Kept.Get(s.Id, t.Path) ?? await heads.GetAsync(s.Id, t.Path, TimeSpan.FromSeconds(4));
             using var busy = early || quiet ? null : activity.BeginStream();   // background jobs wait while a song is being served
             using var prio = JellyfinGate.Use(early || quiet ? GatePriority.Prefetch : GatePriority.Playing);   // and the song being played goes to the front of every queue
             // where this play really comes from, decided here where the stream is resolved: Jellyfin plays are announced by Jellyfin's own watcher, so only
@@ -147,12 +148,21 @@ public static class MediaEndpoints
                     await ctx.Response.Body.WriteAsync(head.Bytes.AsMemory((int)plan.HeadFrom, (int)(plan.HeadTo - plan.HeadFrom + 1)), ctx.RequestAborted);
                     await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
                     if (plan.UpFrom < 0) return Results.Empty;
-                    HttpRequestMessage Rest() { var req = rest(); req.Headers.TryAddWithoutValidation("Range", $"bytes={plan.UpFrom}-{plan.UpTo}"); return req; }
+                    var next = plan.UpFrom;
+                    // only the very first bytes were here: the longer start asked for at the press goes on from there, if it is on its way or in
+                    if (head.Bytes.Length <= SongStarts.Bytes && await heads.GetAsync(s.Id, t.Path, TimeSpan.FromSeconds(4)) is { } more && more.Total == head.Total && more.Bytes.Length > next)
+                    {
+                        var till = Math.Min(plan.UpTo, more.Bytes.Length - 1);
+                        await ctx.Response.Body.WriteAsync(more.Bytes.AsMemory((int)next, (int)(till - next + 1)), ctx.RequestAborted);
+                        await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
+                        if ((next = till + 1) > plan.UpTo) return Results.Empty;
+                    }
+                    HttpRequestMessage Rest() { var req = rest(); req.Headers.TryAddWithoutValidation("Range", $"bytes={next}-{plan.UpTo}"); return req; }
                     // the rest of the song gets the same first-reply limit (and the same quick second try after a passing error); past it the connection is
                     // dropped (below) and the browser asks again from where it got to
                     using var res = await JellyfinFirstReply.SendSongAsync(hf.CreateClient("media"), Rest, JellyfinFirstReply.Limit, ctx.RequestAborted);
                     // Jellyfin must send exactly the rest; anything else (a whole file, an error) can't be joined on: the connection is dropped and the browser asks again
-                    if ((int)res.StatusCode != 206 || res.Content.Headers.ContentRange?.From != plan.UpFrom) { ctx.Abort(); return Results.Empty; }
+                    if ((int)res.StatusCode != 206 || res.Content.Headers.ContentRange?.From != next) { ctx.Abort(); return Results.Empty; }
                     await using var body = await res.Content.ReadAsStreamAsync(ctx.RequestAborted);
                     await body.CopyToAsync(ctx.Response.Body, ctx.RequestAborted);
                 }
@@ -266,6 +276,42 @@ public static class MediaEndpoints
                 }
                 catch (Exception) { }   // the play itself asks again, and says what is wrong
                 finally { ended(); }
+            });
+            return Results.NoContent();
+        }).RequireAuthorization().RateLimited("stream");
+
+        // 4l1 (27 Dec): the list came to rest, or a song began: the first 32 KB of the songs on the screen (p, in order) and of the few up next are read from
+        // Jellyfin one after another, behind everything else, and kept here (SongStarts), so any of them pressed has its first bytes at once. Nothing is
+        // sent to the page. A newer list takes the place of one still being read.
+        app.MapGet("/stream/starts", (string[]? p, HttpContext ctx, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, SongHeadCache heads, SongStarts starts, ClientRegistry clients) =>
+        {
+            var s = store.For(ctx.User);
+            if (s.Jellyfin is not { } a) return Results.NoContent();
+            var cant = ctx.Request.Cookies["flacie.cant"];
+            List<string> next = [];
+            // (a queue changed at this very moment is read at the next rest)
+            try { foreach (var c in clients.Open.Where(c => c.Session.Id == s.Id && c.Player.Current is not null)) next.AddRange(c.Player.UpNext(SongStarts.Next).Select(x => x.Track.Path)); } catch (Exception) { }
+            var songs = next.Take(SongStarts.Next * 2).Concat((p ?? []).Take(SongStarts.OnScreen)).Distinct().Select(s.FindByPath).OfType<Track>()
+                .Where(t => t is { Source: TrackSource.Jellyfin, JellyfinId: not null } && !AlacServe.MayBeAlac(t) && !MediaInfo.Converts(t.FilePath ?? "", cant)).ToList();
+            var stop = starts.Take(s.Id);
+            _ = Task.Run(async () =>
+            {
+                using var prio = JellyfinGate.Use(GatePriority.Prefetch);
+                foreach (var t in songs)
+                {
+                    if (stop.IsCancellationRequested) return;
+                    if (starts.Kept.Get(s.Id, t.Path) is not null || heads.HasOrReads(s.Id, t.Path)) continue;
+                    try
+                    {
+                        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop); limit.CancelAfter(TimeSpan.FromSeconds(30));
+                        using var req = jf.Authorized(a, jf.StreamUrl(a, t.JellyfinId!)); req.Headers.TryAddWithoutValidation("Range", $"bytes=0-{SongStarts.Bytes - 1}");
+                        using var res = await hf.CreateClient("media").SendAsync(req, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+                        if ((int)res.StatusCode == 206 && res.Content.Headers.ContentRange is { From: 0, To: < SongStarts.Bytes, Length: long total })
+                            starts.Kept.Put(s.Id, t.Path, await res.Content.ReadAsByteArrayAsync(limit.Token), total, res.Content.Headers.ContentType?.ToString() ?? "application/octet-stream");
+                        else return;   // Jellyfin has no time for this, or sends whole songs: not asked for the others
+                    }
+                    catch (Exception) { return; }
+                }
             });
             return Results.NoContent();
         }).RequireAuthorization().RateLimited("stream");

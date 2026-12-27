@@ -225,6 +225,46 @@
     M.kept = (M.kept || 0) + 1;
     return true;
   };
+  // ---- a page not seen before, asked for at the press (4l1): the page as the server draws it is fetched while the finger is still down, and the server has
+  // then read what it needs by the time the live page asks for the same. In before the live one, it stands there as a kept page does. One at a time, for the
+  // pages of the library only (not one that changes something or says who somebody is), and not where data is to be saved.
+  const READY = /^\/(album|artist|playlist|genre|made)\/|^\/(library|albums|artists|songs|genres|playlists|favorites|recent)$/, FRESH = 10e3;
+  let ahead = null, finger = null;
+  const linkOf = e => {
+    const a = e.target?.closest?.("a[href]"); if (!a || a.target || a.hasAttribute("download") || a.dataset.enhance === "false") return "";
+    const u = new URL(a.href, location.href); return u.origin === location.origin && !u.hash && READY.test(u.pathname) ? u.pathname + u.search : "";
+  };
+  const forget = () => { ahead?.stop.abort(); ahead = null; };
+  const prepare = to => {
+    const old = pages.get(to); if (to === at() || old && Date.now() - old.when < OLD || ahead?.url === to && Date.now() - ahead.when < FRESH || navigator.connection?.saveData) return;
+    forget(); const a = ahead = { url: to, when: Date.now(), copy: null, stop: new AbortController(), done: null };
+    a.done = fetch(to, { credentials: "same-origin", signal: a.stop.signal }).then(r => r.ok && !r.redirected && /html/.test(r.headers.get("content-type") || "") ? r.text() : "").then(t => {
+      if (!t || ahead !== a) return;
+      const d = new DOMParser().parseFromString(t, "text/html"), m = d.querySelector("main.content"), n = m ? m.getElementsByTagName("*").length : 0;
+      if (n < 12 || n > BIG || m.querySelector(".skel, [data-testid=page-problem], [aria-busy=true], canvas, video, iframe, input[type=password]")) return;
+      const w = d.createTreeWalker(m, NodeFilter.SHOW_COMMENT), notes = []; while (w.nextNode()) notes.push(w.currentNode); for (const x of notes) x.remove();   // (Blazor's own marks)
+      for (const e of m.querySelectorAll("script, style")) e.remove(); for (const e of m.querySelectorAll("[id]")) e.removeAttribute("id");
+      const c = document.importNode(m, true); c.classList.add("kept-page"); c.removeAttribute("id"); a.copy = c; M.prepared = (M.prepared || 0) + 1;
+    }).catch(() => { });
+  };
+  // the one asked for at the press of what led here, if it is for this page
+  const aheadHere = back => !back && ahead?.url === at() && Date.now() - ahead.when < FRESH ? ahead : null;
+  const offerAhead = a => {
+    if (!a?.copy || ahead !== a || a.url !== at() || came || !offer(a.url, false, a.copy)) return false;
+    ahead = null; shown.frame = false; shown.h = a.copy.offsetHeight; M.pressed = (M.pressed || 0) + 1;
+    const h = a.copy.querySelector(".detail-head"), src = h?.querySelector(".cover img")?.getAttribute("src"); if (src) tint(a.copy, { src });
+    return true;
+  };
+  const lift = go => { const p = finger; finger = null; if (p) { clearTimeout(p.t); if (go) prepare(p.to); } };
+  document.addEventListener("pointerdown", e => {
+    lift(false); if (e.button || !e.isPrimary) return; const to = linkOf(e); if (!to) return;
+    if (e.pointerType === "mouse") return prepare(to);
+    finger = { to, x: e.clientX, y: e.clientY, t: setTimeout(() => lift(true), 40) };   // (a finger that goes on to scroll asks for nothing)
+  }, { capture: true, passive: true });
+  document.addEventListener("pointermove", e => { if (finger && Math.hypot(e.clientX - finger.x, e.clientY - finger.y) > 8) lift(false); }, { passive: true });
+  document.addEventListener("pointerup", () => lift(true), { capture: true, passive: true });
+  document.addEventListener("pointercancel", () => { lift(false); forget(); }, { passive: true });
+
   document.addEventListener("click", e => {
     if (!shown || !shown.copy.contains(e.target)) return;
     const b = e.target.closest("button, [role=button], input"); if (!b || e.target.closest("a[href]")) return;
@@ -253,23 +293,28 @@
     coming?.disconnect(); came = false; const area = live();
     if (area) { coming = new MutationObserver(() => { came = true; coming.disconnect(); }); coming.observe(area, { childList: true, subtree: true, characterData: true }); }
     if (retro(from) || retro(location.pathname)) { heroFrom = null; drop(); return; }
-    lit(); keep(url);
+    lit(); keep(url); window.flacie?.songsAtRest?.(1500);
     const hero = heroFrom && performance.now() - heroAt < 1500 && visible(heroFrom) ? heroFrom : null;
     heroFrom = null; firstUntil = 0;
     if (document.querySelector(".np")) { drop(); return; }
     // no view transitions in this browser: the page's parts arrive as soon as the new page is put in (before it is drawn)
     M.slideFrom?.(from);
-    if (!vtOK()) { drop(); if (offer(at(), back)) { if (on()) choreo(); } else if (on()) arriveAt = performance.now(); return; }
+    if (!vtOK()) { drop(); const a = aheadHere(back);
+      if (offer(at(), back) || offerAhead(a)) { if (on()) choreo(); } else { if (on()) arriveAt = performance.now(); a?.done.then(() => { if (offerAhead(a) && on()) choreo(); }); }
+      return;
+    }
     name(hero, "m-hero");
     const main = document.querySelector("main.content") || document.body, settled = watch(main, 40), card = cardOf(hero, location.pathname);
     slides = [];
     const vt = run("page", async () => {
       unname(hero);   // the old page is in the snapshot; the same name must not be on two things in the new one
-      drop(); let ready = offer(at(), back);
+      drop(); const a = aheadHere(back); let ready = offer(at(), back) || offerAhead(a);
       // (on a quick line the page itself is there before its frame would be)
-      if (!ready && card) { const here = await new Promise(r => { const t0 = performance.now(), see = () => came ? r(true) : performance.now() - t0 > 70 ? r(false) : setTimeout(see, 8); see(); }), f = !here && frame(card); if (f && offer(at(), back, f)) { ready = true; M.frames = (M.frames || 0) + 1; tint(f, card); } }
+      if (!ready && card) { const here = await new Promise(r => { const t0 = performance.now(), see = () => came ? r(true) : a?.copy || performance.now() - t0 > 70 ? r(false) : setTimeout(see, 8); see(); }), f = !here && !(ready = offerAhead(a)) && frame(card); if (f && offer(at(), back, f)) { ready = true; M.frames = (M.frames || 0) + 1; tint(f, card); } }
       // (it waited up to 0.7 s for the new page to settle, holding the old one still meanwhile, so the slide seemed not to happen: 19 Dec audit, 3b1)
-      if (!ready) await settled(160, 320);
+      if (!ready && a) ready = await Promise.race([a.done.then(() => offerAhead(a) || new Promise(() => { })), settled(160, 320).then(() => false)]);
+      else if (!ready) await settled(160, 320);
+      if (!ready) a?.done.then(() => { if (offerAhead(a)) choreo(); });   // (a line so slow that neither was in)
       const waiting = slides ?? []; slides = null;
       for (const a of waiting) if (a[0].isConnected && a[1].isConnected && a[2].isConnected) slide(...a);
       // an album's cover, or a playlist's four-cover square (else its one cover): a playlist opened with no cover flying, unlike an album (owner,

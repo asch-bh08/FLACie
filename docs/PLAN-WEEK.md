@@ -130,3 +130,10 @@ As fast as it can be. "Quicker than before" does not close anything.
 - Mobile data is a main case (4q2): every action is measured on Wi-Fi, 5G, ordinary 4G, a weak signal, and while the phone changes from Wi-Fi to mobile. Counted each time: time, MB used, battery. Fewest trips to the server first (one answer instead of several, the connection kept), then smallest answers (only what changed, covers at the size shown), then quality that follows the signal without a gap: sound first, better quality once the line carries it. A song that plays is never stopped by a page or a cover that loads.
 - For each action: measure, find the largest cost, take it away, measure again. It is finished at its target, or when the report names what limits it (the line, the disk, the decoder) with a number.
 - The list goes from what is used most to least. Each line: before, now, target, on which device.
+
+## Night of 26 to 27 December (4q6): this wins over the release rule until the owner asks for one
+- No website release and no beta in the morning. No release walk, notes, build or smoke run for one. Finished work lands on the shared branch once its own tests are green, and stays there.
+- No waiting and no hanging: while a run goes, the next item. A command that says nothing for 5 minutes is stopped and looked at. The same red test twice: find the cause, or put it down with one line and take the next item.
+- Spare the limit: read parts of files, not whole ones; only the tests the change touches; helpers only for work that is really apart; no reports in between.
+- Each ask is closed with its test (4m7). Tools and tests still to build: radio (stalls, drops, adverts), a jump inside a song, smoothness on a graphics card, playlists count, menus one at a time, even spacing and the middle line of Home, matching badges, lyrics checked before they are shown, Retro's lyrics in step, the VU scale, before pictures in Review, speed on the real phone with a simulated mobile line, the stress test, the idle gaming PC.
+- The owner's test phone: `phone-quiet.sh` first, always (hard rule).

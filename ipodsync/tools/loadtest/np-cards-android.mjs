@@ -63,9 +63,9 @@ async function coverPage() {
 async function page(re) {
   let u = await openNowPlaying();
   const button = (v) => v.filter((x) => re.test(label(x))).sort((a, b) => b.cy - a.cy)[0];
-  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); let o = null; for (let k = 0; k < 5 && !(o = find(await read(), /^Player options/)); k++) { drag(W / 2, H * .85, W / 2, H * .55); await sleep(1000); }   /* the biggest letters: below what the sheet shows at first (27 Dec) */ if (o) { tapNode(o); await sleep(1500); } u = await read(); } }
+  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); let o = null; for (let k = 0; k < 12 && !(o = find(await read(), /^Player options/)); k++) { drag(W / 2, H * .68, W / 2, H * .38); await sleep(1000); }   /* the biggest letters: below what the sheet shows at first; the finger starts above the row that stands still at the sheet's foot (27 Dec) */ if (o) { tapNode(o); await sleep(1500); } u = await read(); } }
   // with the biggest letters the button stands further down in More
-  for (let i = 0; i < 6 && !button(u) && find(u, /^Close$/); i++) { drag(W / 2, H * .85, W / 2, H * .5); await sleep(1200); u = await read(); }
+  for (let i = 0; i < 6 && !button(u) && find(u, /^Close$/); i++) { drag(W / 2, H * .68, W / 2, H * .38); await sleep(1200); u = await read(); }
   const b = button(u); if (!b) return null;
   tapNode(b); await sleep(2500); return read();
 }

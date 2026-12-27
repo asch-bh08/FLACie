@@ -3,6 +3,8 @@
 // and guard against getting slower; they are no result for a real phone (4p8).
 //   node squad/test/check.mjs --walk "tap-steps-android.mjs" --no-wait        next to a release: "page-android.mjs --run tap-steps-android.mjs --old <tag>"
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapNode, tapAt, key, openSongs, onScreen, mediaSession } from './adbui.mjs';
@@ -11,7 +13,17 @@ import { requireMock } from './require-mock.mjs';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const here = path.dirname(fileURLToPath(import.meta.url)), PORT = Number(arg('port', 8298)), TAPS = Number(arg('taps', 4));
 if (arg('adb')) setAdb(arg('adb')); requireEmulator();
-const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '2000'], { stdio: 'ignore', windowsHide: true });
+// every song is a real FLAC of a minute at a CD's own rate (10 MB, as the library's are): with the mock's three small seconds the whole song had come before the player asked how much there was
+const song = (() => {
+  const table = (width, poly) => Array.from({ length: 256 }, (_, i) => { let c = i << (width - 8); for (let k = 0; k < 8; k++) c = c & (1 << (width - 1)) ? (c << 1) ^ poly : c << 1; return c & ((1 << width) - 1); });
+  const t8 = table(8, 0x07), t16 = table(16, 0x8005), crc8 = (b) => b.reduce((c, x) => t8[c ^ x], 0), crc16 = (b) => { let c = 0; for (const x of b) c = ((c << 8) & 0xffff) ^ t16[(c >> 8) ^ x]; return c; };
+  const BLOCK = 4096, RATE = 44100, frames = Math.floor(60 * RATE / BLOCK), info = Buffer.alloc(42), out = [info];
+  info.write('fLaC'); info.writeUInt32BE(0x80000000 + 34 >>> 0, 4); info.writeUInt16BE(BLOCK, 8); info.writeUInt16BE(BLOCK, 10); info.writeBigUInt64BE((BigInt(RATE) << 44n) | (1n << 41n) | (15n << 36n) | BigInt(frames * BLOCK), 18);
+  const part = Buffer.alloc(1 + BLOCK * 2); part[0] = 0x02; for (let i = 0; i < BLOCK; i++) part.writeInt16BE(Math.round(4000 * Math.sin(i * 2 * Math.PI * 40 / BLOCK)), 1 + i * 2);
+  for (let n = 0; n < frames; n++) { const head = [0xff, 0xf8, 0xc9, 0x18, ...(n < 0x80 ? [n] : [0xc0 | (n >> 6), 0x80 | (n & 63)])], body = Buffer.concat([Buffer.from([...head, crc8(head)]), part, part]), end = Buffer.alloc(2); end.writeUInt16BE(crc16(body)); out.push(body, end); }
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tap-steps-')), 'song.flac'); fs.writeFileSync(f, Buffer.concat(out)); return f;
+})();
+const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '2000', '--audio', song], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await requireMock(`http://127.0.0.1:${PORT}`);
@@ -37,10 +49,11 @@ await sleep(3000);
 for (const [name, speed, delay] of LINES) {
   line(speed, delay); await sleep(1500);
   for (const kind of ['tap', 'next']) {
+    if (kind === 'next') { key('KEYCODE_MEDIA_PLAY'); await sleep(2500); }   // Next on a paused player stays paused, and nothing is heard (27 Dec)
     const got = [];
     for (let i = 0; i < TAPS; i++) {
       if (kind === 'tap') {   // other songs each time, never played, so none of them is on the phone already
-        sh('input swipe 540 1700 540 600 350; sleep 0.6; input swipe 540 1700 540 600 350; sleep 1.5', { quiet: true });
+        sh('for i in 1 2 3 4 5; do input swipe 540 1700 540 500 120; sleep 0.3; done; sleep 2', { quiet: true });   // far: the next songs of the last one are on the phone
         const n = (dump() ?? []).find((x) => /^Song \d+$/.test(label(x)) && x.cy > 700 && x.cy < 1700); if (!n) { console.log(`no song on the page: ${onScreen()}`); continue; }
         got.push(await heard(() => tapAt(500, n.cy), 40000));
       } else { await sleep(1500); got.push(await heard(() => key('KEYCODE_MEDIA_NEXT'), 40000)); }

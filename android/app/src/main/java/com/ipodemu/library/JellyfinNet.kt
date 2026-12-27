@@ -59,7 +59,15 @@ object JellyfinNet {
     private val client: OkHttpClient by lazy {
         // a 500-song page with stream facts is a big answer from a busy server: read timeout 45 s, whole call 90 s (a timeout is retried twice at most)
         OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS)
-            .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).followRedirects(true).build()
+            .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).followRedirects(true)
+            // one connection shared by many calls (HTTP/2) that died with the signal is noticed, not waited on by all of them
+            .pingInterval(15, TimeUnit.SECONDS).build()
+    }
+    /** The songs' own calls over the same open connections (4q1): they had a pool of their own (HttpURLConnection's), so a tap on mobile data waited for a new
+     *  connection and its handshake while one to the same server lay open. A whole song may take as long as it plays: no limit on the call, only on a silence. */
+    val songs: OkHttpClient by lazy {
+        client.newBuilder().callTimeout(0, TimeUnit.SECONDS).connectTimeout(com.ipodemu.playback.StreamTimeouts.CONNECT_MS.toLong(), TimeUnit.MILLISECONDS)
+            .readTimeout(com.ipodemu.playback.StreamTimeouts.READ_MS.toLong(), TimeUnit.MILLISECONDS).dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).build()
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

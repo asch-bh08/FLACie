@@ -1,10 +1,16 @@
-import { test, expect, Page, CDPSession } from '@playwright/test';
+import { test as plain, expect, Page, CDPSession } from '@playwright/test';
 import * as fs from 'node:fs';
 import { setupDone } from './setup-done';
+import { ownServer } from './own-server';
 
 // How heavy the website may be (1q4, 25 Dec): one limit per number, and this fails when one is passed. The old speed test only wrote its times down.
 // Bytes and questions are the same on every PC, so those limits are tight (about a tenth above what it is). Time of the processor is not, so it is
 // counted in the browser's own work and has twice the room. A limit goes up only on purpose, with the reason beside it.
+// On a server of its own: Search and Home list what was played and looked for, so the weight hung on which tests happened to run before (a new spec file moves them all).
+const test = plain.extend<object, { own: string }>({
+  own: [async ({}, use) => { const s = await ownServer(); await use(s.base); await s.stop(); }, { scope: 'worker', timeout: 120_000 }],
+  baseURL: async ({ own }, use) => use(own),
+});
 test.use({ locale: 'en-GB', viewport: { width: 1440, height: 900 }, trace: 'off', video: 'off' });   // (a recording costs the page work of its own)
 
 const LIMIT = {   // (beside each: what it was on 25 Dec)

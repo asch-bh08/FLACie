@@ -32,12 +32,12 @@ const search = async (term) => { await box.fill(''); await sleep(300); await box
 async function one(kind, delay, term, title) {
   const row = page.locator(`[data-ahead-key^="${ARTIST_KEY}${title}"]`).first(); for (let i = 0; ; i++) { await search(term); try { await row.waitFor({ timeout: 8000 }); break; } catch (e) { if (i < 3) continue; if (arg('shot')) await page.screenshot({ path: arg('shot') }); throw e; } }   // (typed before the page was live: typed again)
   if (kind !== 'cold') await sleep(4000);
-  const reads = lab.reads.length; await row.getByRole('button', { name: new RegExp('^Play') }).last().click({ noWaitAfter: true });
+  const reads = lab.reads.length; await row.getByRole('button', { name: new RegExp('^Play') }).last().click({ noWaitAfter: true, force: true });
   const t = await page.waitForFunction(() => window.__t.playing && window.__t.tap ? window.__t : null, null, { timeout: 20000, polling: 20 }).then((h) => h.jsonValue()).catch(() => null);
   await page.evaluate(() => window.__main?.pause()); if (!t) { console.log(`${delay} ms ${kind}: NEVER SOUNDED`); return null; }
   if (arg("say")) { console.log(kind, title, Object.entries(t).map(([k, v]) => `${k} ${Math.round(v - t.tap)}`).join(', ')); console.log('   long', JSON.stringify((await page.evaluate(() => window.__long)).map(([a, d]) => [Math.round(a - t.tap), d])), 'net', net.filter((x) => x[0] > t.tap - 50).map((x) => `${Math.round(x[0] - t.tap)}+${x[3] ?? '?'} ${x[1]} ${x[2]}`).join(' | ')); }
   const ask = lab.asks.filter((a) => a.title === title).at(-1), r = (x) => Math.max(0, Math.round(x - t.tap));
-  return { kind, delay, found: ask ? r(ask.done) : 0, page: r(t.loadstart), bytes: r(t.loadedmetadata), ready: r(t.canplay), sound: r(t.playing), reads: lab.reads.length - reads };
+  return { kind, delay, found: ask ? r(ask.done) : 0, page: r(t.loadstart), answer: r((net.find((x) => x[0] >= t.tap - 5 && x[1] === '/api/stream' && x[3] != null) ?? [0, 0, 0, 0]).reduce((a, x, i) => i === 0 || i === 3 ? a + x : a, 0)), bytes: r(t.loadedmetadata), ready: r(t.canplay), sound: r(t.playing), reads: lab.reads.length - reads };
 }
 const ARTIST_KEY = 'Lab Service\\a ';   // (the row's key is artist, line break, title)
 for (const delay of arg('delays', '40,150').split(',').map(Number)) {
@@ -48,7 +48,7 @@ for (const delay of arg('delays', '40,150').split(',').map(Number)) {
       const at = kind === 'again' ? before[i] : ++n; if (kind !== 'again') before.push(at); const g = await one(kind, delay, `tide ${at}`, `Tide ${at} Birch`); if (g) got.push(g); await sleep(700);
     }
     out.rows.push(...got); const m = (k) => mid(got.map((g) => g[k]));
-    console.log(`${LABEL} | ${delay} ms | ${kind} | link found ${m('found')} | page plays ${m('page')} | first bytes ${m('bytes')} | player ready ${m('ready')} | SOUND ${m('sound')} | all ${got.map((g) => g.sound).join(' ')}`);
+    console.log(`${LABEL} | ${delay} ms | ${kind} | link found ${m('found')} | page plays ${m('page')} | server answers ${m('answer')} | first bytes ${m('bytes')} | player ready ${m('ready')} | SOUND ${m('sound')} | all ${got.map((g) => g.sound).join(' ')}`);
   }
 }
 if (arg('log')) fs.copyFileSync(path.join(data, 'server.log'), arg('log'));

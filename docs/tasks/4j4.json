@@ -3,17 +3,17 @@
   {
    "name": "The real big cover breathes softly with the music",
    "web": "4d6-viz-cover.spec: the big cover swells 0.6 to 2.6 percent with a beat and rests between",
-   "phone": null
+   "phone": "np-cards on tablet and lying tablet 27 Dec (52073352403, 52071551231), 21 passed each; phone in 52071420787: playing it swells softly, paused it rests"
   },
   {
    "name": "No cover in, behind or above any graph, at any size; the graphs take that room",
    "web": "4d6-viz-cover.spec: no picture in any graph, one canvas that fills its room, for three graphs at three sizes; the picture layer behind the graphs is gone from the code",
-   "phone": null
+   "phone": "np-cards, same runs: no cover in or above any graph, and the opened graph takes the room to the top of the page: phone, smallest phone, tablet both ways"
   },
   {
    "name": "The switch turns the breathing on or off, on by default",
    "web": "same spec: on by default, off rests, kept after a reload",
-   "phone": null
+   "phone": "np-cards, same runs: on by default, switched off the cover stands still while the song plays, switched on again it moves"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",

@@ -43,7 +43,7 @@ import kotlin.math.ln
  * accept that exposure here. DefaultDataSource (see below) only ever hands this factory http(s)
  * and smb URIs -- file:/content:/asset: local tracks are handled by Android's own readers first. */
 @OptIn(UnstableApi::class)
-private class MultiServerDataSource(private val prefs: Prefs, private val priority: com.ipodemu.library.Priority) : DataSource {
+internal class MultiServerDataSource(private val prefs: Prefs, private val priority: com.ipodemu.library.Priority) : DataSource {
     // a seek over Tailscale can take a few seconds to answer (the default 8 s gave up mid-seek, so these were 15 and 20 s); on a weak line a dead
     // connection then hung for 20 s before the loader tried again (owner, 9 Dec: "infinite load"). Shorter, and the loader retries (NetPatience).
     private val plain = DefaultHttpDataSource.Factory().setConnectTimeoutMs(StreamTimeouts.CONNECT_MS).setReadTimeoutMs(StreamTimeouts.READ_MS)

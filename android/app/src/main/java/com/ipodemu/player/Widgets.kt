@@ -644,13 +644,14 @@ fun ArtImage(key: String?, modifier: Modifier = Modifier, thumb: Boolean = false
     val sc = LocalScheme.current
     val shape = remember(circle, corner) { if (circle) CircleShape else RoundedCornerShape(corner) }
     val img = remember(bmp) { bmp?.asImageBitmap() }
+    // a cover that is there is one drawing: no layer, no box in a box (4l1)
+    if (img != null && !full) { Box(modifier.paintCover(img, shape).fillMaxSize()); return }
     // the placeholder gradient is only drawn while there is no cover: a gradient shader behind every loaded cover was wasted work per row per frame
     Box(modifier.clip(shape), contentAlignment = Alignment.Center) {
         // the big cover crossfades from the small copy to the sharp one, and from one song to the next, instead of jumping
         if (img != null && full) androidx.compose.animation.Crossfade(img, label = "cover", animationSpec = androidx.compose.animation.core.tween(if (Tweaks.motion) 260 else 0)) {
             Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        else if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else com.ipodemu.library.LiveRadio.standIn(key)?.let { StationFace(it) } ?: run {
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(sc.onBg.copy(alpha = .16f), sc.onBg.copy(alpha = .05f)))))
             GlyphIcon(Glyph.NOTE, Modifier.fillMaxSize(0.42f), sc.onBg.copy(alpha = .35f))
@@ -731,10 +732,12 @@ fun RemoteArtImage(url: String?, modifier: Modifier = Modifier, corner: Dp = 8.d
         if (url == null || bmp != null) return@LaunchedEffect
         RemoteArt.load(ctx, url)?.let { bmp = it }
     }
-    Box(modifier.clip(RoundedCornerShape(corner)).background(Brush.linearGradient(listOf(sc.onBg.copy(alpha = .16f), sc.onBg.copy(alpha = .05f)))), contentAlignment = Alignment.Center) {
-        val b = bmp
-        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else GlyphIcon(Glyph.NOTE, Modifier.fillMaxSize(0.42f), sc.onBg.copy(alpha = .35f))
+    val ground = Brush.linearGradient(listOf(sc.onBg.copy(alpha = .16f), sc.onBg.copy(alpha = .05f))); val shape = remember(corner) { RoundedCornerShape(corner) }
+    // (its ground stays under it: a picture off the internet can have holes)
+    val img = remember(bmp) { bmp?.asImageBitmap() }
+    if (img != null) { Box(modifier.background(ground, shape).paintCover(img, shape).fillMaxSize()); return }
+    Box(modifier.clip(shape).background(ground), contentAlignment = Alignment.Center) {
+        GlyphIcon(Glyph.NOTE, Modifier.fillMaxSize(0.42f), sc.onBg.copy(alpha = .35f))
     }
 }
 

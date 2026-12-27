@@ -229,6 +229,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     // 26 Nov): the stage's top colour is carried up through it, so the screen reads as one from the very top
     val statusPx = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toFloat() }
     val navPx = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toFloat() }
+    androidx.compose.runtime.DisposableEffect(statusPx, navPx) { nav.grounds.player = statusPx to navPx; onDispose { nav.grounds.player = null } }
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
         drawRect(calmBrush(palette, coloured, -statusPx, size.height + statusPx + navPx), topLeft = androidx.compose.ui.geometry.Offset(0f, -statusPx - 1f), size = androidx.compose.ui.geometry.Size(size.width, size.height + statusPx + navPx + 2f))
     }.drawWithContent {

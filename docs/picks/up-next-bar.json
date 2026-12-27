@@ -1,0 +1,39 @@
+{
+ "id": "up-next-bar",
+ "item": "4n3",
+ "title": "Up next in the bottom bar on a PC",
+ "question": "Where does the Up next line go, so the whole name fits? Five ways; switch between short, usual and long names, and back to how it is now. Only the PC changes: the phone's line is already as wide as the screen.",
+ "options": [
+  {
+   "key": "A",
+   "name": "DJ and mic go right",
+   "what": "Up next is two and a half times as wide. The DJ and the mic move to the right side, so both sides are about as full and Play stays in the middle.",
+   "mockup": "docs/mockups/up-next-bar/a.html"
+  },
+  {
+   "key": "B",
+   "name": "All left, a gap on the right",
+   "what": "No button changes its order. Up next grows, the play buttons move along to the right, and the open space between them and the heart stays.",
+   "mockup": "docs/mockups/up-next-bar/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Up next after the play buttons",
+   "what": "It stands on the right, where the song after this one comes: beside Next and Repeat. The heart goes to the left in its place. Play stays in the middle. The longest names still have to glide.",
+   "mockup": "docs/mockups/up-next-bar/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Up next alone on the left",
+   "what": "The whole left side is the next song, with its cover, and every button stands together on the right. The volume is a button that opens its slider.",
+   "mockup": "docs/mockups/up-next-bar/d.html"
+  },
+  {
+   "key": "E",
+   "name": "A line of its own",
+   "what": "Up next stands over the play buttons, in the middle, as wide as the name needs. No button moves; the bar is 44 px higher.",
+   "mockup": "docs/mockups/up-next-bar/e.html"
+  }
+ ],
+ "recommend": "A"
+}

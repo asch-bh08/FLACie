@@ -8,11 +8,12 @@ test.use({ serviceWorkers: 'allow', viewport: { width: 1280, height: 800 } });
 test.describe.configure({ timeout: 120_000 });
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 const TO = Number(process.env.WEB_PORT || 0);
-let web = '', hold = 0, homes = 0, down = false, line: net.Server;
+let web = '', hold = 0, homes = 0, down = false, line: net.Server; const open = new Set<net.Socket>();
+const cut = () => { down = true; for (const c of open) c.destroy(); };
 test.beforeAll(async ({}, info) => {
   const to = TO || Number(new URL(info.project.use.baseURL!).port);
   line = net.createServer((c) => {
-    if (down) { c.destroy(); return; }
+    if (down) { c.destroy(); return; } open.add(c); c.on('close', () => open.delete(c));
     const o = net.connect(to, '127.0.0.1'); let turn = Promise.resolve();
     c.on('data', (b) => { const home = /^GET \/ HTTP/.test(b.subarray(0, 12).toString('latin1')); if (home) homes++; const wait = home ? hold : 0; turn = turn.then(async () => { if (wait) await new Promise((r) => setTimeout(r, wait)); if (!o.destroyed) o.write(b); }); });
     o.on('data', (b) => c.write(b)); c.on('close', () => o.destroy()); o.on('close', () => c.end()); c.on('error', () => o.destroy()); o.on('error', () => c.destroy());
@@ -23,9 +24,9 @@ test.afterAll(async ({ request }) => { line.close(); await request.get(`${MOCK}/
 test.beforeEach(async ({ context }) => {
   hold = 0; down = false;
   // every kept Home that is ever put into a page says so, also in a page that is gone a moment later
-  await context.addInitScript(() => { new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if ((n as Element).className === 'home-last') console.log('KEPT HOME SHOWN'); }).observe(document, { childList: true, subtree: true }); });
+  await context.addInitScript(() => { new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if ((n as Element).className === 'home-last') console.log('KEPT HOME SHOWN ' + JSON.parse(localStorage.getItem('flacie.home') || '{}').who); }).observe(document, { childList: true, subtree: true }); });
 });
-const shown = (page: Page) => { const l: string[] = []; page.on('console', (m) => { if (m.text() === 'KEPT HOME SHOWN') l.push(page.url()); }); return l; };
+const shown = (page: Page) => { const l: string[] = []; page.on('console', (m) => { if (m.text().startsWith('KEPT HOME SHOWN')) l.push(m.text().split(' ')[3]); }); return l; };
 async function signIn(page: Page, name = 'tester') {
   await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill(name); await page.locator('#password').fill('pw');
   await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
@@ -66,16 +67,17 @@ test('a link of the last Home works before the server has answered; every other 
 });
 
 test('signed out, or another person signed in here: the last Home is never on the screen', async ({ context, browser }) => {
-  const page = await ready(context), l = shown(page); const mine = (await page.evaluate(() => localStorage.getItem('flacie.home')))!; expect(mine.length).toBeGreaterThan(1000);
+  const page = await ready(context), l = shown(page); const mine = (await page.evaluate(() => localStorage.getItem('flacie.home')))!; expect(mine.length).toBeGreaterThan(1000); const who = JSON.parse(mine).who; expect(who).toMatch(/^[0-9a-f]{24}$/);   // (the next person's own last Home may well be shown to them)
   const kept = () => page.evaluate(() => localStorage.getItem('flacie.home')), put = () => page.evaluate((v) => localStorage.setItem('flacie.home', v), mine);
   // signed out by the button: gone from the browser
   await page.evaluate(() => { const f = document.createElement('form'); f.method = 'post'; f.action = '/auth/logout'; document.body.append(f); f.submit(); });
   await page.waitForURL(/\/login/); expect(await kept()).toBeNull(); expect((await context.cookies(web)).map((c) => c.name)).not.toContain('flacie.who');
   // even if it had stayed behind: not for somebody signed out …
   await put(); hold = 1200; await page.goto(web + '/'); await expect(page).toHaveURL(/\/login/); expect(l).toEqual([]); expect(await kept()).toBeNull();
+  l.length = 0;
   // … and not for the next person, neither at the sign-in itself nor at any opening after it
-  await put(); await page.evaluate(() => 0); hold = 0; await page.locator('#jf-form').waitFor(); await signInHere(page, 'listener', put); await live(page); expect(l).toEqual([]);
-  await put(); hold = 1200; await page.goto(web + '/'); await live(page); expect(l).toEqual([]); expect(await page.evaluate(() => JSON.parse(localStorage.getItem('flacie.home') || '{}').who || '')).not.toBe(JSON.parse(mine).who);
+  await put(); await page.evaluate(() => 0); hold = 0; await page.locator('#jf-form').waitFor(); await signInHere(page, 'listener', put); await live(page); expect(l).not.toContain(who);
+  await put(); hold = 1200; await page.goto(web + '/'); await live(page); expect(l).not.toContain(who); expect(await page.evaluate(() => JSON.parse(localStorage.getItem('flacie.home') || '{}').who || '')).not.toBe(JSON.parse(mine).who);
   hold = 0;
   // a browser never signed in: the ordinary way to the sign-in page
   const other = await browser.newContext({ serviceWorkers: 'allow' }), p2 = await other.newPage(); await p2.goto(web + '/'); await expect(p2).toHaveURL(/\/login/); await expect(p2.locator('.home-last')).toHaveCount(0); await other.close();
@@ -83,21 +85,22 @@ test('signed out, or another person signed in here: the last Home is never on th
 test('an account whose sign-in the music server has taken back: signed out here, and its last Home is not shown to its next sign-in either', async ({ context, request }) => {
   const page = await ready(context, 'dropped'), l = shown(page), mine = (await page.evaluate(() => localStorage.getItem('flacie.home')))!; const who = JSON.parse(mine).who;
   await request.get(`${MOCK}/__revoke?on=1`);
-  // (the server learns of it when it next asks: from then on the browser is signed out)
-  await expect.poll(async () => { await page.goto(web + '/songs').catch(() => { }); return new URL(page.url()).pathname; }, { timeout: 40_000 }).toBe('/login');
+  // (the server learns of it at the next song: from then on the browser is signed out)
+  await page.goto(web + '/artist/Aurora%20Vale'); await live(page); await page.getByRole('button', { name: /^Play/ }).first().click();
+  await page.waitForURL((u) => u.pathname.startsWith('/login'), { timeout: 30_000 });
   expect(await page.evaluate(() => localStorage.getItem('flacie.home'))).toBeNull(); expect((await context.cookies(web)).map((c) => c.name)).not.toContain('flacie.who');
-  await request.get(`${MOCK}/__revoke`); const n = l.length; await signInHere(page, 'dropped', () => page.evaluate((v) => localStorage.setItem('flacie.home', v), mine)); await live(page);
+  await request.get(`${MOCK}/__revoke`); l.length = 0; await signInHere(page, 'dropped', () => page.evaluate((v) => localStorage.setItem('flacie.home', v), mine)); await live(page);
   expect((await context.cookies(web)).find((c) => c.name === 'flacie.who')!.value).not.toBe(who);   // the same person, another sign-in
-  await page.evaluate((v) => localStorage.setItem('flacie.home', v), mine); await page.goto(web + '/'); await live(page); expect(l.length).toBe(n);
+  await page.evaluate((v) => localStorage.setItem('flacie.home', v), mine); await page.goto(web + '/'); await live(page); expect(l).not.toContain(who);
 });
 
 test('the server cannot be reached: the browser says so; signed out, nothing of Home is shown even then', async ({ context }) => {
   const page = await ready(context), l = shown(page), mine = (await page.evaluate(() => localStorage.getItem('flacie.home')))!;
-  down = true; await page.goto(web + '/', { waitUntil: 'commit' }).catch(() => { }); await expect.poll(() => page.evaluate(() => document.querySelector('.app, .home-last') ? 'home' : location.protocol), { timeout: 15_000 }).toBe('chrome-error:');
+  cut(); await page.goto(web + '/', { waitUntil: 'commit' }).catch(() => { }); await expect.poll(() => page.evaluate(() => document.querySelector('.app, .home-last') ? 'home' : location.protocol), { timeout: 15_000 }).toBe('chrome-error:');
   down = false; await page.goto(web + '/'); await live(page); await expect(page.locator('body > .app .home-tri')).toBeVisible();   // back as ever
   await page.evaluate(() => { const f = document.createElement('form'); f.method = 'post'; f.action = '/auth/logout'; document.body.append(f); f.submit(); }); await page.waitForURL(/\/login/);
   await page.evaluate((v) => localStorage.setItem('flacie.home', v), mine); const n = l.length;
-  down = true; await page.goto(web + '/').catch(() => { }); await expect.poll(() => page.evaluate(() => location.protocol)).toBe('chrome-error:'); expect(l.length).toBe(n);
+  cut(); await page.goto(web + '/').catch(() => { }); await expect.poll(() => page.evaluate(() => location.protocol)).toBe('chrome-error:'); expect(l.length).toBe(n);
 });
 
 async function signInHere(page: Page, name: string, left: () => Promise<unknown>) {

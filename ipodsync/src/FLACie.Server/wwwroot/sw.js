@@ -55,7 +55,7 @@ const again = () => { window.__homeLast?.b.remove(); location.reload(); };
 self.addEventListener("fetch", (e) => {
   const q = e.request, u = new URL(q.url); if (q.mode !== "navigate" || q.method !== "GET" || u.pathname !== "/" || u.search) return;
   const net = (async () => (await e.preloadResponse) || fetch(q))(); net.catch(() => { });
-  if (q.isReloadNavigation || q.cache === "reload" || q.cache === "no-cache" || Date.now() < past) { e.respondWith(net); return; }
+  if (q.isReloadNavigation || q.cache === "reload" || q.cache === "no-cache" || Date.now() < past) { past = 0; e.respondWith(net); return; }
   e.respondWith((async () => {
     const [who, kept] = await Promise.all([self.cookieStore.get("flacie.who"), caches.match(KEY).then((r) => r?.json())]).catch(() => []);
     if (!who?.value || !kept) return net;

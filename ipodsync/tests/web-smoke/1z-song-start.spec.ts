@@ -21,13 +21,14 @@ async function signIn(page: Page) {
 
 test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__stream?first=0`); await request.get(`${MOCK}/__tunes?on=0`); });
 
+// (not Brass Album 1: 1o0-album-whole on the same server leaves it with a second song the library lacks, and nothing is read ahead for that)
 test('Next starts the next song without waiting for its first byte again', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await request.get(`${MOCK}/__tunes?on=1`);   // songs of 45 s: the usual 3 s one ended by itself about when Next was pressed (23 Dec)
   await request.get(`${MOCK}/__stream?first=1500`);
-  await page.goto('/artist/Brass%20Monkeys');
-  await page.getByRole('link', { name: /Brass Album/ }).first().click();
+  await page.goto('/artist/Cobalt%20Sky');
+  await page.getByRole('link', { name: /Cobalt Album/ }).first().click();
   await page.locator('.tracks .track-main').first().click();
   await expect.poll(() => page.evaluate(() => (window as any).__flaciePlayingAt || 0), { timeout: 15000 }).toBeGreaterThan(0);
   // the early read of the next song has gone out (started once this one can play) and had time to come back
@@ -115,7 +116,7 @@ test('a finger that rests on a song starts its read, one that scrolls does not',
 // Next waited up to 4 s for it. The server keeps it and sends nothing.
 test('the next song is read ahead without a byte of it coming here', async ({ page, request }) => {
   await signIn(page); await request.get(`${MOCK}/__tunes?on=1`);
-  await page.goto('/artist/Brass%20Monkeys'); await page.getByRole('link', { name: /Brass Album/ }).first().click();
+  await page.goto('/artist/Cobalt%20Sky'); await page.getByRole('link', { name: /Cobalt Album/ }).first().click();
   const early = page.waitForResponse((r) => r.url().includes('pre=1'), { timeout: 20000 });
   await page.locator('.tracks .track-main').first().click();
   const r = await early; expect(r.status()).toBe(204); expect(r.url()).toContain('none=1');

@@ -55,7 +55,7 @@
                 @if (Player.Dj is not null)
                 {
                     var djOn = Player.DjOn;
-                    <button class="icon-btn bar-dj @(djOn ? "on" : "")" data-pip="dj" @onclick="Player.ToggleDjPanel" aria-label="DJ" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ is on: open its settings" : "DJ is off: open its settings")"><Icon Name="dj" Size="20" /></button>
+                    <button class="icon-btn bar-dj @(djOn ? "on" : "")" data-pip="dj" @onclick="Player.ToggleDjPanel" aria-label="DJ" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ is on: open its panel" : "DJ is off: open its panel")"><Icon Name="dj" Size="20" /></button>
                 }
                 <DjMic Class="icon-btn" Size="20" />
                 @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="liveNow" Class="icon-btn fav" Pip="heart" /> }
@@ -261,7 +261,7 @@
             case "open" when arg is "artist" or "album" or "share":
                 if (song is null) return live ? "The station hasn’t named this song." : "Nothing’s playing yet.";
                 if (arg == "share") { await DjShare.ShareAsync(Session, "song", song.Title, [song]); return null; }
-                To(arg == "album" ? "/album/" + Uri.EscapeDataString(song.AlbumKey) : "/artist/" + Uri.EscapeDataString(song.AlbumArtist.Length > 0 ? song.AlbumArtist : song.Artist)); return null;
+                To(arg == "album" ? "/album/" + Uri.EscapeDataString(song.AlbumKey) : "/artist/" + Uri.EscapeDataString(song.PageArtist)); return null;
             case "open" when arg == "mini":
                 if (!pipOk) return "This browser can’t show the mini player.";
                 await TogglePip(); return pipOn ? null : "Press the mini player button for that: browsers only open it from a press.";
@@ -490,8 +490,10 @@
         _ = InvokeAsync(async () => { DjToast.Show(text); try { await PageJs.InvokeVoidAsync("flacie.djPlay", url, text, url is null, 0, 0); } catch (Exception) { } });
     }
     public override void Dispose() { UnhookPipLyrics(); liveTimer?.Dispose(); if (Session is not null) Session.NewsCame -= OnNews; if (Live is { } jl) jl.Jam.Notice -= OnJam; barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; Player.ProblemOver -= OnProblemOver; Player.CoverAsked -= OnCoverAsked; base.Dispose(); }
+    string? shownSong;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (Player.Current?.Path != shownSong) { if (shownSong is { } left) DjToast.SongLeft(left); shownSong = Player.Current?.Path; }
         if (Player.Current is { } cur)
         {
             // the bar's colours come from the cover, read once per cover in the browser (flacie.js npAccent)

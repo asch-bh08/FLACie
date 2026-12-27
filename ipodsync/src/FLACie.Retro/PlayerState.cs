@@ -744,6 +744,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     [JSInvokable] public void OnState(bool playing) { Playing = playing; if (playing) { SleepRanOut(); ProblemOver?.Invoke(AwaySays); } PlayTick(); Changed?.Invoke(); }
     /// <summary>Said after a restart that stopped the music (4j6). Gone as soon as it plays: "press play" is not left standing once it was pressed.</summary>
     public const string AwaySays = "FLACie was away for a moment. Press play to go on.";
+    const string SlowSays = "Weak signal: waiting for the music";
     public event Action<string>? ProblemOver;
     [JSInvokable] public async Task OnEnded()
     {
@@ -761,7 +762,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     [JSInvokable] public async Task OnStreamProblem(string why, string next)
     {
         var title = Current?.Title;
-        if (why == "slow") { if (Playing) Problem?.Invoke("Weak signal: waiting for the music"); return; }
+        // (said until the sound is back: it stood there for its whole 8 s, over music that played; 4n1)
+        if (why == "slow") { if (next == "over") ProblemOver?.Invoke(SlowSays); else if (Playing) Problem?.Invoke(SlowSays); return; }
         // a song that failed to load every time it was asked for (not a Jellyfin that went quiet): said, then skipped. It used to be skipped without a
         // word, so a song that never started looked like the player jumping ahead by itself (owner, 25 Nov)
         if (why == "play" && next == "skip") { Problem?.Invoke(title is null ? "A song wouldn't play, so it was skipped" : $"“{title}” wouldn't play, so it was skipped"); await OnEnded(); return; }

@@ -16,6 +16,9 @@ public sealed record Track(
 {
     /// <summary>Worked out once per song (Quick picks asks for it of every song in the library, several times).</summary>
     public string AlbumKey => albumKeys.GetValue(this, t => Matching.PrimaryArtist(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist) + "|" + Matching.AlbumNorm(t.Album));
+    /// <summary>Whose page this song is on: the album's artist, or its own where the album says "Various Artists" or nothing (nobody's page; 4n1). The same choice as the
+    /// library's own list of artists makes, so the page is there.</summary>
+    public string PageArtist => DjText.NoName(AlbumArtist) ? Artist : AlbumArtist;
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, string> albumKeys = new();
 }
 

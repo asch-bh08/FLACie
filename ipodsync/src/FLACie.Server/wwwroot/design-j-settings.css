@@ -77,7 +77,11 @@
 /* ---- wide screens: the cards fill the width in two columns instead of one narrow column on the left ---- */
 @media (min-width: 1280px) {
   .sp { max-width: 1400px; }
-  /* Settings and Server admin: the title, sub-nav, finder and the full-width admin blocks run across the page; the setting cards
+  /* Settings: the sections one under another, in the order and the width of the list above them (4n1). They ran down two or three newspaper columns, each cut
+     to a third of the page and in no order the list tells */
+  body .sp.sp-list { max-width: 860px; }
+  .sp.sp-list > .panel.set { max-width: none; }
+  /* Server admin: the title, sub-nav, finder and the full-width admin blocks run across the page; the setting cards
      flow down two balanced columns in their usual order, each card kept whole. These pages carry a class (sp-cols, sp-hero, sp-devices) instead
      of being found with :has(): those :has() rules made the browser restyle every element on every page each time a song started (a tenth of a
      second of stutter on a big Albums page). ":is(.sp-cols, #sp-never)" weighs what ":has(> #playback)" weighed, so every rule wins as before. */

@@ -70,6 +70,17 @@ window.flacie = (() => {
     else if (el.matches('.home-hero')) { theme.home = v; if (!theme.song) themePaint(false); }
     accentWear(el, v);
   };
+  // Now Playing wears its song's colours from its first moment (4n1): it was drawn in the page's, or in the default teal and orange, and turned from those to the song's
+  // over a second. The bar under it has them already; a cover not read yet gives greys, so there is no colour to turn from.
+  const UNREAD = { a: 'rgb(190, 190, 190)', b: 'rgb(70, 70, 74)', from: 'waiting', ground: 'rgb(28, 28, 31)', tone: 'rgb(56, 56, 60)', tonefg: 'rgb(236, 236, 238)', pal: null };
+  const accentFirst = (np) => {
+    if (np.dataset.accent) return;
+    const url = document.querySelector('section.player')?._accUrl;
+    const v = url === null ? null : accentKnown.get(url) || UNREAD;
+    accentWear(np, v); if (v === UNREAD) delete np.dataset.accent;
+  };
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) { if (n.matches('.np.ls')) accentFirst(n); else if (n.firstElementChild) n.querySelectorAll('.np.ls').forEach(accentFirst); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
   const accentWear = (el, v) => {
     v = v || ACCENT_DEFAULT;
     const st = el.style;
@@ -489,7 +500,7 @@ window.flacie = (() => {
   // __flaciePlayingAt: when sound last started, for the song-start timing test (1z-song-start)
   audio.addEventListener("playing", () => { failures = 0; jfTries = 0; jfSkips = 0; cutOff = false; window.__flaciePlayingAt = performance.now(); });
   // the music stopped to wait for the line: said once it has lasted 3 s, at most once a minute (3s5). Not live radio, which says so itself
-  let slowTimer = 0, slowSaid = -60000;
+  let slowTimer = 0, slowSaid = -60000, slowUp = false;
   const slowOver = () => { clearTimeout(slowTimer); slowTimer = 0; };
   audio.addEventListener("waiting", () => {
     if (slowTimer || !audio.src || isLive(audio.src)) return;
@@ -497,10 +508,18 @@ window.flacie = (() => {
     slowTimer = setTimeout(() => {
       slowTimer = 0;
       if (audio.src !== src || audio.paused || audio.readyState >= 3 || performance.now() - slowSaid < 60000) return;
-      slowSaid = performance.now(); send("OnStreamProblem", "slow", "wait");
+      slowSaid = performance.now(); slowUp = true; send("OnStreamProblem", "slow", "wait");
     }, 3000);
   });
   for (const e of ["playing", "pause", "emptied", "ended"]) audio.addEventListener(e, slowOver);
+  // and taken away once half a second of the song has sounded since (4n1). Counted in the song's own time: one look 500 ms after "playing" came too early on a
+  // slow start, and nothing looked again
+  let slowFrom = 0;
+  for (const e of ["waiting", "playing", "seeked"]) audio.addEventListener(e, () => { slowFrom = audio.currentTime; });
+  audio.addEventListener("timeupdate", () => {
+    if (!slowUp || audio.seeking || audio.currentTime - slowFrom < 0.5) return;
+    slowUp = false; send("OnStreamProblem", "slow", "over");
+  });
   // why a song that sent nothing failed: "jellyfin" when Jellyfin did not answer it in time (an audio element never sees the HTTP status, so the server is asked)
   const failedWhy = async (src) => {
     try {

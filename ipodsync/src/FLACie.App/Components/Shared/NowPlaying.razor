@@ -21,7 +21,7 @@
                 @if (Player.Dj is not null)
                 {
                     var djTop = Player.DjOn;
-                    <button class="ls-icon ls-glass ls-dj ls-phone-top @(djTop ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djTop ? "true" : "false")" title="@(djTop ? "DJ is on: open its settings" : "DJ is off: open its settings")"><Icon Name="dj" Size="24" /></button>
+                    <button class="ls-icon ls-glass ls-dj ls-phone-top @(djTop ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djTop ? "true" : "false")" title="@(djTop ? "DJ is on: open its panel" : "DJ is off: open its panel")"><Icon Name="dj" Size="24" /></button>
                 }
                 <span class="ls-phone-top ls-top-mic"><DjMic Class="ls-icon ls-glass" Size="24" /></span>
                 @* (the sliders button is gone: its options are in ⋯ More, owner 12 Dec) *@
@@ -89,7 +89,7 @@
                         @if (station is { } sn) { <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE</b><span>@sn.Name</span></p> }
                         <h2 class="@(t.Title.Length > 44 ? "long longer" : t.Title.Length > 26 ? "long" : "")" title="@Lib.DisplayTitle(t)">@Lead(t.Title)<i>@Last(t.Title)</i>@if (Lib.VersionNote(t) is { } ver) { <small class="ver-note"> (@ver)</small> }</h2>
                         <div class="ls-byline">
-                            <p class="ls-artist"><a href="/artist/@Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true">@t.Artist</a>@if (AlbumOf(t).Length > 0) { <span class="ls-album"> · <a href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true">@AlbumOf(t)</a></span> }</p>
+                            <p class="ls-artist"><a href="/artist/@Uri.EscapeDataString(t.PageArtist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true">@t.Artist</a>@if (AlbumOf(t).Length > 0) { <span class="ls-album"> · <a href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true">@AlbumOf(t)</a></span> }</p>
                             @* the artist has its line to itself; under it one chip for the file: what it is (or Hi-Res) and its sampling, nothing
                                until this song's own facts are in, and no source word (3t2): Jellyfin's own mark says where it plays from (4d2) *@
                             <span class="ls-chips" data-says>
@@ -128,7 +128,7 @@
                         @if (Player.Dj is not null)
                         {
                             var djOn = Player.DjOn;
-                            <button class="ls-plain ls-dj @(djOn ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ is on: open its settings" : "DJ is off: open its settings"). Hold, or right-click, for Settings → DJ."><Icon Name="dj" Size="22" /></button>
+                            <button class="ls-plain ls-dj @(djOn ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ is on: open its panel" : "DJ is off: open its panel"). Hold, or right-click, for Settings → DJ."><Icon Name="dj" Size="22" /></button>
                         }
                         <button class="ls-plain ls-shuf @(Player.Shuffle && !NoOrder ? "on" : "")" disabled="@NoOrder" @onclick="() => { Player.PressShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="22" /></button>
                         <button class="ls-pillbtn ls-prev" disabled="@(station is not null)" @onclick="Player.Prev" aria-label="Previous" title="Previous"><Icon Name="prev" Size="24" /></button>
@@ -417,7 +417,7 @@
                 @if (Player.Dj is not null)
                 {
                     var djDock = Player.DjOn;
-                    <button class="ls-dbtn ls-dj @(djDock ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djDock ? "true" : "false")" title="@(djDock ? "DJ is on: open its settings" : "DJ is off: open its settings"). Right-click for Settings → DJ."><Icon Name="dj" Size="22" /><span>DJ</span></button>
+                    <button class="ls-dbtn ls-dj @(djDock ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djDock ? "true" : "false")" title="@(djDock ? "DJ is on: open its panel" : "DJ is off: open its panel"). Right-click for Settings → DJ."><Icon Name="dj" Size="22" /><span>DJ</span></button>
                 }
                 <span class="ls-dbtn-wrap ls-dock-mic"><DjMic Class="ls-dbtn" Size="22" Word="Mic" /></span>
                 @* on a PC the times round sit in the bar, between the mic and shuffle (owner, 12 Dec: "…") *@
@@ -565,7 +565,7 @@
         else { try { await Js.InvokeVoidAsync("flacie.unwatchOutside"); } catch (Exception) { } }
     }
     // a link out of the player keeps its #now-playing history entry, so Back returns to the full-screen player you came from
-    Task GoArtist(Track t) => Go("/artist/" + Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist));
+    Task GoArtist(Track t) => Go("/artist/" + Uri.EscapeDataString(t.PageArtist));
     Task GoAlbum(Track t) => Go("/album/" + Uri.EscapeDataString(t.AlbumKey));
     Task Go(string url) { CloseMore(); Nav.NavigateTo(url); return Task.CompletedTask; }
     const string DjSettingsUrl = "/settings#dj";
@@ -573,6 +573,7 @@
     async Task GoDjSettings()
     {
         CloseMore();
+        Player.CloseDjPanel();   // open already, it stayed on top of the Settings page this goes to (4n1)
         try { await Js.InvokeVoidAsync("flacie.npGo", DjSettingsUrl); } catch (Exception) { await OnClose.InvokeAsync(); Nav.NavigateTo(DjSettingsUrl); }
     }
     async Task GoSettings()
@@ -709,7 +710,7 @@
                 @if (at == "p" && Player.UpNext(1).Any()) { <button role="menuitem" @onclick='() => { more = false; Open("queue"); }'><Icon Name="queue" Size="20" />Up next</button> }
                 @* there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row (3z5, 23 Dec) *@
                 @if (TimingRow(t)) { var moved = LyricsSvc.Nudge(t); <button role="menuitem" @onclick="() => OpenTiming(t)"><Icon Name="clock" Size="20" />Lyrics timing @if (moved != 0) { <small class="menu-val">@LyricsTiming.Describe(moved)</small> }</button> }
-                <a role="menuitem" href="/artist/@Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)</small></a>
+                <a role="menuitem" href="/artist/@Uri.EscapeDataString(t.PageArtist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@t.PageArtist</small></a>
                 @if (t.Album.Length > 0) { <a role="menuitem" href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@t.Album</small></a> }
                 <button role="menuitem" @onclick='async () => { CloseMore(); await Sharing.ShareAsync(Session, "song", t.Title, [t]); }'><Icon Name="share" Size="20" />Share</button>
                 @* with Share: on a jam or a live station, invite people to it (2h0: "…") *@

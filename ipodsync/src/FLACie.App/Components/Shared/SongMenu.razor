@@ -142,7 +142,7 @@
         var p = Session.CreatePlaylist(newName.Trim()); newName = "";
         Toast.Added(Session, p, Song, SaveProfile); _ = Close();
     }
-    string ArtistKey => Song.AlbumArtist.Length > 0 ? Song.AlbumArtist : Song.Artist;
+    string ArtistKey => Song.PageArtist;
     // administrators only: a Hi-Res copy of a song already in the library (saved beside it; the normal download runs instead only when asked for from Search)
     bool HiResAllowed => AdminAccess.Is(Session, Conf) && Downloads.Allowed && Session.Services.SoulseekReady && !Song.Path.Contains("[Hi-Res]", StringComparison.OrdinalIgnoreCase);
     void Sub(string which) { direct = false; sub = sub == which ? "" : which; if (which == "pl") more = false; }

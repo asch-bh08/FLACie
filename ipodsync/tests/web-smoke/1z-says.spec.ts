@@ -18,6 +18,8 @@ const heart = (page: Page) => page.locator('.track').first().locator('button[ari
 for (const [w, h] of [[360, 780], [1440, 900]] as const)
   test(`the bar, then the chip, says a short message and goes back, at ${w}x${h}`, async ({ page }) => {
     await open(page, w, h);
+    // the test songs last 3 s: kept playing, as what is said about a song goes when that song does (4n1)
+    await page.evaluate(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
     // nothing playing: the pop-up, as before
     await heart(page).click(); await expect(page.locator('.toast')).toBeVisible(); await expect(page.locator('.toast')).not.toHaveAttribute('data-quiet', '');
     await expect(page.locator('.toast')).toHaveCount(0, { timeout: 5_000 });

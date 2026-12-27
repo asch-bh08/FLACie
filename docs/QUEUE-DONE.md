@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4s6** [DONE: 4b0bcc443, live 27 Dec 18:40, b149.117: FLAC and Jellyfin's mark in the theme colour, Hi-Res gold; S10, BesideMarkTest, 4p5 specs] (owner, 27 Dec ~17:23): So: The FLAC and Jellyfin labels follow the theme colour as before, not green, on Now Playing, rows and everywhere, web and phone
 - [x] **4s5** [DONE: 4b0bcc443, live 27 Dec 18:40, b149.117: Up next between play controls and the four buttons; S10, 4s-now-playing and fits-all specs] (owner, 27 Dec ~17:23): So: The Up next line goes back between the play controls and the row of buttons; find what moved it
 - [x] **4s4** [DONE: 4b0bcc443, live 27 Dec 18:40, b149.117: no arrows for a finger, swipe works; S10 and 4s-now-playing.spec (a mouse keeps them)] (owner, 27 Dec ~17:23): So: Remove the arrows that change the graph on the phone: swiping does it
 - [x] **4s3** [DONE: 4b0bcc443, live 27 Dec 18:40, b149.117: under a graph a swipe on the seek line changes the graph, only the handle or a tap seeks; tried on the S10 and 4s-now-playing.spec] (owner, 27 Dec ~17:23): So: Swiping between graphs must never seek the song by accident

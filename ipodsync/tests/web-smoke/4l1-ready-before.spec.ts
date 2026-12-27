@@ -3,10 +3,11 @@ import { test, expect, Page } from '@playwright/test';
 // 4l1, part 3 (27 Dec): the first 32 KB of the songs in sight and up next are kept by the server once the list is at rest, so a tapped one begins without
 // waiting for the music server. (Pages asked for ahead: 4l1-page-ahead.spec.ts. Back shows the page as it was: 4l1-kept-pages.spec.ts.)
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
-async function signIn(page: Page) {
+// (two people hardly any other test signs in as: the starts are kept per person for ten minutes, and those of a test before this one are not asked for again)
+async function signIn(page: Page, name: string) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
-  await page.locator('#user').fill('tester');
+  await page.locator('#user').fill(name);
   await page.locator('#password').fill('pw');
   await page.locator('#jf-form button[type="submit"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
@@ -14,11 +15,11 @@ async function signIn(page: Page) {
 const open = async (page: Page, to: string) => { await page.goto(to); await page.locator('html[data-live]').waitFor({ state: 'attached' }); };
 
 test('songs in sight have their first bytes at once, whole and in order, and nothing is sent ahead to the page', async ({ page, request }) => {
-  await signIn(page);
+  await signIn(page, 'sharer');
   try {
     await request.get(`${MOCK}/__tunes?on=1`);
     await request.post(`${MOCK}/__reset`);
-    const starts = page.waitForResponse((r) => /\/stream\/starts\?/.test(r.url()));
+    const starts = page.waitForResponse((r) => /\/stream\/starts\?/.test(r.url()) && new URL(r.url()).searchParams.getAll('p').length > 2);
     await open(page, '/songs'); await page.locator('.track[data-song]').first().waitFor();
     const r = await starts; expect(r.status()).toBe(204);
     const asked = new URL(r.url()).searchParams.getAll('p'); expect(asked.length).toBeGreaterThan(2); expect(asked.length).toBeLessThanOrEqual(16);
@@ -42,7 +43,7 @@ test('songs in sight have their first bytes at once, whole and in order, and not
 });
 
 test('the songs up next have their first bytes too, also those not on the screen', async ({ page, request }) => {
-  await signIn(page);
+  await signIn(page, 'guest');
   await open(page, '/songs'); await page.locator('.track[data-song]').first().waitFor(); await page.waitForTimeout(500);
   await request.post(`${MOCK}/__reset`);
   // no song of the list is in sight any more: what is asked for now is only what is up next

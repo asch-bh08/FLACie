@@ -1,7 +1,7 @@
 # The far end of gp-walk.mjs: one phone walk on a lane of its own (an emulator, a copy of the repo and ports nobody else has) on the PC that builds.
-# Three lanes; whoever asks gets the next free one. The emulators are started outside the ssh call and stay up for the next walk; -Down shuts them.
+# Four lanes; whoever asks gets the next free one. The emulators are started outside the ssh call and stay up for the next walk; -Down shuts them.
 # Only emulators this file started, only its own folder, and everything stops when a game starts on that PC.
-param([string]$Sha = '', [string]$Walk = '', [string]$Id = '', [int]$Lanes = 3, [string]$Apk = '', [string]$Bundle = '', [int]$Lane = 0, [ValidateSet('swangle_indirect', 'host')][string]$Gpu = 'host', [switch]$Down)
+param([string]$Sha = '', [string]$Walk = '', [string]$Id = '', [int]$Lanes = 4, [string]$Apk = '', [string]$Bundle = '', [int]$Lane = 0, [ValidateSet('swangle_indirect', 'host')][string]$Gpu = 'host', [switch]$Down)
 $ErrorActionPreference = 'Continue'; $root = 'C:\wt\gp-walks'; $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
 $adb = "$sdk\platform-tools\adb.exe"; $env:ANDROID_AVD_HOME = "$root\avd"; $env:ANDROID_ADB_SERVER_PORT = '5038'; $env:ANDROID_HOME = $sdk
 New-Item -ItemType Directory -Force "$root\avd", "$root\out", "$root\in" | Out-Null

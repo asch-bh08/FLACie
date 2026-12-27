@@ -67,7 +67,9 @@ const menu = async () => { for (let i = 0; i < 3; i++) { const u = await look();
 const inMenu = async (re) => { let u = await menu(); for (let i = 0; i < 6; i++) { const r = at(u, re); if (r) return r; const w = Math.max(...u.map((x) => x.x2)), h = Math.max(...u.map((x) => x.y2)); sh(`input swipe ${w >> 1} ${Math.round(h * .85)} ${w >> 1} ${Math.round(h * .5)} 400`); await sleep(1000); u = await look(); } return null; };
 const openTiming = async () => { for (let i = 0; i < 3; i++) { if (at(await look(), CLOSE)) return true; const r = await inMenu(ROW); if (r) { tapNode(r); if (await waitUi((x) => !!at(x, CLOSE), 9000, 600)) return true; } else { key('KEYCODE_BACK'); await sleep(900); } } return false; };
 /** The next song, with the server saying [how] about it. */
-const nextSong = async (how) => { await server(how); key('KEYCODE_MEDIA_NEXT'); await sleep(2500); await pause(); await sleep(800); };
+/** Every step of the menu closed: Back goes one step at a time, and what was left open stood over the page for the rest of the walk (27 Dec). */
+const shut = async () => { for (let i = 0; i < 4 && at(await look(), /^Drag to close$/); i++) { await shut(); } };
+const nextSong = async (how) => { await shut(); await server(how); key('KEYCODE_MEDIA_NEXT'); await sleep(2500); await pause(); await sleep(800); };
 /** A tap on a line: at which moment of the song it is. */
 const lineAt = async (re) => {
   let last = '';
@@ -106,7 +108,7 @@ if (PART === 'usual') {
   check('a tenth of a second a press', one === 'Shown 0.1 s later' && two === 'Shown 0.2 s later', `${one} / ${two}`);
   { const ms = await lineAt(/^Hold on hold on/); check('the words moved with it: the line sung at 5.5 s starts at 5.7 s', near(ms, 5700), `${ms}`); }
   { const b = at(await look(), LATE); sh(`input swipe ${b.cx} ${b.cy} ${b.cx} ${b.cy} 4500`); /* (1.7 s was two steps on a machine that draws a frame a second: from 0.2 s later back to nothing moved, so nothing was shown, 24 Dec) */ await sleep(700); const held = shown(await look()); await sleep(1000); const after = shown(await look()); check('held down it goes on, and stops when let go', /* three steps or more from 0.2 s later: one press is one. How many in this time is LyricsHeldButtonTest's: GitHub's emulator takes seconds for a frame (24 Dec) */ /^Shown \d\.\d s earlier$/.test(held) && held === after, `${held} / ${after}`); }
-  { const v = await menu(); check('More says how far it is moved', v.some((x) => /^\d\.\d s earlier$/.test(label(x)) || /Lyrics timing.*\d\.\d s earlier/.test(label(x))), said(v)); pic('more'); /* Back goes to the song's menu first, then closes it (27 Dec) */ for (let i = 0; i < 4 && at(await look(), /^Drag to close$/); i++) { key('KEYCODE_BACK'); await sleep(1200); } }
+  { const v = await menu(); check('More says how far it is moved', v.some((x) => /^\d\.\d s earlier$/.test(label(x)) || /Lyrics timing.*\d\.\d s earlier/.test(label(x))), said(v)); pic('more'); /* Back goes to the song's menu first, then closes it (27 Dec) */ for (let i = 0; i < 4 && at(await look(), /^Drag to close$/); i++) { await shut(); } }
   { const r = at(await look(), RESET); if (r) tapNode(r); await sleep(800); check('Reset takes it back', !!r && shown(await look()) === ''); }
   tapNode(at(await look(), EARLY)); await sleep(700); const before = shown(await look());
   await server(`&moved=${Date.now()}`); n = await again();
@@ -129,8 +131,8 @@ if (PART === 'hard') {
   await server(`&moved=${Date.now()}`); await openWords(); await sleep(2500);
   await nextSong('&plain=1&slow=1'); { const r = at(await menu(), ROW); if (r) tapNode(r); await sleep(1500); await fetch(`${MOCK}/__lyrics?come=1`); await waitUi((x) => !!at(x, CLOSE) && wordsOn(x), 20000, 800); if (!r) console.log('no Lyrics timing in More while the words are on their way'); }
   check('asked for before the words were read: the page says there is nothing to move', !!at(await look(), /^These words have no times to move$/) && !at(await look(), EARLY), said(await look())); pic('plain');
-  { const x = at(await look(), CLOSE); if (x) tapNode(x); await sleep(1000); const n = await look(); check('its cross closes it', !at(n, CLOSE) && wordsOn(n)); const v = await menu(); check('words without times: no Lyrics timing in More', !at(v, ROW), said(v)); key('KEYCODE_BACK'); await sleep(1200); }
-  await nextSong('&none=1'); { const n = await openWords(); check('a song without lyrics says so', !!at(n, NONE), said(n)); pic('none'); const v = await menu(); check('no lyrics: no Lyrics timing in More', !at(v, ROW), said(v)); key('KEYCODE_BACK'); await sleep(1200); }
+  { const x = at(await look(), CLOSE); if (x) tapNode(x); await sleep(1000); const n = await look(); check('its cross closes it', !at(n, CLOSE) && wordsOn(n)); const v = await menu(); check('words without times: no Lyrics timing in More', !at(v, ROW), said(v)); await shut(); }
+  await nextSong('&none=1'); { const n = await openWords(); check('a song without lyrics says so', !!at(n, NONE), said(n)); pic('none'); const v = await menu(); check('no lyrics: no Lyrics timing in More', !at(v, ROW), said(v)); await shut(); }
   const comeBack = async () => { for (let i = 0; i < 8; i++) { const n = await again(); if (n.some((x) => LINE.test(label(x)))) return true; await sleep(5000); } return false; };
   await nextSong('&down=1'); { const n = await openWords(); check('the server failing: no words, and the page stands', !!at(n, NONE) && isNp(n), said(n)); await server(); check('and once it works again they are there: "none" was not kept', await comeBack(), said(await look())); }
   sh('cmd connectivity airplane-mode enable', { quiet: true }); await sleep(3000);

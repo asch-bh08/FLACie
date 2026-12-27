@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4d2** [DONE: by a1, in 1.0.0 beta 149.115 and on the website] (owner, 23 Dec ~00:56): So: Now Playing, web and phone: the source label stays where it is, with the real Jellyfin logo instead of the word (follows 3t2)
 - [x] **4d0** [DONE: by a1, every part proven on web and phone in docs/tasks/4d0.json] (owner, 23 Dec ~00:52): So: The shuffle, share, more and play buttons on artist, album and playlist pages the way the owner asked before, on web and phone; Review shows pages as they are now
 - [x] **3l3** [DONE: by a1, be0b43967, 46472d43a; server side, web and phone] (owner, 21 Dec ~11:36): So: for songs whose lyrics are timed for another version (Heads Will Roll club mix, Love Is All Around), don't fall back to plain words: find correctly timed lyrics for this version, or have Whisper on frank make the timings from the song itself (web + phone).
 - [x] **4n3** [DONE: by a1, ui/living-sleeve af5c1e7b7, not released yet] (owner, 26 Dec ~18:04): So: Now Playing on a PC: the Up next line that stood in the bottom row between the DJ and microphone buttons and Shuffle and Previous is gone: find when and why, and bring it back there in today's style

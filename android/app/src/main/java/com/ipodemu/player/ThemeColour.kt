@@ -145,6 +145,14 @@ fun DrawScope.drawPageGlow(colour: Color, at: Offset, screenWidth: Float) {
     }
 }
 
+/** A page's ground fading from [top] into [bottom], which it is from [endY] down. The fade is only painted where it fades: it lay over the whole screen, twice on Home,
+ *  and was the heaviest thing in every frame of a scroll (26 Dec, 4l1: 216 of 357 ms of drawing were left without it). The same pixels. */
+fun DrawScope.drawFade(top: Color, bottom: Color, endY: Float, startY: Float = 0f) {
+    val foot = if (top == bottom) startY else kotlin.math.ceil(endY).coerceIn(startY, maxOf(startY, size.height))
+    if (foot > startY) drawRect(Brush.verticalGradient(listOf(top, bottom), startY = startY, endY = endY), Offset(0f, startY), Size(size.width, foot - startY))
+    if (foot < size.height) drawRect(bottom, Offset(0f, foot), Size(size.width, size.height - foot))
+}
+
 /** The ground of every page: the plain dark with the page's glow, lined up with the screen's top wherever this sits, so pages, tabs and rail are one. */
 fun Modifier.pageGround(): Modifier = composed {
     val glow = LocalPageGlow.current

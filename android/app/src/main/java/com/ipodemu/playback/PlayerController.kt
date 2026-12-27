@@ -694,7 +694,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // by path, so a hundred hearts don't bring up a hundred messages: the DJ says it once
         override fun favourite(list: List<Track>, on: Boolean) {
             val ud = App.of(ctx).userData
-            for (t in list) if (ud.isFavorite(t) != on) ud.flipFavoriteQuietly(t)
+            DjAskRunner.hearts(list, on, { ud.isFavorite(it) }) { ud.flipFavoriteQuietly(it) }
         }
         override fun station(kind: String, id: String, name: String) {
             val app = App.of(ctx)
@@ -980,6 +980,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     private fun djSayWhenAnswered(t: Track, body: String, waitMs: Long) {
         val askedAt = android.os.SystemClock.uptimeMillis(); val answers = askGate.said
+        // "Device voice": the engine starts while the line is asked for, so the session's first line is not lost to its waking up
+        if (djSettings.deviceVoice) try { voice().wake() } catch (_: Exception) { }
         djExec.execute {
             var why = ""
             val cue = try { djWeb.djNext(body) } catch (e: Exception) { why = e.message ?: e.javaClass.simpleName; null }
@@ -1151,6 +1153,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 reviewQuality(); adaptUpcoming(); schedulePrefetch(); freePlayed()
                 rememberPrevious(mediaItem)
                 handler.post { offlineSkipAhead() }
+                // one loading song after another gives no new state (it stays BUFFERING), so the second was not watched and stayed silent for good on a line
+                // that had come back (weak walk, 26 Dec: 94 s, no try at all)
+                handler.post { watchStart(exo.playbackState) }
                 djChanged(mediaItem?.localConfiguration?.tag as? Track, reason)
                 // a song ending on its own: a Jam moves the whole group on instead (see Jam)
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) onAutoAdvance?.invoke()
@@ -1931,6 +1936,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private val commitBurst = Runnable {
         val t = burst.settle()
         if (t in 0 until exo.mediaItemCount) exo.seekTo(t, 0L)
+        goOnAsked()
         // the DJ waited for the burst to settle (a jump to the song that was already playing makes no transition to ask from)
         djAsk()
         fire()
@@ -1954,14 +1960,19 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         askedAnother()
         if (skip(true)) return
         if (exo.hasNextMediaItem()) exo.seekToNextMediaItem() else if (hasQueue) exo.seekTo(0, 0L)
+        goOnAsked()
     }
+    /** Next or Previous while FLACie itself had paused for a server that was away: that is asking for music, as Play is. The song came and stayed silent
+     *  with the line long back (the weak walk, 26 Dec). A pause by the listener stays a pause. */
+    private fun goOnAsked() { if (waitsForPlay) resume() }
     fun prev() {
         if (interceptor?.prev() == true) return
         askedAnother()
         if (skip(false)) return
         // live radio: Previous is always the station before (there is no start of a station to go back to; owner, 13 Dec: "…")
-        if (liveNow) { if (exo.hasPreviousMediaItem()) exo.seekToPreviousMediaItem(); return }
+        if (liveNow) { if (exo.hasPreviousMediaItem()) exo.seekToPreviousMediaItem(); goOnAsked(); return }
         if (exo.currentPosition > 3000 || !exo.hasPreviousMediaItem()) exo.seekTo(0) else exo.seekToPreviousMediaItem()
+        goOnAsked()
     }
     // the listener's seeks (the seek bar, the wheel, the car, a headset, a remote): never taken for the player's own, so they stop a line the DJ is saying
     fun seekBy(ms: Long) { if (interceptor?.seek((exo.currentPosition + ms).coerceAtLeast(0)) == true) return; if (liveNow) return; ensurePrepared(); seekOrigin.clear(); exo.seekTo((exo.currentPosition + ms).coerceIn(0, (durationMs - 500).coerceAtLeast(0))) }
@@ -2668,9 +2679,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun currentPlaysLocal(): Boolean = exo.currentMediaItem?.localConfiguration?.uri?.scheme.let { it == "file" || it == "content" }
     /** The song playing streams as the small copy (Opus 128k, or Jellyfin's conversion) to keep going on a weak line. */
     fun currentLowQuality(): Boolean = exo.currentMediaItem?.localConfiguration?.let { StreamQuality.isOpusUri(it.uri.toString()) || isHls(exo.currentMediaItem!!) } == true
+    private val signalAgain = Runnable { refreshSignal() }
     /** Looks at the line now (main thread): a change is logged, shown (Now Playing, the mini bar, the car) and the next songs follow it (quality, source). */
     internal fun refreshSignal() {
         val now = readSignal()
+        // while the line is not good it is looked at again by itself: with the music paused nothing else did, and the note stayed for minutes after the line was back (26 Dec)
+        handler.removeCallbacks(signalAgain); if (now != SignalState.ONLINE) handler.postDelayed(signalAgain, SIGNAL_AGAIN_MS)
         val why = signalMeter.why.substringBefore(',')
         if (why != signalWhy) { signalWhy = why; Diag.add("signal", "${now.name.lowercase()}: ${signalMeter.why.ifEmpty { "good line" }}") }
         val was = signalNews.tell(now) ?: return
@@ -2878,6 +2892,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         const val LINE_EVERY_MS = 3000L
         const val BURST_MS = 400L
         const val SETTLE_MS = 250L
+        /** How often a line that is not good is looked at again. */
+        const val SIGNAL_AGAIN_MS = 15_000L
         /** The DJ settings cached on the phone are fetched again when a queue starts after this long (they may have been changed on the web). */
         const val DJ_SETTINGS_FRESH_MS = 5 * 60_000L
         private val REF_HZ = floatArrayOf(60f, 230f, 910f, 3600f, 14000f)

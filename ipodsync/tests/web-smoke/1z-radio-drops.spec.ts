@@ -128,10 +128,11 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
       w.__ear = setInterval(() => { let heard = false; for (const a of w.__played as Set<HTMLAudioElement>) { if (!a.paused && !a.muted && a.volume > 0 && a.playbackRate >= .5 && a.currentTime !== at.get(a)) heard = true; at.set(a, a.currentTime); }
         const now = Date.now(); if (!heard) since ||= now; else if (since) { if (now - since > 700) w.__gaps.push([since, now - since]); since = 0; } w.__since = since; }, 200); });
     const t0 = Date.now(), faults: [string, () => void][] = [['held 5 s', () => station.hold(5)], ['hung up', () => station.hangUp()], ['froze', () => station.freeze()]], did: string[] = [], named = new Set<string>(), lines = new Map<string, Set<string>>(), blank: string[] = [];
-    let next = 0, graph = false, moved = 0;
+    let next = 0, graph = false, moved = 0, words = '';
     for (let n = 0; Date.now() - t0 < LONG * 1000; n++) {
       const secs = (Date.now() - t0) / 1000;
       if (secs > 20 + next * 40) { const [what, go] = faults[next++ % faults.length]; did.push(`${secs.toFixed(0)} ${what}`); go(); }
+      if (n === 12) { await page.screenshot({ path: 'test-results/shots/4m7-long-listen.png' }); words = (await page.locator('.ls-panel').first().innerText().catch(() => 'no panel')).slice(0, 200).replace(/\s+/g, ' '); }
       if (!graph && secs > LONG * .7) { graph = true; await page.locator('button[aria-label="Visualisers"]:visible').first().click(); await page.locator('.viz-tile').first().click(); }
       const s = await page.evaluate(async () => { const c = document.querySelector('#viz') as HTMLCanvasElement | null, small = () => { const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d')!; g.drawImage(c!, 0, 0, 32, 32); return [...g.getImageData(0, 0, 32, 32).data]; };
         let light = 0; if (c?.width) { const a = small(); await new Promise((r) => setTimeout(r, 300)); const b = small(); light = b.reduce((n, v, i) => n + Math.abs(v - a[i]), 0); }
@@ -141,7 +142,7 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
     }
     const { gaps, since } = await page.evaluate(() => ({ gaps: (window as any).__gaps as [number, number][], since: (window as any).__since as number }));
     if (since && Date.now() - since > 700) gaps.push([since, Date.now() - since]);
-    const told = `${gaps.length} gaps [${gaps.map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(0)}`).join(', ')}]; done to it: ${did.join(', ')}; named ${[...named].join(', ')}; lyrics ${[...lines].map(([k, v]) => `${k}: ${[...v].join(' | ')}`).join(', ')}; graph ${moved}\n${said.join('\n')}`;
+    const told = `${gaps.length} gaps [${gaps.map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(0)}`).join(', ')}]; done to it: ${did.join(', ')}; named ${[...named].join(', ')}; lyrics ${[...lines].map(([k, v]) => `${k}: ${[...v].join(' | ')}`).join(', ')}; graph ${moved}; its panel said: ${words}\n${said.join('\n')}`;
     console.log(told); test.info().annotations.push({ type: 'silence', description: told });
     expect(gaps, `no gap is heard: ${told}`).toEqual([]);
     expect(named.size, `the songs are named as they come: ${told}`).toBeGreaterThanOrEqual(2); expect(blank, 'every song has its cover').toEqual([]);

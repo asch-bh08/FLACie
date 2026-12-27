@@ -30,7 +30,7 @@ export function parts(text) {
 }
 /** Eight flicks down and up ([size] 1, or .5 on a screen set to half its points), [rounds] times: every frame's parts. */
 export async function flicks(pkg, { rounds = 3, size = 1 } = {}) {
-  const got = [], y = (v) => Math.round(v * size), step = (a, b) => `input swipe ${y(540)} ${y(a)} ${y(540)} ${y(b)} 180; sleep 0.4; `;
+  const got = [], y = (v) => Math.round(v * size), step = (a, b) => `input swipe ${y(540)} ${y(a)} ${y(540)} ${y(b)} 350; sleep 0.4; `;   // (180 ms was over before the machine had read the first touch: no movement at all, so a tap, which opened a mix or a song, 26 Dec)
   for (let i = 0; i < rounds; i++) {
     got.push(parts(sh(`dumpsys gfxinfo ${pkg} reset > /dev/null; ` + step(1700, 600).repeat(4) + step(600, 1700).repeat(4) + `dumpsys gfxinfo ${pkg} framestats`, { quiet: true }))); await sleep(400);
   }
@@ -110,12 +110,16 @@ export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = co
     const front = () => new RegExp(`mCurrentFocus=.*${pkg.replace(/\./g, '\\.')}/`).test(sh('dumpsys window | grep mCurrentFocus', { quiet: true }));
     try {
       motion(1); sh('wm size 540x1200; wm density 210', { quiet: true }); await sleep(5000);
-      for (const [what, open] of pages) await part(`scrolling ${what}`, async () => {
+      // why Android ended or froze the app, in its own words: said with every page that fails
+      const why = () => [sh('logcat -b events -d | grep -E "am_anr|am_crash|am_kill|am_proc_died|am_low_memory|am_finish_activity|wm_finish_activity"', { quiet: true }).split('\n').filter((l) => l.includes(pkg) || /low_memory/.test(l)).slice(-4).join(' / '),
+        sh(`dumpsys activity exit-info ${pkg} | grep -m2 -E "reason=|timestamp="`, { quiet: true }).replace(/\s+/g, ' ').trim()].join(' ; ').slice(0, 300) || 'nothing';
+      for (const [what, open] of pages) await part(`scrolling ${what}`, async () => { try {
+        sh('cmd statusbar collapse', { quiet: true }); for (let i = 0; i < 3 && (dump() ?? []).some((n) => /^Close Now Playing$|^Back$/.test(label(n))); i++) { key('KEYCODE_BACK'); await sleep(1500); }
         if (!front()) { sh(`am start -W -n ${pkg}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(6000); }
-        await open(); await sleep(2500); sh('logcat -b events -c', { quiet: true });
+        sh('logcat -b events -c', { quiet: true }); await open(); await sleep(2500);
         const got = await flicks(pkg, { size: .5 }); for (const l of flickLines(name, what, got)) say(l);
-        const gone = !front(), why = sh('logcat -b events -d | grep -E "am_anr|am_crash|am_kill|am_finish_activity|wm_finish_activity"', { quiet: true }).split('\n').filter((l) => l.includes(pkg)).slice(0, 4).join(' / ').slice(0, 300);
-        if (gone || got.some((r) => !r.length)) throw new Error(`${gone ? 'the app left the screen' : 'a round without a frame'}; Android says: ${why || 'nothing'}; ${onScreen()}`);
+        const gone = !front(); if (gone || got.some((r) => !r.length)) throw new Error(`${gone ? 'the app left the screen' : 'a round without a frame'}; ${onScreen()}`);
+      } catch (e) { throw new Error(`Android says: ${why()}; ${front() ? 'the app is in front' : 'the app is NOT in front'}; ${e.message}`); }
       });
     } finally { sh('wm size reset; wm density reset', { quiet: true }); motion(0); await sleep(3000); }
     return bad;

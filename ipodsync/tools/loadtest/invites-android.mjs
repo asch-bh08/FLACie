@@ -96,11 +96,12 @@ async function main() {
   // 2. Not now: gone, here and on the server
   await tapWord(/^Not now$/); await sleep(1500);
   check('Not now clears it', !texts().some((x) => /Dad invited you/.test(x)));
-  // 2b. Together (owner, 18 Dec, 2h0): Not now leaves the invite waiting there; Library's tile has a red dot; the cross puts it away
+  // 2b. Together (owner, 18 Dec, 2h0): Not now leaves the invite waiting there; its tile in the Library, Jams under Together (3m4), has a red dot; the cross puts it away
   check('Library is open', await tapWord(/^Library$/, 1500)); await sleep(2500);
   { const u = dump() ?? []; step('2b-library');
-    check("Library's Together tile has a red dot", u.some((x) => label(x) === 'Together') && u.some((x) => label(x) === 'Something waiting'), u.map(label).filter(Boolean).slice(0, 40).join(' | ')); }
-  check('Together opens', await tapWord(/^Together$/)); await sleep(3500); step('2c-together');
+    check("Library's Jams tile has a red dot and says that one waits", u.some((x) => label(x) === 'Jams') && u.some((x) => /^1 invite waiting$/.test(label(x))) && u.some((x) => label(x) === 'Something waiting'), u.map(label).filter(Boolean).slice(0, 40).join(' | ')); }
+  // (Together is the heading over it: pressed, it opened nothing, and it was called open, 27 Dec)
+  check('Together opens', await tapWord(/^Jams$/) && !!await waitUi((x) => x.some((y) => label(y) === 'Invites for you'), 12000, 700)); await sleep(1500); step('2c-together');
   check('the invite waits on Together', texts().includes(st.name) && texts().some((x) => x.startsWith('Dad · Live station')), texts().slice(0, 30).join(' | '));
   check('put away', await tapWord(new RegExp('^Put away the invite to '))); await sleep(2000);
   check('Together says where invites will wait', texts().some((x) => /it waits here/.test(x)));

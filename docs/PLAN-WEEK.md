@@ -171,3 +171,13 @@ Measured 26 Dec: 43 of 65 phone walks red, 31 minutes each; account tests 13 of 
 ## Night of 27 to 28 Dec (owner, 27 Dec 23:15): tie up loose ends, start nothing big
 1. The release (work/bar-top), the copied likes, beta b149.120. 2. Quick ones: 4u0's skip delay with its test, 4p0, 4o3's new version by itself, and 4f9, 3q2, 3p8 checked and closed. 3. One round through every phone page with pictures looked at: 3g0 3g1 3j4 3r1 3r3 3r6 3r7 3s1 3t0 3t3 3t6 3u2 3u9 3v2 1u4. 4. 4s1, 4s2 looked at. 5. The rest of the ends: 4p7, 3q6, 4k4, 4k1, 4g9. Account 1 lands 4m1 4m3 4m4 4m6 4t0 first.
 - **4v0, 27 Dec 23:40, goes before landing 4m1/4m3/4m6:** the new Home with Radio in the half circle does NOT land or go live as it is: too much empty room on a wide window (owner). First five mockups that use the room, Radio tab open, web and phone, the owner picks, then it is built on squad/a1's work. Pictures for Review show the Radio tab, not Quick picks, beside the look of today, and never one taken while a cover is still moving. Radio cover for adverts (4m4) and the Hub's Brain times (4t0) may land on their own.
+
+## Night of 27 to 28 Dec, the order (4v3, 27 Dec 23:50; replaces the shorter list above)
+The 5-hour limits may be used whole; from 07:10 stop at 80 %, 20 % is free for the owner about 09:00. No questions, the test phone silent, nothing on the gaming PC.
+1. Finish: the release (work/bar-top) on the website, the copied likes (4u4), the phone test that breaks by itself, beta b149.120.
+2. Five-minute jobs: 4u0's skip delay with its test, 4p0, 4o3's new version by itself, 4v1's cut-off strip; 4f9, 3q2, 3p8 checked and closed; 4s1, 4s2 looked at; account 1's 4m4 and 4t0 landed.
+3. Left over from the work meant for 06:00 on 27 Dec: 4m0 with 4t6 (cuts out), 4l9 + 4m5 (one dial, five mockups), 4m1 + 4m3 + 4m6 as 4v0 (five mockups).
+4. Mockups for the morning: 4v0, 4l9, 4v1, 4v2, then 4u6, 4u7, 4u9.
+5. One round through every phone page with pictures looked at, and its entries closed.
+6. The list: every entry has one next step, who does it and whether it waits for the owner; none unsure.
+7. By 08:45: sit rep, the picks, what is left.

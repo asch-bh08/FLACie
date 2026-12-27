@@ -8,6 +8,8 @@ export function waiting(command, background = false) {
   const c = command.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\s|$)/g, '\n').replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, (q) => (/\n/.test(q) || /\s/.test(q) ? '""' : q));
   const secs = [...c.matchAll(/(?:^|[;&|\n(]|\bdo\b|\bthen\b)\s*(?:sleep|Start-Sleep(?:\s+-s\w*)?)\s+(\d+(?:\.\d+)?)([mh]?)\b/gi)].map((m) => +m[1] * ({ m: 60, h: 3600 }[m[2]] ?? 1));
   const loop = /(?:^|[;&|\n(])\s*(?:for|while|until)\b[\s\S]*\bdo\b[\s\S]*\bsleep\s+\d/i.test(c), all = secs.reduce((a, b) => a + b, 0);
+  // (27 Dec, 4b9: 68 min of a day went into six runs at GitHub watched in the foreground)
+  if (/(?:^|[;&|\n(])\s*(?:timeout\s+\S+\s+)?gh\s+run\s+watch\b/.test(c)) return 'No watching a run in the foreground. Start gh run watch with run_in_background: you are told when it ends. Build the next part now, then read it with check.mjs --why.';
   if (!secs.length || (all < 20 && !loop) || (loop && all < 5)) return '';
   return `No plain waiting (${loop ? 'a loop that sleeps' : `${all} s of sleep`}). Start the slow thing with run_in_background (or --no-wait): you are told when it ends. Build the next part now, and look once.`;
 }

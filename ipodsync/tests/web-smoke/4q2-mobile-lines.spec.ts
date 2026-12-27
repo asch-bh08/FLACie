@@ -24,18 +24,20 @@ for (const name of ['wifi', '5g', '4g', 'weak'] as const) {
     const step = async (what: string, act: () => Promise<unknown>) => {
       line.reset(); const t0 = Date.now(); await act(); const ms = Date.now() - t0; await page.waitForTimeout(1500); const c = line.counted();
       const kinds = Object.entries(c.paths.reduce((a: any, p: string) => { const k = p.split(' ')[1].split('?')[0].split('/').slice(0, 2).join('/'); a[k] = (a[k] ?? 0) + 1; return a; }, {})).sort((a: any, b: any) => b[1] - a[1]).slice(0, 9).map(([k, n]) => `${k} ${n}`).join(', ');
-      console.log(`${name} ${what}: ${ms} ms, ${Math.round(c.down / 1024)} KB down, ${Math.round(c.up / 1024)} up, ${c.requests} requests, ${c.connections} new lines [${kinds}]`);
+      console.log(`${name} ${what}: ${ms} ms, ${Math.round(c.down / 1024)} KB down, ${Math.round(c.up / 1024)} up, ${c.requests} requests, ${c.connections} new lines [${kinds}]`); return c;
     };
     try {
       await step('first open', () => signIn(page, line.base));
-      await step('open again', async () => { await page.goto(line.base + '/'); await live(page); });
+      const again = await step('open again', async () => { await page.goto(line.base + '/'); await live(page); });
       await step('artist', async () => { await page.goto(line.base + '/artist/Hires%20Lab'); await live(page); });
       await step('album', async () => { await page.getByRole('link', { name: /Lab Album/ }).first().click(); await expect(page.locator('.tracks .track-main').first()).toBeVisible({ timeout: 60_000 }); });
       await step('song', async () => { await page.locator('.tracks .track-main').nth(1).click(); await sounds(page); });
       const was = await page.locator('.player .bar-text b').innerText();
       await step('Next', async () => { await page.evaluate(() => (document.querySelector('.player button[aria-label="Next"]') as HTMLElement).click()); await sounds(page, 0.05, was); });
-      await page.evaluate(() => { (window as any).__waits = 0; });
-      await step('listening', async () => { const [a] = await clock(page); const t = Date.now(); await page.waitForTimeout(30_000); const [b, , p] = await clock(page); console.log(`${name}: ${(b - a).toFixed(1)} s of sound in ${((Date.now() - t) / 1000).toFixed(1)} s, paused ${p}`); });
+      let heard = 0; const rest = await step('listening', async () => { const [a] = await clock(page); const t = Date.now(); await page.waitForTimeout(30_000); const [b, , p] = await clock(page); heard = b - a; console.log(`${name}: ${(b - a).toFixed(1)} s of sound in ${((Date.now() - t) / 1000).toFixed(1)} s, paused ${p}`); });
+      expect(again.down, 'a page opened again fetches what is new, not its style, scripts and covers once more').toBeLessThan(250 * 1024);
+      expect(heard, 'the song never stood still').toBeGreaterThan(28);
+      expect(rest.requests, 'and nothing keeps asking meanwhile').toBeLessThan(10);
     } finally { await page.close(); await line.close(); }
   });
 }
@@ -48,13 +50,18 @@ for (const how of ['move', 'cut', 'gone'] as const) {
     try {
       await signIn(page, line.base); await page.goto(line.base + '/artist/Hires%20Lab'); await live(page);
       await page.getByRole('link', { name: /Lab Album/ }).first().click(); await expect(page.locator('.tracks .track-main').first()).toBeVisible();
-      line.use('4g');
+      line.use('4g'); line.reset();
       await page.locator('.tracks .track-main').first().click(); await sounds(page, 1);
-      const ahead = await page.evaluate(() => new Promise((r) => r(0)));
+      line.reset();
       if (how === 'move') line.move('4g'); else if (how === 'cut') line.cut(); else { line.signal(false); setTimeout(() => line.signal(true), 20_000); }
       const t0 = Date.now(), log: string[] = []; let [prev] = await clock(page), still = 0, worst = 0, at = Date.now();
-      while (Date.now() - t0 < 100_000) { await page.waitForTimeout(500); const c = await clock(page).catch(() => null); if (!c) { log.push(`${Date.now() - t0}: page away`); continue; } const now = Date.now(); if (c[0] <= prev + 0.01) still += now - at; else { worst = Math.max(worst, still); still = 0; } prev = c[0]; at = now; if ((now - t0) % 10_000 < 520) log.push(`${Math.round((now - t0) / 1000)}s:${c[0].toFixed(1)}${c[2] ? 'P' : ''}`); }
-      worst = Math.max(worst, still); console.log(`${how}: longest silence ${worst} ms; ${log.join(' ')}; ${ahead}`);
+      while (Date.now() - t0 < 60_000) { await page.waitForTimeout(500); const c = await clock(page).catch(() => null); if (!c) { log.push(`${Date.now() - t0}: page away`); continue; } const now = Date.now(); if (c[0] <= prev + 0.01) still += now - at; else { worst = Math.max(worst, still); still = 0; } prev = c[0]; at = now; if ((now - t0) % 10_000 < 520) log.push(`${Math.round((now - t0) / 1000)}s:${c[0].toFixed(1)}${c[2] ? 'P' : ''}`); }
+      worst = Math.max(worst, still); console.log(`${how}: longest silence ${worst} ms; ${log.join(' ')}`);
+      // (no signal for 20 s: what was in hand plays, and the rest of those seconds is silent)
+      expect(worst, 'silence').toBeLessThan({ move: 9_000, cut: 5_000, gone: 20_000 }[how]);
+      expect(still, 'and it plays at the end').toBeLessThan(2_000);
+      const songs = line.counted().paths.filter((p: string) => /\/stream\?/.test(p) && !/pre=1/.test(p)); console.log(`${how}: asked since ${songs.length}`);
+      if (how === 'move') expect(songs.length, 'opened again, not over and over').toBeLessThan(6);
     } finally { await page.close(); await line.close(); }
   });
 }

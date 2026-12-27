@@ -11,13 +11,20 @@ namespace FLACie.Core;
 public sealed class LiveTimeline
 {
     /// <summary>What is heard at one moment: the name as sent ("" when none), the address sent with it, whether it is an advert, the second the
-    /// song began at (below 0: before tuning in; null: not known) and, with no name, the second the quiet began at.</summary>
-    public sealed record Moment(string Raw, string Url, bool Ad, double? Start, double? QuietFrom);
+    /// song began at (below 0: before tuning in; null: not known) and, with no name, the second the quiet began at. [AdsEnd]: the station said its
+    /// adverts are over and has named nothing since: that is the radio, whatever it is. [SongAt]: with no name, the second the station says its next song begins at.</summary>
+    public sealed record Moment(string Raw, string Url, bool Ad, double? Start, double? QuietFrom, bool AdsEnd = false, double? SongAt = null);
 
     /// <summary>Stations leave the name out for a moment between two songs (KISS: about 3 s): the song before stays shown that long.</summary>
     public const double ShortGapSecs = 5;
     /// <summary>After the adverts, this long with nothing named and no advert is the radio again.</summary>
     public const double UnnamedSecs = 20;
+    /// <summary>No song for this long by the station's own list is an ad break, not a presenter between two songs ...</summary>
+    public const double LongGapSecs = 75;
+    /// <summary>... and is taken for one this long after the last song (<see cref="QuietHabit"/>'s shortest wait), so a presenter's goodbye to it is heard.</summary>
+    public const double LongGapWaitSecs = 8;
+    /// <summary>Whether [m], heard at [pos], is adverts by the station's list of songs (Heart, Capital and Smooth mark none, but say when the next song comes; 4m4).</summary>
+    public static bool LongGap(Moment m, double pos) => m is { Raw.Length: 0, Ad: false, AdsEnd: false, SongAt: { } next, QuietFrom: { } quiet } && next - quiet >= LongGapSecs && pos >= quiet + LongGapWaitSecs;
     const int Keep = 200;
     readonly List<(double At, string Key, Moment M)> list = [];
 
@@ -26,17 +33,22 @@ public sealed class LiveTimeline
     {
         if (meta.Length == 0) return;
         string raw = IcyMetaReader.Title(meta), url = IcyMetaReader.Url(meta);
-        var ad = IsAd(raw) || raw.Length == 0 && IcyMetaReader.Field(meta, "adw_ad='") == "true";
+        var over = IsAdsEnd(raw);
+        var ad = !over && IsAd(raw) || raw.Length == 0 && IcyMetaReader.Field(meta, "adw_ad='") == "true";
         // an advert's own name is no song's, and the address with it is still the song's before
-        if (ad) raw = url = "";
-        var key = raw + "|" + (raw.Length > 0 ? "" : ad ? "ad" : url);
+        if (ad || over) raw = url = "";
         lock (list)
         {
-            if (list.Count > 0 && list[^1].Key == key) return;
-            var quiet = raw.Length > 0 ? (double?)null : list.Count > 0 && list[^1].M.Raw.Length == 0 ? list[^1].M.QuietFrom : secs;
+            var last = list.Count > 0 ? list[^1].M : null;
+            over = over || !ad && raw.Length == 0 && last?.AdsEnd == true;
+            var key = raw + "|" + (raw.Length > 0 ? "" : ad ? "ad" : over ? "end" + url : url);
+            if (last is not null && list[^1].Key == key) return;
+            // (adverts after the word that they were over are the next break, not the one before going on)
+            var quiet = raw.Length > 0 ? (double?)null : last is { Raw.Length: 0 } && last.AdsEnd == over ? last.QuietFrom : secs;
             // the first name on a connection is the song already playing: its start only when the station says it
-            var start = raw.Length == 0 ? null : SaidStart(meta, secs) ?? (list.Count == 0 ? null : secs);
-            list.Add((secs, key, new(raw, url, ad, start, quiet)));
+            var said = SaidStarts(meta, secs);
+            var start = raw.Length == 0 ? null : said.On ?? (list.Count == 0 ? null : secs);
+            list.Add((secs, key, new(raw, url, ad, start, quiet, over, raw.Length == 0 && !ad ? said.Next : null)));
             if (list.Count > Keep) list.RemoveAt(0);
         }
     }
@@ -106,6 +118,10 @@ public sealed class LiveTimeline
     /// <summary>A name that marks an advert, not a song (Greatest Hits Radio: "AD 6", "STOP ADBREAK 1").</summary>
     public static bool IsAd(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^(AD \d+|(START|STOP|END) AD ?BREAK( \d+)?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
+    /// <summary>The word that the adverts are over ("STOP ADBREAK 1"). Some stations leave it up for ten minutes, over songs they don't name (KISSTORY, 27 Dec): taken for
+    /// an advert, that break never ended, and the next one was not covered (4m4).</summary>
+    public static bool IsAdsEnd(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^(STOP|END) AD ?BREAK( \d+)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     /// <summary>The station's latest words are an advert: one is on, or about to be heard (so the DJ's line can be made ready).</summary>
     public bool AdNext { get { lock (list) return list.Count > 0 && list[^1].M.Ad; } }
 
@@ -117,26 +133,29 @@ public sealed class LiveTimeline
     }
 
     // Global's stations (Heart, Capital, Smooth) send the songs around now with their start times, and the clock of this moment of the sound: the
-    // latest one begun by then is the song on air
-    static double? SaidStart(string meta, double secs)
+    // latest one begun by then is the song on air, and the first one after it the next
+    static (double? On, double? Next) SaidStarts(string meta, double secs)
     {
         var info = IcyMetaReader.Field(meta, "track_info='");
         if (info.Length == 0 || !DateTime.TryParseExact(IcyMetaReader.Field(meta, "UTC='"), "yyyyMMdd'T'HHmmss.fff", CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at)) return null;
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at)) return default;
         var now = (at - DateTime.UnixEpoch).TotalSeconds;
         var bytes = new byte[info.Length];
-        if (!Convert.TryFromBase64String(info.PadRight((info.Length + 3) / 4 * 4, '='), bytes, out var n)) return null;
-        double? best = null;
+        if (!Convert.TryFromBase64String(info.PadRight((info.Length + 3) / 4 * 4, '='), bytes, out var n)) return default;
+        double? best = null, next = null;
         try
         {
             var p = 0;
-            if (Pack(bytes.AsSpan(0, n), ref p) is not List<object?> items) return null;
+            if (Pack(bytes.AsSpan(0, n), ref p) is not List<object?> items) return default;
             foreach (var o in items.OfType<Dictionary<string, object?>>())
-                if (o.GetValueOrDefault("@") is long t && t <= now + 1 && (best is null || t > best)) best = t;
+            {
+                if (o.GetValueOrDefault("@") is not long t) continue;
+                if (t <= now + 1) best = best is null || t > best ? t : best; else next = next is null || t < next ? t : next;
+            }
         }
-        catch (Exception e) when (e is IndexOutOfRangeException or ArgumentException or InvalidDataException) { return null; }
+        catch (Exception e) when (e is IndexOutOfRangeException or ArgumentException or InvalidDataException) { return default; }
         // a start more than 20 minutes back isn't this song's
-        return best is { } b && now - b < 1200 ? secs - (now - b) : null;
+        return (best is { } b && now - b < 1200 ? secs - (now - b) : null, next is { } x && x - now < 1200 ? secs + (x - now) : null);
     }
 
     // the little of MessagePack those stations use: lists, maps, short text and numbers

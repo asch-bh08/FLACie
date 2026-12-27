@@ -367,7 +367,7 @@
     bool OnStation => StationPlayer.For(Player).On;
     readonly List<(string Artist, string Title)> airSongs = [];
     readonly HashSet<string> covered = [];
-    bool breakCovered, shortened;
+    bool breakCovered, shortened; int radioFor;   // (seconds of the radio itself, no song named)
     Track? coverReturn, coverNext; string? breakContext;
     (Track Song, string Text, string? Url)? coverPlan;
     static string IdOf(Track station) => Uri.UnescapeDataString(station.Path[LiveRadio.Prefix.Length..]);
@@ -385,6 +385,9 @@
         Player.SetBreak(null);
         if (cur is null || !LiveRadio.IsLive(cur)) { stillOn = false; Player.SetAdverts(null); Player.SetAir(null); return; }
         if (h?.Song is not null || h?.On is "talk" or "live") stillOn = false;
+        // the radio again without a song named: the adverts after it are a new break. Only a song's name ended one, and stations go ten minutes without (4m4)
+        radioFor = h?.On is "talk" or "live" && h.Song is null && Player.Playing ? radioFor + 1 : 0;
+        if (radioFor >= 6) breakCovered = false;
         Player.SetAdverts(Player.Playing && (stillOn || h?.On == "ad" && breakCovered) ? cur : null);
         Player.SetAir(h?.Song is { } a1 ? LiveRadio.OnAirSong(a1) with { ArtKey = liveArt } : null);
         if (h is null) return;

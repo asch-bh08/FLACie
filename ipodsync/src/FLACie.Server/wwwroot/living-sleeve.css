@@ -1769,9 +1769,10 @@ body.np-open .dj-bar { display: none; }
 
 /* the next song's line stands between the play controls and the row of buttons, as picked on 14 Dec and as in the phone app (4s5) */
 @media (max-width: 1100px) and (orientation: portrait) and (min-height: 820px) {
-  .ls .ls-stage:has(> :is(.ls-peek, .ls-onrepeat)):not(:has(.ls-tip:not([hidden]))) { grid-template-rows: minmax(0, 1fr) auto auto auto auto auto; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
+  .ls .ls-stage:has(> :is(.ls-peek, .ls-onrepeat)) { grid-template-rows: minmax(0, 1fr) auto auto auto auto auto; }
+  .ls .ls-stage:has(> :is(.ls-peek, .ls-onrepeat)):not(:has(.ls-tip:not([hidden]))) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }   /* (the first-run tip stands in that room) */
   .ls .ls-stage > :is(.ls-peek, .ls-onrepeat) { position: static; grid-area: 5 / 1 / 6 / -1; }
-  .ls .ls-stage:has(> :is(.ls-peek, .ls-onrepeat)):not(:has(.ls-tip:not([hidden]))) > .ls-actions { grid-area: 6 / 1 / 7 / -1 !important; }
+  .ls .ls-stage:has(> :is(.ls-peek, .ls-onrepeat)) > .ls-actions { grid-area: 6 / 1 / 7 / -1 !important; }
 }
 /* a finger swipes from graph to graph, so it needs no arrows (4s4); a mouse has them. On the seek line under a graph only its thumb, or a tap, moves the
    song (4s3: flacie.js, paneSwipe) */

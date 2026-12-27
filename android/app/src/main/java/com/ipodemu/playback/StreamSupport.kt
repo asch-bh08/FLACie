@@ -83,7 +83,9 @@ object StreamSupport {
         if (com.ipodemu.library.LiveRadio.isLivePath(u)) return false
         // the Opus 128k copy is one plain file per song (not HLS pieces): it is banked ahead and kept like the original ([AheadPlan])
         if (StreamQuality.isOpusUri(u)) return true
-        return !u.contains("/universal") && !u.contains(".m3u8") && !u.contains(".ts") && !u.contains("/hls")
+        // (what the server is called says nothing: in all of the address ".ts" was also the ".ts.net" of a server on Tailscale, whose songs were never kept; 27 Dec)
+        val path = uri.path.orEmpty()
+        return !path.contains("/universal") && !path.endsWith(".m3u8") && !path.endsWith(".ts") && !path.contains("/hls")
     }
 }
 

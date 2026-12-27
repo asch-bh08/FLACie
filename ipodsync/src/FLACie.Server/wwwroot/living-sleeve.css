@@ -1737,7 +1737,7 @@ body.np-open .dj-bar { display: none; }
 :root[data-theme="light"] .pills .badge.jellyfin:has(+ .badge.fmt.lossless:not(.k-own)):not(.pl-page *) { background: #e0f0dc !important; color: #275f1c !important; }
 :root .pills .badge.jellyfin:has(+ .badge.fmt.k-own.hires) { background: color-mix(in srgb, var(--k-fmt-hires) 18%, transparent) !important; color: var(--k-fmt-hires) !important; border-color: color-mix(in srgb, var(--k-fmt-hires) 45%, transparent) !important; }
 :root .pills .badge.jellyfin:has(+ .badge.fmt.k-own.lossless) { background: color-mix(in srgb, var(--k-fmt-lossless) 16%, transparent) !important; color: var(--k-fmt-lossless) !important; border-color: color-mix(in srgb, var(--k-fmt-lossless) 40%, transparent) !important; }
-:root .pl-page .pills .badge.jellyfin:has(+ .badge.fmt) { align-self: stretch; }   /* as high as the label */
+:root .pills .badge.jellyfin:has(+ .badge.fmt) { align-self: stretch; }   /* as high as the label, whatever kind it is (MP3 has an outline and stood 2 px over it) */
 /* before the artist on a narrow row: beside the Hi-Res tag when there is one, else on its own */
 .track-sub .track-src { color: var(--accent-text, var(--accent)); }
 .track-sub .track-tag.hires + .track-src { color: var(--k-amber); }

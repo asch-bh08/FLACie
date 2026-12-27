@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapNode, tapAt, key, openSongs, onScreen, mediaSession, lineState } from './adbui.mjs';
+import { drag, requireEmulator, adb, sh, sleep, setAdb, dump, label, tapNode, tapAt, key, openSongs, onScreen, mediaSession, lineState } from './adbui.mjs';
 import { signIn, welcomeAway } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -58,7 +58,10 @@ for (const [name, speed, delay] of LINES) {
     const got = [];
     for (let i = 0; i < TAPS; i++) {
       if (kind === 'tap') {   // other songs each time, never played, so none of them is on the phone already
-        sh('for i in 1 2 3 4 5; do input swipe 540 1700 540 500 120; sleep 0.3; done; sleep 2', { quiet: true });   // far: the next songs of the last one are on the phone
+        // far: the next songs of the last one are on the phone. With drag, not `input swipe`: on a slow emulator that one lands as a tap, which played a song and opened Now Playing
+        // over the list, and every tap after it was a tap on the wrong page ("nothing said", three walks on 27 Dec)
+        for (let d = 0; d < 6; d++) { drag(540, 1700, 540, 500); await sleep(300); } await sleep(1500);
+        for (let b = 0; b < 3 && (dump() ?? []).some((x) => /^Close Now Playing$/.test(label(x))); b++) { key('KEYCODE_BACK'); await sleep(1500); }
         const n = (dump() ?? []).find((x) => /^Song \d+$/.test(label(x)) && x.cy > 700 && x.cy < 1700); if (!n) { console.log(`no song on the page: ${onScreen()}`); continue; }
         got.push(await heard(() => tapAt(500, n.cy), 40000));
       } else { await sleep(1500); got.push(await heard(() => key('KEYCODE_MEDIA_NEXT'), 40000)); }

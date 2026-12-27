@@ -4659,7 +4659,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   };
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
-  let watched = null, fitted = "", extra = 0, sized = null;
+  let watched = null, fitted = "", extra = 0, sized = null, chosenFor = 0;   // (chosenFor: the height the picks were laid out for)
   const room = new ResizeObserver(() => soon());
   const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
   const level = t => {
@@ -4710,11 +4710,17 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const labels = () => Math.max(...words.map(b => low(b) - (b.offsetHeight - 24) / 2));   // (the icon's own foot: it stands in a button of 48 px, 4m3)
     let line = words.length ? labels() : 0;
     if (matchMedia("(min-width: 1280px)").matches) {
-      const lines = seen(".htri-tile-line"); if (!lines.length) return; const put = () => { line = Math.max(...lines.map(ink)); return words.length ? labels() - line : 0; };
+      if (!seen(".htri-tile-line").length) return; const put = () => { line = Math.max(...seen(".htri-tile-line").map(ink)); return words.length ? labels() - line : 0; };
       t.style.setProperty("--acts", put() + "px");
       // on a low window the half circle is as small as it gets, so the room under the buttons did not lift them: the block grows by what is left (1280x720, 24 Dec)
       // (once was not always enough: half of it went over the half circle and the words stood 3 px under the line, 25 Dec)
       for (let i = 0, left = put(); left > .5 && i < 5; i++, left = put()) t.style.setProperty("--grow", Math.ceil((parseFloat(t.style.getPropertyValue("--grow")) || 0) + left) + "px");
+      // the block that grew has room for other rows: two rows of picks were pulled up to 84 px apart in it (4m6, 27 Dec)
+      const tiles = t.querySelector(".htri-tiles");
+      if (tiles.clientHeight > chosenFor + 8) {
+        const had = parseFloat(t.style.getPropertyValue("--grow")) || 0, high = tiles.clientHeight, more = cover(tiles, high);
+        if (more > 0) t.style.setProperty("--grow", Math.ceil(had + more) + "px"); put();
+      }
     }
     if (!last || !line) return;
     const text = [...last.querySelectorAll(".track-title, .track-sub, .dl-tag")].filter(x => x.offsetParent && x.offsetHeight).at(-1) ?? last, list = last.parentElement, at = parseFloat(list.style.getPropertyValue("--row")) || last.offsetHeight, own = rows.length;
@@ -4728,7 +4734,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const cover = (tiles, h) => {
     const every = [...tiles.children], key = [tiles.clientWidth, Math.round(h), tiles.textContent].join("|");
     if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
-    fitted = key; tiles.setAttribute("data-fit", "");
+    fitted = key; chosenFor = h; tiles.setAttribute("data-fit", "");
     // a pick with a very long name made the whole block taller and pushed the rows below off a small laptop (23 Dec): it waits for the next deal
     // while enough others were dealt. The same when such a name leaves one row only, with a hole under it
     const hole = () => { const t = all.filter(x => !x.hasAttribute("data-over")); return h - Math.max(...t.map(x => x.offsetTop + x.offsetHeight)) + t[0].offsetTop; };
@@ -4746,7 +4752,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const w = tiles.clientWidth;
     for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
     // rows that far apart no longer look like one block: over 26 px more than usual, one row more is better (two rows stood 100 px apart at 1440x900, 4m6)
-    let best = null; const gap = 14, wider = (d) => d <= 26 ? d : 26 + (d - 26) * 4;
+    let best = null; const gap = 14, wider = (d) => d <= 26 ? d : 26 + (d - 26) * 10;
     for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
       tiles.style.setProperty("--cols", c);
       const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));

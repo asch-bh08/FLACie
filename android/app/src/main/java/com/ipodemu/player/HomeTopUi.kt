@@ -600,7 +600,7 @@ private fun HomePicksRow(onPicked: () -> Unit) {
     } }
 }
 
-/** One of them: the cover and its name, whole, wrapped; what kind it is comes with it for a screen reader, and shows in the middle once picked. */
+/** One of them: the cover, its name and what it is, whole, wrapped. */
 @Composable
 private fun PickTile(p: HomeTop.Tile, art: String?, on: Boolean, onClick: () -> Unit) {
     val sc = LocalScheme.current
@@ -609,5 +609,7 @@ private fun PickTile(p: HomeTop.Tile, art: String?, on: Boolean, onClick: () -> 
         .semantics(mergeDescendants = true) { contentDescription = p.kind + ": " + p.title + if (p.sub.isNotBlank()) ", " + p.sub else ""; selected = on; role = Role.Button }) {
         ArtImage(art, Modifier.fillMaxWidth().aspectRatio(1f).border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape), thumb = true, corner = 12.dp)
         KitTxt(p.title, KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, maxLines = 3, modifier = Modifier.padding(top = 6.dp))
+        // what it is, right under its own name, as on the web (4m6)
+        KitTxt(listOf(p.kind, p.sub).filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3, modifier = Modifier.padding(top = 2.dp))
     }
 }

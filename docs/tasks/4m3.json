@@ -2,8 +2,8 @@
  "parts": [
   {
    "name": "Play on the cover, the other buttons quiet icons",
-   "web": null,
-   "phone": null
+   "web": "Play stands on the cover, the others are icons without a box (picture)",
+   "phone": "home-cover walk: Play on the cover, icons beside the name (picture)"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

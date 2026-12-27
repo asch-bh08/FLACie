@@ -2,8 +2,8 @@
  "parts": [
   {
    "name": "Adverts are covered from their first second, and every later break too",
-   "web": null,
-   "phone": null
+   "web": "4m4-adverts-again: a second break right after the first is covered with another song; unit tests for the nameless first adverts",
+   "phone": "AdBreakTest: 17 pass, among them the second break"
   },
   {
    "name": "A presenter is never covered",

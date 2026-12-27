@@ -1060,7 +1060,7 @@ internal fun playlistPicker(app: App, nav: PlayerNav, t0: Track): SheetSpec {
 }
 
 @Composable
-private fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: () -> Unit) {
+internal fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: () -> Unit) {
     val sc = LocalScheme.current
     var text by remember { mutableStateOf(renaming ?: "") }
     val fr = remember { FocusRequester() }
@@ -1069,6 +1069,9 @@ private fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: (
     val shortScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
     val pop = rememberPopMove(onDismiss)
     @Suppress("NAME_SHADOWING") val onDismiss = pop.close
+    // once: the box takes a moment to go, and a second press made a second playlist (4s8)
+    val saved = remember { booleanArrayOf(false) }
+    fun save() { if (text.isNotBlank() && !saved[0]) { saved[0] = true; onDone(text.trim()); onDismiss() } }
     BackHandler { onDismiss() }
     Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .67f * pop.u.value)) }.imePadding().pointerInput(Unit) { detectTapGestures { onDismiss() } }, contentAlignment = if (shortScreen) Alignment.TopCenter else Alignment.Center) {
         Column(
@@ -1078,15 +1081,15 @@ private fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: (
         ) {
             Txt(if (renaming != null) "Rename playlist" else "New playlist", size = if (shortScreen) 18f else 20f, weight = FontWeight.Bold)
             BasicTextField(
-                text, { text = it }, singleLine = true, cursorBrush = SolidColor(sc.accent),
+                text, { text = com.ipodemu.library.PlaylistNames.typed(text, it) }, singleLine = true, cursorBrush = SolidColor(sc.accent),
                 textStyle = TextStyle(fontFamily = DesignFonts.sans, color = sc.onBg, fontSize = 16.sp),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (text.isNotBlank()) { onDone(text.trim()); onDismiss() } }),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(if (shortScreen) 10.dp else 14.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.align(Alignment.End)) {
                 GlossPill("Cancel", onDismiss)
-                GlossPill(if (renaming != null) "Save" else "Create", { if (text.isNotBlank()) { onDone(text.trim()); onDismiss() } }, primary = true)
+                GlossPill(if (renaming != null) "Save" else "Create", { save() }, primary = true)
             }
         }
     }
@@ -2142,7 +2145,7 @@ private fun NewPlaylistRow(nav: PlayerNav, withField: Boolean = true) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (withField) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             androidx.compose.foundation.text.BasicTextField(
-                name, { name = it }, singleLine = true,
+                name, { name = com.ipodemu.library.PlaylistNames.typed(name, it) }, singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = sc.onBg, fontSize = 16.sp, fontFamily = DesignFonts.sans),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(sc.accent),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
@@ -2205,7 +2208,7 @@ private fun NewPlaylistTile() {
     LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         androidx.compose.foundation.text.BasicTextField(
-            name, { name = it }, singleLine = true,
+            name, { name = com.ipodemu.library.PlaylistNames.typed(name, it) }, singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(color = sc.onBg, fontSize = 15.sp, fontFamily = DesignFonts.sans),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(sc.accent),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
@@ -5071,7 +5074,7 @@ fun ratingSheet(app: App, t: Track): SheetSpec {
 object RecentSearches {
     fun add(list: List<String>, query: String): List<String> {
         val q = query.trim()
-        if (q.length < 2) return list
+        if (q.length < 2 || q.length > 200) return list   // (a pasted page is no search to keep, and these go up with the account)
         return listOf(q) + list.filter { !it.equals(q, ignoreCase = true) && !q.startsWith(it, ignoreCase = true) }.take(9)
     }
 }

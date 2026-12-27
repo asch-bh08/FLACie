@@ -73,7 +73,8 @@ const barNext = (u) => u.filter((x) => label(x) === 'Next' && x.cy > H * .6).sor
 async function openNowPlaying() {
   let u = await read(); if (isNp(u)) return u;
   const cover = u.find((x) => /Open Now Playing/.test(label(x))), next = barNext(u);
-  if (cover) tapNode(cover); else if (next) sh(`input tap ${Math.round(W * .3)} ${next.cy}`); else return null;
+  // (on the cover at its start: in the middle of the bar is the signal's chip when the line is weak, which says what that means and opens nothing, 27 Dec)
+  if (cover) sh(`input tap ${Math.round(cover.x1 + Math.min(cover.w, cover.h) / 2)} ${cover.cy}`); else if (next) sh(`input tap ${Math.round(W * .3)} ${next.cy}`); else return null;
   await sleep(2500); u = await read(); const ok = u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(800); u = await read(); }
   return isNp(u) ? u : null;
 }

@@ -51,11 +51,17 @@ class App : Application() {
     }
     private val bg = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
+    /** FLACie speaks English whatever the phone does, so its numbers do too, as on the website: on a phone set to Arabic "3:05" came in other digits, with a comma for the
+     *  dot "1.00 kHz" read "1, kHz" (4s8). Names of days and months still follow the phone. Android sets both again when the phone's language changes. */
+    private fun sameNumbers() = java.util.Locale.setDefault(java.util.Locale.Category.FORMAT, java.util.Locale.US)
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) { super.onConfigurationChanged(newConfig); sameNumbers() }
+
     override fun onCreate() {
         super.onCreate()
         // the error page runs on its own, so it still shows when the app itself has just gone down
         if (com.ipodemu.ui.CrashActivity.isItsProcess()) return
         com.ipodemu.ui.CrashActivity.watch(this)
+        sameNumbers()
         Boot.mark("Application.onCreate start")
         prefs = Prefs(this)
         // the saved files the first screen stands on, read side by side while this thread builds the library and the player (24 Dec, 4i2): each is asked for

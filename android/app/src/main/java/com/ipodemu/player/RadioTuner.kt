@@ -253,9 +253,9 @@ internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?,
         }
         // nothing on: the first one is under the needle, with stations on both sides of it
         val first = if (kind == DialKind.DAB) stops.indexOfFirst { it.id == start }.coerceAtLeast(0) else Dial.startOf(stops.size)
-        val at = androidx.compose.runtime.key(kind) { rememberLazyListState((stops.indexOfFirst { it.id == on }.takeIf { it >= 0 } ?: first)) }
+        val at = androidx.compose.runtime.saveable.rememberSaveable(kind, saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState(stops.indexOfFirst { it.id == on }.takeIf { it >= 0 } ?: first) }   // (never key(...) { remember... }: OddPhoneTest)
         val seen by rememberUpdatedState(stops)
-        var rests by androidx.compose.runtime.key(kind) { remember { mutableStateOf(stops[first]) } }
+        var rests by remember(kind) { mutableStateOf(stops[first]) }
         LaunchedEffect(at) { snapshotFlow { at.underNeedle() to at.isScrollInProgress }.collectLatest { (i, moving) ->
             val s = i?.let(seen::getOrNull) ?: return@collectLatest
             hueNow(radioHue(s.name)); if (!moving) rests = s

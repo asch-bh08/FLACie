@@ -121,6 +121,8 @@ jobs:
       - name: Walk
         run: |
           A=$ANDROID_HOME/platform-tools/adb; mkdir -p /tmp/shots; read -ra W <<< "$WALK"; code=0
+          # a walk somebody waits for is over at its second FAIL (4r1); the night's, a change's and one that compares two builds go to their end
+          if [[ "$GITHUB_REF" == refs/heads/walk/* && "$WALK" != *--old* && "$WALK" != *--beside* && "$WALK" != *--all* ]]; then export STOP_AT=2; fi
           # two builds on one emulator: the newest beta beside this branch (3f7)
           if [[ "${W[0]}" =~ ^(motion-frames|cold-start)-android ]]; then mkdir -p /tmp/two; curl -sfL -o /tmp/two/beta.apk "$(curl -sf -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=5" | grep -oE 'https://[^"]+\.apk' | head -1)"; cp /tmp/apk/*.apk /tmp/two/new.apk; ls -l /tmp/two; export MF_APKS=/tmp/two/beta.apk,/tmp/two/new.apk; fi
            # (this shell stops at the first error: a failed walk said nothing)

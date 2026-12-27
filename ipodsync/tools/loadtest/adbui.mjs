@@ -33,7 +33,24 @@ export function adb(args, { buffer = false, timeout = 90000, quiet = false } = {
   try { return execFileSync(ADB, args, { encoding: buffer ? 'buffer' : 'utf8', maxBuffer: 256 * 1024 * 1024, timeout, stdio: ['ignore', 'pipe', quiet ? 'ignore' : 'pipe'] }); }
   catch (e) { const out = e.stdout ? e.stdout.toString() : ''; if (quiet) return out; throw new Error(`adb ${args.join(' ')} failed: ${e.message}\n${out}`); }
 }
-export const sh = (cmd, o) => adb(['shell', cmd], o);
+export const sh = (cmd, o) => { if (/statusbar expand/.test(cmd)) shadeMeant = true; if (/statusbar collapse/.test(cmd)) shadeMeant = false; return adb(['shell', cmd], o); };
+
+/** Android's own shade lies over the app: its switches are read, not the app's buttons. */
+export const shadeOver = (nodes) => ['Internet', 'Bluetooth', 'Flashlight', 'Do Not Disturb'].filter((w) => nodes.some((n) => label(n).split(',')[0] === w)).length >= 3;
+/** Pulled down by a finger that began too near the top edge: every step after it failed for that alone (4r1). A walk that opens the shade itself (statusbar expand) keeps it. */
+let shadeMeant = false;
+export let shadeCount = 0;
+
+/** STOP_AT=<n>: a walk is over after its n-th FAIL, or at once when the app crashed. What follows a page that did not open says nothing new and waits a minute each (4r1). */
+export function stopper(most, end) {
+  let n = 0;
+  return (line) => { if (!most) return; if (/^THE APP CRASHED/.test(line)) n = most; else if (/^(\[[\w-]+\] )?FAIL /.test(line)) n++; else return; if (n >= most) { const e = end; end = null; e?.(); } };
+}
+const most = Number(process.env.STOP_AT || 0);
+if (most) {
+  const was = console.log.bind(console), see = stopper(most, () => { was(`STOPPED after ${most} FAIL: the rest was not walked`); setTimeout(() => process.exit(1), 1500); });   // (the picture of the FAIL is still taken)
+  console.log = (...a) => { was(...a); see(String(a[0] ?? '')); };
+}
 
 const unesc = (s) => s.replace(/&#10;/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
@@ -63,6 +80,7 @@ export function dump() {
         // a slow software-rendered emulator sometimes shows "<app> isn't responding": press Wait, and look again
         const anr = nodes.find((n) => /isn't responding|isn.t responding/i.test(label(n)));
         if (anr) { const w = nodes.find((n) => n.text === 'Wait'); if (w) { tapAt(w.cx, w.cy); anrCount++; } continue; }
+        if (!shadeMeant && shadeOver(nodes)) { shadeCount++; adb(['shell', 'cmd statusbar collapse'], { quiet: true }); spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 700)']); continue; }
         return nodes;
       }
     }

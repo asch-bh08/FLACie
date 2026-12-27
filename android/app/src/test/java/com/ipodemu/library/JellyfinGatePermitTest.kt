@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** The stream opens of the player share the gate's slots: they are given back however an open ends (done, failed, cancelled, interrupted). */
 class JellyfinGatePermitTest {
-    private val one = GateConfig(initialLimit = 1, minLimit = 1, maxLimit = 1, playingReserve = 0)
+    private val one = GateConfig(initialLimit = 1, minLimit = 1, maxLimit = 1, playingReserve = 0, visibleFloor = 1)
     private fun gate(cfg: GateConfig = one) = JellyfinGate(cfg, { GateResponse(200, ByteArray(0), emptyMap()) }, CoroutineScope(SupervisorJob() + Dispatchers.Default))
 
     private suspend fun until(what: String, ms: Long = 3000, cond: () -> Boolean) {
@@ -36,6 +36,16 @@ class JellyfinGatePermitTest {
         a.cancelAndJoin()
         assertEquals(0, g.stats().inFlight)
         assertEquals("the next open is served at once", 7, withTimeout(2000) { g.withPermit(Priority.PLAYING, "stream") { 7 } })
+    }
+
+    /** The first seconds after a tap on a real phone (27 Dec, 4q1): a slow server had brought the limit to 1, four covers were allowed, and the song waited 1.8 s for one. */
+    @Test fun theSongNeverWaitsForTheCoversOfASlowServer() = runBlocking {
+        val g = gate(GateConfig(initialLimit = 1)); val hold = CompletableDeferred<Unit>()
+        val covers = (1..12).map { launch(Dispatchers.Default) { g.withPermit(Priority.VISIBLE, "cover") { hold.await() } } }
+        until("as many covers as may load at once") { g.stats().let { it.inFlight == GateConfig().visibleFloor && it.queued == 12 - it.inFlight } }
+        assertEquals("the song goes at once", 7, withTimeout(2000) { g.withPermit(Priority.PLAYING, "stream") { 7 } })
+        hold.complete(Unit); covers.forEach { it.join() }
+        assertEquals(0, g.stats().inFlight)
     }
 
     @Test fun aSkippedSongsQueuedOpenLeavesTheQueueWithoutTakingASlot() = runBlocking {
@@ -54,7 +64,7 @@ class JellyfinGatePermitTest {
     }
 
     @Test fun aBurstOfOpensNeverExceedsTheLimitAndAllSlotsComeBack() = runBlocking {
-        val g = gate(GateConfig(initialLimit = 2, minLimit = 2, maxLimit = 2, playingReserve = 0))
+        val g = gate(GateConfig(initialLimit = 2, minLimit = 2, maxLimit = 2, playingReserve = 0, visibleFloor = 1))
         val cur = AtomicInteger(); var max = 0
         val jobs = (1..40).map {
             async(Dispatchers.Default) {

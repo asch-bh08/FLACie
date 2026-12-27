@@ -304,7 +304,7 @@ class Library(ctx: Context, val art: ArtCache) {
             // (moved onto the server in use now: an older address may not be reachable any more)
             ?: if (meta != null && path.startsWith("http") && "/Audio/" in path) Track(
                 path = JellyfinPaths.rebase(path, prefs.jellyfinUrl), title = meta.first, artist = meta.second, album = "", albumArtist = meta.second, genre = "", trackNo = 0, discNo = 0,
-                durationMs = 0, year = 0, isMusic = true, artKey = Regex("/Audio/([0-9a-fA-F]{32})/").find(path)?.let { "jf" + it.groupValues[1] },
+                durationMs = 0, year = 0, isMusic = true, artKey = jfItemRe.find(path)?.let { "jf" + it.groupValues[1] },
                 mtime = 0, size = 0, source = TrackSource.JELLYFIN,
             ) else null
 

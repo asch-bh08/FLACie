@@ -155,13 +155,16 @@ object BrowseTree {
     fun askId(query: String) = ASK + query.trim().take(300)
     fun parseAsk(id: String): String? = if (id.startsWith(ASK)) id.substring(ASK.length).takeIf { it.isNotBlank() } else null
     /** The car hands over what was said after "play" ("my pop playlist", "Smack That"): said back as a request. */
+    // made once, not per ask: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+    private val censored = Regex("""\b(\p{L})(\*+)""")
+    private val commandWord = Regex("^(play|put on|shuffle|skip|next|pause|resume)\\b",RegexOption.IGNORE_CASE)
     /** Swear words as speech recognition writes them ("b****") put back as said, so a title such as Smack My Bitch Up is found; only when the first letter and length fit. */
-    fun uncensor(text: String): String = Regex("""\b(\p{L})(\*+)""").replace(text) { m ->
+    fun uncensor(text: String): String = censored.replace(text) { m ->
         SWEARS.firstOrNull { it.length == 1 + m.groupValues[2].length && it[0] == m.groupValues[1][0].lowercaseChar() }
             ?.let { w -> if (m.groupValues[1][0].isUpperCase()) w.replaceFirstChar { it.uppercaseChar() } else w } ?: m.value
     }
     private val SWEARS = listOf("bitch", "bitches", "fuck", "fucking", "fucked", "shit", "ass", "asshole", "damn", "dick", "bastard", "hell", "motherfucker", "pussy", "cunt", "nigga", "whore", "slut", "crap", "piss")
-    fun askWords(query: String): String { val q = uncensor(query.trim()); return if (q.isEmpty() || Regex("^(play|put on|shuffle|skip|next|pause|resume)\\b",RegexOption.IGNORE_CASE).containsMatchIn(q)) q else "play $q" }
+    fun askWords(query: String): String { val q = uncensor(query.trim()); return if (q.isEmpty() || commandWord.containsMatchIn(q)) q else "play $q" }
     fun playlistId(id: String) = "pl:$id"
     /** The app's playlist id behind a play request from a playlist (the playlist itself, Play all, Shuffle, or one of its songs); null for anything else. The DJ's per-playlist switch reads it. */
     fun playlistOf(mediaId: String): String? {

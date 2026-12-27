@@ -94,4 +94,12 @@ class AutoplaySpreadTest {
         val ms = (1..5).minOf { n -> val t0 = System.nanoTime(); AutoplaySpread.pressed(all, n * 10, found = true); (System.nanoTime() - t0) / 1_000_000.0 }
         println("pressed on 30,000 songs: $ms ms"); assertTrue("$ms ms", ms < 250)
     }
+    /** 27 Dec: "Heroes" (its quotes are part of the title), '39 and $ stand at the top of a real library, and each press of one took all of its titles apart. */
+    @Test fun aTitleThatBeginsWithASignIsNotHeldAgainstTheWholeLibrary() {
+        val same = AutoplaySpread::startsTheSame
+        for ((a, b) in listOf("\"Heroes\"" to "Heroes (Live)", "Heroes" to "\"Heroes\" - 2017 Remaster", "\"Heroes\"" to "\"Heroes\" (Single)", "'39" to "39 (Live)", "$" to "$ (Remix)", "Dreamer" to "dreamer dub", "!!!" to "!!!")) assertTrue("$a, $b", same(a, b))
+        for ((a, b) in listOf("\"Heroes\"" to "Hero", "Dream" to "Dreamer", "A" to "All Night", "$" to "Dollar", "'39" to "Song 39", "Song" to "", "" to "Song", "$" to "")) assertTrue("$a, $b", !same(a, b))
+        val all = (0 until 14_000).map { "Word$it Song" } + listOf("\"Heroes\"", "Heroes (Live)", "'39", "$", "&burn")
+        for (t in listOf("\"Heroes\"", "'39", "$", "&burn")) assertTrue(t, all.count { same(t, it) } <= 2)
+    }
 }

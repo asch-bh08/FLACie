@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { missing, shadeOver, stopper } from './adbui.mjs';
+import { label, missing, parseDump, shadeOver, stopper } from './adbui.mjs';
 
 // 23 Dec: a slow emulator lost the end of the server's address and the walks went on with it
 test('what a slow emulator lost of an address is the part still to type', () => {
@@ -26,4 +26,11 @@ test('a walk is over at its second FAIL, at once when the app crashed, and never
   assert.equal(walk(2, 'PASS a', 'THE APP CRASHED: x', 'FAIL b'), 2);
   assert.equal(walk(2, 'FAIL a', 'PASS nothing FAIL about it'), 0);
   assert.equal(walk(0, 'FAIL a', 'FAIL b', 'THE APP CRASHED'), 0);
+});
+
+// 24 to 27 Dec: "13 songs" stood on the page with a space that never breaks, which looks the same, and every walk that waited for it said the page was not there
+test('a space that never breaks reads as a space', () => {
+  const [n] = parseDump('<node text="13\u00a0songs \u00b7 69\u00a0min" content-desc="" bounds="[0,0][10,10]" /><node text="1&#160;song" bounds="[0,0][10,10]" />');
+  assert.equal(label(n), '13 songs \u00b7 69 min');
+  assert.equal(label(parseDump('<node text="1&#160;song" bounds="[0,0][10,10]" />')[0]), '1 song');
 });

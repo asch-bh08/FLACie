@@ -42,13 +42,14 @@ export function line(to, { delay = 0, kbps = 0 } = {}) {
   const server = net.createServer((c) => {
     stats.opened++; c.setNoDelay(true); const s = net.connect(to, '127.0.0.1'); s.setNoDelay(true);
     const born = Date.now(); let upAt = born + now.delay * 2, downAt = 0;
-    // each piece leaves when its time has come, in the order it came
-    const later = (at, f) => { const t = at - Date.now(); if (t <= 0) f(); else setTimeout(f, t); };
-    c.on('data', (d) => { upAt = Math.max(upAt, Date.now() + now.delay / 2); later(upAt, () => { if (!s.destroyed) s.write(d); }); });
+    // each piece leaves when its time has come, and always in the order it came (timers of different lengths that end together do not keep it)
+    const road = () => { const q = []; let going = false; const go = () => { while (q.length && q[0][0] <= Date.now()) q.shift()[1](); going = q.length > 0; if (going) setTimeout(go, Math.max(1, q[0][0] - Date.now())); }; return (at, f) => { q.push([at, f]); if (!going) go(); }; };
+    const there = road(), back = road();
+    c.on('data', (d) => { upAt = Math.max(upAt, Date.now() + now.delay / 2); there(upAt, () => { if (!s.destroyed) s.write(d); }); });
     s.on('data', (d) => {
       stats.down += d.length; const free = Math.max(downAt, Date.now()); downAt = free + (now.kbps ? d.length * 8 / now.kbps : 0); const at = downAt + now.delay / 2;
       if (at - Date.now() > now.delay / 2 + 100) { s.pause(); setTimeout(() => s.resume(), at - Date.now() - now.delay / 2 - 50); }
-      later(at, () => { if (!c.destroyed) c.write(d); });
+      back(at, () => { if (!c.destroyed) c.write(d); });
     });
     const end = (o) => () => setTimeout(() => o.destroy(), now.delay + Math.max(0, downAt - Date.now()));
     c.on('close', end(s)); s.on('close', end(c)); c.on('error', () => { }); s.on('error', () => { });

@@ -30,7 +30,7 @@ await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 60000 
 const box = page.locator('input[type="search"], input[placeholder*="ongs"]').first(), out = { label: LABEL, rows: [] }; let n = Number(arg('from', 100));
 const search = async (term) => { await box.fill(''); await sleep(300); await box.fill(term); };
 async function one(kind, delay, term, title) {
-  const row = page.locator(`[data-ahead-key^="${ARTIST_KEY}${title}"]`).first(); await search(term); await row.waitFor({ timeout: 20000 }).catch(async (e) => { if (arg('shot')) await page.screenshot({ path: arg('shot') }); throw e; });
+  const row = page.locator(`[data-ahead-key^="${ARTIST_KEY}${title}"]`).first(); for (let i = 0; ; i++) { await search(term); try { await row.waitFor({ timeout: 8000 }); break; } catch (e) { if (i < 3) continue; if (arg('shot')) await page.screenshot({ path: arg('shot') }); throw e; } }   // (typed before the page was live: typed again)
   if (kind !== 'cold') await sleep(4000);
   const reads = lab.reads.length; await row.getByRole('button', { name: new RegExp('^Play') }).last().click({ noWaitAfter: true });
   const t = await page.waitForFunction(() => window.__t.playing && window.__t.tap ? window.__t : null, null, { timeout: 20000, polling: 20 }).then((h) => h.jsonValue()).catch(() => null);

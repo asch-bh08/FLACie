@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4n1** [DONE: by a3, d4165c7bd] (owner, 26 Dec ~17:59): So: Seen in the video of 26 Dec 17:51, web: a jump by tapping a lyric line gives 6 s of silence on the home network, and Weak signal stays after the sound is back; Go to artist says Various Artists where the row names the artist; rows still say Jellyfin; one playlist has three different covers on Library, Playlists and its own page; the Playlists page writes FROM DAD in typewriter capitals, Library does not; the DJ button in Now Playing opens Settings behind it; Now Playing turns teal and orange for a moment before the song's colour; Settings shows every section as three cut columns although it is a list now; the message about the last song's like stands under the next song
 - [x] **3t1** [DONE: by a3, 457b0e176] (owner, 21 Dec ~21:06): So: The lyrics view and the line highlight feel cheap, as do the moving visualizers, on phone and web.
 - [x] **4n2** [DONE: by a3, 457b0e176] (owner, 26 Dec ~18:04): So: Everywhere, web and phone: Jellyfin is shown by its logo alone, never by the word (song rows still write it)
 - [x] **4p5** [DONE: by a3, 457b0e176] (owner, 26 Dec ~21:46): So: Settles 4p4: Jellyfin mark gold beside Hi-Res, green beside FLAC; in every other case (another quality, or no label) both the mark and that label take the page's theme colour, readable on it, instead of grey

@@ -130,8 +130,10 @@ async function rows(size) {
   await tapNav('Library'); let u = await read(), s = null; const tile = (v) => v.find((x) => /^Songs$/.test(label(x)) && x.cy < H * .7);
   for (let i = 0; i < 14 && !(s = tile(u)); i++) { drag(W / 2, H * .7, W / 2, H * .35); await sleep(900); u = await read(); }
   if (!s) { check(`${size}, 4n2: Songs is in the Library`, false, words(u ?? dump())); return; }
-  tapNode(s); await sleep(4000); u = await read(); snap(`${size}-songs`);
-  check(`${size}, 4n2: the song rows are there and none writes Jellyfin`, u.filter((x) => /^Song \d+/.test(label(x))).length >= 2 && !word(u).length, words(u));
+  tapNode(s); await sleep(4000); u = await read();
+  // (the mock's first songs have names of their own, and the smallest screen shows one or two rows under the heading: a row is known by its ⋯)
+  const row = (x) => /^More options for /.test(label(x)); for (let i = 0; i < 4 && u.filter(row).length < 2; i++) { drag(W / 2, H * .68, W / 2, H * .38); await sleep(1100); u = await read(); } snap(`${size}-songs`);
+  check(`${size}, 4n2: the song rows are there and none writes Jellyfin`, u.filter(row).length >= 2 && !word(u).length, words(u));
   const out = u.filter((x) => /^Jellyfin$/.test(x.desc ?? '') && (x.x1 < 0 || x.x2 > W)); check(`${size}, 4p4: every mark in the rows is whole`, !out.length, `${u.filter((x) => /^Jellyfin$/.test(x.desc ?? '')).length} marks`);
   key('KEYCODE_BACK'); await sleep(1500);
   u = await openNowPlaying(); const at = (v) => v.filter((x) => /^(Song )?info$/i.test(label(x))).sort((p, q) => q.cy - p.cy)[0];

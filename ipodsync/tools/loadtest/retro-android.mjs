@@ -119,7 +119,8 @@ try {
   if (part('words')) {
   // 4p2: the lyrics on the iPod came after the voice. When each line comes is held against where the app says the song is; the mock's lines are 2.5 s apart, the first at 0.5 s
   const playing = () => until(`JSON.parse(window.flacieAndroid.call('state', '')).pl`, 15_000);
-  const wordsPage = async () => { await js(`${q('ipod-keys')}?.focus()`); for (let i = 0; i < 16; i++) { if (await js(`return !!${q('ipod-lyrics')}`)) return true; await press('Enter', 900); } return false; };
+  // (from the menus by its own row Now Playing: the middle button pressed down through them picks another song on its way, and that one was never moved, 27 Dec)
+  const wordsPage = async () => { await js(`${q('ipod-keys')}?.focus()`); if (!await js(`return !!${q('ipod-np')} || !!${q('ipod-lyrics')}`)) { await home(); if ((await rows()).some((x) => /^Now Playing/.test(x))) await open('Now Playing'); } for (let i = 0; i < 16; i++) { if (await js(`return !!${q('ipod-lyrics')}`)) return true; await press('Enter', 900); } return false; };
   const middle = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
   /** How far off its turn each line came, in ms (over 0: late; a quarter second early is meant, as on Now Playing), from this moment of the song on. */
   const late = async (what, from) => {
@@ -131,6 +132,7 @@ try {
   await model('classic6'); await js(`${q('ipod-keys')}?.focus()`); if (!JSON.parse(await app('state')).pl) await app('play');
   const own = await inStep('Retro', 0); S('words'); await inStep('Retro after a jump', 9000);
   { const was = JSON.parse(await app('state')).p; await press('ArrowRight', 2500); check('the next song plays', JSON.parse(await app('state')).p !== was); await inStep('Retro after a skip', 0); }
+  const song = JSON.parse(await app('state')).p;
   // moved by hand on Now Playing, half a second later: Retro shows them as much later
   const at = (n, re) => (n || []).filter((x) => (re.test(x.text) || re.test(x.desc)) && x.w > 4 && x.h > 4).pop(), front = () => /RetroActivity/.test(String(sh('dumpsys activity activities | grep -m1 -i ResumedActivity', { quiet: true })));
   for (let i = 0; i < 12 && front(); i++) { key('KEYCODE_BACK'); await sleep(900); }
@@ -142,7 +144,7 @@ try {
   if (moved) for (let i = 0; i < 5; i++) { const e = at(dump(), /^Lyrics early/); if (e) tapNode(e); await sleep(900); }
   const by = label(at(dump(), /^Shown .* s later$/) ?? { text: '' }); check('moved by hand on Now Playing', by === 'Shown 0.5 s later', by || (dump() ?? []).map(label).filter(Boolean).slice(0, 14).join(' | ')); S('moved');
   for (let i = 0; i < 4 && !at(dump(), /^Library$/); i++) { key('KEYCODE_BACK'); await sleep(1200); }
-  await openRetro(); await model('classic6'); await app('play'); { const l = await late('Retro, moved half a second later', 0), m = middle(l); check('Retro moves with it', l.length >= 3 && Math.abs(m - own - 500) < 250, `${l} ms, ${own} before`); }
+  await openRetro(); await model('classic6'); await app('play'); { const l = await late('Retro, moved half a second later', 0), m = middle(l); const now = JSON.parse(await app('state')).p; check('it is still the song that was moved', now === song, `${song} then ${now}`); check('Retro moves with it', l.length >= 3 && Math.abs(m - own - 500) < 250, `${l} ms, ${own} before`); }
   }
   if (part('fits')) {
   for (const [m, has] of [['ipod4', /^Settings/], ['video5', /^Extras/], ['classic6', /^Music/], ['nano4', /^Music/]]) {

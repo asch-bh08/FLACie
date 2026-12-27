@@ -90,7 +90,12 @@ class GroundsTest {
             rule.runOnUiThread { nav.nowPlaying = true }
             repeat(15) { n -> frames(3); both(act, "Now Playing opening, $n") }
             frames(60); both(act, "Now Playing")
+            assertTrue("open and still, it hides all that is under it", nav.grounds.playerCovers)
+            rule.runOnUiThread { nav.npPulling = true; nav.npPull = .2f }
+            frames(2); assertTrue("pulled down, the page behind is back", !nav.grounds.playerCovers); both(act, "Now Playing pulled")
+            rule.runOnUiThread { nav.npPull = 0f; nav.npPulling = false }; frames(5)
             rule.runOnUiThread { nav.nowPlaying = false }
+            assertTrue("closing, too", !nav.grounds.playerCovers)
             repeat(15) { n -> frames(3); both(act, "Now Playing closing, $n") }
             java.io.File("build/grounds.txt").writeText(says.toString())
         } finally { ctrl.pause().stop().destroy() }

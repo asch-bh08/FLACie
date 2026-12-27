@@ -46,8 +46,17 @@ class Grounds {
     var whole: LayoutCoordinates? = null
     var framed by mutableStateOf(false)
     fun placed(c: LayoutCoordinates) { app = whole?.takeIf { it.isAttached }?.localBoundingBoxOf(c, clipBounds = false) }
+    /** How far Now Playing's own ground reaches past that box, up and down (under the bars of Android); null: the player isn't there, or has no such ground. */
+    var player by mutableStateOf<Pair<Float, Float>?>(null)
+    /** Now Playing is open and stands still. */
+    var open by mutableStateOf<State<Boolean>?>(null)
+    /** Now Playing lies over everything: the page, its dimming and the grounds under it are not drawn at all until it moves. */
+    val playerCovers: Boolean get() = sparing && player != null && open?.value == true
     /** What of the app's own ground lies under the ones over it now. */
-    fun overApp(): Rect? = if (sparing && framed && still) app else null
+    fun overApp(): Rect? {
+        val a = app ?: return null; val p = player
+        return if (playerCovers && p != null) Rect(a.left, a.top - p.first, a.right, a.bottom + p.second) else if (sparing && framed && still) a else null
+    }
     /** The page [top] is in its place and paints all of its ground itself. */
     fun pageCovers(top: Any): Boolean = sparing && way?.value == 1f && slide.let { it == null || it.way == 0 || it.at.value == 1f } && tabs?.leaving == null &&
         pages.height > 0 && own.any { it.page == top && it.size == pages }

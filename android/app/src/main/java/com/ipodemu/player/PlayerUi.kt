@@ -480,7 +480,8 @@ fun PlayerHost(nav: PlayerNav) {
     val npOpen = remember(npP) { androidx.compose.runtime.derivedStateOf { npP.value * (1f - nav.npPull).coerceIn(0f, 1f) } }
     androidx.compose.runtime.SideEffect { nav.trip.p = npP; nav.trip.pulled = { nav.npPulling || nav.npPull > 0f } }
     val npStill = remember(npP) { androidx.compose.runtime.derivedStateOf { npOpen.value == 0f && backDrag == 0f } }
-    androidx.compose.runtime.SideEffect { nav.grounds.rests = npStill }
+    val npWhole = remember(npP) { androidx.compose.runtime.derivedStateOf { npT.currentState && npT.targetState && npP.value == 1f && nav.npPull == 0f && !nav.npPulling && backDrag == 0f } }
+    androidx.compose.runtime.SideEffect { nav.grounds.rests = npStill; nav.grounds.open = npWhole }
     LaunchedEffect(npT.currentState, npT.targetState) { if (!npT.currentState && !npT.targetState) { nav.npPull = 0f; nav.npPulling = false } }
     Box(
         // every touch-down is noted, so a menu opened by a ⋯ unfolds from that button (pick 3B)
@@ -499,7 +500,7 @@ fun PlayerHost(nav: PlayerNav) {
         val rail = modern && NavRailRule.useRail(maxWidth.value, maxHeight.value)
         // under the full player the pages and the tab bar are hidden from screen readers too (TalkBack reached the covered tab bar, the walk saw it
         // as five unnamed buttons under Now Playing's slots, 2 Dec)
-        Row(Modifier.fillMaxSize().npSink(npOpen) { npT.currentState != npT.targetState }.spot(nav.trip.page).then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
+        Row(Modifier.fillMaxSize().npSink(npOpen, { nav.grounds.playerCovers }) { npT.currentState != npT.targetState }.spot(nav.trip.page).then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
         if (rail) NavRail(nav)
         // behind the player bar: the page's own colour, as the tab bar under it (it showed the plain dark as a band round the bar, owner 18 Dec, 2h3)
         val plainFoot = modern && !rail
@@ -605,7 +606,7 @@ fun PlayerHost(nav: PlayerNav) {
         SparkLayer(LocalScheme.current.accent)
         ChipPullLayer(snap)
         SiftLayer()
-        NpScrim(npOpen)
+        NpScrim(npOpen) { nav.grounds.playerCovers }
         // the full player grows out of the bar that was tapped (pick 1B: npReveal; it was a slide up from the bottom) and its cover flies into the
         // big one (sharedCover); closing shrinks it back into the bar. Nothing of its own moves in or out: npP is the whole of it
         npT.AnimatedVisibility(

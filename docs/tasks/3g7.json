@@ -23,7 +23,8 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "looked at 26 Dec: the search box on a 320 px phone has room to type; picture on the Hub",
-   "phone": null
+   "phone": "Seen 26 Dec, five main pages on the emulator, before (run 51883351725: S22, 320) and after (51962478076: S22, big text, Fold open; 0 problems): nothing cut, overlapping or worse"
   }
- ]
+ ],
+ "done": true
 }

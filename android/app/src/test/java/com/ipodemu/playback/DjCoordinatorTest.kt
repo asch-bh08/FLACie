@@ -315,6 +315,35 @@ class DjLineTest {
         assertNull(DjLine.start(clip.copy(clip = null, text = ""), 0, false))
     }
 
+    // "Device voice", the first line of a session: the engine takes longer than 1.5 s to wake, and the line was dropped for it
+    @Test fun aLineForThePhonesVoiceWaitsForTheEngineToWakeButNotIntoTheMiddleOfTheSong() {
+        val l = DjLine.start(clip.copy(clip = null), 1_000, false)!!
+        assertEquals(DjLine.Late.WAIT, l.late(1_000 + DjLine.START_WITHIN_MS, phoneReady = false)); assertEquals(1_000 + DjLine.CLIP_WAIT_MS, l.stopAt)
+        assertEquals(DjLine.Late.GIVE_UP, l.late(1_000 + DjLine.CLIP_WAIT_MS, phoneReady = false))
+        val fell = DjLine.start(clip, 0, clipFailed = true)!!
+        assertEquals("a clip's stand-in has its own 10 s, no more", DjLine.Late.GIVE_UP, fell.late(fell.stopAt, phoneReady = false))
+        val heard = DjLine.start(clip.copy(clip = null), 0, false)!!.also { it.heard(300) }
+        assertEquals("one that sounds and never ends is still stopped", DjLine.Late.GIVE_UP, heard.late(5_000))
+    }
+
+    @Test fun thePhonesVoiceIsWokenForASlowClipOnlyWhenItMaySayTheLine() {
+        val l = DjLine.start(clip, 0, false)!!
+        assertTrue(l.mayNeedPhone)
+        l.heard(900); assertFalse("the clip is heard", l.mayNeedPhone)
+        assertFalse("the server's voice only: never a second voice", DjLine.start(clip.copy(backup = false), 0, false)!!.mayNeedPhone)
+    }
+
+    @Test fun aVoiceThatWakesAfterTheClipsTimeReadsTheLineOnceAndNeverOverAClipSetGoing() {
+        val l = DjLine.start(clip, 0, false)!!
+        assertFalse("the clip still has its time", l.phoneAwake(DjLine.CLIP_WAIT_MS - 1))
+        assertTrue(l.phoneAwake(DjLine.CLIP_WAIT_MS + 800)); assertTrue(l.phoneVoice); assertEquals(DjLine.BACKUP_WITHIN_MS, l.stopAt)
+        assertFalse("only once", l.phoneAwake(DjLine.CLIP_WAIT_MS + 900))
+        assertFalse("too far into the song", DjLine.start(clip, 0, false)!!.phoneAwake(DjLine.BACKUP_WITHIN_MS))
+        val going = DjLine.start(clip, 0, false)!!.also { it.begins(DjLine.CLIP_WAIT_MS - 100) }
+        assertFalse("two voices at once", going.phoneAwake(DjLine.CLIP_WAIT_MS + 100))
+        assertFalse("the server's voice only", DjLine.start(clip.copy(backup = false), 0, false)!!.phoneAwake(DjLine.CLIP_WAIT_MS + 800))
+    }
+
     @Test fun onceHeardALineThatNeverEndsIsStoppedAnyway() {
         val c = DjLine.start(clip, 0, false)!!
         c.heard(700); assertTrue(c.heard); assertEquals("a clip that stalls: 20 s", 20_700L, c.stopAt)

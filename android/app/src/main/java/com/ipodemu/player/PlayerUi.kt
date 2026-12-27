@@ -1157,9 +1157,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
     // (up under the status bar too: it began under it, in a line)
     val bar = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current).toFloat()
     Box(Modifier.fillMaxSize().drawBehind {
-        val from = androidx.compose.ui.geometry.Offset(0f, -bar); val all = androidx.compose.ui.geometry.Size(size.width, size.height + bar)
-        drawRect(Palette.bg, from, all)
-        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.value, Palette.bg), startY = -bar, endY = HomeBackdrop.darkAt(size.width, size.height, density)), from, all)
+        drawFade(top.value, Palette.bg, endY = HomeBackdrop.darkAt(size.width, size.height, density), startY = -bar)
     }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) {
             HomeScreenBody(nav, snap, picture)

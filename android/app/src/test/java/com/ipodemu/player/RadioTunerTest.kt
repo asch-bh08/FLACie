@@ -21,8 +21,13 @@ class RadioTunerTest {
             listOf(airWord(true, false, false), airWord(true, true, false), airWord(true, true, true), airWord(false, true, false), airWord(false, false, false, still = "DAB RADIO")))
     }
 
-    @Test fun homesStripMakesWayOnAShortScreenOnly() {
-        for ((height, under) in listOf(568 to true, 616 to true, 699 to true, 700 to false, 756 to false, 891 to false)) assertEquals("$height dp", under, Dial.stripUnder(height))
+    /** Home's half circle (4m1): a station keeps its place when it becomes the most played, new ones come behind; the two offered are the next ones, round again. */
+    @Test fun homesStationsKeepTheirPlaces() {
+        fun s(vararg ids: String) = ids.map { DialStop(it, it, DialKind.DAB) }; val places = HashMap<String, Int>()
+        assertEquals(listOf("a", "b", "c"), HomeStations.keepOrder(s("a", "b", "c", "a"), places).map { it.id })
+        assertEquals(listOf("a", "b", "c", "d"), HomeStations.keepOrder(s("c", "d", "a", "b"), places).map { it.id })
+        assertEquals(listOf(emptyList<Int>(), emptyList(), listOf(0), listOf(2, 0), listOf(2, 3)), listOf(HomeStations.after(0, 0), HomeStations.after(1, 0), HomeStations.after(2, 1), HomeStations.after(3, 1), HomeStations.after(9, 1)))
+        assertEquals(listOf("On air", "Ad break", "Music’s back", "DAB radio"), listOf(HomeStations.airKind(true, false, false), HomeStations.airKind(true, true, false), HomeStations.airKind(true, true, true), HomeStations.airKind(false, true, false)))
     }
 
     @Test fun theNearestOneIsUnderTheNeedle() {

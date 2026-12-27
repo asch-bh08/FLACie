@@ -43,6 +43,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
@@ -100,46 +101,52 @@ data class InfinityItem(val key: String, val artKey: String?, val title: String,
     /** Shuffle play: the playlist, or for a Quick pick all the picks, in a random order (owner, 8 Dec: "…") */
     val shuffle: () -> Unit = play,
     /** the song a tap on the big cover starts, so its first bytes are fetched on the first tap; null: nothing to fetch (it is in the player already) */
-    val first: () -> Track? = { rows().firstOrNull() })
+    val first: () -> Track? = { rows().firstOrNull() },
+    /** a radio station instead (4m1): its face where the cover would be; [now]: it is the one that is on */
+    val station: DialStop? = null) {
+    val plays: Boolean get() = now || station != null || first() != null
+}
 
 /**
  * Home's half circle (3r4, 22 Dec, mockup E): the covers in an arc over one big cover, five out at a time, the rest waiting off its ends. It holds ONE
- * set, Playlists or Quick picks; the switch above swaps them (a sideways swipe on it does too). A sideways drag anywhere on it slides the covers round,
+ * set, Playlists, Quick picks or Radio; the switch above swaps them (a sideways swipe on it does too). A sideways drag anywhere on it slides the covers round,
  * flings, and settles on a cover with a tick for each one it passes; up and down stay the page's scroll. It never moves on its own. A tap on a cover
  * brings it to the middle; one tap on the big cover plays, two spin it to a random one (4b1). The web's Home has the same (OrbitDial.razor).
  */
 @Composable
-fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen: (String?) -> Unit = {},
+internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, stations: List<InfinityItem>,
+                 /** the set it holds, which has something in it, and another one asked for */
+                 tab: HomeTop.Tab, onTab: (HomeTop.Tab) -> Unit,
+                 onChosen: (String?) -> Unit = {},
                  /** in the middle instead of the half circle's pick: a random pick or the song playing */
                  centre: InfinityItem? = null,
-                 /** the middle is playing: a tap pauses it */
+                 /** the middle is playing: a tap pauses it (of the half circle's own, only a station that is on) */
                  playing: Boolean = false,
-                 /** the cover says what a tap does; not where Play is a button under it (4i0) */
-                 sign: Boolean = true,
+                 /** a cover to turn to, chosen elsewhere (a station in the list), and that it was done */
+                 turnTo: String? = null, onTurned: () -> Unit = {},
                  /** the person picked one: a tap, a slide, a Spin or a tab switch (not where it starts) */
                  onPick: (InfinityItem) -> Unit = {},
                  /** the name, buttons and songs under it; [spins]: there is more than one cover, so two taps on the big one spin it */
                  below: @Composable (cur: InfinityItem, spins: Boolean) -> Unit) {
-    if (picks.isEmpty() && lists.isEmpty()) return
+    fun setOf(t: HomeTop.Tab) = when (t) { HomeTop.Tab.PLAYLISTS -> lists; HomeTop.Tab.PICKS -> picks; HomeTop.Tab.RADIO -> stations }
+    val all = setOf(tab)
+    if (all.isEmpty()) return
     val sc = LocalScheme.current
     val view = androidx.compose.ui.platform.LocalView.current
     fun tick() { view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
     fun firm() { view.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM else android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    // which set the half circle holds: Playlists first
-    var onList by rememberSaveable { mutableStateOf(lists.isNotEmpty()) }
-    if (onList && lists.isEmpty()) onList = false
-    if (!onList && picks.isEmpty()) onList = true
-    val all = if (onList) lists else picks
     val n = all.size
     val nowAt = all.indexOfFirst { it.now }.coerceAtLeast(0)
     // the pick in each set, by key, so it survives the lists being rebuilt (a new song played, the hour moving on)
     var pickKeyQ by rememberSaveable { mutableStateOf(picks.getOrNull(picks.indexOfFirst { it.now }.coerceAtLeast(0))?.key) }
     var pickKeyL by rememberSaveable { mutableStateOf(lists.firstOrNull()?.key) }
-    val pickKey = if (onList) pickKeyL else pickKeyQ
+    var pickKeyR by rememberSaveable { mutableStateOf(stations.firstOrNull { it.now }?.key) }
+    fun keyIn(t: HomeTop.Tab) = when (t) { HomeTop.Tab.PLAYLISTS -> pickKeyL; HomeTop.Tab.PICKS -> pickKeyQ; HomeTop.Tab.RADIO -> pickKeyR }
+    val pickKey = keyIn(tab)
     val pick = all.indexOfFirst { it.key == pickKey }.let { if (it < 0) nowAt else it }
     // where the ring has turned to, in covers: cover pos is at the top; unbounded, wrapped by the count so it loops
-    val pos = remember(onList, n) { androidx.compose.animation.core.Animatable(pick.toFloat()) }
+    val pos = remember(tab, n) { androidx.compose.animation.core.Animatable(pick.toFloat()) }
     // the ring fading round as the set changes
     val swap = remember { androidx.compose.animation.core.Animatable(1f) }
     val cur = all[pick]
@@ -149,21 +156,24 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     // the newest lists: the ring's touch handler lives across recompositions, and Quick picks are rebuilt when the song changes (same count, other songs)
     val allNow = androidx.compose.runtime.rememberUpdatedState(all)
     val onPickNow = androidx.compose.runtime.rememberUpdatedState(onPick)
-    fun setPick(k: Int) { val l = allNow.value; if (k !in l.indices) return; if (onList) pickKeyL = l[k].key else pickKeyQ = l[k].key; onPickNow.value(l[k]) }
+    fun setPick(k: Int) { val l = allNow.value; if (k !in l.indices) return; when (tab) { HomeTop.Tab.PLAYLISTS -> pickKeyL = l[k].key; HomeTop.Tab.PICKS -> pickKeyQ = l[k].key; HomeTop.Tab.RADIO -> pickKeyR = l[k].key }; onPickNow.value(l[k]) }
     fun bring(k: Int) = scope.launch {
         val d = DialLayout.offset(k, pos.value, n)
         pos.animateTo(kotlin.math.round(pos.value + d), spring)
     }
     fun choose(k: Int) { setPick(k); tick(); bring(k) }
-    fun switchTo(list: Boolean) {
-        if (list == onList || (list && lists.isEmpty()) || (!list && picks.isEmpty())) return
+    if (turnTo != null) LaunchedEffect(turnTo) { val k = all.indexOfFirst { it.key == turnTo }; if (k >= 0) choose(k); onTurned() }
+    // which way the new set turns in: the next one from the right
+    var from by remember { mutableStateOf(1) }
+    fun switchTo(to: HomeTop.Tab, by: Int = to.compareTo(tab)) {
+        if (to == tab || setOf(to).isEmpty()) return
+        from = if (by < 0) -1 else 1
         firm()
         // the other set turns in from a little to its side; none with animations off
         scope.launch { if (Tweaks.motion) { swap.snapTo(0f); swap.animateTo(1f, androidx.compose.animation.core.tween(600, easing = OutEase)) } else swap.snapTo(1f) }
-        onList = list
+        onTab(to)
         // the middle follows the new set's pick (as the web's tab switch)
-        val l = if (list) lists else picks
-        val key = if (list) pickKeyL else pickKeyQ
+        val l = setOf(to); val key = keyIn(to)
         (l.firstOrNull { it.key == key } ?: l.firstOrNull { it.now } ?: l.firstOrNull())?.let { onPickNow.value(it) }
     }
     // Spin (owner, 8 Dec: "…"): the ring whirls round two to three
@@ -174,7 +184,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     fun spin() {
         if (n < 2 || spinning) return
         val start = DialLayout.index(pos.value, n)
-        val to = DialLayout.surprise(n, start) { all[it].now || all[it].first() != null }
+        val to = DialLayout.surprise(n, start) { all[it].plays }
         val turns = (2 + (0..1).random()) * n
         val target = kotlin.math.round(pos.value) + turns + DialLayout.offset(to, kotlin.math.round(pos.value), n)
         spinning = true; firm()
@@ -188,24 +198,24 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
             } finally { spinning = false }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = if (onList) "Your playlists" else "Quick picks" }) {
+    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = tab.says }) {
         val side = minOf(maxWidth.value, 440f)
         val arc = remember(side) { DialLayout.arc(side) }
         val out = DialLayout.visible(n)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            // the switch: one set or the other; a sideways swipe on it swaps too
-            Row(Modifier.pointerInput(onList) {
+            // the switch: one set or another; a sideways swipe on it swaps too, to the left for the next one
+            Row(Modifier.pointerInput(tab, lists.isEmpty(), picks.isEmpty(), stations.isEmpty()) {
                 var dx = 0f
-                detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (kotlin.math.abs(dx) > 40.dp.toPx()) switchTo(!onList) }) { ch, d -> ch.consume(); dx += d }
+                detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (kotlin.math.abs(dx) > 40.dp.toPx()) { val by = if (dx < 0) 1 else -1; switchTo(HomeTop.next(tab, by) { setOf(it).isNotEmpty() }, by) } }) { ch, d -> ch.consume(); dx += d }
             }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (lists.isNotEmpty()) DialChip("Playlists", onList) { switchTo(true) }
-                if (picks.isNotEmpty()) DialChip("Quick picks", !onList) { switchTo(false) }
+                // (nothing but stations in a new account: a tap on Radio again goes back to what is playing)
+                for (t in HomeTop.Tab.entries) if (setOf(t).isNotEmpty()) DialChip(t.word, t == tab) { if (t == tab && lists.isEmpty() && picks.isEmpty()) onTab(HomeTop.Tab.PLAYLISTS) else switchTo(t) }
             }
             Box(contentAlignment = Alignment.TopCenter) {
             Box((if (!LocalPageBack.current) Modifier.dialOpens() else Modifier).padding(top = 8.dp).size(side.dp, arc.height.dp).graphicsLayer {
                 alpha = .5f + .5f * swap.value
-                rotationZ = (1f - swap.value) * (if (onList) -30f else 30f); val k = .8f + .2f * swap.value; scaleX = k; scaleY = k
-            }.pointerInput(onList, n, side) {
+                rotationZ = (1f - swap.value) * 30f * from; val k = .8f + .2f * swap.value; scaleX = k; scaleY = k
+            }.pointerInput(tab, n, side) {
                 val per = arc.cover * 1.15f * density
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -263,7 +273,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     val on = k == pick && centre == null
                     val shape = RoundedCornerShape((d * .2f).dp)
                     val it = all[k]
-                    ArtImage(it.artKey, Modifier.offset {
+                    val place = Modifier.offset {
                             val a = DialLayout.angle(DialLayout.offset(k, pos.value, n))
                             val x = arc.cx + arc.radius * Math.cos(a).toFloat(); val y = arc.cy + arc.radius * Math.sin(a).toFloat()
                             androidx.compose.ui.unit.IntOffset((x - d / 2).dp.roundToPx(), (y - d / 2).dp.roundToPx())
@@ -271,11 +281,12 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         .graphicsLayer { val o = DialLayout.offset(k, pos.value, n); val s = DialLayout.scale(o); alpha = DialLayout.alpha(o, out); scaleX = s; scaleY = s }
                         .border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                         .clickable { choose(k) }
-                        .semantics { contentDescription = (if (onList) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },
-                        thumb = true, corner = (d * .2f).dp)
+                        .semantics { contentDescription = (when (tab) { HomeTop.Tab.PLAYLISTS -> "Playlist "; HomeTop.Tab.RADIO -> "Station "; else -> "" }) + it.title + ", " + it.sub; selected = on; role = Role.Button }
+                    if (it.station != null) Box(place) { DialFace(it.station, d.dp, Modifier.clearAndSetSemantics { }, corner = (d * .2f).dp) }
+                    else ArtImage(it.artKey, place, thumb = true, corner = (d * .2f).dp)
                 }
                 // the chosen one, big in the middle, a rounded square; one tap plays it, two spin (its name is under it, never cut on the cover)
-                BigCover(mid, playing, arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp), sign = sign,
+                BigCover(mid, playing && (centre != null || mid.station != null && mid.now), arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp),
                     onSpin = if (n > 1) ({ spin() }) else null, stops = { stopped[0].also { stopped[0] = false } })
             }
             }
@@ -302,21 +313,23 @@ internal fun Modifier.coverTaps(tapName: String, twiceName: String, onFirst: () 
 
 /** The big cover under the half circle: one tap plays it, or pauses it; two spin the half circle ([onSpin]). [stops]: this touch stopped a spin, so it is no tap. */
 @Composable
-internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifier: Modifier, sign: Boolean = true, onSpin: (() -> Unit)? = null, stops: () -> Boolean = { false }) {
+internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifier: Modifier, onSpin: (() -> Unit)? = null, stops: () -> Boolean = { false }) {
     val app = LocalApp.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val round = (side * .15f).dp
+    // a station has no pause to come back to: it stops
+    val does = if (!playing) "Play" else if (item.station != null) "Stop" else "Pause"
     // (Home's picture behind the top hangs on this cover: HomeCover.kt)
     // (no picture, no shadow: its tile is see-through, and the shadow's inside showed in it as a second, crooked square; 24 Dec, 4i5)
-    Box(modifier.onPlaced { HomeCoverSpot.placed(it) }.lively(sparks = true).size(side.dp).coverShadow(round, if (item.artKey == null) 0.dp else 16.dp).clip(RoundedCornerShape(round))
-        .semantics { contentDescription = (if (playing) "Pause " else "Play ") + item.title }
-        .coverTaps(if (playing) "Pause" else "Play", "Spin to a random one",
+    Box(modifier.onPlaced { HomeCoverSpot.placed(it) }.lively(sparks = true).size(side.dp).coverShadow(round, if (item.artKey == null && item.station == null) 0.dp else 16.dp).clip(RoundedCornerShape(round))
+        .semantics { contentDescription = "$does ${item.title}" }
+        .coverTaps(does, "Spin to a random one",
             onFirst = { if (!playing) scope.launch(kotlinx.coroutines.Dispatchers.Default) { try { item.first()?.let { app.player.warmStart(it) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* the tap fetches it as before */ } } },
             onTap = { if (!stops()) item.play() }, onTwice = onSpin?.let { spin -> { app.prefs.spinKnown = true; spin() } }), contentAlignment = Alignment.BottomEnd) {
-        ArtImage(item.artKey, Modifier.fillMaxSize(), corner = round)
+        if (item.station != null) DialFace(item.station, side.dp, Modifier.clearAndSetSemantics { }, corner = round) else ArtImage(item.artKey, Modifier.fillMaxSize(), corner = round)
         // quiet, in the cover's corner: the picture stays the thing you see
-        if (sign) Box(Modifier.padding(8.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x8C000000)), contentAlignment = Alignment.Center) {
-            GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(14.dp), tint = Color.White)
+        Box(Modifier.padding(8.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x8C000000)), contentAlignment = Alignment.Center) {
+            if (does == "Stop") Box(Modifier.size(11.dp).clip(RoundedCornerShape(2.dp)).background(Color.White)) else GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(14.dp), tint = Color.White)
         }
     }
 }
@@ -332,7 +345,7 @@ internal fun LoneCover(item: InfinityItem, playing: Boolean, below: @Composable 
 
 /** One side of the half circle's switch, as the web's .htri-tabs. */
 @Composable
-private fun DialChip(word: String, on: Boolean, onClick: () -> Unit) {
+internal fun DialChip(word: String, on: Boolean, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(16.dp)
     Box(Modifier.lively().heightIn(min = 44.dp).clip(shape).then(if (on) Modifier.background(sc.onBg.copy(alpha = .14f), shape) else Modifier)

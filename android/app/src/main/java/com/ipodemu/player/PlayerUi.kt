@@ -1316,9 +1316,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
             // middle, its first songs under it; Home takes its colours. A tap only chooses; Play or a song row plays
             val lists = shownPlaylists(app); val by0 = lib.byPath()
             val qp = if (modern && mood == null) shelves.firstOrNull { it.id == "quick-picks" } else null
-            // (nothing played and no playlist yet: no half circle, and the radio strip was missing with it, 25 Dec; the web shows it as soon as there are songs)
-            val dialShown = modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())
-            if (modern && mood == null && !dialShown && lib.tracks.isNotEmpty()) item(key = "radio-strip") { if (!LocalHardware.current) OnAirStrip(nav, snap, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).entranceRise(entrance, 1)) }
+            // (nothing played and no playlist yet: the radio is there as soon as there are songs, as on the web, 25 Dec)
+            val dialShown = modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty() || lib.tracks.isNotEmpty())
             if (dialShown) item(key = "infinity", contentType = "infinity") {
                 KeepBuilt()   // the dial and its songs: a flick back up finds them there
                 val nowPath = snap.track?.path
@@ -1339,12 +1338,9 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                         open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) },
                         shuffle = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
-                // the new top (owner, 12 Dec, 0t): Playlists | Quick picks, the pick in the dial's centre, its songs or the queue under it
+                // the new top (owner, 12 Dec, 0t; Radio 27 Dec, 4m1): Playlists | Quick picks | Radio, the pick in the dial's centre, its songs or the queue under it
                 Box(Modifier.onPlaced { HomeCoverSpot.item = it }.entranceRise(entrance, 1)) { Column {
-                    val strip = !LocalHardware.current; val under = Dial.stripUnder(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
-                    if (strip && !under) OnAirStrip(nav, snap, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                     HomeTopDial(picks, pls, nav, snap)
-                    if (strip && under) OnAirStrip(nav, snap, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                 } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view

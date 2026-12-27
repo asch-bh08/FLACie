@@ -36,6 +36,14 @@ class HomeTopTest {
         assertEquals(HomeTop.Tab.PICKS, HomeTop.shown(HomeTop.Tab.PICKS, hasLists = true, hasPicks = true))
     }
 
+    @Test fun radioShowsOnlyWhenAskedForAndASwipePassesEmptySets() {
+        val (l, q, r) = HomeTop.Tab.entries
+        assertEquals(r, HomeTop.shown(r, hasLists = true, hasPicks = true, hasRadio = true)); assertEquals(l, HomeTop.shown(r, hasLists = true, hasPicks = true)); assertEquals(q, HomeTop.shown(r, hasLists = false, hasPicks = true))
+        assertEquals(l, HomeTop.shown(l, hasLists = false, hasPicks = false, hasRadio = true))
+        assertEquals(listOf(q, r, l), listOf(l, q, r).map { HomeTop.next(it, 1) { true } }); assertEquals(r, HomeTop.next(l, -1) { true })
+        assertEquals(r, HomeTop.next(l, 1) { it != q }); assertEquals(l, HomeTop.next(l, 1) { false })
+    }
+
     @Test fun aSidewaysSwipeSwitchesAndAnUpDownOneDoesNot() {
         assertTrue(HomeTop.swipeSwitches(-80f, 10f))
         assertTrue(HomeTop.swipeSwitches(90f, -20f))

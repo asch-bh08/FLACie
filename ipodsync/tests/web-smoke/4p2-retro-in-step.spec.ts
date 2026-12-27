@@ -20,6 +20,7 @@ async function open(page: Page, prefs: Record<string, unknown>) {
   await page.evaluate(() => document.fonts.ready); await page.getByTestId('ipod-keys').focus(); await toRow(page, 'Shuffle Songs'); await page.keyboard.press('Enter');
   await expect(page.getByTestId('ipod-np')).toBeVisible({ timeout: 20_000 });
 }
+// Now Playing lights a line 150 ms early, Retro 250 (ten times a second): side by side they are a tenth of a second apart, and 200 ms is allowed
 /** How far off its turn each line came, in ms (over 0: late), over some seconds. The turn is the line's own time; a quarter second early is meant. */
 const late = (page: Page, sel: string, seconds: number) => page.evaluate(async ([q, s, every]) => {
   const out: number[] = []; const all: string[] = []; const t0 = performance.now(); let was: string | null = null; const end = performance.now() + +s * 1000;
@@ -77,10 +78,10 @@ test('beside Now Playing in the same song, also with its lyrics moved by hand', 
   await nowPlaying(); if (await reset.isVisible()) await reset.click();
   try {
     const np = await of(sung, 'Now Playing'); await retro(); const own = await of(pen, 'journal beside it');
-    expect(Math.abs(own - np), `Retro ${own}, Now Playing ${np}`).toBeLessThan(150);
+    expect(Math.abs(own - np), `Retro ${own}, Now Playing ${np}`).toBeLessThan(200);
     await nowPlaying(); for (let i = 1; i <= 4; i++) { await page.getByTestId('lyrics-early').click(); await expect(page.locator('.ls-sync-now')).toHaveText(`Shown 0.${i} s later`); }
     const np4 = await of(sung, 'Now Playing, moved'); await retro(); const own4 = await of(pen, 'journal, moved');
-    expect(np4 - np, 'Now Playing moved').toBeGreaterThan(250); expect(own4 - own, 'Retro moved as far').toBeGreaterThan(250); expect(Math.abs(own4 - np4), `Retro ${own4}, Now Playing ${np4}`).toBeLessThan(150);
+    expect(np4 - np, 'Now Playing moved').toBeGreaterThan(250); expect(own4 - own, 'Retro moved as far').toBeGreaterThan(250); expect(Math.abs(own4 - np4), `Retro ${own4}, Now Playing ${np4}`).toBeLessThan(200);
   } finally { await nowPlaying(); if (await reset.isVisible()) await reset.click(); await expect(reset).toHaveCount(0); }   // (a song's times are the server's, for every test after this)
 });
 

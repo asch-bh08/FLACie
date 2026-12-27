@@ -7,12 +7,12 @@ import { setupDone } from './setup-done';
 test('4i5: the chosen one is named over its buttons, the greeting is big beside it and small on a phone', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page); await page.goto('/'); await setupDone(page);
-  await expect(page.locator('.htri-acts.under .primary')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.htri-title')).toHaveCount(1);
+  await expect(page.locator('.htri-acts.under .htri-shuf')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.htri-title')).toHaveCount(1);
   const read = () => page.evaluate(() => {
     for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().iterations !== Infinity) try { a.finish(); } catch { }
     const seen = (q: string) => [...document.querySelectorAll(q)].filter((e) => (e as HTMLElement).offsetParent) as HTMLElement[], b = (q: string) => seen(q)[0]?.getBoundingClientRect(), size = (q: string) => seen(q)[0] ? parseFloat(getComputedStyle(seen(q)[0]).fontSize) : 0;
     const dial = b('.htri-dial'), cover = b('.odial-mid') ?? b('.odial-play'), name = b('.htri-title'), kind = b('.htri-sel-text small'), acts = b('.htri-acts.under'), hi = b('.htri-hello'), tabs = b('.htri-tabs'), who = seen('.htri-hi')[0], songs = b('.htri-mid li.track');
-    return { cover: Math.round(name.top - cover.bottom), acts: acts ? Math.round(acts.top - kind.bottom) : null, middle: Math.round(name.left + name.width / 2 - dial.left - dial.width / 2), plays: seen('.htri-acts .primary').length,
+    return { cover: Math.round(name.top - cover.bottom), acts: acts ? Math.round(acts.top - kind.bottom) : null, middle: Math.round(name.left + name.width / 2 - dial.left - dial.width / 2), plays: seen('.odial-play-mark').length,
       hello: seen('.htri-hello').length, hi: size('.htri-hi'), title: size('.htri-title'), songs: songs ? Math.round(songs.top - hi.bottom) : null, tabs: Math.round(tabs.top - hi.bottom), cut: who.scrollWidth > who.clientWidth + 1, side: document.documentElement.scrollWidth - innerWidth, stage: Math.round(b('.odial-stage').width) };
   });
   const bad: string[] = [];

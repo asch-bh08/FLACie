@@ -99,11 +99,10 @@ test('the half circle slides with a sideways drag, and the switch jumps to the p
   expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(false);
   // the tabs over the dial (since 12 Dec): the other set, and the middle says which it is
   const tabs = page.locator('.htri-tabs [role=tab]:not([disabled])');
-  if (await tabs.count() === 2) {
-    const other = page.locator('.htri-tabs [role=tab][aria-selected=false]');
-    const lists = /playlists/i.test((await other.textContent()) ?? '');
+  for (const [name, kind] of [['Quick picks', /quick pick|playing now/i], ['Radio', /radio|station|on air|live/i], ['Playlists', /playlist/i]] as const) {   // (Radio since 4m1)
+    const other = tabs.filter({ hasText: name }); if (!(await other.count())) continue;
     await other.click();
-    await expect(other).toHaveCount(1);
-    await expect(page.locator('.home-tri .htri-kind')).toHaveText(lists ? /playlist/i : /quick pick|playing now/i, { timeout: 5000 });
+    await expect(other).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.home-tri .htri-kind')).toHaveText(kind, { timeout: 5000 });
   }
 });

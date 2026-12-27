@@ -88,7 +88,7 @@ test('S11: left during the song over an ad break, Carry on on Home is the statio
   await expect(page.locator('.htri-title')).toContainText('Lab Break UK');
   await expect(page.locator('.htri-title')).not.toContainText(song);
   await mid.screenshot({ path: SHOTS + '/s11-carry-on-station.png' });
-  await page.locator('.htri-acts > .primary:visible').click();
+  await page.locator('.htri-dial .odial-play').click();
   // (its adverts can still be on, or on again: then a song of yours is over them at once, and the bar says Ad break: 27 Dec)
   await expect(page.locator('.player .bar-live, .player .bar-text .ad-break').first()).toBeVisible({ timeout: 20_000 });
 });

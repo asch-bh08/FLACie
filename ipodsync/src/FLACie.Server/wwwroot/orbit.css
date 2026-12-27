@@ -1175,6 +1175,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .odial-play-mark { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--accent); color: #111; box-shadow: 0 4px 14px #00000066; transition: transform .16s; }
 @media (hover: hover) { .odial-play:hover .odial-play-mark { transform: scale(1.06); } }
 .odial-play:active .odial-play-mark { transform: scale(.93); }
+.odial-play:disabled { cursor: default; } .odial-play:disabled .odial-play-mark { opacity: .4; transform: none; }   /* a playlist without songs */
 .htri-spin { width: 100%; display: flex; justify-content: center; animation: htri-spin-r .6s cubic-bezier(.18, .9, .22, 1) both; }
 .htri-spin.from-l { animation-name: htri-spin-l; }
 @keyframes htri-spin-r { from { transform: rotate(30deg) scale(.8); opacity: .5; } to { transform: none; opacity: 1; } }

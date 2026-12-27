@@ -22,7 +22,7 @@
         {
             <div class="odial-mid">
                 @if (c.Station is { } big) { <StationCover Name="@big" Logo="@c.Logo" /> } else { <Cover ArtKey="@c.ArtKey" Station="@(Centre is null ? null : CentreStation)" Full="true" /> }
-                <button type="button" class="odial-play" data-np="@(c.Now && (Centre is not null || c.Station is not null) ? null : "")" data-warm="@c.Warm" @onclick="() => c.Play()" aria-label="@((!Playing ? "Play " : c.Station is null ? "Pause " : "Stop ") + c.Title)" title="@(!Playing ? "Play" : c.Station is null ? "Pause" : "Stop")"><span class="odial-play-mark"><Icon Name="@(!Playing ? "play" : c.Station is null ? "pause" : "stop")" Size="26" /></span></button>
+                <button type="button" class="odial-play" data-np="@(c.Now && (Centre is not null || c.Station is not null) ? null : "")" data-warm="@c.Warm" disabled="@(c.Songs?.Invoke().Count == 0)" @onclick="() => c.Play()" aria-label="@((!Playing ? "Play " : c.Station is null ? "Pause " : "Stop ") + c.Title)" title="@(!Playing ? "Play" : c.Station is null ? "Pause" : "Stop")"><span class="odial-play-mark"><Icon Name="@(!Playing ? "play" : c.Station is null ? "pause" : "stop")" Size="26" /></span></button>
             </div>
         }
     </div>

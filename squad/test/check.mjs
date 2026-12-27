@@ -3,6 +3,7 @@
 //   node squad/test/check.mjs --full     every test there (web, unit, phone unit): before a deploy or a beta
 //   node squad/test/check.mjs --here [spec ...]   on this PC, for quick rounds while writing (at most 6 specs; the web app is rebuilt only when its code changed)
 //     --only="part of a test's name"   just those tests of the specs, while repairing one: the whole spec still has to pass before it lands
+//     --say   also what the tests printed: their measured numbers
 //   node squad/test/check.mjs --walk "smoke-android.mjs" "moves-android.mjs --only 1A"   phone walks on GitHub's machines: up to 6 at once, an emulator each
 //   node squad/test/check.mjs --why <run id> [...]   what a run says so far, any account's, tests or walks: how far it is, each red test with its reason (instead of gh run view and its log)
 //   node squad/test/check.mjs --runs [branch or commit ...]   the newest runs in a line each, a finished one with its red lines; reads GitHub's public pages, so it also works when the questions of the hour are used up
@@ -17,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Refused, cli, gitIn, sleep, withLock } from '../board/lib.mjs';
-import { listed, said } from './run-pages.mjs';
+import { listed, printed, said } from './run-pages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), git = gitIn(root), smoke = path.join(root, 'ipodsync/tests/web-smoke');
 const args = process.argv.slice(2), flag = (n) => args.includes('--' + n), only = args.find((a) => a.startsWith('--only='))?.slice(7), names = args.filter((a) => !a.startsWith('--')).map((a) => a.trim());
@@ -180,6 +181,7 @@ async function onThisPC() {
     const bad = []; const walk = (s, f) => { for (const q of s.specs ?? []) if (!q.ok) bad.push(`${q.file}:${q.line} ${q.title}: ${text(q.tests[0]?.results.at(-1)?.error?.message).slice(0, 1200)}`); for (const c of s.suites ?? []) walk(c, f); }; for (const s of j.suites ?? []) walk(s);
     for (const e of j.errors ?? []) bad.push(text(e.message).slice(0, 300));
     console.log(`${bad.length ? 'FAILED' : 'PASSED'} here: ${j.stats.expected} passed, ${j.stats.unexpected} failed, ${j.stats.skipped} skipped (${specs.length} specs, ${Math.round((Date.now() - t0) / 1000)} s${built > 2000 ? `, ${Math.round(built / 1000)} s of it building` : ''})`);
+    if (flag('say')) for (const l of printed(j).slice(0, 25)) console.log(`  ${l}`);
     for (const b of bad.slice(0, 10)) console.log(`- ${b}`); return bad.length ? 1 : 0;
   }, 20 * 60000);
 }

@@ -58,14 +58,10 @@ object StreamSupport {
     @Volatile var live = false
     /** A song waits for 12 s of sound after running dry; a live station for 4: every second waited is a second further behind the real radio (owner, 17 Dec, 1w7:
      *  "…"). */
-    /** [line]: the bits per second the last streams came at, and the bytes that was measured over ([QuickStart]). */
-    fun loadControl(line: () -> Pair<Long, Long> = { 0L to 0L }): LoadControl = object : DefaultLoadControl(androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+    fun loadControl(): LoadControl = object : DefaultLoadControl(androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
         180_000, 600_000, 1_500, 12_000, 64 * 1024 * 1024, false, 30_000, true) {
-        private val quick = QuickStart()
         override fun shouldStartPlayback(p: LoadControl.Parameters): Boolean =
-            if (live) (if (p.rebuffering) p.bufferedDurationUs >= LIVE_AGAIN_US else super.shouldStartPlayback(p))
-            else line().let { (bps, bytes) -> quick.start(p.bufferedDurationUs, p.rebuffering, bps, bytes) } ?: super.shouldStartPlayback(p)
-        override fun shouldContinueLoading(p: LoadControl.Parameters): Boolean { quick.buffered(p.bufferedDurationUs); return super.shouldContinueLoading(p) }
+            if (live && p.rebuffering) p.bufferedDurationUs >= LIVE_AGAIN_US else super.shouldStartPlayback(p)
     }
     /** How far into its last connection a live station whose line dropped was heard, in ms; 0 to join it as it is now ([PlayerController] sets it). */
     @Volatile var liveAtMs = 0L
@@ -87,7 +83,9 @@ object StreamSupport {
         if (com.ipodemu.library.LiveRadio.isLivePath(u)) return false
         // the Opus 128k copy is one plain file per song (not HLS pieces): it is banked ahead and kept like the original ([AheadPlan])
         if (StreamQuality.isOpusUri(u)) return true
-        return !u.contains("/universal") && !u.contains(".m3u8") && !u.contains(".ts") && !u.contains("/hls")
+        // (what the server is called says nothing: in all of the address ".ts" was also the ".ts.net" of a server on Tailscale, whose songs were never kept; 27 Dec)
+        val path = uri.path.orEmpty()
+        return !path.contains("/universal") && !path.endsWith(".m3u8") && !path.endsWith(".ts") && !path.contains("/hls")
     }
 }
 
@@ -172,8 +170,8 @@ class Prefetcher(private val ctx: Context, private val newSource: () -> CacheDat
  */
 @UnstableApi
 object HeadWarm {
-    suspend fun cache(source: CacheDataSource, url: String, bytes: Long) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val w = CacheWriter(source, DataSpec(Uri.parse(url), 0, bytes), null, null)
+    suspend fun cache(source: CacheDataSource, url: String, bytes: Long, from: Long = 0) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val w = CacheWriter(source, DataSpec(Uri.parse(url), from, bytes), null, null)
         val h = coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion { w.cancel() }
         try { w.cache() } catch (_: java.io.IOException) { } finally { h?.dispose() }
     }
@@ -183,8 +181,8 @@ object HeadWarm {
 class NetworkWatch(ctx: Context, private val onUp: () -> Unit, private val onChange: () -> Unit = {}) {
     private val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val cb = object : ConnectivityManager.NetworkCallback() {
-        // another network: connections kept open over the last one lead nowhere, and a song asked for over one would wait out its whole time limit (4q2)
-        override fun onAvailable(network: Network) { com.ipodemu.library.JellyfinNet.songs.connectionPool.evictAll(); onUp(); onChange() }
+        // another network: the connections standing open over the last one lead nowhere, and a song asked for over one would wait out its whole time limit (4q2)
+        override fun onAvailable(network: Network) { com.ipodemu.library.JellyfinNet.streams.connectionPool.evictAll(); onUp(); onChange() }
         // validated or not, mobile or Wi-Fi: the signal shown on Now Playing and in the car follows it ([SignalState])
         override fun onCapabilitiesChanged(network: Network, caps: android.net.NetworkCapabilities) { onChange() }
         override fun onLost(network: Network) { onChange() }

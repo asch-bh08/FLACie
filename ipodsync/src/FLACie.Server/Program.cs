@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 
+Patterns.Keep();   // before anything uses one
 var builder = WebApplication.CreateBuilder(args);
 // no request body this server takes is anywhere near 2 MB (a listening batch of 500 is about 200 KB); the playlist import raises its own to 20 MB, Alexa's
 // stays at 1 MB. Kestrel's default would read 30 MB from anyone before a handler could say no.

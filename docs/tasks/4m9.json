@@ -3,12 +3,12 @@
   {
    "name": "the row's menu and Now Playing's menu are one: same buttons, order, words",
    "web": "One SongMenu component behind the row and Now Playing; menu specs green in run 52041643179",
-   "phone": null
+   "phone": "eyes-android walk 52097161378, 27 Dec: Now Playing's menu and a song row's are one function: same buttons, order and words, seen side by side"
   },
   {
    "name": "only what belongs to the place is added",
    "web": "Read in the code: only move/remove are added by the place; specs green in run 52041643179",
-   "phone": null
+   "phone": "eyes-android walk 52097161378, 27 Dec: only Player options is added in Now Playing, nothing at a row"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -18,7 +18,8 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "pictures of 27 Dec at 320, 1440 and 2560 wide looked at: song menu, playlist menu and Now Playing's menu",
-   "phone": null
+   "phone": "eyes-android walk 52097161378, 27 Dec: both menus' pictures looked at side by side"
   }
- ]
+ ],
+ "done": true
 }

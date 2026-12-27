@@ -35,7 +35,7 @@ export function pick(files, { spec = '', unit = '', look = '' }, has) {
 const { NODE_TEST_CONTEXT: _, ...ENV } = process.env;   // (a test runner started by a test says nothing and passes)
 const job = (name, cmd, args, opts = {}) => new Promise((done) => {
   const at = Date.now(), p = spawn(cmd, args, { windowsHide: true, env: ENV, ...opts }); let out = '';
-  const end = (code) => done({ name, ok: code === 0, s: Math.round((Date.now() - at) / 1000), out }); p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('error', (e) => { out += e.message; end(1); }); p.on('close', end);
+  const end = (code) => done({ name, code, ok: code === 0, s: Math.round((Date.now() - at) / 1000), out }); p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('error', (e) => { out += e.message; end(1); }); p.on('close', end);
 });
 
 export async function land(argv, cwd = process.cwd()) {
@@ -60,7 +60,9 @@ export async function land(argv, cwd = process.cwd()) {
   const jobs = []; if (plan.node.length) jobs.push(job('node', process.execPath, ['--test', '--test-reporter=tap', ...plan.node], { cwd: top }));
   if (plan.spec.length) jobs.push(job('web', process.execPath, ['squad/test/check.mjs', '--here', ...plan.spec], { cwd: top }));
   const heavy = async () => { const r = []; if (plan.unit) r.push(await job('unit', 'dotnet', ['test', 'tests/FLACie.Tests', '--filter', plan.unit, '-v', 'q'], { cwd: path.join(top, 'ipodsync') }));   // (one after the other: both take the whole PC)
-    if (plan.gradle.length) r.push(await job('phone unit', process.platform === 'win32' ? 'cmd' : './gradlew', [...(process.platform === 'win32' ? ['/c', 'gradlew.bat'] : []), ':app:testDebugUnitTest', '-q', ...plan.gradle.flatMap((g) => ['--tests', g])], { cwd: path.join(top, 'android') })); return r; };
+    if (plan.gradle.length) { const want = `:app:testDebugUnitTest ${plan.gradle.map((g) => `--tests ${g}`).join(' ')}`, f = await job('phone unit', process.execPath, ['squad/test/far.mjs', want], { cwd: top });   // (on the fastest PC that is on; far.mjs ends with 3 when there is none)
+      r.push(f.code !== 3 ? f : await job('phone unit', process.platform === 'win32' ? 'cmd' : './gradlew', [...(process.platform === 'win32' ? ['/c', '.\\gradlew.bat'] : []), '-q', ...want.split(' ')], { cwd: path.join(top, 'android') })); }
+    return r; };
   const done = [...await Promise.all(jobs), ...await heavy()], red = done.filter((d) => !d.ok);
   if (red.length) throw new Refused(red.map((d) => `RED ${d.name} (${d.s} s), nothing pushed:\n${(d.out.split('\n').filter((l) => /^\s*not ok|FAILED|error|Error|expected|actual|✘/.test(l)).slice(0, 12).join('\n') || d.out.slice(-800))}`).join('\n'));
   for (let i = 0; ; i++) {

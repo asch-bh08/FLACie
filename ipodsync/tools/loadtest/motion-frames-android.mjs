@@ -151,7 +151,7 @@ async function judged() {
   }
   await play(false);
   if (PLAYER) {
-    const isNp = (u) => has(u, 'Close Now Playing'), theBar = () => there(/\. Open Now Playing$/, 'the bar'), at = await theBar();
+    const isNp = (u) => has(u, 'Close Now Playing'), theBar = async () => ({ ...(await there(/\. Open Now Playing$/, 'the bar')), cx: 290 }), at = await theBar();
     const open = async () => { for (let i = 0; i < 4; i++) { if (isNp(dump() ?? [])) return; tapAt(at.cx, at.cy); await sleep(1800); } throw new Error('Now Playing does not open; ' + onScreen()); };
     await menu('Now Playing opened', theBar, isNp);
     await menu('Now Playing closed', () => there(/^Close Now Playing$/, 'its Close'), (u) => !isNp(u) && u.some((n) => /\. Open Now Playing$/.test(label(n))), open, () => { });
@@ -197,7 +197,8 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of ((r + SWAP) % 2 ? [...APKS].r
   if (held) console.log(`NOTE ${name}: ${held} of the pulls came as a long press`);
   await there(/\. Open Now Playing$/, 'the bar, carried and let go,');
   // and the chip at the top: the bar put away, the chip pulled down slowly less than a third of the way (it goes back up), eight times; then far down, and it is the bar again
-  sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); await sleep(1800);
+  // (up to three times, slower each time: a stalled emulator makes one jump of it, which is no pull, and the bar stays; as with the chip below, 27 Dec)
+  for (let i = 0; i < 3; i++) { sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} ${700 + 600 * i}`); await sleep(1800); if ((dump() ?? []).some((n) => /Hold for the song menu/.test(label(n)) && n.cy < 500)) break; console.log(`NOTE ${name}: pull ${i + 1} of the bar did not make the chip`); }
   const chip = await there(/Hold for the song menu/, 'the chip', 0, 500);
   for (let i = 0; i <= 8; i++) { reset(); sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 60} ${chip.cy + 330} 1100`); const f = frames(); if (i > 0) keep(name, 'chip pulled', f); await sleep(900); }
   await there(/Hold for the song menu/, 'the chip, pulled a little and let go,', 0, 500);
@@ -217,7 +218,7 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of ((r + SWAP) % 2 ? [...APKS].r
   }
   if (taps) console.log(`NOTE ${name}: ${taps} of the flings came as a tap`);
   // the player growing out of the bar, its cover flying into the big one (24 Dec: the flight no longer lays the whole app out twice)
-  await openEach(name, 'player opened', () => there(/\. Open Now Playing$/, 'the bar'), (u) => has(u, 'Close Now Playing'));
+  await openEach(name, 'player opened', async () => ({ ...(await there(/\. Open Now Playing$/, 'the bar')), cx: 290 }), (u) => has(u, 'Close Now Playing'));   // (on the song's name: the bar's middle is the DJ's button)
   await nav('Home'); await sleep(2500);
   await openEach(name, 'account', () => there(/^Account(:|$)/, 'the account button'), (u) => has(u, 'Sign out'));
   if (mediaSession().state !== 3) console.log(`NOTE ${name} round ${r + 1}: the song had stopped before the end`);

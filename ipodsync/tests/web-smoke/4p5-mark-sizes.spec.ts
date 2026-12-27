@@ -34,7 +34,8 @@ test('song rows and Now Playing: the mark is whole and as its quality label, fro
   await page.goto('/artist/Hires%20Lab'); await page.waitForTimeout(1500); await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await page.locator('.tracks .track-main').first().click(); await page.getByRole('button', { name: 'Open Now Playing' }).click(); await expect(page.locator('.ls-chips > .ls-from')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(800);
   for (const s of SIZES) {
-    await size(page, s); const m = await marks(page); await shot(page, `np-${s[0]}`); console.log(`now playing ${s[0]}: ${m.n} marks`); expect(m.wrong, `Now Playing at ${s[0]}`).toEqual([]);
+    await size(page, s); await expect.poll(async () => (await marks(page)).wrong, { message: `Now Playing at ${s[0]}`, timeout: 6000 }).toEqual([]);   // (its colours fade over to the new cover's, the mark a frame before or after the label, 27 Dec)
+    await shot(page, `np-${s[0]}`); console.log(`now playing ${s[0]}: ${(await marks(page)).n} marks`);
     const next = page.locator('.ls-dock-next button');
     if (s[1] >= 1024) { const [a, b] = [await next.boundingBox(), await page.locator('.ls-transport .ls-shuf').boundingBox()]; expect(a, `the Up next line at ${s[0]}`).toBeTruthy(); expect(a!.width).toBeGreaterThanOrEqual(40); expect(a!.x + a!.width, `clear of Shuffle at ${s[0]}`).toBeLessThanOrEqual(b!.x); }
     else await expect(next).toBeHidden();

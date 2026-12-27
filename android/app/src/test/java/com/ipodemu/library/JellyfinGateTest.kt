@@ -294,7 +294,7 @@ class JellyfinGateTest {
 
     @Test fun playingMayUseTheReserveWhenTheLimitIsFull() = runTest {
         val hold = CompletableDeferred<Unit>(); var started = 0
-        val r = rig(GateConfig(initialLimit = 1, minLimit = 1, maxLimit = 1, playingReserve = 2)) { started++; hold.await(); resp() }
+        val r = rig(GateConfig(initialLimit = 1, minLimit = 1, maxLimit = 1, playingReserve = 2, visibleFloor = 1)) { started++; hold.await(); resp() }
         launch { r.gate.execute(req("http://x/1"), Priority.VISIBLE) }
         launch { r.gate.execute(req("http://x/2"), Priority.VISIBLE) }
         launch { r.gate.execute(req("http://x/p1"), Priority.PLAYING) }

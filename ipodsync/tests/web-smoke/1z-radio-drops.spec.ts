@@ -149,7 +149,8 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
       const s = await page.evaluate(async () => { const c = document.querySelector('#viz') as HTMLCanvasElement | null, small = () => { const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d')!; g.drawImage(c!, 0, 0, 32, 32); return [...g.getImageData(0, 0, 32, 32).data]; };
         let light = 0; if (c?.width) { const a = small(); await new Promise((r) => setTimeout(r, 300)); const b = small(); light = b.reduce((n, v, i) => n + Math.abs(v - a[i]), 0); }
         return { song: document.querySelector('.np-live-song')?.textContent?.trim() ?? '', line: document.querySelector('#lyrics li')?.textContent?.trim() ?? '', art: !!document.querySelector('.np-onair img'), light }; });
-      if (s.song) { named.add(s.song); if (s.line) (lines.get(s.song) ?? lines.set(s.song, new Set()).get(s.song)!).add(s.line); if (!s.art) blank.push(`${secs.toFixed(0)} ${s.song}`); } if (graph) moved += s.light;
+      if (/Velvet/.test(s.song)) { named.add(s.song);   // (a song: "Ad break" and the station's own name have no cover)
+        if (s.line) (lines.get(s.song) ?? lines.set(s.song, new Set()).get(s.song)!).add(s.line); if (!s.art) blank.push(`${secs.toFixed(0)} ${s.song}`); } if (graph) moved += s.light;
       // how fast FLACie itself answers, past the browser and its line: a PC that is starved makes silences no listener has (27 Dec: 33 s for the station, and 99 s of silence)
       const q = Date.now(); await fetch(`http://127.0.0.1:${webPort}/healthz`, { signal: AbortSignal.timeout(20_000) }).catch(() => { }); const took = Date.now() - q; slowest = Math.max(slowest, took); if (took > 1000) slow++;
       await sl(2000);

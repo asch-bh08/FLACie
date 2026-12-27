@@ -58,6 +58,8 @@ class RadioStationCache(private val dir: File, private val maxAgeMs: Long = 10 *
     private fun file(k: String) = File(dir, java.security.MessageDigest.getInstance("SHA-1").digest(k.toByteArray()).joinToString("") { "%02x".format(it) } + ".json")
 
     companion object {
-        fun key(query: String) = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        // made once, not per query: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+        private val spaces = Regex("\\s+")
+        fun key(query: String) = query.trim().lowercase().split(spaces).filter { it.isNotEmpty() }.joinToString(" ")
     }
 }

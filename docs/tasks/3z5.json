@@ -33,7 +33,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "same spec: the timing row opens within 400 ms; it is not on the page until asked for",
-   "phone": null
+   "phone": "lyrics-timing walk beside 149.115, GitHub 52098108919, 27 Dec: passed; first answer 190-277 ms before and after, app's own work 1-2 ms a frame in both"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

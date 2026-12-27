@@ -19,7 +19,7 @@ test.beforeAll(async ({}, info) => {
   });
   await new Promise<void>((ok) => line.listen(0, '127.0.0.1', ok)); web = `http://127.0.0.1:${(line.address() as net.AddressInfo).port}`;
 });
-test.afterAll(() => { line.close(); });
+test.afterAll(async ({ request }) => { line.close(); await request.get(`${MOCK}/__revoke`); });
 test.beforeEach(async ({ context }) => {
   hold = 0; down = false;
   // every kept Home that is ever put into a page says so, also in a page that is gone a moment later
@@ -82,11 +82,11 @@ test('signed out, or another person signed in here: the last Home is never on th
 });
 test('an account whose sign-in the music server has taken back: signed out here, and its last Home is not shown to its next sign-in either', async ({ context, request }) => {
   const page = await ready(context, 'dropped'), l = shown(page), mine = (await page.evaluate(() => localStorage.getItem('flacie.home')))!; const who = JSON.parse(mine).who;
-  await request.get(`${MOCK}/__revoke`);
+  await request.get(`${MOCK}/__revoke?on=1`);
   // (the server learns of it when it next asks: from then on the browser is signed out)
   await expect.poll(async () => { await page.goto(web + '/songs').catch(() => { }); return new URL(page.url()).pathname; }, { timeout: 40_000 }).toBe('/login');
   expect(await page.evaluate(() => localStorage.getItem('flacie.home'))).toBeNull(); expect((await context.cookies(web)).map((c) => c.name)).not.toContain('flacie.who');
-  const n = l.length; await signInHere(page, 'dropped', () => page.evaluate((v) => localStorage.setItem('flacie.home', v), mine)); await live(page);
+  await request.get(`${MOCK}/__revoke`); const n = l.length; await signInHere(page, 'dropped', () => page.evaluate((v) => localStorage.setItem('flacie.home', v), mine)); await live(page);
   expect((await context.cookies(web)).find((c) => c.name === 'flacie.who')!.value).not.toBe(who);   // the same person, another sign-in
   await page.evaluate((v) => localStorage.setItem('flacie.home', v), mine); await page.goto(web + '/'); await live(page); expect(l.length).toBe(n);
 });

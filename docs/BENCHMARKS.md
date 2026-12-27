@@ -263,6 +263,22 @@ slow as the rest (the browser's own throttle leaves it out). From the finger to 
   (382 to 545) to 556 ms (393 to 651); Albums 539 to 506, Library 1159 to 1123, Home 1894 to 1886.
 - **Opening Home again** (`open-speed.mjs --pages /`, 3 rounds): something seen after 152 ms (140 to 172), the first screen complete after 754 ms (256 to 1437), its buttons answer after 757 ms.
 
+### The site opens with the last Home, and the first 32 KB of songs in sight (4l1, 27 Dec)
+`tap-speed.mjs --only opened` and `--only song --server 400`, mock library of 13,000 songs, HS-1 (i5-7500T) **at 100 % with other work**, builds by turns, same slow line. Middle (lowest to highest), ms.
+
+| | Before | After |
+|---|---|---|
+| Site opened again: Home seen, 3 rounds of 5 | 704 (365 to 1689) | 309 (201 to 1522) |
+| the same, a second run, 20 and 15 openings | 916 (468 to 2197) | 872 (202 to 3309) |
+| The server's own Home on the screen, first run | 704 (365 to 1689) | 978 (550 to 4929) |
+| the same, the second run | 916 (468 to 2197) | 2545 (592 to 4893) |
+| A song pressed, to sound (7 starts) | 2023 (441 to 2816) | 1965 (473 to 4130) |
+| Next, to sound (8 and 7 starts) | 1625 (809 to 3542) | 1263 (985 to 5480) |
+
+- **The last Home: not proven yet.** Seen sooner in one run, no difference in the other, and the server's own came later in both. Part of that is how it is counted (the kept one stays until the
+  real covers are in, 1.5 s at most). `--only opened` now also counts when the server's Home is in the page and when its buttons answer; that has not been measured on a quiet PC.
+- **The first 32 KB of the songs in sight and up next, read ahead by the server: taken out.** A pressed song was no sooner to sound.
+
 ### What pages in the browser would win and cost (4l1, 25 Dec)
 A trial of two pages (all songs, all albums, a search box; 13,000 songs) that run in the browser, with all of FLACie's own pages in the download, as they would have to be. Branch
 `try/a3-browser-pages`, never deployed. The same slow line (80 ms, 10 Mbit); in brackets with the processor slowed four times, as a phone.
@@ -324,6 +340,19 @@ What did not get better:
 - The album page: better in two runs of three, so not proven.
 - Home: keeping what its fitting writes from being handed down was tried and **taken out**: arriving at Home was not smoother (late 8 to 9 at 1440x900, 34 to 29 at 2560x1440, spreads over each other) and it moved the columns at 2560x1440 (4i0's test saw it).
 - Not changed, still late: arriving at Home (8 to 34 frames), Home to Library (11 to 24), Library to Albums (14 to 22), scrolling Home and Songs (9 to 30 late in some 500 to 1400; mostly the browser's Layerize, 3 ms a frame). A song's menu (0 to 2) and the open player (0) are at or near the target.
+
+### Closing Now Playing again (4n4, 27 Dec)
+Same script, mock library and PC (at 100 % the whole time), 3 rounds by turns. The build "now" also held the last Home and the 32 KB above.
+
+| Frames late | window | before | now |
+|---|---|---|---|
+| Now Playing closes | 1440x900 | 11 (10..14) | **2** (2..3) |
+| the same | 2560x1440 | 17 (17..20) | **5** (4..5) |
+| Now Playing opens | 1440x900 | 3 (2..5) | 5 (2..9) |
+| the same | 2560x1440 | 5 (3..7) | 11 (3..11) |
+
+- Closing: the blur on the page behind was drawn anew for every frame while the page was being uncovered. It now clears in 0.18 s instead of 0.6 s; the rest of the move is as it was.
+- Opening is not better, and its middle was higher in both windows. The changed rule is not in force while it opens, but that it costs nothing has not been measured apart.
 
 ## Web, 26 Dec: every page (3y8)
 16 Dec against the shared branch of 26 Dec, both built ahead, in turns on one GitHub machine, `every-page.mjs`, middle value (run 51899759323). "Drawn" = the page's biggest part is

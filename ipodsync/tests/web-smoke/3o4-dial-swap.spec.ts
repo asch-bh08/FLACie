@@ -23,7 +23,9 @@ test('switching the dial tab never leaves the card empty', async ({ page }) => {
   await page.goto('/');
   const picks = page.locator('.htri-tabs [role=tab]', { hasText: 'Quick picks' });
   await expect(picks).toBeEnabled({ timeout: 20_000 });
-  await picks.click();
+  // one that isn't open yet: without a playlist Quick picks is, and Radio stands beside it (4m1)
+  const other = page.locator('.htri-tabs [role=tab][aria-selected="false"]:enabled').first(); await expect(other).toBeVisible({ timeout: 20_000 });
+  await other.click();
   const spin = page.locator('.htri-spin');
   await expect(spin).toHaveClass(/swap/);
   // at the first frame the new dial is already half seen and three-quarters size

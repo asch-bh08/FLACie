@@ -14,6 +14,10 @@ updates:
     schedule: { interval: weekly }
     open-pull-requests-limit: 3
     groups: { gradle-minor: { update-types: [minor, patch] } }
+    # From 1.14 on core-ktx wants to be built with a newer Android SDK than the app's compileSdk 34, so that update can never be green (checkDebugAarMetadata, 27 Dec). Take this away
+    # when compileSdk is raised.
+    ignore:
+      - { dependency-name: "androidx.core:core-ktx", versions: [">= 1.14"] }
   - package-ecosystem: docker
     directories: [/ipodsync/src/FLACie.Server, /ipodsync/tools/ytdl, /ipodsync/tools/remix, /ipodsync/tools/hum, /ipodsync/tools/kokoro]
     target-branch: ui/living-sleeve

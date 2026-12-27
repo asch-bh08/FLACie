@@ -37,7 +37,9 @@ async function heard(press, most) {
   sh('logcat -c', { quiet: true }); press();
   for (const t0 = Date.now(); Date.now() - t0 < most;) { await sleep(400); const l = /FLACieTap: (.*)/.exec(sh('logcat -d -s FLACieTap:I', { quiet: true }))?.[1]; if (l) return { said: l.trim(), ...Object.fromEntries([...l.matchAll(/([a-z ]+?) (\d+)(?=,| ms)/g)].map((m) => [m[1].trim().replace(/^\w+: /, ''), Number(m[2])])) }; }
   console.log(`NOTHING SAID: session ${JSON.stringify(mediaSession()).slice(0, 260)} | on screen: ${String(onScreen()).slice(0, 300)} | ${(sh("logcat -d -v brief | grep -E 'FLACie|ExoPlayer|AudioTrack|AndroidRuntime' | tail -8", { quiet: true }) || '').slice(0, 900)}`);
-  if (++silent === 2) { console.log('FAIL the app says nothing of a song twice: stopped here'); process.exit(1); }   // (32 waits of 40 s told nothing more, 27 Dec)
+  // (what the phone showed stands in the FAIL line itself: only that line is seen outside the run, and three runs stopped here at their very first song without a word why, 27 Dec)
+  const tail = (sh("logcat -d -v brief | grep -E 'FLACie|ExoPlayer|AudioTrack|AndroidRuntime' | tail -3", { quiet: true }) || '').replace(/\s+/g, ' ').slice(0, 300), s = mediaSession();
+  if (++silent === 2) { console.log(`FAIL the app says nothing of a song twice: stopped here  (session ${s.state} "${s.description}"; on screen: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 16).join(' | ').slice(0, 380)}; log: ${tail})`); process.exit(1); }   // (32 waits of 40 s told nothing more, 27 Dec)
   return null;
 }
 let silent = 0;

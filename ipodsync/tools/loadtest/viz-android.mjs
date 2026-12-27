@@ -123,14 +123,19 @@ for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dus
   // And only once the cloud has crossed the page: it flows in with the music, on a slow emulator half of it was there (25 Dec)
   if (name === 'Dust') {
     const f = path.join(SHOTS, `${n}-dust.png`);
+    // (27 Dec: the graph ends 26 dp over the foot of its own page, which is read from the screen, as the row under it has other lines on other days: with a fixed middle the cloud read
+    // 22 dots over and 143 under, 52160507083. The two bands lie the same way from that middle)
+    const page = at(u2, 'Dust'), DP = (+(/(\d+)\s*$/.exec(sh('wm density').trim())?.[1] ?? 420)) / 160, foot = page ? page.y2 - 26 * DP : 0;
     const look = () => JSON.parse(String(execFileSync('python', ['-I', '-c', `import sys, json
 from PIL import Image
-im = Image.open(sys.argv[1]).convert('RGB'); W, H = im.size
+im = Image.open(sys.argv[1]).convert('RGB'); W, H = im.size; F = float(sys.argv[2]) / H or .555
 def lit(y0, y1, x0=0.2, x1=0.55): return sum(1 for y in range(int(y0*H), int(y1*H), 6) for x in range(int(W*x0), int(W*x1), 6) if sum(im.getpixel((x, y))) > 300)
-print(json.dumps([lit(0.12, 0.19), lit(0.365, 0.435), lit(0.19, 0.556, 0.03, 0.2)]))`, f])));
+m = F / 2
+print(json.dumps([lit(m - .285 * F, m - .16 * F), lit(m + .16 * F, m + .285 * F), lit(0.19, F, 0.03, 0.2), round(F, 3), lit(0.12, 0.19), lit(0.365, 0.435)]))`, f, String(foot)])));
     let bands = look(); for (let i = 0; i < 12 && bands[2] < 10; i++) { await sleep(3000); snapAt(`${n}-dust`); bands = look(); }
     check('Dust: the cloud crosses the whole page', bands[2] >= 10, `lit dots at the left ${bands[2]}`);
-    check('1x0: Dust fills the height of its space', bands[0] > 25 && bands[1] > 25, `lit dots top ${bands[0]}, bottom ${bands[1]}`);
+    check('1x0: Dust fills the height of its space', bands[0] > 25 && bands[1] > 25, `lit dots top ${bands[0]}, bottom ${bands[1]}; the graph ends at ${bands[3]} of the screen; at the old fixed places ${bands[4]} and ${bands[5]}`);
+    console.log(`NUMBER Dust: top ${bands[0]}, bottom ${bands[1]}, foot ${bands[3]}, old places ${bands[4]} and ${bands[5]}`);
   }
 }
 // 1z3 (owner, 17 Dec: "…"): all 13 graphs, the web's list, the last is Bit rate and one more swipe goes round

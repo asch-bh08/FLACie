@@ -4,12 +4,14 @@ import { test, expect, type Page } from '@playwright/test';
 test.use({ locale: 'en-GB' });
 
 async function signIn(page: Page) {
+  // (27 Dec, 52112085786: once the sign-in waited three minutes for the next page and said nothing of what held it. It now gives up after one and names what was still on its way)
+  const open = new Set<string>(); page.on('request', (r) => open.add(`${r.method()} ${r.url()}`)); for (const e of ['requestfinished', 'requestfailed'] as const) page.on(e as 'requestfinished', (r) => open.delete(`${r.method()} ${r.url()}`));
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
   await page.locator('#user').fill('tester');
   await page.locator('#password').fill('pw');
   await page.locator('#jf-form button[type="submit"]').click();
-  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 60_000 }).catch((e) => { throw new Error(`the sign-in went nowhere: at ${page.url()}, still on its way: ${[...open].join(' | ') || 'nothing'}. ${e.message}`); });
   await page.waitForLoadState('load');
   await page.waitForTimeout(1500);
 }

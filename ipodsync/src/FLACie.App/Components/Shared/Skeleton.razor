@@ -1,9 +1,8 @@
 @* What a list looks like while it loads: grey shapes where the covers or rows will be, so the page keeps its shape and the wait looks shorter than a bare
    "Loading…" line. Over them a circle of covers spins and, as the songs come, throws them into their places (owner, 17 Dec, 1y4 1F; moves.css, moves.js).
-   The words are there for a screen reader and as a small label. *@
+   The words are for a screen reader only: the shapes say what comes (4r9). *@
 <div class="skel skel-@Kind" role="status" aria-live="polite">
-    @* no "…" anywhere (owner): the waiting dots pulse instead *@
-    <p class="skel-label">@Words<span class="busy-dots" aria-hidden="true"><i></i><i></i><i></i></span></p>
+    <p class="skel-label">@Words</p>
     <div class="skel-dial" aria-hidden="true">@for (var i = 0; i < Dots.Length; i++) { <i style="--a:@(i * 60)deg;--c:@Dots[i]"></i> }</div>
     <div class="skel-shapes" aria-hidden="true">
         @for (var i = 0; i < Count; i++)

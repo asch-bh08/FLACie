@@ -56,7 +56,8 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
     const off = await page.locator('.htri-tile .cover, .odial-item .cover, .odial-mid .cover').evaluateAll((l) => l.map((c) => { const n = c.querySelector('.cover-ph svg'); if (!n) return 0; const a = c.getBoundingClientRect(), b = n.getBoundingClientRect(); return Math.abs(a.top + a.height / 2 - b.top - b.height / 2); }));
     expect(Math.max(...off)).toBeLessThan(3);
     await page.screenshot({ path: `test-results/shots/4a1-${w}.png` });
-    if (w >= 1280 ? !(a.cards < a.dial && a.dial < a.mid) : !(a.dial < a.mid && a.cards === a.dial)) bad.push(`${w}: order ${a.cards} ${a.dial} ${a.mid}`);
+    // (4p0, 27 Dec: under 1280 too the half circle stands in the middle, so the cards under it begin further left)
+    if (w >= 1280 ? !(a.cards < a.dial && a.dial < a.mid) : !(a.dial < a.mid && a.cards <= a.dial)) bad.push(`${w}: order ${a.cards} ${a.dial} ${a.mid}`);
     if (w >= 1280 && (Math.abs(a.songs - a.tri) > 20 || /* (4i0: the last song's words are on the line, the foot of its row hangs under it; 4i0-home-one-line reads the words) */ Math.abs(a.tiles - a.tri) > 8)) bad.push(`${w}: not level: songs ${a.songs} cards ${a.tiles} block ${a.tri}`);
     if (w >= 1280 && a.below < 60) bad.push(`${w}: ${a.below} px of the rows below show`);
     if (a.spread > 1 || a.high < 53 || a.high > 78 || /* (4i0: up to 78 so that three songs end on the line; with 70 it was red whenever the picks were dealt that way, 25 Dec) */ a.rows < 3) bad.push(`${w}: ${a.rows} rows of ${a.high}, ${a.spread} uneven`);

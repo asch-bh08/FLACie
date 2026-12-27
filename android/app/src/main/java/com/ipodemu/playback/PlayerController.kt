@@ -1897,7 +1897,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      */
     private fun addTheRest(list: List<Track>, split: QueueSplit.Plan, gen: Int) {
         fillingGen = gen
-        itemExec.execute {
+        // (not in the moment the song has to start: a second of work on 14,372 songs, and the clearing up after it, stood in the way of its first sound; S10, 27 Dec)
+        handler.postDelayed({ if (gen == queueGen) itemExec.execute {
             val t0 = android.os.SystemClock.elapsedRealtime()
             val items = try { list.map(::item) } catch (e: Exception) { Diag.add("error", "queue items: ${e.message ?: e.javaClass.simpleName}"); null }
             Diag.add("play", "${list.size} queue items made in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
@@ -1924,12 +1925,14 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 } else { queue = queueTracks(); queueRev++; handler.post(::step) }
             }
             handler.post(::step)
-        }
+        } }, REST_AFTER_MS)
     }
 
     /** Lists longer than this have their queue items made on [itemExec] (see [play]). */
     private val BIG_QUEUE = 400
     private val REST_CHUNK = 500
+    /** The rest of a big queue is made this long after the tap. */
+    private val REST_AFTER_MS = 1_200L
     private val itemExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "queue-items").also { it.isDaemon = true } }
 
     /** Shuffle Songs: random start, shuffle mode forced on. */
@@ -2907,7 +2910,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     suspend fun warmRows(rows: List<Track>) {
         if (dataSaver || netWatch.metered || signal() != SignalState.ONLINE) return
         val songs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-            rows.filter { !LiveRadio.isLive(it) && !onPhone(it) && sourceOf(it) == PlaySource.From.STREAM }.mapNotNull { t ->
+            rows.filter { !LiveRadio.isLive(it) && sourceOf(it) == PlaySource.From.STREAM && !wholeCached(streamUri(it)) }.mapNotNull { t ->
                 item(t).localConfiguration?.uri?.takeIf { it.scheme?.startsWith("http") == true && StreamSupport.cacheable(it) }?.let { RowsReady.Song(it.toString(), t.size, t.durationMs) } }
         }
         val t0 = android.os.SystemClock.elapsedRealtime()

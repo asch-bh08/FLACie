@@ -9,7 +9,7 @@ namespace FLACie.Core;
 /// </summary>
 public static class QueueEdit
 {
-    public enum Step { Up, Down, Top }
+    public enum Step { Up, Down, Top, Last }
 
     /// <summary>The queue indices that follow <paramref name="current"/> in play order. With <paramref name="repeatAll"/> the ones before it follow too, after the wrap. Never the current one.</summary>
     public static List<int> Upcoming(IReadOnlyList<int> order, int current, bool repeatAll)
@@ -34,6 +34,7 @@ public static class QueueEdit
         {
             case Step.Up: if (i == 0) return null; (res[i], res[i - 1]) = (res[i - 1], res[i]); break;
             case Step.Down: if (i == res.Count - 1) return null; (res[i], res[i + 1]) = (res[i + 1], res[i]); break;
+            case Step.Last: if (i == res.Count - 1) return null; res.RemoveAt(i); res.Add(item); break;
             default: if (i == 0) return null; res.RemoveAt(i); res.Insert(0, item); break;
         }
         return res;

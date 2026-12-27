@@ -227,6 +227,7 @@
         Player.Looped += OnLooped;
         Player.FullScreenRequested += OnFullScreen;
         Player.PageControl = async (what, arg) => { string? say = null; await InvokeAsync(async () => say = await PageControlAsync(what, arg)); return say; };
+        Player.PageNow = () => lastPath;
         Player.DjAskSaid += OnDjSaid;
         Player.Problem += OnProblem; Player.ProblemOver += OnProblemOver;
         Session.NewsCame += OnNews;

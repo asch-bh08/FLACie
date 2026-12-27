@@ -513,6 +513,10 @@ public interface IDjAskUser
     Task LookUpPopularityAsync(IReadOnlyList<Track> songs, CancellationToken ct) => Task.CompletedTask;
     /// <summary>More that FLACie holds for certain about a song (how often it was played, what the MusicBrainz cache says), as "key: value" lines; "" when nothing.</summary>
     string About(Track t) => "";
+    /// <summary>The song's lyrics, for "go to the bit where they sing ..."; null where there are none.</summary>
+    Task<Lyrics?> LyricsAsync(Track t, CancellationToken ct) => Task.FromResult<Lyrics?>(null);
+    /// <summary>Songs of the public catalog for some words: looked at only, nothing is fetched.</summary>
+    Task<IReadOnlyList<(string Artist, string Title)>> SearchOnlineAsync(string words, CancellationToken ct) => Task.FromResult<IReadOnlyList<(string, string)>>([]);
 }
 
 /// <summary>
@@ -582,9 +586,11 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     /// playing ("…" from the first song): nothing added or taken away. "…", "…",
     /// "…": the ask without the shuffle words, played shuffled.
     /// </summary>
-    public async Task<DjAskAnswer> AnswerAsync(IDjAskUser u, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct = default, int? localHour = null)
+    public async Task<DjAskAnswer> AnswerAsync(IDjAskUser u, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct = default, int? localHour = null, DjScene? scene = null)
     {
         began.Value ??= Environment.TickCount64;
+        // "undo that": the player puts back what the DJ did last, and says so (4q8). Nothing to understand
+        if (scene?.Hands == true && DjQueueWords.IsUndo(text)) { Contexts.For(u.Account).Asked(text, "(put back)", now()); return Controlled(u, new(DjQueueWords.Undo, "", "")); }
         // lower case, no punctuation, every word kept (Normalise drops a trailing "again", the word that matters here)
         var said = Regex.Replace(Regex.Replace(DjAskRules.Uncensor(text ?? "").ToLowerInvariant().Replace("’", "'").Replace("'", ""), @"[^\p{L}\p{N}&\- ]+", " "), @"\s+", " ").Trim();
         said = Regex.Replace(said, @"^(?:hey |ok |okay )?(?:dj )?(?:please |can you |could you )*", "").Trim();
@@ -705,7 +711,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         string? clarify = null;
         // past the account's "dj-ask" limit a minute (far beyond anyone talking to it) the model, a paid call, is left out as if it were not set up: the
         // quick rules still answer, so "next", "pause" and plain requests keep working, and a runaway client cannot spend the day's allowance
-        if (parse is null && model is not null && (Limits is null || Limits.TryTake("dj-ask", RateKey.Of(u.Account), out _)))
+        if (parse is null && model is not null && !tooling.Value && (Limits is null || Limits.TryTake("dj-ask", RateKey.Of(u.Account), out _)))
         {
             var question = DjAskAi.LooksLikeQuestion(text);
             var ai = await DjAskAi.AskAsync(model, text, Facts(u, ctx, cur, text, localHour), ct, question ? QuestionTimeout : AiTimeout);
@@ -1482,7 +1488,8 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
 
     [GeneratedRegex(@"^(?:invite|send an invite to|send (?:a )?invite to) (?<who>.+?)(?: (?:to|into|in to|onto|on to|to join|in on) (?:this|the|my|our)? ?(?:live station|station|radio|jam|session|music|one|this))?(?: (?:to join|too|as well|please|now))?$")] private static partial Regex InviteRx();
 
-    DjAskAnswer Invited(IDjAskUser u, string who)
+    /// <summary>[askFirst]: the model chose this, not the listener's own plain words, so nothing is sent before a yes.</summary>
+    DjAskAnswer Invited(IDjAskUser u, string who, bool askFirst = false)
     {
         if (u.Joined is not { } at) return DjAskAnswer.Said("You're not in a Jam or on a live station right now. Join one and I'll invite them.", "Invite");
         var people = u.People;
@@ -1504,6 +1511,11 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
                 case { } g: ask ??= (n, g.Person); break;
                 default: unknown.Add(n); break;
             }
+        if (askFirst && sure.Count > 0)
+        {
+            Talk.Confirm(u.Account, DjAskAnswer.Said(Sent(sure), "Invite"), () => { foreach (var p in sure) u.Invite(p, at); });
+            return Asking($"Invite {Names(sure.Select(p => p.Name))} to {where}?");
+        }
         foreach (var p in sure) u.Invite(p, at);
         var start = sure.Count > 0 ? Sent(sure) + " " : "";
         if (ask is { } q)

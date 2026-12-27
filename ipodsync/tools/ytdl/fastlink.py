@@ -16,7 +16,7 @@ import urllib.request
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 _lock = threading.Lock()
-_visitor = {"id": None}
+_visitor = {"id": None, "good": False}   # good: a link under this id served to its end
 _sc = {"id": None}
 
 
@@ -97,6 +97,7 @@ def serves_whole(url, length):
 
 
 _tl = threading.local()
+CUT = "link cut short"
 
 
 # YouTube requests this hour (search, player, visitor), and a pause after YouTube said "too many" or asked for a bot check (9 Dec, owner:
@@ -128,18 +129,50 @@ def visitor(fresh=False):
             m = re.search(r'"(Cg[A-Za-z0-9_\-%]{10,})"', _get("https://www.youtube.com/sw.js_data"))
             _visitor["id"] = urllib.parse.unquote(m.group(1)) if m else None
             _visitor["at"] = time.monotonic()
+            _visitor["good"] = False
             _mark("visitor", t0)
         return _visitor["id"]
 
 
+VISITOR_TRIES = 4   # ids asked for in one look-up at most: about four in nine get links that stop part of the way (27 Dec)
+
+
+def _other_visitor(used):
+    """Another visitor id in place of [used]; when a look-up beside this one has changed it already, that one is taken."""
+    with _lock:
+        if _visitor["id"] == used:
+            _visitor["id"] = None
+    visitor()
+
+
 def youtube_direct(video_id):
-    errors = []
-    for cname, ctx, name in _clients():
-        try:
-            return _direct_with(video_id, ctx, name, cname)
-        except LookupError as e:
-            errors.append(f"{cname}: {e}")
+    """YouTube's own answer with the first client that gives a whole link. An id that has not served one yet is changed when its links stop part of the
+    way: such an id was kept for an hour, and every song in that hour took the slow way, 2 to 5 s (4r7). Once an id has served, a link cut short is
+    that song's or that client's own."""
+    for left in range(VISITOR_TRIES - 1, -1, -1):
+        errors, used = [], visitor()
+        for cname, ctx, name in _clients():
+            try:
+                out = _direct_with(video_id, ctx, name, cname)
+                _visitor["good"] = True
+                return out
+            except LookupError as e:
+                errors.append(f"{cname}: {e}")
+                if left and str(e) == CUT and not _visitor.get("good"):
+                    break
+        else:
+            break
+        _other_visitor(used)
     raise LookupError("; ".join(errors) or "youtube: no client")
+
+
+def _prove(video_id):
+    """An id that serves whole links is found before a tap needs it."""
+    try:
+        if video_id and not _visitor.get("good"):
+            youtube_direct(video_id)
+    except Exception as e:  # noqa: BLE001 - the tap looks for one itself
+        youtube_said(e)
 
 
 def _direct_with(video_id, ctx, name, cname):
@@ -167,7 +200,7 @@ def _direct_with(video_id, ctx, name, cname):
         whole = serves_whole(f["url"], size)
         _mark("check", t0)
         if not whole:
-            raise LookupError("link cut short")
+            raise LookupError(CUT)
         return {"streamUrl": f["url"], "source": "youtube", "videoId": video_id, "format": "AAC", "container": "m4a",
                 "bitrate": round(f.get("bitrate", 0) / 1000), "durationSec": int((r.get("videoDetails") or {}).get("lengthSeconds") or 0),
                 "bytes": size, "via": "direct:" + cname}
@@ -392,7 +425,7 @@ def pick_song(results, artist, title, dur=0):
 
 def warm():
     """At start, in the background: YouTube Music's client, the visitor id and SoundCloud's key, so the first tap isn't 3 s (9 Dec)."""
-    for step in (lambda: ytmusic_search("Sia", "Chandelier"), lambda: visitor(), lambda: sc_client_id()):
+    for step in (lambda: _prove(ytmusic_search("Sia", "Chandelier")), lambda: visitor(), lambda: sc_client_id()):
         try:
             step()
         except Exception:  # noqa: BLE001 - a cold first tap is slower, never broken
@@ -417,9 +450,10 @@ def keep_warm(sleep=time.sleep, rounds=None):
         if time.monotonic() < _yt["paused_until"]:
             continue
         try:
-            ytmusic_search("Sia", "Chandelier")
+            known = ytmusic_search("Sia", "Chandelier")
             if time.monotonic() - _visitor.get("at", 0) > VISITOR_MAX_AGE:
                 visitor(fresh=True)
+            _prove(known)
         except Exception as e:  # noqa: BLE001 - the next round tries again
             youtube_said(e)
 

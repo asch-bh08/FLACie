@@ -186,7 +186,7 @@ class KeepWarmTest(unittest.TestCase):
             fastlink._visitor["at"] = time.monotonic() - fastlink.VISITOR_MAX_AGE - 1
             fastlink.keep_warm(sleep=lambda s: None, rounds=3)
         self.assertEqual(sr.call_count, 3)
-        vi.assert_called_with(fresh=True)
+        vi.assert_any_call(fresh=True)   # (then its links are proven, which asks for the id again)
 
     def test_a_failure_never_stops_it(self):
         with mock.patch.object(fastlink, "ytmusic_search", side_effect=OSError("down")) as sr:
@@ -197,6 +197,61 @@ class KeepWarmTest(unittest.TestCase):
         with mock.patch.object(fastlink, "youtube", return_value={"via": "direct:x"}):
             out = fastlink.resolve_link({"artist": "a", "title": "t"}, lambda a, t: "vid", fastlink.LinkCache(None), lambda a, t, d: "vid")
         self.assertIn("t", out)
+
+
+class VisitorTest(unittest.TestCase):
+    """About four in nine of the visitor ids YouTube hands out get links that stop part of the way (27 Dec, 4r7). One was kept for an hour, and for that hour
+    every song from YouTube went the slow way, 2 to 5 s."""
+
+    def setUp(self):
+        self.kept = dict(fastlink._visitor)
+        fastlink._visitor.update(id=None, at=0.0, good=False)
+        self.ids, self.asked = [], []
+
+    def tearDown(self):
+        fastlink._visitor.clear(); fastlink._visitor.update(self.kept)
+
+    def run_with(self, ids, capped=("android_vr",)):
+        self.ids = list(ids)
+        page = lambda url, *a, **k: '"Cg' + self.ids.pop(0) + '"'
+        def player(url, body, headers, *a, **k):
+            vid, client = headers["X-Goog-Visitor-Id"], body["context"]["client"]["clientName"]
+            self.asked.append((vid[2:], client))
+            return {"playabilityStatus": {"status": "OK"}, "videoDetails": {"lengthSeconds": "200"}, "streamingData": {"adaptiveFormats": [
+                {"mimeType": "audio/mp4", "url": f"https://x/{vid}/{client}", "bitrate": 130000, "contentLength": "3000000"}]}}
+        clients = lambda: iter([(n, {"client": {"clientName": n}}, None) for n in ("visionos", "android_vr")])
+        whole = lambda url, n: "bad" not in url and not any(x in url for x in capped)
+        for p in (mock.patch.object(fastlink, "_get", page), mock.patch.object(fastlink, "_post", player), mock.patch.object(fastlink, "_clients", clients),
+                  mock.patch.object(fastlink, "serves_whole", whole)):
+            p.start(); self.addCleanup(p.stop)
+
+    def test_an_id_whose_links_stop_is_changed_at_once(self):
+        self.run_with(["bad0000000000", "bad1111111111", "fine000000000", "spare00000000"])
+        self.assertEqual(fastlink.youtube_direct("v")["via"], "direct:visionos")
+        self.assertEqual([v for v, _ in self.asked], ["bad0000000000", "bad1111111111", "fine000000000"])
+        fastlink.youtube_direct("w")
+        self.assertEqual(self.asked[-1][0], "fine000000000")   # and the good one is kept
+
+    def test_a_good_id_is_not_changed_for_one_song_that_is_cut_short(self):
+        self.run_with(["fine000000000", "spare00000000"])
+        fastlink.youtube_direct("v")
+        with mock.patch.object(fastlink, "serves_whole", return_value=False), self.assertRaises(LookupError):
+            fastlink.youtube_direct("w")
+        self.assertLessEqual(len(self.asked), 4)
+        self.assertEqual(len(self.ids), 1)
+
+    def test_it_gives_up_when_every_id_is_bad(self):
+        self.run_with(["bad%010d" % i for i in range(20)])
+        with self.assertRaises(LookupError):
+            fastlink.youtube_direct("v")
+        self.assertLessEqual(20 - len(self.ids), 4)
+
+    def test_the_first_id_is_proven_before_a_tap_needs_it(self):
+        self.run_with(["bad0000000000", "fine000000000", "spare00000000"])
+        with mock.patch.object(fastlink, "ytmusic_search", return_value="v"), mock.patch.object(fastlink, "sc_client_id"):
+            fastlink.warm()
+        self.assertTrue(fastlink._visitor["good"])
+        self.assertEqual(fastlink._visitor["id"], "Cgfine000000000")
 
 
 class ColdTapRaceTest(unittest.TestCase):

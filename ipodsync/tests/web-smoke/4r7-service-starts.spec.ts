@@ -11,6 +11,8 @@ test('a service\'s song made ready in view starts well before the finder could a
   expect(await new Promise((ok) => p.on('exit', ok)), out.slice(-2000)).toBe(0);
   console.log('\n' + out.trim());
   expect(out).not.toContain('NEVER SOUNDED');
+  // the start was read as the finger went down: once the page plays it, no more trip along the line is waited for
+  const [, page, sound] = /\| 150 ms \| ready \|.*?page plays (\d+).*?SOUND (\d+)/.exec(out)!.map(Number); expect(sound - page).toBeLessThan(140);
   const ready = [...out.matchAll(/\| ready \|.*?SOUND (\d+)/g)].map((m) => Number(m[1]));
   expect(ready).toHaveLength(2);
   expect(Math.max(...ready)).toBeLessThan(process.env.CI ? 1500 : 900);   // (a busy machine; on a free one 0.2 to 0.5 s)

@@ -66,7 +66,9 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
     await expect(added).toHaveText('Added');
     await added.click();
     await page.waitForURL(/\/playlist\//);
-    await expect(page.locator('.pl-hero h1')).toContainText('Aurora');
+    // (27 Dec: the mouse rested on the link, so the page's copy stands there first (4l1); it must make way for the live one)
+    await expect(page.locator('main:not(.kept-page) .pl-hero h1')).toContainText('Aurora');
+    await expect(page.locator('.kept-page')).toHaveCount(0);
     await live(page, '/playlists');
     await expect(page.locator('.card', { hasText: 'Best of Aurora Vale' }).first()).toBeVisible();
   });

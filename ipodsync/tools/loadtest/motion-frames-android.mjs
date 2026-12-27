@@ -6,6 +6,7 @@
 //   set MF_APKS=old.apk,new.apk (and MF_ROUNDS), then heavy.ps1 ... run-android.ps1 -Motion -Apk <old.apk> -Driver motion-frames-android.mjs
 // The check that judges (3f3, 3f5, 3f7): one installed build per run, a release first and then this one, by page-android.mjs:
 //   check.mjs --walk "page-android.mjs --run motion-frames-android.mjs --old v1.0.0-b149.113"
+//   check.mjs --walk "page-android.mjs --run motion-frames-android.mjs --only player --old v1.0.0-b149.115"   Now Playing: opened, closed, standing with a song on, Up next flung (4d4, 3h3a, 4j4)
 // The first run writes its numbers down, the second fails where a median is worse than [MAY] allows (see [judged] below).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -108,27 +109,30 @@ async function judged() {
   // the time of the last touch, by the clock the frames are stamped with; Android writes a touch down only when it goes to another window than the one
   // before, so the status bar is touched in between
   const touched = () => Number(/(\d+\.\d+).*input_interaction/.exec(sh('logcat -d -b events -v monotonic', { quiet: true }).split('\n').find((l) => /input_interaction/.test(l)) ?? '')?.[1] ?? NaN) * 1000;
-  async function menu(move, btn, isOpen) {
-    const reps = []; let shut = 0; const b = await btn();
+  /** [first]: done before each press (a page to be closed is opened there); [back]: how it is put as it was. */
+  async function menu(move, btn, isOpen, first = null, back = () => key('KEYCODE_BACK')) {
+    const reps = []; let shut = 0; await first?.(); const b = await btn();
     // (the first one makes the menu's code warm: it is not counted)
     for (let i = 0; i <= REPEATS; i++) {
+      if (i > 0) await first?.();
       tapAt(540, 20); await sleep(500); sh('logcat -b events -c', { quiet: true }); reset(); tapAt(b.cx, b.cy); await sleep(1800);
       const t = touched(), f = frames(true).filter((x) => x.end > t && x.end < t + 1500), ends = f.map((x) => x.end);
       let u = null; for (let k = 0; k < 3 && !(u = dump()); k++) await sleep(700);
       if (!u || !isOpen(u)) shut++; else if (i > 0 && ends.length) reps.push({ first: Math.min(...ends) - t, still: Math.max(...ends) - t, ...ofFrames(f) });
       if (i === REPEATS) shot(path.join(SHOTS, `frames-${move.replace(/\W+/g, '-')}.png`));
-      key('KEYCODE_BACK'); await sleep(900);
+      back(); await sleep(900);
     }
     if (shut > 2) throw new Error(`${move} did not open ${shut} times; ${onScreen()}`);
     done(move, reps);
   }
 
+  const PLAYER = arg('only') === 'player';
   await nav('Library');
-  await menu('the account menu', () => there(/^Account(:|$)/, 'the account button'), (u) => has(u, 'Sign out'));
+  if (!PLAYER) await menu('the account menu', () => there(/^Account(:|$)/, 'the account button'), (u) => has(u, 'Sign out'));
   let songs = null; for (let i = 0; i < 7 && !(songs = seen(/^Songs$/, 300, 2050)); i++) { sh('input swipe 540 1600 540 900 400'); await sleep(1000); }
   if (!songs) throw new Error('no Songs tile'); tapNode(songs); await sleep(8000);
   let row = null; for (let i = 0; i < 8 && !(row = seen(/^Song \d+$/, 700, 1800)); i++) await sleep(3000); if (!row) throw new Error('no song');
-  await menu("a song's menu", () => there(/^More (options )?for /, "a song's More", 700, 1700), (u) => has(u, 'Play next') || has(u, 'Add to playlist'));
+  if (!PLAYER) await menu("a song's menu", () => there(/^More (options )?for /, "a song's More", 700, 1700), (u) => has(u, 'Play next') || has(u, 'Add to playlist'));
 
   tapAt(500, row.cy); for (let i = 0; i < 60 && mediaSession().state !== 3; i++) await sleep(300); await sleep(6000);
   if (mediaSession().state !== 3) throw new Error('nothing plays');
@@ -146,6 +150,20 @@ async function judged() {
     done(move, reps);
   }
   await play(false);
+  if (PLAYER) {
+    const isNp = (u) => has(u, 'Close Now Playing'), theBar = () => there(/\. Open Now Playing$/, 'the bar'), at = await theBar();
+    const open = async () => { for (let i = 0; i < 4; i++) { if (isNp(dump() ?? [])) return; tapAt(at.cx, at.cy); await sleep(1800); } throw new Error('Now Playing does not open; ' + onScreen()); };
+    await menu('Now Playing opened', theBar, isNp);
+    await menu('Now Playing closed', () => there(/^Close Now Playing$/, 'its Close'), (u) => !isNp(u) && u.some((n) => /\. Open Now Playing$/.test(label(n))), open, () => { });
+    await open();
+    // two seconds of it standing there with the song on: the cover's breathing, the seek bar, the clock
+    const still = []; for (let i = 0; i <= REPEATS; i++) { await play(true); reset(); await sleep(2000); const f = frames(); await play(false); if (i > 0 && f.length) still.push(ofFrames(f)); }
+    done('Now Playing with a song on', still);
+    tapNode(await there(/^Up next$/, 'Up next')); await sleep(2500); shot(path.join(SHOTS, 'frames-up-next.png'));
+    const flung = []; for (let i = 0; i <= REPEATS; i++) { reset(); for (let k = 0; k < 3; k++) sh(`input swipe 540 ${i % 2 ? '900 540 1600' : '1600 540 900'} 120`); const f = frames(); await sleep(900); if (i > 0 && f.length) flung.push(ofFrames(f)); }
+    done('Up next flung', flung);
+    console.log(`measured in ${Math.round((Date.now() - t0) / 1000)} s`); return bad;
+  }
   const bar = await there(/\. Open Now Playing$/, 'the bar');
   // carried up and let go near home (126 dp up: it takes 140 to put it away), so it is there again for the next time
   await moved('the bar carried', () => sh(`input swipe 330 ${bar.cy} 390 ${bar.cy - 330} 1100`), /^(Stop playing|Close Now Playing)$/);

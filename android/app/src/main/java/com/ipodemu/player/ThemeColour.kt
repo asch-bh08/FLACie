@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -153,13 +154,14 @@ fun DrawScope.drawFade(top: Color, bottom: Color, endY: Float, startY: Float = 0
     if (foot < size.height) drawRect(bottom, Offset(0f, foot), Size(size.width, size.height - foot))
 }
 
-/** The ground of every page: the plain dark with the page's glow, lined up with the screen's top wherever this sits, so pages, tabs and rail are one. */
-fun Modifier.pageGround(): Modifier = composed {
+/** The ground of every page: the plain dark with the page's glow, lined up with the screen's top wherever this sits, so pages, tabs and rail are one.
+ *  [hidden]: what another ground covers of it just now, which is not painted ([Grounds]). */
+fun Modifier.pageGround(hidden: DrawScope.() -> Rect? = { null }): Modifier = composed {
     val glow = LocalPageGlow.current
     val spot = remember { arrayOfNulls<LayoutCoordinates>(1) }
     onGloballyPositioned { spot[0] = it }.drawBehind {
-        drawRect(Palette.bg)
         val c = spot[0]?.takeIf { it.isAttached }
-        drawPageGlow(glow.value, c?.positionInRoot() ?: Offset.Zero, c?.findRootCoordinates()?.size?.width?.toFloat() ?: size.width)
+        val at = c?.positionInRoot() ?: Offset.Zero; val wide = c?.findRootCoordinates()?.size?.width?.toFloat() ?: size.width
+        paintOpen(hidden()) { drawRect(Palette.bg); drawPageGlow(glow.value, at, wide) }
     }
 }

@@ -35,8 +35,9 @@ async function api(p) {
 }
 async function failures(id) {
   const jobs = (await api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`)).jobs, out = [], flaky = []; let tests = 0;
-  for (const j of jobs) {
-    const an = await api(`repos/${SLUG}/check-runs/${j.id}/annotations?per_page=50`).catch(() => []);
+  const words = await Promise.all(jobs.map((j) => api(`repos/${SLUG}/check-runs/${j.id}/annotations?per_page=50`).catch(() => [])));   // (one after another they were 20 s of a chat's waiting, 27 Dec)
+  for (const [i, j] of jobs.entries()) {
+    const an = words[i];
     for (const a of an) {
       const t = text(a.title), m = text(a.message);
       const n = /(\d+) passed/.exec(m); if (n) tests += Number(n[1]);
@@ -124,18 +125,26 @@ async function runs() {
 
 /** Any run in a few lines, one still going too: what is red already can be repaired while the rest goes on. */
 async function why() {
+  // a finished run says the same for ever: kept on this PC (113 runs were asked about 513 times in a day, 27 Dec). Run again there, it has another attempt
+  const kept = path.join(run, 'why.json'), had = (() => { try { return JSON.parse(fs.readFileSync(kept, 'utf8')); } catch { return {}; } })();
   if (!names.length || names.some((n) => !/^\d+$/.test(n))) throw new Refused('--why <run id>: the number at the end of the run\'s address', 2);
   let red = 0;
   for (const id of names) {
-    let got; try { got = await Promise.all([api(`repos/${SLUG}/actions/runs/${id}`), api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`), failures(id)]); } catch (e) {
+    let got; try {
+      const r = await api(`repos/${SLUG}/actions/runs/${id}`), k = had[id];
+      if (k && r.status === 'completed' && k.attempt === r.run_attempt) { for (const l of k.said) console.log(l); red += k.red; continue; }
+      got = [r, ...await Promise.all([api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`), failures(id)])];
+    } catch (e) {
       if (!/no more questions/.test(e.message)) throw e;   // the page says less (not which parts are still going), but it always answers
       const l = await said(SLUG, id), bad = l.filter((x) => !/passed, exit 0|^\d+ passed/.test(x)); console.log(`${id}, from its public page (${/until \S+/.exec(e.message)?.[0] ?? ''} no more questions): ${l.length ? '' : 'nothing said yet'}`); for (const x of l.slice(0, 25)) console.log(`- ${x}`); red += bad.length; continue;
     }
     const [r, all, f] = got, done = all.jobs.filter((j) => j.status === 'completed'), min = Math.round((Date.parse(r.status === 'completed' ? r.updated_at : new Date().toISOString()) - Date.parse(r.run_started_at)) / 60000);
-    console.log(`${(r.conclusion ?? r.status).toUpperCase()} ${r.head_sha.slice(0, 9)} on ${r.head_branch}, ${min} min, ${done.length} of ${all.jobs.length} parts done, ${f.tests} passed`);
-    const going = all.jobs.filter((j) => j.status !== 'completed').map((j) => j.name.replace(/^run \/ /, '')); if (going.length) console.log(`still going: ${going.join(', ').slice(0, 300)}`);
-    if (f.flaky.length) console.log(`flaky (passed the second time): ${f.flaky.join(' | ').slice(0, 400)}`);
-    for (const x of f.list.slice(0, 25)) console.log(`- ${x.line}`); red += f.list.length;
+    const told = [], say = (l) => { told.push(l); console.log(l); };
+    say(`${(r.conclusion ?? r.status).toUpperCase()} ${r.head_sha.slice(0, 9)} on ${r.head_branch}, ${min} min, ${done.length} of ${all.jobs.length} parts done, ${f.tests} passed`);
+    const going = all.jobs.filter((j) => j.status !== 'completed').map((j) => j.name.replace(/^run \/ /, '')); if (going.length) say(`still going: ${going.join(', ').slice(0, 300)}`);
+    if (f.flaky.length) say(`flaky (passed the second time): ${f.flaky.join(' | ').slice(0, 400)}`);
+    for (const x of f.list.slice(0, 25)) say(`- ${x.line}`); red += f.list.length;
+    if (r.status === 'completed' && !going.length) { had[id] = { attempt: r.run_attempt, red: f.list.length, said: told }; fs.mkdirSync(run, { recursive: true }); fs.writeFileSync(kept, JSON.stringify(Object.fromEntries(Object.entries(had).slice(-300)))); }
   }
   return red ? 1 : 0;
 }

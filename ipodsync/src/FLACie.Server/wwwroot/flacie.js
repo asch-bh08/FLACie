@@ -751,6 +751,7 @@ window.flacie = (() => {
   const auraEars = new Set();   // the Lyrics page's glows listening to the graph (aura)
   const closeGraph = () => {
     if (twin) { try { twin.pause(); twin.removeAttribute("src"); twin.load(); } catch { } twin = null; }
+    if (liveSound) { liveSound.getTracks().forEach((t) => t.stop()); liveSound = liveTrack = livePlug = null; }
     dropTwinNext(); bus = null;
     if (actx && actx !== toneCtx) { try { actx.close(); } catch { } }   // (the playback graph is the music itself: never closed here)
     actx = an = anL = anR = null; ctxKey = "";
@@ -773,7 +774,18 @@ window.flacie = (() => {
     if (flacie.metered()) return;   // on mobile data the copy is a second download of every song: not ahead of time as well
     try { const el = new Audio(); el.preload = "auto"; el._for = nextFor; el.src = new URL(nextFor, location.href).href; twinNext = plugIn(el); } catch { twinNext = null; }
   };
+  // A station is never asked for twice: the second copy counted as this player tuning in afresh, its recording at the server was put away for the copy's,
+  // and the sound stopped at the next small drop (27 Dec, 4m7). The graphs read what the player itself is playing, without a hand in how it is heard.
+  // Every connection is a new track, plugged in within a fifth of a second
+  let liveSound = null, liveTrack = null, livePlug = null;
+  const hearLive = () => {
+    const t = liveSound?.getAudioTracks().find((x) => x.readyState === "live"); if (!t || t === liveTrack || !bus) return;
+    try { livePlug?.disconnect(); livePlug = actx.createMediaStreamSource(new MediaStream([t])); livePlug.connect(bus); liveTrack = t; } catch { }
+  };
   const syncTwin = () => {
+    // from a song to a station or back: the graphs open afresh with their next picture
+    if (actx && actx !== toneCtx && audio.src && isLive(audio.src) !== (ctxKey === "live")) { closeGraph(); return; }
+    if (ctxKey === "live") { hearLive(); return; }
     if (!twin || !audio.src) return;
     if (twin.src !== audio.src) {
       if (twinNext && twinNext.src === audio.src) {
@@ -797,18 +809,19 @@ window.flacie = (() => {
     // the music itself goes through Web Audio (the EQ): read it there, one download
     // ... unless the song's own rate is above that graph's (it was opened at the rate of the song playing when the EQ came on): then the graphs
     // read the silent full-rate copy, so a 192 kHz file's spectrum reaches 96 kHz, not 22 (2f2, owner 18 Dec: "…"). Not on mobile data, where that copy would be a second download of a big file.
-    const above = eqF && rate > toneCtx.sampleRate + 1 && !ios && AC && !flacie.metered();
+    const live = isLive(audio.src), above = !live && eqF && rate > toneCtx.sampleRate + 1 && !ios && AC && !flacie.metered();
     if (eqF && !above) { if (actx !== toneCtx) { closeGraph(); actx = toneCtx; an = eqAn; anL = eqL; anR = eqR; ctxKey = "play"; } return true; }
     if (ios || !AC) return false;
-    const key = String(rate || 0);
+    if (live && !audio.captureStream) { if (!toneGraph()) return false; toneApply(); return buildGraph(rate); }   // (Safari, Firefox: the station goes through the sound graph)
+    const key = live ? "live" : String(rate || 0);
     if (actx && ctxKey === key) return true;
     if (twin && flacie.metered()) return true;   // on mobile data they stay as they were opened: another rate is a new copy, the same song downloaded again (1p, 23 Dec)
     closeGraph();
     try {
-      try { actx = rate >= 8000 && rate <= 192000 ? new AC({ sampleRate: rate, latencyHint: "interactive" }) : new AC(); } catch { actx = new AC(); }
+      try { actx = !live && rate >= 8000 && rate <= 192000 ? new AC({ sampleRate: rate, latencyHint: "interactive" }) : new AC(); } catch { actx = new AC(); }
       // every copy of the song goes into one bus, so the next song's copy can be swapped in without touching the analysers
       bus = actx.createGain(); const src = bus;
-      twin = plugIn(Object.assign(new Audio(), { preload: "auto" }));
+      if (live) liveSound = audio.captureStream(); else twin = plugIn(Object.assign(new Audio(), { preload: "auto" }));
       // nothing here reaches the speakers: the analysers feed a gain of zero (which keeps them running)
       const sink = actx.createGain(); sink.gain.value = 0; sink.connect(actx.destination);
       const a = actx.createAnalyser(); a.fftSize = 2048; a.smoothingTimeConstant = 0.5; src.connect(a); a.connect(sink);
@@ -2637,8 +2650,8 @@ window.flacie = (() => {
     toneLevel() { const g = eqF ? eqF.map((f) => f.gain.value) : [0, 0, 0, 0, 0]; return { low: g[0], high: g[4], bands: g }; },
     /** The file's own sample rate, when known: the EQ's graph is opened at it (made later, it is not resampled on its way through). */
     toneRate(hz) { toneRateHint = Number(hz) || 0; },
-    /** What the visualisers read: "playback" (the music itself, through the EQ: one download), "twin" (a silent second copy), or "" (nothing open). */
-    vizSource() { return actx && actx === toneCtx ? "playback" : twin ? "twin" : ""; },
+    /** What the visualisers read: "playback" (the music itself, through the EQ: one download), "twin" (a silent second copy), "station" (a station's own sound), or "" (nothing open). */
+    vizSource() { return actx && actx === toneCtx ? "playback" : twin ? "twin" : liveSound ? "station" : ""; },
     /** The meter the preamp shows ("vu", "spec" or "eq"), kept for next time. */
     meter(m) {
       if (m === "vu" || m === "spec" || m === "eq") { try { localStorage.setItem("flacie.meter", m); } catch { } return m; }

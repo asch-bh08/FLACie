@@ -127,7 +127,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
     }
     val canAdmin = !ui.guest && (isAdmin || !adminWeb.available)
 
-    Column(Modifier.fillMaxSize().pageGround()) {
+    Column(Modifier.fillMaxSize().ownGround().pageGround()) {
         TopBar(if (dashboard) "Server admin" else "Settings", nav, showBack = true)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val list = androidx.compose.foundation.lazy.rememberLazyListState()

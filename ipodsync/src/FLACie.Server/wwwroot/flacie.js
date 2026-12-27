@@ -1782,12 +1782,25 @@ window.flacie = (() => {
   document.addEventListener("pointermove", (e) => { if (pressing && Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > 8) pressEnd(false); }, { passive: true });
   document.addEventListener("pointerup", () => pressEnd(true), { passive: true, capture: true });
   document.addEventListener("pointercancel", () => pressEnd(false), { passive: true });
-  // A service's song (4r7): its row's address comes as soon as its link is found (aheadReady), and as the finger goes down the browser reads the song's first 64 KB. The tap itself goes
-  // to the server and back before the player is told; by then the start is here, and the player begins with it. Read for a press only, so it costs mobile data nothing extra.
-  const readyRows = new Map(), started = new Set();
+  // A service's song (4r7): its row's address comes as soon as its link is found (aheadReady), and as the finger goes down a second player opens it, silent. The tap itself goes
+  // to the server and back before the player is told; by then the song's start is on its way, and Chromium gives it to the player too: one trip along the line instead of two, and
+  // nothing is read twice. Opened for a press only. Other browsers share nothing between two players, so there it is left.
+  const readyRows = new Map(), starts = new Map(), shares = /Chrome\//.test(navigator.userAgent);
   const PLAYS = ".card-open, .open-song, .k-play, .sc-play, .sc-go, .sr-go, .detail-play, .track-main";
   let startsSoon = null;
-  const startRead = (u) => { if (started.has(u) || audio.src.endsWith(u)) return; if (started.size > 200) started.clear(); started.add(u); fetch(u, { credentials: "same-origin", headers: { Range: "bytes=0-65535" } }).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => started.delete(u)); };
+  const startRead = (u) => {
+    if (!shares || starts.has(u) || audio.src.endsWith(u)) return;
+    const el = document.createElement("audio"), st = { here: false, then: null }, here = () => { st.here = true; st.then?.(); };
+    el.preload = "metadata"; el.muted = true; el.addEventListener("loadedmetadata", here, { once: true }); el.addEventListener("error", here, { once: true });
+    starts.set(u, st); el.src = u; window.__flacieStarts = (window.__flacieStarts || 0) + 1;
+    setTimeout(() => { starts.delete(u); el.removeAttribute("src"); el.load(); }, 6000);
+  };
+  // the player opens the song once its start is here (half a second at most): asked for before that, it would go along the line for it once more
+  const onceStarted = (u, open) => {
+    const st = starts.get(u); if (!st || st.here) return open();
+    audio.pause(); audio.removeAttribute("src"); audio.load();
+    const mine = pendingLoad = setTimeout(open, 500); st.then = () => { if (pendingLoad === mine) { clearTimeout(mine); open(); } };
+  };
   const startEnd = (go) => { const p = startsSoon; startsSoon = null; if (p) { clearTimeout(p.timer); if (go) startRead(p.u); } };
   document.addEventListener("pointerdown", (e) => {
     startEnd(false); if (e.button || !e.isPrimary || !e.target?.closest?.(PLAYS)) return;
@@ -1883,7 +1896,7 @@ window.flacie = (() => {
       const now = performance.now(), gap = now - lastLoadAt, burst = gap < 500;
       lastLoadAt = now;
       if (pendingLoad) { clearTimeout(pendingLoad); pendingLoad = 0; }
-      if (burst) { audio.pause(); audio.removeAttribute("src"); audio.load(); pendingLoad = setTimeout(open, Math.min(800, Math.max(150, gap * 1.6))); } else open();
+      if (burst) { audio.pause(); audio.removeAttribute("src"); audio.load(); pendingLoad = setTimeout(open, Math.min(800, Math.max(150, gap * 1.6))); } else onceStarted(url, open);
       nextFor = nextUrl || "";   // the graphs load their copy of it once this song's copy is in place (syncTwin)
       prefetch(nextUrl);   // after the new source is set (or the old one cleared): "can play" then means this song
     },

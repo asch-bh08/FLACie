@@ -7,19 +7,22 @@ import org.junit.Test
 class TapWarmTest {
     private val seen = listOf("a", "b", "c", "d", "e")
 
-    @Test fun theTopRowsOnScreenAreWarmed() {
-        assertTrue(TapWarm.wanted("a", seen, pressed = false))
-        assertTrue(TapWarm.wanted("c", seen, pressed = false))
+    @Test fun theRowsOnTheScreenAreWarmed() { for (k in seen) assertTrue(k, TapWarm.wanted(k, seen, pressed = false, paid = false)) }
+
+    // kept cheap: a screen's rows at most
+    @Test fun rowsOffTheScreenAreNot() {
+        assertFalse(TapWarm.wanted("z", seen, pressed = false, paid = false))
+        assertFalse(TapWarm.wanted("r40", (0..60).map { "r$it" }, pressed = false, paid = false))
     }
 
-    // kept cheap: a few rows at most, not every row on screen
-    @Test fun rowsFurtherDownAndRowsOffScreenAreNot() {
-        assertFalse(TapWarm.wanted("d", seen, pressed = false))
-        assertFalse(TapWarm.wanted("z", seen, pressed = false))
+    // (4r7) on mobile data only the link is found ahead: no part of a song nobody asked for
+    @Test fun nothingIsWarmedOnALineThatIsPaidFor() {
+        assertFalse(TapWarm.wanted("a", seen, pressed = false, paid = true))
+        assertFalse(TapWarm.wanted("a", seen, pressed = true, paid = true))
     }
 
     @Test fun aRowAFingerWentDownOnIsWarmedWherever() {
-        assertTrue(TapWarm.wanted("e", seen, pressed = true))
-        assertTrue(TapWarm.wanted("z", emptyList(), pressed = true))
+        assertTrue(TapWarm.wanted("e", seen, pressed = true, paid = false))
+        assertTrue(TapWarm.wanted("z", emptyList(), pressed = true, paid = false))
     }
 }

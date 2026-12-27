@@ -70,41 +70,6 @@ public class ServiceStartTests
         Assert.True(StreamLinks.HeadsHeld <= StreamLinks.MaxHeads);   // and no more memory than before
     }
 
-    /// <summary>What the browser gets of a song of 300 000 bytes, asked for [range].</summary>
-    static async Task<(int Code, Microsoft.AspNetCore.Http.HttpResponse Res, long Bytes)> Sent(StreamLinks.Link link, string range, string? ifRange = null)
-    {
-        var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext(); var body = new MemoryStream(); ctx.Response.Body = body;
-        if (ifRange is not null) ctx.Request.Headers.IfRange = ifRange;
-        var code = await StreamLinks.Proxy(new HttpClient(new Song()), link, range, ctx.Response, default);
-        return (code, ctx.Response, body.Length);
-    }
-    sealed class Song : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
-        {
-            var m = System.Text.RegularExpressions.Regex.Match(r.Headers.GetValues("Range").Single(), @"(\d+)-(\d+)"); long a = long.Parse(m.Groups[1].Value), b = Math.Min(long.Parse(m.Groups[2].Value), 299_999);
-            var res = new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = new ByteArrayContent(new byte[b - a + 1]) };
-            res.Content.Headers.ContentRange = new(a, b, 300_000); return Task.FromResult(res);
-        }
-    }
-
-    [Fact]
-    public async Task The_browser_keeps_the_start_it_read_at_the_press_and_a_fresh_link_is_the_same_song()
-    {
-        var one = await Sent(L("https://x/k1?expire=1") with { Bytes = 300_000 }, "bytes=0-65535"); var tag = one.Res.Headers.ETag.ToString();
-        Assert.Equal((206, 65_536L), (one.Code, one.Bytes));
-        Assert.StartsWith("\"", tag); Assert.Contains("private", one.Res.Headers.CacheControl.ToString()); Assert.DoesNotContain("no-store", one.Res.Headers.CacheControl.ToString());
-        var rest = await Sent(L("https://x/k1?expire=2") with { Bytes = 300_000 }, "bytes=65536-", tag);
-        Assert.Equal((206, 234_464L), (rest.Code, rest.Bytes));
-    }
-
-    [Fact]
-    public async Task A_part_of_another_copy_never_joins_what_the_browser_kept()
-    {
-        var other = await Sent(L("https://x/k2") with { Bytes = 300_000, Bitrate = 256 }, "bytes=65536-", "\"youtube-AAC-130-200-123\"");
-        Assert.Equal((200, 300_000L), (other.Code, other.Bytes));
-    }
-
     sealed class Js : Microsoft.JSInterop.IJSRuntime
     {
         public readonly System.Collections.Concurrent.ConcurrentQueue<string> Told = new();

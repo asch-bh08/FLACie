@@ -57,3 +57,15 @@ export function line(to, { delay = 0, kbps = 0 } = {}) {
   return { server, now, stats, listen: (port = 0, host = '127.0.0.1') => new Promise((ok) => server.listen(port, host, () => ok(server.address().port))) };
 }
 export const mid = (l) => { const s = l.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+
+// on its own, for a phone walk (a walk stands still while it reads the phone's screen, and a line in its process stood still with it):
+//   node service-lab.mjs --lab 8400 --line 8401 --to 8402      GET /__line?delay=150&kbps=20000 on the lab sets the line
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const arg = (n) => Number(process.argv[process.argv.indexOf('--' + n) + 1]), lab = serviceLab(), road = line(arg('to')), [answer] = lab.server.listeners('request');
+  lab.server.removeListener('request', answer);
+  lab.server.on('request', (req, res) => {
+    const u = new URL(req.url, 'http://x'); if (u.pathname !== '/__line') return answer(req, res);
+    for (const [k, v] of u.searchParams) if (k in road.now) road.now[k] = Number(v); res.end(JSON.stringify({ ...road.now, ...road.stats, asks: lab.asks.length }));
+  });
+  await lab.listen(arg('lab')); await road.listen(arg('line'), '0.0.0.0');
+}

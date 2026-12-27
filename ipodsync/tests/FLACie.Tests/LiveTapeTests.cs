@@ -33,7 +33,7 @@ public class LiveTapeTests
     [InlineData(94, 94)]   // on from the very second the sound stopped
     [InlineData(60, 90)]   // away for longer: the last ten seconds, not half a minute behind
     [InlineData(100, 99)]   // heard to the end, as while the station itself is silent: nothing but what comes next
-    [InlineData(500, 99)]
+    [InlineData(500, 90)]   // a place this recording never had, so one counted in another: the last ten seconds, not nothing in hand (4m0, 26 Dec; it was 99)
     public async Task A_dropped_line_goes_on_from_where_the_sound_stopped(double heard, int first)
     {
         var t = Station(100, (0, "A - One"), (70, "B - Two")); var said = new List<(string, double)>();
@@ -59,7 +59,7 @@ public class LiveTapeTests
     public void A_place_past_the_end_was_counted_in_another_recording_and_gives_a_full_cushion()
     {
         using var r = Station(20, (0, "A - One")).Rejoin((_, _) => { }, 39.3)!;
-        Assert.InRange(20 - r.Began, LiveEdge.KeepSecs - 1, LiveEdge.KeepSecs + 1);
+        Assert.InRange(20 - r.Began, LiveEdge.KeepSecs - 1, LiveEdge.KeepSecs + 2);   // (a whole frame is looked for from a little before)
     }
     [Fact]
     public void A_recording_that_has_ended_is_not_come_back_to() { var t = Station(20, (0, "A - One")); t.Finish(); Assert.Null(t.Rejoin((_, _) => { }, 15)); }

@@ -12,7 +12,7 @@
 @* a new playlist: one small line above the playlists (owner, 12 Nov: the cover-sized "new playlist" tile was far too big) *@
 <form class="pl-newbar" @onsubmit="Create">
     <span class="pl-newbar-plus" aria-hidden="true"><Icon Name="plus" Size="18" /></span>
-    <input @bind="name" @bind:event="oninput" placeholder="New playlist" aria-label="New playlist name" data-help="new-playlist" />
+    <input @bind="name" @bind:event="oninput" placeholder="New playlist" aria-label="New playlist name" maxlength="80" data-help="new-playlist" />
     <button class="btn primary" type="submit" disabled="@string.IsNullOrWhiteSpace(name)">Create</button>
 </form>
 <div class="grid pl-grid" data-help="playlists">

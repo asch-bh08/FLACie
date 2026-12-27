@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3l3** [DONE: by a1, be0b43967, 46472d43a; server side, web and phone] (owner, 21 Dec ~11:36): So: for songs whose lyrics are timed for another version (Heads Will Roll club mix, Love Is All Around), don't fall back to plain words: find correctly timed lyrics for this version, or have Whisper on frank make the timings from the song itself (web + phone).
 - [x] **4n3** [DONE: by a1, ui/living-sleeve af5c1e7b7, not released yet] (owner, 26 Dec ~18:04): So: Now Playing on a PC: the Up next line that stood in the bottom row between the DJ and microphone buttons and Shuffle and Previous is gone: find when and why, and bring it back there in today's style
 - [x] **4d2** [DONE: by a1, done with 4k9 and 4j3, out in 149.114; Review by newest.test] (owner, 23 Dec ~00:58): So: The Album page in Review was an old picture: pages with an open ask leave Review until they are built
 - [x] **4i7** [DONE: by a3, 757c9f067] (owner, 24 Dec ~13:29): So: The DJ gets smart, web and phone: every point of a list of 22 known DJ faults is checked with a test and fixed: understanding (misheard names, moods, follow-ups, clipped speech), sound and queue (right song, no silence, no late or double voice, smooth volume), script (names, repeats, facts, mood and time) and actions (only songs that exist, playlist names, like never undoes, full and varied mixes, no hanging)

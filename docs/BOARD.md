@@ -99,66 +99,65 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 81. Prove the phone animations are in the beta (started)  [3b0, new moves-android.mjs, videos in C:/wt/android-shots/moves]
 82. Animation picks: loading and scrolling (started)  [1y4, 17 Dec ~14:25]
 
-## 5. Broken things you would notice (7)
+## 5. Broken things you would notice (6)
 
 83. Radio still drops out for you (started)  [2c9, 2g2]
 84. Live radio wouldn't play; Lyrics tab bug  [1u4, 2d0]
 85. Own song shown over the radio's ad (started)  [1y0, 17 Dec ~14:06]
 86. KISS DANCE shows only the station, not the song (started)  [2a9, 17 Dec ~15:52]
-87. Songs with lyrics timed for another version  [3l3, 21 Dec ~11:36]
-88. Honest built/live check: radio lyrics and others (started)  [1w9, 17 Dec ~13:30]
-89. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
+87. Honest built/live check: radio lyrics and others (started)  [1w9, 17 Dec ~13:30]
+88. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
 ## 6. Features and the back end (6)
 
-90. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
-91. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
-92. Sweep EVERYTHING, even forgotten bits (Listen glow, Import page, Spotify links)  [3t0, 21 Dec ~21:02]
-93. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
-94. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
-95. Audit every feature ever added, web and phone (started)  [3b5, uncommitted, in the next APK]
+89. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
+90. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
+91. Sweep EVERYTHING, even forgotten bits (Listen glow, Import page, Spotify links)  [3t0, 21 Dec ~21:02]
+92. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
+93. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
+94. Audit every feature ever added, web and phone (started)  [3b5, uncommitted, in the next APK]
 
 ## 7. Fits every screen (2)
 
-96. New and old features fit any page and tablet automatically (started)  [3f1, 20 Dec ~12:51]
-97. Fit tool faster and more thorough (started)  [3f0, 20 Dec ~11:30]
+95. New and old features fit any page and tablet automatically (started)  [3f1, 20 Dec ~12:51]
+96. Fit tool faster and more thorough (started)  [3f0, 20 Dec ~11:30]
 
 ## 8. Speed, memory and battery (5)
 
-98. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
-99. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
-100. Home scroll lag fix, look unchanged (go-ahead) (started)  [3f9, 20 Dec ~14:50]
-101. Home scrolling stutter: measure and fix (started)  [3e4, 20 Dec ~10:49]
-102. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
+97. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
+98. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
+99. Home scroll lag fix, look unchanged (go-ahead) (started)  [3f9, 20 Dec ~14:50]
+100. Home scrolling stutter: measure and fix (started)  [3e4, 20 Dec ~10:49]
+101. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-103. Apple CarPlay  [3s0, 21 Dec ~20:57]
-104. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+102. Apple CarPlay  [3s0, 21 Dec ~20:57]
+103. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (12)
 
-105. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
-106. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
-107. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
-108. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
-109. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
-110. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
-111. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
-112. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
-113. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
-114. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
-115. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
-116. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
+104. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
+105. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
+106. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
+107. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
+108. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
+109. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
+110. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
+111. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+112. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
+113. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
+114. Use LiveKit Agents for Jarvis (decision)  [3v5, 21 Dec ~21:23]
+115. Frank plain address + :8443 = FLACie; ntfy on :10000; phones use the plain one  [3w2, 21 Dec ~21:32]
 
 ## 12. Behind the scenes: checks, tools, private notes (4)
 
-117. Security checklist: apply what fits (started)  [3a6, web]
-118. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-119. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
-120. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+116. Security checklist: apply what fits (started)  [3a6, web]
+117. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+118. Keep repo public; move sensitive notes to frank  [3q5, 21 Dec ~20:45]
+119. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (2)
 
-121. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-122. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+120. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+121. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

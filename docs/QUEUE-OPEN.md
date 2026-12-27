@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4r0** (owner, 27 Dec ~00:37): So: The lean way of working of 4q9 is in the rules every account starts with, on every machine, and in the managing chat's own
 - [ ] **4q9** (owner, 27 Dec ~00:31): So: Compiling, saving, testing and merging eat over half of the limits and time: measure it, then cut it, without losing the tests that find real faults. Tools may be tried and installed on hs-1 and the NUC; the real Jellyfin may be used for tests from both
 - [ ] **4q8** (owner, 27 Dec ~00:29): So: The DJ overhaul proper, web and phone (4i7 repaired 22 faults of the old design and is not this): a DJ that understands free speech with full context and can use every feature of the app, not a list of fixed phrases
 - [ ] **4q7** (owner, 27 Dec ~00:27): So: The list is the goal; the small fixes of 26 December are done quickly. Every item is really done at the level asked for, as with speed, without hours or much limit. Question: is the DJ as smart as in the linked video

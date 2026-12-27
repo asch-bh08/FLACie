@@ -28,7 +28,7 @@ await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`); awai
 /** Three parts, each on an emulator of its own at the same time: --only app (what is set on an iPod is the app's), hands (words, wheel, touch), words (the lyrics against the song's clock, 4p2), fits (menus, offline, sizes), looks (every scene and iPod opened, whole and photographed, 4h4). Without it all of them. */
 const ONLY = arg('only', ''), part = (n) => !ONLY || ONLY.split(',').includes(n); if (ONLY.split(',').some((x) => !['', 'app', 'hands', 'fits', 'looks', 'words'].includes(x))) { console.log('FAIL --only takes app, hands, fits, looks or words'); process.exit(1); }
 const LINES = fs.readFileSync(path.join(here, 'mock.mjs'), 'utf8').match(/const LYRICS = \[([\s\S]*?)\];/)[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
-const results = [], check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? `  (${String(info).slice(0, 260)})` : ''}`); };
+const results = [], check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? `  (${String(info).slice(0, 260)})` : ''}`); return ok; };
 const PUT = ['wm size reset', 'wm density reset', 'settings put system font_scale 1.0', 'svc wifi enable', 'svc data enable']; process.on('exit', () => { for (const c of PUT) sh(c, { quiet: true }); });
 const done = () => { const f = results.filter((r) => !r).length; console.log(`retro: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 const S = (n) => shot(path.join(SHOTS, n + '.png'));
@@ -82,7 +82,8 @@ const work = async () => { const m = Object.fromEntries((await cmd('Performance.
 requireEmulator(); await requireMock(MOCK); if (part('hands')) sh('settings put global animator_duration_scale 1');   // (GitHub's emulator starts with motion off, and a long name stands still then, as it should)
  sh('settings put secure immersive_mode_confirmations confirmed', { quiet: true });   // (Android's own "Viewing full screen" note lay over the pictures)
 if (arg('apk', '')) { const a = arg('adb', 'adb'); try { execFileSync(a, ['uninstall', PKG]); } catch { } execFileSync(a, ['install', '-r', arg('apk', '')]); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000); }
-check('signed in', await signIn(`http://10.0.2.2:${PORT}`)); await dismissGuide();
+if (!check('signed in', await signIn(`http://10.0.2.2:${PORT}`))) process.exit(1);
+await dismissGuide();
 adb(['root'], { quiet: true }); await sleep(4000); adb(['wait-for-device'], { quiet: true });
 // a song first, so the iPods have something playing, then Retro as a person opens it
 tapNav('Library'); await sleep(2500);

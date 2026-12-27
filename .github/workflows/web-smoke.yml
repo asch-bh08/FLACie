@@ -45,6 +45,7 @@ jobs:
               SPECS=$(node ipodsync/tools/fit/affected-specs.mjs "$BASE"); N=$(echo $SPECS | wc -w)
               if [ "$N" = 0 ]; then ALL='[]'; elif [ "$N" -le 12 ]; then ALL='[1]'; elif [ "$N" -le 40 ]; then ALL='[1,2,3]'; fi
               git diff --name-only "$BASE" HEAD | grep -q '^android/' && P=yes || P=no ;;
+            test/*/long) SPECS=1z-radio-drops.spec.ts; ALL='[1]'; P=no ;;   # the ten minutes of radio alone, on a machine that does nothing else (4m7)
             *) P=yes ;;
           esac
           echo "specs=$SPECS" >> "$GITHUB_OUTPUT"; echo "shards=$ALL" >> "$GITHUB_OUTPUT"; echo "phone=$P" >> "$GITHUB_OUTPUT"; echo "::notice title=picked::$(echo $SPECS | wc -w) specs named, shards $ALL, phone $P"
@@ -86,7 +87,7 @@ jobs:
       # the server's image has ffmpeg (lyrics by ear, the DJ), and the mock's radio station is made with it
       - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg) > /dev/null
       - name: Browser tests
-        env: { SMOKE_PREBUILT: "1", FLACIE_LONG: "${{ endsWith(github.ref_name, '/full') && '600' || '' }}", SPECS: "${{ needs.build.outputs.specs }}", SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" }
+        env: { SMOKE_PREBUILT: "1", FLACIE_LONG: "${{ (endsWith(github.ref_name, '/full') || endsWith(github.ref_name, '/long')) && '600' || '' }}", SPECS: "${{ needs.build.outputs.specs }}", SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" }
         # each machine about the same minutes of tests (split-specs.mjs), not the same number: Playwright's own --shard left nine waiting for the tenth
         run: |
           MINE=$(node ../../tools/fit/split-specs.mjs $SHARD $SPECS); echo "$MINE"

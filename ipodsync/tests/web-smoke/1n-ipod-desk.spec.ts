@@ -282,7 +282,11 @@ test.describe('desk engine on its own (desk.js harness)', () => {
     await page.goto(journal('?w=1600&h=900&n=40')); await startJournal(page);
     await page.evaluate(() => { (window as any).t = 7.6; }); await page.waitForTimeout(400);   // a full spread: lines 0 to 12 on it
     const clipOf = () => page.evaluate(() => (document.querySelector('[data-testid=desk-lyric].writing') as HTMLElement | null)?.style.clipPath ?? null);
-    await page.evaluate(() => { (window as any).t = 10.6; });
+    // every frame of the turn, looked at inside the page: the pen waits by the clock, and on a busy machine a look from outside came after the page had landed
+    await page.evaluate(() => { const w = window as any; w.pen = []; w.t = 10.6; let from = 0;
+      const look = () => { const now = performance.now(), l = document.querySelector('[data-testid=desk-lyric].writing') as HTMLElement | null; if (!from && document.querySelector('.j-turn')) from = now;
+        if (from && now - from < 800) w.pen.push(l?.style.clipPath ?? null); if (!from || now - from < 800) requestAnimationFrame(look); };
+      requestAnimationFrame(look); });
     await page.locator('.j-turn').waitFor({ state: 'attached', timeout: 1500 });
     // just after it starts: the ghost has the old spread's first line still showing on its left, the journal underneath has moved on
     const st = await page.evaluate(() => {
@@ -303,12 +307,11 @@ test.describe('desk engine on its own (desk.js harness)', () => {
     const mid = await page.evaluate(() => { const g = document.querySelector('.j-turn')!; g.getAnimations({ subtree: true }).forEach((a) => { a.currentTime = 450; }); const f = g.querySelector('.jt-flap') as HTMLElement; return { t: getComputedStyle(f).transform, clip: getComputedStyle(f).clipPath }; });
     expect(mid.t).not.toBe('none'); expect(mid.clip).toContain('polygon');
     // the pen waits while the page turns
-    const shut = await clipOf(); expect(shut, 'the new line is shut').toBeTruthy();
     await page.evaluate(() => { document.querySelector('.j-turn')!.getAnimations({ subtree: true }).forEach((a) => { a.currentTime = 400; a.play(); }); });
-    await page.waitForTimeout(250);
-    expect(await page.locator('.j-turn').count(), 'still turning').toBe(1);
-    expect(await clipOf(), 'the pen has not moved while the page is up').toBe(shut);
-    await page.locator('.j-turn').waitFor({ state: 'detached', timeout: 2500 });
+    await page.waitForFunction(() => !document.querySelector('.j-turn'), null, { timeout: 4000 });
+    const pen: (string | null)[] = await page.evaluate(() => (window as any).pen), shut = pen[0];
+    expect(shut, 'the new line is shut').toBeTruthy();
+    expect([...new Set(pen)], 'the pen has not moved while the page is up').toEqual([shut]);
     await expect.poll(clipOf, { message: 'the pen writes once the page has landed', timeout: 1500 }).not.toBe(shut);
     expect(await pagesShown(page)).toBeLessThanOrEqual(2);
   });

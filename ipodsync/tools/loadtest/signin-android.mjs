@@ -19,9 +19,10 @@ export async function signIn(deviceMock, justIn) {
   sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
   sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
-  launch();
-  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-  if (!ui) return false;
+  // (opened again when it is not there: Android was still clearing the app's data and took the fresh start with it, and the walk looked at the launcher for two minutes, 27 Dec)
+  let ui = null;
+  for (let go = 0; go < 4 && !ui; go++) { launch(); ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 35000, 2000); }
+  if (!ui) { console.log(`no sign-in page; on screen: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 12).join(' | ')}`); return false; }
   // the address goes in the one way every walk has it (signin-ui.mjs), with the emulator's keyboard off. This had a way of its own: when Android said there was a
   // keyboard and there was none, Back left the page, and six more tries typed beside it ("the emulator typed \"\"", 24 Dec)
   let typed = false;

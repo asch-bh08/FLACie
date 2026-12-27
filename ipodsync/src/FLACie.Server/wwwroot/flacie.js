@@ -816,14 +816,15 @@ window.flacie = (() => {
   };
   const syncTwin = () => {
     // from a song to a station or back: the graphs open afresh with their next picture
-    if (actx && actx !== toneCtx && audio.src && isLive(audio.src) !== (ctxKey === "live")) { closeGraph(); return; }
+    const src = audio.src;
+    if (actx && actx !== toneCtx && src && isLive(src) !== (ctxKey === "live")) { closeGraph(); return; }
     if (ctxKey === "live") { hearLive(); return; }
-    if (!twin || !audio.src) return;
-    if (twin.src !== audio.src) {
-      if (twinNext && twinNext.src === audio.src) {
+    if (!twin || !src) return;
+    if (twin.src !== src) {
+      if (twinNext && twinNext.src === src) {
         const old = twin; twin = twinNext; twinNext = null; window.__flacieTwinSwaps = (window.__flacieTwinSwaps || 0) + 1;
         try { old.pause(); if (old._node) old._node.disconnect(); old.removeAttribute("src"); old.load(); } catch { }
-      } else twin.src = audio.src;
+      } else twin.src = src;
     }
     warmTwin();
     // kept within about 40 ms of what is heard (owner, 11 Nov: "…"): it used to be corrected only once 0.3 s out, by a jump that
@@ -836,17 +837,20 @@ window.flacie = (() => {
   ["play", "pause", "seeked", "loadstart", "ratechange"].forEach(ev => audio.addEventListener(ev, syncTwin));
   // the twin is a second download of the song: it stops while the tab is hidden (nothing is drawn then), and the graphs open it again when they are shown
   document.addEventListener("visibilitychange", () => { if (document.hidden && actx) closeGraph(); });
+  let liveLookAt = -1e9;   // when a graph last looked whether a station plays: asked for every frame, looked at twice a second (a change of source is told by loadstart)
   let vizRate = 0;   // the rate the Info tab's graph was opened at (to open it again)
   const buildGraph = (rate) => {
     // the music itself goes through Web Audio (the EQ): read it there, one download
     // ... unless the song's own rate is above that graph's (it was opened at the rate of the song playing when the EQ came on): then the graphs
     // read the silent full-rate copy, so a 192 kHz file's spectrum reaches 96 kHz, not 22 (2f2, owner 18 Dec: "…"). Not on mobile data, where that copy would be a second download of a big file.
-    const live = isLive(audio.src), above = !live && eqF && rate > toneCtx.sampleRate + 1 && !ios && AC && !flacie.metered();
+    const now = performance.now(), known = !!actx && now - liveLookAt < 500; if (!known) liveLookAt = now;
+    const live = known ? ctxKey === "live" : isLive(audio.src), above = !live && eqF && rate > toneCtx.sampleRate + 1 && !ios && AC && !flacie.metered();
     if (eqF && !above) { if (actx !== toneCtx) { closeGraph(); actx = toneCtx; an = eqAn; anL = eqL; anR = eqR; ctxKey = "play"; } return true; }
     if (ios || !AC) return false;
     if (live && !audio.captureStream) { if (!toneGraph()) return false; toneApply(); return buildGraph(rate); }   // (Safari, Firefox: the station goes through the sound graph)
     const key = live ? "live" : String(rate || 0);
     if (actx && ctxKey === key) return true;
+    if (known && isLive(audio.src) !== live) { liveLookAt = -1e9; return buildGraph(rate); }   // (never a copy of a station: looked at afresh before anything is opened)
     if (twin && flacie.metered()) return true;   // on mobile data they stay as they were opened: another rate is a new copy, the same song downloaded again (1p, 23 Dec)
     closeGraph();
     try {

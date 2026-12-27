@@ -45,7 +45,7 @@ class GateOpenException : IOException("Jellyfin is not answering right now")
 
 class GateConfig(
     val initialLimit: Int = 8, val minLimit: Int = 1, val maxLimit: Int = 8,
-    /** Playing work may run this many above the limit, so the song that plays never queues behind covers. */
+    /** Playing work may run this many above all that may run besides it (the limit, or [visibleFloor] when that is more), so the song that plays never queues behind covers. */
     val playingReserve: Int = 2,
     /** Rows on screen may always run this many at once, whatever the limit has dropped to: a slow answer to one heavy request must not leave the visible covers waiting one at a time. */
     val visibleFloor: Int = 4,
@@ -272,7 +272,7 @@ class JellyfinGate(
         while (queue.isNotEmpty()) {
             val w = queue.first()
             val cap = when (w.priority) {
-                Priority.PLAYING -> limit + cfg.playingReserve
+                Priority.PLAYING -> maxOf(limit, cfg.visibleFloor) + cfg.playingReserve   // (above the limit alone it waited 1.8 s for a cover of a slow server: 4q1)
                 Priority.VISIBLE -> maxOf(limit, cfg.visibleFloor)
                 else -> limit
             }

@@ -100,13 +100,15 @@ public class SyncTests
     {
         var cache = Cache(); var (s, jf, _) = Session(new FakeJellyfin(30), cache);
         var seen = new List<(bool Loading, bool First, int Songs)>();
-        s.Changed += () => seen.Add((s.Loading, s.FirstLoad, s.Library.Songs.Count));
+        // (what goes on behind a load says something changed as well, while the list is being read here)
+        (bool Loading, bool First, int Songs)[] Seen() { lock (seen) return [.. seen]; }
+        s.Changed += () => { lock (seen) seen.Add((s.Loading, s.FirstLoad, s.Library.Songs.Count)); };
         await s.LoadAsync(jf);
-        Assert.Contains((true, true, 0), seen); Assert.False(s.FirstLoad);
-        var (again, jf2, _) = Session(new FakeJellyfin(30), cache); seen.Clear();
-        again.Changed += () => seen.Add((again.Loading, again.FirstLoad, again.Library.Songs.Count));
+        Assert.Contains((true, true, 0), Seen()); Assert.False(s.FirstLoad);
+        var (again, jf2, _) = Session(new FakeJellyfin(30), cache); lock (seen) seen.Clear();
+        again.Changed += () => { lock (seen) seen.Add((again.Loading, again.FirstLoad, again.Library.Songs.Count)); };
         await again.LoadAsync(jf2);
-        Assert.Contains((true, false, 30), seen); Assert.DoesNotContain(seen, x => x.First);
+        Assert.Contains((true, false, 30), Seen()); Assert.DoesNotContain(Seen(), x => x.First);
     }
 
     // 3y8, 23 Dec: a library was built after every page, so the work grew with the square of it: 30,000 songs took a minute of processor

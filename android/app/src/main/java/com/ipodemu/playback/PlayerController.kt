@@ -30,6 +30,7 @@ import com.ipodemu.library.AudioFacts
 import com.ipodemu.library.NasSmb
 import com.ipodemu.library.Track
 import com.ipodemu.library.matchKey
+import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ln
@@ -47,8 +48,8 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
     // connection then hung for 20 s before the loader tried again (owner, 9 Dec: "infinite load"). Shorter, and the loader retries (NetPatience).
     private val plain = DefaultHttpDataSource.Factory().setConnectTimeoutMs(StreamTimeouts.CONNECT_MS).setReadTimeoutMs(StreamTimeouts.READ_MS)
         .setAllowCrossProtocolRedirects(true).createDataSource()
-    /** The person's own server: over the connection the app has open already ([com.ipodemu.library.JellyfinNet.songs]). Radio and the rest keep [plain]. */
-    private val kept = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.ipodemu.library.JellyfinNet.songs).createDataSource()
+    /** Songs from Jellyfin take the connection that stands ready ([com.ipodemu.library.JellyfinNet.spare]); all else (radio, Plex, clips) as before. */
+    private val ready = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.ipodemu.library.JellyfinNet.streams).createDataSource()
     private var http: androidx.media3.datasource.HttpDataSource = plain
     private var smbStream: jcifs.smb.SmbRandomAccessFile? = null
     private var smbUri: Uri? = null
@@ -76,7 +77,7 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
         // or a prefetch can never flood the server; the playing song goes first, a prefetch waits behind everything and while the server is slow
         val acct = prefs.accountServer.trimEnd('/')
         val jellyfin = ServerUrl.under(uriStr, jfUrl) || ServerUrl.under(uriStr, acct)
-        http = if (jellyfin) kept else plain
+        http = if (jellyfin) ready else plain
         http.clearAllRequestProperties()
         when {
             // FLACie Web first: its address can share a host with the file mover (the DJ's clips were sent the file mover's key: owner, 6 Nov)
@@ -90,13 +91,13 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
         if (!jellyfin) return http.open(if (LiveRadio.idOf(uriStr) == null) dataSpec else dataSpec.buildUpon().setUri(LiveRadio.streamFrom(uriStr, StreamSupport.liveAtMs, StreamSupport.nextLine(), StreamSupport.liveOf)).build())
         return com.ipodemu.library.JellyfinNet.gate.withPermitBlocking(priority, "stream", { e ->
             (e as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
-        }) { http.open(dataSpec) }
+        }) { http.open(dataSpec) }.also { com.ipodemu.library.JellyfinNet.spare(if (ServerUrl.under(uriStr, jfUrl)) jfUrl else acct) }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
         if (usingSmb) (smbStream?.read(buffer, offset, length) ?: -1) else http.read(buffer, offset, length)
 
-    override fun addTransferListener(transferListener: TransferListener) { plain.addTransferListener(transferListener); kept.addTransferListener(transferListener) }
+    override fun addTransferListener(transferListener: TransferListener) { plain.addTransferListener(transferListener); ready.addTransferListener(transferListener) }
     override fun getUri() = if (usingSmb) smbUri else http.uri
     override fun getResponseHeaders(): Map<String, List<String>> = if (usingSmb) emptyMap() else http.responseHeaders
     override fun close() {
@@ -153,6 +154,24 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         .setUpstreamDataSourceFactory(DefaultDataSource.Factory(ctx, MultiServerDataSourceFactory(prefs)))
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR or CacheDataSource.FLAG_BLOCK_ON_CACHE)
 
+    /** The songs in view, made ready ([RowsReady]): in line with the covers in view. Behind everything, as the prefetcher, they waited 20 s whenever the server's lists were slow (S10, 27 Dec). */
+    @OptIn(UnstableApi::class)
+    private val rowsSource = CacheDataSource.Factory().setCache(StreamSupport.cache(ctx))
+        .setCacheWriteDataSinkFactory(androidx.media3.datasource.cache.CacheDataSink.Factory().setCache(StreamSupport.cache(ctx)).setFragmentSize(512L * 1024))
+        .setUpstreamDataSourceFactory(DefaultDataSource.Factory(ctx, MultiServerDataSourceFactory(prefs, com.ipodemu.library.Priority.VISIBLE)))
+        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR or CacheDataSource.FLAG_BLOCK_ON_CACHE)
+
+    /** The line's bits a second, 0 while that is only the meter's guess (it guesses low, and good Wi-Fi would jump for nothing). */
+    private fun lineBps(): Long = if (measuredBytes.get() >= StreamQuality.MIN_MEASURED_BYTES || !line.wifi) bandwidth.bitrateEstimate else 0L
+    private val fillScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    private val filling = ArrayDeque<kotlinx.coroutines.Job>()
+    /** The part of [url] that was jumped over, fetched once its music has been going for a moment. Two at most (the song and the next one): skipping through songs leaves none behind. */
+    @OptIn(UnstableApi::class)
+    private fun fillFront(url: String, end: Long) {
+        filling.removeAll { it.isCompleted }; while (filling.size >= 2) filling.removeFirst().cancel()
+        filling += fillScope.launch { kotlinx.coroutines.delay(FRONT_AFTER_MS); HeadWarm.cache(prefetchSource.createDataSource(), url, end) }
+    }
+
     @OptIn(UnstableApi::class)
     val live = LiveAudio()
     @OptIn(UnstableApi::class)
@@ -166,12 +185,14 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                     .setAudioProcessorChain(androidx.media3.exoplayer.audio.DefaultAudioSink.DefaultAudioProcessorChain(versionSound, androidx.media3.exoplayer.audio.TeeAudioProcessor(live))).build()
         })
         .setMediaSourceFactory(
-            DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) })
+            DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) },
+                // the cover in front of a FLAC's music comes after the first sound, not before it: the file is still kept whole (its shape, no signal)
+                CoverSkip.Factory(androidx.media3.extractor.DefaultExtractorsFactory(), ::lineBps, { uri, end -> StreamSupport.cacheable(uri) && try { StreamSupport.cache(ctx).isCached(uri.toString(), end, RowsReady.FRONT) } catch (_: Exception) { false } }) { uri, end -> if (StreamSupport.cacheable(uri)) handler.post { fillFront(uri.toString(), end) } })
                 // a failed read is tried again and again (every 1-5 s, for over two minutes: NetPatience) while what is buffered plays on, so a dead zone
                 // in the car is a pause at worst and the song carries on from the same place; six tries (about 15 s) gave up inside an ordinary dead zone
                 .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy({ serverAwayAt = android.os.SystemClock.elapsedRealtime() }, { netWatch.online }) { signalMeter.failed(); handler.post { refreshSignal() } }),
         )
-        .setLoadControl(StreamSupport.loadControl { bandwidth.bitrateEstimate to measuredBytes.get() })
+        .setLoadControl(StreamSupport.loadControl())
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true
         )
@@ -1876,7 +1897,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      */
     private fun addTheRest(list: List<Track>, split: QueueSplit.Plan, gen: Int) {
         fillingGen = gen
-        itemExec.execute {
+        // (not in the moment the song has to start: a second of work on 14,372 songs, and the clearing up after it, stood in the way of its first sound; S10, 27 Dec)
+        handler.postDelayed({ if (gen == queueGen) itemExec.execute {
             val t0 = android.os.SystemClock.elapsedRealtime()
             val items = try { list.map(::item) } catch (e: Exception) { Diag.add("error", "queue items: ${e.message ?: e.javaClass.simpleName}"); null }
             Diag.add("play", "${list.size} queue items made in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
@@ -1903,12 +1925,14 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 } else { queue = queueTracks(); queueRev++; handler.post(::step) }
             }
             handler.post(::step)
-        }
+        } }, REST_AFTER_MS)
     }
 
     /** Lists longer than this have their queue items made on [itemExec] (see [play]). */
     private val BIG_QUEUE = 400
     private val REST_CHUNK = 500
+    /** The rest of a big queue is made this long after the tap. */
+    private val REST_AFTER_MS = 1_200L
     private val itemExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "queue-items").also { it.isDaemon = true } }
 
     /** Shuffle Songs: random start, shuffle mode forced on. */
@@ -2675,7 +2699,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     private data class Line(val has: Boolean, val valid: Boolean, val bars: Int, val link: Int, val wifi: Boolean = false, val vpn: Boolean = false)
-    private var line = Line(false, false, -1, 0)
+    @Volatile private var line = Line(false, false, -1, 0)
     private var lineAt = 0L
 
     private fun readLine(): Line {
@@ -2881,6 +2905,18 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (url != null && url.startsWith("http")) com.ipodemu.library.TapToEar.warm?.invoke(url)
     }
 
+    /** The start of the songs a list shows, on the phone before one is tapped ([RowsReady]). Not on a line that is paid for or weak: there a tap's own song comes first. */
+    @OptIn(UnstableApi::class)
+    suspend fun warmRows(rows: List<Track>) {
+        if (dataSaver || netWatch.metered || signal() != SignalState.ONLINE) return
+        val songs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            rows.filter { !LiveRadio.isLive(it) && sourceOf(it) == PlaySource.From.STREAM && !wholeCached(streamUri(it)) }.mapNotNull { t ->
+                item(t).localConfiguration?.uri?.takeIf { it.scheme?.startsWith("http") == true && StreamSupport.cacheable(it) }?.let { RowsReady.Song(it.toString(), t.size, t.durationMs) } }
+        }
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        try { RowsReady.warm(songs) { rowsSource.createDataSource() } } finally { android.util.Log.i("FLACieTap", "${songs.size} of ${rows.size} songs in view ready after ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
+    }
+
     private fun item(t: Track): MediaItem {
         // (a song saved under the server's older address plays from the server in use: from the old one it went without the sign-in and never started)
         val uri = if (t.path.startsWith("content:") || t.path.startsWith("file:") || t.path.startsWith("http:") ||
@@ -2906,6 +2942,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         /** How often the line's state (network, bars, link speed) is asked of the system. */
         const val LINE_EVERY_MS = 3000L
         const val BURST_MS = 400L
+        /** The cover jumped over at a song's start is fetched this long after. */
+        const val FRONT_AFTER_MS = 2500L
         const val SETTLE_MS = 250L
         /** How often a line that is not good is looked at again. */
         const val SIGNAL_AGAIN_MS = 15_000L

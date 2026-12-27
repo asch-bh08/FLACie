@@ -22,7 +22,7 @@ object WebCatalog {
             type == "ep" || title.endsWith("- EP") || (type.isEmpty() && trackCount in 4..6) -> "EP"
             else -> "Album"
         }
-        val cleanTitle: String get() = title.replace(Regex("""\s*-\s*(Single|EP)$"""), "")
+        val cleanTitle: String get() = title.replace(singleEpTail, "")
     }
 
     /** Songs matching every typed word, most popular first, originals before remixes/covers/sped-up versions the user
@@ -111,7 +111,7 @@ object WebCatalog {
             return objects(arr).map { t ->
                 val al = t.optJSONObject("album")
                 Song(t.optJSONObject("artist")?.optString("name").orEmpty(), t.optString("title"), al?.optString("title").orEmpty(), al?.optString("cover_xl")?.ifBlank { null }, t.optLong("duration") * 1000, 0, 0)
-            }.filter { norm(primaryArtist(it.artist)) == norm(primaryArtist(name)) && norm(baseTitle(it.title)) != self && !(variantWords.any { w -> it.title.contains(w, true) } && Regex("""[(\[]""").containsMatchIn(it.title)) && !coverActs.containsMatchIn(it.album + " " + it.title) }
+            }.filter { norm(primaryArtist(it.artist)) == norm(primaryArtist(name)) && norm(baseTitle(it.title)) != self && !(variantWords.any { w -> it.title.contains(w, true) } && bracketOpen.containsMatchIn(it.title)) && !coverActs.containsMatchIn(it.album + " " + it.title) }
                 .distinctBy { norm(baseTitle(it.title)) }.take(take)
         }
         android.util.Log.d("FLACie", "related: ${similar.size} similar artists for $lead")
@@ -129,7 +129,7 @@ object WebCatalog {
         val found = json("https://api.deezer.com/search/artist?q=${enc(lead)}&limit=5")?.optJSONArray("data") ?: return emptyList()
         val hit = objects(found).firstOrNull { norm(primaryArtist(it.optString("name"))) == norm(lead) } ?: return emptyList()
         val top = json("https://api.deezer.com/artist/${hit.optLong("id")}/top?limit=$limit")?.optJSONArray("data") ?: return emptyList()
-        return objects(top).map { it.optString("title") }.filter { t -> t.isNotBlank() && !(variantWords.any { w -> t.contains(w, true) } && Regex("""[(\[]""").containsMatchIn(t)) }
+        return objects(top).map { it.optString("title") }.filter { t -> t.isNotBlank() && !(variantWords.any { w -> t.contains(w, true) } && bracketOpen.containsMatchIn(t)) }
     }
 
     private val guests = Regex("""\s*[(\[](feat|ft|with|featuring)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)   // (once: it was made again for every title)
@@ -138,6 +138,10 @@ object WebCatalog {
     private val versionWord = Regex("""\b(live|remix|mix|vocal|dub|club|acoustic|instrumental|demo|cover|karaoke|session|unplugged|vip|rework|bootleg|extended|sped|slowed|reverb|a cappella|acapella|nightcore)\b""", RegexOption.IGNORE_CASE)
     private val partMarker = Regex("""^\s*(pt|part)\b""", RegexOption.IGNORE_CASE)
     private val dashNote = Regex("""\s+-\s+(?:\d{4}\s+)?(?:remaster(?:ed)?|from\b|single version|album version|original (?:motion picture )?soundtrack|mono\b|stereo\b|bonus|deluxe|explicit|clean|(?:radio|video|single|short) (?:edit|version))[^-]*$""", RegexOption.IGNORE_CASE)
+    // once, not per title: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+    private val singleEpTail = Regex("""\s*-\s*(Single|EP)$""")
+    private val bracketOpen = Regex("""[(\[]""")
+    private val variantExtra = Regex("""[(\[]([^)\]]*)[)\]]|\s-\s(.*)$""")
 
     /**
      * The song's own name, for searching and matching file names: "Song (feat. X)", "Song (From "Some Movie")", "Song (Remastered 2011)",
@@ -197,7 +201,7 @@ object WebCatalog {
     }
 
     private fun itunesSong(o: JSONObject) = Song(
-        o.optString("artistName"), o.optString("trackName"), o.optString("collectionName").replace(Regex("""\s*-\s*(Single|EP)$"""), ""),
+        o.optString("artistName"), o.optString("trackName"), o.optString("collectionName").replace(singleEpTail, ""),
         big(o.optString("artworkUrl100")), o.optLong("trackTimeMillis"), o.optInt("trackNumber"), o.optInt("discNumber"), year = o.optString("releaseDate").take(4),
     )
 
@@ -209,7 +213,7 @@ object WebCatalog {
 
     /** 1 when the title has extra words in brackets or after " - " (a remix, live take, cover...) that weren't typed. */
     private fun variant(title: String, typed: List<String>): Int {
-        val extra = Regex("""[(\[]([^)\]]*)[)\]]|\s-\s(.*)$""").findAll(title).map { (it.groupValues[1] + it.groupValues[2]).lowercase() }
+        val extra = variantExtra.findAll(title).map { (it.groupValues[1] + it.groupValues[2]).lowercase() }
             .filterNot { it.startsWith("feat") || it.startsWith("ft.") || it.startsWith("with ") }.joinToString(" ")
         return if (variantWords.any { it in extra } && typed.none { it in extra }) 1 else 0
     }

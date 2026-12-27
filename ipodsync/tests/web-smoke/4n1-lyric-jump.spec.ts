@@ -8,9 +8,10 @@ const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 
 test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__stream?first=0`); await request.get(`${MOCK}/__flac?on=0`); });
 
+// (a person of its own: FLACie keeps the starts of songs per person, and an earlier test's three-second Lab 1 was played here in place of the FLAC, 27 Dec)
 async function playLab1(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw'); await page.locator('#jf-form button[type="submit"]').click();
+  await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('listener'); await page.locator('#password').fill('pw'); await page.locator('#jf-form button[type="submit"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();
   // (a press before the page's line is open is lost: on a slow PC no song ever started)

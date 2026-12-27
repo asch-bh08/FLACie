@@ -12,11 +12,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
+/** Made once, not for every line: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum). */
+private val anyWord = Regex("\\S+")
+
 class LyricLine(val timeMs: Long, val text: String)
 
 /** A line with each word's own time (3t1): start, end, start, end... in ms into the song, two numbers a word between spaces; null: the line lights up whole. */
 class SungLine(val timeMs: Long, val text: String, words: LongArray?) {
-    val words: LongArray? = words?.takeIf { it.isNotEmpty() && it.size == 2 * Regex("\\S+").findAll(text).count() }
+    val words: LongArray? = words?.takeIf { it.isNotEmpty() && it.size == 2 * anyWord.findAll(text).count() }
 }
 
 /** [synced] = every line has a timestamp (karaoke-style highlighting); otherwise plain text. [alts]: other timings of the same song on LRCLIB, as
@@ -367,6 +370,9 @@ class LyricsProvider(private val app: App) {
         private const val WEEK = 7L * 24 * 3600 * 1000
         private val stampRe = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
         private val tagRe = Regex("""\[[A-Za-z]+:[^\]]*]|<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>""")
+        // made once, not per title: these two ran for every song of a web answer (Track.kt: nonAlnum)
+        private val featParenLyrics = Regex("""\s*[(\[](feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
+        private val creditsSplitLyrics = Regex("""\s*(;|,|&|/|\s+x\s+|\s+(feat\.?|ft\.?|featuring|with)\s+)\s*""", RegexOption.IGNORE_CASE)
 
         private fun cacheKey(t: Track): String {
             val md = java.security.MessageDigest.getInstance("MD5").digest(t.matchKey.toByteArray())
@@ -375,11 +381,11 @@ class LyricsProvider(private val app: App) {
 
         private fun stamp(ms: Long) = "%02d:%02d.%02d".format(ms / 60000, ms / 1000 % 60, ms % 1000 / 10)
 
-        private fun stripFeat(s: String) = s.replace(Regex("""\s*[(\[](feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]""", RegexOption.IGNORE_CASE), "").trim()
+        private fun stripFeat(s: String) = s.replace(featParenLyrics, "").trim()
 
         /** Lead artist with its original casing ("Lady Gaga; Colby O'Donis" -> "Lady Gaga"). */
         private fun primaryArtistDisplay(s: String) =
-            s.split(Regex("""\s*(;|,|&|/|\s+x\s+|\s+(feat\.?|ft\.?|featuring|with)\s+)\s*""", RegexOption.IGNORE_CASE)).firstOrNull { it.isNotBlank() }.orEmpty().trim()
+            s.split(creditsSplitLyrics).firstOrNull { it.isNotBlank() }.orEmpty().trim()
 
         /** LRC ("[01:23.45]line", several stamps per line allowed, [ar:]/[ti:] tags ignored) or plain text. */
         /** From this far into the song, the first sung line gets an intro "♪" line before it. */

@@ -136,4 +136,20 @@ public class AutoplaySpreadTests
     [InlineData("The Wall (Part 2) [Live]", "the wall part 2")]
     [InlineData("!!!", "!!!")]
     public void An_album_knows_a_piece_by_its_title_and_part(string title, string key) => Assert.Equal(key, Matching.PieceKey(title));
+
+    /// <summary>27 Dec: "Heroes" (its quotes are part of the title), '39 and $ stand at the top of a real library, and each press of one took all of its titles apart.</summary>
+    [Theory]
+    [InlineData("\"Heroes\"", "Heroes (Live)", true)]
+    [InlineData("Heroes", "\"Heroes\" - 2017 Remaster", true)]
+    [InlineData("'39", "39 (Live)", true)]
+    [InlineData("$", "$ (Remix)", true)]
+    [InlineData("Dreamer", "dreamer dub", true)]
+    [InlineData("!!!", "!!!", true)]
+    [InlineData("\"Heroes\"", "Hero", false)]
+    [InlineData("Dream", "Dreamer", false)]
+    [InlineData("A", "All Night", false)]
+    [InlineData("$", "Dollar", false)]
+    [InlineData("'39", "Song 39", false)]
+    [InlineData("$", "", false)]
+    public void A_title_that_begins_with_a_sign_is_not_held_against_the_whole_library(string a, string b, bool same) => Assert.Equal(same, AutoplaySpread.StartsTheSame(a, b));
 }

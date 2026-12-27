@@ -44,11 +44,21 @@ object AutoplaySpread {
         val piece = pieceKey(on.title)
         if (list.size < 2 || noNameOfItsOwn(piece)) return list to index
         if (!found) { val album = on.albumNormC; if (album.isEmpty() || list.any { it.albumNormC != album }) return list to index }
-        // (only a title that starts with the same word can be the same piece: a list can be the whole library)
-        val word = on.title.takeWhile { it.isLetterOrDigit() }
+        // (only a title that starts the same can be the same piece: a list can be the whole library)
         val left = ArrayList<Track>(list.size); var at = 0
-        for ((i, t) in list.withIndex()) { if (i == index) at = left.size else if (t.title.startsWith(word, true) && pieceKey(t.title) == piece) continue; left.add(t) }
+        for ((i, t) in list.withIndex()) { if (i == index) at = left.size else if (startsTheSame(on.title, t.title) && pieceKey(t.title) == piece) continue; left.add(t) }
         return if (left.size == list.size) list to index else left to at
+    }
+
+    /** Whether [b] has the first word of [a], or its first sign when that is no letter. A title that began with a sign ("Heroes" in quotes, '39) had no first word, so all 14,372
+     *  titles of the library were taken apart at each press of it: 0.43 s before the song was even asked for, on a real phone (27 Dec, 4q1). The web's StartsTheSame. */
+    internal fun startsTheSame(a: String, b: String): Boolean {
+        if (a.isEmpty() || b.isEmpty()) return a.isEmpty() && b.isEmpty()
+        if (!a[0].isLetterOrDigit() && a[0] == b[0]) return true
+        var i = 0; while (i < a.length && !a[i].isLetterOrDigit()) i++
+        var end = i; while (end < a.length && a[end].isLetterOrDigit()) end++
+        var j = 0; while (j < b.length && !b[j].isLetterOrDigit()) j++
+        return end > i && b.regionMatches(j, a, i, end - i, true) && (j + end - i == b.length || !b[j + end - i].isLetterOrDigit())
     }
 
     /** Search: a song's mixes and versions found by one search show as one row, the plain version where the best ranked of them was (owner, 13 Nov:

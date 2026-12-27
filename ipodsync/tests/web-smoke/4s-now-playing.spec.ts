@@ -1,0 +1,47 @@
+import { test, expect, Page } from '@playwright/test';
+
+// 27 Dec, 4s3-4s6, on a phone: a swipe between the graphs never moves the song and needs no arrows; Up next stands over the row of buttons; FLAC wears the theme
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+async function playing(page: Page) {
+  await page.goto('/login'); await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForLoadState('load'); await page.waitForTimeout(1500);
+  await page.goto('/songs'); await page.locator('.track .track-main').first().click();
+  await page.locator('.player .bar-song').click(); await expect(page.locator('.ls-cover')).toBeVisible({ timeout: 15_000 });
+}
+async function swipe(page: Page, x0: number, x1: number, y: number) {
+  const c = await page.context().newCDPSession(page); const at = (x: number) => [{ x, y }];
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(x0) });
+  for (let i = 1; i <= 8; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(x0 + (x1 - x0) * i / 8) }); await page.waitForTimeout(16); }
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+test('Up next stands between the play controls and the row of buttons, on the cover and on Lyrics', async ({ page }) => {
+  await playing(page);
+  const y = (q: string) => page.locator(q).evaluateAll((e) => { const r = e.map((x) => x.getBoundingClientRect()).find((b) => b.width > 1)!; return [r.top, r.bottom]; });
+  await expect(page.locator('.ls-stage > .ls-peek')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('cover.png') });
+  let [play, peek, row] = [await y('.ls-ring'), await y('.ls-stage > .ls-peek'), await y('.ls-stage > .ls-actions')];
+  expect(peek[0], 'under the play controls').toBeGreaterThanOrEqual(play[1]); expect(peek[1], 'over the buttons').toBeLessThanOrEqual(row[0]); expect(row[1]).toBeLessThanOrEqual(844);
+  await page.locator('.ls-stage .ls-slot[aria-label="Lyrics"]').click(); await expect(page.locator('.ls-side-foot .ls-peek')).toBeVisible();
+  await page.waitForTimeout(500); await page.screenshot({ path: test.info().outputPath('lyrics.png') });
+  [peek, row] = [await y('.ls-side-foot .ls-peek'), await y('.ls-side-foot .ls-actions')];
+  expect(peek[1]).toBeLessThanOrEqual(row[0]);
+});
+
+test('a swipe on the seek line under a graph goes to the next graph and leaves the song where it is; a tap seeks', async ({ page }) => {
+  await playing(page);
+  await page.locator('.ls-stage .ls-slot-viz').click(); await page.locator('.viz-tile[data-viz]').nth(1).click();
+  const name = page.locator('.gs-name h4'); await expect(name).toBeVisible(); const first = await name.textContent();
+  await expect(page.locator('.gs-step:visible')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('graph.png') });
+  const line = page.locator('.ls-side-seek input'); const b = (await line.boundingBox())!; const at = async () => Number(await line.inputValue()) / Number(await line.getAttribute('max'));
+  const was = await at();
+  await swipe(page, b.x + b.width * .9, b.x + b.width * .45, b.y + b.height / 2);
+  await expect(name).not.toHaveText(first!); expect(await at() - was, 'the song did not jump').toBeLessThan(.15);
+  const g = (await page.locator('.graph-box.gs').boundingBox())!; const second = await name.textContent();
+  await swipe(page, 320, 90, g.y + g.height / 2); await expect(name).not.toHaveText(second!); await expect(page.locator('.graph-box.gs')).toBeVisible();
+  await page.touchscreen.tap(b.x + b.width * .7, b.y + b.height / 2); await expect.poll(at).toBeGreaterThan(.6);
+});

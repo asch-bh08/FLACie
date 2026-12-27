@@ -327,9 +327,9 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
   /* with a little room its end fades, as the rolling one's does: it was cut through a letter (25 Dec, 4g9) */
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
 /* the library mark on every song row (owner, 12 Dec, 0r): ONE pill, the format and a tick, in the format's colour from the shared tokens
-   (Hi-Res gold, lossless green, lossy blue), the same on every page and theme; a song not in the library has none */
+   (Hi-Res gold, lossy blue) or, for lossless, the page's theme colour (4s6), the same on every page and theme; a song not in the library has none */
 .badge.fmt.k-own.k-own { display: inline-flex; align-items: center; gap: 3px; background: color-mix(in srgb, var(--k-fmt-lossy) 16%, transparent) !important; color: var(--k-fmt-lossy) !important; border: 1px solid color-mix(in srgb, var(--k-fmt-lossy) 40%, transparent) !important; }
-.badge.fmt.k-own.k-own.lossless { background: color-mix(in srgb, var(--k-fmt-lossless) 16%, transparent) !important; color: var(--k-fmt-lossless) !important; border-color: color-mix(in srgb, var(--k-fmt-lossless) 40%, transparent) !important; }
+.badge.fmt.k-own.k-own.lossless { background: color-mix(in srgb, var(--accent) 16%, transparent) !important; color: var(--accent-text, var(--accent)) !important; border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important; }
 .badge.fmt.k-own.k-own.hires { background: color-mix(in srgb, var(--k-fmt-hires) 18%, transparent) !important; color: var(--k-fmt-hires) !important; border-color: color-mix(in srgb, var(--k-fmt-hires) 45%, transparent) !important; box-shadow: none !important; }
 .badge.fmt.k-own svg { flex: none; }
 /* the row's small rounded "+" box: add to a playlist */

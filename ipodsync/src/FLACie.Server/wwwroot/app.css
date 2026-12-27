@@ -106,7 +106,7 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .badge.nas { background: #102231; color: var(--blue); }
 .badge.cloud { background: #12233b; color: #6db3ff; }
 .badge.fmt { background: var(--surface-3); color: var(--dim); }
-.badge.fmt.lossless { background: #1d2a1c; color: #b8f0a8; }
+.badge.fmt.lossless { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text, var(--accent)); }
 .badge.plain { background: var(--surface-2); color: var(--dim); font-weight: 600; }
 .icon-btn { width: 38px; height: 38px; display: inline-grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--dim); padding: 0; }
 .icon-btn:hover { background: var(--surface-2); color: var(--ink); }
@@ -210,12 +210,11 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
 .info-head div { display: flex; flex-direction: column; }
 .info-head small { color: var(--dim); }
 .fmt-big { display: inline-grid; place-items: center; min-width: 76px; height: 52px; padding: 0 14px; border-radius: 14px; background: var(--surface-3); font-weight: 850; font-size: 20px; letter-spacing: .02em; }
-.fmt-big.lossless { background: #1d2a1c; color: #b8f0a8; }
+.fmt-big.lossless { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text, var(--accent)); }
 .fmt-big.hires { background: linear-gradient(135deg, #ffd36e, #f59e0b); color: #2a1a00; font-size: var(--k-type-body); }
 .meter { position: relative; }
 .meter-track { position: relative; height: 12px; border-radius: 8px; background: var(--surface-3); }
 .meter-fill { height: 100%; border-radius: 8px; background: linear-gradient(to right, #ffb35c, var(--accent)); }
-.meter-fill.lossless { background: linear-gradient(to right, #6fd6a3, #b8f0a8); }
 .meter-track i { position: absolute; top: -3px; bottom: -3px; width: 1px; background: #ffffff40; }
 .meter-scale { position: relative; height: 18px; margin-top: 6px; font-size: 11px; color: var(--faint); }
 .meter-scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }

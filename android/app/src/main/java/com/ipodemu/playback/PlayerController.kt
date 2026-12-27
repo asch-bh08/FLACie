@@ -2116,6 +2116,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** The station [onAir] belongs to. */
     @Volatile var onAirPath: String? = null; private set
     private val onAirExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "radio-now").also { it.isDaemon = true } }
+    private var onAirLost = 0
     private val onAirPoll = object : Runnable {
         override fun run() {
             handler.removeCallbacks(this)
@@ -2128,9 +2129,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (!web.available) { handler.postDelayed(this, 8_000L); return }
             val pos = exo.currentPosition / 1000.0
             onAirExec.execute {
-                val now = try { web.radioNow(id, liveKey, pos, words = liveWords) } catch (_: Exception) { null }
+                val asked = runCatching { web.radioNow(id, liveKey, pos, words = liveWords) }; val now = asked.getOrNull()
                 handler.post {
                     if (current?.path != t.path) return@post
+                    // an ask lost on the way (a phone changing masts) says nothing about the song: it and its lyrics stay, and it is asked again (4s1)
+                    if (asked.isFailure && onAir != null && ++onAirLost <= 5) { handler.removeCallbacks(this); handler.postDelayed(this, 3_000L); return@post }
+                    onAirLost = 0
                     val was = onAir; onAir = now
                     // only what is shown makes a change (the times it will next change move all the while)
                     fun shown(o: LiveRadio.OnAir?) = o?.let { listOf(it.title, it.artist, it.artUrl, it.says, it.songAt) }

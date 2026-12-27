@@ -1995,11 +1995,25 @@ window.flacie = (() => {
     paneSwipe(el, ref) {
       if (!el || el._swipe) return; el._swipe = true;
       let x0 = null, y0 = 0;
-      el.addEventListener("pointerdown", e => { x0 = (e.pointerType === "mouse" || e.target.closest("input[type=range],button.play,.seek")) ? null : e.clientX; y0 = e.clientY; });
+      // over a graph a swipe goes to the next graph, not the next page, also when it starts on the seek line under it: there only the thumb, or a tap, seeks (4s3, 4s4)
+      const step = d => el.querySelector(".graph-box.gs .gs-step." + (d < 0 ? "next" : "prev"))?.click();
+      let seek = null, grab = false, sx = 0;
+      const seekTo = (x, done) => { const r = seek.getBoundingClientRect(), v = Math.round(Math.min(1, Math.max(0, (x - r.left) / r.width)) * seek.max); seek.value = v; seek.dispatchEvent(new Event(done ? "change" : "input", { bubbles: true })); };
+      el.addEventListener("pointerdown", e => {
+        const line = e.pointerType === "mouse" || !el.querySelector(".graph-box.gs") || !matchMedia("(hover: none) and (pointer: coarse)").matches ? null : e.target.closest(".ls-side-seek");
+        seek = line && !e.target.closest("button") ? line.querySelector("input") : null; if (!seek) return;
+        const r = seek.getBoundingClientRect(); sx = e.clientX; grab = Math.abs(e.clientX - (r.left + r.width * seek.value / seek.max)) <= 28;
+        line.setPointerCapture?.(e.pointerId);
+      });
+      el.addEventListener("pointermove", e => { if (seek && grab) seekTo(e.clientX, false); });
+      el.addEventListener("pointerup", e => { if (!seek) return; const dx = e.clientX - sx; if (grab || Math.abs(dx) < 10) seekTo(e.clientX, true); else if (Math.abs(dx) > 40) step(dx); seek = null; x0 = null; });
+      el.addEventListener("pointercancel", () => { seek = null; });
+      let graph = false;
+      el.addEventListener("pointerdown", e => { graph = !!e.target.closest(".graph-box.gs"); x0 = (e.pointerType === "mouse" || e.target.closest("input[type=range],button.play,.seek")) ? null : e.clientX; y0 = e.clientY; });
       el.addEventListener("pointerup", e => {
         if (x0 === null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
         if (!matchMedia("(max-width: 1024px) and (orientation: portrait)").matches) return;
-        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) ref.invokeMethodAsync("PaneSwipe", dx < 0 ? 1 : -1);
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) graph ? step(dx) : ref.invokeMethodAsync("PaneSwipe", dx < 0 ? 1 : -1);
       });
       el.addEventListener("pointercancel", () => { x0 = null; });
     },

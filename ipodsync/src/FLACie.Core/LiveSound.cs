@@ -76,10 +76,12 @@ public sealed class LiveSound
         lock (gate) return songs.TryGetValue(song, out var s) && s.Start is { } st && Current(st, pos) ? st : null;
     }
 
-    /// <summary>Still being matched: no timing is better than the station's word, which runs ahead of the singing.</summary>
-    public bool Unsure(string song)
+    /// <summary>The songs placed on the player's connection before this one, whose second 0 was [shift] seconds of sound earlier than this one's (4s1).</summary>
+    public void From(LiveSound before, double shift)
     {
-        lock (gate) return !songs.TryGetValue(song, out var s) || s.Start is null && s.Tries < MaxTries;
+        List<(string Song, double Start)> had;
+        lock (before.gate) had = [.. before.songs.Where(x => x.Value.Start is not null).Select(x => (x.Key, x.Value.Start!.Value))];
+        lock (gate) foreach (var (song, start) in had) songs.TryAdd(song, (1, DateTime.MinValue, start - shift));
     }
 
     // the same song later in the day is another playing of it

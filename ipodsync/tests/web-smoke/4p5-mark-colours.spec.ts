@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 
-// 4p4/4p5: beside a quality label the Jellyfin mark has the label's colours; with no gold or green label it is in the theme colour
+// 4p4/4p5: beside a quality label the Jellyfin mark has the label's colours; both are in the theme colour, FLAC too (4s6), but for Hi-Res's gold
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
@@ -36,6 +36,7 @@ test('song rows: the mark has the ground, ink, outline and height of the quality
     const p = pairs.find((x) => x.kind === kind);
     expect(p, `a ${kind} row with the mark`).toBeTruthy();
     expect(p!.mark, kind).toBe(p!.label);
+    if (kind === 'lossless') expect(p!.label, 'FLAC is no longer green').not.toMatch(/184, 240, 168|78, 224, 161|29, 42, 28/);
   }
   await page.screenshot({ path: test.info().outputPath('rows.png') });
 });

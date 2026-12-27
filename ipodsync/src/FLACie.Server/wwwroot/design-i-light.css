@@ -26,7 +26,6 @@
 :root[data-theme="light"] .badge { background: #fbe1e8; color: #8c1737; }
 :root[data-theme="light"] .badge.nas { background: #e1edf8; color: var(--blue); }
 :root[data-theme="light"] .badge.cloud { background: #e2ebf9; color: #1c4c8c; }
-:root[data-theme="light"] .badge.fmt.lossless, :root[data-theme="light"] .fmt-big.lossless, :root[data-theme="light"] .track .badge.fmt.lossless, :root[data-theme="light"] .sr-hero .badge.fmt.lossless { background: #e0f0dc; color: #275f1c; }
 :root[data-theme="light"] .dl-src.soulseek { background: #dff1e6; color: #17603b; }
 :root[data-theme="light"] .dl-src.lidarr { background: #f5ecd6; color: #6c5100; }
 :root[data-theme="light"] .dl-src.ytdl, :root[data-theme="light"] .dl-src.failed { background: #fbe3e1; color: #9b1c16; }

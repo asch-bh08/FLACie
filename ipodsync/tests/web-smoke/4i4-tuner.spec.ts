@@ -75,8 +75,9 @@ test('a tap, the arrow keys, Stop and Next all keep the needle on what plays', a
   await expect(now(page)).toContainText('STOPPED'); await expect(now(page)).not.toContainText('ON AIR'); await expect(page.locator('.player .bar-live')).toHaveText('STOPPED');
   await now(page).getByRole('button', { name: 'Play', exact: true }).click();
   await expect(now(page).getByRole('button', { name: 'Stop' })).toBeVisible({ timeout: 15_000 });
-  // the next station from Home's strip and from the dial in Now Playing: the needle goes with it
+  // the next station from the dial in Up next: the needle goes with it
   await page.locator('.player .bar-song').click();
+  await expect(page.getByTestId('np-tuner')).toHaveCount(0); await page.getByRole('tab', { name: 'Up next' }).click();   // (the dial is in Up next, not on the cover's page: 4s2)
   const np = page.getByTestId('np-tuner'); await expect(np.locator('.tuner-stop.on .tuner-name')).toHaveText(dial[2], { timeout: 15_000 });
   await np.locator('.tuner-stop').filter({ hasText: dial[1] }).first().click();
   await expect(np.locator('.tuner-stop.on .tuner-name')).toHaveText(dial[1], { timeout: 15_000 });
@@ -97,20 +98,18 @@ test('the strip on Home: play, stop, the next station, and a tap opens Radio', a
   await strip.locator('.onair-open').click(); await expect(page).toHaveURL(/\/radio$/);
 });
 
-// 25 Dec: on a phone the dial in Now Playing had no place in the player's grid and stood 33 px wide in a corner
-test('the dial in Now Playing is whole on every phone, over nothing else, and the cover keeps its room', async ({ page }) => {
+// 4s2 (27 Dec): the dial stands at the top of Up next, on every size, and the cover's page has none
+test('the dial is in Up next and not on the page with the cover', async ({ page }) => {
   await open(page, 390, 844); await page.goto('/radio'); await names(page);
   await page.locator('.tuner-stop').filter({ hasText: 'Lab FM London' }).first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
   await page.locator('.player .bar-song').click(); await expect(page.locator('.ls-cover')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('np-tuner')).toHaveCount(0);
+  await page.locator('.ls-peek.ls-phone').click(); const dial = page.getByTestId('np-tuner'); await expect(dial).toBeVisible({ timeout: 10_000 });
   const bad: string[] = [];
-  for (const [w, h] of [[390, 844], [360, 780], [412, 915], [344, 882], [820, 1180], [320, 568], [844, 390], [1440, 900]] as const) {
-    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700);
-    const m = await page.evaluate(() => { const box = (q: string) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width > 1 ? r : null; };
-      const d = box('.np-tuner'), hits = d ? ['.ls-cover', '.ls-ring', '.ls-prev', '.ls-next', '.ls-title', '.ls-times', '.ls-actions', '.ls-shuf', '.ls-rep'].filter((q) => { const r = box(q); return r && r.left < d.right - 1 && r.right > d.left + 1 && r.top < d.bottom - 1 && r.bottom > d.top + 1; }) : [];
-      const low = ['.ls-ring', '.ls-actions'].map(box).filter((r) => r && r.bottom > innerHeight + 1).length; return { dial: d && [Math.round(d.left), Math.round(d.top), Math.round(d.width), Math.round(d.height)], cover: Math.round(box('.ls-cover')?.width ?? 0), hits, low }; });
-    console.log(`${w}x${h}`, JSON.stringify(m)); await page.screenshot({ path: `test-results/shots/np-dial-${w}x${h}.png` });
-    if (h >= 700 && w < 1100 && (!m.dial || m.dial[2] < Math.min(w, 760) * .8)) bad.push(`${w}x${h}: the dial is ${JSON.stringify(m.dial)}`);
-    if (m.hits.length) bad.push(`${w}x${h}: the dial lies over ${m.hits}`); if (m.low) bad.push(`${w}x${h}: buttons under the screen's edge`); if (m.cover < (h < 600 ? 80 : 120)) bad.push(`${w}x${h}: the cover is ${m.cover}`);
+  for (const [w, h] of [[390, 844], [344, 882], [820, 1180], [320, 568], [1440, 900]] as const) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700); const b = await dial.boundingBox();
+    await page.screenshot({ path: test.info().outputPath(`dial-${w}x${h}.png`) });
+    if (!b || b.x < 0 || b.x + b.width > w + 1 || b.width < 240 || b.height < 90) bad.push(`${w}x${h}: ${JSON.stringify(b)}`);
   }
   expect(bad).toEqual([]);
 });

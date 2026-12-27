@@ -42,13 +42,12 @@ public class LiveSoundTests
         var s = new LiveSound(); var now = T0;
         for (var i = 0; i < LiveSound.MaxTries; i++)
         {
-            Assert.True(s.Due("A - B", 10, now)); Assert.True(s.Unsure("A - B"));
+            Assert.True(s.Due("A - B", 10, now));
             s.Trying("A - B", now);
             Assert.False(s.Due("A - B", 10, now.AddSeconds(2)));
             now = now.AddSeconds(LiveSound.EverySecs + 1);
         }
         Assert.False(s.Due("A - B", 10, now));
-        Assert.False(s.Unsure("A - B"));   // the station's own word is used from here
         Assert.True(s.Due("C - D", 10, now));   // the next song has its own tries
     }
 

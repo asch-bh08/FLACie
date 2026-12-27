@@ -1727,26 +1727,21 @@ body.np-open .dj-bar { display: none; }
 .src-jf { --jf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M256,201.6c-20.4,0-86.2,119.3-76.2,139.4s142.5,19.9,152.4,0S276.5,201.6,256,201.6z'/%3E%3Cpath d='M256,23.3c-61.6,0-259.8,359.4-229.6,420.1s429.3,60,459.2,0S317.6,23.3,256,23.3z M406.5,390.8c-19.6,39.3-281.1,39.8-300.9,0s110.1-275.3,150.4-275.3S426.1,351.4,406.5,390.8z'/%3E%3C/svg%3E");
   display: inline-block; flex: none; width: 1.2em; height: 1.3em; vertical-align: -0.25em; background: currentColor; -webkit-mask: var(--jf) center / contain no-repeat; mask: var(--jf) center / contain no-repeat; }
 @media (forced-colors: active) { .src-jf { background: CanvasText; forced-color-adjust: none; } }
-/* the mark has the colours of the quality beside it (4p4, 4p5): gold with Hi-Res, green with lossless; with any other quality, or none, the mark
+/* the mark has the colours of the quality beside it (4p4, 4p5): gold with Hi-Res; with any other quality (FLAC too, 4s6), or none, the mark
    and that quality are in the page's theme colour. Ground, ink, outline and height are the label's */
-:root .badge.jellyfin, :root .pills .badge.jellyfin + .badge.fmt:not(.hires):not(.lossless) {
+:root .badge.jellyfin, :root .pills .badge.jellyfin + .badge.fmt:not(.hires) {
   background: color-mix(in srgb, var(--accent) 16%, transparent) !important; color: var(--accent-text, var(--accent)) !important; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent) !important; box-shadow: none !important; }
 :root .badge.jellyfin { padding: 2px 6px; border-radius: var(--k-r-fmt); font-size: 11px; line-height: 1.3; }
 :root .pills .badge.jellyfin:has(+ .badge.fmt.hires:not(.k-own)):not(.pl-page *) { background: linear-gradient(135deg, #ffd57d, #ffb12e) !important; color: #2a1d00 !important; border-color: transparent !important; }
-:root .pills .badge.jellyfin:has(+ .badge.fmt.lossless:not(.k-own)):not(.pl-page *) { background: #1d2a1c !important; color: #b8f0a8 !important; border-color: transparent !important; }
-:root[data-theme="light"] .pills .badge.jellyfin:has(+ .badge.fmt.lossless:not(.k-own)):not(.pl-page *) { background: #e0f0dc !important; color: #275f1c !important; }
 :root .pills .badge.jellyfin:has(+ .badge.fmt.k-own.hires) { background: color-mix(in srgb, var(--k-fmt-hires) 18%, transparent) !important; color: var(--k-fmt-hires) !important; border-color: color-mix(in srgb, var(--k-fmt-hires) 45%, transparent) !important; }
-:root .pills .badge.jellyfin:has(+ .badge.fmt.k-own.lossless) { background: color-mix(in srgb, var(--k-fmt-lossless) 16%, transparent) !important; color: var(--k-fmt-lossless) !important; border-color: color-mix(in srgb, var(--k-fmt-lossless) 40%, transparent) !important; }
 :root .pills .badge.jellyfin:has(+ .badge.fmt) { align-self: stretch; }   /* as high as the label, whatever kind it is (MP3 has an outline and stood 2 px over it) */
 /* before the artist on a narrow row: beside the Hi-Res tag when there is one, else on its own */
 .track-sub .track-src { color: var(--accent-text, var(--accent)); }
 .track-sub .track-tag.hires + .track-src { color: var(--k-amber); }
 /* Now Playing */
-:root .ls-chips > .badge.fmt.ls-chip.lossless { background: #1d2a1c; color: #b8f0a8; }
-:root .ls-chips:has(> .ls-from) > .badge.fmt.ls-chip:not(.hires):not(.lossless) { color: var(--np-accent); }
-@supports (color: oklch(from red max(l, .7) c h)) { :root .ls-chips:has(> .ls-from) > .badge.fmt.ls-chip:not(.hires):not(.lossless) { color: oklch(from var(--np-accent) max(l, .86) c h); } }
+:root .ls-chips:has(> .ls-from) > .badge.fmt.ls-chip:not(.hires) { color: var(--np-accent); }
+@supports (color: oklch(from red max(l, .7) c h)) { :root .ls-chips:has(> .ls-from) > .badge.fmt.ls-chip:not(.hires) { color: oklch(from var(--np-accent) max(l, .86) c h); } }
 .ls-chips:has(> .fmt.hires) > .badge.ls-chip.ls-from { background: #ffc857; color: var(--k-amber-fg); }
-.ls-chips:has(> .fmt.lossless) > .badge.ls-chip.ls-from { background: #1d2a1c; color: #b8f0a8; }
 
 .ls-dock-start { display: none; }
 
@@ -1770,4 +1765,18 @@ body.np-open .dj-bar { display: none; }
     .ls .ls-dock .ls-dock-next .ls-peek > span { display: none !important; }
     .ls-dock-next .ls-peek > svg { display: block; }
   }
+}
+
+/* the next song's line stands between the play controls and the row of buttons, as picked on 14 Dec and as in the phone app (4s5) */
+@media (max-width: 1100px) and (orientation: portrait) and (min-height: 820px) {
+  .ls .ls-stage:has(> :is(.ls-peek, .ls-onrepeat)):not(:has(.ls-tip:not([hidden]))) { grid-template-rows: minmax(0, 1fr) auto auto auto auto auto; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
+  .ls .ls-stage > :is(.ls-peek, .ls-onrepeat) { position: static; grid-area: 5 / 1 / 6 / -1; }
+  .ls .ls-stage:has(> :is(.ls-peek, .ls-onrepeat)):not(:has(.ls-tip:not([hidden]))) > .ls-actions { grid-area: 6 / 1 / 7 / -1 !important; }
+}
+/* a finger swipes from graph to graph, so it needs no arrows (4s4); a mouse has them. On the seek line under a graph only its thumb, or a tap, moves the
+   song (4s3: flacie.js, paneSwipe) */
+@media (hover: none) and (pointer: coarse) {
+  .graph-box.gs .gs-step { display: none !important; }
+  .ls-side:has(.graph-box.gs) .ls-side-seek { touch-action: pan-y; }
+  .ls-side:has(.graph-box.gs) .ls-side-seek input { pointer-events: none; }
 }

@@ -120,7 +120,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     }
     // each player's latest connection to each station, and what the station said along it (owner, 14 Dec: "…"; 16 Dec:
     // the next song's name and cover came up while the old one still played: the stream is ahead of the player, so it is asked by the player's position)
-    sealed class Line(object conn) { public readonly object Conn = conn; public readonly LiveTimeline Said = new(); public readonly LiveSound Sound = new(); public readonly LiveEar Ear = new(); public int Matching; public double Secs; public DateTime At = DateTime.UtcNow; }
+    sealed class Line(object conn) { public readonly object Conn = conn; public readonly LiveTimeline Said = new(); public readonly LiveSound Sound = new(); public readonly LiveEar Ear = new(); public int Matching; public object? Tape; public double Began; public Line? Before; public (string Raw, double Start)? Known; public double Secs; public DateTime At = DateTime.UtcNow; }
     readonly ConcurrentDictionary<(string User, string Id, string Player), Line> lines = new();
     // each player's recording of its station (LiveTape), so a break can be covered and the station come back to at its next song
     readonly ConcurrentDictionary<(string User, string Id, string Player), (LiveTape Tape, double Began)> tapes = new();
@@ -158,7 +158,25 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         });
         return tape;
     }
-    void Listening(string user, string id, string player, double began) { if (tapes.TryGetValue((user, id, player), out var t)) tapes[(user, id, player)] = (t.Tape, began); }
+    void Listening(string user, string id, string player, double began)
+    {
+        if (!tapes.TryGetValue((user, id, player), out var t)) return;
+        tapes[(user, id, player)] = (t.Tape, began);
+        Took(user, id, player, t.Tape, began);
+    }
+    // the line dropped and was taken up on the same recording: where its songs began is still known, counted from this line's own start (4s1)
+    public void Took(string user, string id, string player, object tape, double began)
+    {
+        if (!lines.TryGetValue((user, id, player), out var l)) return;
+        l.Tape = tape; l.Began = began;
+        if (l.Before is not { } b) return;
+        l.Before = null;
+        if (!ReferenceEquals(b.Tape, tape)) return;
+        var shift = began - b.Began;
+        l.Sound.From(b.Sound, shift);
+        if (b.Said.Heard(b.Secs) is { Raw.Length: > 0, Start: { } at } m) l.Known = (m.Raw, at - shift);
+        else if (b.Known is { } k) l.Known = (k.Raw, k.Start - shift);
+    }
     (LiveTape, LiveTape.Reader)? Resume(string user, string id, string player, Action<string, double> say)
     {
         if (!tapes.TryGetValue((user, id, player), out var t) || t.Tape.LeftAt is not { } left) return null;
@@ -200,7 +218,8 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     public void Tuned(string user, string id, string player, object conn)
     {
         foreach (var (k, v) in lines) if (DateTime.UtcNow - v.At > TimeSpan.FromHours(6)) lines.TryRemove(k, out _);
-        lines[(user, id, player)] = new(conn);
+        lines.TryGetValue((user, id, player), out var before);
+        lines[(user, id, player)] = new(conn) { Before = before is null ? null : before.Tape is null ? before.Before : before };
     }
     public void Said(string user, string id, string player, object conn, string meta, double secs)
     {
@@ -265,7 +284,8 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             });
         }
         if (h is not { On: "song", Title.Length: > 0 } || l.Said.Heard(pos) is not { Raw.Length: > 0 } now) return h;
-        return l.Sound.StartOf(now.Raw, pos) is { } start ? h with { SongAt = start } : l.Sound.Unsure(now.Raw) ? h with { SongAt = null } : h;
+        // until its sound has placed it the station's word stands: held back while the sound was looked at, words that ran in time went plain as Lyrics opened (4s1)
+        return l.Sound.StartOf(now.Raw, pos) is { } start ? h with { SongAt = start } : h;
     }
     /// <summary>A stream that names its songs has done so by this second.</summary>
     public const double FirstWordSecs = 4;
@@ -280,7 +300,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         if (m.Raw.Length == 0 && kind is "" or "song" && Marks(id, m.Url)) kind = "live";
         if (m.Raw.Length == 0 || kind is "ad" or "jingle" or "talk" or "live") return new("", "", null, m.Raw.Length == 0 && kind == "song" ? "" : kind, null, m.QuietFrom ?? m.Start, l.Said.AdNext, l.Said.NextAfter(pos));
         var (artist, title, art) = Song(m.Raw);
-        return new(artist, title, art is { Length: > 0 } u ? Art.ExternalKey(u) : null, "song", m.Start ?? Start(id, l, ev), null, l.Said.AdNext, l.Said.NextAfter(pos));
+        return new(artist, title, art is { Length: > 0 } u ? Art.ExternalKey(u) : null, "song", m.Start ?? Start(id, l, ev) ?? (l.Known is { } k && k.Raw == m.Raw ? k.Start : null), null, l.Said.AdNext, l.Said.NextAfter(pos));
     }
     // a name the stream sent as a song: the right way round and with its cover once either is known
     (string Artist, string Title, string? Art) Song(string raw)

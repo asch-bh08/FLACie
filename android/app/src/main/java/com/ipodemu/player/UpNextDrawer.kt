@@ -138,6 +138,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
     if (cur != null && off != null) {
         val others = next.filter { com.ipodemu.library.LiveRadio.isLive(it.second) && it.second.path != off.path }
         LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(12.dp)) {
+            item(key = "dial") { PlayerTuner(snap, Modifier.padding(bottom = 16.dp)) }   // the dial lives here, not on the cover's page (4s2)
             item { KitTxt("Your song during the adverts", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp), color = sc.onBgDim) }
             item { DrawerRow(cur, current = true, onClick = {}) }
             item { KitTxt("Then back to", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp), color = sc.onBgDim) }
@@ -150,6 +151,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
     // live radio: Up next is a list of stations, made for them (owner, 13 Dec: "…")
     if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur)) {
         LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(12.dp)) {
+            item(key = "dial") { PlayerTuner(snap, Modifier.padding(bottom = 16.dp)) }   // the dial lives here, not on the cover's page (4s2)
             item { KitTxt("On air now", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp), color = sc.onBgDim) }
             item {
                 val oa = app.player.onAir.takeIf { app.player.onAirPath == cur.path }
@@ -163,6 +165,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
     }
     val keys = remember(next) { QueueKeys.of(next.map { it.second.path }) }   // (up to 2,000 of them: once per change of the queue, not at every redraw)
     LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+        if (app.stations.on) item(key = "dial") { PlayerTuner(snap, Modifier.padding(bottom = 16.dp)) }   // the dial lives here, not on the cover's page (4s2)
         item {
             Row(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

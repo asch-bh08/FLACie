@@ -703,13 +703,13 @@ internal fun TinySpin(modifier: Modifier, color: Color) {
 private val OwnGreen = Color(0xFF4EE0A1)
 
 /** The library mark's colour (owner, 12 Dec, option 6: a round tick on the cover's corner in the format's colour, the web's "FLAC ✓" pill colours from
- *  the shared tokens): Hi-Res gold, lossless green, lossy blue; null for a song that is not in the library (streamed). */
-internal fun libraryMarkColour(t: Track): Color? {
+ *  the shared tokens): Hi-Res gold, lossless the page's [theme] colour (4s6), lossy blue; null for a song that is not in the library (streamed). */
+internal fun libraryMarkColour(t: Track, theme: Color): Color? {
     if (t.source == com.ipodemu.library.TrackSource.CLOUD) return null
     if (t.hiRes) return KitTokens.fmtHiRes
     val facts = AudioFacts.of(t)
     val lossless = facts?.lossless ?: (t.filePath.ifEmpty { t.path }.substringAfterLast('.', "").lowercase() in setOf("flac", "alac", "wav", "aiff", "aif", "ape", "wv", "dsf", "dff"))
-    return if (lossless) KitTokens.fmtLossless else KitTokens.fmtLossy
+    return if (lossless) theme else KitTokens.fmtLossy
 }
 
 @Composable
@@ -790,7 +790,7 @@ fun TrackRow(
                     EqualizerBars(Modifier.size(22.dp), snap.playing, Color.White)
                 }
                 // the tick only for a song kept on this phone, in its format's colour (owner, 13 Dec, 1b6: "…"); the label says the codec
-                val mark = remember(t, AudioFacts.version, app.offline.stateRev) { libraryMarkColour(t)?.takeIf { app.offline.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE } }
+                val mark = remember(t, AudioFacts.version, app.offline.stateRev, sc.accent) { libraryMarkColour(t, sc.accent)?.takeIf { app.offline.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE } }
                 if (mark != null) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(18.dp).clip(CircleShape).background(sc.bottom).padding(2.dp)
                     .clip(CircleShape).background(mark).semantics { contentDescription = "Downloaded" }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.CHECK, Modifier.size(10.dp), Color(0xFF0F1014))
@@ -818,11 +818,11 @@ fun TrackRow(
                     // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
                     // search is one catalog (owner, 11 Dec): a row marked "…" has no "Jellyfin" chip
                     // beside Jellyfin's mark the label and the mark share a colour (4p4, 4p5)
-                    val byMark = KitTags.besideMark(hiRes, AudioFacts.of(t)?.lossless == true)
+                    val byMark = KitTags.besideMark(hiRes)
                     if (!narrow && Tweaks.badges) { fmtLabel?.let { PlTag(it, if (hiRes) TagKind.HIRES else TagKind.PLAIN, tone = byMark.takeIf { !owned && t.source == com.ipodemu.library.TrackSource.JELLYFIN }) }; if (!owned) { if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) else SourceBadge(t.source, mark = byMark) } }
                 } else {
                     if (hiRes && !narrow) HiResBadge()
-                    if (!narrow && !owned && !(quiet && cloud)) SourceBadge(t.source, mark = KitTags.besideMark(hiRes, false))
+                    if (!narrow && !owned && !(quiet && cloud)) SourceBadge(t.source, mark = KitTags.besideMark(hiRes))
                 }
                 // times are DM Mono in design I, so the columns of digits line up
                 if (timed) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 13f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
@@ -1749,7 +1749,7 @@ internal fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> U
         KitTxt(t.title, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         KitTxt(t.artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
         // the song lists' label (codec, Hi-Res, ✓ kept offline), small under the name (3k9)
-        val byMark = KitTags.besideMark(t.hiRes, AudioFacts.of(t)?.lossless == true)
+        val byMark = KitTags.besideMark(t.hiRes)
         val marked = LocalApp.current.library.mixedSources && Tweaks.badges && t.source == com.ipodemu.library.TrackSource.JELLYFIN
         rememberRowLabel(t)?.let { Box(Modifier.padding(top = 4.dp)) { PlTag(it, if (t.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true, tone = byMark.takeIf { marked }) } }
         if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New", KitStyle.SMALL, ipod = 11f, color = sc.accent)

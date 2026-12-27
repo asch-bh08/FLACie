@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -344,6 +345,8 @@ internal class VizPick(graph: String?, val behind: Boolean) {
     var graph by mutableStateOf(VizCover.opened(graph))
     /** The foot of the room the graph has, from the top of the window, in pixels (0 = not laid out yet). */
     var foot by androidx.compose.runtime.mutableFloatStateOf(0f)
+    /** To the graph after (1) or before (-1) the one showing; null on the wall of them all. */
+    var step: ((Int) -> Unit)? = null
 }
 internal val LocalVizPick = androidx.compose.runtime.compositionLocalOf<VizPick?> { null }
 
@@ -396,16 +399,6 @@ internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean
     }
 }
 
-/** To the one before and the next, at one place whatever the name is, as the web's arrows (4i8): a swipe was the only way, and nothing showed it. */
-@Composable
-private fun GraphStep(graphs: List<Pair<String, String>>, mode: String, onMode: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (by in intArrayOf(-1, 1)) Box(Modifier.lively().size(48.dp).clip(RoundedCornerShape(14.dp)).background(InfoInk.copy(alpha = .12f))
-            .semantics { contentDescription = if (by < 0) "Previous graph" else "Next graph"; role = androidx.compose.ui.semantics.Role.Button }
-            .clickable { onMode(stepGraph(graphs.map { it.first }, mode, by)) }, contentAlignment = Alignment.Center) { GlyphIcon(if (by < 0) Glyph.BACK else Glyph.CHEVRON, Modifier.size(22.dp), InfoInk) }
-    }
-}
-
 /** The visualisers' page: the wall of every graph, live; a tapped one takes the page, with its name, a swipe to the next, and a tap (or Back) to the wall. */
 @Composable
 private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: () -> Unit, info: AudioInfo, analysis: LiveAnalysis, playing: Boolean, accent: Color, toneC: Color, groundC: Color) {
@@ -438,9 +431,13 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
         return
     }
     val i = graphs.indexOfFirst { it.first == mode }
+    val step = { by: Int -> pick.graph = stepGraph(graphs.map { it.first }, mode, by) }
+    androidx.compose.runtime.DisposableEffect(mode, graphs.size) { pick.step = step; onDispose { pick.step = null } }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     Box(Modifier.fillMaxSize().onGloballyPositioned { c -> pick.foot = c.positionInRoot().y + c.size.height - 26 * density }
-        .semantics { contentDescription = "${graphTitle(mode)}. ${hint(mode, info.sampleRate)} Tap for all the graphs"; role = androidx.compose.ui.semantics.Role.Button }
+        .semantics { contentDescription = "${graphTitle(mode)}. ${hint(mode, info.sampleRate)} Tap for all the graphs"; role = androidx.compose.ui.semantics.Role.Button
+            // (a swipe changes it; TalkBack has no swipe of its own here)
+            customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Next graph") { step(1); true }, androidx.compose.ui.semantics.CustomAccessibilityAction("Previous graph") { step(-1); true }) }
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { pick.graph = null }
         .pointerInput(mode, graphs.size) {
             var dx = 0f
@@ -451,8 +448,6 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
         else if (!pick.behind) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(start = GRAPH_SIDE.dp, end = GRAPH_SIDE.dp, top = 52.dp, bottom = 28.dp)) { LiveGraph(mode, analysis, playing, maxHeight, accent, toneC, groundC) }
         Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
-            GraphStep(graphs, mode) { pick.graph = it }
-            Spacer(Modifier.width(8.dp))
             if (mode != "rate") Box(Modifier.lively().size(48.dp).clip(RoundedCornerShape(14.dp)).background(InfoInk.copy(alpha = .12f)).semantics { contentDescription = "Full screen"; role = androidx.compose.ui.semantics.Role.Button }
                 .clickable(onClick = onFull), contentAlignment = Alignment.Center) { ExpandIcon(InfoInk) }
         }
@@ -475,9 +470,8 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
         Column(Modifier.fillMaxSize().unfold("graph", pop.u).background(ground).systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
-                // ("Live" only where there is room beside the arrows)
+                // ("Live" only where there is room beside the name)
                 if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 560) { Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) { MonoLabel("● Live", size = 11f, color = accent) }; Spacer(Modifier.width(12.dp)) }
-                GraphStep(graphs, mode, onMode)
                 Spacer(Modifier.width(12.dp))
                 // the ✕ alone in a round button, as Car mode's and Song info's close (owner, 29 Nov: one close everywhere, no word on the obvious)
                 Box(

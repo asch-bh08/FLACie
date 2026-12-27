@@ -147,4 +147,31 @@ public class RadioFindTests
         Assert.Equal(10 - 95, h!.SongAt!.Value, 3);   // the clip began 10 s into the stream and was 95 s into the song
         Assert.Equal(1, asked);
     }
+
+    // 27 Dec, 4s1: the words ran in time, and went plain as soon as Lyrics opened: the station's time was held back while the sound was looked at
+    [Fact]
+    public void A_songs_time_stays_while_its_sound_is_looked_at()
+    {
+        var radio = Service(); radio.Matcher = (_, _) => Task.FromResult<(string, string, double, string?)?>(null);
+        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "ash", "T"), null); var conn = new object();
+        radio.Tuned(s.Id, "st", "p", conn);
+        radio.Said(s.Id, "st", "p", conn, "StreamTitle='A - Old';", 0); radio.Said(s.Id, "st", "p", conn, "StreamTitle='B - New';", 30);
+        for (var i = 31; i <= 50; i++) { radio.Said(s.Id, "st", "p", conn, "StreamTitle='B - New';", i); radio.Sounded(s.Id, "st", "p", conn, new byte[1000], 1000, i); }
+        Assert.Equal(30, radio.Heard(s, "st", "p", 45)!.SongAt);
+        Assert.Equal(30, radio.Heard(s, "st", "p", 45, words: true)!.SongAt);
+    }
+
+    // the line dropped (a phone changing masts) and was taken up on the same recording 40 s in: the song playing began where it began
+    [Fact]
+    public void A_songs_time_is_still_known_after_a_dropped_line()
+    {
+        var radio = Service(); object first = new(), second = new(), tape = new();
+        radio.Tuned("me", "k", "p", first); radio.Took("me", "k", "p", tape, 0);
+        radio.Said("me", "k", "p", first, "StreamTitle='A - Old';", 0); radio.Said("me", "k", "p", first, "StreamTitle='B - New';", 30); radio.Said("me", "k", "p", first, "StreamTitle='B - New';", 45);
+        radio.Tuned("me", "k", "p", second); radio.Took("me", "k", "p", tape, 40); radio.Said("me", "k", "p", second, "StreamTitle='B - New';", 0);
+        Assert.Equal(-10, radio.Heard("me", "k", "p", 5)!.SongAt);
+        // a new recording of the station says nothing about the old one's seconds
+        radio.Tuned("me", "k", "p", first); radio.Took("me", "k", "p", new object(), 0); radio.Said("me", "k", "p", first, "StreamTitle='B - New';", 0);
+        Assert.Null(radio.Heard("me", "k", "p", 5)!.SongAt);
+    }
 }

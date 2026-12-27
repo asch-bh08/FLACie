@@ -282,7 +282,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             androidx.compose.runtime.CompositionLocalProvider(LocalVizPick provides viz) { Column(Modifier.fillMaxSize()) {
                 // how much taller the row at the foot is while the cover's page has no Up next line (repeat one, the queue's end)
                 var footGrow by remember { mutableFloatStateOf(1f) }
-                // the next song's line stands under the row of buttons, at the very foot, as on the web (4d4); the plan, then the cover's page, says whether it has room
+                // the next song's line stands between the play controls and the row of buttons (picked 14 Dec, F; 4s5): the plan, then the cover's page, says whether it has room
                 val foot = remember(fit) { FootLine(fit) }
                 PanePager(PaneNav(pane, toggle, { pane = it }), Modifier.weight(1f).fillMaxWidth()) { id ->
                     when (id) {
@@ -310,16 +310,14 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                     val nextUp = if (again || pane == "queue" || !foot.on) null else app.player.upNext(1).firstOrNull()?.second
                     val line = nextUp != null || (again && pane != "queue" && fit.fits)
                     val row = fit.actions != NowPlayingFit.Actions.MORE_ONLY
-                    // the gaps beside the row are 8 dp smaller above and below while the line is there, so the page above keeps its height
-                    if (row) Box(Modifier.fillMaxWidth().padding(top = if (line) 0.dp else 8.dp, bottom = if (line) 8.dp else maxDp(nav0 + 12.dp, 16.dp))) {
-                        SleeveActions(snap, false, pane, grow = if (fit.fits && fit.layout != NowPlayingFit.Layout.SIDE) NowPlayingFit.heightGrow(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()) * (if (pane == "art") footGrow else 1f) else 1f,
-                            onOpen = toggle, onAdd = addToPlaylist, actions = fit.actions, fill = Color(0x14FFFFFF), onMore = onMore)
-                    }
                     if (line) {
                         val d = LocalDensity.current
                         androidx.compose.runtime.DisposableEffect(foot) { onDispose { foot.height = 0.dp } }
                         Box(Modifier.onSizeChanged { foot.height = with(d) { it.height.toDp() } }) { if (nextUp != null) SleeveUpNextPeek(nextUp, palette, foot.slim) { toggle("queue") } else SleeveRepeatLine(t) }
-                        if (row) Spacer(Modifier.height(maxDp(nav0 + 12.dp, 16.dp)))
+                    }
+                    if (row) Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = maxDp(nav0 + 12.dp, 16.dp))) {
+                        SleeveActions(snap, false, pane, grow = if (fit.fits && fit.layout != NowPlayingFit.Layout.SIDE) NowPlayingFit.heightGrow(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()) * (if (pane == "art") footGrow else 1f) else 1f,
+                            onOpen = toggle, onAdd = addToPlaylist, actions = fit.actions, fill = Color(0x14FFFFFF), onMore = onMore)
                     }
                     if (!row) Spacer(Modifier.height(maxDp(nav0 + 10.dp, 18.dp)))
                 }
@@ -460,7 +458,7 @@ private fun Modifier.bleed(): Modifier = layout { m, c ->
 @Composable
 private fun timingFade(page: String, t: Track, usual: Dp): Dp = if (page == "lyrics" && LocalApp.current.lyrics.timingFor == t.path) 0.dp else usual
 
-/** The line under the player's row of buttons (the next song, or how often this one has gone round): whether the page above has room for it, and its height. */
+/** The line over the player's row of buttons (the next song, or how often this one has gone round): whether the page above has room for it, and its height. */
 private class FootLine(fit: NowPlayingFit.Plan) {
     // from the plan until the cover's page has been measured, so the row of buttons stands at its place from the first frame and on every page
     private val room = fit.height - fit.fixed - fit.side
@@ -514,7 +512,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 // More is beside the heart, there was no way to More, nor out of the words but Back (24 Dec, 3z5)
                 SleeveTitle(nav, t, p, Modifier.padding(horizontal = 12.dp), fit, snap, onMore.takeIf { fit.actions == NowPlayingFit.Actions.MORE_ONLY })
                 Spacer(Modifier.height(8.dp))
-                SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
+                SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
                 Spacer(Modifier.height(8.dp))
                 SleeveControls(snap, p, Modifier.padding(horizontal = 8.dp), fit.bigControls)
                 Spacer(Modifier.weight(1f))
@@ -561,8 +559,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 } else Modifier), thumb = true, corner = if (big) 12.dp else 8.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) { Body(t.title, color = Ink, weight = FontWeight.SemiBold); Small(t.artist, color = InkDim) }
             }
-            if (card == null && !cramped && h >= 640.dp) PlayerTuner(snap, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-            SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
+            SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
             Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp))
             // the card's header names the song, so the big title steps aside for it
             if (card == null) {
@@ -739,10 +736,10 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                     // Streaming in blue for a song that isn't in the library yet
                     if (t.source == com.ipodemu.library.TrackSource.CLOUD) SleeveChip(com.ipodemu.library.TapToEar.label(t), Color(0xCC12233B), Color(0xFF6DB3FF))
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
-                    // gold for Hi-Res, green for lossless; beside Jellyfin's mark any other quality is in the theme colour, as the mark is (4p4, 4p5)
+                    // gold for Hi-Res, any other quality in the cover's colours, FLAC too (4s6); Jellyfin's mark beside it wears the same (4p4)
                     val jf = t.source == com.ipodemu.library.TrackSource.JELLYFIN
-                    val ground = if (ai.hiRes) Kit.amber else if (ai.lossless) Color(0xFF1D2A1C) else p.tone.value
-                    val fg = if (ai.hiRes) Kit.onAmber else if (ai.lossless) Color(0xFFB8F0A8) else if (jf) JellyfinMark.lit(p.main.value, p.tone.value) else p.toneFg.value
+                    val ground = if (ai.hiRes) Kit.amber else p.tone.value
+                    val fg = if (ai.hiRes) Kit.onAmber else if (jf) JellyfinMark.lit(p.main.value, p.tone.value) else p.toneFg.value
                     if (main.isNotEmpty()) QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, ground, fg)
                     // where it plays from: Jellyfin's own mark, no word (4d2)
                     if (jf) JellyfinChip(p.main.value, if (main.isEmpty()) p.tone.value else ground, ink = fg.takeIf { main.isNotEmpty() })
@@ -1238,10 +1235,19 @@ private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette,
     }
 }
 
+/** Under the graphs, what a finger on the seek line is after (4s3). */
+internal object SeekGrip {
+    /** It came down on the thumb, give or take [reach]: a drag of the song's place. */
+    fun onThumb(x: Float, thumb: Float, reach: Float) = kotlin.math.abs(x - thumb) <= reach
+    /** Any other swipe goes to the graph after (to the left) or before; 0: too short to be one. */
+    fun step(dx: Float, least: Float) = if (dx < -least) 1 else if (dx > least) -1 else 0
+}
+
 /** While a card covers the frame, the seek is a plain line: the time at each end, the played part in the cover's colour; tap or drag to seek. */
 @Composable
-private fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette, modifier: Modifier) {
+internal fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette, modifier: Modifier, viz: VizPick? = null) {
     val app = LocalApp.current
+    val graphs by androidx.compose.runtime.rememberUpdatedState(viz)
     var drag by remember { mutableFloatStateOf(-1f) }
     // where it was let go, held until the song gets there (or 1.5 s), so the thumb does not jump back to the old place first (owner, 30 Nov)
     var held by remember { mutableFloatStateOf(-1f) }
@@ -1250,6 +1256,7 @@ private fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette,
     val now = (pos.value.toFloat() / d).coerceIn(0f, 1f)
     if (held >= 0f && (kotlin.math.abs(now - held) * d < 1500f || System.currentTimeMillis() - heldAt > 1500)) SideEffect { held = -1f }
     val frac = if (drag >= 0f) drag else if (held >= 0f) held else now
+    val thumb by androidx.compose.runtime.rememberUpdatedState(frac)
     Column(modifier.fillMaxWidth().padding(top = 12.dp)) {
         Box(
             Modifier.fillMaxWidth().height(44.dp)
@@ -1260,6 +1267,22 @@ private fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette,
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        // under the graphs a swipe goes to the next one, and it often starts down here: only a drag of the thumb itself, or a tap, seeks (4s3)
+                        if (graphs != null && !SeekGrip.onThumb(down.position.x, thumb * size.width, 28.dp.toPx())) {
+                            var to = down.position.x; var swiped = false
+                            while (true) {
+                                val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                                if (c.isConsumed) return@awaitEachGesture
+                                to = c.position.x
+                                if (!swiped && kotlin.math.abs(to - down.position.x) > viewConfiguration.touchSlop) swiped = true
+                                // (on the wall of graphs there is no next one: the page's own swipe has it)
+                                if (swiped) { if (graphs?.step == null) return@awaitEachGesture; c.consume() }
+                                if (!c.pressed) break
+                            }
+                            if (!swiped) { held = (to / size.width).coerceIn(0f, 1f); heldAt = System.currentTimeMillis(); app.player.seekTo((held * app.player.durationMs).toLong()) }
+                            else SeekGrip.step(to - down.position.x, 60f).let { if (it != 0) graphs?.step?.invoke(it) }
+                            return@awaitEachGesture
+                        }
                         down.consume()
                         drag = (down.position.x / size.width).coerceIn(0f, 1f)
                         while (true) {

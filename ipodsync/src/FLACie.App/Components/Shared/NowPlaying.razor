@@ -115,7 +115,6 @@
                     @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="onAir" Class="ls-heart" Size="24" /> }
                     else { <button class="ls-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="24" /></button> }
                 </div>
-                <PlayerTuner />
                 <div class="ls-bar">
                     @if (LiveRadio.IsLive(t)) { <div class="ls-times np-live-time"><i class="np-live-dot" aria-hidden="true"></i>LIVE</div> }
                     else {
@@ -214,6 +213,8 @@
                     }
                     else if (tab == "queue")
                     {
+                        @* the dial of stations lives here, not on the cover's page (4s2) *@
+                        <PlayerTuner />
                         <div class="q-head">
                             <div><small>Playing from</small><b>@(Player.BreakOn is { } bq ? LiveRadio.SpokenName(bq.Title) : Player.Context ?? "Your queue")</b></div>
                             @* a queue of live stations is saved as Your stations, never as a playlist of songs that can't be found (queue 1a9b) *@
@@ -386,20 +387,20 @@
                         </div>
                     </div>
                 }
-                @* F on a phone: the same foot as the cover on every page: the foot buttons, and the next song's line (not on Up next itself) *@
+                @* F on a phone: the same foot as the cover on every page: the next song's line (not on Up next itself) over the foot buttons (4s5) *@
                 @if (panelOpen && t is not null)
                 {
                     <div class="ls-side-foot ls-phone">
+                        @if (tab != "queue" && Player.Repeat != 2 && AfterThis is { } nx2)
+                        {
+                            <button type="button" class="ls-peek" @onclick='() => Show("queue")' aria-label="Up next: @nx2.Title">@PeekOf(nx2)<Icon Name="queue" Size="20" /></button>
+                        }
                         <div class="ls-actions">
                             <button class="ls-slot @(tab == "lyrics" ? "on" : "")" data-help="lyrics" @onclick='() => Open("lyrics")' aria-label="Lyrics" title="Lyrics"><Icon Name="lyrics" Size="24" /></button>
                             <button class="ls-slot ls-slot-viz @(tab == "viz" ? "on" : "")" @onclick='() => Open("viz")' aria-label="Visualisers" title="Visualisers"><Icon Name="wave" Size="24" /></button>
                             <button class="ls-slot ls-slot-info @(tab == "info" ? "on" : "")" @onclick='() => Open("info")' aria-label="Info" title="Info"><Icon Name="info" Size="24" /></button>
                             @MoreMenu("p foot", t)
                         </div>
-                        @if (tab != "queue" && Player.Repeat != 2 && AfterThis is { } nx2)
-                        {
-                            <button type="button" class="ls-peek" @onclick='() => Show("queue")' aria-label="Up next: @nx2.Title">@PeekOf(nx2)<Icon Name="queue" Size="20" /></button>
-                        }
                     </div>
                 }
             </section>

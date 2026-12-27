@@ -9,6 +9,8 @@ import { typeAddress } from './signin-ui.mjs'; import { frames, opening, sound, 
 const PKG = process.env.PKG || 'app.flacie.trial', MAIN = `${PKG}/com.ipodemu.ui.MainActivity`, args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; };
 const q = { quiet: true }, rounds = Number(opt('rounds', 5)), NAME = opt('name', 'phone'), out = [];
 const say = (l) => { out.push(l); console.log(l); };
+/** A real library is only ever played from by an account made for tests: never a person's own. */
+export const testOnly = (user) => { if (!/^flacie-test\b/.test(user ?? '')) throw new Error('only the test account (flacie-test) may be used here'); };
 export function silent() {
   const cmd = process.env.QUIET; if (!cmd) throw new Error('QUIET is not set: the command that says SILENT');
   const r = spawnSync('bash', [cmd, 'check'], { encoding: 'utf8', windowsHide: true }); if (!/^SILENT$/m.test(r.stdout)) throw new Error(`the phone is not silent: ${r.stdout.trim().slice(-200)}`);
@@ -20,12 +22,12 @@ const mute = () => sh(`cmd appops set ${PKG} PLAY_AUDIO ignore; pm grant ${PKG} 
 async function still(f) { const k = 'animator_duration_scale', was = sh(`settings get global ${k}`, q).trim(); sh(`settings put global ${k} 0`); try { return await f(); } finally { sh(was === 'null' ? `settings delete global ${k}` : `settings put global ${k} ${was}`, q); } }
 async function setup() {
   silent(); console.log(adb(['install', '-r', opt('apk')]).trim().split('\n').at(-1)); mute(); silent();
-  const f = Object.fromEntries(fs.readFileSync(opt('login'), 'utf8').split(/\r?\n/).map((l) => /^\s*(\w+)\s*[=:]\s*(.+?)\s*$/.exec(l)).filter(Boolean).map((m) => [m[1].toLowerCase(), m[2]])), base = f.address.replace(/\/$/, '');
+  const f = Object.fromEntries(fs.readFileSync(opt('login'), 'utf8').split(/\r?\n/).map((l) => /^\s*(\w+)\s*[=:]\s*(.+?)\s*$/.exec(l)).filter(Boolean).map((m) => [m[1].toLowerCase(), m[2]])), base = f.address.replace(/\/$/, ''); testOnly(f.user);
   sh(`am force-stop ${PKG}; am start -n ${MAIN}`, q); let u = await waitUi((n) => has(n, 'Sign in with Jellyfin') || has(n, 'Library'), 40000, 1000); if (!u) throw new Error(onScreen().replaceAll(base, '<server>'));
   if (!has(u, 'Sign in with Jellyfin')) { console.log('signed in already'); return; }
   await sleep(800); tapNode(find(dump() ?? u, 'Sign in with Jellyfin')); u = await waitUi((n) => has(n, 'Sign in with Quick Connect') && n.some((x) => /EditText/.test(x.cls)), 20000, 800); if (!u) throw new Error('no address box');
   await typeAddress(u, base); u = await waitUi((n) => n.some((x) => /^\d{3}\s?\d{3}$/.test(label(x).trim())), 30000, 800); if (!u) throw new Error('no Quick Connect code came');
-  const code = label(u.find((x) => /^\d{3}\s?\d{3}$/.test(label(x).trim()))).replace(/\s/g, ''), who = 'MediaBrowser Client="FLACie speed test", Device="PC", DeviceId="flacie-speed-test", Version="1"';
+  const code = label(u.find((x) => /^\d{3}\s?\d{3}$/.test(label(x).trim()))).replace(/\s/g, ''), who = 'MediaBrowser Client="FLACie test", Device="PC", DeviceId="flacie-speed-test", Version="1"';
   const a = await (await fetch(`${base}/Users/AuthenticateByName`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: who }, body: JSON.stringify({ Username: f.user, Pw: f.password }) })).json();
   const r = await fetch(`${base}/QuickConnect/Authorize?code=${code}`, { method: 'POST', headers: { authorization: `${who}, Token="${a.AccessToken}"` } }); console.log(`Quick Connect: ${r.status}`);
   u = await waitUi((n) => has(n, 'Library') && !has(n, 'Quick Connect'), 90000, 1500); silent(); console.log(u ? 'signed in' : `not in: ${onScreen().replaceAll(base, '<server>')}`); if (!u) process.exitCode = 1;

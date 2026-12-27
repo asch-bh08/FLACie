@@ -1801,6 +1801,7 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-stage .ls-names h2 { font-size: 56px; } .ls .ls-stage .ls-names h2.long { font-size: 46px; } .ls .ls-stage .ls-names h2.longer { font-size: 40px !important; }
   .ls .ls-stage .ls-artist { font-size: 24px; }
   .ls .ls-stage .ls-chips .badge { font-size: 14px; }
+  .ls .ls-stage .ls-heart { width: 64px; height: 64px; } .ls .ls-stage .ls-heart svg { width: 28px; height: 28px; }
   .ls .ls-stage .np-live-line { font-size: 16px; } .ls .ls-stage .np-live-line b { font-size: 15px; }
   .ls .ls-stage .ls-actions .ls-slot, .ls .ls-stage .ls-actions .np-more.p .ls-more-btn { height: 72px !important; min-height: 72px; } .ls .ls-stage .ls-actions svg { width: 28px; height: 28px; }
 }

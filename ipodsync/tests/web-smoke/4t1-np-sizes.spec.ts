@@ -7,8 +7,8 @@ async function signIn(page: Page) {
   await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForLoadState('load'); await page.waitForTimeout(1200);
 }
 // width, height, the least the cover's side may be (with the tip there), the most the play row may span, the least play may be wide, the least the name's letters may be
-// (320 wide: 140 with a "Downloaded" line under the name, 165 without)
-const sizes: [number, number, number, number, number, number][] = [[320, 568, 140, 320, 66, 24], [360, 640, 190, 360, 74, 26], [375, 667, 205, 375, 78, 26], [390, 844, 300, 390, 80, 28], [412, 915, 330, 412, 84, 28],
+// (320 wide, with play and skip 90 px clear of the foot: 133 with a "Downloaded" line under the name, 155 without)
+const sizes: [number, number, number, number, number, number][] = [[320, 568, 130, 320, 66, 24], [360, 640, 190, 360, 74, 26], [375, 667, 205, 375, 78, 26], [390, 844, 300, 390, 80, 28], [412, 915, 330, 412, 84, 28],
   [600, 960, 380, 560, 104, 36], [768, 1024, 420, 640, 112, 40], [820, 1180, 540, 640, 112, 40], [1024, 1366, 660, 680, 112, 40]];
 const measure = (page: Page) => page.evaluate(() => {
   const b = (s: string) => document.querySelector(s)?.getBoundingClientRect(), all = [...document.querySelectorAll('.ls-stage .ls-shuf, .ls-stage .ls-prev, .ls-stage .ls-play, .ls-stage .ls-next, .ls-stage .ls-rep')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);

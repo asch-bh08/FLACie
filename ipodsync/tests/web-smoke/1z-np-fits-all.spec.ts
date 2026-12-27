@@ -115,7 +115,7 @@ for (const [name, w, h, dpr] of sizes) {
       await page.waitForTimeout(1200);
       const main = ['.ls-top button[aria-label="Close Now Playing"]', '.ls-frame', '.ls-times', '.ls-transport > button', '.ls-transport .ls-play',
         ...(phone ? ['.ls-actions > button', '.ls-actions .ls-more-btn', '.ls-stage > .ls-peek', '.ls-stage > .ls-tip'] : ['.ls-dock-l > button', '.ls-dock .ls-more-btn', '.ls-tiles .ls-tile', '.ls-tile-eq .chipbtn', '.ls-volpill-bar', '.ls-volpill-mute', '.ls-volpill .snd-speaker', '.ls-volpill-more'])];
-      const np = await check(page, main, upright ? 20 : 0, [['.ls-frame', '.ls-times']]);
+      const np = await check(page, main, upright ? 20 : 0, [['.ls-frame', '.ls-times'], ...(h < 820 ? [['.ls-frame', '.ls-stage > .ls-tip']] : [])]);   // (a short phone's first-run tip lies on the foot of the cover until its OK: 4t1)
       if (upright) problems.push(...(await check(page, ['.ls-transport > button', '.ls-transport .ls-play', '.ls-times'], 90)).problems.map((p) => 'Now Playing: ' + p));
       problems.push(...np.problems.map((p) => 'Now Playing: ' + p));
       // (the test songs last three seconds: between two of them the button may say Play)

@@ -142,8 +142,8 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
     }
     const { gaps, since } = await page.evaluate(() => ({ gaps: (window as any).__gaps as [number, number][], since: (window as any).__since as number }));
     if (since && Date.now() - since > 700) gaps.push([since, Date.now() - since]);
-    const told = `${gaps.length} gaps [${gaps.map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(0)}`).join(', ')}]; done to it: ${did.join(', ')}; named ${[...named].join(', ')}; lyrics ${[...lines].map(([k, v]) => `${k}: ${[...v].join(' | ')}`).join(', ')}; graph ${moved}; its panel said: ${words}\n${said.join('\n')}`;
-    if (gaps.length) console.log('what the player did (s): ' + await page.evaluate((t) => ((window as any).__did as [number, string][]).map((d) => `${((d[0] - t) / 1000).toFixed(1)} ${d[1]}`).join(', '), t0));
+    const told = `${gaps.length} gaps [${gaps.map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(0)}`).join(', ')}]; done to it: ${did.join(', ')}; the player did (s): ${deeds}; named ${[...named].join(', ')}; lyrics ${[...lines].map(([k, v]) => `${k}: ${[...v].join(' | ')}`).join(', ')}; graph ${moved}; its panel said: ${words}\n${said.join('\n')}`;
+    const deeds = gaps.length ? await page.evaluate((t) => ((window as any).__did as [number, string][]).map((d) => `${((d[0] - t) / 1000).toFixed(1)} ${d[1]}`).join(', '), t0) : '';
     console.log(told); test.info().annotations.push({ type: 'silence', description: told });
     expect(gaps, `no gap is heard: ${told}`).toEqual([]);
     expect(named.size, `the songs are named as they come: ${told}`).toBeGreaterThanOrEqual(2); expect(blank, 'every song has its cover').toEqual([]);

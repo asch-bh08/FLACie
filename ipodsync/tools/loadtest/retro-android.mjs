@@ -219,7 +219,8 @@ try {
   // (at 1280 wide the open panel leaves the desk too narrow for the meter, which goes whole; at 1706 it stands)
   sh('wm size 2560x1600'); await sleep(6000); if (!await until(`${q('ipod')}`, 5000).catch(() => false)) await attach();
   check('small tablet on its side: the Desk opens', await model('classic6', false, 2)); { const m = await js(`const p = ${q('desk-preamp')}; return p && p.getClientRects().length ? (${vuGaps})(p) : null`), out = await outside(); check('small tablet on its side: the meter is away, or its numbers stand clear', (!m || vuWrong(m) === '') && out === '', `${m ? vuWrong(m) : 'away'} ${out}`); S('side-desk-small'); }
-  sh('wm density 240'); for (let i = 0; i < 12; i++) { await sleep(2500); if (!await until(`${q('ipod')}`, 5000).catch(() => false)) await attach().catch(() => { }); if (await js('return innerWidth > 1500').catch(() => false)) break; }   // (it was measured before the screen had its new size, 27 Dec)
+  // (Retro's page keeps its old size through a new density; another letter size opens it afresh: only then is it as wide as such a tablet, 27 Dec)
+  sh('wm density 240'); await sleep(2500); sh('settings put system font_scale 1.15'); for (let i = 0; i < 12; i++) { await sleep(2500); if (!await until(`${q('ipod')}`, 5000).catch(() => false)) await attach().catch(() => { }); if (await js('return innerWidth > 1500').catch(() => false)) break; }   // (it was measured before the screen had its new size, 27 Dec)
   for (const font of [1, 1.3]) {
     sh(`settings put system font_scale ${font}`); await sleep(4000); if (!await until(`${q('ipod')}`, 5000).catch(() => false)) await attach();
     check(`tablet on its side, text ${font}: the Desk opens`, await model('classic6', false, 2)); await js(`document.querySelector('[data-testid=desk-preamp] [data-meter=vu]')?.click()`); await sleep(1200);

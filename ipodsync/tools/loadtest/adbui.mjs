@@ -188,3 +188,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   else if (cmd === 'media') console.log(JSON.stringify(mediaSession()));
   else console.log('dump | tap <text> | shot <file> | text <str> | media');
 }
+/** A song stays silent: whose fault is it? Whether the walk's own server answers this machine, and the emulator (outside the app), how its network stands, how many connections it has in which state. */
+export async function lineState(port) {
+  const t0 = Date.now(), host = await fetch(`http://127.0.0.1:${port}/System/Ping`, { signal: AbortSignal.timeout(8000) }).then((r) => r.status, (e) => e.name), took = Date.now() - t0, q = { quiet: true, timeout: 30000 };
+  const one = (c) => String(sh(c, q) || '').replace(/\s+/g, ' ').trim().slice(0, 260);
+  return `the server answers this machine ${host} in ${took} ms; the emulator: ${one(`(echo "GET /System/Ping HTTP/1.0"; echo "Host: x"; echo) | nc -w 6 10.0.2.2 ${port} | head -1`) || 'no answer'}; ping ${one('ping -c 2 -W 2 10.0.2.2 | grep -E "transmitted"') || 'none'}; network ${one('dumpsys connectivity | grep -m1 -i "active default network"')}; connections by state ${one("cat /proc/net/tcp /proc/net/tcp6 | awk '{print $4}' | sort | uniq -c")}`;
+}

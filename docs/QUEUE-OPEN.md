@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4s5** (owner, 27 Dec ~17:23): So: The Up next line goes back between the play controls and the row of buttons; find what moved it
 - [ ] **4s4** (owner, 27 Dec ~17:23): So: Remove the arrows that change the graph on the phone: swiping does it
 - [ ] **4s3** (owner, 27 Dec ~17:23): So: Swiping between graphs must never seek the song by accident
 - [ ] **4s2** (owner, 27 Dec ~17:23): So: The DAB dial belongs in the Up next place, not on Now Playing's cover page, web and phone

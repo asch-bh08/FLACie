@@ -73,7 +73,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **4g9** (owner, 24 Dec ~01:07): So: Tick off finished asks with proof; a well rounded beta by the evening of 24 Dec; size checks that cover every phone so nothing is cut off
 - [ ] **4f9** (owner, 24 Dec ~00:59): So: hs-1 keeps its own disk space free, every hour; and how the daily time-saving tool is doing
 - [ ] **4d4** (owner, 23 Dec ~01:08): So: Now Playing in the phone app must look as good as the website at phone size: same colours from the cover, same top bar, same places for everything
-- [ ] **4d2** (owner, 23 Dec ~00:58): So: The Album page in Review was an old picture: pages with an open ask leave Review until they are built
 - [ ] **4d2** (owner, 23 Dec ~00:56): So: Now Playing, web and phone: the source label stays where it is, with the real Jellyfin logo instead of the word (follows 3t2)
 - [ ] **4d0** (owner, 23 Dec ~00:52): So: The shuffle, share, more and play buttons on artist, album and playlist pages the way the owner asked before, on web and phone; Review shows pages as they are now
 - [ ] **3z5** (owner, 22 Dec ~20:34): So: Lyric timing: the early/late buttons scroll out of reach before the next line, the 0.5 s step is too coarse, and synced lyrics should be right without any nudging. Web and phone.

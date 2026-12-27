@@ -16,10 +16,10 @@ import androidx.media3.extractor.flac.FlacExtractor
 /**
  * A FLAC often carries its album's cover in front of the music, up to 733 KB in the owner's library, and the player read all of it before the first sound:
  * 0.1 to 0.5 s of a tap's wait on a real phone, more on mobile data (4q1, 27 Dec). Here the list of what is in front is read, a big picture or empty space is
- * jumped over, and the player's own reader [inner] gets the rest as if it had never been there: the same notes, times and places in the file.
+ * jumped over when the line [bps] would take longer to bring it than to be asked again (a real phone on good Wi-Fi lost 0.1 s by every jump), and the player's own reader [inner] gets the rest as if it had never been there: the same notes, times and places in the file.
  */
 @OptIn(UnstableApi::class)
-class CoverSkip(private val inner: Extractor, private val skipped: (Long) -> Unit = {}) : Extractor {
+class CoverSkip(private val inner: Extractor, private val bps: () -> Long = { 0L }, private val skipped: (Long) -> Unit = {}) : Extractor {
     private val blocks = ArrayList<ByteArray>()
     /** Where the next block starts in the file. */
     private var at = 0L
@@ -51,7 +51,7 @@ class CoverSkip(private val inner: Extractor, private val skipped: (Long) -> Uni
             val head = ByteArray(4); input.readFully(head, 0, 4)
             val type = head[0].toInt() and 0x7F; val size = (head[1].toInt() and 0xFF shl 16) or (head[2].toInt() and 0xFF shl 8) or (head[3].toInt() and 0xFF)
             val end = at + 4 + size; val ends = head[0] < 0
-            if ((type == PICTURE || type == PADDING) && size >= FAR && blocks.isNotEmpty()) {
+            if ((type == PICTURE || type == PADDING) && blocks.isNotEmpty() && worth(size, bps())) {
                 at = end; last = ends; skipped(end); seekPosition.position = end; return Extractor.RESULT_SEEK
             }
             val b = head.copyOf(4 + size); input.readFully(b, 4, size); b[0] = type.toByte()
@@ -68,17 +68,21 @@ class CoverSkip(private val inner: Extractor, private val skipped: (Long) -> Uni
     }
 
     /** The player's readers, with this one round the FLAC's (which may come wrapped itself). [skipped]: the file and where its cover ends. */
-    class Factory(private val all: ExtractorsFactory, private val skipped: (Uri, Long) -> Unit) : ExtractorsFactory {
+    class Factory(private val all: ExtractorsFactory, private val bps: () -> Long, private val skipped: (Uri, Long) -> Unit) : ExtractorsFactory {
         override fun createExtractors() = createExtractors(Uri.EMPTY, emptyMap())
         override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
-            all.createExtractors(uri, responseHeaders).map { e -> if (e.underlyingImplementation is FlacExtractor) CoverSkip(e) { skipped(uri, it) } else e }.toTypedArray()
+            all.createExtractors(uri, responseHeaders).map { e -> if (e.underlyingImplementation is FlacExtractor) CoverSkip(e, bps) { skipped(uri, it) } else e }.toTypedArray()
     }
 
     companion object {
         private val MARK = "fLaC".toByteArray(Charsets.US_ASCII)
         private const val PICTURE = 6
         private const val PADDING = 1
-        /** Less than this is sooner read than jumped over (a jump asks the server again). */
-        const val FAR = 64 * 1024
+        private const val FAR = 64 * 1024
+        /** What a jump costs, the line it leaves half read and the new question, with room to spare. */
+        private const val JUMP_MS = 250L
+        /** Whether [size] bytes are sooner jumped over than read, on a line of [bps] bits a second (0: not known, then only what is slow on any line is jumped). */
+        fun worth(size: Int, bps: Long): Boolean = size >= FAR && size * 8_000L / (if (bps > 0) bps else UNKNOWN_BPS) > JUMP_MS
+        private const val UNKNOWN_BPS = 50_000_000L
     }
 }

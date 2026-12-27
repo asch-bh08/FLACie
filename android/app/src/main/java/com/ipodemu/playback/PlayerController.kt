@@ -154,6 +154,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         .setUpstreamDataSourceFactory(DefaultDataSource.Factory(ctx, MultiServerDataSourceFactory(prefs)))
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR or CacheDataSource.FLAG_BLOCK_ON_CACHE)
 
+    /** The line's bits a second, 0 while that is only the meter's guess (it guesses low, and good Wi-Fi would jump for nothing). */
+    private fun lineBps(): Long = if (measuredBytes.get() >= StreamQuality.MIN_MEASURED_BYTES || !line.wifi) bandwidth.bitrateEstimate else 0L
     private val fillScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     private val filling = ArrayDeque<kotlinx.coroutines.Job>()
     /** The part of [url] that was jumped over, fetched once its music has been going for a moment. Two at most (the song and the next one): skipping through songs leaves none behind. */
@@ -178,7 +180,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) },
                 // the cover in front of a FLAC's music comes after the first sound, not before it: the file is still kept whole (its shape, no signal)
-                CoverSkip.Factory(androidx.media3.extractor.DefaultExtractorsFactory()) { uri, end -> if (StreamSupport.cacheable(uri)) handler.post { fillFront(uri.toString(), end) } })
+                CoverSkip.Factory(androidx.media3.extractor.DefaultExtractorsFactory(), ::lineBps) { uri, end -> if (StreamSupport.cacheable(uri)) handler.post { fillFront(uri.toString(), end) } })
                 // a failed read is tried again and again (every 1-5 s, for over two minutes: NetPatience) while what is buffered plays on, so a dead zone
                 // in the car is a pause at worst and the song carries on from the same place; six tries (about 15 s) gave up inside an ordinary dead zone
                 .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy({ serverAwayAt = android.os.SystemClock.elapsedRealtime() }, { netWatch.online }) { signalMeter.failed(); handler.post { refreshSignal() } }),
@@ -2687,7 +2689,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     private data class Line(val has: Boolean, val valid: Boolean, val bars: Int, val link: Int, val wifi: Boolean = false, val vpn: Boolean = false)
-    private var line = Line(false, false, -1, 0)
+    @Volatile private var line = Line(false, false, -1, 0)
     private var lineAt = 0L
 
     private fun readLine(): Line {

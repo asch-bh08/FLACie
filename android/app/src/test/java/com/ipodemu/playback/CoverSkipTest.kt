@@ -64,7 +64,7 @@ class CoverSkipTest {
     private fun picture(size: Int): ByteArray { val b = java.nio.ByteBuffer.allocate(size); b.putInt(3); b.putInt(10); b.put("image/jpeg".toByteArray()); b.putInt(0); repeat(4) { b.putInt(1) }; b.putInt(size - b.position() - 4); return b.array() }
 
     private fun same(file: ByteArray, most: Int, breaks: Int = Int.MAX_VALUE) {
-        val (a, all, _) = play(file, FlacExtractor()); var end = 0L; val skip = CoverSkip(FlacExtractor()) { end = it }; val (b, read, _) = play(file, skip, breaks = breaks)
+        val (a, all, _) = play(file, FlacExtractor()); var end = 0L; val skip = CoverSkip(FlacExtractor(), { 4_000_000L }) { end = it }; val (b, read, _) = play(file, skip, breaks = breaks)
         assertTrue("there is music in it", a.times.size > 20)
         assertArrayEquals("the same music", a.music.toByteArray(), b.music.toByteArray()); assertEquals("at the same times", a.times, b.times)
         assertEquals(a.format!!.sampleRate, b.format!!.sampleRate); assertArrayEquals(a.format!!.initializationData[0], b.format!!.initializationData[0])
@@ -82,7 +82,12 @@ class CoverSkipTest {
     @Test fun aLineThatBreaksInFrontOfTheMusicGoesOnWhereItWas() { for (n in listOf(1, 5, 60, 1500, 6000)) same(with(6, 700_000), 60_000, breaks = n) }
     @Test fun whatIsNoFlacIsLeftToThePlayersReader() { val e = CoverSkip(FlacExtractor()); try { play(ByteArray(5000), e); } catch (_: IOException) { return }; throw AssertionError("a file of nothing played") }
     @Test fun aFactoryPutsItRoundTheFlacReaderOnly() {
-        val l = CoverSkip.Factory(androidx.media3.extractor.DefaultExtractorsFactory()) { _, _ -> }.createExtractors()
+        val l = CoverSkip.Factory(androidx.media3.extractor.DefaultExtractorsFactory(), { 0L }) { _, _ -> }.createExtractors()
         assertEquals(listOf("FlacExtractor"), l.filter { it is CoverSkip }.map { it.underlyingImplementation.javaClass.simpleName }); assertEquals(1, l.count { it.underlyingImplementation is FlacExtractor }); assertTrue(l.size > 8)
+    }
+    @Test fun aGoodLineReadsWhatItWouldLoseByJumping() {
+        assertTrue("4G", CoverSkip.worth(500_000, 12_000_000)); assertTrue("a weak line, a small cover", CoverSkip.worth(70_000, 900_000)); assertTrue("Wi-Fi", !CoverSkip.worth(733_000, 100_000_000))
+        assertTrue("nothing known: an ordinary cover is read", !CoverSkip.worth(700_000, 0)); assertTrue("a very big one is not", CoverSkip.worth(5_000_000, 0)); assertTrue("next to nothing", !CoverSkip.worth(9_000, 100_000))
+        val file = with(6, 700_000); val (_, all, opens) = play(file, CoverSkip(FlacExtractor(), { 100_000_000L })); val (_, plain, once) = play(file, FlacExtractor()); assertEquals(plain, all); assertEquals(once, opens)
     }
 }

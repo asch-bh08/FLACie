@@ -43,3 +43,62 @@ export function collect({ np }) {
   const v = css(document.documentElement), px = (n) => parseFloat(v.getPropertyValue(n)) || 0;
   return { vw, vh, np, fits: np || document.scrollingElement.scrollHeight <= vh + 1, area: box(root), groups, pics, words, leaves, tokens: { play: px('--t-play-w'), title: px('--k-type-title'), label: px('--k-type-label') } };
 }
+
+const mid = (a) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) / 2)], r0 = Math.round;
+/** The size most of them have (within half a px); null when there is no such size: then none of them is the odd one. */
+const usual = (a) => { const n = a.map((x) => a.filter((y) => Math.abs(y - x) <= 0.5).length), m = Math.max(...n); return m * 2 > a.length || (m > 1 && n.filter((k) => k === m).length === m) ? a[n.indexOf(m)] : null; };
+/** The units of a group in the lines they stand in, left to right; something that is not a button ends a line's run. */
+export function rowsOf(units) {
+  const rows = []; let last = null;
+  for (const u of units) {
+    if (u.other) { last = null; continue; }
+    const p = last?.at(-1); if (p && u.x >= p.x + p.w - 1 && Math.min(u.y + u.h, p.y + p.h) - Math.max(u.y, p.y) > Math.min(u.h, p.h) / 2) last.push(u); else rows.push(last = [u]);
+  }
+  return rows;
+}
+const gapsX = (row) => row.slice(1).map((u, i) => u.x - row[i].x - row[i].w), oneKind = (row) => row.every((u) => u.kind === row[0].kind);
+
+/** Boxes in, wrong sizes out: [{ kind, detail, fix? }]. fix: what --fix may try (fix.mjs); without one it is a choice of look, only reported. */
+export function sizeFaults(b, L = LIMITS) {
+  const out = [], say = (kind, detail, fix) => out.push({ kind, detail, fix });
+  for (const g of b.groups) {
+    const rows = rowsOf(g.units);
+    for (const row of rows) {
+      if (row.length < 3) continue; const gaps = gapsX(row);
+      if (oneKind(row)) {
+        const want = usual(gaps), i = want === null ? -1 : gaps.findIndex((x) => Math.abs(x - want) > L.gap);
+        if (i >= 0) say('uneven-gap', `${g.n}: ${row[i].n} | ${row[i + 1].n} are ${r0(gaps[i])}px apart, the others in the row ${r0(want)}px`, { what: 'gap', group: g.sel, unit: row[0].sel, want });
+        for (const d of row.every((u) => u.icon || u.pic) ? ['h', 'w'] : ['h']) {
+          const w = usual(row.map((u) => u[d])), odd = w === null ? null : row.find((u) => Math.abs(u[d] - w) > L.size);
+          if (odd) say('unequal', `${g.n}: ${odd.n} is ${r0(odd[d])}px ${d === 'h' ? 'high' : 'wide'}, the others in the row ${r0(w)}px`, { what: d === 'h' ? 'height' : 'width', group: g.sel, unit: odd.sel, want: w });
+        }
+      }
+      const g0 = mid(gaps), w0 = mid(row.map((u) => u.w)); if (!g.side && row.every((u) => u.icon) && g0 > L.spreadPx && g0 > L.spread * w0) say('spread-row', `${g.n}: ${row.length} buttons ${r0(w0)}px wide stand ${r0(g0)}px apart over ${r0(row.at(-1).x + row.at(-1).w - row[0].x)}px, expected together (gaps up to ${r0(Math.max(L.spreadPx, L.spread * w0))}px)`);
+    }
+    // one under the other
+    const col = g.units.filter((u) => !u.other); if (rows.length >= 3 && rows.every((r) => r.length === 1) && col.length === g.units.length && oneKind(col)) {
+      const gaps = col.slice(1).map((u, i) => u.y - col[i].y - col[i].h), want = usual(gaps), i = want === null ? -1 : gaps.findIndex((x) => Math.abs(x - want) > L.gap);
+      if (i >= 0) say('uneven-gap', `${g.n}: ${col[i].n} | ${col[i + 1].n} are ${r0(gaps[i])}px apart, the others in the column ${r0(want)}px`, { what: 'gap', group: g.sel, unit: col[0].sel, want });
+    }
+  }
+  const main = b.fits ? mainPicture(b) : null;
+  if (main) {
+    if (main.band >= L.band && main.w < L.cover * main.could) say('small-cover', `${main.n} is ${r0(main.w)}px while ${r0(main.band)}px stand empty ${main.where} it, expected about ${r0(main.could)}px`);
+  }
+  const m = margins(b); if (m && Math.abs(m.left - m.right) > L.margin) say('uneven-margin', `the page's margin is ${r0(m.left)}px left (${m.l}) and ${r0(m.right)}px right (${m.r})`);
+  return out;
+}
+/** The page's main picture: the biggest square one inside the window, and the side it could have with the empty bands of its column. */
+export function mainPicture(b) {
+  const inside = b.pics.filter((p) => !p.side && p.y > -1 && p.y + p.h < b.vh + 1 && p.x > -1 && p.x + p.w < b.vw + 1), p = inside.sort((x, y) => y.w * y.h - x.w * x.h)[0]; if (!p) return null;
+  const ls = b.leaves.filter((l) => l.x < p.x + p.w && l.x + l.w > p.x && l.y < b.vh && l.y + l.h > 0 && l.h < b.vh * 0.9).map((l) => [Math.max(0, l.y), Math.min(b.vh, l.y + l.h)]).sort((x, y) => x[0] - y[0]);
+  let at = 0, band = 0, room = 0, where = 'under'; for (const [t, e] of [...ls, [b.vh, b.vh]]) { const d = t - at; if (d >= LIMITS.band) { room += d - 24; if (d > band) { band = d; where = t <= p.y + 1 ? 'over' : 'under'; } } at = Math.max(at, e); }
+  const left = Math.max(0, ...b.leaves.filter((l) => l.x + l.w <= p.x + 1 && l.y < p.y + p.h && l.y + l.h > p.y).map((l) => l.x + l.w)), right = Math.min(b.vw, ...b.leaves.filter((l) => l.x >= p.x + p.w - 1 && l.y < p.y + p.h && l.y + l.h > p.y).map((l) => l.x));
+  return { ...p, band, where, could: Math.min(p.h + room, Math.max(p.w, right - left - 32)) };
+}
+/** What stands furthest left and right on the page (not what scrolls sideways or stays put), when it is a page that uses its width. */
+export function margins(b) {
+  const ls = b.leaves.filter((l) => !l.side && !l.fixed && l.x > b.area.x - 1 && l.x + l.w < b.area.x + b.area.w + 1); if (ls.length < 4) return null;
+  const l = ls.reduce((p, q) => (q.x < p.x ? q : p)), r = ls.reduce((p, q) => (q.x + q.w > p.x + p.w ? q : p)); if (r.x + r.w - l.x < 0.8 * b.area.w) return null;
+  return { left: l.x - b.area.x, right: b.area.x + b.area.w - r.x - r.w, l: l.n, r: r.n };
+}

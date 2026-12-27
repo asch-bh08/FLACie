@@ -116,6 +116,8 @@ class PatientLoadErrorPolicy(private val onServerAway: () -> Unit = {}, private 
     override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val code = (info.exception as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
         if (NetPatience.hopeless(code)) return C.TIME_UNSET
+        // the small copy that the server cannot make: the error goes to the player, which plays the original instead
+        if (StreamQuality.copyWontCome(info.loadEventInfo.uri.toString(), code, info.errorCount)) return C.TIME_UNSET
         // live radio: no retry "from the same byte" (a live stream starts again from now, and the player would read through all it had played to get
         // back there); the error goes to the player, which opens the station afresh (LiveReconnect, owner 13 Dec)
         if (com.ipodemu.library.LiveRadio.isLivePath(info.loadEventInfo.uri.toString())) return C.TIME_UNSET

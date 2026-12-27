@@ -122,6 +122,8 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     public sealed record Head(byte[] Bytes, long Total, string? Type);
     static readonly ConcurrentDictionary<string, (Task<Head?> T, DateTime At)> heads = new();
     public const int MaxHeads = 64;
+    /// <summary>How many starts are held now.</summary>
+    public static int HeadsHeld => heads.Count;
 
     /// <summary>Starts fetching the link's first chunk (HLS: joins its playlist), once per link.</summary>
     public static void Warm(HttpClient http, Link link)

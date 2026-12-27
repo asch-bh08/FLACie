@@ -113,7 +113,7 @@ test('in the background: hung up on, the line cut, all of it as in front', async
   within(await listen('background: hung up, then cut for 5 s', 45, async () => { station.hangUp(); await sl(12_000); await line.lose(5); }), 1.5); await other.close();
 });
 // 4m7 (27 Dec): the faults a listener notices at once, in one long listen: a station that stalls, freezes and hangs up between songs and adverts. No gap, and the name,
-// the cover, the lyrics and the graph go on. Ten minutes in the daily run of everything only; FLACIE_LONG=<seconds> anywhere else.
+// the cover, the lyrics and the graph go with it. Ten minutes in the daily run of everything only; FLACIE_LONG=<seconds> anywhere else.
 const LONG = Number(process.env.FLACIE_LONG || 0), SONGS = ['Aurora Vale - Velvet 1', 'Brass Monkeys - Velvet 9', 'Aurora Vale - Velvet 2'], SONG = 55, ADS = 15;
 test('ten minutes of a station that stalls, drops and has adverts', async () => {
   test.skip(!LONG, 'only in the daily run of everything (FLACIE_LONG)'); test.setTimeout((LONG + 240) * 1000);
@@ -135,16 +135,17 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
       if (!graph && secs > LONG * .7) { graph = true; await page.locator('button[aria-label="Visualisers"]:visible').first().click(); await page.locator('.viz-tile').first().click(); }
       const s = await page.evaluate(async () => { const c = document.querySelector('#viz') as HTMLCanvasElement | null, small = () => { const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d')!; g.drawImage(c!, 0, 0, 32, 32); return [...g.getImageData(0, 0, 32, 32).data]; };
         let light = 0; if (c?.width) { const a = small(); await new Promise((r) => setTimeout(r, 300)); const b = small(); light = b.reduce((n, v, i) => n + Math.abs(v - a[i]), 0); }
-        return { song: document.querySelector('.np-live-song')?.textContent?.trim() ?? '', line: document.querySelector('#lyrics li.cur')?.textContent?.trim() ?? '', art: !!document.querySelector('.player .cover img, .ls .cover img'), light }; });
+        return { song: document.querySelector('.np-live-song')?.textContent?.trim() ?? '', line: document.querySelector('#lyrics li')?.textContent?.trim() ?? '', art: !!document.querySelector('.player .cover img, .ls .cover img'), light }; });
       if (s.song) { named.add(s.song); if (s.line) (lines.get(s.song) ?? lines.set(s.song, new Set()).get(s.song)!).add(s.line); if (!s.art) blank.push(`${secs.toFixed(0)} ${s.song}`); } if (graph) moved += s.light;
       await sl(2000);
     }
     const { gaps, since } = await page.evaluate(() => ({ gaps: (window as any).__gaps as [number, number][], since: (window as any).__since as number }));
     if (since && Date.now() - since > 700) gaps.push([since, Date.now() - since]);
-    const told = `${gaps.length} gaps [${gaps.map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(0)}`).join(', ')}]; done to it: ${did.join(', ')}; named ${[...named].join(', ')}; lines ${[...lines].map(([k, v]) => `${k}: ${v.size}`).join(', ')}; graph ${moved}\n${said.join('\n')}`;
+    const told = `${gaps.length} gaps [${gaps.map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(0)}`).join(', ')}]; done to it: ${did.join(', ')}; named ${[...named].join(', ')}; lyrics ${[...lines].map(([k, v]) => `${k}: ${[...v].join(' | ')}`).join(', ')}; graph ${moved}\n${said.join('\n')}`;
     console.log(told); test.info().annotations.push({ type: 'silence', description: told });
     expect(gaps, `no gap is heard: ${told}`).toEqual([]);
     expect(named.size, `the songs are named as they come: ${told}`).toBeGreaterThanOrEqual(2); expect(blank, 'every song has its cover').toEqual([]);
-    expect([...lines.values()].some((v) => v.size >= 5), `the lyrics go on: ${told}`).toBe(true); expect(moved, `the graph moves: ${told}`).toBeGreaterThan(0);
+    // (this station's tone is no song, so the words cannot be placed in it and stand still: that they follow the sound is 1z-radio-breaks.spec.ts, 1s7)
+    expect(new Set([...lines.values()].flatMap((v) => [...v])).size, `each song has its own lyrics: ${told}`).toBeGreaterThanOrEqual(2); expect(moved, `the graph moves: ${told}`).toBeGreaterThan(0);
   } finally { station.show = null; }
 });

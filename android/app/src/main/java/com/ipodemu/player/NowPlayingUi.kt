@@ -200,7 +200,7 @@ fun NowPlayingScreen(snap: PlayerSnap, nav: PlayerNav) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     Box(
         Modifier.fillMaxSize()
-            .drawBehind { drawRect(Brush.verticalGradient(listOf(sc.top, sc.bottom))) }
+            .drawBehind { if (!nav.grounds.playerCovers) drawRect(Brush.verticalGradient(listOf(sc.top, sc.bottom))) }   // (the Living Sleeve paints its own over it)
             .pointerInput(Unit) {
                 // pulled down, it shrinks into the bar with the finger ([NpPull]; npReveal draws it), the bar already there under it
                 var dragged = 0f

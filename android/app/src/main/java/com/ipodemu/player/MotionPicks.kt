@@ -124,15 +124,17 @@ fun Modifier.npReveal(p: State<Float>, pull: () -> Float = { 0f }, bar: () -> Re
 
 /**
  * The page behind Now Playing sinks back to 92% and blurs (Android 12 and up) as [p] opens it (pick 1B; NpScrim dims it). The blur is drawn
- * only while it moves ([moving]): once open, the player covers the page whole, so nothing is blurred every frame under it.
+ * only while it moves ([moving]): once open, the player covers the page whole ([covered]), so nothing under it is drawn at all: every page used to be, each frame of
+ * the open player, with its covers and grounds (4l1).
  */
 @Composable
-fun Modifier.npSink(p: State<Float>, moving: () -> Boolean): Modifier {
+fun Modifier.npSink(p: State<Float>, covered: () -> Boolean, moving: () -> Boolean): Modifier {
     // (always a layer, also with the animations off: added while the app ran, as they went on again after battery saver, it left the whole page a status bar's
     // height too high, its header under the clock; 24 Dec, chip-rest-android.mjs)
     val blurPx = with(LocalDensity.current) { NpReveal.BLUR_DP.dp.toPx() }
     val blurs = NpReveal.blurs(android.os.Build.VERSION.SDK_INT)
     return this.graphicsLayer {
+        alpha = if (covered()) 0f else 1f
         val v = if (Tweaks.motion) p.value.coerceIn(0f, 1f) else 0f
         if (v == 0f) return@graphicsLayer
         val k = NpReveal.sinkScale(v); scaleX = k; scaleY = k
@@ -140,13 +142,13 @@ fun Modifier.npSink(p: State<Float>, moving: () -> Boolean): Modifier {
     }
 }
 
-/** The 55% scrim over the whole screen behind Now Playing as it opens (pick 1B); it draws nothing while closed. */
+/** The 55% scrim over the whole screen behind Now Playing as it opens (pick 1B); it draws nothing while closed, nor when the player lies over it whole. */
 @Composable
-fun NpScrim(p: State<Float>) {
+fun NpScrim(p: State<Float>, covered: () -> Boolean) {
     if (!Tweaks.motion) return
     Box(Modifier.fillMaxSize().drawBehind {
         val a = NpReveal.scrim(p.value)
-        if (a > 0f) drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = a))
+        if (a > 0f && !covered()) drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = a))
     })
 }
 

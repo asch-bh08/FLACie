@@ -192,6 +192,31 @@
     parts.slice(0, 3).forEach((e, i) => { for (const a of e.getAnimations({ subtree: true })) if (a.animationName && ENTER.test(a.animationName)) a.cancel(); if (on()) e.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: i * 40, easing: ease, fill: "backwards" }); });
   };
 
+  // ---- a page asked for while the mouse rests on its link (4l1, 27 Dec): the server draws it whole for an ordinary address, so
+  // it is asked for that way, over the same line, before the click has gone to the server and back. It then stands there as a page seen before does, until the
+  // live one takes its place. Only pages that read and do nothing else; one at a time; used within half a minute, or forgotten
+  const ASK = /^\/(albums|artists|songs|library|playlists|favorites|genres|recent|stations)?$|^\/(album|artist|playlist|genre|made|all)\/[^/]+$/, FRESH = 30e3;
+  let asked = null, rest = 0;
+  const ask = a => {
+    if (!a || a.target || a.hasAttribute("download") || a.origin !== location.origin || !ASK.test(a.pathname) || a.pathname === location.pathname) return;
+    const url = a.pathname + a.search, have = pages.get(url); if (have && Date.now() - have.when < (have.ahead ? FRESH : OLD)) return;
+    if (asked?.url === url) return; asked?.stop.abort();
+    const mine = asked = { url, stop: new AbortController(), done: null };
+    mine.done = fetch(url, { credentials: "same-origin", headers: { "X-Ahead": "1" }, signal: mine.stop.signal, priority: "high" }).then(async res => {
+      if (!res.ok || res.redirected || !/html/.test(res.headers.get("content-type") || "")) return;
+      const c = new DOMParser().parseFromString(await res.text(), "text/html").querySelector("main.content"), n = c?.getElementsByTagName("*").length ?? 0;
+      if (n < 12 || n > BIG || c.querySelector("[data-testid=page-problem], [aria-busy=true].page-wait, canvas, video, iframe, form, input[type=password]")) return;
+      for (const e of c.querySelectorAll("script, style, link")) e.remove();
+      for (const e of c.querySelectorAll("[id]")) e.removeAttribute("id");
+      c.removeAttribute("id"); c.classList.add("kept-page");
+      for (const i of [...c.querySelectorAll(".detail-head img, .pl-hero img")].slice(0, 4)) { const src = i.getAttribute("src"); if (src) new Image().src = src; }
+      if (!pages.has(url) || pages.get(url).ahead) { pages.set(url, { copy: document.adoptNode(c), h: 0, y: 0, when: Date.now(), ahead: true }); if (pages.size > KEEP) pages.delete(pages.keys().next().value); }
+    }).catch(() => { }).finally(() => { if (asked === mine) asked = null; });
+  };
+  const linkOf = e => e.target?.closest?.("a[href]");
+  document.addEventListener("pointerover", e => { clearTimeout(rest); if (e.pointerType !== "mouse" || navigator.connection?.saveData) return; const a = linkOf(e); if (a) rest = setTimeout(() => ask(a), 80); }, { passive: true });
+  // (not at a press, by finger or mouse: measured 27 Dec, the page asked for then shares the line with the live answer and both came later, Albums 317 ms for 242)
+
   const drop = () => {
     if (!shown) return; const s = shown; shown = null; s.mo.disconnect(); clearTimeout(s.t); clearTimeout(s.late); s.copy.remove(); root.classList.remove("kept-on"); s.m.removeAttribute("style");
   };
@@ -210,8 +235,8 @@
   const lay = (m, copy) => { m.style.cssText = `left:${copy.offsetLeft}px;top:${copy.offsetTop}px;width:${copy.offsetWidth}px`; };
   addEventListener("resize", () => { const s = shown; if (s) { lay(s.m, s.copy); s.h = s.copy.offsetHeight; } }, { passive: true });
   const offer = (url, back, made) => {
-    const p = made ? { copy: made, h: 1, y: 0 } : pages.get(url), m = live(); if (shown || !p || !m || !made && Date.now() - p.when > OLD) return false;
-    m.before(p.copy); lay(m, p.copy); root.classList.add("kept-on");
+    const p = made ? { copy: made, h: 1, y: 0 } : pages.get(url), m = live(); if (shown || !p || !m || !made && Date.now() - p.when > (p.ahead ? FRESH : OLD)) return false;
+    m.before(p.copy); p.h ||= p.copy.offsetHeight; lay(m, p.copy); root.classList.add("kept-on");
     scrollTo({ top: back ? p.y : 0, behavior: "instant" });
     const s = shown = { copy: p.copy, m, h: p.h, from: performance.now(), t: 0, late: 0, press: null, mo: null, frame: !!made, fly: null };
     // ready: as tall as the copy (Home's lower shelves come a moment after its top), or after a while tall enough for what is on the screen; its covers in
@@ -222,7 +247,7 @@
     s.mo = new MutationObserver(news);   // (a page that has become shorter is not waited for longer than that)
     s.mo.observe(m, { childList: true, subtree: true, characterData: true });
     if (came) news();   // (on a quick line the live page is in before the browser has taken its picture of the old one)
-    M.kept = (M.kept || 0) + 1;
+    M.kept = (M.kept || 0) + 1; if (p.ahead) M.ahead = (M.ahead || 0) + 1;
     return true;
   };
   document.addEventListener("click", e => {
@@ -267,7 +292,12 @@
       unname(hero);   // the old page is in the snapshot; the same name must not be on two things in the new one
       drop(); let ready = offer(at(), back);
       // (on a quick line the page itself is there before its frame would be)
-      if (!ready && card) { const here = await new Promise(r => { const t0 = performance.now(), see = () => came ? r(true) : performance.now() - t0 > 70 ? r(false) : setTimeout(see, 8); see(); }), f = !here && frame(card); if (f && offer(at(), back, f)) { ready = true; M.frames = (M.frames || 0) + 1; tint(f, card); } }
+      if (!ready && (card || asked?.url === at())) {
+        const here = await new Promise(r => { const t0 = performance.now(), see = () => came ? r(true) : pages.has(at()) || performance.now() - t0 > 70 ? r(false) : setTimeout(see, 8); see(); });
+        if (!here) ready = offer(at(), back);
+        const f = !here && !ready && frame(card); if (f && offer(at(), back, f)) { ready = true; M.frames = (M.frames || 0) + 1; tint(f, card); }
+      }
+      if (shown && card && !shown.frame && pages.get(at())?.ahead) tint(shown.copy, card);
       // (it waited up to 0.7 s for the new page to settle, holding the old one still meanwhile, so the slide seemed not to happen: 19 Dec audit, 3b1)
       if (!ready) await settled(160, 320);
       const waiting = slides ?? []; slides = null;

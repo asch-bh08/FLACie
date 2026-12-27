@@ -3,6 +3,11 @@
 // The line is slowed by a small relay between the browser and the server, not by the browser: the browser's own throttle leaves the live connection (a
 // WebSocket), which carries every tap, at full speed. Local mock server only. Windows and Linux. About a minute for one build.
 //   --audio <file.flac>  the songs are this file: how soon a real one starts (the mock's own are tiny)
+//   --mouse  a mouse that rests 0.3 s on a link and presses it, instead of a finger
+//   --pages  only the steps between pages
+//   --unasked  the build given as --before gets no page asked for at the press (4l1), so one build shows what that is worth. A finger rests 90 ms on a link
+//   --cpu 4  the browser's processor so many times slower, as a phone's
+//   --stop   a round ends after the step --only names
 //   --trace  after each step, what went over the line and when (> to the server, < back, with sizes as the browser reads them)
 //   new    the page's words are other words than before the tap      whole  nothing in it changed any more and its covers in sight are in
 import { spawn } from 'node:child_process';
@@ -17,7 +22,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { con
 const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('dir')]].filter(([, d]) => d)), LATENCY = +arg('latency', 80), MBIT = +arg('mbit', 10), ROUNDS = +arg('rounds', 3), ITEMS = +arg('items', 13000), ONLY = arg('only', ''), TRACE = process.argv.includes('--trace'), OUT = arg('out', '');
 const { chromium } = createRequire(path.resolve(arg('smoke', path.join(here, '../../tests/web-smoke')), 'package.json'))('@playwright/test');
 const kids = [], dirs = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const clean = () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } }; process.on('exit', clean);
+const clean = () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } }; process.on('exit', clean); for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => process.exit(1));
 const up = async (u) => { for (let i = 0; i < 400; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sleep(100); } throw new Error('not up ' + u); };
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2; };
 const got = {}, put = (w, k, v) => { if (Number.isFinite(v)) ((got[k] ??= {})[w] ??= []).push(v); };
@@ -55,6 +60,9 @@ function relay(from, to) {
 
 // in the page: what happened when, counted from the finger
 const watch = () => {
+  // (--trace: what the page itself saw, in its own time: Playwright hears of a message late and in clumps)
+  const L = window.__line = [], S = WebSocket.prototype.send; WebSocket.prototype.send = function (d) { if (!this.__heard) { this.__heard = 1; this.addEventListener('message', (e) => L.push([performance.now(), '<', e.data.byteLength ?? e.data.length])); } L.push([performance.now(), '>', d.byteLength ?? d.length]); return S.call(this, d); };
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) L.push([e.startTime, 'busy', Math.round(e.duration)]); }).observe({ entryTypes: ['longtask'] }); } catch { }
   const A = window.Audio; window.Audio = function (...a) { const el = new A(...a); (window.__audios ||= []).push(el); return el; }; window.Audio.prototype = A.prototype;
   const words = () => { const m = document.querySelector('.np.ls') ?? document.querySelector('main'); return m ? m.textContent.replace(/\s+/g, ' ').slice(0, 1500) : ''; };
   const covers = () => [...document.images].every((i) => { if (i.complete) return true; const r = i.getBoundingClientRect(); return !(r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth); });
@@ -62,7 +70,7 @@ const watch = () => {
   window.__arm = () => {
     const was = words(), src = sound()?.src; let t0 = 0, last = 0; const r = window.__r = {};
     const ob = new MutationObserver((l) => { if (l.some((m) => m.target.nodeType !== 1 || !m.target.closest('.player, .ls-seek, .topbar'))) last = performance.now(); }); const main = document.querySelector('.app') ?? document.body;
-    const start = (e) => { if (t0) return; t0 = e.timeStamp || performance.now(); last = t0; ob.observe(main, { childList: true, subtree: true, characterData: true }); requestAnimationFrame(look); };
+    const start = (e) => { if (t0) return; t0 = e.timeStamp || performance.now(); window.__t0 = t0; last = t0; ob.observe(main, { childList: true, subtree: true, characterData: true }); requestAnimationFrame(look); };
     const look = () => { const now = performance.now();
       if (r.fresh === undefined && words() !== was) r.fresh = now - t0;
       const s = sound(); if (r.sound === undefined && s && s.src !== src) r.sound = now - t0;
@@ -82,6 +90,8 @@ async function build(which, i) {
   await up(`http://127.0.0.1:${WP}/healthz`); await relay(LP, WP);
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await ctx.addInitScript(watch);
   const page = await ctx.newPage(); page.setDefaultTimeout(9000);
+  if (which === 'before' && process.argv.includes('--unasked')) await page.route(() => true, (r) => r.request().headers()['x-ahead'] ? r.abort() : r.continue());
+  const cdp = await ctx.newCDPSession(page), slow = +arg('cpu', 1), finger = async (l) => { if (process.argv.includes('--mouse')) { await l.scrollIntoViewIfNeeded(); await l.hover(); await sleep(300); await page.mouse.down(); await sleep(90); return page.mouse.up(); } await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(), at = [{ x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 60) }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at }); await sleep(90); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
   let from = 0; const seen = [], note = (...a) => { if (from) seen.push([Date.now() - from, ...a].join(' ')); };
   if (TRACE) {
     page.on('websocket', (ws) => { ws.on('framereceived', (f) => note('<', f.payload.length, f.payload.length < 4000 ? String(f.payload).replace(/[^\x20-\x7e]+/g, ' ').slice(0, 110) : '')); ws.on('framesent', (f) => note('>', f.payload.length, String(f.payload).replace(/[^\x20-\x7e]+/g, ' ').slice(0, 80))); });
@@ -93,25 +103,28 @@ async function build(which, i) {
   const go = async (p) => { await page.goto(web + p); await page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 15000 }); for (const w of ['Done', 'Got it']) { const b = page.getByRole('button', { name: w, exact: true }); if (await b.count()) await b.first().click({ timeout: 1000 }).catch(() => { }); } await sleep(700); };
   const step = async (name, tap, { sound = false } = {}) => {
     if (ONLY && !name.includes(ONLY)) return tap();
-    await page.evaluate(() => window.__arm()); seen.length = 0; from = Date.now(); await tap(); await page.waitForFunction(() => window.__r.over || window.__r.done && (window.__r.sound !== undefined || !window.__needs), null, { timeout: 12000, polling: 50 }).catch(() => { });
+    await page.evaluate(() => window.__arm()); if (slow > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow }); seen.length = 0; from = Date.now(); await tap(); await page.waitForFunction(() => window.__r.over || window.__r.done && (window.__r.sound !== undefined || !window.__needs), null, { timeout: 12000, polling: 50 }).catch(() => { });
     if (sound) await page.waitForFunction(() => window.__r.sound !== undefined, null, { timeout: 5000, polling: 50 }).catch(() => { });
-    const r = await page.evaluate(() => window.__r); if (sound) put(which, `${name}: sound`, r.sound); else { put(which, `${name}: new`, r.fresh); put(which, `${name}: whole`, r.whole); } await sleep(250); if (TRACE) { from = 0; console.log(`--- ${which} ${name}: ${JSON.stringify(r)}\n${seen.slice(0, 40).join('\n')}`); }
+    if (slow > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); const r = await page.evaluate(() => { const sent = window.__line.find((x) => x[1] === '>' && x[0] >= window.__t0); return { ...window.__r, sent: sent && sent[0] - window.__t0 }; }); if (sound) put(which, `${name}: sound`, r.sound); else { put(which, `${name}: asked`, r.sent); put(which, `${name}: new`, r.fresh); put(which, `${name}: whole`, r.whole); } await sleep(250); if (TRACE) { from = 0; console.log(`--- ${which} ${name}: ${JSON.stringify(r)}\n${seen.filter((x) => !/\/art\//.test(x)).slice(0, 60).join('\n')}`);
+      console.log('in the page: ' + (await page.evaluate(() => window.__line.filter((x) => x[0] > window.__t0 - 200).sort((a, b) => a[0] - b[0]).map((x) => [Math.round(x[0] - window.__t0), ...x.slice(1)].join(' ')).slice(0, 60))).join(' | ')); }
+    if (process.argv.includes('--stop')) throw new Error('that was the one step asked for');
   };
-  const tab = (h) => () => page.locator(`.rail-main a[href="${h}"]`).tap();
+  const tab = (h) => () => finger(page.locator(`.rail-main a[href="${h}"]`));
   return { round: async () => {
     if (!/song/.test(ONLY || '')) {   // (only the song steps asked for: the rest is not walked)
     await go('/');
     await step('Library tab', tab('/library'));
-    await step('Songs from Library', () => page.locator('main a[href="/songs"]').first().tap());
+    await step('Songs from Library', () => finger(page.locator('main a[href="/songs"]').first()));
     await step('Back to Library', () => page.evaluate(() => { window.__start?.(); history.back(); }));
-    await step('Albums from Library', () => page.locator('main a[href="/albums"]').first().tap());
-    await step('An album', () => page.locator('main a[href^="/album/"]').nth(2).tap());
+    await step('Albums from Library', () => finger(page.locator('main a[href="/albums"]').first()));
+    await step('An album', () => finger(page.locator('main a[href^="/album/"]').nth(2)));
     await step('Back to Albums', () => page.evaluate(() => { window.__start?.(); history.back(); }));
     await step('Search tab', tab('/search'));
     const box = page.locator('.topbar input, main input[type="search"], main input[type="text"]').filter({ visible: true }).first(); await box.tap(); await sleep(400);
     await step('A letter in Search', () => page.keyboard.type('s')); await step('More letters', () => page.keyboard.type('ong 12', { delay: 60 }));
     await step('Home tab', tab('/'));
     }
+    if (process.argv.includes('--pages')) return;
     await go('/songs');
     await step('A song', () => page.locator('.track button.track-main').nth(3).tap(), { sound: true });
     await step('Next song', () => page.getByRole('button', { name: /^Next/ }).filter({ visible: true }).first().tap(), { sound: true });

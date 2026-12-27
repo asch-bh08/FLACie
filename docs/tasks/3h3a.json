@@ -3,11 +3,11 @@
   {
    "name": "Web, on a computer: the cover itself is behind Now Playing, fading into the page's colour",
    "web": "3h3a-calm-ground.spec, 9 passed here 23 Dec: since 23 Dec 00:59 the calm version: the cover's own colour, dim, even; it moves on Lyrics only",
-   "phone": null
+   "phone": "none: this part is the web's"
   },
   {
    "name": "Phone: the cover itself behind Now Playing the same way",
-   "web": null,
+   "web": "none: this part is the phone's",
    "phone": null
   },
   {
@@ -18,27 +18,27 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "3h3a-calm-ground.spec, 9 passed here 23 Dec: 390, 1366 and 1920 wide, a phone on its side with a real cover; fit.mjs 320 to 2560 found nothing here",
-   "phone": null
+   "phone": "np-edges, GitHub 52082773754, 27 Dec, 30 passed: one even ground to both edges at 320 dp, big text, open fold; np-cards 27 Dec: tablet both ways"
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
+   "web": "4d4-np-speed.spec, 27 Dec, beside the build of 25 Dec on the same PC: at rest 6.1 ms a frame (was 6 to 7), 37 frames a second (was 20); phone size 3.6 ms (was 4.6), 60 frames",
    "phone": null
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "none: no research round since the rules of 25 Dec",
+   "phone": "none: no research round since the rules of 25 Dec"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
    "web": "the page buttons stay where they are from page to page (same spec); a phone on its side has a bigger cover",
-   "phone": null
+   "phone": "none: nothing beyond the ask since the rules of 25 Dec"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: no second reviewer since the rules of 25 Dec; looked at by the account that finished it",
+   "phone": "none: no second reviewer since the rules of 25 Dec; looked at by the account that finished it"
   }
  ]
 }

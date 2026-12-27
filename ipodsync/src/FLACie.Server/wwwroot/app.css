@@ -246,6 +246,10 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
 
 /* ---- YT Music style player: the bar stays under the full-screen view, with a thin progress line across its top ---- */
 body.np-open { overflow: hidden; }
+:root.np-covers body.np-open main.content { visibility: hidden; }   /* (flacie.js: covered whole by the player) */
+/* (what moves there stops too: unseen it was worked out by the page itself, in every frame. A list's rows hang on the scroll, so they come back as they were) */
+:root.np-covers main.content *, :root.np-covers main.content *::before, :root.np-covers main.content *::after { animation-play-state: paused !important; }
+:root.np-covers main.content .tracks > .track, :root.np-covers main.content .dl-sec > .dl-item { animation: none !important; }
 img { -webkit-user-drag: none; user-select: none; }
 .cover, .card, .tile { user-select: none; -webkit-user-select: none; }   /* (a drag across covers selects nothing: 3u6) */
 :root::selection { background: color-mix(in srgb, var(--np-accent, var(--accent)) 45%, transparent); }

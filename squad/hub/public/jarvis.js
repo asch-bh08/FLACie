@@ -1,5 +1,5 @@
 // Jarvis: hold the orb and talk, or type. The Hub answers sit reps and plain orders itself; a model may only suggest orders, and those wait for a Send tap.
-import { $, EASE, ago, btn, calm, clock, el, icon, left, ring, text } from './ui.js';
+import { $, EASE, ago, btn, calm, clock, el, icon, left, ring, text, weekOut } from './ui.js';
 import { halves, short } from './links.js';
 import { compare } from './report.js';
 
@@ -149,7 +149,7 @@ export function jarvis({ api, say: tell, toast, name, colour, state, board, goCh
   let repKey = '';
   function rep() {
     const s = state(), b = board(); if (!s) return;
-    const now = [], back = s.accounts.filter((a) => a.state === 'limit' && a.usage.resetsAt).map((a) => ({ at: Date.parse(a.usage.resetsAt), id: a.id, words: `${name(a.id)} is back`, next: true })), done = (b?.recent ?? []).filter((r) => r.at).map((r) => ({ at: r.at, id: r.by, words: `${r.dropped ? 'Dropped' : 'Finished'}: ${short(r.name, 70)}` }));
+    const now = [], back = s.accounts.filter((a) => a.state === 'limit' && a.usage.resetsAt).map((a) => ({ at: Date.parse(weekOut(a) ?? a.usage.resetsAt), id: a.id, words: `${name(a.id)} is back`, next: true })), done = (b?.recent ?? []).filter((r) => r.at).map((r) => ({ at: r.at, id: r.by, words: `${r.dropped ? 'Dropped' : 'Finished'}: ${short(r.name, 70)}` }));
     now.push(...back.sort((x, y) => y.at - x.at).slice(0, 3), ...done.sort((x, y) => y.at - x.at).slice(0, 5));
     const names = new Map((b?.groups ?? []).flatMap((q) => q.items).map((i) => [i.id, i.name])), cards = s.accounts.map((a) => ({ id: a.id, label: name(a.id), st: a.offline ? 'PC offline' : { 'signed-out': 'Signed out', stopped: 'Stopped', idle: 'Free', working: 'Working', limit: 'Resting', error: 'Problem' }[a.state], on: !a.offline && a.state === 'working', job: a.item ? short(names.get(a.item) ?? a.task ?? '', 60) : '', five: a.usage.fiveHour }));
     const key = JSON.stringify([now, cards, s.done, s.open, s.goal]); if (key === repKey) return; repKey = key;

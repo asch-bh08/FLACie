@@ -10,6 +10,7 @@ import readline from 'node:readline';
 import { ready, release } from './release.mjs';
 import { tool } from './tools.mjs';
 import { Machine } from './machine.mjs';
+import { lead } from './lead.mjs';
 import { fileURLToPath } from 'node:url';
 
 const WIN = process.platform === 'win32';
@@ -44,6 +45,7 @@ export function readEvent(st, ev, now = Date.now()) {
     if (pct !== null) st.usage[key] = pct;
     for (const [w, k] of [['five_hour', 'fiveHour'], ['seven_day', 'weekly']]) { const u = r.unifiedWindows?.[w]?.utilization; if (typeof u === 'number') st.usage[k] = Math.round(u * 100); }
     const w5 = r.unifiedWindows?.five_hour, r5 = w5?.resetsAt ?? w5?.resets_at ?? w5?.reset; if (typeof r5 === 'number') st.usage.resetsAt = iso(r5 * (r5 < 1e12 ? 1000 : 1));
+    const w7 = r.unifiedWindows?.seven_day, r7 = w7?.resetsAt ?? w7?.resets_at ?? w7?.reset ?? (key === 'weekly' ? r.resetsAt : null); if (typeof r7 === 'number') st.usage.weekResetsAt = iso(r7 * (r7 < 1e12 ? 1000 : 1));   // the day the week starts again: resetsAt becomes the runner's next look (4t0)
     const reset = r.resetsAt ? iso(r.resetsAt * (r.resetsAt < 1e12 ? 1000 : 1)) : null;
     if (r.status === 'rejected') { st.usage[key] = 100; st.usage.resetsAt = reset; return 'limit'; }
     if (reset && key === 'fiveHour') st.usage.resetsAt = reset;
@@ -272,7 +274,7 @@ export class Account {
     const s = this.st, now = this.now(); if (this.saving) return;
     if (s.state === 'signed-out' && now - (this.loginAt ?? 0) > 20000) { this.loginAt = now; if (await this.checkLogin() && s.wanted) await this.start(); }
     if (s.state === 'limit' && this.resetPassed() && !this.weekKept()) {
-      s.usage = { fiveHour: null, weekly: s.usage.weekly === 100 ? null : s.usage.weekly, resetsAt: null }; s.state = s.wanted ? 'idle' : 'stopped'; const had = s.item; s.item = null; const kept = s.later ?? []; delete s.later; this.say('its limit has reset'); this.save();
+      s.usage = { fiveHour: null, weekly: s.usage.weekly === 100 ? null : s.usage.weekly, resetsAt: null, weekResetsAt: s.usage.weekResetsAt ?? null }; s.state = s.wanted ? 'idle' : 'stopped'; const had = s.item; s.item = null; const kept = s.later ?? []; delete s.later; this.say('its limit has reset'); this.save();
       if (kept.length) { s.wanted = true; s.state = 'idle'; this.prompt(`Your limit has reset. ${had ? `Your item ${had} may be with another account now: run claim.mjs list. ` : ''}While you were at it, this came in. Do it first, then carry on with the board:\n\n${kept.join('\n\n---\n\n')}${this.where()}`); }
       else if (s.wanted && !this.oneAtATime && this.ahead()) this.idleAt = now;
       else if (s.wanted && !this.oneAtATime) this.prompt(`Your limit has reset. ${had ? `Your item ${had} may have been picked up by another account: run claim.mjs list, and leave it if it is not yours any more. ` : ''}Carry on with the board.${this.where()}`);
@@ -422,7 +424,7 @@ export class Runner {
     const ev = this.events.splice(0, 50), res = this.results.splice(0, 50), ask = this.collect();
     try {
       await this.progress(); const accounts = [...this.accounts.values()].map(({ work, st: { wanted, _claims, later, ...s } }) => ({ ...s, ...(s.state === 'limit' && !wanted && { state: 'stopped' }), ...(work && { work }) }));
-      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, pics: true, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.runs ? { runs: this.runs } : {}), ...(this.ready ? { ready: this.ready } : {}), ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
+      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, pics: true, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.runs ? { runs: this.runs } : {}), ...(this.ready ? { ready: this.ready } : {}), ...(this.lead !== undefined ? { lead: this.lead } : {}), ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
       if (!r.ok) throw new Error(`hub says ${r.status}`);
       const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : []; this.keepPicks(j.picks); this.keepSaid(j.said);
       for (const q of ask) fs.rmSync(q.from, { force: true }); this.requests = this.requests.filter(q => !ask.includes(q));
@@ -564,7 +566,7 @@ export class Runner {
     for (const a of this.accounts.values()) { a.checkLogin().then(on => { if (on && a.st.wanted && a.st.state !== 'limit') return a.start('Carry on with the board.'); }); }
     this.machine = new Machine(this.cfg.host, () => [...this.accounts.values()].filter(a => a.child?.pid).map(a => [a.a.id, a.child.pid])); this.machine.start();
     const every = (ms, f) => setInterval(() => Promise.resolve().then(f).catch(e => console.log(`${iso()} ${e.message}`)), ms);
-    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(20000, () => this.readRuns()); every(20000, () => this.readReady()); every(10 * 60000, () => this.nightWalks()); every(12 * 36e5, () => this.tidy()); setTimeout(() => this.tidy().catch(() => {}), 15 * 60000).unref(); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
+    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(20000, () => this.readRuns()); every(20000, () => this.readReady()); every(20000, () => { if (this.cfg.mainRepo) this.lead = lead(this.cfg.mainRepo, { secret: (t) => SECRET_RE.test(t) }); }); every(10 * 60000, () => this.nightWalks()); every(12 * 36e5, () => this.tidy()); setTimeout(() => this.tidy().catch(() => {}), 15 * 60000).unref(); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
     const bye = async () => { this.watch([]); this.machine.stop(); await Promise.all([...this.accounts.values()].map(a => a.kill())); process.exit(0); };
     process.on('SIGINT', bye); process.on('SIGTERM', bye);
   }

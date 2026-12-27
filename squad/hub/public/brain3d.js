@@ -5,6 +5,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, CustomBlending, DoubleSide, EffectComposer, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh, OneFactor, OneMinusSrcAlphaFactor,
   OrbitControls, PerspectiveCamera, PlaneGeometry, Points, RenderPass, Scene, ShaderMaterial, UnrealBloomPass, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, forceCollide, forceLink, forceManyBody, forceSimulation,
 } from './vendor/three-force.min.js';
+import { atLimit } from './ui.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const len = (v) => Math.hypot(v[0], v[1], v[2]), unit = (v) => { const l = len(v) || 1; return v.map((x) => x / l); };
@@ -206,7 +207,7 @@ export function mountBrain(host, api) {
   // ---------- both worlds: nodes {id, kind, p (where it is drawn), x y z (where it wants to be), r, c, glyph, form} and links {a, b}
   let mode = 'agents', how2 = 'web', query = '', hits = null, marked = null, told = '', only = null, group = null, hot = null, chosen = null, notesKey = '', agentsKey = '';
   const A = { nodes: [], links: [], by: new Map(), sim: null }, N = { nodes: [], links: [], by: new Map(), sim: null, groups: [], folders: [], treeLinks: [] };
-  const world = () => (mode === 'agents' ? A : N), accounts = () => api.getState?.()?.accounts ?? [], rawNotes = () => { const n = api.getNotes?.(); return Array.isArray(n) ? n : n?.notes ?? []; };
+  const world = () => (mode === 'agents' ? A : N), accounts = () => { const s = api.getState?.(), l = s?.lead; return [...(s?.accounts ?? []), ...(l ? [{ id: 'lead', lead: true, label: 'Managing chat', state: l.helpers.some((h) => !h.done) || Date.now() - Date.parse(l.at) < 600000 ? 'working' : 'idle', task: 'Runs the squad and the releases', helpers: l.helpers }] : [])]; }, rawNotes = () => { const n = api.getNotes?.(); return Array.isArray(n) ? n : n?.notes ?? []; };
   const least = (r, px) => Math.max(r, px / Math.max(1, unitPx)); let unitPx = 300; // so a dot never gets too small to see or tap
   const colourOf = (a, i) => (typeof a.colour === 'string' && /^#[0-9a-f]{6}$/i.test(a.colour) ? a.colour : api.colour?.(a.id) ?? COLOURS[i % COLOURS.length]);
 
@@ -326,12 +327,12 @@ export function mountBrain(host, api) {
     root.dataset.mode = m; for (const [k, b] of Object.entries(tabs)) b.setAttribute('aria-pressed', String(k === m)); find.hidden = shapeSeg.hidden = m !== 'notes'; drawLegend(); drawList(); centre = frameBox(); if (id) choose(id); else moveTo(MID, HOME[m], fit, 1.1);
   }
   function setShape(s) { how2 = s; root.dataset.shape2 = s; for (const [k, b] of Object.entries(shapes)) b.setAttribute('aria-pressed', String(k === s)); if (chosen?.startsWith('folder:')) choose(null, false); layNotes(); drawLegend(); wake(4); }
-  const openIt = (n) => { if (!n) return; if (n.kind === 'note') api.openNote?.(n.id); else if (n.kind === 'helper') api.openHelper?.(n.a.id, n.h.id); else if (n.a) api.openAccount?.(n.a.id); };
+  const openIt = (n) => { if (!n) return; if (n.kind === 'note') api.openNote?.(n.id); else if (n.kind === 'helper') n.a.lead || api.openHelper?.(n.a.id, n.h.id); else if (n.a && !n.a.lead) api.openAccount?.(n.a.id); };
 
   // ---------- the card: what this is
   const act = (i, t, f, main) => el('button', { type: 'button', className: `b3-btn ${main ? 'main' : ''}`, onclick: f }, icon(i), el('span', {}, t));
   const stepRow = (f) => el('li', {}, icon(ICONS[f.kind] ? f.kind : 'say'), el('span', {}, el('b', {}, STEPS[f.kind] ?? 'Step'), ` ${brief(f.text, 110)}`));
-  function doing(a, n = 90) { const st = stateOf(a); if (st === 'working') return brief(a.task || a.lastText || (a.item ? `Working on item ${a.item}` : 'Working'), n); if (st === 'limit') return a.usage?.resetsAt ? `At its limit, back in ${left(a.usage.resetsAt)}` : 'At its limit'; return st === 'idle' ? 'Free, waiting for work' : STATES[st][0]; }
+  function doing(a, n = 90) { const st = stateOf(a); if (st === 'working') return brief(a.task || a.lastText || (a.item ? `Working on item ${a.item}` : 'Working'), n); if (st === 'limit') return atLimit(a); return st === 'idle' ? 'Free, waiting for work' : STATES[st][0]; }
   function drawCard() {
     const n = world().by.get(chosen); card.hidden = !n; if (!n) { card.replaceChildren(); return; } const c = `#${n.c.map((v) => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('')}`; card.style.setProperty('--c', c);
     const head = (i, kind, title) => [el('div', { className: 'b3-kind' }, icon(i), el('span', {}, kind)), el('button', { type: 'button', className: 'b3-x', title: 'Close', ariaLabel: 'Close', onclick: () => { choose(null); stage.focus({ preventScroll: true }); } }, icon('close')), el('h3', {}, title)]; let kids;
@@ -339,9 +340,9 @@ export function mountBrain(host, api) {
     else if (n.kind === 'folder') kids = [...head('folder', 'Folder', n.name), el('p', {}, `${many(n.count, 'note')} inside`), n.path && el('p', { className: 'b3-path' }, n.path)];
     else if (n.kind === 'account') {
       const say = el('input', { type: 'text', placeholder: `Tell ${n.name} something`, autocomplete: 'off', maxLength: 4000 }); say.setAttribute('aria-label', `Message to ${n.name}`); const u = n.a.usage ?? {};
-      kids = [...head('hex', `Account, ${STATES[n.st][0].toLowerCase()}`, n.name), el('p', {}, brief(doing(n.a, 160), 160)), el('p', { className: 'b3-soft' }, [n.a.item && `Item ${n.a.item}`, Number.isFinite(u.fiveHour) && `5 hours ${u.fiveHour}%`, Number.isFinite(u.weekly) && `week ${u.weekly}%`, n.a.helpers?.length && many(n.a.helpers.length, 'helper')].filter(Boolean).join(', ')), (n.a.feed ?? []).length > 0 && el('ul', { className: 'b3-steps' }, ...n.a.feed.slice(-3).reverse().map(stepRow)), el('div', { className: 'b3-row' }, act('say', 'Open chat', () => openIt(n), true)),
-        api.send && el('form', { className: 'b3-say', onsubmit: (e) => { e.preventDefault(); const t = say.value.trim(); if (!t) return; api.send(n.a.id, t); say.value = ''; n.flash = U.uTime.value; wake(2); } }, say, el('button', { type: 'submit', className: 'b3-btn', title: 'Send', ariaLabel: 'Send' }, icon('send')))];
-    } else if (n.kind === 'helper') kids = [...head('spark', `Helper of ${nameOf(n.a.name || n.a.label)}${n.h.done ? ', finished' : ''}`, n.name), n.h.last && el('p', {}, brief(n.h.last, 180)), n.h.at && el('p', { className: 'b3-soft' }, ago(n.h.at)), el('div', { className: 'b3-row' }, act('say', 'Open its chat', () => openIt(n), true))];
+      kids = [...head('hex', `${n.a.lead ? 'Not an account' : 'Account'}, ${STATES[n.st][0].toLowerCase()}`, n.name), el('p', {}, brief(doing(n.a, 160), 160)), el('p', { className: 'b3-soft' }, [n.a.item && `Item ${n.a.item}`, Number.isFinite(u.fiveHour) && `5 hours ${u.fiveHour}%`, Number.isFinite(u.weekly) && `week ${u.weekly}%`, n.a.helpers?.length && many(n.a.helpers.length, 'helper')].filter(Boolean).join(', ')), (n.a.feed ?? []).length > 0 && el('ul', { className: 'b3-steps' }, ...n.a.feed.slice(-3).reverse().map(stepRow)), !n.a.lead && el('div', { className: 'b3-row' }, act('say', 'Open chat', () => openIt(n), true)),
+        !n.a.lead && api.send && el('form', { className: 'b3-say', onsubmit: (e) => { e.preventDefault(); const t = say.value.trim(); if (!t) return; api.send(n.a.id, t); say.value = ''; n.flash = U.uTime.value; wake(2); } }, say, el('button', { type: 'submit', className: 'b3-btn', title: 'Send', ariaLabel: 'Send' }, icon('send')))];
+    } else if (n.kind === 'helper') kids = [...head('spark', `Helper of ${nameOf(n.a.name || n.a.label)}${n.h.done ? ', finished' : ''}`, n.name), n.h.last && el('p', {}, brief(n.h.last, 180)), n.h.at && el('p', { className: 'b3-soft' }, ago(n.h.at)), !n.a.lead && el('div', { className: 'b3-row' }, act('say', 'Open its chat', () => openIt(n), true))];
     else kids = [...head(n.kind === 'item' ? 'target' : ICONS[n.f.kind] ? n.f.kind : 'say', n.kind === 'item' ? `What ${nameOf(n.a.name || n.a.label)} is working on` : `A step of ${nameOf(n.a.name || n.a.label)}`, n.name), el('p', {}, n.kind === 'item' ? brief(n.a.task || 'From the open list', 180) : brief(n.f.text, 180)), n.f && el('p', { className: 'b3-soft' }, ago(n.f.at)), el('div', { className: 'b3-row' }, act('say', 'Open chat', () => openIt(n), true))];
     card.replaceChildren(...kids.filter(Boolean)); uiDirty = true;
   }
@@ -360,7 +361,7 @@ export function mountBrain(host, api) {
   function drawList() {
     tell();
     const at = list.contains(document.activeElement) ? document.activeElement.dataset.id : null, y = side.scrollTop; let kids;
-    if (mode === 'agents') { kids = A.nodes.filter((n) => n.kind === 'account').map((n) => el('li', {}, item(n, el('i', { className: 'b3-dot', c: STATES[n.st][1] }), n.name, `${STATES[n.st][0]}. ${n.st === 'working' ? doing(n.a, 80) : ''}`.trim()), el('ul', {}, ...A.nodes.filter((h) => h.kind === 'helper' && h.a.id === n.a.id).map((h) => el('li', {}, item(h, icon(h.h.done ? 'done' : 'spark'), h.name, brief(h.h.last, 70), 'sub')))))); if (!kids.length) kids = [el('li', { className: 'b3-soft' }, 'No account has reported yet.')]; }
+    if (mode === 'agents') { kids = A.nodes.filter((n) => n.kind === 'account').map((n) => el('li', {}, item(n, el('i', { className: 'b3-dot', c: STATES[n.st][1] }), n.name, `${STATES[n.st][0]}. ${n.st === 'working' || n.st === 'limit' ? doing(n.a, 80) : ''}`.trim()), el('ul', {}, ...A.nodes.filter((h) => h.kind === 'helper' && h.a.id === n.a.id).map((h) => el('li', {}, item(h, icon(h.h.done ? 'done' : 'spark'), h.name, brief(h.h.last, 70), 'sub')))))); if (!kids.length) kids = [el('li', { className: 'b3-soft' }, 'No account has reported yet.')]; }
     else {
       const seen = (N.notes ?? []).filter((n) => visible(n) && (!hits || hits.has(n.id)));
       kids = N.groups.map((g) => { const ns = seen.filter((n) => n.k === g.k).sort((a, b) => b.deg - a.deg); if (!ns.length) return null; const show = hits || more.has(g.k.name) ? ns : ns.slice(0, 8), d = el('details', { open: !!hits || !!only || group === g.k.name || more.has(g.k.name), c: g.k.colour }, el('summary', {}, icon(g.k.icon), el('span', {}, g.k.name), el('b', {}, String(ns.length))), el('ul', {}, ...show.map((n) => el('li', {}, item(n, icon(g.k.icon), n.name, many(n.deg, 'link')))), show.length < ns.length && el('li', {}, el('button', { type: 'button', className: 'b3-it sub', onclick: () => { more.add(g.k.name); drawList(); } }, el('span', {}, `Show ${ns.length - show.length} more`))))); return el('li', {}, d); }).filter(Boolean);

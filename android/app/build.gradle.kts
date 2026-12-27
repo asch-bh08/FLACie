@@ -22,6 +22,8 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // debug key so the release build installs over the debug one on the test device; swap for a real key to publish
             signingConfig = signingConfigs.getByName("debug")
+            // -Ptrial: a copy with its own id for speed tests on a real phone: never over an installed FLACie, its own data (4p8)
+            if (project.hasProperty("trial")) { applicationIdSuffix = ".trial"; versionNameSuffix = " trial" }
         }
     }
     compileOptions {

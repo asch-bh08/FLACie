@@ -1807,7 +1807,7 @@ object PlayerOptions { const val LABEL = "Player options"; const val WORDS = "Sp
  * Now Playing's ⋯: the song's own menu, the same as behind its row in any list, and [PlayerOptions]. [panes]: the row under the controls is just More, so Lyrics,
  * Up next, Visualisers and Song info are listed too; [upNext]: Up next has no button of its own here.
  */
-private fun openPlayerMenu(app: App, nav: PlayerNav, t: Track, ctx: android.content.Context, onOpen: (String) -> Unit, panes: Boolean, upNext: Boolean) {
+private fun openPlayerMenu(app: com.ipodemu.App, nav: PlayerNav, t: Track, ctx: android.content.Context, onOpen: (String) -> Unit, panes: Boolean, upNext: Boolean) {
     val again = { openPlayerMenu(app, nav, t, ctx, onOpen, panes, upNext) }
     val named = menuSong(app, t) != null   // (a station that has named no song has nothing else in its menu, so nothing to go back to)
     openTrackSheet(app, nav, t, place = SheetItem(PlayerOptions.LABEL, Glyph.EQ) { openPlayerOptions(app, nav, t, ctx, onOpen, panes, upNext, if (named) again else null) }
@@ -1815,7 +1815,7 @@ private fun openPlayerMenu(app: App, nav: PlayerNav, t: Track, ctx: android.cont
 }
 
 /** The step behind [PlayerOptions]: the pages without a button of their own, the playback, and where else to go. What a row opens comes back here. */
-private fun openPlayerOptions(app: App, nav: PlayerNav, t: Track, ctx: android.content.Context, onOpen: (String) -> Unit, panes: Boolean, upNext: Boolean, back: (() -> Unit)?) {
+private fun openPlayerOptions(app: com.ipodemu.App, nav: PlayerNav, t: Track, ctx: android.content.Context, onOpen: (String) -> Unit, panes: Boolean, upNext: Boolean, back: (() -> Unit)?) {
     val again = { openPlayerOptions(app, nav, t, ctx, onOpen, panes, upNext, back) }
     fun row(label: String, g: Glyph, group: String?, value: String? = null, opens: Boolean = true, icon: (@Composable (Color) -> Unit)? = null, onClick: () -> Unit) =
         SheetItem(label, g, group = group, onClick = onClick).also { it.value = value; it.opens = opens; it.icon = icon }

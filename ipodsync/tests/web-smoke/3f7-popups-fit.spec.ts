@@ -105,6 +105,7 @@ test('a menu that opens under the mouse, and each of its rows opened: nothing ru
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 740, height: 360 }); await album(page);
   await page.locator(MENUS[0][1]).first().click(); const m = page.locator('.song-sheet:not(.m-ghost)'); await expect(m).toBeVisible();
+  await page.mouse.move(1, 1);   // (the real mouse lay on another row of the grown menu, which then took the swell from the one looked at)
   const grown = await m.evaluate(async (e) => {
     const a = e.getAnimations().find((x) => (x as CSSAnimation).animationName === 'k-from-tap') ?? e.animate([{ scale: '.08' }, {}], 200); a.pause(); a.currentTime = 0;
     const row = [...e.querySelectorAll<HTMLElement>('.sm-r')][1], small = row.getBoundingClientRect().width / row.offsetWidth;

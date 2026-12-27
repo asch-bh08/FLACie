@@ -4,6 +4,8 @@ import { test, expect } from '@playwright/test';
 for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844], ['smallest phone', 320, 568], ['tablet', 820, 1180], ['wide window', 1920, 1080]] as const) {
   test(`the song playing has the same cover everywhere (${name})`, async ({ page }) => {
     test.setTimeout(90_000);
+    // (the lab's songs last 3 s: looped, or the next one was on by the time the last places were looked at)
+    await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/login');
     await page.locator('#jf-form summary').click();

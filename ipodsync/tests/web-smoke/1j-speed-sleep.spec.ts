@@ -35,7 +35,7 @@ async function closeMore(page: Page) {
 }
 async function openMore(page: Page) {
   if (!(await menu(page).isVisible())) { await page.locator('.ls-more-btn:visible').first().click(); await expect(menu(page)).toBeVisible(); }
-  await playerOptions(page);   // (4m9: the song's own menu first, the player's rows one step further)
+  await playerOptions(page, 3_000);   // (4m9: the song's own menu first, the player's rows one step further; a menu that was just closing is opened again by who asked)
 }
 const says = async (page: Page, label: string, value: string | RegExp) => {
   // (a choice just made may still be closing the menu: then it is opened again)

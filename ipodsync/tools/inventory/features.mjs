@@ -41,7 +41,7 @@ export const FEATURES = {
     ['Learns from listening', 'Plays, skips and hearts from all your devices steer the picks', 'api:/api/listen + api:/api/played + api:/api/taste/import + job:PlayTrackerSweeper', 'ListenQueue:api/listen'],
     ['Less like this, never pick', 'Tell it what you do not want', 'SongMenu:Never pick this song', 'PlayerUi:"Never pick this song'],
     ['Bring your listening', 'Your history from another music app', 'Settings:TasteImport', 'TasteImportWords: '],
-    ['Rate a song', 'Stars', 'NowPlaying:Rate', 'PlayerUi:"Clear the rating'],
+    ['Rate a song', 'Stars', 'SongMenu:Rate', 'PlayerUi:"Clear the rating'],
     ['Liked songs', 'The heart, the same on every device', 'page:/favorites', 'PlayerUi:"Liked songs'],
     ['Recently played', '', 'page:/recent', 'PlayerUi:"Recent"'],
     ['Private session', 'What you play stays out of your history', 'TopBar:Private session', 'PlayerUi:Private session'],

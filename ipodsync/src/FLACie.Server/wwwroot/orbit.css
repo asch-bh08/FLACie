@@ -1104,10 +1104,10 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .ocap .odial-rows:has(.menu), .opair-row-wrap:has(> .menu) { z-index: 61; }
 /* the dial lives in Home's hero, its own layer (isolation, and a clip while it animates): while a song menu from the dial is open the hero comes up
    over the sections below it, else Browse by mood and Discover drew over the menu's sheet (9 Dec, 800 wide) */
-.home-hero:has(.ocap .menu) { z-index: 100; clip-path: none; }
+.home-hero:has(.menu) { z-index: 100; clip-path: none; }   /* (any song's menu in it: the lists beside the dial have them too, 4n7) */
 /* and where the menu is a sheet from the foot, Home itself (a layer of its own, for the glow behind it) comes over the tab bar and the player, under the top bar: the tabs were drawn
    over the menu's last rows (4n7) */
-@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { main.content:has(.home-hero .ocap .menu) { z-index: 36; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { main.content:has(.home-hero):has(.menu) { z-index: 36; } }
 /* "See all" (owner, 10 Dec: "…"): it was in the cover's accent (red on some covers) and cut off at the card's edge. Now a small ink pill
    that never leaves the card: the heading wraps under the album's name when the line is full */
 .opair-rows-head { flex-wrap: wrap; row-gap: 6px; }

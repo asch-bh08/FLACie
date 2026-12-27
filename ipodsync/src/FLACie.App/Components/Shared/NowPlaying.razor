@@ -394,7 +394,7 @@
                             <button class="ls-slot @(tab == "lyrics" ? "on" : "")" data-help="lyrics" @onclick='() => Open("lyrics")' aria-label="Lyrics" title="Lyrics"><Icon Name="lyrics" Size="24" /></button>
                             <button class="ls-slot ls-slot-viz @(tab == "viz" ? "on" : "")" @onclick='() => Open("viz")' aria-label="Visualisers" title="Visualisers"><Icon Name="wave" Size="24" /></button>
                             <button class="ls-slot ls-slot-info @(tab == "info" ? "on" : "")" @onclick='() => Open("info")' aria-label="Info" title="Info"><Icon Name="info" Size="24" /></button>
-                            @MoreMenu("p", t)
+                            @MoreMenu("p foot", t)
                         </div>
                         @if (tab != "queue" && Player.Repeat != 2 && AfterThis is { } nx2)
                         {
@@ -660,8 +660,9 @@
     string? Mark(Track t) => Carried(t) is { } at && Player.Duration > 0 ? Math.Clamp(at / Player.Duration, 0, 1).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : null;
     public override void Dispose() { StopNudge(); onAirTimer?.Dispose(); if (aura is not null) { _ = StopAura(aura); aura = null; } if (auraSide is not null) { _ = StopAura(auraSide); auraSide = null; } if (timing is not null && timingHooked) timing.Done -= TimingDone; infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
     /// <summary>The "..." menu: drawn beside the heart (PC) and in the phone's lower row; only one of the two is shown, and it opens where it was pressed.</summary>
+    // ([at] is its place, and its classes. Two places may never share one: both their menus were then in the page at once, one of them out of sight, 4n7)
     RenderFragment MoreMenu(string at, Track t) => @<div class="np-more @at">
-        <button class="ls-icon ls-more-btn" data-help="more" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at == "p" ? 24 : 22)" /></button>
+        <button class="ls-icon ls-more-btn" data-help="more" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at[0] == 'p' ? 24 : 22)" /></button>
         @if (more && moreAt == at)
         {
             @* the song's own menu, the same as behind the ⋯ of its row in any list (4m9); what belongs to the player is one row in it that opens beside it,
@@ -671,7 +672,7 @@
     </div>;
     /// <summary>What belongs to the player, not to the song: in the song's menu, under Player options.</summary>
     RenderFragment PlayerRows(string at, Track t) => @<div class="np-rows" role="none">
-        @if (at == "p" && Player.UpNext(1).Any()) { <button role="menuitem" class="sm-r" @onclick='() => { more = false; Open("queue"); }'><Icon Name="queue" Size="20" />Up next</button> }
+        @if (at[0] == 'p' && Player.UpNext(1).Any()) { <button role="menuitem" class="sm-r" @onclick='() => { more = false; Open("queue"); }'><Icon Name="queue" Size="20" />Up next</button> }
         @* there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row (3z5, 23 Dec) *@
         @if (TimingRow(t)) { var moved = LyricsSvc.Nudge(t); <button role="menuitem" class="sm-r" @onclick="() => OpenTiming(t)"><Icon Name="clock" Size="20" />Lyrics timing @if (moved != 0) { <small class="menu-val">@LyricsTiming.Describe(moved)</small> }</button> }
         @* with Share: on a jam or a live station, invite people to it (2h0: "…") *@

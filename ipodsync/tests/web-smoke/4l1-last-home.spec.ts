@@ -90,17 +90,18 @@ test('an account whose sign-in the music server has taken back: signed out here,
   await page.waitForURL((u) => u.pathname.startsWith('/login'), { timeout: 30_000 });
   expect(await page.evaluate(() => localStorage.getItem('flacie.home'))).toBeNull(); expect((await context.cookies(web)).map((c) => c.name)).not.toContain('flacie.who');
   await request.get(`${MOCK}/__revoke`); l.length = 0; await signInHere(page, 'dropped', () => page.evaluate((v) => localStorage.setItem('flacie.home', v), mine)); await live(page);
+  // (the note of the sign-in is written as Home is opened: so once without it, and once with it)
+  for (let i = 0; i < 2; i++) { await page.evaluate((v) => localStorage.setItem('flacie.home', v), mine); await page.goto(web + '/'); await live(page); expect(l).not.toContain(who); }
   expect((await context.cookies(web)).find((c) => c.name === 'flacie.who')!.value).not.toBe(who);   // the same person, another sign-in
-  await page.evaluate((v) => localStorage.setItem('flacie.home', v), mine); await page.goto(web + '/'); await live(page); expect(l).not.toContain(who);
 });
 
 test('the server cannot be reached: the browser says so; signed out, nothing of Home is shown even then', async ({ context }) => {
   const page = await ready(context), l = shown(page), mine = (await page.evaluate(() => localStorage.getItem('flacie.home')))!;
-  cut(); await page.goto(web + '/', { waitUntil: 'commit' }).catch(() => { }); await expect.poll(() => page.evaluate(() => document.querySelector('.app, .home-last') ? 'home' : location.protocol), { timeout: 15_000 }).toBe('chrome-error:');
+  cut(); await page.goto(web + '/', { waitUntil: 'commit' }).catch(() => { }); await expect.poll(() => page.evaluate(() => document.querySelector('.app, .home-last') ? 'home' : location.protocol).catch(() => 'on its way'), { timeout: 15_000 }).toBe('chrome-error:');
   down = false; await page.goto(web + '/'); await live(page); await expect(page.locator('body > .app .home-tri')).toBeVisible();   // back as ever
   await page.evaluate(() => { const f = document.createElement('form'); f.method = 'post'; f.action = '/auth/logout'; document.body.append(f); f.submit(); }); await page.waitForURL(/\/login/);
   await page.evaluate((v) => localStorage.setItem('flacie.home', v), mine); const n = l.length;
-  cut(); await page.goto(web + '/').catch(() => { }); await expect.poll(() => page.evaluate(() => location.protocol)).toBe('chrome-error:'); expect(l.length).toBe(n);
+  cut(); await page.goto(web + '/').catch(() => { }); await expect.poll(() => page.evaluate(() => location.protocol).catch(() => 'on its way')).toBe('chrome-error:'); expect(l.length).toBe(n);
 });
 
 async function signInHere(page: Page, name: string, left: () => Promise<unknown>) {

@@ -77,6 +77,8 @@ async function openNowPlaying() {
   await sleep(2500); u = await read(); const ok = u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(800); u = await read(); }
   return isNp(u) ? u : null;
 }
+// a Play button: named so, and of a button's size (the big cover is named "Play ..." too, and is no button)
+const isPlay = (x) => /^(Play|Pause)( |$)/.test(label(x)) && x.w > 0 && x.w <= 120 * DP && x.h > 0 && x.h <= 120 * DP;
 async function playSomething() {
   await tapNav('Home');
   let u = await read(); if (barNext(u)) return true;

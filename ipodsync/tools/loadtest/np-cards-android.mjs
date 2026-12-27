@@ -173,10 +173,10 @@ const GRAPHS = /^(Ribbons|Round bars|Landscape|Drops|Spectrum|Visualizer|Spectro
 const isSwitch = (x) => /^Breathing cover, (on|off)\b/.test(label(x));
 const graphNode = (u) => u.find((x) => /Tap for all the graphs/.test(x.desc || label(x)));
 const onWall = (u) => u.filter((x) => GRAPHS.test(label(x)) || isSwitch(x) || /^Bit rate, /.test(label(x)));
-/** A finger inside the wall, from its lowest thing up (or from its highest down). */
+/** A finger inside the wall, from its lowest thing up (or from its highest down; never from the screen's top edge, which pulls the phone's own notifications over the app). */
 const wallDrag = async (u, down = false) => {
   const t = onWall(u); if (!t.length) return false;
-  const foot = u.find((x) => label(x) === 'Back to the cover'), x = t[0].cx, low = Math.min(Math.max(...t.map((n) => n.cy)), (foot?.y1 ?? H) - 14 * DP), high = Math.min(...t.map((n) => n.cy)), far = Math.max(low - high, 90 * DP);
+  const foot = u.find((x) => label(x) === 'Back to the cover'), x = t[0].cx, low = Math.min(Math.max(...t.map((n) => n.cy)), (foot?.y1 ?? H) - 14 * DP), high = Math.max(100 * DP, Math.min(...t.map((n) => n.cy))), far = Math.max(low - high, 90 * DP);
   if (down) drag(x, high, x, Math.min(H - 60 * DP, high + far)); else drag(x, low, x, Math.max(60 * DP, low - far));
   await sleep(1100); return true;
 };
@@ -211,7 +211,7 @@ async function graphs(size, wide) {
     u = await onTheWall(await wall() ?? [], (x) => label(x) === name, name === 'Ribbons');
     for (let i = 0; u && W < 800 && i < 4; i++) {   // (a low screen shows two rows, and a tile at the wall's edge is under the song's line: the finger brings this one to the wall's middle)
       const t = onWall(u).find((x) => label(x) === name), foot = u.find((x) => label(x) === 'Back to the cover'), aim = 74 * DP + ((foot?.y1 ?? H * .5) - 74 * DP) / 2; if (!t || Math.abs(t.cy - aim) < 40 * DP) break;
-      const by = Math.max(-130 * DP, Math.min(130 * DP, aim - t.cy)), from = aim - by / 2; sh(`input swipe ${Math.round(W / 2)} ${Math.round(from)} ${Math.round(W / 2)} ${Math.round(from + by)} 1200`); await sleep(900); u = await read();
+      const by = Math.max(-130 * DP, Math.min(130 * DP, aim - t.cy)), from = Math.max(100 * DP, aim - by / 2); sh(`input swipe ${Math.round(W / 2)} ${Math.round(from)} ${Math.round(W / 2)} ${Math.round(from + by)} 1200`); await sleep(900); u = await read();
     }
     const tile = u?.find((x) => label(x) === name); if (!tile) { check(`${size}: ${name} is on the wall`, false, words(dump())); continue; }
     tapNode(tile); await sleep(2000);

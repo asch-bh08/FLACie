@@ -10,6 +10,9 @@ class FavoriteSyncTest {
 
     @Test fun both_sides_kept() = assertEquals(listOf("One", "Two"), titles(FavoriteSync.merge(listOf(f("One", 10)), emptyList(), listOf(f("Two", 20)), emptyList()).first))
 
+    @Test fun the_newest_like_first_and_one_without_a_time_last() =
+        assertEquals(listOf("new", "mid", "old", "none2", "none1"), FavoriteSync.newestFirst(listOf("none1", "new", "old", "none2", "mid"), mapOf("old" to 1L, "mid" to 2L, "new" to 3L)))
+
     @Test fun a_later_removal_elsewhere_removes_it() {
         val (favs, gone) = FavoriteSync.merge(listOf(f("One", 10), f("Two", 10)), emptyList(), emptyList(), listOf(f("One", 50)))
         assertEquals(listOf("Two"), titles(favs)); assertEquals(listOf("One"), titles(gone))

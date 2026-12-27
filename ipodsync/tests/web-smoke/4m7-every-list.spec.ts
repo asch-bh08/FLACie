@@ -53,8 +53,8 @@ test('every playlist is in the Library and on Home, after a restart and after an
     // one more, made through the page, so what FLACie saves itself is in it too
     await page.goto(own.base + '/playlists'); await page.locator('html[data-live]').waitFor({ state: 'attached' });
     await expect(page.locator('.pl-grid').first().locator('.card')).toHaveCount(OWN + 1, { timeout: 30_000 });
-    await page.getByRole('textbox', { name: 'New playlist name' }).fill(MADE); await page.keyboard.press('Enter');
-    await page.waitForURL(/\/playlist\//);
+    await page.getByRole('textbox', { name: 'New playlist name' }).fill(MADE); await page.getByRole('button', { name: 'Create' }).click();
+    await page.waitForURL(/\/playlist\//, { timeout: 15_000 });
     await expect.poll(async () => JSON.stringify(await (await fetch(`${own.mock}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { headers: AUTH })).json()), { message: 'saved' }).toContain(MADE);
 
     await everywhere(page, own.base, 'first', true);

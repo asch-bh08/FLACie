@@ -305,9 +305,9 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                 // Lyrics, More, Info and Add: secondary actions, so they take the bottom strip (above the gesture bar) instead of leaving it empty;
                 // on its side the phone has them at the foot of the controls' column instead; with room for none of them More is beside the heart
                 if (fit.layout != NowPlayingFit.Layout.SIDE) {
-                    // (not on Up next itself, as on the web; repeat one has its own line, counting the times round)
+                    // (not on Up next itself nor beside the first-run tip, as on the web; repeat one has its own line, counting the times round)
                     val again = snap.repeat == RepeatCycle.ONE
-                    val nextUp = if (again || pane == "queue" || !foot.on) null else app.player.upNext(1).firstOrNull()?.second
+                    val nextUp = if (again || pane == "queue" || !foot.on || tip && pane == "art" && fit.tip) null else app.player.upNext(1).firstOrNull()?.second
                     val line = nextUp != null || (again && pane != "queue" && fit.fits)
                     val row = fit.actions != NowPlayingFit.Actions.MORE_ONLY
                     if (line) {

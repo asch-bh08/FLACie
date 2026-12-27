@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3t1** [DONE: by a3, 457b0e176] (owner, 21 Dec ~21:06): So: The lyrics view and the line highlight feel cheap, as do the moving visualizers, on phone and web.
 - [x] **4n2** [DONE: by a3, 457b0e176] (owner, 26 Dec ~18:04): So: Everywhere, web and phone: Jellyfin is shown by its logo alone, never by the word (song rows still write it)
 - [x] **4p5** [DONE: by a3, 457b0e176] (owner, 26 Dec ~21:46): So: Settles 4p4: Jellyfin mark gold beside Hi-Res, green beside FLAC; in every other case (another quality, or no label) both the mark and that label take the page's theme colour, readable on it, instead of grey
 - [x] **4p4** [DONE: by a3, 457b0e176] (owner, 26 Dec ~21:46): So: With 4n2, web and phone, everywhere the two stand side by side (Now Playing, bar, song rows, info, menus): the Jellyfin mark always has the colours of the quality label beside it, gold with Hi-Res, green with FLAC, and so on: same ground, same ink, same outline and height. No label beside it: the quiet grey

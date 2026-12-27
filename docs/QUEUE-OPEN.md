@@ -81,7 +81,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **3u1** (owner, 21 Dec ~21:07): So: A product demo of FLACie with nice animation, plus a categorised list of every feature, on the squad website, so both owner and Claude know what's there.
 - [ ] **3t6** (owner, 21 Dec ~21:06): So: A full sync pass: web, Android and (later) iPhone look and behave the same, each tuned for its platform.
 - [ ] **3t3** (owner, 21 Dec ~21:06): So: Buttons and text shown inconsistently (part of the consistency pass 3s1).
-- [ ] **3t1** (owner, 21 Dec ~21:06): So: The lyrics view and the line highlight feel cheap, as do the moving visualizers, on phone and web.
 - [ ] **3t0** (owner, 21 Dec ~21:02): So: The feature sweep covers EVERY part of the app, including ones nobody listed: e.g. the Listen/'What's this song?' screen glow (doesn't match the app), the Import music page (maybe missing on mobile), searching with Spotify links.
 - [ ] **3s2** (owner, 21 Dec ~20:57): So: Squad app: add a live Jarvis-like assistant that talks back (voice + text), checks on all accounts and gives a sit rep in words, text and visuals; it can forward instructions ('prompt account 1 to do X').
 - [ ] **3s1** (owner, 21 Dec ~20:57): So: Every problem named in one place (clutter, small text above big text, poor phone fit, unclear features, jank, slight changes, inconsistent motion) must be assumed to exist everywhere: check every feature, button, menu and pop-up for each. The core complaint: the app works but feels inconsistent.

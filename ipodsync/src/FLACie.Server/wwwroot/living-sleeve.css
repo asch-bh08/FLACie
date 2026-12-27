@@ -1677,9 +1677,9 @@ body.np-open .dj-bar { display: none; }
 .sm-r:focus-visible, .sm-bar button:focus-visible, .sm-back:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 /* opened with the mouse or a finger no button in a menu wears the keyboard's mark (4n6; flacie.js says which it was) */
 :root[data-by="pointer"] [role="menu"]:focus-visible, :root[data-by="pointer"] [role="menu"] :is(button, a):focus-visible { outline: none !important; }
-.sm-place { margin-top: 8px; padding-block: 8px; } .sm-place small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--dim); }
+.sm-place { margin-top: 8px; padding-block: 8px; } .sm-place small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
 .sm-place + .sm-last { margin-top: 2px; }
-.sm-last { margin-top: 8px; padding-block: 8px; } .sm-last small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--dim); }
+.sm-last { margin-top: 8px; padding-block: 8px; } .sm-last small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
 .sm-p:focus { outline: none; }
 .sm-r.sm-rate { padding-block: 0; padding-right: 2px; } .sm-r.sm-rate > span:not(.stars) { flex: none; } .sm-rate .stars { display: flex; margin-left: auto; } .sm-rate .star { display: grid; place-items: center; width: 34px; height: 44px; padding: 0; }
 /* Play next, Add to queue and Add to playlist, big and side by side over the rows (4h8, 4i1) */

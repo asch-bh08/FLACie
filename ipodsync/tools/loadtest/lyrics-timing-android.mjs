@@ -68,7 +68,7 @@ const inMenu = async (re) => { let u = await menu(); for (let i = 0; i < 6; i++)
 const openTiming = async () => { for (let i = 0; i < 3; i++) { if (at(await look(), CLOSE)) return true; const r = await inMenu(ROW); if (r) { tapNode(r); if (await waitUi((x) => !!at(x, CLOSE), 9000, 600)) return true; } else { key('KEYCODE_BACK'); await sleep(900); } } return false; };
 /** The next song, with the server saying [how] about it. */
 /** Every step of the menu closed: Back goes one step at a time, and what was left open stood over the page for the rest of the walk (27 Dec). */
-const shut = async () => { for (let i = 0; i < 4 && at(await look(), /^Drag to close$/); i++) { await shut(); } };
+const shut = async () => { for (let i = 0; i < 4 && at(await look(), /^Drag to close$/); i++) { key('KEYCODE_BACK'); await sleep(900); } };   /* (it called itself, never pressed Back, and the walk hung until GitHub stopped it: 27 Dec) */
 const nextSong = async (how) => { await shut(); await server(how); key('KEYCODE_MEDIA_NEXT'); await sleep(2500); await pause(); await sleep(800); };
 /** A tap on a line: at which moment of the song it is. */
 const lineAt = async (re) => {

@@ -166,7 +166,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
         item {
             Row(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Txt("Playing from", size = 12f, color = sc.onBgDim)
+                    Txt("Playing from", size = KitTokens.SMALL, color = sc.onBgDim)
                     Txt(from, size = 18f, weight = FontWeight.Bold, maxLines = 2)
                 }
                 // Save: the queue, in play order, as a new playlist; just "Save" when the full words would crush the list's name (QueueFit)
@@ -181,7 +181,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
             Row(Modifier.lively().fillMaxWidth().clickable { on = !on; app.prefs.autoplay = on }.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Txt("Autoplay", size = 15f, weight = FontWeight.SemiBold)
-                    Txt("Add similar songs to the end of the queue", size = 12.5f, color = sc.onBgDim, maxLines = 3)
+                    Txt("Add similar songs to the end of the queue", size = KitTokens.SMALL, color = sc.onBgDim, maxLines = 3)
                 }
                 SwitchPill(on)
             }
@@ -203,7 +203,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
         // Autoplay suggestions still being fetched: display only (not queue items, so the indices and actions above are untouched)
         if (plan.dividerAtEnd) item(key = "ap-divider") { AutoplayDivider() }
         items(plan.pending, key = { "ap-" + it.pending.key }) { PendingDrawerRow(it) }
-        if (before.isNotEmpty()) item(key = "played-divider") { Txt("Played · ${before.size} ${if (before.size == 1) "song" else "songs"}", Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp), size = 12f, weight = FontWeight.Bold, color = sc.onBgDim) }
+        if (before.isNotEmpty()) item(key = "played-divider") { Txt("Played · ${before.size} ${if (before.size == 1) "song" else "songs"}", Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp), size = KitTokens.SMALL, weight = FontWeight.Bold, color = sc.onBgDim) }
         items(before.asReversed(), key = { "played-" + it.first }) { p -> Box(Modifier.alpha(.55f)) { DrawerRow(p.second, current = false) { app.player.skipTo(p.first) } } }
     }
 }
@@ -246,7 +246,7 @@ fun rememberUpNextPlan(next: List<Pair<Int, Track>>, queueCount: Int, queueRev: 
 @Composable
 fun AutoplayDivider() {
     val sc = LocalScheme.current
-    Txt(UpNextMerge.DIVIDER, Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp), size = 12f, weight = FontWeight.Bold, color = sc.onBgDim)
+    Txt(UpNextMerge.DIVIDER, Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp), size = KitTokens.SMALL, weight = FontWeight.Bold, color = sc.onBgDim)
 }
 
 /** A suggestion that is being fetched: cover, title, artist and its tag. Not playable, not removable, not focusable. */
@@ -259,11 +259,11 @@ fun PendingDrawerRow(r: UpNextMerge.PendingRow) {
         RemoteArtImage(p.artUrl, Modifier.size(46.dp), corner = 7.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(p.title, size = 15f, weight = FontWeight.SemiBold, color = sc.onBg, maxLines = 2)
-            Txt(listOf(p.artist, p.album).filter { it.isNotEmpty() }.joinToString(" · "), size = 12.5f, color = sc.onBgDim, maxLines = 2)
+            Txt(listOf(p.artist, p.album).filter { it.isNotEmpty() }.joinToString(" · "), size = KitTokens.SMALL, color = sc.onBgDim, maxLines = 2)
             DownloadTagLine(p.key, null, compact = narrow)
         }
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-        if (p.durationMs > 0 && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(p.durationMs), size = 12.5f, color = sc.onBgDim)
+        if (p.durationMs > 0 && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(p.durationMs), size = KitTokens.SMALL, color = sc.onBgDim)
     }
 }
 
@@ -286,7 +286,7 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(t.title, size = 15f, weight = FontWeight.SemiBold, color = if (current) sc.accent else sc.onBg, maxLines = 2)
             // two lines even in the Fold's narrow panel: one line cut the album off mid-word (fit check, 21 Dec; the owner's no-cut rule)
-            Txt(queueRowSubtitle(t.artist, t.album), size = 12.5f, color = sc.onBgDim, maxLines = 2)
+            Txt(queueRowSubtitle(t.artist, t.album), size = KitTokens.SMALL, color = sc.onBgDim, maxLines = 2)
             // the song lists' label (codec, Hi-Res, ✓ kept offline), as on every list (3k9)
             rememberRowLabel(t)?.let { PlTag(it, if (t.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) }
             DownloadTagLine(t, compact = RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp))
@@ -297,15 +297,15 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
         // only when the title keeps its room: on a phone at big text they squeezed it to nothing, the row went blank and tall (owner, 13 Dec, "Bugg");
         // they are in the row's ⋯ too (Move up / Move down / Remove)
         // (and the row counts, not only the screen: beside the player on a 1000 dp tablet the name had 34 dp left, 26 Dec)
-        if (t.durationMs > 0 && !narrow && !(moves && (cfg.screenWidthDp < 420 || roomW < 480f)) && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(t.durationMs), size = 12.5f, color = sc.onBgDim)
+        if (t.durationMs > 0 && !narrow && !(moves && (cfg.screenWidthDp < 420 || roomW < 480f)) && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(t.durationMs), size = KitTokens.SMALL, color = sc.onBgDim)
         // move up, move down and remove on the row itself, as the web's Up next (plan D6, 13 Dec); quiet, like More
         if (moves) {
             val ink = sc.onBgDim.copy(alpha = sc.onBgDim.alpha * .8f)
             for ((label, go, turn) in listOf(Triple("Move ${t.title} up", onUp, 180f), Triple("Move ${t.title} down", onDown, 0f))) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = label }.then(if (go != null) Modifier.lively().clickable(onClick = go) else Modifier),
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = label }.then(if (go != null) Modifier.lively().clickable(onClick = go) else Modifier),
                     contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DOWN, Modifier.size(16.dp).graphicsLayer { rotationZ = turn }, if (go != null) ink else ink.copy(alpha = ink.alpha * .35f)) }
             }
-            Box(Modifier.lively().size(36.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Remove ${t.title}" }.clickable(onClick = onRemove!!),
+            Box(Modifier.lively().size(40.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Remove ${t.title}" }.clickable(onClick = onRemove!!),
                 contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(16.dp), ink) }
         }
         if (onMore != null) Box(
@@ -316,8 +316,8 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
     }
 }
 
-/** Whether an Up next row has room for its ↑ ↓ ✕: cover and gaps (~70 dp), the title at least 150 dp at the text size, the three (108) and ⋯ (48). */
-object UpNextFit { fun rowMoves(widthDp: Float, fontScale: Float): Boolean = widthDp >= 70f + 150f * fontScale + 108f + 48f }
+/** Whether an Up next row has room for its ↑ ↓ ✕: cover and gaps (~70 dp), the title at least 150 dp at the text size, the three (120) and ⋯ (48). */
+object UpNextFit { fun rowMoves(widthDp: Float, fontScale: Float): Boolean = widthDp >= 70f + 150f * fontScale + 120f + 48f }
 
 /** The line under a queue row's title: artist and album joined by a middle dot (written as · so a file saved in the wrong encoding can never garble it). */
 fun queueRowSubtitle(artist: String, album: String): String = listOf(artist, album).filter { it.isNotEmpty() }.joinToString(" · ")

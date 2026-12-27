@@ -8,7 +8,7 @@
   {
    "name": "Web on a PC and on a phone, and the phone app",
    "web": "fit run 51893173231 green 26 Dec: PC and phone sizes, main and quieter pages, menus and pop-ups",
-   "phone": null
+   "phone": "Seen 26 Dec, five main pages on the emulator, before (run 51883351725: S22, 320) and after (51962478076: S22, big text, Fold open; 0 problems): nothing cut, overlapping or worse"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -20,5 +20,6 @@
    "web": "looked at 26 Dec: sort list at 844x390 is whole and scrolls; picture on the Hub",
    "phone": "looked at 26 Dec: song menu, its More, Rate, queue row and song info at S22 size, stars now a finger wide; before the check found 56 to 63 per shape"
   }
- ]
+ ],
+ "done": true
 }

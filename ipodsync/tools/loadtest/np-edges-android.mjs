@@ -69,4 +69,18 @@ await sleep(1500); bands('Lyrics');
 { const b = foot(/^Visual/); if (!b) { check('the Visualisers button', false); done(); } tapNode(b); await sleep(2500); bands('Visualisers');
   const t = (dump() ?? []).find((x) => label(x) === 'Ribbons'); if (!t) check('a graph to open', false); else {
     tapNode(t); key('KEYCODE_MEDIA_PLAY'); await sleep(2500); bands('Ribbons, playing'); key('KEYCODE_MEDIA_PAUSE'); } }
+
+// ---- the same edges on the smallest phone, with bigger letters, and on an open fold: the graph that is open, then the lyrics ----
+const usual = () => { sh('wm size reset; wm density reset; settings put system font_scale 1.0', { quiet: true }); };
+process.on('exit', usual);
+for (const [name, size, density, font] of [['320', '720x1280', 360, 1], ['320 big text', '720x1280', 360, 1.3], ['S22 big text', '1080x2340', 480, 1.3], ['fold open', '2176x1812', 420, 1]]) {
+  sh(`wm size ${size}; wm density ${density}; settings put system font_scale ${font}`, { quiet: true }); await sleep(5000);
+  const h = Number(size.split('x')[1]), at = async (re) => (await waitUi((v) => v.some((x) => re.test(label(x)) && x.cy > h * .3), 8000, 700))?.find((x) => re.test(label(x)) && x.cy > h * .3);
+  bands(`${name}, as it was left`);
+  // (with little room Lyrics is in the ⋯ of the page)
+  let b = await at(/^Lyrics$/); if (!b) { const more = await at(/^More$|^More options/); if (more) { tapNode(more); await sleep(1500); b = await at(/^Lyrics$/); } }
+  if (!b) { check(`${name}: Lyrics to open`, false, (dump() ?? []).map(label).filter(Boolean).slice(0, 24).join(' | ')); shot(path.join(SHOTS, `no-lyrics-${h}.png`)); continue; }
+  tapNode(b); await sleep(2500); const on = (dump() ?? []).some(line); if (!on) { tapNode(b); await sleep(2500); }
+  check(`${name}: the lyrics are on the page`, (dump() ?? []).some(line)); bands(`${name}, lyrics`);
+}
 done();

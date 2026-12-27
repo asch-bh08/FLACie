@@ -85,8 +85,11 @@ class DjPlayer(private val ctx: Context, private val source: DataSource.Factory,
         if (now < l.stopAt) { watch(); return@Runnable }
         when (l.late(now, ttsReady)) {
             DjLine.Late.PHONE -> { quietClip(); speak(l); watch() }
-            DjLine.Late.WAIT -> watch()
-            DjLine.Late.GIVE_UP -> { Diag.add("dj", "line dropped: its voice was not ready in time (clip ${if (exo?.playbackState == Player.STATE_READY) "ready" else "not loaded"}, phone voice ${if (ttsReady) "ready" else "not ready"})"); stop() }
+            // the clip is slow: the phone's voice, when it may say this line, is woken now, so it is awake when the clip's time is over
+            DjLine.Late.WAIT -> { if (l.mayNeedPhone) wake(); watch() }
+            DjLine.Late.GIVE_UP -> { if (!l.heard) Diag.add("dj", "line dropped: its voice was not ready in time (" + (if (l.phoneVoice) "" else "clip ${if (exo?.playbackState == Player.STATE_READY) "ready" else "not loaded"}, ") +
+                "phone voice ${if (!l.phoneVoice && !l.mayNeedPhone) "not for this line" else if (ttsReady) "ready" else "not ready"})")
+                else Diag.add("dj", "line stopped: it never said it was done"); stop() }
         }
     }
     private var drySince = -1L
@@ -328,6 +331,9 @@ class DjPlayer(private val ctx: Context, private val source: DataSource.Factory,
         tts = TextToSpeech(ctx.applicationContext) { status -> handler.post { setUp(status) } }
     }
 
+    /** The phone's voice will be needed soon (a line it says is being asked for, or a clip is slow): the engine starts now, in its own process. */
+    fun wake() { try { voice() } catch (_: Exception) {} }
+
     /** Says [l] with the phone's voice, now or once the engine is ready. */
     private fun speak(l: DjLine) {
         Diag.add("dj", "said with the phone's own voice${if (ttsReady) "" else " (waiting for it to start)"}")
@@ -344,14 +350,19 @@ class DjPlayer(private val ctx: Context, private val source: DataSource.Factory,
 
     private fun setUp(status: Int) {
         val t = tts ?: return
-        if (status != TextToSpeech.SUCCESS) { ttsReady = false; if (waitingForVoice) stop(); return }
+        if (status != TextToSpeech.SUCCESS) {
+            // let go, so the next line tries the engine again (it was never tried twice)
+            ttsReady = false; try { t.shutdown() } catch (_: Exception) {}; tts = null
+            if (waitingForVoice) stop()
+            return
+        }
         try {
             // a British voice when the phone has one (the DJ is meant to sound like UK radio), else the phone's own language
             if (t.isLanguageAvailable(Locale.UK) >= TextToSpeech.LANG_AVAILABLE) t.setLanguage(Locale.UK)
             t.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(id: String?) { handler.post { val l = line; if (l != null && l.phoneVoice && !l.heard && id == "dj$utter") heard(l) } }
+                override fun onStart(id: String?) { handler.post { val l = line; if (l != null && l.phoneVoice && !l.heard && id == "dj$utter") { Diag.add("dj", "the DJ's voice is playing (the phone's own)"); heard(l) } } }
                 override fun onDone(id: String?) { handler.post { if (line?.phoneVoice == true && id == "dj$utter") stop() } }
                 @Deprecated("Deprecated in Java")
                 override fun onError(id: String?) { handler.post { if (line?.phoneVoice == true && id == "dj$utter") stop() } }
@@ -363,6 +374,10 @@ class DjPlayer(private val ctx: Context, private val source: DataSource.Factory,
             waitingForVoice = false
             val l = line
             if (ttsReady && l != null && l.phoneVoice && !l.heard) speakNow(l) else if (l != null) stop()
+        } else if (ttsReady && waitingForClip) {
+            // it woke after the clip's time was over: it reads the line now, not when the line's last second has passed
+            val l = line
+            if (l != null && l.phoneAwake(SystemClock.uptimeMillis())) { waitingForClip = false; quietClip(); speak(l); watch() }
         }
     }
 

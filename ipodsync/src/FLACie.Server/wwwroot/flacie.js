@@ -4745,7 +4745,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const layout = (tiles, all, h) => {
     const w = tiles.clientWidth;
     for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
-    let best = null; const gap = 14;
+    // rows that far apart no longer look like one block: over 26 px more than usual, one row more is better (two rows stood 100 px apart at 1440x900, 4m6)
+    let best = null; const gap = 14, wider = (d) => d <= 26 ? d : 26 + (d - 26) * 4;
     for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
       tiles.style.setProperty("--cols", c);
       const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
@@ -4753,7 +4754,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
         // too tall: the block grows by what is missing. The covers were made smaller than their columns, down to 92 px with 55 between them (4m6, 26 Dec)
         const spare = h - used, over = Math.max(0, -spare);
-        const cost = (spare < 0 ? over * 1.5 : r === 1 ? spare * 1.5 : spare / (r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
+        const cost = (spare < 0 ? over : r === 1 ? spare * 1.5 : wider(spare / (r - 1))) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
         if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over };
         if (spare < 0) break;
       }

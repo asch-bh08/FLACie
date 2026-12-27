@@ -1162,7 +1162,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 /* the half circle: two tabs over it, Playlists first; a switch (a tab or a sideways swipe) turns the other set in */
 .htri-dial { display: flex; flex-direction: column; align-items: center; gap: 10px; touch-action: pan-y; }
 .htri-tabs { display: flex; gap: 8px; user-select: none; -webkit-user-select: none; }
-.htri-tabs button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 16px; background: none; color: var(--dim);
+.htri-tabs button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 16px; background: none; color: color-mix(in srgb, var(--ink) 18%, var(--dim));
   font: 600 15px var(--k-sans, system-ui, sans-serif); cursor: pointer; transition: background .25s, color .25s; }
 .htri-tabs button.on { background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--ink); }
 .htri-tabs button:disabled { opacity: var(--k-disabled); cursor: default; }

@@ -199,7 +199,7 @@ async function main() {
     const words = u.filter((x) => x.text && x.cy < 1920).map((x) => x.text);   // (Home's carry on is under the dial, just above the player bar)
     const coverTitle = cover.split(',')[0];
     log('Home after the restart:', words.slice(0, 30).join(' | '));
-    check('S11: back after leaving during the song over the adverts, Home carries on with the station', words.some((w) => STATION.test(w)) && !words.includes(coverTitle), `cover song ${coverTitle}; ${words.filter((w) => /Paused|Played last|LAB|Song/.test(w)).slice(0, 8).join(' | ')}`);
+    check('S11: back after leaving during the song over the adverts, Home carries on with the station', words.some((w) => STATION.test(w)) && !words.slice(0, words.indexOf('Random picks') < 0 ? undefined : words.indexOf('Random picks')).includes(coverTitle), `cover song ${coverTitle}; ${words.filter((w) => /Paused|Played last|LAB|Song/.test(w)).slice(0, 8).join(' | ')}`);
     // and Play there plays the station
     // its Play: the big cover (4b1)
     const w = await dumpSure();

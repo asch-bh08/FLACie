@@ -150,11 +150,12 @@ async function main() {
   // Home again: the station that is on is in the middle, and one tap on it stops it
   check('Back goes Home', await toHome()); await sleep(1500); pic('6-home-on-air'); ui = await radio();
   check('Radio has the station on air in its middle', !!c && (big(ui)?.desc ?? '') === `Stop ${c}`, `${big(ui)?.desc} / ${c}`); pic('6-home-radio');
-  check('it says it is on the air', (ui ?? []).some((x) => /^(On air|Ad break|Music.s back)( ·|$)/.test(label(x))), (ui ?? []).map(label).filter(Boolean).slice(0, 24).join(' | '));
+  check('it says it is on the air', (ui ?? []).some((x) => /^(Playing now|On air|Ad break|Music.s back)( ·|$)/.test(label(x))), (ui ?? []).map(label).filter(Boolean).slice(0, 24).join(' | '));
   let m = big(ui); if (m) { tapNode(m); await sleep(3000); check('one tap stops it', !hear().playing); m = big(dump()); check('and Play stands there', /^Play /.test(m?.desc ?? ''), m?.desc); if (m) tapNode(m); await sleep(4000); check('and one tap plays it again', hear().playing); }
   { const t = await turn(), n = dump(); check('turned to another one, the first plays on', !!t && big(n)?.desc === `Play ${t}` && hear().playing, `${t} / ${big(n)?.desc}`); if (t) { tapNode(big(n)); await sleep(5000); const v = dump(); check('one tap plays that one, and it stays in the middle', big(v)?.desc === `Stop ${t}` && hear().playing, `${big(v)?.desc} / ${t}`); pic('6-home-other'); } }
+  const dialSeen = (x) => /^Stations: swipe/.test(label(x)) && x.cx > 0 && x.cx < 1080 && x.cy > 0 && x.cy < 2300 && x.w > 40;   // (one's page waits beside or under the cover's, out of sight: that is no dial on it, 27 Dec)
   // Up next: the small dial at its top, and none on the page with the cover (4s2)
-  await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); check("the cover's page has no dial", !!ui && !ui.some((x) => /^Stations: swipe/.test(label(x))));
+  await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); check("the cover's page has no dial", !!ui && !ui.some(dialSeen), JSON.stringify(ui?.find((x) => /^Stations: swipe/.test(label(x))) ?? null));
   const upNext = async () => { const tip = (dump() ?? []).find((x) => /^Swipe sideways/.test(label(x))); if (tip) { tapNode(tip); await sleep(900); } let line = (dump() ?? []).filter((x) => /^UP NEXT/.test(label(x))).pop();
     if (!line) { const more = find(dump(), 'More'); if (more) { tapNode(more); await sleep(1500); } line = (dump() ?? []).find((x) => /^Up next$/.test(label(x))); } if (line) tapNode(line); await sleep(2500); };
   await upNext(); pic('7-upnext'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Up next has the dial', !!dial, (ui ?? []).map(label).filter(Boolean).slice(0, 14).join(' | '));

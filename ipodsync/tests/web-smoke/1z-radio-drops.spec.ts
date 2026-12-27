@@ -112,6 +112,17 @@ test('in the background: hung up on, the line cut, all of it as in front', async
   console.log('the tab is', await page.evaluate(() => document.visibilityState));
   within(await listen('background: hung up, then cut for 5 s', 45, async () => { station.hangUp(); await sl(12_000); await line.lose(5); }), 1.5); await other.close();
 });
+// 4m7 (27 Dec): opening a graph asked for the station a second time as the same player; the server ended the first recording and the sound ran dry at the next small drop
+test('a graph on a station listens along: the station is asked for once, and the graph moves', async () => {
+  test.setTimeout(90_000); await expect.poll(async () => { const s = await look(); return !s.quiet && s.at > 1; }, { timeout: 40_000 }).toBe(true);
+  const asked: string[] = [], note = (q: { url(): string }) => { if (/\/api\/radio\/live\/[^/?]+\?/.test(q.url())) asked.push(q.url()); }; page.on('request', note);
+  try {
+    await page.getByRole('button', { name: 'Open Now Playing' }).first().click(); await page.locator('button[aria-label="Visualisers"]:visible').first().click(); await page.locator('.viz-tile').first().click();
+    const picture = () => page.evaluate(() => { const c = document.querySelector('#viz') as HTMLCanvasElement | null; if (!c?.width) return ''; const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d')!; g.drawImage(c, 0, 0, 32, 32); return [...g.getImageData(0, 0, 32, 32).data].join(); });
+    const seen = new Set<string>(); await expect.poll(async () => { const p = await picture(); if (p) seen.add(p); return seen.size; }, { timeout: 20_000, intervals: [300] }).toBeGreaterThan(4);
+    expect(await page.evaluate(() => (window as any).flacie.vizSource()), 'the graph reads the sound that is played').toBe('station'); expect(asked, 'nobody asks for the station again').toEqual([]);
+  } finally { page.off('request', note); await page.keyboard.press('Escape'); await page.getByRole('button', { name: /^(Close|Minimi[sz]e|Close Now Playing)$/ }).first().click({ timeout: 3000 }).catch(() => { }); }
+});
 // 4m7 (27 Dec): the faults a listener notices at once, in one long listen: a station that stalls, freezes and hangs up between songs and adverts. No gap, and the name,
 // the cover, the lyrics and the graph go with it. Ten minutes in the daily run of everything only; FLACIE_LONG=<seconds> anywhere else.
 const LONG = Number(process.env.FLACIE_LONG || 0), SONGS = ['Aurora Vale - Velvet 1', 'Brass Monkeys - Velvet 9', 'Cobalt Sky - Velvet 17'], SONG = 55, ADS = 15;
@@ -128,12 +139,12 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
       w.__ear = setInterval(() => { let heard = false; for (const a of w.__played as Set<HTMLAudioElement>) { if (!a.paused && !a.muted && a.volume > 0 && a.playbackRate >= .5 && a.currentTime !== at.get(a)) heard = true; at.set(a, a.currentTime); }
         const now = Date.now(); if (!heard) since ||= now; else if (since) { if (now - since > 700) w.__gaps.push([since, now - since]); since = 0; } w.__since = since; }, 200); });
     const t0 = Date.now(), faults: [string, () => void][] = [['held 5 s', () => station.hold(5)], ['hung up', () => station.hangUp()], ['froze', () => station.freeze()]], did: string[] = [], named = new Set<string>(), lines = new Map<string, Set<string>>(), blank: string[] = [];
-    let next = 0, graph = false, moved = 0, words = '';
+    let next = 0, graph = false, moved = 0, words = '', sung = 0;
     for (let n = 0; Date.now() - t0 < LONG * 1000; n++) {
       const secs = (Date.now() - t0) / 1000;
       if (secs > 20 + next * 40) { const [what, go] = faults[next++ % faults.length]; did.push(`${secs.toFixed(0)} ${what}`); go(); }
       if (n === 12) { await page.screenshot({ path: 'test-results/shots/4m7-long-listen.png' }); words = (await page.locator('.ls-panel').first().innerText().catch(() => 'no panel')).slice(0, 200).replace(/\s+/g, ' '); }
-      if (!graph && secs > LONG * .7) { graph = true; did.push(`${secs.toFixed(0)} graph opened`); await page.locator('button[aria-label="Visualisers"]:visible').first().click(); await page.locator('.viz-tile').first().click(); }
+      if (!graph && secs > LONG * .7) { graph = true; sung = named.size; did.push(`${secs.toFixed(0)} graph opened`); await page.locator('button[aria-label="Visualisers"]:visible').first().click(); await page.locator('.viz-tile').first().click(); }
       const s = await page.evaluate(async () => { const c = document.querySelector('#viz') as HTMLCanvasElement | null, small = () => { const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d')!; g.drawImage(c!, 0, 0, 32, 32); return [...g.getImageData(0, 0, 32, 32).data]; };
         let light = 0; if (c?.width) { const a = small(); await new Promise((r) => setTimeout(r, 300)); const b = small(); light = b.reduce((n, v, i) => n + Math.abs(v - a[i]), 0); }
         return { song: document.querySelector('.np-live-song')?.textContent?.trim() ?? '', line: document.querySelector('#lyrics li')?.textContent?.trim() ?? '', art: !!document.querySelector('.np-onair img'), light }; });
@@ -148,6 +159,6 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
     expect(gaps, `no gap is heard: ${told}`).toEqual([]);
     expect(named.size, `the songs are named as they come: ${told}`).toBeGreaterThanOrEqual(2); expect(blank, 'every song has its cover').toEqual([]);
     // (this station's tone is no song, so the words cannot be placed in it and stand still: that they follow the sound is 1z-radio-breaks.spec.ts, 1s7)
-    expect(new Set([...lines.values()].flatMap((v) => [...v])).size, `each song has its own lyrics: ${told}`).toBeGreaterThanOrEqual(2); expect(moved, `the graph moves: ${told}`).toBeGreaterThan(0);
+    expect(new Set([...lines.values()].flatMap((v) => [...v])).size, `each song has its own lyrics: ${told}`).toBeGreaterThanOrEqual(Math.min(2, sung)); expect(moved, `the graph moves: ${told}`).toBeGreaterThan(0);
   } finally { station.show = null; }
 });

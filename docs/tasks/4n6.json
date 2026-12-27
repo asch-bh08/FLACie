@@ -3,12 +3,12 @@
   {
    "name": "every ... menu starts with its buttons, no head",
    "web": "Song, Now Playing and playlist menus opened at 1440x900 and phone size: they start with their buttons",
-   "phone": null
+   "phone": "Song, search row, album, artist and playlist menus start with their buttons: seen in the pictures of walk 52060190908 at 1de8275cc"
   },
   {
    "name": "no outline round the row or the first button by mouse or finger, a clear one by keyboard",
    "web": "Menu spec (4n7-one-menu, 4n6 part) green in run 52041643179; no outline in the pictures",
-   "phone": null
+   "phone": "No outline round the row or the first button in five menus: seen in the pictures of walk 52060190908 at 1de8275cc"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

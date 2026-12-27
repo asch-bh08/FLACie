@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "the row's menu and Now Playing's menu are one: same buttons, order, words",
-   "web": null,
+   "web": "One SongMenu component behind the row and Now Playing; menu specs green in run 52041643179",
    "phone": null
   },
   {
    "name": "only what belongs to the place is added",
-   "web": null,
+   "web": "Read in the code: only move/remove are added by the place; specs green in run 52041643179",
    "phone": null
   },
   {

@@ -1,0 +1,8 @@
+@* A playlist's picture on a card: the square of four its own page shows, else its one cover (4n1: one playlist, one cover on every page). *@
+@if (art.Count == 4) { <span class="lib-mosaic">@foreach (var a in art) { <Cover ArtKey="@a" Class="square" /> }</span> } else { <Cover ArtKey="@art.FirstOrDefault()" Class="square" /> }
+@code {
+    [Parameter, EditorRequired] public FLACie.Core.Playlist Of { get; set; } = null!;
+    [Parameter, EditorRequired] public FLACie.Core.UserSession Session { get; set; } = null!;
+    IReadOnlyList<string> art = [];
+    protected override void OnParametersSet() => art = Session.PictureOf(Of);
+}

@@ -1,11 +1,10 @@
 /* ==== Design I: Playlists, a playlist and Favourites (docs/waves/plan.md, phase P4). Loaded after design-i.css and design-i-library.css.
    Serif titles with the last word in italics, DM Mono facts, rounded covers with soft shadows, a big accent Play and a tinted Shuffle. ==== */
 
-/* ---- the list: rounded controls, mono counts under the cards ---- */
+/* ---- the list: rounded controls (the counts under the cards are in Library's type since 4n1) ---- */
 .page-head > .btn { border-radius: 14px; min-height: 44px; font-family: var(--sans); font-weight: 700; }
 .page-head > .btn:not(.primary) { background: none; border: 1px solid var(--i-line); }
-.pl-grid .card-sub { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
-.pl-grid .card .cover.square { box-shadow: 0 14px 30px #00000059; }
+.pl-grid .card :is(.cover.square, .lib-mosaic) { box-shadow: 0 14px 30px #00000059; } .pl-grid .card .lib-mosaic .cover.square { box-shadow: none; }
 
 /* ==== A playlist or Favourites, in the look of the Devices page and Now Playing (owner, 26 Nov: "…"). Rounded glass cards with the cover's colours washed in behind (devices.css .dv-card), one kind of outlined round pill for every tag
    (.dv-chip), outlined buttons with an icon and a word (.dv-btn), Play filled with the cover's colour, and the playing row tinted as in Now Playing's

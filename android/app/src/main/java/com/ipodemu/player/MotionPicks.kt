@@ -157,7 +157,7 @@ class CoverFlight(val art: String, val from: Rect, val back: Boolean,
                   /** the one place this flight may land ([PLAYER]: Now Playing's big cover); null: the page's or the card's cover, as before */
                   val into: String? = null, val ms: Int = CoverFly.MS) {
     var target by mutableStateOf<LayoutCoordinates?>(null)
-    /** A playlist page's four covers (its collage): the card's one cover turns into them as it flies up, and back into one on the way home (3c8). */
+    /** A playlist's four covers, the same on its card and its page (4n1): they fly as one picture (3c8). */
     var mosaic by mutableStateOf<List<String>>(emptyList())
     var landed by mutableStateOf(false)
     val p = Animatable(0f)
@@ -168,10 +168,10 @@ object CoverFlights {
     var now by mutableStateOf<CoverFlight?>(null)
 
     /** A tap on a card's cover at [from]: its cover flies to the page it opens (owner, 13 Dec, motion pick 2B). */
-    fun launch(art: String?, from: Spot) {
+    fun launch(art: String?, from: Spot, mosaic: List<String> = emptyList()) {
         if (!Tweaks.motion || art == null) return
         val r = from.rect() ?: return
-        now = CoverFlight(art, r, back = false)
+        now = CoverFlight(art, r, back = false).also { it.mosaic = mosaic }
     }
 
     /** Back from that page: the header's cover flies home to its card. */
@@ -205,7 +205,7 @@ fun Modifier.coverFlightEnd(art: String?, home: Boolean, mosaic: List<String> = 
 /**
  * An album page's big cover: where the flight in lands, and where the flight home starts when Back leaves the page ([nav] one shorter). A playlist's
  * four-cover square is the same (owner, 19-20 Dec, 3c8: "…"): it
- * opened with nothing flying, so its [mosaic] now takes the flight too, the card's cover turning into the four as it lands.
+ * opened with nothing flying, so its [mosaic] now takes the flight too.
  */
 @Composable
 fun Modifier.albumHeaderCover(art: String?, nav: PlayerNav, mosaic: List<String> = emptyList()): Modifier {
@@ -245,10 +245,8 @@ fun CoverFlightLayer(into: String? = null) {
     Box(Modifier.fillMaxSize().spot(me)) {
         val four = f.mosaic
         if (four.size != 4) ArtImage(f.art, fly, corner = corner)
-        // a playlist's collage: the one cover fades into its four as it flies up to the page (and the four into one on the way home to the card)
         else Box(fly.clip(RoundedCornerShape(corner))) {
-            ArtImage(f.art, Modifier.fillMaxSize(), thumb = true, corner = 0.dp)
-            Column(Modifier.fillMaxSize().graphicsLayer { alpha = CoverFly.mosaicAlpha(f.p.value, f.back) }) {
+            Column(Modifier.fillMaxSize()) {
                 for (r in 0..1) Row(Modifier.weight(1f)) {
                     for (k in 0..1) ArtImage(four[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)
                 }

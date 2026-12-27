@@ -901,7 +901,7 @@
             var song = OnAirTrack(oa);
             lyricsFor = song.Path; lyricsLoading = true; lyrics = null; lyricsPushed = null;
             await InvokeAsync(StateHasChanged);
-            var words = await LyricsSvc.GetAsync(song, Session.Jellyfin);
+            var words = await LyricsSvc.GetAsync(Lib.Find(oa.Title, oa.Artist) ?? song, Session.Jellyfin);   // (your own copy's words first, as its cover: by name alone they were not found, 4m7)
             // timed words follow the song from when it started on air (owner, 14 Dec: "…"); without a start, plain
             var shift = LiveShift(t);
             if (lyricsFor == song.Path) { lyrics = words is null ? null : words.Synced && shift is not null ? words : words with { Synced = false }; untimed = words is { Synced: true } && shift is null; nudge = LyricsSvc.Nudge(t); auto = shift ?? 0; lyricsLoading = false; }

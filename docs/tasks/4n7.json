@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "one menu at a time, solid, on top of everything",
-   "web": null,
+   "web": "Playlist page's menu pictured: solid, over the rows, nothing through it",
    "phone": null
   },
   {
    "name": "a check opens every pair of menus after each other",
-   "web": null,
+   "web": "4n7-one-menu.spec.ts opens every pair on each page; green in run 52041643179",
    "phone": null
   },
   {

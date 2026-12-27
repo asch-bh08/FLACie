@@ -7,6 +7,8 @@ export const freePort = () => new Promise((ok) => { const s = net.createServer()
 
 /** A station on the clock: every listener hears the same sound at the same moment, a new one gets the last ten seconds at once, then a piece every half second. */
 export class Station {
+  /** What the station names at a second of its sound: "Artist - Song", or null while it has adverts. Not set: it names nothing at all. (4m7) */
+  show = null;
   t0 = Date.now() - 20_000; heldUntil = 0; joins = 0; joinedAt = 0; on = new Set(); server = null; port = 0;
   /** [ffmpeg]: the program that makes the sound. [country]: where the station is; Search on the phone names only those of the phone's own country. [names]: more than one station, all with the same sound. */
   constructor(ffmpeg = 'ffmpeg', country = 'GB', names = ['Lab Drops FM']) {
@@ -19,7 +21,17 @@ export class Station {
   piece(from, to) { const o = []; for (let a = from; a < to;) { const i = a % this.sound.length, n = Math.min(to - a, this.sound.length - i); o.push(this.sound.subarray(i, i + n)); a += n; } return Buffer.concat(o); }
   send(l) {
     if (l.frozen || Date.now() < this.heldUntil) return;
-    const to = this.now(); if (to > l.at) { l.res.write(this.piece(l.at, to)); l.at = to; }
+    const to = this.now(); if (to > l.at) { l.res.write(l.named ? this.named(l, to) : this.piece(l.at, to)); l.at = to; }
+  }
+  /** The same sound with the station's words between it, after every 16000 bytes, as Icecast sends them; adverts marked as Bauer's stations do. */
+  named(l, to) {
+    const o = [];
+    for (let a = l.at; a < to;) {
+      const n = Math.min(to - a, PER - l.since); o.push(this.piece(a, a + n)); a += n; l.since += n;
+      if (l.since < PER) continue;
+      l.since = 0; const now = this.show(a / PER), t = Buffer.from(now === null ? "StreamTitle='';adw_ad='true';" : `StreamTitle='${now}';`), k = Math.ceil(t.length / 16), m = Buffer.alloc(1 + k * 16); m[0] = k; t.copy(m, 1); o.push(m);
+    }
+    return Buffer.concat(o);
   }
   async open() {
     this.port = await freePort();
@@ -29,8 +41,9 @@ export class Station {
         return res.end(req.url.includes('/stations/') ? JSON.stringify(this.names.map((name, i) => ({ stationuuid: `lab-drops${i || ''}`, name, url_resolved: this.real ?? `http://127.0.0.1:${this.port}/live${i || ''}`, favicon: '', tags: 'dance', country: 'The United Kingdom Of Great Britain And Northern Ireland',
           countrycode: this.country, language: 'english', codec: /aac/.test(this.real ?? '') ? 'AAC' : 'MP3', bitrate: 128, votes: 900 - i, lastcheckok: 1 }))) : '[]');
       }
-      this.joins++; this.joinedAt = Date.now(); res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-br': '128' }); res.flushHeaders();
-      const l = { res, at: Math.max(0, this.now() - 10 * PER), frozen: false }; this.on.add(l); req.on('close', () => this.on.delete(l)); this.send(l);
+      this.joins++; this.joinedAt = Date.now(); const named = !!this.show && req.headers['icy-metadata'] === '1';
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-br': '128', ...(named ? { 'icy-metaint': String(PER) } : {}) }); res.flushHeaders();
+      const l = { res, at: Math.max(0, this.now() - 10 * PER), frozen: false, named, since: 0 }; this.on.add(l); req.on('close', () => this.on.delete(l)); this.send(l);
     }).listen(this.port, '127.0.0.1');
     const t = setInterval(() => { for (const l of this.on) this.send(l); }, 100); this.server.on('close', () => clearInterval(t));
   }

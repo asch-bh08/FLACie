@@ -167,10 +167,14 @@ public class SearchLayoutTests
     }
 
     // owner, 16 Dec: playlists have a picture of their own in search: four of their covers as one, never the same one twice
-    [Fact] public void A_playlists_picture_is_four_different_covers_or_just_the_first()
+    // and 27 Dec, 4n1: the one rule every page draws it by, one cover per album, two or three going round
+    [Fact] public void A_playlists_picture_is_the_same_square_of_its_albums_everywhere()
     {
-        Assert.Equal(new[] { "a", "b", "c", "d" }, SearchLayout.ListArt(["a", null, "a", "b", "c", "d", "e"]));
-        Assert.Equal(new[] { "a" }, SearchLayout.ListArt([null, "a", "b", "b"]));
-        Assert.Equal(new string?[] { null }, SearchLayout.ListArt([]));
+        Track T(string album, string? art) => new("/m/" + album + art, "t" + art, "x", album == "0" ? "" : album, "x", 1, 1, 200_000, 2018, art, 0, TrackSource.Nas);
+        Assert.Equal(["a", "b", "c", "d"], SearchLayout.Picture([T("A", "a"), T("0", null), T("A", "a2"), T("B", "b"), T("C", "c"), T("D", "d"), T("E", "e")]));
+        Assert.Equal(["a", "b", "b", "a"], SearchLayout.Picture([T("A", "a"), T("B", "b")]));
+        Assert.Equal(["a", "b", "c", "a"], SearchLayout.Picture([T("A", "a"), T("B", "b"), T("C", "c")]));
+        Assert.Equal(["a"], SearchLayout.Picture([T("A", "a"), T("A", "a2")]));
+        Assert.Empty(SearchLayout.Picture([T("A", null)]));
     }
 }

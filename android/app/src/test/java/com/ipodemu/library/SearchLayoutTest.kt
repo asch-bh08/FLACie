@@ -180,13 +180,6 @@ class SearchLayoutTest {
     @Test fun aRemixIsTheTopResultWhenTheSearchSaysRemix() =
         assertEquals(0, SearchLayout.catalogTop("love is all around remix", null, listOf("Love Is All Around (Jk Donado Remix)", "Love Is All Around"), catalogArtists = listOf("jkdonado", "DJ BoBo")))
 
-    // owner, 16 Dec: playlists have a picture of their own in search: four of their covers as one, never the same one twice (as the web)
-    @Test fun aPlaylistsPictureIsFourDifferentCoversOrJustTheFirst() {
-        assertEquals(listOf("a", "b", "c", "d"), SearchLayout.listArt(listOf("a", null, "a", "b", "c", "d", "e")))
-        assertEquals(listOf("a"), SearchLayout.listArt(listOf(null, "a", "b", "b")))
-        assertEquals(listOf<String?>(null), SearchLayout.listArt(emptyList()))
-    }
-
     // 4a5, 23 Dec: the four covers on a playlist's page are four albums', also when every song has a picture key of its own
     @Test fun aPlaylistsPageShowsOneCoverFromEachAlbum() {
         fun t(i: Int, album: String, art: String?) = Track("p$i", "Song $i", "A", album, "A", "", i, 1, 1000, 2020, true, art, 0, 0)

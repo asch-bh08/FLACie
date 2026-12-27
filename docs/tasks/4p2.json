@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "Retro's lyrics at the same line as Now Playing, also after a jump and a skip",
-   "web": null,
+   "web": "Retro's line held against the sung line, also after a jump and a skip: passed here",
    "phone": null
   },
   {
    "name": "a test holds them together",
-   "web": null,
+   "web": "4p2-retro-in-step.spec.ts, 2 passed here",
    "phone": null
   },
   {

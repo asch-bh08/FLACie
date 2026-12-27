@@ -54,15 +54,15 @@ await sleep(1500);
 
 const stats = await (await fetch(`${MOCK}/__stats`)).json().catch(() => ({}));
 const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=400`, { headers: { authorization: 'MediaBrowser Token="mock-token"' } })).json().catch(() => ({}))).Items ?? [];
-const it = items.find((x) => x.Name === title); console.log(`song ${title} id ${it?.Id} album ${it?.AlbumId} first asked ${stats.streamOrder?.[0] ?? '?'}; page ${Math.round(1080 / DP)} dp wide, bars ${Math.round(UP / DP)} and ${Math.round(DOWN / DP)} dp`);
+const it = items.find((x) => x.Name === title); console.log(`NUMBER song ${title} id ${it?.Id} album ${it?.AlbumId} first asked ${stats.streamOrder?.[0] ?? '?'}; page ${Math.round(1080 / DP)} dp wide, bars ${Math.round(UP / DP)} and ${Math.round(DOWN / DP)} dp`);
 
 const pages = {};
 for (const [name, button] of [['cover', null], ['lyrics', /^Lyrics$/], ['visuals', /^Visualisers$/], ['info', /^Song info$/]]) {
   if (button) { const b = foot(button); if (!b) { check(`the ${name} button`, false); continue; } tapNode(b); await sleep(2500); }
   const u = dump() ?? [], { out, play, prev } = parts(u, title), s = pixels(); pages[name] = out;
   shot(path.join(SHOTS, `twin-${name}.png`));
-  console.log(`${name}: ${Object.entries(out).map(([k, v]) => `${k} ${v.join(',')}`).join(' | ')}`);
-  console.log(`${name} colours: edge ${[.02, .25, .5, .75, .97].map((f) => s.edge(f).join(',')).join(' ')}${play ? `, play ${s.px(play.x1 + play.w * .15, play.cy).join(',')}` : ''}${prev ? `, previous ${s.px(prev.x1 + prev.w * .12, prev.cy).join(',')}` : ''}`);
+  { const all = Object.entries(out).map(([k, v]) => `${k} ${v.join(',')}`); for (let i = 0; i < all.length; i += 6) console.log(`NUMBER ${name}: ${all.slice(i, i + 6).join(' | ')}`); }   // (NUMBER: read from the run's public page, at most 160 letters a line)
+  console.log(`NUMBER ${name} colours: edge ${[.02, .25, .5, .75, .97].map((f) => s.edge(f).join(',')).join(' ')}${play ? `, play ${s.px(play.x1 + play.w * .15, play.cy).join(',')}` : ''}${prev ? `, previous ${s.px(prev.x1 + prev.w * .12, prev.cy).join(',')}` : ''}`);
 }
 const near = (a, b, d) => a && b && a.every((v, i) => Math.abs(v - b[i]) <= d);
 for (const k of ['close', 'settings', 'lyrics', 'visuals', 'info', 'more']) check(`${k} stands still on every page`, Object.values(pages).every((p) => near(p[k], pages.cover[k], 1)), Object.values(pages).map((p) => p[k]?.join(',') ?? 'none').join(' / '));

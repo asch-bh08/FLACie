@@ -151,7 +151,7 @@ async function judged() {
   }
   await play(false);
   if (PLAYER) {
-    const isNp = (u) => has(u, 'Close Now Playing'), theBar = () => there(/\. Open Now Playing$/, 'the bar'), at = await theBar();
+    const isNp = (u) => has(u, 'Close Now Playing'), theBar = async () => ({ ...(await there(/\. Open Now Playing$/, 'the bar')), cx: 290 }), at = await theBar();
     const open = async () => { for (let i = 0; i < 4; i++) { if (isNp(dump() ?? [])) return; tapAt(at.cx, at.cy); await sleep(1800); } throw new Error('Now Playing does not open; ' + onScreen()); };
     await menu('Now Playing opened', theBar, isNp);
     await menu('Now Playing closed', () => there(/^Close Now Playing$/, 'its Close'), (u) => !isNp(u) && u.some((n) => /\. Open Now Playing$/.test(label(n))), open, () => { });
@@ -217,7 +217,7 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of ((r + SWAP) % 2 ? [...APKS].r
   }
   if (taps) console.log(`NOTE ${name}: ${taps} of the flings came as a tap`);
   // the player growing out of the bar, its cover flying into the big one (24 Dec: the flight no longer lays the whole app out twice)
-  await openEach(name, 'player opened', () => there(/\. Open Now Playing$/, 'the bar'), (u) => has(u, 'Close Now Playing'));
+  await openEach(name, 'player opened', async () => ({ ...(await there(/\. Open Now Playing$/, 'the bar')), cx: 290 }), (u) => has(u, 'Close Now Playing'));   // (on the song's name: the bar's middle is the DJ's button)
   await nav('Home'); await sleep(2500);
   await openEach(name, 'account', () => there(/^Account(:|$)/, 'the account button'), (u) => has(u, 'Sign out'));
   if (mediaSession().state !== 3) console.log(`NOTE ${name} round ${r + 1}: the song had stopped before the end`);

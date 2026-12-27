@@ -121,7 +121,11 @@ try {
   // 4p2: the lyrics on the iPod came after the voice. When each line comes is held against where the app says the song is; the mock's lines are 2.5 s apart, the first at 0.5 s
   const playing = () => until(`JSON.parse(window.flacieAndroid.call('state', '')).pl`, 15_000);
   // (from the menus by its own row Now Playing: the middle button pressed down through them picks another song on its way, and that one was never moved, 27 Dec)
-  const wordsPage = async () => { await js(`${q('ipod-keys')}?.focus()`); if (!await js(`return !!${q('ipod-np')} || !!${q('ipod-lyrics')}`)) { await home(); if ((await rows()).some((x) => /^Now Playing/.test(x))) await open('Now Playing'); } for (let i = 0; i < 16; i++) { if (await js(`return !!${q('ipod-lyrics')}`)) return true; await press('Enter', 900); } return false; };
+  const wordsPage = async () => { await js(`${q('ipod-keys')}?.focus()`); if (!await js(`return !!${q('ipod-np')} || !!${q('ipod-lyrics')}`)) { await home(); if ((await rows()).some((x) => /^Now Playing/.test(x))) await open('Now Playing'); }
+    // a song just skipped to has its lyrics still on the way (LRCLIB is asked over the open internet before the server's own are taken): the middle button passes the words by until they are
+    // there, and sixteen presses were over before that, "no words page; at 16 s" (52131544031). So they are waited for first, and how long that took is said
+    const t0 = Date.now(), have = await until(`document.querySelector('[data-testid=ipod-np]')?.dataset.words === '1' || !!document.querySelector('[data-testid=ipod-lyrics]')`, 45_000); console.log(`NUMBER Retro's lyrics were there after ${Date.now() - t0} ms${have ? '' : ': never came'}`);
+    for (let i = 0; i < 16; i++) { if (await js(`return !!${q('ipod-lyrics')}`)) return true; await press('Enter', 900); } return false; };
   const middle = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
   /** How far off its turn each line came, in ms (over 0: late; a quarter second early is meant, as on Now Playing), from this moment of the song on. */
   const late = async (what, from) => {

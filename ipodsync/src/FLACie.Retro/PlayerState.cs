@@ -5,7 +5,7 @@ namespace FLACie.Server;
 
 /// <summary>The player for one browser tab: the queue lives here, the audio element in flacie.js plays it. Audio comes
 /// from /stream on this server; covers from /art. It is also the <see cref="IPlayerHost"/> that Connect and Jams drive.</summary>
-public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : IPlayerHost, IAsyncDisposable
+public sealed partial class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : IPlayerHost, IAsyncDisposable
 {
     /// <summary>What makes the sound: the page's audio element (flacie.js), or the host's own player (the Android app's media service).</summary>
     readonly IPlayerOutput audio = output ?? new PageOutput(js);
@@ -1389,11 +1389,13 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         int? hour = null;
         try { hour = DjSwitches.LocalTime(DateTime.UtcNow, await BrowserOffsetAsync()).Hour; } catch (Exception) { }
         var ticket = AskGate.Begin();
-        var a = await ask(s, text, Current?.Path, recent.ToList(), new DjAskPlace(hour, DjSurface), ct);
+        var a = await ask(s, text, Current?.Path, recent.ToList(), new DjAskPlace(hour, DjSurface, SceneNow()), ct);
         if (!AskGate.Answer(ticket)) return null;
         var hands = new AskPlayer(this, s); MovedAway = false;
         carryingOut = true;
+        var before = TakeBefore(s, a);
         try { await DjAskRunner.RunAsync(hands, a); } finally { carryingOut = false; }
+        KeepBefore(s, before, a);
         // what only this player knows (the next song, the speaker it found) is said with the rest
         if (hands.Said.Count > 0) { a = a with { Say = string.Join(" ", hands.Said.Prepend(a.Say).Where(x => x.Length > 0)) }; a = RetroHost.DjVoice?.Invoke(s, a) ?? a; }
         await DjAnswerAsync(s, a);
@@ -1562,6 +1564,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             case "deleteplaylist":
                 if (s.Playlists.FirstOrDefault(x => x.Name.Equals(arg, StringComparison.OrdinalIgnoreCase)) is { } gone) s.DeletePlaylist(gone.Id);
                 return null;
+            case DjQueueWords.Remove: return await QueueRemoveAsync(arg);
+            case DjQueueWords.Move: return QueueMove(arg);
+            case DjQueueWords.Undo: return await UndoAsync(s);
             default: return PageControl is { } page ? await page(what, arg) : "I can’t do that one here.";
         }
     }

@@ -91,7 +91,7 @@ async function build(which, i) {
     FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
   await up(`http://127.0.0.1:${WP}/healthz`); await relay(LP, WP);
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await ctx.addInitScript(watch);
-  const page = await ctx.newPage(); page.setDefaultTimeout(9000);
+  const page = await ctx.newPage(); page.setDefaultTimeout(/opened/.test(ONLY || '') ? 30000 : 9000);
   if (which === 'before' && process.argv.includes('--unasked')) await page.route(() => true, (r) => r.request().headers()['x-ahead'] ? r.abort() : r.continue());
   const cdp = await ctx.newCDPSession(page), slow = +arg('cpu', 1), finger = async (l) => { if (process.argv.includes('--mouse')) { await l.scrollIntoViewIfNeeded(); await l.hover(); await sleep(300); await page.mouse.down(); await sleep(90); return page.mouse.up(); } await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(), at = [{ x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 60) }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at }); await sleep(90); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
   let from = 0; const seen = [], note = (...a) => { if (from) seen.push([Date.now() - from, ...a].join(' ')); };
@@ -116,13 +116,13 @@ async function build(which, i) {
   // had running for it is stopped first, as it is after half a minute
   const opening = async () => {
     const sw = await ctx.newCDPSession(page); await sw.send('ServiceWorker.enable').catch(() => { });
-    await page.goto(web + '/'); await page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 15000 }); const done = page.getByRole('button', { name: 'Done', exact: true }); if (await done.count()) await done.first().click();
+    await page.goto(web + '/', { timeout: 30000 }); await page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 30000 }); const done = page.getByRole('button', { name: 'Done', exact: true }); if (await done.count()) await done.first().click();
     await sleep(12000);
     for (let i = 0; i < 5; i++) {
       await sw.send('ServiceWorker.stopAllWorkers').catch(() => { }); const p = await ctx.newPage();
-      await p.addInitScript(() => { const T = window.__open = {}, see = () => { const h = document.querySelector('.home-tri'), i = h && [...h.querySelectorAll('img')].some((x) => x.complete && x.naturalWidth && x.getBoundingClientRect().width); if (i) T.home ??= performance.now(); if (document.querySelector('body > .app .home-tri') && !document.querySelector('.home-last')) T.real ??= performance.now(); if (!T.real || !T.home) requestAnimationFrame(see); }; requestAnimationFrame(see); });
-      await p.goto(web + '/', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__open?.real && window.__open?.home, null, { timeout: 15000, polling: 50 }).catch(() => { });
-      const t = await p.evaluate(() => window.__open); put(which, 'The site opened: Home seen', t.home); put(which, "The site opened: the server's Home", t.real); await sleep(1500); await p.close();
+      await p.addInitScript(() => { const T = window.__open = {}, see = () => { if (document.querySelector('body > .app .home-tri')) T.there ??= performance.now(); if ('live' in document.documentElement.dataset) T.live ??= performance.now(); const h = document.querySelector('.home-tri'), i = h && [...h.querySelectorAll('img')].some((x) => x.complete && x.naturalWidth && x.getBoundingClientRect().width); if (i) T.home ??= performance.now(); if (document.querySelector('body > .app .home-tri') && !document.querySelector('.home-last')) T.real ??= performance.now(); if (!T.real || !T.home || !T.live) requestAnimationFrame(see); }; requestAnimationFrame(see); });
+      await p.goto(web + '/', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__open?.real && window.__open?.home && window.__open?.live, null, { timeout: 15000, polling: 50 }).catch(() => { });
+      const t = await p.evaluate(() => window.__open); put(which, 'The site opened: Home seen', t.home); put(which, "The site opened: the server's Home is in the page", t.there); put(which, 'The site opened: its buttons answer', t.live); put(which, "The site opened: the server's Home on the screen, its covers in", t.real); await sleep(1500); await p.close();
     }
   };
   return { round: async () => {

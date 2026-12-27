@@ -74,6 +74,7 @@ export const SCREENS = [
   // used by every page: the smoke walk, and the ones that look at many pages
   [/\/player\/(PlayerUi|Modern|Kit\w*|Style|AppRoot|Widgets)\.kt$/, 'smoke sweep a11y eyes'],
   [/\/(App|Boot)\.kt$|\/ui\/MainActivity\.kt$|AndroidManifest\.xml$|proguard/, 'smoke starts'],
+  [/\/playback\/TapClock\.kt$/, 'tap-steps'],   // where the time from a tap to the sound goes, on every kind of line (4q1)
   [/\/playback\//, 'smoke weak'],
   [/\/library\/(Kept\w*|Jellyfin\w*|Sync\w*|Library\w*|Scanner)\.kt$/, 'smoke first-songs'],
 ];

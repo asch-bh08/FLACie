@@ -123,12 +123,14 @@ async function main() {
       tapNode(djBtn); await sleep(1800); step('dj-sheet');
       // it opens tall (its first setting, the DJ switch, in the upper part of the screen); the panel has grown since 2 Dec ("What's this song?", how
       // often, its voice), so the volume rows are a short scroll down (9 Dec)
-      const open = dump() ?? [];
+      // (a reading of the screen comes back empty now and then: read again until the sheet is on it, 26 Dec)
+      const look = async (re) => { let l = []; for (let i = 0; i < 6; i++) { l = dump() ?? []; if (l.some((n) => re.test(label(n)))) break; await sleep(700); } return l; };
+      const open = await look(/for what's playing now$/), ys = [];
       const first = open.find((n) => /^On for what's playing now|^Off for what's playing now|^DJ$/.test(label(n)) && n.cy > 600);
       let rows = open.filter((n) => /^DJ volume/.test(label(n)));
       for (let i = 0; i < 4 && !(rows[0]?.cy < 2250); i++)   // (a swipe ends a little higher or lower each time: 2273 passed, 2307 failed, 26 Dec)
-        { sh('input swipe 540 2100 540 1300 400', { quiet: true }); await sleep(900); rows = (dump() ?? []).filter((n) => /^DJ volume/.test(label(n))); }
-      sheetCheck = [`the DJ sheet opens tall and its volume row is there (top setting y ${first ? first.cy : 'not found'}, volume ${rows.length ? 'y ' + rows[0].cy : 'not found'})`,
+        { sh('input swipe 540 2100 540 1300 400', { quiet: true }); await sleep(900); const l = await look(/^DJ volume|^Music under the DJ|^Classic radio$/); rows = l.filter((n) => /^DJ volume/.test(label(n))); ys.push(rows[0]?.cy ?? `none of ${l.length}`); }
+      sheetCheck = [`the DJ sheet opens tall and its volume row is there (top setting y ${first ? first.cy : 'not found'}, volume ${rows.length ? 'y ' + rows[0].cy : 'not found'}, after each swipe ${ys.join(' ')})`,
         !!first && first.cy < 1600 && rows.length > 0 && rows[0].cy < 2300, ''];
       sh('input keyevent KEYCODE_BACK', { quiet: true }); await sleep(800);
     } else sheetCheck = ['the DJ sheet opens with its volume row in sight', false, 'no DJ button on Now Playing'];

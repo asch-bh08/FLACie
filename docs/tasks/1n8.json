@@ -8,12 +8,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "Size sweep green in run 51908512086, 26 Dec",
-   "phone": null
+   "phone": "np-edges walk 52003368443: no hard band at top or bottom at 320 dp, 320 and S22 with 1.3 text, and Fold open, graph and lyrics (largest step 1.8 of 255)"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Lyrics and visualiser seen at phone and PC size 26 Dec",
    "phone": "Walk pictures of Lyrics, the graph list and Ribbons seen 26 Dec: one even ground from top to foot"
   }
- ]
+ ],
+ "done": true
 }

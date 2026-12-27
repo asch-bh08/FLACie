@@ -297,7 +297,7 @@ class MainActivity : ComponentActivity() {
         lastInput = android.os.SystemClock.uptimeMillis()
         if (dimmed) { dimmed = false; applyBrightness() }
     }
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean { wake(); return super.dispatchTouchEvent(ev) }
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean { wake(); if (ev.actionMasked == MotionEvent.ACTION_DOWN) App.of(this).player.tapClock.touched(ev.eventTime); return super.dispatchTouchEvent(ev) }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         wake()

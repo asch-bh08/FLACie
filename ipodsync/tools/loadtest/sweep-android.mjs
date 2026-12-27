@@ -23,6 +23,8 @@ const results = [];
 const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
 const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`sweep: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 const px = (what, ...a) => { try { return JSON.parse(String(execFileSync('python', ['-I', path.join(here, 'sweep-pixels.py'), what, ...a.map(String)]))); } catch (e) { console.log('pixels:', String(e).slice(0, 200)); return null; } };
+// without its picture reader every check on a picture failed as if the app were wrong (26 Dec, no Pillow on GitHub's machine): say that instead
+try { execFileSync('python', ['-I', '-c', 'from PIL import Image'], { stdio: 'ignore' }); } catch { console.log('FAIL this machine cannot read pictures: python has no Pillow (pip install pillow)'); process.exit(1); }
 // a screenshot that came back all black (the host GPU's screencap goes blank after a while; adbui only catches a tiny file): the emulator's own instead
 const shot = (f) => { shot0(f); const c = px('at', f, 100, 600, 540, 1200, 900, 1800); if (c && c.every((x) => x[0] + x[1] + x[2] === 0)) { try { adb(['emu', 'screenrecord', 'screenshot', path.resolve(f)], { quiet: true, timeout: 30000 }); } catch { } } };
 const dist = (a, b) => a && b ? Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) : 999;
@@ -74,8 +76,8 @@ for (const n of [0, 1, 2]) await playSong(n);
 // ---- S21 (queue 1e8): song rows: the Hi-Res tag never sits over the artist line, and no title is cut ----
 {
   const rowsCheck = (u, where) => {
-    const tags = u.filter((x) => /Hi-Res/.test(label(x)) && x.h < 120);
-    const words = u.filter((x) => x.text && !/Hi-Res|FLAC|MP3|M4A|ALAC|AAC|OGG|OPUS|WAV/.test(x.text) && x.h < 120);
+    const tags = u.filter((x) => /Hi-Res/i.test(label(x)) && x.h < 120);
+    const words = u.filter((x) => x.text && !/Hi-Res|FLAC|MP3|M4A|ALAC|AAC|OGG|OPUS|WAV/i.test(x.text) && x.h < 120);
     const over = [];
     for (const t of tags) for (const w of words) {
       const ox = Math.min(t.x2, w.x2) - Math.max(t.x1, w.x1), oy = Math.min(t.y2, w.y2) - Math.max(t.y1, w.y1);
@@ -94,9 +96,9 @@ for (const n of [0, 1, 2]) await playSong(n);
   // Home's list under the pick (Up next): scrolled into view
   { const u = await dumpSure(); const d = u.find((x) => label(x) === 'Done' && x.cy < 1900); if (d) { tapNode(d); await sleep(1500); } }
   let hu = await dumpSure();
-  for (let i = 0; i < 5 && !hu.some((x) => /Hi-Res/.test(label(x)) && x.cy < 1900); i++) { sh('input swipe 540 1600 540 1000 500'); await sleep(1000); hu = await dumpSure(); }
+  for (let i = 0; i < 5 && !hu.some((x) => /Hi-Res/i.test(label(x)) && x.cy < 1900); i++) { sh('input swipe 540 1600 540 1000 500'); await sleep(1000); hu = await dumpSure(); }
   snap('s21-home-rows');
-  if (hu.some((x) => /Hi-Res/.test(label(x)))) rowsCheck(hu, 'Home rows'); else console.log('S21 Home rows: no Hi-Res song in view', hu.map(label).filter(Boolean).slice(0, 30).join(' | '));
+  if (hu.some((x) => /Hi-Res/i.test(label(x)))) rowsCheck(hu, 'Home rows'); else console.log('S21 Home rows: no Hi-Res song in view', hu.map(label).filter(Boolean).slice(0, 30).join(' | '));
 }
 
 // ---- S19 (queue 1n5, 1n9) and S20 (1g0, 1g1, 1g3, 1f6, 1f8): Home ----
@@ -104,8 +106,9 @@ for (const n of [0, 1, 2]) await playSong(n);
   sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(7000);
   await go('Home'); await sleep(3000);
   const u = await dumpSure(); const f = snap('s19-home-top');
-  const greet = u.find((x) => /^Good (morning|afternoon|evening)/.test(label(x)));
-  check('S19: the greeting is there', !!greet, greet ? `${label(greet)} ${greet.w}x${greet.h} at ${greet.y1}` : u.map(label).filter(Boolean).slice(0, 12).join(' | '));
+  // (a phone's Home has no greeting since 4h5: it begins with search and the radio, under the Setting up card while that is there; the big greeting is beside the half circle on a wide screen)
+  const first = u.find((x) => /^(Setting up FLACie|RADIO|Radio\b.*)$/.test(label(x)) && x.cy < 700);
+  check('S19: Home begins with its radio, or the Setting up card', !!first, first ? `${label(first)} at ${first.y1}` : u.map(label).filter(Boolean).slice(0, 12).join(' | '));
   // the hero art runs down from the top and fades into the page: one column down the left margin, compared with the page's own colour at the foot
   const col = px('column', f, 30, 200, 1700, 20);
   if (col) {
@@ -117,7 +120,6 @@ for (const n of [0, 1, 2]) await playSong(n);
     check('S19: the hero art is behind the top of Home', top > 40, `colour at the top ${top} away from the page's`);
     check('S19: ...and fades into the page down the screen (no hard edge)', Math.max(...steps) < 45 && Math.max(...low) < 25, `largest step ${Math.max(...steps)}, at the foot ${Math.max(...low)}`);
   }
-  if (greet) check('S19: the greeting is big (the serif headline, not a small line)', greet.h >= 60, `${greet.h} px high`);
   // Home's Welcome and Setting up cards put away (Got it, Done): the Setting up card's orange words would be taken for the chip's ring in S16
   for (let i = 0; i < 8; i++) {
     const v = await dumpSure();
@@ -205,13 +207,14 @@ for (const n of [0, 1, 2]) await playSong(n);
     tapNode(vb); await sleep(3000);
     // a still check (the emulator's sound gives the graphs nothing to move with): the same page with a boxed graph (Spectrogram), then with Aura,
     // one of the two drawn edge to edge behind everything; what changes between the two shots is Aura, under the top bar and across the width
-    const pickGraph = async (name) => { for (let i = 0; i < 4; i++) { const v = await dumpSure(); const g = v.find((x) => label(x) === name && x.cy > 250 && x.cy < 1900);
-      if (g) { tapNode(g); await sleep(2500); return true; }
-      if (v.some((x) => /Tap for all the graphs$/.test(label(x)))) { tapAt(540, 900); await sleep(1500); continue; }
-      sh('input swipe 540 1250 540 450 500'); await sleep(1200); } return false; };   // (the wall scrolls inside its pane, above the song's row)
+    // a tile off the wall, then on with the page's own arrow: seventeen graphs no longer stand on one screen, and a tap to go back to the wall opened the tile under it (26 Dec: Aura never picked)
+    const open = (v) => v.map((x) => /^(.+?)\. .*Tap for all the graphs/.exec(x.desc || label(x))?.[1]).find(Boolean);
+    const pickGraph = async (name) => { for (let i = 0; i < 22; i++) { const v = await dumpSure(), now = open(v);
+      if (now === name) { await sleep(2500); return true; }
+      const n = now ? v.find((x) => label(x) === 'Next graph') : v.find((x) => /^(Ribbons|Spectrum|Spectrogram|Loudness)$/.test(label(x)) && x.cy > 250 && x.cy < 1500);
+      if (n) tapNode(n); await sleep(1200); } return false; };
     const boxed = await pickGraph('Spectrogram');
     const f1 = snap('s18-boxed');
-    tapAt(540, 900); await sleep(1500);   // back to the wall of graphs
     const c = await pickGraph('Aura');
     const f2 = snap('s18-behind');
     // what changed: across the graph's room, and below it, under the song's name and the seek line (the player drawn over the graph)

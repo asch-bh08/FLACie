@@ -45,5 +45,6 @@
    "web": "none: nothing on the screen changes; the proof is the tab's real sound, recorded over every switch",
    "phone": "none: the fault is not on the phone and nothing there was changed"
   }
- ]
+ ],
+ "done": true
 }

@@ -59,6 +59,8 @@ internal object OfflineEveryday {
     private val onRepeat = Regex("^$led(.+?) (?:on repeat|on (?:a )?loop|over and over(?: again)?)$")
     private val shuffled = Regex("^$led(.+?) (?:shuffled|on shuffle|in (?:a )?random order)$")
     private val upNext = Regex("^(?:queue(?: up)? (.+)|(?:add|put) (.+?) (?:to|in|on) (?:the |my )?(?:queue|up next)|(?:play|put) (.+?) (?:next|after (?:this|that)(?: (?:song|one|track))?))$")
+    private val thenCut = Regex(",? (?:and )?(?:then|after that|followed by)(?: play| put on)? ")
+    private val mixOf = Regex("^(?:(?:play|put on|make|give|do)(?: me| us)? )?(?:a |some )?mix of (.+)$")
     private val thenRx = Regex("^(?:play |put on )?(.+?),? (?:and then|then|followed by|and after that|and play)(?: play)? (.+)$")
     private val doAndPlay = Regex("^(.+?) and (?:then )?((?:play|put on) .+)$")
     private val howMany = Regex("^(?:play |put on )?$N (?:songs?|tracks?|tunes?) (?:by|from|of) (.+)$|^(?:play |put on )?$N (.+) (?:songs|tracks|tunes)$")
@@ -97,6 +99,8 @@ internal object OfflineEveryday {
         Regex("^stop talking (?:between|over|in between)(?: the| my)? (?:songs|music|tracks)$|^(?:turn|switch) (?:off the dj|the dj off)$") to "dj off",
         Regex("^(?:find|find me|search for|look for|look up) (?!.*\\b(?:playlist|lyrics|settings)\\b)(.+)$") to "play \$1",
         Regex("^(play .+?) from the (?:start|beginning|top)$") to "\$1",
+        Regex("^((?:play|put on) .+?) (?:and then|then|and) (?:turn (?:it|the volume|the music) up|make it louder|volume up|louder)$") to "\$1 louder",
+        Regex("^((?:play|put on) .+?) (?:and then|then|and) (?:turn (?:it|the volume|the music) down|make it quieter|volume down|quieter)$") to "\$1 quieter",
         Regex("^(play .+?) but (?:quietly|quieter|quiet)$") to "\$1 quieter",
         Regex("^(play .+?) but (?:louder|loud|loudly)$") to "\$1 louder",
         Regex("^(?:play )?(?:a |any )?random(?: (?:song|track|tune|music|one|songs))?$|^play (?:a |any )?random (?:song|track|tune|music|one|songs)$|^you (?:choose|decide)$") to "play music",
@@ -140,7 +144,7 @@ internal object OfflineEveryday {
             val asked = m.groupValues[1]; val q = OfflineAsk.fold(asked); val songs = lib.songs()
             val theirs = songs.filter { OfflineAsk.artistKey(it) == q }
             if (theirs.isNotEmpty()) return say(DjAskDo.NONE, "Yes, ${theirs.size} ${if (theirs.size == 1) "song" else "songs"} by ${theirs[0].artist}.")
-            songs.firstOrNull { OfflineAsk.fold(it.title) == q }?.let { return say(DjAskDo.NONE, "Yes, ${it.title}, by ${it.artist}.") }
+            songs.firstOrNull { OfflineAsk.fold(it.title) == q }?.let { return say(DjAskDo.NONE, "Yes, ${DjNames.title(it.title)}, by ${DjNames.who(it.artist)}.") }
             if (!w.startsWith("is ") && !w.startsWith("are ")) return say(DjAskDo.NONE, "I can't see $asked in your library.")
         }
 
@@ -155,15 +159,15 @@ internal object OfflineEveryday {
             val t = playing ?: return say(DjAskDo.NONE, "Nothing's playing right now.")
             val secs = (t.durationMs / 1000).toInt()
             return say(DjAskDo.NONE, when (fact) {
-                0 -> "That's ${t.artist}."
-                1 -> "This is ${t.title}, by ${t.artist}."
+                0 -> "That's ${DjNames.who(t.artist)}."
+                1 -> "This is ${DjNames.title(t.title)}, by ${DjNames.who(t.artist)}."
                 2 -> if (t.album.isBlank()) "Its album isn't written down." else "It's from ${t.album.trim()}."
                 3 -> if (t.year in 1900..2100) "It's from ${t.year}." else "Its year isn't written down."
                 else -> if (secs <= 0) "Its length isn't written down." else if (secs < 60) "$secs seconds." else "${secs / 60} ${if (secs < 120) "minute" else "minutes"}${if (secs % 60 == 0) "" else " ${secs % 60}"}."
             })
         }
 
-        if (tellMe.matches(w)) return say(DjAskDo.NONE, if (playing == null) "Nothing's playing right now." else "This is ${playing.title}, by ${playing.artist}" +
+        if (tellMe.matches(w)) return say(DjAskDo.NONE, if (playing == null) "Nothing's playing right now." else "This is ${DjNames.title(playing.title)}, by ${DjNames.who(playing.artist)}" +
             (if (playing.album.isBlank()) "" else ", from ${playing.album.trim()}") + (if (playing.year in 1900..2100) ", ${playing.year}." else "."))
 
         // the controls
@@ -197,14 +201,14 @@ internal object OfflineEveryday {
 
         // the song playing and their playlists (kept on the phone, sent on when the server is back)
         if (unlike.matches(w)) return if (playing == null) say(DjAskDo.NONE, "Nothing's playing right now.")
-            else DjAskAnswer(DjAskDo.UNFAVOURITE, "${playing.title} is out of your liked songs.", listOf(OfflineAsk.songOf(playing)), intent = OfflineAsk.INTENT)
+            else DjAskAnswer(DjAskDo.UNFAVOURITE, "${DjNames.title(playing.title)} is out of your liked songs.", listOf(OfflineAsk.songOf(playing)), intent = OfflineAsk.INTENT)
         if (!OfflineAsk.likes(w)) (addThis.matchEntire(w) ?: removeThis.matchEntire(w))?.let { m ->
             if (m.groupValues[1].let { it == "queue" || it == "up next" }) return@let
             if (playing == null) return say(DjAskDo.NONE, "Nothing's playing right now.")
             val (name, songs) = OfflineAsk.playlistOf(m.groupValues[1], lib) ?: return say(DjAskDo.NONE, "I can't find a playlist called ${m.groupValues[1]}.")
             val out = removeThis.matches(w); val inIt = songs.any { it.path == playing.path }
-            if (out != inIt) return say(DjAskDo.NONE, if (out) "${playing.title} isn't in $name." else "${playing.title} is in $name already.")
-            return steps(if (out) "${playing.title} is out of $name." else "Added ${playing.title} to $name.",
+            if (out != inIt) return say(DjAskDo.NONE, if (out) "${DjNames.title(playing.title)} isn't in $name." else "${DjNames.title(playing.title)} is in $name already.")
+            return steps(if (out) "${DjNames.title(playing.title)} is out of $name." else "Added ${DjNames.title(playing.title)} to $name.",
                 DjAskStep(if (out) DjAskDo.REMOVEFROMPLAYLIST else DjAskDo.ADDTOPLAYLIST, listOf(OfflineAsk.songOf(playing)), playlist = name))
         }
         rename.matchEntire(w)?.let { m ->
@@ -218,7 +222,7 @@ internal object OfflineEveryday {
             val a = again("play " + m.groupValues[1])
             if (a.doThis != DjAskDo.PLAY || a.shuffle || a.songs[0].title != a.title) return say(DjAskDo.NONE, "I can't find ${m.groupValues[1]} ${OfflineAsk.where(why)}.")
             val song = a.songs[0]
-            return if (songs.any { it.path == song.path }) say(DjAskDo.NONE, "${song.title} is in $name already.") else steps("Added ${song.title} to $name.", DjAskStep(DjAskDo.ADDTOPLAYLIST, listOf(song), playlist = name))
+            return if (songs.any { it.path == song.path }) say(DjAskDo.NONE, "${DjNames.title(song.title)} is in $name already.") else steps("Added ${DjNames.title(song.title)} to $name.", DjAskStep(DjAskDo.ADDTOPLAYLIST, listOf(song), playlist = name))
         }
         if (somePlaylist.matches(w)) lib.playlists().filter { it.second.isNotEmpty() }.let { l ->
             if (l.size == 1) return again("play my ${l[0].first} playlist")
@@ -240,10 +244,24 @@ internal object OfflineEveryday {
         // "adele or kendrick": one of the two
         either.matchEntire(w)?.let { m -> m.groupValues.drop(1).shuffled().map { again("play $it") }.firstOrNull { plays(it) }?.let { return it } }
         shuffled.matchEntire(w)?.let { return again("shuffle " + it.groupValues[1]) }
+        // "a mix of country and dance": both, one after the other
+        mixOf.matchEntire(w)?.groupValues?.get(1)?.split(" and ")?.takeIf { l -> l.all { OfflineAsk.isMood(it) } }?.let { kinds ->
+            val got = kinds.map { again("play something $it") }; val some = got.filter(::plays)
+            if (some.size < 2) return some.firstOrNull() ?: got[0]
+            val by = lib.songs().associateBy { it.path }; val both = kinds.joinToString(" and ")
+            return OfflineAsk.play(OfflineAsk.mix(why, lib, some.flatMap { it.songs }.mapNotNull { by[it.path] }.distinctBy { it.path }), both.replaceFirstChar { it.uppercase() }, false, "${OfflineAsk.because(why)}a mix of $both.")
+        }
         upNext.matchEntire(w)?.let { m ->
-            val a = again("play " + m.groupValues.drop(1).first { it.isNotEmpty() }); if (!plays(a)) return a
+            val what = m.groupValues.drop(1).first { it.isNotEmpty() }
+            // "queue humble then breathe": each in its turn (the rest of the phone's music came in between)
+            val row = what.split(thenCut)
+            if (row.size in 2..10) row.map { again("play $it") }.takeIf { it.all(::plays) }?.let { got ->
+                val l = got.flatMap { a -> meant(a).let { if (a.shuffle) it.shuffled() else it }.take(20) }.distinctBy { it.path }
+                return DjAskAnswer(DjAskDo.UPNEXT, got.joinToString(", then ") { DjNames.title(it.title) } + ", up next.", l, got[0].title, intent = OfflineAsk.INTENT)
+            }
+            val a = again("play $what"); if (!plays(a)) return a
             val l = meant(a).let { if (a.shuffle) it.shuffled() else it }.take(20)
-            return DjAskAnswer(DjAskDo.UPNEXT, if (l.size == 1) "${l[0].title} by ${l[0].artist} is next." else "${a.title} is next.", l, a.title, intent = OfflineAsk.INTENT)
+            return DjAskAnswer(DjAskDo.UPNEXT, if (l.size == 1) "${DjNames.title(l[0].title)} by ${DjNames.who(l[0].artist)} is next." else "${a.title} is next.", l, a.title, intent = OfflineAsk.INTENT)
         }
         louderToo.matchEntire(w)?.let { m ->
             val a = again(m.groupValues[1])
@@ -259,7 +277,7 @@ internal object OfflineEveryday {
             if (!plays(a)) return a
             if (!plays(b)) return a.copy(say = "${a.say} I can't find ${m.groupValues[2]} to play after it.")
             val both = meant(a) + meant(b); val have = both.mapTo(HashSet()) { it.path }
-            return a.copy(songs = (both + a.songs.filter { it.path !in have }).take(OfflineAsk.MAX), title = "${a.title}, then ${b.title}", shuffle = false, say = "${a.say.trimEnd('.')}, then ${b.title}.")
+            return a.copy(songs = (both + a.songs.filter { it.path !in have }).take(OfflineAsk.MAX), title = "${a.title}, then ${b.title}", shuffle = false, say = "${a.say.trimEnd('.')}, then ${DjNames.title(b.title)}.")
         }
         howMany.matchEntire(w)?.let { m ->
             val g = m.groupValues; val a = again("play " + g[2].ifEmpty { g[4] }); if (!plays(a)) return a
@@ -274,15 +292,15 @@ internal object OfflineEveryday {
         val because = OfflineAsk.because(why)
         (without.matchEntire(w)?.let { it.groupValues[1] to it.groupValues[2] } ?: anythingBut.matchEntire(w)?.let { "" to it.groupValues[1] })?.let { (what, no) ->
             val fits = OfflineAsk.kept(no, all) ?: return@let
-            if (what.isEmpty()) return OfflineAsk.play(OfflineAsk.first(why, lib, OfflineAsk.spread(all.filter(fits).shuffled())), "No $no", false, "${because}here's some music, nothing $no.")
+            if (what.isEmpty()) return OfflineAsk.play(OfflineAsk.mix(why, lib, all.filter(fits)), "No $no", false, "${because}here's some music, nothing $no.")
             val a = again("play $what"); if (!plays(a)) return a
             val by = all.associateBy { it.path }; val left = a.songs.filter { s -> by[s.path]?.let(fits) ?: true }
             return if (left.isEmpty()) say(DjAskDo.NONE, "${because}nothing's left without $no.") else a.copy(songs = left, say = "${a.say.trimEnd('.')}, leaving out $no.")
         }
         if (feeling.matchEntire(w)?.groupValues?.get(1)?.let { OfflineAsk.isMood(it) } == true) return again("play something " + feeling.matchEntire(w)!!.groupValues[1])
         if (somethingElse.matches(w)) {
-            val other = all.filter { playing == null || primaryArtist(it.artist) != primaryArtist(playing.artist) }.shuffled()
-            if (other.isNotEmpty()) return OfflineAsk.play(OfflineAsk.first(why, lib, OfflineAsk.spread(other)), "Something different", false, "${because}something different.")
+            val other = all.filter { playing == null || primaryArtist(it.artist) != primaryArtist(playing.artist) }
+            if (other.isNotEmpty()) return OfflineAsk.play(OfflineAsk.mix(why, lib, other), "Something different", false, "${because}something different.")
         }
         if (anyMusic.matches(w)) return again("play music")
         latestBy.matchEntire(w)?.let { m ->
@@ -292,9 +310,9 @@ internal object OfflineEveryday {
         }
         // a year, or a decade with a genre or not
         fun era(from: Int, to: Int, called: String, also: (Track) -> Boolean): DjAskAnswer {
-            val l = all.filter { it.year in from..to && also(it) }.shuffled()
+            val l = all.filter { it.year in from..to && also(it) }
             return if (l.isEmpty()) say(DjAskDo.NONE, "${because}I can't find anything from $called ${OfflineAsk.where(why)}.")
-                else OfflineAsk.play(OfflineAsk.first(why, lib, OfflineAsk.spread(l)), called.removePrefix("the ").replaceFirstChar { it.uppercase() }, false, "${because}music from $called.")
+                else OfflineAsk.play(OfflineAsk.mix(why, lib, l), called.removePrefix("the ").replaceFirstChar { it.uppercase() }, false, "${because}music from $called.")
         }
         year.matchEntire(w)?.let { m -> val y = m.groupValues[1].toInt(); return era(y, y, "$y") { true } }
         val rest = beforeDecade.replace(w, "").split(' ')

@@ -97,7 +97,7 @@ object DialLayout {
 }
 
 /** One choice on the [InfinityPair]: a quick pick (a song) or a playlist; [rows] are what is in it (its album's songs, or the playlist's). */
-data class InfinityItem(val key: String, val artKey: String?, val title: String, val sub: String, val play: () -> Unit, val rows: () -> List<Track>, val open: () -> Unit, val now: Boolean = false,
+internal data class InfinityItem(val key: String, val artKey: String?, val title: String, val sub: String, val play: () -> Unit, val rows: () -> List<Track>, val open: () -> Unit, val now: Boolean = false,
     /** Shuffle play: the playlist, or for a Quick pick all the picks, in a random order (owner, 8 Dec: "…") */
     val shuffle: () -> Unit = play,
     /** the song a tap on the big cover starts, so its first bytes are fetched on the first tap; null: nothing to fetch (it is in the player already) */

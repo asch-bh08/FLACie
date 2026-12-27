@@ -100,7 +100,8 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         is HomeTop.Middle.Picked -> if (m.tile.fromDial) null else InfinityItem(m.tile.key, m.tile.artKey ?: arts[m.tile.key], m.tile.title, m.tile.sub,
             play = { playTile(app, m.tile) }, rows = m.tile.songs, open = {}, first = { m.tile.songs().let { l -> l.getOrNull(HomeTop.startIndex(m.tile, l)) } })
         is HomeTop.Middle.Now -> InfinityItem("now:" + m.track.path, m.track.artKey, m.track.title, m.track.artist,
-            play = { if (inPlayer) app.player.toggle() else playFrom(app, m.track) }, rows = { emptyList() }, open = {}, first = { m.track.takeIf { !inPlayer } })
+            play = { if (inPlayer) app.player.toggle() else playFrom(app, m.track) }, rows = { emptyList() }, open = {}, first = { m.track.takeIf { !inPlayer } },
+            station = if (inPlayer && com.ipodemu.library.LiveRadio.isLive(m.track)) home.of(HomeStations.KEY + home.onId) else null)   // (a station on the air has its own face here too, and stops)
         null -> null
     }
     // a song starting, or Home opened while one plays: it's the one in the middle (owner, 15 Dec: "…"); a swipe or a tap on the dial picks something else until the next song

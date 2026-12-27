@@ -214,6 +214,7 @@ public static class DjAskEndpoints
         services.AddSingleton(sp => new DjAskEngine(sp.GetRequiredService<IDjAskModel>(), sp.GetRequiredService<DjContexts>())
         {
             Limits = sp.GetService<RateLimits>(),
+            Mode = DjAskEngine.ModeOf(sp.GetRequiredService<IConfiguration>()["FLACIE_DJ_TOOLS"]),
             // the shuffle rules each person told the DJ, kept across restarts
             ShuffleBook = new ShuffleRuleBook(Path.Combine(sp.GetRequiredService<DataPaths>().Root, "dj", "shuffle-rules.json")),
         });

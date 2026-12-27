@@ -137,3 +137,11 @@ As fast as it can be. "Quicker than before" does not close anything.
 - Spare the limit: read parts of files, not whole ones; only the tests the change touches; helpers only for work that is really apart; no reports in between.
 - Each ask is closed with its test (4m7). Tools and tests still to build: radio (stalls, drops, adverts), a jump inside a song, smoothness on a graphics card, playlists count, menus one at a time, even spacing and the middle line of Home, matching badges, lyrics checked before they are shown, Retro's lyrics in step, the VU scale, before pictures in Review, speed on the real phone with a simulated mobile line, the stress test, the idle gaming PC.
 - The owner's test phone: `phone-quiet.sh` first, always (hard rule).
+
+## The DJ overhaul (4q8), after the speed work; 4i7 was repairs to the old design and does not close it
+- A capable model decides, with the app's features as its tools: find in the library and online, play, queue, move, remove, make and change playlists, radio and stations, jump and lyrics, like, devices, Jam, sleep timer, settings, facts about the song. A new feature of the app becomes a tool, not a new phrase. Fixed phrases stay only as the quick way for plain commands (pause, next, volume).
+- Context with every request: what plays and played, the queue, the page that is open, the talk so far, taste and likes, time of day, what the listener turned down before. It remembers between days, and the listener can see and clear that.
+- It asks one short question when a request can mean two things, does several things from one sentence, says what it did, and can undo it. It never claims something it did not do.
+- Speed: plain commands at once; otherwise its first words within 1 second, music never waits for talk.
+- Bar: 150 spoken requests as people say them (vague, long, follow-ups, corrections, slips, noise), kept from the builder until the end, right 95 of 100 times, on web and phone, by what the app really did.
+- First step: three models tried on 40 of those, with right answers, time and cost per 1,000 requests side by side. Free ones first. Nothing that costs money is switched on without the owner's OK.

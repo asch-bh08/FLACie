@@ -2213,18 +2213,18 @@ private fun NewPlaylistTile() {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PlaylistCard(name: String, sub: String, art: String?, modifier: Modifier = Modifier, heart: Boolean = false, onLong: (() -> Unit)? = null,
-                         mark: (@Composable () -> Unit)? = null, flight: String? = null, subLines: Int = 1, onClick: () -> Unit) {
+                         mark: (@Composable () -> Unit)? = null, flight: String? = null, subLines: Int = 1, four: List<String> = emptyList(), onClick: () -> Unit) {
     val sc = LocalScheme.current
     val src = remember { Touches() }
     // [flight]: the playlist page's cover key; this card's cover flies up into the page's collage as an album card's does, and home again on Back (3c8)
     val cover = rememberSpot()
     Column(modifier.pressLift(src).clip(RoundedCornerShape(14.dp)).semantics(mergeDescendants = true) { contentDescription = "$name, $sub" }
-        .combinedClickable(src, androidx.compose.foundation.LocalIndication.current, onClick = { if (flight != null) CoverFlights.launch(flight, cover); onClick() }, onLongClick = onLong).padding(4.dp)) {
+        .combinedClickable(src, androidx.compose.foundation.LocalIndication.current, onClick = { if (flight != null) CoverFlights.launch(flight, cover, four); onClick() }, onLongClick = onLong).padding(4.dp)) {
         if (heart) Box(
             Modifier.fillMaxWidth().aspectRatio(1f).coverShadow(12.dp, 8.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Color(0xFFE5486B), Color(0xFF9E2A4A)))),
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.34f), Color.White) }
-        else ArtImage(art, Modifier.fillMaxWidth().aspectRatio(1f).spot(cover).then(if (flight != null) Modifier.coverFlightEnd(flight, home = true) else Modifier).coverShadow(12.dp, 8.dp), thumb = true, corner = 12.dp)
+        else ListCover(four, art, Modifier.fillMaxWidth().aspectRatio(1f).spot(cover).then(if (flight != null) Modifier.coverFlightEnd(flight, home = true) else Modifier).coverShadow(12.dp, 8.dp), corner = 12.dp)
         KitTxt(name, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KitTxt(sub, KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim, maxLines = subLines)
@@ -2314,7 +2314,7 @@ private fun PlaylistsGrid(nav: PlayerNav) {
                 }
             }
             items(shownFolderPlaylists(app), key = { "f" + it.name + "|" + (it.tracks.firstOrNull()?.path ?: "") }) { g ->
-                PlaylistCard(g.name, songCount(g.tracks.size), g.artKey, mark = { DownloadedListMark(remember(g) { g.tracks.map { it.path } }) }) { nav.push(Screen.Detail(DetailKind.FOLDER, g.name)) }
+                PlaylistCard(g.name, songCount(g.tracks.size), g.artKey, four = remember(g) { com.ipodemu.library.SearchLayout.listCovers(g.tracks) }, mark = { DownloadedListMark(remember(g) { g.tracks.map { it.path } }) }) { nav.push(Screen.Detail(DetailKind.FOLDER, g.name)) }
             }
         }
         }
@@ -2330,7 +2330,7 @@ private fun PlaylistTile(nav: PlayerNav, p: com.ipodemu.library.UserPlaylist, mo
     val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || com.ipodemu.library.Library.fromWeb(it) }
     // the flight carries the page's own cover key (its first song's), so the page's collage claims it
     val pageArt = remember(p.id, p.paths.size) { ud.visiblePaths(p.id).asSequence().mapNotNull { (by[it] ?: lib.resolve(it, ud.meta[it]))?.artKey }.firstOrNull() }
-    PlaylistCard(p.name, madeByLine(app, p, songCount(p.paths.size)), first, modifier, subLines = if (p.theirs) 2 else 1, onLong = { nav.sheet = playlistSheet(app, nav, p) },
+    PlaylistCard(p.name, madeByLine(app, p, songCount(p.paths.size)), first, modifier, subLines = if (p.theirs) 2 else 1, four = rememberListCovers(p), onLong = { nav.sheet = playlistSheet(app, nav, p) },
         mark = { DownloadedListMark(p.paths) }, flight = pageArt) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }
 }
 
@@ -3876,7 +3876,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 com.ipodemu.library.SearchLayout.Section.TOP -> if (topKind == com.ipodemu.library.SearchLayout.TopKind.PLAYLIST && topList != null) {
                     item(key = "toplist${topList.list.id}") {
                         val pl = topList.list
-                        PlaylistResultCard(pl.name, pl.paths.size, remember(pl.id, libRev) { com.ipodemu.library.SearchLayout.listArt(pl.paths.take(40).map { byPath[it]?.artKey }) },
+                        PlaylistResultCard(pl.name, pl.paths.size, remember(pl.id, libRev) { com.ipodemu.library.SearchLayout.listCovers(pl.paths.asSequence().mapNotNull { byPath[it] }).ifEmpty { listOf(null) } },
                             onOpen = { searchFocus.clearFocus(); nav.push(Screen.Detail(DetailKind.USER, pl.id)) },
                             onPlay = { searchFocus.clearFocus(); val l = pl.paths.mapNotNull { byPath[it] }; if (l.isNotEmpty()) app.player.play(l, 0, null, from = "search") })
                     }
@@ -3966,7 +3966,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(ownLists, key = { "own" + it.list.id }) { h ->
                                 val pl = h.list
-                                val art = remember(pl.id, libRev) { com.ipodemu.library.SearchLayout.listArt(pl.paths.take(40).map { byPath[it]?.artKey }) }
+                                val art = remember(pl.id, libRev) { com.ipodemu.library.SearchLayout.listCovers(pl.paths.asSequence().mapNotNull { byPath[it] }).ifEmpty { listOf(null) } }
                                 SearchCover(art.first(), pl.name, "Your playlist · " + (h.holds ?: "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}"), "Open playlist ${pl.name}", shape = ResultShape.LIST, four = art) {
                                     searchFocus.clearFocus(); nav.push(Screen.Detail(DetailKind.USER, pl.id))
                                 }
@@ -4153,7 +4153,7 @@ private fun ListCard(m: com.ipodemu.library.MadeLists.Summary, app: com.ipodemu.
  *  artist is a circle, an album a crisp square like its sleeve, a playlist its covers on a little stack of sheets. As the web's. */
 private enum class ResultShape { PLAIN, ALBUM, LIST }
 
-/** A playlist's picture: its covers, four as one ([SearchLayout.listArt]), on a little stack of sheets; an outside list's own [picture] when no song of it is here. */
+/** A playlist's picture: its covers, four as one ([SearchLayout.listCovers]), on a little stack of sheets; an outside list's own [picture] when no song of it is here. */
 @Composable
 private fun ListPicture(art: List<String?>, picture: String?, size: androidx.compose.ui.unit.Dp) {
     val sc = LocalScheme.current

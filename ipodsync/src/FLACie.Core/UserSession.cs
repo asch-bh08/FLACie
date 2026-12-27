@@ -1083,6 +1083,8 @@ public sealed partial class UserSession
     static PlaylistEntry Entry(JsonObject o) => new(S(o, "p"), S(o, "t"), S(o, "a"));
     static JsonObject EntryJson(Track t) => new() { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist };
 
+    /// <summary>A playlist's picture, from its songs in its own order (<see cref="SearchLayout.Picture"/>): every page asks this, so a playlist has one cover (4n1).</summary>
+    public IReadOnlyList<string> PictureOf(Playlist p) => SearchLayout.Picture(p.Entries.Select(ResolveEntry).OfType<Track>());
     public Track? ResolveEntry(PlaylistEntry e) => Library.Resolve(e.Path, e.Title, e.Artist) ?? Library.FindLoose(e.Title, e.Artist);
     public IReadOnlyList<Track> Resolve(IEnumerable<PlaylistEntry> entries) => entries.Select(ResolveEntry).OfType<Track>().ToList();
 

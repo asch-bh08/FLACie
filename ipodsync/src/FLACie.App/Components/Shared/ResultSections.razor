@@ -110,7 +110,7 @@
             @foreach (var m in AllLists) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)">@ListPic([m.ArtKey])<span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
             @foreach (var p in plays)
             {
-                var art = FLACie.Core.SearchLayout.ListArt(Session.Resolve(p.Entries.Take(40)).Select(t => t.ArtKey));
+                var art = Session.PictureOf(p);
                 <a class="card" href="/playlist/@p.Id">@ListPic(art)<span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
             }
         </div>
@@ -213,7 +213,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
         }
         else if (heroPlaylist && topPlaylist is not null)
         {
-            var pl = topPlaylist; var pArt = FLACie.Core.SearchLayout.ListArt(Session.Resolve(pl.Entries.Take(40)).Select(t => t.ArtKey));
+            var pl = topPlaylist; var pArt = Session.PictureOf(pl);
             var pTracks = Session.Resolve(pl.Entries).Where(X.Allows).ToList();
             <div class="sr-hero" @onclick="() => PlayFull(pTracks, pl.Name)">
                 <a class="sr-art" href="/playlist/@pl.Id" aria-label="Open playlist @pl.Name" @onclick="Noop" @onclick:stopPropagation>@ListPic(pArt)</a>
@@ -378,7 +378,7 @@ else
             <div class="row-scroll">
                 @foreach (var p in plays)
                 {
-                    var art = FLACie.Core.SearchLayout.ListArt(Session.Resolve(p.Entries.Take(40)).Select(t => t.ArtKey));
+                    var art = Session.PictureOf(p);
                     <a class="card" href="/playlist/@p.Id">@ListPic(art)<span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
                 }
                 @foreach (var m in made) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)">@ListPic([m.ArtKey])<span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
@@ -490,7 +490,7 @@ else
 
     /// <summary>A playlist's picture (owner, 16 Dec: each kind a slightly different shape): its covers, four as one, on a little stack of sheets.
     /// An artist is a circle and an album a crisp square, so what a result is can be seen before it is read.</summary>
-    RenderFragment ListPic(IReadOnlyList<string?> art) => @<span class="sr-listpic @(art.Count == 4 ? "four" : "")">@foreach (var k in art) { <Cover ArtKey="@k" Class="square" /> }</span>;
+    RenderFragment ListPic(IReadOnlyList<string?> art) => @<span class="sr-listpic @(art.Count == 4 ? "four" : "")">@foreach (var k in art.DefaultIfEmpty()) { <Cover ArtKey="@k" Class="square" /> }</span>;
 
     RenderFragment ArtistsRow(IReadOnlyList<Group> artists) => @<text>@if (artists.Count > 0 && Shows("artists"))
     {

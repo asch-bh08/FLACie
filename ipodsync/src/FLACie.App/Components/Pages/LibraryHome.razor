@@ -119,13 +119,12 @@
         @if (art is null) { <span class="lib-glyph"><Icon Name="@icon" Size="22" /></span> } else { <span class="lib-pic @(round ? "round" : "")"><Cover ArtKey="@art" Eager="true" /></span> }
         <span class="lib-tile-text"><b>@name</b><small>@says</small></span></a>;
 
-    /// <summary>A playlist on a shelf: four covers in one from four albums on, else the first; someone else's says so.</summary>
+    /// <summary>A playlist on a shelf: the cover its own page has (4n1); someone else's says so.</summary>
     RenderFragment Shelf(FLACie.Core.Playlist p, bool shared) => __builder =>
     {
-        var art = Session.Resolve(p.Entries.Take(24)).Where(t => t.ArtKey is not null).DistinctBy(t => t.ArtKey).Take(4).Select(t => t.ArtKey).ToList();
         <a class="card lib-cover" title="@p.Name" href="/playlist/@Uri.EscapeDataString(p.Id)">
             <span class="@(shared ? "pl-shared-cover" : "lib-cover-pic")">
-                @if (art.Count == 4) { <span class="lib-mosaic">@foreach (var a in art) { <Cover ArtKey="@a" Class="square" /> }</span> } else { <Cover ArtKey="@art.FirstOrDefault()" Class="square" /> }
+                <ListCover Of="p" Session="Session" />
                 @if (shared) { <span class="k-tag pl-shared-tag">Shared</span> }
             </span>
             <span class="lib-cover-text"><span class="card-title">@p.Name</span><span class="card-sub">@(Session.MadeBy(p) is { } by ? $"From {by} · " : "")@KindMark.Whole(Count(p.Entries.Count, "song"))</span></span></a>

@@ -556,7 +556,7 @@
     if (chip && performance.now() - pressedAt < 450) { npOpen(chip); return; }
     const a = t.closest("a[href]");
     if (a && /\/(album|artist|playlist)\//.test(a.getAttribute("href") || "")) {
-      const c = (a.closest(".card") || a).querySelector(".cover");
+      const c = (a.closest(".card") || a).querySelector(".lib-mosaic, .cover");
       if (c) { heroFrom = c; heroAt = performance.now(); }
     }
   }, true);

@@ -8,12 +8,19 @@ namespace FLACie.Core;
 /// </summary>
 public static class SearchLayout
 {
-    /// <summary>The covers a playlist's picture is made of: four different ones as one square, else just its first (or none).</summary>
-    public static IReadOnlyList<string?> ListArt(IEnumerable<string?> songs)
+    /// <summary>The covers a list is shown with: one from each of its first albums, up to four (a song's own picture where it has no album), so four songs
+    /// of one album are not the same cover four times.</summary>
+    public static List<string> Covers(IEnumerable<Track> tracks) =>
+        tracks.Where(t => t.ArtKey is not null).DistinctBy(t => t.Album.Length > 0 ? t.AlbumKey : t.ArtKey).Select(t => t.ArtKey!).Distinct().Take(4).ToList();
+
+    /// <summary>A playlist's one picture, the same on every page that shows it (4n1: Library, Playlists and its own page each chose their own): its covers as a
+    /// square of four, two or three going round again and never beside themselves; one album stays its one cover, and none is an empty list.</summary>
+    public static IReadOnlyList<string> Picture(IEnumerable<Track> tracks) => Covers(tracks) switch
     {
-        var all = songs.OfType<string>().Distinct().Take(4).ToList();
-        return all.Count == 4 ? all : [all.FirstOrDefault()];
-    }
+        [var a, var b] => [a, b, b, a],
+        [var a, var b, var c] => [a, b, c, a],
+        var all => all,
+    };
 
     /// <summary>The song whatever the version and whoever sings it: "Heads Will Roll", "Heads Will Roll (A-Trak Remix)" and
     /// "Heads Will Roll - Live" are one.</summary>

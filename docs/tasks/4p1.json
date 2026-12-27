@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "whether the browser opens it by itself is found out, and one press keeps it over every tab",
-   "web": null,
+   "web": "Brave and Chrome 159 never called the page's handler on a tab switch in my tests; one press keeps it open over another tab",
    "phone": null
   },
   {

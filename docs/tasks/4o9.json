@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "the mini player has its own button on the bar; opens, plays, skips, closes",
-   "web": null,
+   "web": "4o9-mini-player-button.spec.ts: real window opens, pauses, skips, closes; the button is on the bar in the picture",
    "phone": null
   },
   {

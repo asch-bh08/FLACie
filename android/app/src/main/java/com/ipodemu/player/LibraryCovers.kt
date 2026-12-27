@@ -131,10 +131,10 @@ fun LeadShelf(nav: PlayerNav, lists: List<UserPlaylist>, since: Long) {
         val w = maxWidth.value; val shown = lists.take(13); val s = LibLook.small(w); val cell = LibLook.cell(s, fs)
         SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(LibLook.GAP.dp)) {
             item(key = "lead-${shown[0].id}") {
-                val pl = shown[0]; val ts = rememberShelfSongs(pl); val art = ts.firstNotNullOfOrNull { it.artKey }
-                PlaylistPress(nav, pl, art, Modifier.entranceRise(since, 6).size(LibLook.leadWidth(w, shown.size).dp, LibLook.leadHeight(s, fs).dp)) { cover, src ->
+                val pl = shown[0]; val four = rememberListCovers(pl); val art = four.firstOrNull()
+                PlaylistPress(nav, pl, art, four, Modifier.entranceRise(since, 6).size(LibLook.leadWidth(w, shown.size).dp, LibLook.leadHeight(s, fs).dp)) { cover, src ->
                     Box(Modifier.fillMaxSize().then(cover).pressLift(src).clip(RoundedCornerShape(18.dp))) {
-                        ArtImage(art, Modifier.fillMaxSize(), corner = 18.dp)
+                        ListCover(four, art, Modifier.fillMaxSize(), corner = 18.dp, thumb = false)
                         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, .45f to ink.copy(alpha = .6f), 1f to ink.copy(alpha = .88f))).padding(start = 14.dp, end = 14.dp, top = 46.dp, bottom = 12.dp)) {
                             Column { SerifTitle(pl.name, size = 24f, color = onCover, maxLines = 2); KitTxt(songCount(pl.paths.size), KitStyle.SMALL, ipod = 13f, color = onCoverDim) }
                         }
@@ -145,10 +145,10 @@ fun LeadShelf(nav: PlayerNav, lists: List<UserPlaylist>, since: Long) {
             items(pairs.size, key = { pairs[it][0].id }) { i ->
                 Column(Modifier.entranceRise(since, 7 + i), verticalArrangement = Arrangement.spacedBy(LibLook.GAP.dp)) {
                     for (pl in pairs[i]) {
-                        val art = rememberShelfSongs(pl).firstNotNullOfOrNull { it.artKey }
-                        PlaylistPress(nav, pl, art, Modifier.size(s.dp, cell.dp)) { cover, src ->
+                        val four = rememberListCovers(pl); val art = four.firstOrNull()
+                        PlaylistPress(nav, pl, art, four, Modifier.size(s.dp, cell.dp)) { cover, src ->
                             Column {
-                                ArtImage(art, Modifier.size(s.dp).then(cover).pressLift(src), thumb = s < 100f, corner = 14.dp)
+                                ListCover(four, art, Modifier.size(s.dp).then(cover).pressLift(src), corner = 14.dp, thumb = s < 100f)
                                 KitTxt(pl.name, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 6.dp), weight = FontWeight.SemiBold)
                                 KitTxt(songCount(pl.paths.size), KitStyle.SMALL, ipod = 12f, color = LocalScheme.current.onBgDim)
                             }
@@ -160,17 +160,29 @@ fun LeadShelf(nav: PlayerNav, lists: List<UserPlaylist>, since: Long) {
     }
 }
 
-/** (the songs the page shows, so the cover flying from here is the one its collage starts from: 3c8) */
+/** A playlist's covers, the ones its own page shows and in its order: one playlist, one cover on every page (4n1). */
 @Composable
-private fun rememberShelfSongs(pl: UserPlaylist): List<Track> {
+internal fun rememberListCovers(pl: UserPlaylist): List<String> {
     val app = LocalApp.current
-    return remember(pl.id, pl.paths.size, LocalLibRev.current) { val by = app.library.byPath(); app.userData.visiblePaths(pl.id).asSequence().take(6).mapNotNull { by[it] ?: app.library.resolve(it, app.userData.meta[it]) }.toList() }
+    return remember(pl.id, pl.paths.size, app.userData.rev, LocalLibRev.current) {
+        val by = app.library.byPath()
+        com.ipodemu.library.SearchLayout.listCovers(app.userData.visiblePaths(pl.id).asSequence().mapNotNull { by[it] ?: app.library.resolve(it, app.userData.meta[it]) })
+    }
+}
+
+/** A playlist's picture on a card: its [four] covers as one square, else its [one]. */
+@Composable
+internal fun ListCover(four: List<String>, one: String?, modifier: Modifier, corner: androidx.compose.ui.unit.Dp, thumb: Boolean = true) {
+    if (four.size != 4) ArtImage(one, modifier, thumb = thumb, corner = corner)
+    else Column(modifier.clip(RoundedCornerShape(corner))) {
+        for (r in 0..1) Row(Modifier.fillMaxWidth().weight(1f)) { for (k in 0..1) ArtImage(four[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp) }
+    }
 }
 
 @Composable
-private fun PlaylistPress(nav: PlayerNav, pl: UserPlaylist, art: String?, modifier: Modifier, content: @Composable (Modifier, Touches) -> Unit) {
+private fun PlaylistPress(nav: PlayerNav, pl: UserPlaylist, art: String?, four: List<String>, modifier: Modifier, content: @Composable (Modifier, Touches) -> Unit) {
     val src = remember { Touches() }; val focused = src.focused; val spot = rememberSpot()
     Box(modifier.border(if (focused) 3.dp else 0.dp, if (focused) LocalScheme.current.accent else Color.Transparent, RoundedCornerShape(18.dp))
         .semantics(mergeDescendants = true) { contentDescription = "${pl.name}, ${songCount(pl.paths.size)}"; role = Role.Button }
-        .clickable(src, null) { CoverFlights.launch(art, spot); nav.push(Screen.Detail(DetailKind.USER, pl.id)) }) { content(Modifier.spot(spot).coverFlightEnd(art, home = true), src) }
+        .clickable(src, null) { CoverFlights.launch(art, spot, four); nav.push(Screen.Detail(DetailKind.USER, pl.id)) }) { content(Modifier.spot(spot).coverFlightEnd(art, home = true), src) }
 }

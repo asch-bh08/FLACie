@@ -134,7 +134,7 @@ test('live Now Playing: the station big when no song is named, "On air" small, s
   const line = page.locator('.np-live-line');
   // either the song on air (station small on the line) or the station itself big with "On air" small
   const big = (await h2.textContent())!.trim();
-  if (big === 'Lab FM London') await expect(line).toContainText('On air');
+  if (big === 'Lab FM London') { await expect(line).toContainText('DAB RADIO'); await expect(line).not.toContainText('On air'); await expect(page.locator('.np-onair-chips')).toContainText(/on air/i); }   // said once, by the label (4s9)
   else await expect(line).toContainText('Lab FM London');
   const logos = page.locator('.upnext.radio-q .radio-q-logo');
   await expect(logos.first()).toBeVisible();

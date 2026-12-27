@@ -316,7 +316,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                     }
                     if (line) {
                         val d = LocalDensity.current
-                        DisposableEffect(foot) { onDispose { foot.height = 0.dp } }
+                        androidx.compose.runtime.DisposableEffect(foot) { onDispose { foot.height = 0.dp } }
                         Box(Modifier.onSizeChanged { foot.height = with(d) { it.height.toDp() } }) { if (nextUp != null) SleeveUpNextPeek(nextUp, palette, foot.slim) { toggle("queue") } else SleeveRepeatLine(t) }
                         if (row) Spacer(Modifier.height(maxDp(nav0 + 12.dp, 16.dp)))
                     }
@@ -535,12 +535,13 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             // only as tall as the cover's square (fill = false): the height a tall phone has spare is no longer split into gaps above and below
             // the cover (owner, 26 Nov: "…"), it goes to the foot, where Up next names the next song
             var spare by remember { mutableStateOf(0.dp) }
+            var measured by remember { mutableStateOf(false) }   // (a page just come in has measured nothing yet: it says nothing about the line)
             // the height the play row and the foot row took for themselves while there is no Up next line (added back to what is measured)
             var given by remember { mutableStateOf(0f) }
             BoxWithConstraints(if (cramped) Modifier.fillMaxWidth().height(200.dp) else Modifier.fillMaxWidth().weight(1f, fill = false).padding(top = 4.dp), contentAlignment = Alignment.Center) {
                 // (less the room the plan keeps for the one-line Up next on a short phone: an S22 with Samsung's buttons, 3g5 / 3k8)
                 val side = minOf(maxWidth - 16.dp, maxHeight - fit.upNextRoom.dp, NowPlayingFit.COVER_MAX.dp)
-                if (!cramped) SideEffect { spare = maxHeight - side }
+                if (!cramped) SideEffect { spare = maxHeight - side; measured = true }
                 if (card == null) SleeveFrame(snap, t, p, side, pos, dur, scrub, fit.compactBand)
                 // Lyrics and Info take all the room above the controls, not just the cover's square: on an S22 the graph and the lyrics were below the fold (owner, 1 Nov)
                 else SleeveCard(card, snap, t, p, Modifier.width(minOf(maxWidth - 16.dp, NowPlayingFit.COVER_MAX.dp)).fillMaxHeight(), nav, onTab = { onOpen(it) }) { onOpen(card) }
@@ -590,7 +591,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             if (foot != null) {
                 val room = spare + foot.height + given.dp
                 // the full line (cover, two lines) from 56 dp of room, a slim one-line one from 28 (owner, 30 Nov: the S22 had room for it; the cover gives up a few dp for it)
-                SideEffect { if (!cramped && (card == null || !foot.byCover)) { foot.on = room > 28.dp; foot.slim = room <= 56.dp; if (card == null) foot.byCover = true } }
+                SideEffect { if (measured && (card == null || !foot.byCover)) { foot.on = room > 28.dp; foot.slim = room <= 56.dp; if (card == null) foot.byCover = true } }
             }
             // on a phone the Lyrics / Up next / Info / More row sits at the foot of the screen, under every pane
             if (wide) { Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp)); SleeveActions(snap, wide, tab, onOpen, { nav.sheet = playlistPicker(app, nav, t) }, fit.actions, onMore = onMore) }

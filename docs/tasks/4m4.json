@@ -7,8 +7,8 @@
   },
   {
    "name": "A presenter is never covered",
-   "web": null,
-   "phone": null
+   "web": "LiveTimelineTests: a mark that the adverts are over, and a presenter with no name, count as the station",
+   "phone": "AdBreakTest: a presenter or a jingle is the station, not a break"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

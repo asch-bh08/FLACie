@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using FLACie.Core;
+using FLACie.Server.Alexa;
 
 namespace FLACie.Server.Dj;
 
@@ -18,6 +19,11 @@ public sealed record DjToolArg(string Name, DjArgKind Kind, string About, bool N
 /// carries out; [Found]: the songs a look-up gave.</summary>
 public sealed record DjToolResult(bool Ok, string Said, DjAskAnswer? Answer = null, IReadOnlyList<Track>? Found = null)
 {
+    /// <summary>It only looked something up: for the model, said to the listener only when nothing came after it.</summary>
+    public bool Look { get; init; }
+    /// <summary>What was wrong with the call itself (for the model, never said).</summary>
+    public string? Wrong { get; init; }
+    public static DjToolResult Mistake(string what) => new(false, "") { Wrong = what };
     public static DjToolResult No(string why) => new(false, why);
     public static DjToolResult Fact(string say) => new(true, say, DjAskAnswer.Said(say, "Answer"));
 }
@@ -98,9 +104,18 @@ public sealed class DjToolRun(IDjAskUser u, string text, string? current, IReadO
     public bool Fetched { get; set; }
     public bool Asked { get; private set; }
 
+    readonly Dictionary<string, Track> named = new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<DjToolResult> handled = new(ReferenceEqualityComparer.Instance);
+    /// <summary>A song as a look-up names it; given back to a tool it is that very song.</summary>
+    public static string NameOf(Track t) => $"{DjData.Of(Phonetic.CleanTitle(t.Title).Trim())} by {DjData.Of(t.Artist)}";
+    public Track? Named(string? what) => what is null ? null : named.GetValueOrDefault(what);
+    /// <summary>This failure was dealt with by what came after it, so it is not said.</summary>
+    public void Handle(DjToolResult r) => handled.Add(r);
+
     public void Add(string tool, DjToolResult r)
     {
         Done.Add((tool, r));
+        foreach (var t in r.Found ?? []) named.TryAdd(NameOf(t), t);
         if (!r.Ok || r.Answer is not { } a) return;
         if (a.Wait is not null) Fetched = true;
         foreach (var s in a.AllSteps)
@@ -123,6 +138,7 @@ public sealed class DjToolRun(IDjAskUser u, string text, string? current, IReadO
     public DjAskAnswer? Answer()
     {
         var parts = Done.Where(d => d.Result.Answer is not null || d.Result.Said.Length > 0).ToList();
+        if (parts.Any(d => !d.Result.Look && !handled.Contains(d.Result))) parts.RemoveAll(d => d.Result.Look || handled.Contains(d.Result));
         if (parts.Count == 0) return null;
         bool Asks((string, DjToolResult Result) d) => d.Result.Answer?.AllSteps.Any(s => s.Do == DjAskDo.Ask) == true;
         var all = parts.Where(d => !Asks(d)).Concat(parts.Where(Asks)).Select(d => d.Result.Answer ?? DjAskAnswer.Said(d.Result.Said)).ToList();
@@ -206,13 +222,13 @@ public sealed partial class DjAskEngine
     {
         DjToolResult done;
         if (r.Done.Count >= DjToolRun.MostTools) return DjToolResult.No("");
-        if (!toolByName.TryGetValue(name, out var tool) || tool.Hands && !r.Scene.Hands) done = DjToolResult.No("");
+        if (!toolByName.TryGetValue(name, out var tool) || tool.Hands && !r.Scene.Hands) done = DjToolResult.Mistake("there is no such tool");
         else if (tool.Asks && r.Asked) done = DjToolResult.No("One thing at a time: ask me for the other after this.");
-        else if (DjArgs.Read(tool, args) is not { Args: { } a }) done = DjToolResult.No("");
+        else if (DjArgs.Read(tool, args) is var (a, wrong) && a is null) done = DjToolResult.Mistake(wrong ?? "wrong arguments");
         else
         {
             tooling.Value = true; if (r.Fetched) gathering.Value = true;
-            try { done = await tool.Do(this, r, a); }
+            try { done = await tool.Do(this, r, a!); if (tool.Looks) done = done with { Look = true }; }
             catch (OperationCanceledException) when (r.Ct.IsCancellationRequested) { throw; }
             catch (Exception) { done = DjToolResult.No("Sorry, that didn't work."); }
         }
@@ -227,12 +243,13 @@ public sealed partial class DjAskEngine
     static string Whole(double n) => ((int)Math.Round(n)).ToString(CultureInfo.InvariantCulture);
     static bool IsThis(string? s) => s is null || Regex.IsMatch(s.Trim(), @"^(?:this|it|that|current|(?:this|the|that|current) (?:song|one|track)(?: playing)?|now playing|playing now)$", RegexOptions.IgnoreCase);
     static DjToolResult Nothing(DjToolRun r) => DjToolResult.No(r.Unsure ? "Ask me again once it's playing." : "Nothing's playing right now.");
-    Track? SongOf(DjToolRun r, string? what) => IsThis(what) ? r.Cur : r.UpNext.FirstOrDefault(t => Matching.NormTitle(t.Title) == Matching.NormTitle(what!)) ?? SaidTitle(r.U, what!).FirstOrDefault() ?? SongFor(r.U, what!);
+    Track? SongOf(DjToolRun r, string? what) => IsThis(what) ? r.Cur : r.Named(what) ?? r.UpNext.FirstOrDefault(t => Matching.NormTitle(t.Title) == Matching.NormTitle(what!)) ?? SaidTitle(r.U, what!).FirstOrDefault() ?? SongFor(r.U, what!);
 
     /// <summary>The songs some words mean, as the answer that would play them.</summary>
     async Task<DjAskAnswer> MusicAsync(DjToolRun r, string? kind, string? what, string? by)
     {
         var u = r.U; var w = (what ?? "").Trim(); var cur = r.Cur;
+        if (kind is null or "song" && (r.Named(w) ?? (by is null ? null : r.Named($"{w} by {by}"))) is { } found) return new(DjAskDo.Play, $"Here's {T(found.Title)}, by {found.Artist}.", [found.Path], T(found.Title));
         if (kind is null && w.Length == 0 && by is null) return AnythingGood(u, "", cur, r.Recent);
         if (Regex.IsMatch(w, "^(?:this|the|that|its) album$", RegexOptions.IgnoreCase) || kind == "album" && (w.Length == 0 && by is null || IsThis(w.Length == 0 ? null : w) && by is null))
         {
@@ -581,7 +598,7 @@ public sealed partial class DjAskEngine
             .Where(x => x.n > 0 && x.n * 2 >= words.Count).OrderByDescending(x => x.n).ThenByDescending(x => r.U.JellyfinPlays(x.t)).Take(8).Select(x => x.t).ToList();
         if (found.Count == 0 && HeardAs(r.U, q) is { } heard) found = r.U.Songs.Where(t => Playable(t) && (Key(t.Artist) == Key(heard) || Key(DjPick.Plain(t.Title)) == Key(heard))).Take(8).ToList();
         return found.Count == 0 ? DjToolResult.No($"I can't find {q} in your library.")
-            : new(true, "In the library: " + string.Join("; ", found.Select(t => $"{DjData.Of(T(t.Title))} by {DjData.Of(t.Artist)}{(t.Year > 0 ? $" ({t.Year})" : "")}")), Found: found);
+            : new(true, "In the library: " + string.Join("; ", found.Select(DjToolRun.NameOf)), Found: found);
     }
 }
 

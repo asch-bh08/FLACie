@@ -312,6 +312,8 @@ public enum MoodEnergy { Any, Low, High }
 public interface IDjAskModel
 {
     Task<string?> AskAsync(string system, string user, CancellationToken ct);
+    /// <summary>Which of the app's tools to use (<see cref="DjToolPrompt"/>): the most likely words, and room for a dozen calls.</summary>
+    Task<string?> DecideAsync(string system, string user, int maxTokens, CancellationToken ct) => AskAsync(system, user, ct);
 }
 
 /// <summary>The DJ's own text model (the owner's free Cloudflare account, the same calls and daily cap as the DJ's lines).</summary>
@@ -320,6 +322,7 @@ public sealed class CloudflareAskModel(CloudflareVoice voice) : IDjAskModel
     /// <summary>Room for a 35-word answer wrapped in JSON (a line between songs needs fewer).</summary>
     public const int AnswerTokens = 110;
     public Task<string?> AskAsync(string system, string user, CancellationToken ct) => voice.Ready ? voice.WriteAsync(system, user, 0, ct, AnswerTokens) : Task.FromResult<string?>(null);
+    public Task<string?> DecideAsync(string system, string user, int maxTokens, CancellationToken ct) => voice.Ready ? voice.WriteAsync(system, user, 0, ct, maxTokens, 0) : Task.FromResult<string?>(null);
 }
 
 /// <summary>What the text model made of something said: an action (with what it is about), or a short answer in the DJ's voice. Both null: not understood.</summary>
@@ -598,6 +601,16 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         if (InviteRx().Match(said) is { Success: true } inv) { var ia = Invited(u, inv.Groups["who"].Value); Contexts.For(u.Account).Asked(text ?? "", ia.Say, now()); return ia; }
         // the answer to "what should go in it?" or "what should I call it?" for a playlist asked for with nothing else (owner, 17 Dec, 2c7)
         if (await MakingAnswerAsync(u, said, current, recent, ct, localHour) is { } making) { Contexts.For(u.Account).Asked(text ?? "", making.Say, now()); return making; }
+        // the model with the app's tools (4q8, DjLoop.cs): anything but a plain command. When it gives nothing the rules below answer, and no model is asked twice
+        if (Mode != DjToolsMode.Off && model is not null && !tooling.Value && !string.IsNullOrWhiteSpace(text) && !Plain(u, text, said))
+        {
+            if (Talk.Waiting(u.Account) && Talk.Answer(u.Account, text) is { } replied) { Contexts.For(u.Account).Asked(text, replied.Say, now()); return replied; }
+            if (Limits is null || Limits.TryTake("dj-ask", RateKey.Of(u.Account), out _))
+            {
+                if (await LoopFirstAsync(u, DjAskRules.Uncensor(text), said, current, recent, ct, localHour, scene) is { } looped) return looped;
+                tooling.Value = true;
+            }
+        }
         if (await EverydayAsync(u, said, current, recent, ct, localHour) is { } everyday) { Contexts.For(u.Account).Asked(text ?? "", everyday.Say.Length > 0 ? everyday.Say : "(done)", now()); return everyday; }
         // a control ("stop in half an hour", "more bass", "show me the lyrics"), alone or mixed into a longer ask (DjMixed.cs)
         if (await MixedAsync(u, text ?? "", current, recent, ct, localHour) is { } mixed) { Contexts.For(u.Account).Asked(text ?? "", mixed.Say, now()); return mixed; }

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
+import { setupDone } from './setup-done';
 
 // 4m2 (26 Dec): Home's half circle has every playlist the Playlists page has, also those another account on the server made (public, or shared by name).
 // It showed only the account's own, so one was left where the rest belong to somebody else.
@@ -22,7 +23,7 @@ test.describe.serial("Home's half circle has every playlist", () => {
       await expect(page.locator('.pl-grid .card', { hasText: 'Kitchen' })).toBeVisible({ timeout: 20_000 });
       const all = (await page.locator('.pl-grid .card-title').allTextContents()).map((t) => t.trim()).sort();
       expect(all).toEqual(expect.arrayContaining(['Kitchen', 'Long Drive', 'Paper Planes', "Dad's mix"]));
-      await page.goto('/');
+      await page.goto('/'); await setupDone(page);   // (the setup guide stands where the half circle belongs)
       const ring = page.locator('.htri-dial .odial-item.pl');
       await expect.poll(async () => (await ring.evaluateAll((els) => els.map((e) => (e as HTMLElement).title))).sort(), { timeout: 20_000 }).toEqual(all);
       // and one that is not yours can be chosen: its name, its songs, its page

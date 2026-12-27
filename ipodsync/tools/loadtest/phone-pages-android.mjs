@@ -1,4 +1,5 @@
 // Pictures of several phone pages in one emulator run (one sign-in), for a before and an after:
+//   check.mjs --walk "phone-pages-android.mjs --pages home,library --pictures home-now,library-now" --no-wait
 //   run-android.ps1 -Apk <apk> -Driver phone-pages-android.mjs -Extra '--pages album,liked,search,playing --name before'   ->  <shots>/<page>-<name>.png
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -34,6 +35,9 @@ const go = {
   artist: async () => { await lib(/^Artists$/); await tap(/Artist \d+/, 600); },
   liked: () => lib(/^(Liked songs|Favou?rites)$/),
   search: () => tap(/^Search$/, 1800),
+  library: () => tap(/^(Library|Explore)$/, 1800), settings: () => tap(/^Settings$/, 1800),
+  songs: () => lib(/^Songs$/), albums: () => lib(/^Albums$/), playlists: () => lib(/^Playlists$/), radio: () => lib(/^Radio$/), import: () => lib(/^Import music/),
+  listen: async () => { await go.search(); await tap(/^What.s this song/); },
   playing: async () => { await lib(/^Songs$/); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); },
 };
 let bad = 0;

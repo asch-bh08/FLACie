@@ -251,7 +251,8 @@ body.np-open { overflow: hidden; }
 :root.np-covers main.content .tracks > .track, :root.np-covers main.content .dl-sec > .dl-item { animation: none !important; }
 img { -webkit-user-drag: none; user-select: none; }
 .cover, .card, .tile { user-select: none; -webkit-user-select: none; }   /* (a drag across covers selects nothing: 3u6) */
-:root::selection { background: color-mix(in srgb, var(--np-accent, var(--accent)) 45%, transparent); }
+/* (on body, never on :root: there the browser works the style of every element out again each time a page change starts, 0.1 s on a PC, 0.3 s on a phone, 4l1) */
+body::selection { background: color-mix(in srgb, var(--np-accent, var(--accent)) 45%, transparent); }
 .cover img { pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .np, .player, .rail, .track-main, .icon-btn, .play { user-select: none; -webkit-user-select: none; }
 .lyrics { user-select: text; }

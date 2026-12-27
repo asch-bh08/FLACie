@@ -49,3 +49,13 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) test(`Songs: the list h
   for (const dy of [160, -160]) for (let i = 0; i < 24; i++) { await page.mouse.wheel(0, dy); await page.waitForTimeout(40); }
   expect(await page.evaluate(() => (window as any).__off), 'rows drawn far below the screen in the middle of a scroll').toEqual([]);
 });
+
+// 27 Dec: the colour of selected text stood on :root, and the browser worked out the style of every element again each time a page change began (0.1 s on a PC,
+// more on a phone). On the body it costs nothing. Selected text keeps its colour everywhere.
+test('a page change does not work out the whole page anew: selected text has its colour from the body, not the root', async ({ page }) => {
+  await signIn(page);
+  await expect(page.locator('main.content h1, main.content b').first()).toBeAttached();
+  const colours = await page.evaluate(() => [document.documentElement, document.body, document.querySelector('main.content h1, main.content b')!].map((e) => getComputedStyle(e, '::selection').backgroundColor));
+  expect(colours[0]).toBe('rgba(0, 0, 0, 0)');
+  expect(colours[1]).not.toBe('rgba(0, 0, 0, 0)'); expect(colours[2]).toBe(colours[1]);
+});

@@ -15,6 +15,7 @@ import { requireMock } from './require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8299)), SHOTS = arg('shots', 'C:/wt/android-shots/np-small'), PKG = 'app.flacie';
+const ONLY = arg('only', '');   // --only marks: Jellyfin's mark alone, on Now Playing, in the song rows and on Info (4n2, 4p4, 4p5)
 setAdb(arg('adb', '')); fs.mkdirSync(SHOTS, { recursive: true });
 const MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
 // a minute with a beat and a tune, so the graphs have something to draw (the mock's own songs are silent)
@@ -76,6 +77,8 @@ async function openNowPlaying() {
   await sleep(2500); u = await read(); const ok = u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(800); u = await read(); }
   return isNp(u) ? u : null;
 }
+// a Play button: named so, and of a button's size (the big cover is named "Play ..." too, and is no button)
+const isPlay = (x) => /^(Play|Pause)( |$)/.test(label(x)) && x.w > 0 && x.w <= 120 * DP && x.h > 0 && x.h <= 120 * DP;
 async function playSomething() {
   await tapNav('Home');
   let u = await read(); if (barNext(u)) return true;
@@ -118,6 +121,28 @@ async function mark(size, must) {
   }
 }
 
+// ---- 4n2, 4p4: song rows and Info ----
+/** Jellyfin written out: words on the screen, not the mark's name for a screen reader. */
+const word = (u) => u.filter((x) => /^\s*(from )?jellyfin\s*$/i.test(x.text ?? ''));
+async function rows(size) {
+  for (let i = 0; i < 3 && isNp(await read()); i++) { key('KEYCODE_BACK'); await sleep(1500); }
+  // (Songs is one of Browse's tiles, below the playlists and Radio since 21 Dec: scrolled to, and whole above the mini player before it is pressed)
+  await tapNav('Library'); let u = await read(), s = null; const tile = (v) => v.find((x) => /^Songs$/.test(label(x)) && x.cy < H * .7);
+  for (let i = 0; i < 14 && !(s = tile(u)); i++) { drag(W / 2, H * .7, W / 2, H * .35); await sleep(900); u = await read(); }
+  if (!s) { check(`${size}, 4n2: Songs is in the Library`, false, words(u ?? dump())); return; }
+  tapNode(s); await sleep(4000); u = await read();
+  // (the mock's first songs have names of their own, and the smallest screen shows one or two rows under the heading: a row is known by its ⋯)
+  const row = (x) => /^More options for /.test(label(x)); for (let i = 0; i < 4 && u.filter(row).length < 2; i++) { drag(W / 2, H * .68, W / 2, H * .38); await sleep(1100); u = await read(); } snap(`${size}-songs`);
+  check(`${size}, 4n2: the song rows are there and none writes Jellyfin`, u.filter(row).length >= 2 && !word(u).length, words(u));
+  const out = u.filter((x) => /^Jellyfin$/.test(x.desc ?? '') && (x.x1 < 0 || x.x2 > W)); check(`${size}, 4p4: every mark in the rows is whole`, !out.length, `${u.filter((x) => /^Jellyfin$/.test(x.desc ?? '')).length} marks`);
+  key('KEYCODE_BACK'); await sleep(1500);
+  u = await openNowPlaying(); const at = (v) => v.filter((x) => /^(Song )?info$/i.test(label(x))).sort((p, q) => q.cy - p.cy)[0];
+  if (u && !at(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); let o = null; for (let k = 0; k < 12 && !(o = find(await read(), /^Player options/)); k++) { drag(W / 2, H * .68, W / 2, H * .38); await sleep(1000); } if (o) { tapNode(o); await sleep(1500); } u = await read(); for (let i = 0; i < 6 && !at(u); i++) { drag(W / 2, H * .68, W / 2, H * .38); await sleep(900); u = await read(); } } }
+  const b = u && at(u); if (!b) { check(`${size}, 4n2: Info can be opened`, false, words(u ?? dump())); return; }
+  tapNode(b); await sleep(2500); u = await read(); snap(`${size}-info`); check(`${size}, 4n2: Info does not write Jellyfin`, !word(u).length, words(u));
+  for (let i = 0; i < 3 && isNp(await read()); i++) { key('KEYCODE_BACK'); await sleep(1500); }
+}
+
 // ---- 4j0 and 4i8: the visualisers ----
 const GRAPHS = /^(Ribbons|Round bars|Landscape|Drops|Spectrum|Visualizer|Spectrogram|Loudness|Circle|Waveform|Orbit|Skyline|Dust|Bars|Aura|Stereo|Mono)$/;
 const isSwitch = (x) => /^Breathing cover, (on|off)\b/.test(label(x));
@@ -145,9 +170,9 @@ const wallTo = async (u, there, down = false) => {
 async function visualisers(size) {
   let u = await openNowPlaying(); if (!u) { check(`${size}, 4j0: Now Playing opens`, false, words(dump())); return; }
   const button = (v) => v.find((x) => /^(Visuals|Visualisers)$/.test(label(x)));
-  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); let o = null; for (let k = 0; k < 5 && !(o = (await read()).find((x) => /^Player options/.test(label(x)))); k++) { drag(W / 2, H * .85, W / 2, H * .55); await sleep(1000); } if (o) { tapNode(o); await sleep(1500); } u = await read(); }
+  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); let o = null; for (let k = 0; k < 12 && !(o = (await read()).find((x) => /^Player options/.test(label(x)))); k++) { drag(W / 2, H * .68, W / 2, H * .38); await sleep(1000); } if (o) { tapNode(o); await sleep(1500); } u = await read(); }
     // with big text on the smallest phone the sheet lists Visualisers below what it shows at first: scrolled to (25 Dec)
-    for (let i = 0; i < 6 && !button(u); i++) { drag(W / 2, H * .85, W / 2, H * .55); await sleep(900); u = await read(); } }
+    for (let i = 0; i < 6 && !button(u); i++) { drag(W / 2, H * .68, W / 2, H * .38); await sleep(900); u = await read(); } }
   const b = button(u); if (b) { tapNode(b); await sleep(2500); }
   u = await read(); if (!tiles(u).length && openGraph(u)) { key('KEYCODE_BACK'); await sleep(1500); u = await read(); }
   check(`${size}, 4j0: the visualisers open on their wall`, !!b && tiles(u).length > 0, words(u)); if (!tiles(u).length) return;
@@ -181,8 +206,9 @@ check('a song plays', await playSomething(), words(dump())); if (!results.at(-1)
 for (const [size, px, density, font] of [['phone', null, 0, 1], ['smallest', '720x1280', 360, 1], ['smallest-big-text', '720x1280', 360, 2], ['tablet', '1600x2560', 320, 1]]) {
   if (size !== 'phone') await setScreen(px, density, font);
   if (!barNext(await read()) && !await playSomething()) { check(`${size}: the player's bar is there`, false, words(dump())); continue; }
-  await djWalk(size);
+  if (!ONLY) await djWalk(size);
   await mark(size, size === 'phone' || size === 'tablet');
-  await visualisers(size);
+  await rows(size);
+  if (!ONLY) await visualisers(size);
 }
 done();

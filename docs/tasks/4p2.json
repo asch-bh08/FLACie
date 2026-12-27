@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "Retro's lyrics at the same line as Now Playing, also after a jump and a skip",
-   "web": "Retro's line held against the sung line, also after a jump and a skip: passed here",
-   "phone": null
+   "web": "4p2-retro-in-step: in one song the journal comes about 0.1 s from Now Playing, after a jump and a skip too; the iPod's line was 256 ms late before, 140 to 190 ms early now",
+   "phone": "Walk 52079285676, Retro's words: middle -194 ms, after a jump -227, after a skip -212 (Now Playing's own lead); moved half a second it follows, 285"
   },
   {
    "name": "a test holds them together",
-   "web": "4p2-retro-in-step.spec.ts, 2 passed here",
-   "phone": null
+   "web": "4p2-retro-in-step.spec.ts: 3rd test holds Retro beside Now Playing in one song, also moved by hand by 0.4 s; passed here",
+   "phone": "retro-android.mjs --only words holds them to their turn, after a jump, a skip and a moved timing: 16 passed (52079285676)"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "320x568, 320x568 with big text, 390x844, 1600x900 and 2560x1440 looked at: the line is whole on the iPod's screen, nothing scrolls sideways",
+   "phone": "Only the timing changed; the iPod whole on smallest phone, big text, tablet both ways: retro --only fits 32 passed (52076990607)"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "same moment of one song (4.3 s): line 7 before, line 8 after, as sung; pictures filed",
    "phone": null
   }
  ]

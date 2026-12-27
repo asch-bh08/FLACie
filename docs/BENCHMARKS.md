@@ -247,6 +247,22 @@ slow as the rest (the browser's own throttle leaves it out). From the finger to 
 - **Tried and left out:** asking for a tapped song at once with a second, silent player, so the real one finds it in the browser. It was asked for twice and shared the line with itself: no gain.
 - The first version of the line let one song's download hold up everything behind it for seconds. A real line gives every connection a turn, and so does this one now.
 
+### Asking for a page before the click has reached the server (4l1, 27 Dec)
+`tap-speed.mjs --pages --unasked --items 3000`, NUC, one build with and without it, 4 rounds in turns, same line. The page is fetched whole over its ordinary address.
+
+| At the press of a finger (90 ms) | Without | With |
+|---|---|---|
+| Albums from Library: first new thing | **242 ms** (224 to 274) | 317 ms (297 to 360) |
+| Songs from Library | 264 ms (220 to 303) | 292 ms (271 to 359) |
+| Home, gone to again: first new thing | 406 ms (372 to 438) | 513 ms (456 to 563) |
+
+- **Left out at a press:** the page fetched and the live answer share the line and the server, so both came later. A finger gives no earlier sign, so on a phone in the browser a page
+  not seen before still takes the 0.2 to 0.3 s of one trip.
+- **Where a mouse rests 0.3 s first: kept** (`--mouse --rounds 12`, the same day). First new thing: Albums from Library 269 ms (213 to 372) to **105 ms** (84 to 352), Songs from Library
+  245 ms (204 to 295) to **126 ms** (73 to 254). No difference for the others: an album 240 to 242, the Library tab 635 to 607, Home 444 to 457. Everything in and still: Songs later, 460 ms
+  (382 to 545) to 556 ms (393 to 651); Albums 539 to 506, Library 1159 to 1123, Home 1894 to 1886.
+- **Opening Home again** (`open-speed.mjs --pages /`, 3 rounds): something seen after 152 ms (140 to 172), the first screen complete after 754 ms (256 to 1437), its buttons answer after 757 ms.
+
 ### What pages in the browser would win and cost (4l1, 25 Dec)
 A trial of two pages (all songs, all albums, a search box; 13,000 songs) that run in the browser, with all of FLACie's own pages in the download, as they would have to be. Branch
 `try/a3-browser-pages`, never deployed. The same slow line (80 ms, 10 Mbit); in brackets with the processor slowed four times, as a phone.

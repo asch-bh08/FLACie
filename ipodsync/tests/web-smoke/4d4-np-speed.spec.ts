@@ -34,9 +34,14 @@ for (const [name, w, h] of [['phone', 390, 844], ['computer', 1366, 768]] as con
   await page.waitForTimeout(1500);
   const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable');
   const busy = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration')!.value;
-  const a = await busy(); await page.waitForTimeout(5000); const share = ((await busy()) - a) / 5;
-  console.log(`${name}: open ${open} ms; Lyrics ${took.Lyrics.join(', ')} ms; Visualisers ${took.Visualisers.join(', ')} ms; standing still ${(share * 100).toFixed(1)} % of the main thread`);
+  // (by the frame, not by the share of the time: a lighter page draws more of them, and looked dearer for it, 27 Dec)
+  await page.evaluate(() => { const w = window as any; w.__frames = 0; const f = () => { w.__frames++; requestAnimationFrame(f); }; f(); });
+  const a = await busy(); await page.waitForTimeout(5000); const spent = (await busy()) - a, frames = await page.evaluate(() => (window as any).__frames as number), each = spent * 1000 / frames;
+  console.log(`${name}: open ${open} ms; Lyrics ${took.Lyrics.join(', ')} ms; Visualisers ${took.Visualisers.join(', ')} ms; standing still ${each.toFixed(1)} ms a frame, ${(frames / 5).toFixed(0)} frames a second`);
   expect(open).toBeLessThan(800);
   for (const p of Object.keys(took)) expect(middle(took[p]), p).toBeLessThan(400);
-  expect(share).toBeLessThan(.35);
+  expect(each).toBeLessThan(14);
+  // the page behind it is not drawn while it is covered, and there again at once as the player closes
+  await expect(page.locator('main.content')).toHaveCSS('visibility', 'hidden');
+  await page.keyboard.press('Escape'); await expect(page.locator('main.content')).toHaveCSS('visibility', 'visible', { timeout: 1000 });
 });

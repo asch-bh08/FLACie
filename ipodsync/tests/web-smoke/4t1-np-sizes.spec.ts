@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+test.use({ locale: 'en-GB' });   // the Radio page lists the stations of the device's country: without it GitHub's machines have no Lab FM London
 
 // 4t1 (27 Dec): the cover and the buttons are the right size on every upright screen, on a song and on a station: a small phone's cover isn't a stamp over big buttons, a tablet's
 // buttons and words aren't a phone's, spread from edge to edge. Also while the first-run tip is there.
@@ -17,7 +18,6 @@ const measure = (page: Page) => page.evaluate(() => {
 });
 
 for (const what of ['a song', 'a station'] as const) test(`${what}: cover, buttons and name are the right size on every upright screen`, async ({ page }) => {
-  test.setTimeout(180_000);   // (nine sizes, each twice and with a picture: over a minute on GitHub's machines)
   await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
   if (what === 'a song') { await page.goto('/songs'); await page.locator('.track .track-main').first().click(); }
   else { await page.goto('/radio'); await page.locator('.tuner-stop').filter({ hasText: 'Lab FM London' }).first().click(); }

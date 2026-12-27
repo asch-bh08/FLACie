@@ -29,7 +29,10 @@ test.describe.serial("Home's half circle has every playlist", () => {
       // and one that is not yours can be chosen: its name, its songs, its page
       const stage = page.locator('.htri-dial .odial-stage'), title = page.locator('.htri-title');
       await stage.focus();
-      for (let i = 0; i < all.length && (await title.textContent())?.trim() !== 'Paper Planes'; i++) { await stage.press('ArrowRight'); await page.waitForTimeout(500); }
+      for (let i = 0; i < all.length; i++) {
+        const was = (await title.textContent())!.trim(); if (was === 'Paper Planes') break;
+        await stage.press('ArrowRight'); await expect(title).not.toHaveText(was);   // (the name follows the turn: on a slow machine a press before that went one too far)
+      }
       await expect(title).toHaveText('Paper Planes');
       await page.screenshot({ path: `test-results/4m2-home-${width}.png` });
     });

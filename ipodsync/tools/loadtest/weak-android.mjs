@@ -2,7 +2,7 @@
 // emulator up:  node weak-android.mjs --port 8296 [--out weak.json] [--shots <dir>] [--adb <adb.exe>]
 // Steps: sign in with Quick Connect, play a song, then the emulator's line slowed to EDGE with GPRS's delay and the mock made slow: the songs still play
 // (skips land), and the phone says "Weak signal" under the song; airplane mode: "No signal"; the line back: the note goes. Every check lands in the JSON.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,8 @@ const SHOTS = arg('shots', 'C:\\wt\\android-shots\\weak');
 setAdb(arg('adb', ''));
 const PKG = 'app.flacie';
 const MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
+// on a weak line the phone asks for the small copy, which the mock makes with ffmpeg: GitHub's machine had none, every copy was a 500 and every song silent (27 Dec)
+if (spawnSync('ffmpeg', ['-version']).status !== 0) { console.log('FAIL cannot measure: ffmpeg is not on this machine, nothing was walked'); process.exit(2); }
 const checks = [];
 const check = (name, pass, detail = '') => { checks.push({ name, pass: !!pass, detail: String(detail) }); console.error(`[weak] ${pass ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
 const S = (n) => path.join(SHOTS, n + '.png');
@@ -112,6 +114,13 @@ async function main() {
     await fetch(`${MOCK}/__profile?name=slow`);
     for (let i = 0; i < 3; i++) { await sleep(2000); weakSkips.push(await skipLands(40000)); }
     check('on a weak line skipped-to songs still play (each within 40 s)', weakSkips.every((ms) => ms >= 0), weakSkips.join(', ') + ' ms');
+    // a server that cannot make the small copy: the original plays instead, within the same time
+    const refused = async () => (await (await fetch(`${MOCK}/__stats`)).json()).copiesRefused ?? 0;
+    await fetch(`${MOCK}/__config?nocopy=1`);
+    const bare = [];
+    for (let i = 0; i < 3 && !(bare.length && await refused()); i++) { await sleep(2000); bare.push(await skipLands(40000)); }
+    check('a server that cannot make the small copy: the song itself plays', await refused() > 0 && bare.every((ms) => ms >= 0), `${bare.join(', ')} ms, ${await refused()} copies refused`);
+    await fetch(`${MOCK}/__config?nocopy=0`);
     // then the line gets worse: answers come slower than the 12 s read timeout, so loads fail as they do in a dead spot
     await fetch(`${MOCK}/__config?latency=13000`);
     for (let i = 0; i < 2; i++) { await skipLands(15000); }
@@ -124,7 +133,7 @@ async function main() {
     const w = await waitSignal(/^(Weak|No) signal/, 90000);
     check('a weak line says so under the song', !!w, w ?? 'no note in 90 s');
     shot(S('02-weak-line'));
-  } finally { lineNormal(); await fetch(`${MOCK}/__profile?name=fast`).catch(() => { }); }
+  } finally { lineNormal(); await fetch(`${MOCK}/__config?nocopy=0`).catch(() => { }); await fetch(`${MOCK}/__profile?name=fast`).catch(() => { }); }
 
   // no line at all
   try {

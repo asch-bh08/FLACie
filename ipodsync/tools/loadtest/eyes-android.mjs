@@ -72,6 +72,11 @@ async function menu(name, re, o = { most: 1, maxY: 2100 }) {
   if (!await page(name, await tap(re, o))) return;
   drag(540, 1900, 540, 900, 8); await sleep(1200); await pic(`${name}-end`); await back();
 }
+/** The bar pressed on the song's name: its middle is the DJ's button, which opened the DJ instead (27 Dec). */
+async function openBar() {
+  const bar = await look(/Open Now Playing/, { most: 1, minY: 1500, maxY: 2300 }); if (!bar) return false;
+  tapNode({ ...bar, cx: 290 }); await sleep(2200); ui = await dumpSure(); return ui.some((v) => label(v) === 'Close Now Playing');
+}
 const plays = async () => { for (let i = 0; i < 30; i++) { if (mediaSession().state === 3) return true; await sleep(500); } return false; };
 
 if (!check('signed in', await signIn(DEVICE))) process.exit(1);
@@ -104,7 +109,7 @@ await part('now-playing', async () => {
   const row = await look(/^Song \d+$/, { minY: 600, maxY: 1700, most: 2 }); if (!check('now-playing: a song to play', !!row, words())) return;
   tapNode(row); check('now-playing: it plays', await plays());
   // (a song pressed may open Now Playing by itself: then there is no bar to press, 27 Dec)
-  if (!await page('now-playing', !!(ui = await dumpSure()).find((v) => label(v) === 'Close Now Playing') || await tap(/Open Now Playing/, { most: 1, minY: 1500, maxY: 2300 }))) return;
+  if (!await page('now-playing', !!(ui = await dumpSure()).find((v) => label(v) === 'Close Now Playing') || await openBar())) return;
   await menu('now-playing-menu', /^More\b/, { most: 1, minY: 60, maxY: 2350 });
   for (const [t, re] of [['lyrics', /^Lyrics$/], ['info', /^(Song info|Info)$/]]) await page(`now-playing-${t}`, await tap(re, { most: 1, minY: 60, maxY: 2390 }));
 });

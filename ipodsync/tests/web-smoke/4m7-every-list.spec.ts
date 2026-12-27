@@ -58,11 +58,12 @@ test('every playlist is in the Library and on Home, after a restart and after an
     await expect.poll(async () => JSON.stringify(await (await fetch(`${own.mock}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { headers: AUTH })).json()), { message: 'saved' }).toContain(MADE);
 
     await everywhere(page, own.base, 'first', true);
-    await own.restart();
+    // (away from the page first: one that is open loads itself again once FLACie is back, and that ended the test's own way to the next page, 27 Dec)
+    await page.goto('about:blank'); await own.restart();
     await everywhere(page, own.base, 'after a restart');
     // an update: the app's files in a new folder, only the saved data is the same
     fs.cpSync(own.app, update, { recursive: true, filter: (f) => !path.basename(f).startsWith('.data') });
-    await own.restart(update);
+    await page.goto('about:blank'); await own.restart(update);
     await everywhere(page, own.base, 'after an update');
   } finally { await own.stop(); fs.rmSync(update, { recursive: true, force: true }); }
 });

@@ -77,11 +77,11 @@ export function sizeFaults(b, L = LIMITS) {
     }
     // one under the other
     const col = g.units.filter((u) => !u.other); if (rows.length >= 3 && rows.every((r) => r.length === 1) && col.length === g.units.length && oneKind(col)) {
-      const gaps = col.slice(1).map((u, i) => u.y - col[i].y - col[i].h), want = usual(gaps), i = want === null ? -1 : gaps.findIndex((x) => Math.abs(x - want) > L.gap);
+      const gaps = col.slice(1).map((u, i) => u.y - col[i].y - col[i].h), want = gaps.some((x) => x < 0) ? null : usual(gaps), i = want === null ? -1 : gaps.findIndex((x) => Math.abs(x - want) > L.gap);   // under 0: laid over each other on purpose
       if (i >= 0) say('uneven-gap', `${g.n}: ${col[i].n} | ${col[i + 1].n} are ${r0(gaps[i])}px apart, the others in the column ${r0(want)}px`, { what: 'gap', group: g.sel, unit: col[0].sel, want });
     }
   }
-  const main = b.fits ? mainPicture(b) : null;
+  const main = b.np && b.fits ? mainPicture(b) : null;   // elsewhere a cover's size follows its grid, not the empty room
   if (main) {
     if (main.band >= L.band && main.w < L.cover * main.could) say('small-cover', `${main.n} is ${r0(main.w)}px while ${r0(main.band)}px stand empty ${main.where} it, expected about ${r0(main.could)}px`);
   }

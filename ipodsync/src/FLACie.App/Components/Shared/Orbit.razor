@@ -36,7 +36,8 @@
     /// pointer rests on it so Play starts at once (flacie.js data-warm, as Home's other songs).</summary>
     public sealed record Item(string Key, string? ArtKey, string Title, string Sub, Func<Task> Play, string? Href = null, bool Now = false, string? Warm = null, string? Kind = null,
         /* what is in it (its album's songs, the playlist's), for the infinity's list under the display (mockup 23) */ Func<IReadOnlyList<FLACie.Core.Track>>? Songs = null,
-        /* Shuffle play: the playlist, or for a Quick pick all the picks, in a random order (owner, 8 Dec: "…"); none: Play */ Func<Task>? Shuffle = null);
+        /* Shuffle play: the playlist, or for a Quick pick all the picks, in a random order (owner, 8 Dec: "…"); none: Play */ Func<Task>? Shuffle = null,
+        /* a radio station (4m1): its name and logo stand where a cover would */ string? Station = null, string Logo = "");
 
     [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
     [Parameter] public string Label { get; set; } = "";

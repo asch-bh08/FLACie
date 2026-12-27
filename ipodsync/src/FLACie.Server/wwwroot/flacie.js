@@ -4706,8 +4706,9 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   // the last words of every column on one line (4i0, 24 Dec): the picks' last line, what the buttons are called, and who sings the last song
   const foot = t => {
     if (!matchMedia("(min-width: 761px)").matches || t.classList.contains("whole")) return;
-    const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act > span"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
-    const labels = () => Math.max(...words.map(ink)); let line = words.length ? labels() : 0;
+    const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
+    const labels = () => Math.max(...words.map(b => low(b) - (b.offsetHeight - 24) / 2));   // (the icon's own foot: it stands in a button of 48 px, 4m3)
+    let line = words.length ? labels() : 0;
     if (matchMedia("(min-width: 1280px)").matches) {
       const lines = seen(".htri-tile-line"); if (!lines.length) return; const put = () => { line = Math.max(...lines.map(ink)); return words.length ? labels() - line : 0; };
       t.style.setProperty("--acts", put() + "px");

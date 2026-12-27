@@ -1191,13 +1191,13 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-kind { color: var(--accent-text, var(--accent)); }   /* after the name, in the same line: no small words above big ones */
 .htri-title { margin: 0; max-width: 100%; font: 400 clamp(28px, 2.1vw, 34px)/1.08 var(--serif, serif); overflow-wrap: anywhere; text-wrap: balance; }
 .htri-sel-text small { font-size: 14px; color: var(--dim); overflow-wrap: anywhere; }
-/* one row, however many there are: a square with its word under it, as the phone app's (3z8; as pills the fifth fell onto a row of its own) */
+/* one row of quiet icons without a box, as under the name on the playlist, album and artist pages; Play is on the big cover (4m3, 27 Dec) */
 .htri-acts { display: flex; justify-content: center; gap: 4px; width: 100%; margin-top: 8px; }
-.htri-acts .ocap-act { flex: 0 1 70px; min-width: 0; flex-direction: column; justify-content: flex-start; gap: 5px; padding: 2px 0; border-radius: 16px; background: none; color: var(--ink);
+.htri-acts .ocap-act { flex: 0 0 48px; min-width: 0; flex-direction: column; justify-content: flex-start; gap: 5px; padding: 2px 0; border-radius: 16px; background: none; color: var(--ink);
   font-size: 12px; line-height: 1.2; text-align: center; text-decoration: none; white-space: normal; }
-.htri-acts .ocap-act > svg { flex: none; box-sizing: content-box; padding: 15px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 14%, transparent); transition: background .16s; }
-.htri-acts .ocap-act.primary > svg { background: var(--accent); color: #111; }
-@media (hover: hover) { .htri-acts .ocap-act:not(.primary):hover > svg { background: color-mix(in srgb, var(--ink) 24%, transparent); } }
+.htri-acts .ocap-act > svg { flex: none; box-sizing: content-box; padding: 12px; border-radius: 16px; background: none; transition: background .16s; }
+.htri-acts .htri-shuf.on > svg { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+@media (hover: hover) { .htri-acts .ocap-act:not(.on, :disabled):hover > svg { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
 .htri-list-head { margin: 4px 0 0; font: 600 13px var(--k-sans, system-ui, sans-serif); letter-spacing: .04em; color: var(--dim); }
 .htri-mid ol.tracks { margin: 0; }
 
@@ -1254,14 +1254,13 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .home-tri.whole .htri-sel > ol.tracks { flex: none; }
   .htri-sel-text { padding: 0; gap: 4px; } .htri-sel-text .htri-title { font-size: clamp(24px, 1.9vw, 32px); }   /* (4i5: over its buttons, in the middle, as on the phone) */
   .htri-acts { justify-content: flex-start; margin-left: -6px; width: calc(100% + 6px); }
-  .htri-acts .ocap-act { flex-basis: 60px; }
   .htri-grid { grid-column: 1 / -1; }
   .htri-tiles { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); align-content: space-between; }
 }
 @media (min-width: 1280px) {
   /* (reading-flow: Tab and a screen reader go as the eye does, left to right) */
   .home-hero > .home-tri { reading-flow: grid-columns; }
-  .htri-dial { grid-column: 2; grid-row: 1; align-self: stretch; } .htri-dial > .htri-acts { margin-bottom: var(--acts, 0px); }   /* its words end on the picks' last line (4i0, flacie.js); the room left over is shared above and under the half circle */
+  .htri-dial { grid-column: 2; grid-row: 1; align-self: stretch; } .htri-dial > .htri-acts { margin-bottom: var(--acts, 0px); }   /* its icons end on the picks' last line (4i0, flacie.js); the room left over is shared above and under the half circle */
   .htri-mid { grid-column: 3; grid-row: 1; }
   .htri-grid { grid-column: 1; grid-row: 1; height: var(--h); }
   .htri-tiles { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(var(--cols, 4), var(--tile, minmax(0, 1fr))); justify-content: space-between; }
@@ -1398,20 +1397,12 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (hover: hover) { .htri-grid-head .k-btn-sm:hover { color: var(--ink); } }
 @media (min-width: 761px) {
   .htri-acts { gap: 6px; margin: 10px 0 0; width: 100%; }
-  .htri-acts .ocap-act { flex: 0 1 62px; font-size: 12px; line-height: 1.2; }
   .htri-acts .htri-queue-btn { display: none; }   /* (Show all, and the player's own) */
-  .htri-acts .ocap-act > svg { background: color-mix(in srgb, var(--ink) 9%, transparent); }
-  .htri-acts .ocap-act.primary > svg { background: var(--accent); }
-  /* 4e8: the picked one's buttons stand in one row under the half circle, Play the big one; beside it only its name and its songs */
+  /* 4e8: the picked one's buttons stand in one row under the half circle; beside it only its name and its songs */
   .htri-sel-text .htri-acts { display: none; }
-  .htri-dial:has(> .htri-acts.under) .odial-play-mark { display: none; }   /* 4i0: one Play is enough; a tap on the cover still plays */
-  .htri-acts.under { align-items: flex-end; justify-content: center; margin-top: 14px; }
-  .htri-acts.under .ocap-act { color: var(--dim); min-width: max-content; } .htri-acts.under .ocap-act:not(:disabled):is(:hover, :focus-visible, .primary, .on) { color: var(--ink); }
-  .htri-acts.under .ocap-act.primary { flex-basis: 72px; } .htri-acts.under .ocap-act.primary > svg { padding: 18px; border-radius: 20px; }
-  .htri-acts.under .htri-shuf.on > svg { background: var(--accent); color: #111; }
+  .htri-acts.under { align-items: center; justify-content: center; margin-top: 8px; } .htri-acts.under .ocap-act > span { display: none; }
 }
 @media (max-width: 760px) { .htri-acts.under { display: none; } }
-.htri-back-now small { font-size: inherit; }
 /* 4p0 (27 Dec): on a PC the half circle stands in the middle of the window, over the bar's Play, with the side menu open or shut. The page starts beside the
    menu, so its own middle is half a menu too far right; the bar's Play is 2 px left of the window's middle (12 where its right side needs the room). The half
    circle gives way until two picks fit beside it; under 1280 px they stand below, and the songs alone beside it */
@@ -1423,10 +1414,6 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (min-width: 1005px) and (max-width: 1045px) and (orientation: landscape) { .home-hero > .home-tri { --play: 12px; } }
 @media (min-width: 1340px) { .home-hero > .home-tri { --between: clamp(36px, 3.4vw, 72px); } }
 @media (min-width: 1280px) and (max-width: 1599px) { .app:not(.collapsed) .htri-grid-head { flex-wrap: nowrap; gap: 4px; } .app:not(.collapsed) .htri-grid-head :is(h2, .k-btn-sm) { white-space: nowrap; } .app:not(.collapsed) .htri-grid-head h2 { font-size: 21px; } .app:not(.collapsed) .htri-grid-head .k-btn-sm { padding-left: 0; } }
-/* a small laptop: the buttons a little closer */
-@media (min-width: 1280px) and (max-width: 1339px) {
-  .htri-acts.under { gap: 2px; } .htri-acts.under .ocap-act > svg { padding: 13px; } .htri-acts.under .ocap-act.primary { flex-basis: 60px; } .htri-acts.under .ocap-act.primary > svg { padding: 16px; } }   /* (six of them in 300 px) */
-@media (max-width: 1499px) { .htri-acts.under .htri-back-now small { display: none; } }   /* (one line each, or the pictures stand at two heights) */
 .htri-acts .ocap-act:disabled { opacity: var(--k-disabled); cursor: default; }
 @media (hover: hover) and (pointer: fine) {
   .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: .6; }
@@ -1439,13 +1426,12 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .htri-mid { margin-top: -6px; }
   .htri-sel-text > .htri-title { grid-area: 1 / 2; align-self: end; } .htri-sel-text > small { grid-area: 2 / 2; align-self: start; }
   .htri-acts { display: contents; }
-  .htri-acts .ocap-act.primary, .home-tri:not(.whole) .htri-more { display: none; }
+  .home-tri:not(.whole) .htri-more { display: none; }
   .htri-acts :is(.htri-queue-btn, .htri-shuf) { grid-row: 1 / 3; width: 48px; }
   .htri-acts .htri-queue-btn { grid-column: 1; } .htri-acts .htri-shuf { grid-column: 3; }
   .htri-acts :is(.htri-queue-btn, .htri-shuf) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .htri-acts :is(.htri-queue-btn[aria-expanded="true"], .htri-shuf.on) > svg { background: var(--accent); color: #111; }
+  .htri-acts .htri-queue-btn[aria-expanded="true"] > svg { background: color-mix(in srgb, var(--accent) 30%, transparent); }
   .htri-acts .htri-more { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 48px; font-size: 14px; text-align: left; }
-  .htri-acts .htri-more > svg { padding: 11px; }
   .home-tri:not(.whole) .htri-list-bar { display: none; }
   .htri-sel { gap: 6px; }
   .htri-tiles { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }

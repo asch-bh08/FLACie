@@ -1,0 +1,9 @@
+@* A radio station where a cover would stand (Home's half circle, 4m1): its letters on its colour, as on the Radio page's dial, and its own logo over them. It fills what it stands in. *@
+@using FLACie.Server.Components.Pages
+<span class="cover st-cover" style="@($"--rt-h:{Radio.Hue(Name)}")" aria-hidden="true"><b>@RadioTuner.Short(Name)</b>
+    @if (Logo.Length > 0) { <img @key="Logo" src="@Logo" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }
+</span>
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public string Logo { get; set; } = "";
+}

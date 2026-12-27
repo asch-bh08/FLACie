@@ -187,6 +187,9 @@
 ::view-transition-group(m-title) { animation-duration: .46s; animation-timing-function: var(--m-spring); z-index: 2; }
 ::view-transition-old(m-title), ::view-transition-new(m-title) { animation-duration: .3s; height: 100%; width: auto; }
 :root.np-sink main.content, :root.np-unsink main.content { transform-origin: 50% 40%; transition: transform .6s var(--m-pick), filter .6s ease, opacity .6s ease; }
+/* (coming forward again, the page is sharp in 0.18 s, while the player still covers most of it. A blur is worked out anew for the whole page in every frame, and
+   with nothing over the page any more the graphics card did not keep up: 9 to 11 frames late in a closing, 4n4) */
+:root.np-unsink main.content { transition: transform .6s var(--m-pick), filter .18s ease-out, opacity .6s ease; }
 :root.np-sink main.content { transform: scale(.92); filter: blur(6px); opacity: .45; }
 :root.pref-calm.np-sink main.content { transform: none; filter: none; opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) { :root.np-sink main.content { transform: none; filter: none; opacity: 1; transition: none; } }

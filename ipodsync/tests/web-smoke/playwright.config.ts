@@ -39,7 +39,8 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? [['github'], ['./all-failures-reporter.ts'], ['list']] : 'list',
   // PW_CHROMIUM: a Chromium already on the machine (a cloud session's /opt/pw-browsers/chromium) instead of the one 'playwright install' fetches
-  use: { baseURL: `http://127.0.0.1:${mine.web}`, trace: 'retain-on-failure', screenshot: 'only-on-failure', ...(process.env.PW_CHROMIUM ? { launchOptions: { executablePath: process.env.PW_CHROMIUM } } : {}) },
+  // (the worker that opens the site with the last Home: only in its own test, 4l1-last-home; page.route does not see what goes through one)
+  use: { baseURL: `http://127.0.0.1:${mine.web}`, serviceWorkers: 'block', trace: 'retain-on-failure', screenshot: 'only-on-failure', ...(process.env.PW_CHROMIUM ? { launchOptions: { executablePath: process.env.PW_CHROMIUM } } : {}) },
   webServer: Array.from({ length: LANES }, (_, n) => lane(n)).flatMap(({ mock: MOCK, web: WEB, fm: FM, whisper: WHISPER, data: DATA }, n) => [
     {
       command: 'node mock-jellyfin.mjs',

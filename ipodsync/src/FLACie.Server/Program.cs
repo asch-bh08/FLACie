@@ -29,6 +29,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     o.Cookie.SameSite = SameSiteMode.Lax;
     o.SlidingExpiration = true;
     o.ExpireTimeSpan = TimeSpan.FromDays(30);
+    // the Home kept in this browser belongs to one sign-in: any other, and signing out, ends it (HomeMark)
+    o.Events.OnSigningIn = ctx => { FLACie.Server.HomeMark.Forget(ctx.HttpContext); return Task.CompletedTask; };
+    o.Events.OnSigningOut = ctx => { FLACie.Server.HomeMark.Forget(ctx.HttpContext); return Task.CompletedTask; };
     // a cookie whose Jellyfin token Jellyfin has dropped is useless: sign it out, so the person lands on the sign-in page instead of an empty, non-admin page
     o.Events.OnValidatePrincipal = async ctx =>
     {
@@ -388,6 +391,7 @@ app.UseWhen(c => HttpMethods.IsGet(c.Request.Method) && c.Request.Headers.Accept
 app.UseWhen(c => c.Request.Path.StartsWithSegments("/_framework") && c.Request.Path.Value!.EndsWith(".js", StringComparison.Ordinal), b => b.UseResponseCompression());
 app.UseRouting();   // after the status pages, so a re-executed request is routed again
 app.UseAuthentication();
+app.Use(FLACie.Server.HomeMark.Set);
 // after sign-in is read (a signed-in person is counted by account, not by an address their whole household shares), before anything is done for the request
 app.UseRateLimits();
 app.UseAuthorization();

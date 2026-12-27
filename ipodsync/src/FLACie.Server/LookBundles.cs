@@ -22,7 +22,7 @@ public sealed partial class LookBundles
         "lyrics-words.css", "make-version.css", "signin.css", "moves.css"];
 
     /// <summary>The scripts every page starts with, in the order they run.</summary>
-    public static readonly string[] Scripts = ["icons.g.js", "flacie-pip.js", "flacie.js", "motion.js", "moves.js", "headphones.js"];
+    public static readonly string[] Scripts = ["icons.g.js", "flacie-pip.js", "flacie.js", "motion.js", "moves.js", "headphones.js", "home-last.js"];
     /// <summary>The letters the first view of nearly every page is set in: fetched along with the styles, so the text is not drawn twice.</summary>
     public static readonly string[] FirstFonts = ["fonts/ls/archivo-k3kPo8UDI-1M0wlSV9XAw6lQkqWY8Q82sLydOxI.woff2", "fonts/ls/dmmono-aFTR7PB1QTsUX8KYvumzEYOtbQ.woff2",
         "fonts/ls/instrumentserif-jizBRFtNs2ka5fXjeivQ4LroWlx-6zUTjg.woff2", "fonts/ls/instrumentserif-jizHRFtNs2ka5fXjeivQ4LroWlx-6zAjjH7M.woff2"];

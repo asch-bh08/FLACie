@@ -4,6 +4,7 @@
 // WebSocket), which carries every tap, at full speed. Local mock server only. Windows and Linux. About a minute for one build.
 //   --audio <file.flac>  the songs are this file: how soon a real one starts (the mock's own are tiny)
 //   --server <ms>  how long the music server takes to begin an answer (15; one at home on a slow disk: 400 and more)
+//   --only opened  the site opened again in a new tab, five times a round, nothing else
 //   --trace  after each step, what went over the line and when (> to the server, < back, with sizes as the browser reads them)
 //   new    the page's words are other words than before the tap      whole  nothing in it changed any more and its covers in sight are in
 import { spawn } from 'node:child_process';
@@ -102,7 +103,21 @@ async function build(which, i) {
   const touch = await ctx.newCDPSession(page), finger = async (l) => { await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(), points = [{ x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 60) }];
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points }); await sleep(80); await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
   const tab = (h) => () => finger(page.locator(`.rail-main a[href="${h}"]`));
+  // the site opened again in a new tab: counted from the opening to Home standing there with a cover, and to the server's own Home (4l1, part 4). What the browser
+  // had running for it is stopped first, as it is after half a minute
+  const opening = async () => {
+    const sw = await ctx.newCDPSession(page); await sw.send('ServiceWorker.enable').catch(() => { });
+    await page.goto(web + '/'); await page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 15000 }); const done = page.getByRole('button', { name: 'Done', exact: true }); if (await done.count()) await done.first().click();
+    await sleep(12000);
+    for (let i = 0; i < 5; i++) {
+      await sw.send('ServiceWorker.stopAllWorkers').catch(() => { }); const p = await ctx.newPage();
+      await p.addInitScript(() => { const T = window.__open = {}, see = () => { const h = document.querySelector('.home-tri'), i = h && [...h.querySelectorAll('img')].some((x) => x.complete && x.naturalWidth && x.getBoundingClientRect().width); if (i) T.home ??= performance.now(); if (document.querySelector('body > .app .home-tri') && !document.querySelector('.home-last')) T.real ??= performance.now(); if (!T.real || !T.home) requestAnimationFrame(see); }; requestAnimationFrame(see); });
+      await p.goto(web + '/', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__open?.real && window.__open?.home, null, { timeout: 15000, polling: 50 }).catch(() => { });
+      const t = await p.evaluate(() => window.__open); put(which, 'The site opened: Home seen', t.home); put(which, "The site opened: the server's Home", t.real); await sleep(1500); await p.close();
+    }
+  };
   return { round: async () => {
+    if (/opened/.test(ONLY || '')) return opening();
     if (!/song/.test(ONLY || '')) {   // (only the song steps asked for: the rest is not walked)
     await go('/');
     await step('Library tab', tab('/library'));

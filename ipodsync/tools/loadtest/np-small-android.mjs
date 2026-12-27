@@ -126,13 +126,15 @@ async function mark(size, must) {
 const word = (u) => u.filter((x) => /^\s*(from )?jellyfin\s*$/i.test(x.text ?? ''));
 async function rows(size) {
   for (let i = 0; i < 3 && isNp(await read()); i++) { key('KEYCODE_BACK'); await sleep(1500); }
-  await tapNav('Library'); let u = await waitUi((n) => n.some((x) => /^Songs/.test(label(x))), 15000, 900), s = u?.find((x) => /^Songs/.test(label(x)));
+  // (Songs is one of Browse's tiles, below the playlists and Radio since 21 Dec: scrolled to, and whole above the mini player before it is pressed)
+  await tapNav('Library'); let u = await read(), s = null; const tile = (v) => v.find((x) => /^Songs$/.test(label(x)) && x.cy < H * .7);
+  for (let i = 0; i < 14 && !(s = tile(u)); i++) { drag(W / 2, H * .7, W / 2, H * .35); await sleep(900); u = await read(); }
   if (!s) { check(`${size}, 4n2: Songs is in the Library`, false, words(u ?? dump())); return; }
   tapNode(s); await sleep(4000); u = await read(); snap(`${size}-songs`);
   check(`${size}, 4n2: the song rows are there and none writes Jellyfin`, u.filter((x) => /^Song \d+/.test(label(x))).length >= 2 && !word(u).length, words(u));
   const out = u.filter((x) => /^Jellyfin$/.test(x.desc ?? '') && (x.x1 < 0 || x.x2 > W)); check(`${size}, 4p4: every mark in the rows is whole`, !out.length, `${u.filter((x) => /^Jellyfin$/.test(x.desc ?? '')).length} marks`);
   key('KEYCODE_BACK'); await sleep(1500);
-  u = await openNowPlaying(); const at = (v) => v.filter((x) => /^Info$/.test(label(x))).sort((p, q) => q.cy - p.cy)[0];
+  u = await openNowPlaying(); const at = (v) => v.filter((x) => /^(Song )?info$/i.test(label(x))).sort((p, q) => q.cy - p.cy)[0];
   if (u && !at(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); let o = null; for (let k = 0; k < 5 && !(o = find(await read(), /^Player options/)); k++) { drag(W / 2, H * .85, W / 2, H * .55); await sleep(1000); } if (o) { tapNode(o); await sleep(1500); } u = await read(); for (let i = 0; i < 6 && !at(u); i++) { drag(W / 2, H * .85, W / 2, H * .55); await sleep(900); u = await read(); } } }
   const b = u && at(u); if (!b) { check(`${size}, 4n2: Info can be opened`, false, words(u ?? dump())); return; }
   tapNode(b); await sleep(2500); u = await read(); snap(`${size}-info`); check(`${size}, 4n2: Info does not write Jellyfin`, !word(u).length, words(u));

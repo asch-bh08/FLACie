@@ -258,7 +258,9 @@ slow as the rest (the browser's own throttle leaves it out). From the finger to 
 
 - **Left out at a press:** the page fetched and the live answer share the line and the server, so both came later. A finger gives no earlier sign, so on a phone in the browser a page
   not seen before still takes the 0.2 to 0.3 s of one trip.
-<!-- mouse -->
+- **Where a mouse rests 0.3 s first** (`--mouse`, the same day): Songs from Library 233 ms (216 to 251) to **92 ms** (72 to 108). The others gave no clear answer, their ranges overlap: Albums
+  231 to 166, an album 206 to 246, the Library tab 448 to 601, Home 359 to 387. Everything in and still: no better anywhere, Home 1373 to 1634. Not decided yet.
+- **Opening Home again** (`open-speed.mjs --pages /`, 3 rounds): something seen after 152 ms (140 to 172), the first screen complete after 754 ms (256 to 1437), its buttons answer after 757 ms.
 
 ### What pages in the browser would win and cost (4l1, 25 Dec)
 A trial of two pages (all songs, all albums, a search box; 13,000 songs) that run in the browser, with all of FLACie's own pages in the download, as they would have to be. Branch

@@ -1783,3 +1783,24 @@ body.np-open .dj-bar { display: none; }
   .ls-side:has(.graph-box.gs) .ls-side-seek { touch-action: pan-y; }
   .ls-side:has(.graph-box.gs) .ls-side-seek input { pointer-events: none; }
 }
+
+/* ==== the right size on every upright screen (4t1, 27 Dec) ==== */
+/* a short phone has no line for the next song, so nothing is kept free for it at the foot (94 px were): the cover has that room. The first-run tip lies on the cover's foot */
+@media (max-width: 1100px) and (orientation: portrait) and (max-height: 819px) {
+  .ls .ls-stage { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
+  .ls .ls-stage > .ls-tip { position: relative; left: auto; right: auto; bottom: auto; grid-area: 1 / 1 / 2 / -1; align-self: end; z-index: 5; background: color-mix(in srgb, var(--ground, #14110f) 92%, transparent); }
+}
+/* a tablet: one column as wide as the cover, and in it a tablet's buttons and words, the five play buttons together in its middle */
+@media (min-width: 600px) and (max-width: 1100px) and (orientation: portrait) and (min-height: 820px) {
+  .ls .ls-stage { --np-col: min(100vw - 56px, 62dvh); --t-toggle-w: 64px; --t-toggle-h: 64px; --t-skip-w: 88px; --t-skip-h: 76px; --t-play-w: 124px; --t-play-h: 92px; --t-icon: 30px; --t-play-icon: 42px;
+    padding-left: calc((100vw - var(--np-col)) / 2); padding-right: calc((100vw - var(--np-col)) / 2);
+    grid-template-columns: minmax(0, 1fr) var(--t-skip-w) var(--t-play-w) var(--t-skip-w) minmax(0, 1fr); column-gap: 22px; justify-content: stretch; }
+  .ls .ls-stage .ls-transport .ls-shuf, .ls .ls-stage .ls-transport .ls-rep { width: var(--t-toggle-w) !important; height: var(--t-toggle-h) !important; }
+  .ls .ls-stage .ls-transport .ls-shuf { justify-self: end !important; } .ls .ls-stage .ls-transport .ls-rep { justify-self: start !important; }
+  .ls .ls-stage .ls-transport .ls-ring { height: var(--t-play-h) !important; }
+  .ls .ls-stage .ls-names h2 { font-size: 56px; } .ls .ls-stage .ls-names h2.long { font-size: 46px; } .ls .ls-stage .ls-names h2.longer { font-size: 40px !important; }
+  .ls .ls-stage .ls-artist { font-size: 24px; }
+  .ls .ls-stage .ls-chips .badge { font-size: 14px; }
+  .ls .ls-stage .np-live-line { font-size: 16px; } .ls .ls-stage .np-live-line b { font-size: 15px; }
+  .ls .ls-stage .ls-actions .ls-slot, .ls .ls-stage .ls-actions .np-more.p .ls-more-btn { height: 72px !important; min-height: 72px; } .ls .ls-stage .ls-actions svg { width: 28px; height: 28px; }
+}

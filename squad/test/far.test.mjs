@@ -7,3 +7,4 @@ test('only plain gradle words and a whole commit are typed over there', () => {
   for (const [s, t] of [[sha, 'x" & del y'], [sha, 'x; y'], ['main', 'x'], [sha, '']]) assert.throws(() => line(s, t, ''));
 });
 test('no PC is named in the file itself: it is public', () => assert.doesNotMatch(fs.readFileSync(new URL('./far.mjs', import.meta.url), 'utf8') + fs.readFileSync(new URL('./far.ps1', import.meta.url), 'utf8'), /\w+@(desktop|gaming|streaming)|\d+\.\d+\.\d+\.\d+/i));
+test('an app for a phone is never built on what an earlier build left', () => { const s = fs.readFileSync(new URL('./far.ps1', import.meta.url), 'utf8'); assert.match(s, /'assemble\|bundle'\) \{ '-Pkotlin\.incremental=false --no-build-cache' \}/); assert.match(s, /gradlew\.bat \$Tasks \$whole /); });

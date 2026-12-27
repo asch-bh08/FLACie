@@ -275,6 +275,8 @@ class PlayerNav {
     var coverFrom by mutableStateOf<String?>(null)
     /** That cover on its way into the big one, or back (SharedCover.kt). */
     val trip = CoverTrip()
+    /** Which grounds lie under another one and need no painting (Grounds.kt). */
+    val grounds = Grounds()
     /** The list the screen on top is showing (a playlist, an album...): what a play from it reports as "Playing from". */
     var playContext: String? = null
     /** For a playlist page: (its [playContext], the playlist's DJ key), so a play from its songs carries the playlist's DJ switch. Only used while the name still matches. */
@@ -477,10 +479,12 @@ fun PlayerHost(nav: PlayerNav) {
     // pulled down by hand the page behind comes back with the finger; the pull is over once the player has gone
     val npOpen = remember(npP) { androidx.compose.runtime.derivedStateOf { npP.value * (1f - nav.npPull).coerceIn(0f, 1f) } }
     androidx.compose.runtime.SideEffect { nav.trip.p = npP; nav.trip.pulled = { nav.npPulling || nav.npPull > 0f } }
+    val npStill = remember(npP) { androidx.compose.runtime.derivedStateOf { npOpen.value == 0f && backDrag == 0f } }
+    androidx.compose.runtime.SideEffect { nav.grounds.rests = npStill }
     LaunchedEffect(npT.currentState, npT.targetState) { if (!npT.currentState && !npT.targetState) { nav.npPull = 0f; nav.npPulling = false } }
     Box(
         // every touch-down is noted, so a menu opened by a ⋯ unfolds from that button (pick 3B)
-        Modifier.fillMaxSize().recordTaps().edgeSwipeBack(backEnabled, swipeZone, { backDrag = it }) { if (nav.nowPlaying) nav.nowPlaying = false else nav.pop() },
+        Modifier.fillMaxSize().onGloballyPositioned { nav.grounds.placed(it) }.recordTaps().edgeSwipeBack(backEnabled, swipeZone, { backDrag = it }) { if (nav.nowPlaying) nav.nowPlaying = false else nav.pop() },
     ) {
         val modern = LocalStyle.current.modern
         androidx.compose.runtime.SideEffect { Lively.modern = modern }
@@ -499,9 +503,10 @@ fun PlayerHost(nav: PlayerNav) {
         if (rail) NavRail(nav)
         // behind the player bar: the page's own colour, as the tab bar under it (it showed the plain dark as a band round the bar, owner 18 Dec, 2h3)
         val plainFoot = modern && !rail
+        androidx.compose.runtime.SideEffect { nav.grounds.framed = plainFoot }
         Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = if (nav.nowPlaying) 0f else backDrag }
-            .then(if (plainFoot) Modifier.pageGround() else Modifier)) {
-            Box(Modifier.weight(1f).onPlaced { Lively.foot = it.rootRect().bottom; ChipPullTarget.width = it.size.width.toFloat() }) {
+            .then(if (plainFoot) Modifier.pageGround { if (nav.grounds.still && nav.grounds.pageCovers(nav.top)) androidx.compose.ui.geometry.Rect(0f, 0f, size.width, nav.grounds.pages.height.toFloat()) else null } else Modifier)) {
+            Box(Modifier.weight(1f).onSizeChanged { nav.grounds.pages = it }.onPlaced { Lively.foot = it.rootRect().bottom; ChipPullTarget.width = it.size.width.toFloat() }) {
                 // going from one tab to another the pages slide past each other, the way the tabs are laid out (owner, 17 Dec, pick 3A; the web's moves.js):
                 // the page left stays on screen until it has gone. Every other change as before:
                 // the incoming screen only moves (the old one is not kept composed, so it stays cheap): deeper slides in, a tab cross-fades
@@ -528,6 +533,7 @@ fun PlayerHost(nav: PlayerNav) {
                     val back = remember { move == PageMove.BACK }
                     val p = remember { androidx.compose.animation.core.Animatable(if (start == PageMove.NONE.start) 1f else 0f) }
                     LaunchedEffect(Unit) { if (p.value < 1f) p.animateTo(1f, pageSpring()) }
+                    if (!leaving) androidx.compose.runtime.SideEffect { nav.grounds.way = p; nav.grounds.slide = slide; nav.grounds.tabs = tabs }
                     Box(Modifier.fillMaxSize().graphicsLayer {
                         val left = 1f - p.value
                         translationX = left * start.slide0 * size.width + (if (leaving) -slide.at.value else 1f - slide.at.value) * slide.way * size.width
@@ -538,7 +544,7 @@ fun PlayerHost(nav: PlayerNav) {
                     }) {
                         // each screen on the back stack keeps its saved state (a list's scroll position), so Back returns to the same place in it
                         val key = PageKeep.key(nav.stack.size, shown)
-                        androidx.compose.runtime.CompositionLocalProvider(LocalPageBack provides back, LocalPageLeaving provides leaving) { stateHolder.SaveableStateProvider(key) { ScreenContent(shown, nav, snap) } }
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPageBack provides back, LocalPageLeaving provides leaving, LocalGroundOf provides shown) { stateHolder.SaveableStateProvider(key) { ScreenContent(shown, nav, snap) } }
                         // the song's chip at the top right while no header shows it (the page scrolled, or one without it, as Settings and Search)
                         if (modern && !leaving) PinnedChip(snap, nav, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 12.dp))
                     }
@@ -1105,7 +1111,7 @@ fun CoverColoured(art: String?, content: @Composable () -> Unit) {
         Scheme(mutableStateOf(Palette.bg), mutableStateOf(Palette.bg), main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
             androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
     }
-    Box(Modifier.fillMaxSize().pageGround()) {
+    Box(Modifier.fillMaxSize().ownGround().pageGround()) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) { content() }
     }
 }
@@ -1146,7 +1152,8 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
     // the plain dark page of every other tab with the cover's colour fading in at the top, gone by the dial's middle (owner, 20 Dec, 3c6: "…"; it was the cover's colour all the way down, with its picture behind the greeting)
     // (up under the status bar too: it began under it, in a line)
     val bar = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current).toFloat()
-    Box(Modifier.fillMaxSize().drawBehind {
+    Box(Modifier.fillMaxSize().ownGround().drawBehind {
+        Grounds.painted += (size.width * size.height).toLong()
         drawFade(top.value, Palette.bg, endY = HomeBackdrop.darkAt(size.width, size.height, density), startY = -bar)
     }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) {
@@ -5205,7 +5212,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
             if (a >= 0 && b >= 0) ud.move(id, a, b)
         }
     }
-    Column(Modifier.fillMaxSize().pageGround()) {
+    Column(Modifier.fillMaxSize().ownGround().pageGround()) {
         TopBar("Edit playlist", nav, showBack = true) { TopAction(Glyph.CHECK, "Done") { nav.pop() } }
         if (pl == null) { EmptyState("This playlist isn't there any more.", glyph = Glyph.LIST, detail = "It may have been deleted on another device."); return@Column }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 4.dp, bottom = 24.dp)) {

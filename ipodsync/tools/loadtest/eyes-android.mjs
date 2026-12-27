@@ -57,7 +57,9 @@ async function fresh(name = 'Home') {
   sh('input keyevent KEYCODE_MEDIA_PAUSE', { quiet: true }); sh(`am force-stop ${PKG}`); launch(); await sleep(8000);
   if (!await tab(name)) throw new Error(`no ${name} tab; on screen: ${words()}`);
 }
-async function part(name, run) { try { await run(); } catch (e) { check(`${name}: walked through`, false, String(e.message).slice(0, 300)); shot(path.join(SHOTS, `failed-${name.replace(/\W+/g, '-')}.png`)); } }
+/** --only now-playing,playlists: those parts alone. */
+const ONLY = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null;
+async function part(name, run) { if (ONLY && !ONLY.includes(name)) return; try { await run(); } catch (e) { check(`${name}: walked through`, false, String(e.message).slice(0, 300)); shot(path.join(SHOTS, `failed-${name.replace(/\W+/g, '-')}.png`)); } }
 /** A page: [open] it, picture it, [screens] screens down it. */
 async function page(name, opened, screens = 0) {
   if (!check(`${name} opens`, opened, words())) return false;
@@ -101,9 +103,10 @@ await part('now-playing', async () => {
   await fresh('Library'); await tap(/^Songs$/, { most: 20 });
   const row = await look(/^Song \d+$/, { minY: 600, maxY: 1700, most: 2 }); if (!check('now-playing: a song to play', !!row, words())) return;
   tapNode(row); check('now-playing: it plays', await plays());
-  if (!await page('now-playing', await tap(/Open Now Playing/, { most: 1, minY: 1500, maxY: 2300 }))) return;
+  // (a song pressed may open Now Playing by itself: then there is no bar to press, 27 Dec)
+  if (!await page('now-playing', !!(ui = await dumpSure()).find((v) => label(v) === 'Close Now Playing') || await tap(/Open Now Playing/, { most: 1, minY: 1500, maxY: 2300 }))) return;
   await menu('now-playing-menu', /^More\b/, { most: 1, minY: 60, maxY: 2350 });
-  for (const t of ['Lyrics', 'Info']) await page(`now-playing-${t.toLowerCase()}`, await tap(new RegExp(`^${t}$`), { most: 1, minY: 60, maxY: 2390 }));
+  for (const [t, re] of [['lyrics', /^Lyrics$/], ['info', /^(Song info|Info)$/]]) await page(`now-playing-${t}`, await tap(re, { most: 1, minY: 60, maxY: 2390 }));
 });
 
 await part('albums', async () => {

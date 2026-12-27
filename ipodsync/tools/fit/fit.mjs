@@ -30,6 +30,8 @@
 //   broken       a button's or link's word broken in two for want of width
 //   small-tap    a button or link under 36 x 36 at phone widths
 //   bar-overlap  two of the player bar's buttons overlap
+//   broke        nothing of the page could be measured (hidden or empty), or it did not open
+//   uneven-gap, unequal, spread-row, small-cover, uneven-margin    buttons, covers, words and gaps of the wrong size (4t2, sizes.mjs says what each means)
 // The same problem on several pages, states and sizes prints once. Last line: "fit: N problems (web Xs)" (with --gate: "N new"). Exit 1 if any.
 //
 // Phone: ipodsync/tools/loadtest/fit-android.mjs walks the main tabs and Now Playing on the emulator at the emulator's own size, an S22
@@ -43,7 +45,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PAGES, pagesForFiles, changedFiles } from './pages.mjs';
-import { collect } from './sizes.mjs';
+import { collect, sizeFaults } from './sizes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..', '..');
@@ -247,6 +249,9 @@ async function go({ page }, route) {
   if (!ok) await page.goto(route);
   await page.waitForFunction((r) => decodeURI(location.pathname) === decodeURI(r), route, { timeout: 15000 }).catch(() => { });
   await page.waitForTimeout(600);
+  // (a page seen before stands there as its kept copy until the live one is whole: Home was measured while hidden behind it, and an empty page has no faults, 27 Dec)
+  await page.waitForFunction(() => { const m = document.querySelector('main.content:not(.kept-page)'), h = m?.offsetHeight ?? 0, w = window.__fitStill ??= { h: -1, n: 0 }; if (document.documentElement.classList.contains('kept-on') || h !== w.h) { w.h = h; w.n = 0; return false; } return ++w.n >= 4; }, null, { timeout: 8000, polling: 100 }).catch(() => { });
+  await page.evaluate(() => { delete window.__fitStill; });
 }
 function routeOf(win, p) { return p.route === ':album' ? win.album : p.route === ':playlist' ? playlistHref : p.route === ':playlist-edit' ? playlistHref + '/edit' : p.route === ':made' ? win.made : p.route; }
 async function tuck({ page }) { await page.locator('.player .bar-tuck-key').first().focus(); await page.keyboard.press('Enter'); await page.locator('.top-chip').first().waitFor({ timeout: 5000 }); await page.evaluate(() => document.activeElement?.blur()); }
@@ -289,6 +294,9 @@ async function measure(win, np, w, h, quick) {
     for (const c of r.columns) { const g = grown.find((x) => x[0] === c.id); if (g && g[1] - c.h >= 60) r.out.push(['under-bar', c.detail]); }
     await page.evaluate(() => document.querySelectorAll('[data-fit-col]').forEach((e) => e.removeAttribute('data-fit-col')));
   }
+  const boxes = await page.evaluate(collect, { np });
+  if (boxes.leaves.length < 3) r.out.push(['broke', 'nothing of the page could be measured: it is hidden or empty']);   // (never "no faults")
+  for (const f of sizeFaults(boxes)) r.out.push([f.kind, f.detail]);   // wrong sizes and gaps (4t2)
   return r.out;
 }
 
@@ -532,7 +540,7 @@ function checks({ np, phone }) {
     const chip = document.querySelector('.top-chip'); if (chip && shown(chip)) covers.push({ what: 'the chip', r: chip.getBoundingClientRect() });
     const rail = document.querySelector('nav.rail');
     if (rail && shown(rail) && getComputedStyle(rail).position === 'fixed') { const r = rail.getBoundingClientRect(); if (r.top > vh * 0.6 && r.width > vw * 0.6) covers.push({ what: 'the bottom tabs', r }); }
-    const main = document.querySelector('main.content') || document.body;
+    const main = document.querySelector('main.content:not(.kept-page)') || document.body;
     const fixedInside = (e) => { for (let p = e; p && p !== main; p = p.parentElement) { const pos = getComputedStyle(p).position; if (pos === 'fixed' || pos === 'sticky') return true; } return false; };
     // how far each scroller (and the page) can still go down
     const left = (e) => {

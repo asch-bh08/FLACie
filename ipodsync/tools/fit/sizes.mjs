@@ -12,7 +12,7 @@ export const LIMITS = {
 
 /** Runs in the page: { groups, pics, words, leaves, area, fits, tokens }. */
 export function collect({ np }) {
-  const root = np ? (document.querySelector('.ls') || document.body) : (document.querySelector('main.content') || document.body), vh = innerHeight, vw = document.documentElement.clientWidth;
+  const root = np ? (document.querySelector('.ls') || document.body) : (document.querySelector('main.content:not(.kept-page)') || document.body), vh = innerHeight, vw = document.documentElement.clientWidth;
   const C = 'button, a[href], input:not([type=hidden]), select, [role=button]', P = 'img, canvas, picture, video, [class*=cover], [class*=art]', styles = new Map(), css = (e) => { if (!styles.has(e)) styles.set(e, getComputedStyle(e)); return styles.get(e); };
   const faint = new Map(), dim = (e) => { if (!e || e === document) return false; if (!faint.has(e)) faint.set(e, parseFloat(css(e).opacity) < 0.05 || dim(e.parentElement)); return faint.get(e); };
   const shown = (e) => { const r = e.getBoundingClientRect(); return r.width >= 4 && r.height >= 4 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !css(e).clipPath.startsWith('inset(50%') && !dim(e); };

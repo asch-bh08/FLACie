@@ -22,7 +22,8 @@
   M.slideFrom = from => {
     const a = tabAt(from), b = tabAt(location.pathname), yes = on() && a >= 0 && b >= 0 && a !== b;
     root.classList.toggle("vt-slide", yes);
-    if (yes) root.style.setProperty("--mv-dir", b > a ? "1" : "-1");
+    root.classList.toggle("vt-left", yes && b < a);   // (a class only the two pictures read: a variable on the root is handed down to everything on the page, and
+    // the browser worked out the style of all of it again at every press, 0.1 s on a PC, 0.3 to 0.4 s on a phone, 27 Dec)
     M.dir = yes ? (b > a ? 1 : -1) : 0;
     return yes;
   };

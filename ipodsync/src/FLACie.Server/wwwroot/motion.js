@@ -58,7 +58,7 @@
     M.runs++; M.last = kind; M.active = true; M.vt = vt;
     const clean = () => {
       if (M.vt === vt) M.vt = null;
-      root.classList.remove("vt-" + kind, "vt-slide");
+      root.classList.remove("vt-" + kind, "vt-slide", "vt-left");
       for (const el of [...named]) unname(el);
       M.active = false;
     };
@@ -136,7 +136,12 @@
   let shown = null, url = at(), high = scrollY;   // url: the whole address (a search is a page of its own to come back to); high: how far down that page is
   addEventListener("scroll", () => { if (at() === url) high = scrollY; }, { passive: true });
   const tint = (f, card) => window.flacie?.npAccent?.(f.querySelector(".detail-head"), card.src.split("?")[0]);
-  const keep = url => {
+  // (the copy of a big page takes 40 ms on a PC, more on a phone, and was made before the press had gone to the server: now right after it. Nothing can have
+  // come back by then, and it is there in any case before the new page is put in)
+  let owed = null;
+  const keepSoon = url => { keepNow(); const y = high; owed = () => keep(url, y); setTimeout(keepNow, 0); };
+  const keepNow = () => { const k = owed; owed = null; k?.(); };
+  const keep = (url, y) => {
     const m = live(); if (shown || !m || retro(url)) return; model(m, url);
     const n = m.getElementsByTagName("*").length;
     // (not a page that is still empty, has gone wrong, or is so big that a copy would be felt; nor one with a form half filled in)
@@ -144,7 +149,7 @@
     const c = m.cloneNode(true), h = m.offsetHeight; c.classList.add("kept-page"); c.removeAttribute("id");
     for (const e of c.querySelectorAll("[id], .m-ghost, .m-pill")) if (e.id) e.removeAttribute("id"); else e.remove();
     for (const e of [c, ...c.getElementsByTagName("*")]) for (const a of [...e.attributes]) if (a.name.startsWith("_bl_")) e.removeAttribute(a.name);
-    pages.delete(url); pages.set(url, { copy: c, h, y: high, when: Date.now() }); if (pages.size > KEEP) pages.delete(pages.keys().next().value);
+    pages.delete(url); pages.set(url, { copy: c, h, y, when: Date.now() }); if (pages.size > KEEP) pages.delete(pages.keys().next().value);
   };
   // ---- a page not seen before (4l1, 26 Dec): an album or artist pressed on a slow line stood still for 0.2 to 0.3 s. Its frame is there first: the head of the
   // last such page (kept on this device without anything that was in it), with the cover and the name of the card pressed. The rest fills in below it
@@ -278,7 +283,7 @@
     coming?.disconnect(); came = false; const area = live();
     if (area) { coming = new MutationObserver(() => { came = true; coming.disconnect(); }); coming.observe(area, { childList: true, subtree: true, characterData: true }); }
     if (retro(from) || retro(location.pathname)) { heroFrom = null; drop(); return; }
-    lit(); keep(url);
+    lit(); if (vtOK() && !shown) keepSoon(url); else keep(url, high);
     const hero = heroFrom && performance.now() - heroAt < 1500 && visible(heroFrom) ? heroFrom : null;
     heroFrom = null; firstUntil = 0;
     if (document.querySelector(".np")) { drop(); return; }
@@ -289,7 +294,7 @@
     const main = document.querySelector("main.content") || document.body, settled = watch(main, 40), card = cardOf(hero, location.pathname);
     slides = [];
     const vt = run("page", async () => {
-      unname(hero);   // the old page is in the snapshot; the same name must not be on two things in the new one
+      keepNow(); unname(hero);   // the old page is in the snapshot; the same name must not be on two things in the new one
       drop(); let ready = offer(at(), back);
       // (on a quick line the page itself is there before its frame would be)
       if (!ready && (card || asked?.url === at())) {

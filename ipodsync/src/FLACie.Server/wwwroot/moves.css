@@ -7,7 +7,7 @@
   :root:not(.pref-calm)::view-transition-group(m-hero) { animation-duration: .78s; animation-timing-function: var(--mv-spring); }
   html.mv-land { overflow-x: clip; }
 
-  /* 3A, the tabs: the pages slide past, the way the tabs are laid out (moves.js sets --mv-dir and vt-slide) */
+  /* 3A, the tabs: the pages slide past, the way the tabs are laid out (moves.js sets vt-slide, and vt-left for a tab that stands before this one) */
   :root.vt-page.vt-slide::view-transition-group(m-page) { overflow: clip; }
   /* (the menu, the top bar and the player stay put, over the pages sliding past) */
   :root.vt-page.vt-slide .rail { view-transition-name: m-rail; } :root.vt-page.vt-slide .topbar { view-transition-name: m-top; } :root.vt-page.vt-slide .player { view-transition-name: m-bar; }
@@ -16,8 +16,12 @@
   ::view-transition-new(m-rail), ::view-transition-new(m-top), ::view-transition-new(m-bar) { animation: none; }
   :root.vt-page.vt-slide::view-transition-old(m-page) { animation: mv-slide-out var(--m-page) var(--m-ease) both; }
   :root.vt-page.vt-slide::view-transition-new(m-page) { animation: mv-slide-in var(--m-page) var(--m-ease) both; }
-  @keyframes mv-slide-out { to { transform: translateX(calc(var(--mv-dir, 1) * -100%)); } }
-  @keyframes mv-slide-in { from { transform: translateX(calc(var(--mv-dir, 1) * 100%)); } }
+  @keyframes mv-slide-out { to { transform: translateX(-100%); } }
+  @keyframes mv-slide-in { from { transform: translateX(100%); } }
+  :root.vt-page.vt-slide.vt-left::view-transition-old(m-page) { animation-name: mv-slide-out-l; }
+  :root.vt-page.vt-slide.vt-left::view-transition-new(m-page) { animation-name: mv-slide-in-l; }
+  @keyframes mv-slide-out-l { to { transform: translateX(100%); } }
+  @keyframes mv-slide-in-l { from { transform: translateX(-100%); } }
   /* the chosen tab's icon hops */
   @keyframes mv-hop { 40% { transform: translateY(-9px) scale(1.2); } }
   :root:not(.pref-calm) .rail-main a.active > :first-child { animation: mv-hop .5s ease-out; }

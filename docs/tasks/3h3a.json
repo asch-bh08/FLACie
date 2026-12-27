@@ -18,7 +18,7 @@
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
    "web": "3h3a-calm-ground.spec, 9 passed here 23 Dec: 390, 1366 and 1920 wide, a phone on its side with a real cover; fit.mjs 320 to 2560 found nothing here",
-   "phone": null
+   "phone": "np-edges, GitHub 52082773754, 27 Dec, 30 passed: one even ground to both edges at 320 dp, big text, open fold; np-cards 27 Dec: tablet both ways"
   },
   {
    "name": "Not slower than before, opening and scrolling",

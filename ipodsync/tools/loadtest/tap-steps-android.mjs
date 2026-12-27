@@ -37,7 +37,11 @@ async function heard(press, most) {
   sh('logcat -c', { quiet: true }); press();
   for (const t0 = Date.now(); Date.now() - t0 < most;) { await sleep(400); const l = /FLACieTap: (.*)/.exec(sh('logcat -d -s FLACieTap:I', { quiet: true }))?.[1]; if (l) return { said: l.trim(), ...Object.fromEntries([...l.matchAll(/([a-z ]+?) (\d+)(?=,| ms)/g)].map((m) => [m[1].trim().replace(/^\w+: /, ''), Number(m[2])])) }; }
   console.log(`NOTHING SAID: session ${JSON.stringify(mediaSession()).slice(0, 260)} | on screen: ${String(onScreen()).slice(0, 300)} | ${(sh("logcat -d -v brief | grep -E 'FLACie|ExoPlayer|AudioTrack|AndroidRuntime' | tail -8", { quiet: true }) || '').slice(0, 900)}`);
-  console.log(`THE LINE: ${await lineState(PORT)}`); console.log(`THE APP: ${(sh("logcat -d -v time | grep -iE 'FLACie|ExoPlayer|HttpDataSource|IOException|timeout|ConnectivityService' | tail -90", { quiet: true }) || '').slice(0, 14000)}`);
+  // what the app itself wrote from the press on (its start is what tells, not its end), and whether the phone's mixer gets sound from it: the song can run on the screen with nothing heard (27 Dec)
+  const pid = (sh('pidof app.flacie', { quiet: true }) || '').trim().split(' ')[0];
+  console.log(`THE LINE: ${await lineState(PORT)}`);
+  console.log(`THE APP: ${(sh(`logcat -d -v time --pid=${pid} | grep -vE 'FLACieGate|Compat|Choreographer' | head -110`, { quiet: true }) || '').slice(0, 14000)}`);
+  console.log(`THE SOUND: ${(sh(`dumpsys audio | grep -E 'AudioPlaybackConfiguration' | tail -6; dumpsys media.audio_flinger | grep -E 'Standby|Total writes|Frames written|^ +(Type|T) +Id|^ .* ${pid} ' | head -30; dumpsys media.metrics | grep -E 'audiotrack' | tail -6`, { quiet: true }) || '').slice(0, 5000)}`);
   if (++silent === 2) { console.log('FAIL the app says nothing of a song twice: stopped here'); process.exit(1); }   // (32 waits of 40 s told nothing more, 27 Dec)
   return null;
 }

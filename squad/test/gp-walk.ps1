@@ -1,7 +1,7 @@
 # The far end of gp-walk.mjs: one phone walk on a lane of its own (an emulator, a copy of the repo and ports nobody else has) on the PC that builds.
 # Three lanes; whoever asks gets the next free one. The emulators are started outside the ssh call and stay up for the next walk; -Down shuts them.
 # Only emulators this file started, only its own folder, and everything stops when a game starts on that PC.
-param([string]$Sha = '', [string]$Walk = '', [string]$Id = '', [int]$Lanes = 3, [string]$Apk = '', [string]$Bundle = '', [switch]$Down)
+param([string]$Sha = '', [string]$Walk = '', [string]$Id = '', [int]$Lanes = 3, [string]$Apk = '', [string]$Bundle = '', [int]$Lane = 0, [ValidateSet('swangle_indirect', 'host')][string]$Gpu = 'swangle_indirect', [switch]$Down)
 $ErrorActionPreference = 'Continue'; $root = 'C:\wt\gp-walks'; $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
 $adb = "$sdk\platform-tools\adb.exe"; $env:ANDROID_AVD_HOME = "$root\avd"; $env:ANDROID_ADB_SERVER_PORT = '5038'; $env:ANDROID_HOME = $sdk
 New-Item -ItemType Directory -Force "$root\avd", "$root\out", "$root\in" | Out-Null
@@ -12,13 +12,13 @@ function Test-Game {
   if ((Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).RunningAppID) { return $true }
   [bool](Get-Process | Where-Object { $_.Path -match '\\steamapps\\common\\(?!wallpaper_engine|Steamworks)|\\XboxGames\\|\\Riot Games\\(?!Riot Client)|\\Epic Games\\(?!Launcher|Epic Online)|\\Rockstar Games\\(?!Launcher)|\\Battle\.net Games\\' })
 }
-if ($Down) { 1..$Lanes | ForEach-Object { Stop-Emu $_ }; & $adb kill-server; 'the emulators of the walks are down'; exit 0 }
+if ($Down) { 1..6 | ForEach-Object { Stop-Emu $_ }; & $adb kill-server; 'the emulators of the walks are down'; exit 0 }
 if ($Sha -notmatch '^[0-9a-f]{40}$' -or $Walk -notmatch '^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$' -or $Id -notmatch '^[a-z0-9-]+$' -or $Apk -notmatch '^[\w.-]*$' -or $Bundle -notmatch '^[\w.-]*$') { 'FAIL odd words'; exit 2 }
 if (Test-Game) { 'NOT RUN: a game is on'; exit 4 }
 
-$lane = 0; $m = $null; $until = (Get-Date).AddMinutes(90)
+$own = $Lane; $lane = 0; $m = $null; $until = (Get-Date).AddMinutes(90)
 while (-not $lane) {
-  foreach ($n in 1..$Lanes) { $x = New-Object Threading.Mutex($false, "Global\FLACieWalk$n"); $got = $false; try { $got = $x.WaitOne(0) } catch [Threading.AbandonedMutexException] { $got = $true }; if ($got) { $lane = $n; $m = $x; break }; $x.Dispose() }
+  foreach ($n in $(if ($own) { $own } else { 1..$Lanes })) { $x = New-Object Threading.Mutex($false, "Global\FLACieWalk$n"); $got = $false; try { $got = $x.WaitOne(0) } catch [Threading.AbandonedMutexException] { $got = $true }; if ($got) { $lane = $n; $m = $x; break }; $x.Dispose() }
   if (-not $lane) { if ((Get-Date) -gt $until) { 'NOT RUN: no lane came free'; exit 3 }; Start-Sleep 3 }
 }
 $code = 3; $p = $null; $shots = "$root\out\$Id"; New-Item -ItemType Directory -Force $shots | Out-Null
@@ -45,7 +45,7 @@ try {
       "avd.ini.encoding=UTF-8", "path=$avd", 'target=android-34' | Set-Content "$root\avd\$name.ini" -Encoding ascii
     }
     Remove-Item "$avd\*.lock" -Recurse -Force -ErrorAction SilentlyContinue
-    "@echo off", "set ANDROID_AVD_HOME=$root\avd", "set ANDROID_ADB_SERVER_PORT=5038", "`"$adb`" start-server", "`"$sdk\emulator\emulator.exe`" -avd $name -port $port -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect -memory 3072 -cores 4 > `"$root\emu$lane.log`" 2>&1" | Set-Content "$root\emu$lane.cmd" -Encoding ascii
+    "@echo off", "set ANDROID_AVD_HOME=$root\avd", "set ANDROID_ADB_SERVER_PORT=5038", "`"$adb`" start-server", "`"$sdk\emulator\emulator.exe`" -avd $name -port $port -no-window -no-audio -no-boot-anim -no-snapshot -gpu $Gpu -memory 3072 -cores 4 > `"$root\emu$lane.log`" 2>&1" | Set-Content "$root\emu$lane.cmd" -Encoding ascii
     [void](Start-Apart "$root\emu$lane.cmd")
   }
   $t = Get-Date; while (((& $adb shell getprop sys.boot_completed 2>$null) -join '').Trim() -ne '1') { if (((Get-Date) - $t).TotalMinutes -gt 6) { 'FAIL the emulator did not start'; Get-Content "$root\emu$lane.log" -Tail 6; Stop-Emu $lane; exit 3 }; Start-Sleep 2 }
@@ -66,8 +66,10 @@ try {
   $why = ''; while (-not $p.WaitForExit(4000)) { if (Test-Game) { $why = 'STOPPED: a game was started'; break }; if (((Get-Date) - $t).TotalMinutes -gt 45) { $why = 'FAIL not done after 45 minutes'; break } }
   if ($why) { taskkill /T /F /PID $p.Id 2>&1 | Out-Null; Add-Content "$shots\walk.txt" $why; $code = 4 } else { $code = $p.ExitCode }
   Get-Content "$shots\walk.txt", "$shots\walk-err.txt" -Encoding UTF8 -ErrorAction SilentlyContinue | Select-String -CaseSensitive '\b(PASS|FAIL|STOPPED|REFUSING)\b|^\w*Error' | ForEach-Object { $_.Line }
+  # (logcat waits for ever for an emulator that is gone: the lane stood still, 27 Dec)
+  if (((& $adb get-state 2>$null) -join '').Trim() -ne 'device') { 'FAIL the emulator itself stopped: the walk says nothing of the app'; "END exit 3, lane $lane, $([int]((Get-Date) - $t).TotalSeconds) s"; Stop-Emu $lane; $code = 3; exit 3 }
   $crash = @(& $adb logcat -b crash -d 2>$null | node "$test\crash-lines.mjs"); if ($crash) { $crash | Set-Content "$shots\crash.txt" -Encoding utf8; "FAIL THE APP CRASHED: $($crash[0..2] -join ' ')"; if (-not $code) { $code = 1 } }
   "END exit $code, lane $lane, $([int]((Get-Date) - $t).TotalSeconds) s"
-  if ($why -match 'game') { 1..$Lanes | ForEach-Object { Stop-Emu $_ } }
+  if ($why -match 'game') { 1..6 | ForEach-Object { Stop-Emu $_ } }
 } finally { if ($p -and -not $p.HasExited) { taskkill /T /F /PID $p.Id 2>&1 | Out-Null }; $m.ReleaseMutex() }
 exit $code

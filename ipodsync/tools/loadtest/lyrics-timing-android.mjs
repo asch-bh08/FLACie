@@ -68,7 +68,7 @@ const inMenu = async (re) => { let u = await menu(); for (let i = 0; i < 6; i++)
 const openTiming = async () => { for (let i = 0; i < 3; i++) { if (at(await look(), CLOSE)) return true; const r = await inMenu(ROW); if (r) { tapNode(r); if (await waitUi((x) => !!at(x, CLOSE), 9000, 600)) return true; } else { key('KEYCODE_BACK'); await sleep(900); } } return false; };
 /** The next song, with the server saying [how] about it. */
 /** Every step of the menu closed: Back goes one step at a time, and what was left open stood over the page for the rest of the walk (27 Dec). */
-const shut = async () => { for (let i = 0; i < 4 && at(await look(), /^Drag to close$/); i++) { await shut(); } };
+const shut = async () => { for (let i = 0; i < 4 && at(await look(), /^Drag to close$/); i++) { key('KEYCODE_BACK'); await sleep(900); } };   // (it called itself here instead of pressing Back, and the walk stood still until its time was up, 27 Dec)
 const nextSong = async (how) => { await shut(); await server(how); key('KEYCODE_MEDIA_NEXT'); await sleep(2500); await pause(); await sleep(800); };
 /** A tap on a line: at which moment of the song it is. */
 const lineAt = async (re) => {
@@ -108,7 +108,7 @@ if (PART === 'usual') {
   check('a tenth of a second a press', one === 'Shown 0.1 s later' && two === 'Shown 0.2 s later', `${one} / ${two}`);
   { const ms = await lineAt(/^Hold on hold on/); check('the words moved with it: the line sung at 5.5 s starts at 5.7 s', near(ms, 5700), `${ms}`); }
   { const b = at(await look(), LATE); sh(`input swipe ${b.cx} ${b.cy} ${b.cx} ${b.cy} 4500`); /* (1.7 s was two steps on a machine that draws a frame a second: from 0.2 s later back to nothing moved, so nothing was shown, 24 Dec) */ await sleep(700); const held = shown(await look()); await sleep(1000); const after = shown(await look()); check('held down it goes on, and stops when let go', /* three steps or more from 0.2 s later: one press is one. How many in this time is LyricsHeldButtonTest's: GitHub's emulator takes seconds for a frame (24 Dec) */ /^Shown \d\.\d s earlier$/.test(held) && held === after, `${held} / ${after}`); }
-  { const v = await menu(); check('More says how far it is moved', v.some((x) => /^\d\.\d s earlier$/.test(label(x)) || /Lyrics timing.*\d\.\d s earlier/.test(label(x))), said(v)); pic('more'); /* Back goes to the song's menu first, then closes it (27 Dec) */ for (let i = 0; i < 4 && at(await look(), /^Drag to close$/); i++) { await shut(); } }
+  { const v = await menu(); check('More says how far it is moved', v.some((x) => /^\d\.\d s earlier$/.test(label(x)) || /Lyrics timing.*\d\.\d s earlier/.test(label(x))), said(v)); pic('more'); /* Back goes to the song's menu first, then closes it (27 Dec) */ await shut(); }
   { const r = at(await look(), RESET); if (r) tapNode(r); await sleep(800); check('Reset takes it back', !!r && shown(await look()) === ''); }
   tapNode(at(await look(), EARLY)); await sleep(700); const before = shown(await look());
   await server(`&moved=${Date.now()}`); n = await again();

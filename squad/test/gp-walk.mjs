@@ -2,6 +2,7 @@
 // Phone walks on emulators of the fast PC, three side by side, instead of waiting for GitHub's machines (27 Dec, 4r1).
 //   node squad/test/gp-walk.mjs --apk C:/wt/apk/new.apk "a-android.mjs" "b-android.mjs --flag"    this worktree as it is, also what is not committed
 //   --all     to its end (a walk stops at its second FAIL)     --shots <folder>   where the pictures go     --say   every PASS too
+//   --lane 4 --gpu host   a lane of its own beside the three, drawn by the graphics card
 //   node squad/test/gp-walk.mjs --down    shuts those emulators: at the end of the work
 // The APK: node squad/test/far.mjs ":app:assembleRelease" --apk <path>. Walks that need Python or two builds are only GitHub's (check.mjs --walk).
 // Exit 0 all passed, 1 one failed, 3 could not run (that PC is off, or somebody plays on it).
@@ -19,7 +20,7 @@ export const farLine = (o) => `powershell -NoProfile -ExecutionPolicy Bypass -Fi
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2), take = (n) => { const i = a.indexOf(n); return i < 0 ? '' : a.splice(i, 2)[1]; }, flag = (n) => { const i = a.indexOf(n); if (i >= 0) a.splice(i, 1); return i >= 0; };
-  const apk = take('--apk'), shots = take('--shots') || path.join(os.tmpdir(), 'gp-walks'), all = flag('--all'), say = flag('--say'), down = flag('--down'), to = pc(); if (!to) stop('no PC is named in walk-pc.txt');
+  const apk = take('--apk'), lane = take('--lane'), gpu = take('--gpu'), shots = take('--shots') || path.join(os.tmpdir(), 'gp-walks'), all = flag('--all'), say = flag('--say'), down = flag('--down'), to = pc(); if (!to) stop('no PC is named in walk-pc.txt');
   if (!run('ssh', [...SSH, to, `if not exist ${FAR.replaceAll('/', '\\')}\\in mkdir ${FAR.replaceAll('/', '\\')}\\in`]).ok) stop('that PC is not on');
   if (!run('scp', ['-q', ...SSH, path.join(HERE, 'gp-walk.ps1'), `${to}:${FAR}/`]).ok) stop('nothing could be sent');
   if (down) stop(run('ssh', [...SSH, to, `${farLine({})} -Down`]).out, 0);
@@ -34,7 +35,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   fs.rmSync(tmp, { recursive: true, force: true }); let bad = 0;
   await Promise.all(walks.map(async (walk, i) => {
     await new Promise((ok) => setTimeout(ok, i * 1500));   // (each takes its lane in the order they were named)
-    const id = `${walk.split('-android')[0]}-${tag}-${i}`, p = spawn('ssh', [...SSH, to, farLine({ Sha: sha, Walk: walk + (all ? ' --all' : ''), Id: id, Apk: app, Bundle: sent })], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const id = `${walk.split('-android')[0]}-${tag}-${i}`, p = spawn('ssh', [...SSH, to, farLine({ Sha: sha, Walk: walk + (all ? ' --all' : ''), Id: id, Apk: app, Bundle: sent, Lane: lane, Gpu: gpu })], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = ''; p.stdout.setEncoding('utf8').on('data', (d) => out += d); p.stderr.setEncoding('utf8').on('data', (d) => out += d); const code = await new Promise((ok) => p.on('close', ok));
     const dir = path.join(shots, id); fs.mkdirSync(dir, { recursive: true }); run('scp', ['-q', '-r', ...SSH, `${to}:${FAR}/out/${id}/.`, dir]);
     const l = out.replaceAll('\r', '').split('\n').filter(Boolean), pass = l.filter((x) => /\bPASS\b/.test(x)).length; if (code) bad = Math.max(bad, code === 1 ? 1 : code > 4 ? 1 : 3);

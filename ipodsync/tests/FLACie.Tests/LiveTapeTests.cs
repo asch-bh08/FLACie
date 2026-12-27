@@ -54,6 +54,13 @@ public class LiveTapeTests
         using var third = t.Rejoin((_, _) => { }, t.HeardAt("a", 40)!.Value)!;
         Assert.InRange(third.Began, 50, 52); Assert.Null(t.HeardAt("another recording's", 40));
     }
+    // 4m0 (26 Dec): a new recording was 20 s long and the player's place, second 39, was one of the recording before: 0.4 s in hand, again and again
+    [Fact]
+    public void A_place_past_the_end_was_counted_in_another_recording_and_gives_a_full_cushion()
+    {
+        using var r = Station(20, (0, "A - One")).Rejoin((_, _) => { }, 39.3)!;
+        Assert.InRange(20 - r.Began, LiveEdge.KeepSecs - 1, LiveEdge.KeepSecs + 1);
+    }
     [Fact]
     public void A_recording_that_has_ended_is_not_come_back_to() { var t = Station(20, (0, "A - One")); t.Finish(); Assert.Null(t.Rejoin((_, _) => { }, 15)); }
 

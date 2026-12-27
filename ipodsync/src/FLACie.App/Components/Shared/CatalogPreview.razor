@@ -10,7 +10,7 @@
         // the page says so and plays them: Play, and a tap on a song
         var owned = tracks?.Select(x => Lib.Find(x.Title, x.Artist)).OfType<Track>().ToList() ?? [];
         var allIn = tracks is { Count: > 0 } && owned.Count == tracks.Count;
-        <header class="detail-head" @ref="headEl">
+        <header class="detail-head" @ref="headEl" data-ahead-key="@(tracks is { Count: > 0 } && Lib.Find(tracks[0].Title, tracks[0].Artist) is null ? StreamAhead.Key(tracks[0].Artist, tracks[0].Title) : null)">
             <Cover ArtKey="@(a.ArtUrl is null ? null : Art.ExternalKey(a.ArtUrl))" Class="detail-cover" />
             <div class="detail-text">
                 <h1>@a.CleanTitle</h1>
@@ -46,7 +46,7 @@
     }
     else if (Song is { } so)
     {
-        <header class="detail-head" @ref="headEl">
+        <header class="detail-head" @ref="headEl" data-ahead="@Ahead.Group" data-ahead-key="@StreamAhead.Key(so.Artist, so.Title)">
             <Cover ArtKey="@(so.ArtUrl is null ? null : Art.ExternalKey(so.ArtUrl))" Class="detail-cover" />
             <div class="detail-text">
                 <h1>@so.Title</h1>
@@ -92,11 +92,26 @@
     protected override async Task OnAfterRenderAsync(bool first)
     {
         if (first) try { await box.FocusAsync(); } catch (Exception) { }
+        if (first) await Ahead.Watch();
+        LookAhead();
         // it wears its cover's colour like any album's page, until it closes (3u8)
         var url = Album is { } a ? a.ArtUrl : Song?.ArtUrl; var art = string.IsNullOrEmpty(url) ? null : "/art/" + Uri.EscapeDataString(Art.ExternalKey(url));
         if (art == headFor) return;
         headFor = art; try { await Js.InvokeVoidAsync("flacie.npAccent", headEl, art); } catch (Exception) { }
     }
+
+    /// <summary>The page's songs are found while they are on the screen, as Search's own rows are (4r7), so its Play and a tap on a song start at once.</summary>
+    StreamAhead? ahead; StreamAhead Ahead => ahead ??= new StreamAhead(Js, "preview"); string askedAhead = "";
+    void LookAhead()
+    {
+        if (!Downloads.Allowed || !Session.Services.Any || Provider.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
+        var rows = (Album is not null ? tracks ?? [] : Song is { } s ? [s, .. Versions.Where(v => v != s)] : []).Where(x => Lib.Find(x.Title, x.Artist) is null).DistinctBy(x => StreamAhead.Key(x.Artist, x.Title)).ToList();
+        var asked = string.Join('\n', rows.Select(x => StreamAhead.Key(x.Artist, x.Title)));
+        if (asked == askedAhead) return;
+        askedAhead = asked;
+        Ahead.Rows(rows.Select(x => (StreamAhead.Key(x.Artist, x.Title), (Func<CancellationToken, Task>)(ct => tap.StreamUrl(Session, x.Artist, x.Title, x.DurationMs, "", ct)))));
+    }
+    public override void Dispose() { _ = ahead?.DisposeAsync().AsTask(); base.Dispose(); }
 
     Task Key(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
 
@@ -136,7 +151,7 @@
     RenderFragment Row(CatalogSong s) => __builder =>
     {
         var jb = Downloads.JobFor(Session, s.Artist, s.Title); var mine = Lib.Find(s.Title, s.Artist); var have = mine is not null;
-        <li class="track playable">
+        <li class="track playable" data-ahead="@(have ? null : Ahead.Group)" data-ahead-key="@(have ? null : StreamAhead.Key(s.Artist, s.Title))">
             <span class="track-main" role="button" tabindex="0" aria-label="@("Play " + s.Title)" @onclick="() => PlaySong(s, mine)">
                 <span class="track-text"><span class="track-title">@s.Title</span><span class="track-sub">@s.Artist@(s.Album.Length > 0 && Album is null ? " · " + s.Album : "")</span><DownloadTag Session="Session" Artist="@s.Artist" Title="@s.Title" /></span>
             </span>

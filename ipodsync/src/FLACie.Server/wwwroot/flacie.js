@@ -1782,6 +1782,23 @@ window.flacie = (() => {
   document.addEventListener("pointermove", (e) => { if (pressing && Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > 8) pressEnd(false); }, { passive: true });
   document.addEventListener("pointerup", () => pressEnd(true), { passive: true, capture: true });
   document.addEventListener("pointercancel", () => pressEnd(false), { passive: true });
+  // A service's song (4r7): its row's address comes as soon as its link is found (aheadReady), and as the finger goes down the browser reads the song's first 64 KB. The tap itself goes
+  // to the server and back before the player is told; by then the start is here, and the player begins with it. Read for a press only, so it costs mobile data nothing extra.
+  const readyRows = new Map(), started = new Set();
+  const PLAYS = ".card-open, .open-song, .k-play, .sc-play, .sc-go, .sr-go, .detail-play, .track-main";
+  let startsSoon = null;
+  const startRead = (u) => { if (started.has(u) || audio.src.endsWith(u)) return; if (started.size > 200) started.clear(); started.add(u); fetch(u, { credentials: "same-origin", headers: { Range: "bytes=0-65535" } }).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => started.delete(u)); };
+  const startEnd = (go) => { const p = startsSoon; startsSoon = null; if (p) { clearTimeout(p.timer); if (go) startRead(p.u); } };
+  document.addEventListener("pointerdown", (e) => {
+    startEnd(false); if (e.button || !e.isPrimary || !e.target?.closest?.(PLAYS)) return;
+    const song = e.target.closest("[data-song]")?.dataset.song, u = readyRows.get(e.target.closest("[data-ahead-key]")?.dataset.aheadKey) || (song?.startsWith("/api/stream?") ? song : "");
+    if (!u) return;
+    if (e.pointerType === "mouse") return startRead(u);
+    startsSoon = { u, x: e.clientX, y: e.clientY, timer: setTimeout(() => startEnd(true), 40) };
+  }, { passive: true, capture: true });
+  document.addEventListener("pointermove", (e) => { if (startsSoon && Math.hypot(e.clientX - startsSoon.x, e.clientY - startsSoon.y) > 8) startEnd(false); }, { passive: true });
+  document.addEventListener("pointerup", () => startEnd(true), { passive: true, capture: true });
+  document.addEventListener("pointercancel", () => startEnd(false), { passive: true });
   let pre = null, preTok = 0, preTimer = 0;
   const dropPre = () => { pre = null; };
   const prefetch = (u) => {
@@ -2801,6 +2818,8 @@ window.flacie = (() => {
       mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ahead", "data-ahead-key"] });
       scan();
     },
+    // a row's song can be played now, from this address (StreamAhead.cs)
+    aheadReady(key, url) { if (readyRows.size > 400) readyRows.clear(); readyRows.set(key, url); },
     aheadStop(group) { if (aheads[group]) aheads[group].stop(); },
     // a grid of tiles that draws only the rows on or near the screen (Albums, Artists: TileGridBase.cs). Tells the server the grid's columns (the page's
     // own layout decides them, as many as fit), the distance from one row's top to the next, and the rows to draw: the screen's rows and one screen more

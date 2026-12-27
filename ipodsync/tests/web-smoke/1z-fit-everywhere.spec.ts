@@ -1,8 +1,9 @@
 import { test, expect, Page } from '@playwright/test';
+import { uneven } from './even-gaps';
 
 // The owner (1 Nov, before 1.0): "…", with no spacing bugs. Every main page at small and
 // large phones, a tablet, a phone on its side and a short laptop: nothing scrolls sideways, no button pokes out of the window, no two buttons of the
-// player overlap, and the full-screen player's controls are on screen.
+// player overlap, and the full-screen player's controls are on screen. 4m7: and like things stand evenly spaced (even-gaps.ts).
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -22,6 +23,8 @@ const sizes: [string, number, number][] = [
   ['big phone on its side', 915, 412], ['tablet on its side', 1180, 820],
 ];
 const pages = ['/', '/search', '/songs', '/albums', '/playlists', '/favorites', '/settings', '/import', '/account', '/devices'];
+// pages looked at for even spacing only: each loaded once and pulled to every size
+const more = ['/library', '/artists', '/genres', '/charts', '/recent', '/radio', '/jam', '/downloads', '/explore', '/headphones', '/search?q=brass', '/artist/The%20Prodigy', '/genre/Electronic'];
 
 /** Buttons and links whose box reaches outside the window sideways (hidden ones and ones inside a sideways-scrolling row don't count). */
 async function poking(page: Page): Promise<string[]> {
@@ -43,7 +46,7 @@ for (const [name, w, h] of sizes) {
   test.describe(`fits a ${name} (${w} x ${h})`, () => {
     test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: w, height: h }); await signIn(page); });
 
-    test('every main page: no sideways scroll, nothing pokes out', async ({ page }) => {
+    test('every main page: no sideways scroll, nothing pokes out, even gaps', async ({ page }) => {
       const bad: string[] = [];
       for (const p of pages) {
         await page.goto(p); await page.waitForLoadState('load'); await page.waitForTimeout(700);
@@ -56,6 +59,7 @@ for (const [name, w, h] of sizes) {
         }
         if (sw > w + 1) bad.push(`${p}: page is ${sw} wide`);
         if (out.length) bad.push(`${p}: ${out.join(', ')}`);
+        bad.push(...(await uneven(page)).map((l) => `${p}: ${l}`));
       }
       expect(bad).toEqual([]);
     });
@@ -86,3 +90,28 @@ for (const [name, w, h] of sizes) {
     });
   });
 }
+
+test('the other pages, and an album: even gaps at every size', async ({ page }) => {
+  test.setTimeout(180_000); await signIn(page); const bad = new Map<string, string[]>();
+  const look = async (p: string) => {
+    for (const [, w, h] of sizes) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
+      // (what is still being set for the new size is looked at again)
+      let l = await uneven(page); if (l.length) { await page.waitForTimeout(700); l = await uneven(page); }
+      for (const x of l) bad.set(`${p}: ${x.replace(/ [\d, -]+ px$/, '')}`, [...(bad.get(`${p}: ${x.replace(/ [\d, -]+ px$/, '')}`) ?? []), `${w}x${h} ${x.match(/ ([\d, -]+ px)$/)![1]}`]);
+    }
+  };
+  const open = async (p: string) => { await page.goto(p); await page.locator('html[data-live]').waitFor({ state: 'attached' }); await page.waitForTimeout(700); };
+  for (const p of more) { await open(p); await look(p); }
+  await open('/albums'); await page.locator('main a.card[href^="/album/"]').first().click(); await page.locator('main .track-main').first().waitFor(); await page.waitForTimeout(700); await look('an album');
+  expect([...bad].map(([k, v]) => `${k}: ${v.slice(0, 4).join('; ')}${v.length > 4 ? ` (+${v.length - 4} sizes)` : ''}`)).toEqual([]);
+});
+
+// the check itself, on a made-up page: an even row and grid pass, one card pushed 10 px along and one row set lower are both said
+test('the even-gaps check sees an uneven row', async ({ page }) => {
+  await page.setContent(`<style>body{margin:0}.g{display:grid;grid-template-columns:repeat(3,100px);gap:12px}.c{height:60px}</style>
+    <div class="g">${'<div class="c">x</div>'.repeat(9)}</div>`);
+  expect(await uneven(page)).toEqual([]);
+  await page.addStyleTag({ content: '.c:nth-child(2){margin-left:10px;width:90px}.c:nth-child(n+7){position:relative;top:9px}' });
+  expect(await uneven(page)).toEqual(['div.g > div.c: gaps in a row 22, 12 px', 'div.g > div.c: gaps between rows 12, 21 px']);
+});

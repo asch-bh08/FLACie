@@ -5,7 +5,7 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; $env:ANDROID_SDK_ROOT = $en
 $env:JAVA_HOME = (Get-ChildItem 'C:\Program Files\Eclipse Adoptium' -Filter 'jdk-17*' | Select-Object -Last 1).FullName; (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 $one = New-Object System.Threading.Mutex($false, 'Global\FLACieFar'); try { if (-not $one.WaitOne(1200000)) { 'busy for 20 minutes'; exit 3 } } catch [System.Threading.AbandonedMutexException] { }
 try {
-  if ($Bundle) { git -C $repo fetch -q $Bundle +HEAD:refs/far/head } ; git -C $repo cat-file -e "$Sha^{commit}" 2>$null; if ($LASTEXITCODE) { git -C $repo fetch -q origin }
+  if ($Bundle) { git -C $repo fetch -q $Bundle +HEAD:refs/far/head 2>$null; if ($LASTEXITCODE) { git -C $repo fetch -q origin; git -C $repo fetch -q $Bundle +HEAD:refs/far/head } } ; git -C $repo cat-file -e "$Sha^{commit}" 2>$null; if ($LASTEXITCODE) { git -C $repo fetch -q origin }
   if (Test-Path "$dir\.git") { git -C $dir checkout -q --detach --force $Sha } else { git -C $repo worktree add -q --detach $dir $Sha }
   if ((git -C $dir rev-parse HEAD) -ne $Sha) { 'that commit is not here'; exit 3 }
   Set-Location "$dir\android"; $t = Get-Date

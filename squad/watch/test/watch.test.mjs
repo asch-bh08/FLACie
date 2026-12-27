@@ -62,6 +62,10 @@ test('a frozen, read-only, full or slow disk is told while every page still answ
   for (const [state, word] of [['stuck', /frozen/], ['read-only', /read-only/], ['full', /full/], ['slow', /took 4 s/], ['failing', /errors/]])
     await pretend(async (s, go) => { s.disk = { state, ms: 4000 }; await go(6); assert.deepEqual(s.got.map(g => g.title), ['The disk is in trouble']); assert.match(s.got[0].message, word); });
 });
+test('stations that drop and playlists that vanish are told while every page still answers', async () => {
+  for (const [state, word] of [['radio', /silent again/], ['playlists', /nobody deleted/]])
+    await pretend(async (s, go, cfg) => { cfg.checks[1] = { ...cfg.checks[1], name: 'Radio and playlists', disk: undefined, heard: true }; s.disk = { state }; await go(6); assert.deepEqual(s.got.map(g => g.title), ['Radio and playlists is in trouble']); assert.match(s.got[0].message, word); });
+});
 test('nobody takes the message: it is kept and sent later, and says so', () => pretend(async (s, go, cfg) => {
   const second = cfg.send.pop(); s.first = false; s.web = 500; await go(12); assert.equal(s.got.length, 0);
   cfg.send.push(second); await go(1); assert.equal(s.got.length, 1); assert.match(s.got[0].message, /Sent late/);

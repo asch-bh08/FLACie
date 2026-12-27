@@ -6,7 +6,8 @@
     { "name": "The home server", "tcp": "SERVER:22" },
     { "name": "The music server", "url": "https://SERVER/health", "word": "Healthy", "needs": "The home server" },
     { "name": "The web app", "url": "https://SERVER/healthz", "status": 200, "needs": "The home server", "afterMin": 3 },
-    { "name": "The server's disk", "url": "https://SERVER/healthz/disk", "disk": true, "needs": "The home server" }
+    { "name": "The server's disk", "url": "https://SERVER/healthz/disk", "disk": true, "needs": "The home server" },
+    { "name": "Radio and playlists", "url": "https://SERVER/healthz/heard", "heard": true, "needs": "The home server" }
   ],
   "send": [
     { "name": "own ntfy", "url": "https://SERVER:PORT", "topic": "TOPIC", "token": "TOKEN" },

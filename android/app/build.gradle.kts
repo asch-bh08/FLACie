@@ -83,6 +83,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     // lower-bitrate (HLS) streams of Jellyfin songs for weak connections
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.4.1")   // songs over the connection the app already has open (4q1)
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))

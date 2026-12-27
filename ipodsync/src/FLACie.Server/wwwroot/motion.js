@@ -307,8 +307,10 @@
     const np = document.querySelector(".np"), r = bar.getBoundingClientRect();
     if (!np) return;   // (asked for one frame ago: a page that moved on in between has already taken the player away)
     root.classList.add("np-into"); setTimeout(() => root.classList.remove("np-into"), 600);
-    np.animate([{ transform: "none", borderRadius: "0px", opacity: 1 }, { opacity: 1, offset: .6 }, { transform: into(r, innerWidth, innerHeight, 1), borderRadius: "60px", opacity: 0 }],
-      { duration: 360, easing: "cubic-bezier(.4, 0, .6, 1)", fill: "forwards" });
+    // (the corners apart from the way: together the browser drew every step on the page's own thread, which is busy just then, 4n4)
+    const o = { duration: 360, easing: "cubic-bezier(.4, 0, .6, 1)", fill: "forwards" };
+    np.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .6 }, { transform: into(r, innerWidth, innerHeight, 1), opacity: 0 }], o);
+    np.animate([{ borderRadius: "0px" }, { borderRadius: "60px" }], o);
   };
   // Now Playing grows out of what opened it (owner, 10 and 13 Dec, and 17 Dec, 1x3: "…", "…"): the bar itself stretches up to fill the screen, the chip itself spreads out
   // from the top, the cover and the title going from their small places to their big ones inside it. Before, the browser's page picture did the move,
@@ -339,7 +341,9 @@
       M.grown = { from: { x: r.left, y: r.top, w: r.width, h: r.height }, at: performance.now() };   // (the tests read it)
       const fly = (el, from, k) => {
         const b = el.getBoundingClientRect(); if (!b.width) return;
-        el.animate([{ transformOrigin: "0 0", transform: `translate(${from.left - b.left}px, ${from.top - b.top}px) scale(${k || from.width / b.width})` }, { transformOrigin: "0 0", transform: "none" }], o);
+        // (from its own middle, not a middle moved to the corner in the keyframes: that kept the whole flight on the page's own thread, 4n4. The same path)
+        const s = k || from.width / b.width, [x, y] = getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
+        el.animate([{ transform: `translate(${from.left - b.left + (s - 1) * x}px, ${from.top - b.top + (s - 1) * y}px) scale(${s})` }, { transform: "none" }], o);
       };
       const to = npCover(), big = document.querySelector(".np .ls-title h1, .np .ls-title h2");
       if (cover && to) fly(to.closest(".ls-cover") || to, cover);

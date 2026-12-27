@@ -1778,6 +1778,7 @@ body.np-open .dj-bar { display: none; }
    song (4s3: flacie.js, paneSwipe) */
 @media (hover: none) and (pointer: coarse) {
   .graph-box.gs .gs-step { display: none !important; }
+  .graph-box.gs { touch-action: pan-y; }   /* (else the browser takes a sideways swipe for itself) */
   .ls-side:has(.graph-box.gs) .ls-side-seek { touch-action: pan-y; }
   .ls-side:has(.graph-box.gs) .ls-side-seek input { pointer-events: none; }
 }

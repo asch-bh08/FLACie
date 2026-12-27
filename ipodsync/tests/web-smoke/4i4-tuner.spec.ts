@@ -16,6 +16,11 @@ async function open(page: Page, w: number, h: number) {
   await page.goto('/radio');
   await expect(page.locator('.tuner-stop').first()).toBeVisible({ timeout: 20_000 });
 }
+/** Up next from the page with the cover: a tab on a PC, the line over the buttons on a phone (there once the first-run tip is gone). */
+async function upNext(page: Page) {
+  const ok = page.locator('.ls-tip:visible button'); await page.waitForTimeout(500); if (await ok.count()) await ok.click();
+  await page.locator('.ls-stage > .ls-peek:visible').or(page.getByRole('tab', { name: 'Up next' })).first().click();
+}
 /** The names on the dial once the lists are in (they come one after the other). */
 async function names(page: Page) {
   let was = ''; await expect.poll(async () => { const n = (await page.locator('.tuner-name').allTextContents()).join('|'), same = n === was; was = n; return same && n.split('|').length > 2; }, { timeout: 20_000, intervals: [700] }).toBe(true);
@@ -77,7 +82,7 @@ test('a tap, the arrow keys, Stop and Next all keep the needle on what plays', a
   await expect(now(page).getByRole('button', { name: 'Stop' })).toBeVisible({ timeout: 15_000 });
   // the next station from the dial in Up next: the needle goes with it
   await page.locator('.player .bar-song').click();
-  await expect(page.getByTestId('np-tuner')).toHaveCount(0); await page.getByRole('tab', { name: 'Up next' }).click();   // (the dial is in Up next, not on the cover's page: 4s2)
+  await expect(page.getByTestId('np-tuner')).toBeHidden(); await upNext(page);   // (the dial is in Up next, not on the cover's page: 4s2)
   const np = page.getByTestId('np-tuner'); await expect(np.locator('.tuner-stop.on .tuner-name')).toHaveText(dial[2], { timeout: 15_000 });
   await np.locator('.tuner-stop').filter({ hasText: dial[1] }).first().click();
   await expect(np.locator('.tuner-stop.on .tuner-name')).toHaveText(dial[1], { timeout: 15_000 });
@@ -103,8 +108,8 @@ test('the dial is in Up next and not on the page with the cover', async ({ page 
   await open(page, 390, 844); await page.goto('/radio'); await names(page);
   await page.locator('.tuner-stop').filter({ hasText: 'Lab FM London' }).first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
   await page.locator('.player .bar-song').click(); await expect(page.locator('.ls-cover')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('np-tuner')).toHaveCount(0);
-  await page.locator('.ls-peek.ls-phone').click(); const dial = page.getByTestId('np-tuner'); await expect(dial).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('np-tuner')).toBeHidden();
+  await upNext(page); const dial = page.getByTestId('np-tuner'); await expect(dial).toBeVisible({ timeout: 10_000 });
   const bad: string[] = [];
   for (const [w, h] of [[390, 844], [344, 882], [820, 1180], [320, 568], [1440, 900]] as const) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700); const b = await dial.boundingBox();

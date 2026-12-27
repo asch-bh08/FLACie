@@ -10,6 +10,7 @@ async function playing(page: Page) {
   await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForLoadState('load'); await page.waitForTimeout(1500);
   await page.goto('/songs'); await page.locator('.track .track-main').first().click();
   await page.locator('.player .bar-song').click(); await expect(page.locator('.ls-cover')).toBeVisible({ timeout: 15_000 });
+  const ok = page.locator('.ls-tip:visible button'); await page.waitForTimeout(500); if (await ok.count()) await ok.click();   // (the first-run tip stands where the line comes)
 }
 async function swipe(page: Page, x0: number, x1: number, y: number) {
   const c = await page.context().newCDPSession(page); const at = (x: number) => [{ x, y }];
@@ -33,6 +34,7 @@ test('Up next stands between the play controls and the row of buttons, on the co
 
 test('a swipe on the seek line under a graph goes to the next graph and leaves the song where it is; a tap seeks', async ({ page }) => {
   await playing(page);
+  await page.locator('.ls-stage .ls-ring button.play, .ls-stage .ls-play').first().click(); await page.waitForTimeout(700);   // paused: only a seek can move it
   await page.locator('.ls-stage .ls-slot-viz').click(); await page.locator('.viz-tile[data-viz]').nth(1).click();
   const name = page.locator('.gs-name h4'); await expect(name).toBeVisible(); const first = await name.textContent();
   await expect(page.locator('.gs-step:visible')).toHaveCount(0);
@@ -40,8 +42,9 @@ test('a swipe on the seek line under a graph goes to the next graph and leaves t
   const line = page.locator('.ls-side-seek input'); const b = (await line.boundingBox())!; const at = async () => Number(await line.inputValue()) / Number(await line.getAttribute('max'));
   const was = await at();
   await swipe(page, b.x + b.width * .9, b.x + b.width * .45, b.y + b.height / 2);
-  await expect(name).not.toHaveText(first!); expect(await at() - was, 'the song did not jump').toBeLessThan(.15);
+  await expect(name).not.toHaveText(first!); expect(await at() - was, 'the song did not jump').toBeLessThan(.01);
   const g = (await page.locator('.graph-box.gs').boundingBox())!; const second = await name.textContent();
   await swipe(page, 320, 90, g.y + g.height / 2); await expect(name).not.toHaveText(second!); await expect(page.locator('.graph-box.gs')).toBeVisible();
-  await page.touchscreen.tap(b.x + b.width * .7, b.y + b.height / 2); await expect.poll(at).toBeGreaterThan(.6);
+  expect(await at()).toBeCloseTo(was, 2);
+  await page.touchscreen.tap(b.x + b.width * .7, b.y + b.height / 2); await expect.poll(at).toBeGreaterThan(.6); expect(await at()).toBeLessThan(.8);
 });

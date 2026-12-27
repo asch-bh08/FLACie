@@ -192,7 +192,7 @@
     parts.slice(0, 3).forEach((e, i) => { for (const a of e.getAnimations({ subtree: true })) if (a.animationName && ENTER.test(a.animationName)) a.cancel(); if (on()) e.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: i * 40, easing: ease, fill: "backwards" }); });
   };
 
-  // ---- a page asked for while the finger is still down, or the mouse rests on its link (4l1, 27 Dec): the server draws it whole for an ordinary address, so
+  // ---- a page asked for while the mouse rests on its link (4l1, 27 Dec): the server draws it whole for an ordinary address, so
   // it is asked for that way, over the same line, before the click has gone to the server and back. It then stands there as a page seen before does, until the
   // live one takes its place. Only pages that read and do nothing else; one at a time; used within half a minute, or forgotten
   const ASK = /^\/(albums|artists|songs|library|playlists|favorites|genres|recent|stations)?$|^\/(album|artist|playlist|genre|made|all)\/[^/]+$/, FRESH = 30e3;
@@ -215,13 +215,7 @@
   };
   const linkOf = e => e.target?.closest?.("a[href]");
   document.addEventListener("pointerover", e => { clearTimeout(rest); if (e.pointerType !== "mouse" || navigator.connection?.saveData) return; const a = linkOf(e); if (a) rest = setTimeout(() => ask(a), 80); }, { passive: true });
-  // (a finger that starts to scroll asks for nothing: it counts after 40 ms on its place, or when it goes up before that)
-  let down = null;
-  const up = go => { const d = down; down = null; if (d) { clearTimeout(d.t); if (go) ask(d.a); } };
-  document.addEventListener("pointerdown", e => { up(false); const a = !e.button && e.isPrimary && linkOf(e); if (!a) return; if (e.pointerType === "mouse") return ask(a); down = { a, x: e.clientX, y: e.clientY, t: setTimeout(() => up(true), 40) }; }, { capture: true, passive: true });
-  document.addEventListener("pointermove", e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) up(false); }, { passive: true });
-  document.addEventListener("pointerup", () => up(true), { capture: true, passive: true });
-  document.addEventListener("pointercancel", () => up(false), { passive: true });
+  // (not at a press, by finger or mouse: measured 27 Dec, the page asked for then shares the line with the live answer and both came later, Albums 317 ms for 242)
 
   const drop = () => {
     if (!shown) return; const s = shown; shown = null; s.mo.disconnect(); clearTimeout(s.t); clearTimeout(s.late); s.copy.remove(); root.classList.remove("kept-on"); s.m.removeAttribute("style");

@@ -93,7 +93,7 @@ jobs:
       - name: Tools the walk needs
         run: |
           F=$(echo "$WALK" | grep -oE '[a-z0-9-]+-android[.]mjs' | sed 's|^|ipodsync/tools/loadtest/|')   # (with the walk that another one runs, --run)
-          if grep -qE "from PIL|sweep-pixels" $F; then sudo apt-get update -qq; sudo apt-get install -y -qq python3-pil > /dev/null; python -I -c "from PIL import Image" || sudo pip install -q --break-system-packages pillow; fi   # (a walk that reads its own pictures stopped there, 23 Dec)
+          if [[ "$WALK" == *--pictures* ]] || grep -qE "from PIL|sweep-pixels" $F; then sudo apt-get update -qq; sudo apt-get install -y -qq python3-pil > /dev/null; python -I -c "from PIL import Image" || sudo pip install -q --break-system-packages pillow; fi   # (a walk that reads its own pictures stopped there, 23 Dec)
           if grep -qE "'ffmpeg'|files/offline" $F; then sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; ffmpeg -version | head -1; fi
           # the debug build in the place of the release, its test app where the walk looks for it
           if [ -d /tmp/apk-debug ]; then rm /tmp/apk/*.apk; mv "$(find /tmp/apk-debug -name app-debug.apk)" /tmp/apk/; D=android/app/build/outputs/apk/androidTest/debug; mkdir -p $D; mv "$(find /tmp/apk-debug -name app-debug-androidTest.apk)" $D/; fi
@@ -138,6 +138,12 @@ jobs:
             head -80 /tmp/shots/crash-real.txt; echo "::error title=phone walk::where: $(grep -oE 'com\.ipodemu\.[^ ]+' /tmp/shots/crash-real.txt | head -5 | tr '\n' ' ')"
             echo "::error title=phone walk::THE APP CRASHED: $(sed -n 2p /tmp/shots/crash.txt | cut -c1-200)"; exit 1; fi
           [ $code = 0 ] || { [ "$(grep -cE '\bFAIL\b' /tmp/walk.txt)" -gt 0 ] || echo "::error title=phone walk::$( (grep -E '^[A-Za-z]*Error' /tmp/walk.txt || tail -1 /tmp/walk.txt) | tail -1 | cut -c1-260)"; }; exit $code
+      # --pictures a,b: up to eight of its pictures, small, as notes too: a PC without gh can then look at them (27 Dec). The mock's songs only. Read with squad/shots/walk-pics.py
+      # (GitHub shows 4096 characters of a note and ten notes of a step: a picture goes in pieces, over four steps)
+      - { name: Pictures 1, if: "always() && contains(env.WALK, '--pictures')", run: 'python3 -I squad/shots/walk-pics.py make /tmp/shots 0 || true' }
+      - { name: Pictures 2, if: "always() && contains(env.WALK, '--pictures')", run: 'python3 -I squad/shots/walk-pics.py make /tmp/shots 1 || true' }
+      - { name: Pictures 3, if: "always() && contains(env.WALK, '--pictures')", run: 'python3 -I squad/shots/walk-pics.py make /tmp/shots 2 || true' }
+      - { name: Pictures 4, if: "always() && contains(env.WALK, '--pictures')", run: 'python3 -I squad/shots/walk-pics.py make /tmp/shots 3 || true' }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ strategy.job-index }}", path: /tmp/shots, retention-days: 3 }

@@ -45,8 +45,11 @@ import kotlin.math.ln
 private class MultiServerDataSource(private val prefs: Prefs, private val priority: com.ipodemu.library.Priority) : DataSource {
     // a seek over Tailscale can take a few seconds to answer (the default 8 s gave up mid-seek, so these were 15 and 20 s); on a weak line a dead
     // connection then hung for 20 s before the loader tried again (owner, 9 Dec: "infinite load"). Shorter, and the loader retries (NetPatience).
-    private val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(StreamTimeouts.CONNECT_MS).setReadTimeoutMs(StreamTimeouts.READ_MS)
+    private val plain = DefaultHttpDataSource.Factory().setConnectTimeoutMs(StreamTimeouts.CONNECT_MS).setReadTimeoutMs(StreamTimeouts.READ_MS)
         .setAllowCrossProtocolRedirects(true).createDataSource()
+    /** The person's own server: over the connection the app has open already ([com.ipodemu.library.JellyfinNet.songs]). Radio and the rest keep [plain]. */
+    private val kept = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.ipodemu.library.JellyfinNet.songs).createDataSource()
+    private var http: androidx.media3.datasource.HttpDataSource = plain
     private var smbStream: jcifs.smb.SmbRandomAccessFile? = null
     private var smbUri: Uri? = null
     private var usingSmb = false
@@ -69,11 +72,12 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
         val jfUrl = prefs.jellyfinUrl.trimEnd('/')
         val plexUrl = prefs.plexUrl.trimEnd('/')
         val moverUrl = prefs.fileMoverUrl.trimEnd('/')
-        http.clearAllRequestProperties()
         // every open of a Jellyfin stream takes a slot at the one gate for as long as the connection is being made (not for the whole song), so a skip burst
         // or a prefetch can never flood the server; the playing song goes first, a prefetch waits behind everything and while the server is slow
         val acct = prefs.accountServer.trimEnd('/')
         val jellyfin = ServerUrl.under(uriStr, jfUrl) || ServerUrl.under(uriStr, acct)
+        http = if (jellyfin) kept else plain
+        http.clearAllRequestProperties()
         when {
             // FLACie Web first: its address can share a host with the file mover (the DJ's clips were sent the file mover's key: owner, 6 Nov)
             ServerUrl.under(uriStr, prefs.flacieWebUrl.trimEnd('/') + "/api") -> {
@@ -92,7 +96,7 @@ private class MultiServerDataSource(private val prefs: Prefs, private val priori
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
         if (usingSmb) (smbStream?.read(buffer, offset, length) ?: -1) else http.read(buffer, offset, length)
 
-    override fun addTransferListener(transferListener: TransferListener) { if (!usingSmb) http.addTransferListener(transferListener) }
+    override fun addTransferListener(transferListener: TransferListener) { plain.addTransferListener(transferListener); kept.addTransferListener(transferListener) }
     override fun getUri() = if (usingSmb) smbUri else http.uri
     override fun getResponseHeaders(): Map<String, List<String>> = if (usingSmb) emptyMap() else http.responseHeaders
     override fun close() {
@@ -167,7 +171,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // in the car is a pause at worst and the song carries on from the same place; six tries (about 15 s) gave up inside an ordinary dead zone
                 .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy({ serverAwayAt = android.os.SystemClock.elapsedRealtime() }, { netWatch.online }) { signalMeter.failed(); handler.post { refreshSignal() } }),
         )
-        .setLoadControl(StreamSupport.loadControl())
+        .setLoadControl(StreamSupport.loadControl { bandwidth.bitrateEstimate to measuredBytes.get() })
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true
         )

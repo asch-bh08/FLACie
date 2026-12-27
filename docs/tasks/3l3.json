@@ -1,0 +1,25 @@
+{
+ "parts": [
+  {
+   "name": "Lyrics timed for another version are lined up to this one by ear, line by line",
+   "web": "LyricsFitTests, 103 lyrics unit tests green 27 Dec: a remix with a long intro and a repeat gets each line where it is sung",
+   "phone": "lyrics-timing usual, GitHub 51494764373: the server's times stretch by stretch, 0.7 s later at the start, 2.6 s after the break"
+  },
+  {
+   "name": "Where that cannot be done, the real timed lyrics that sound right, never plain words while timed ones exist",
+   "web": "LyricsFitFallbackTests green 27 Dec; run on the live server's own files 22 Dec both Heads Will Roll remixes got their real lyrics",
+   "phone": "the phone takes the same lines from the server (/api/lyrics-sync), as the same walk shows"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "3z5-timing-hard: the same lyrics page, nine windows from 320 to 2560 wide",
+   "phone": "lyrics-timing sizes, GitHub 51490530871: 320 dp, also with text 1.3, 412, tablet upright and on its side"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: nothing looks different, only the times of the lines",
+   "phone": "none: nothing looks different, only the times of the lines"
+  }
+ ],
+ "done": true
+}

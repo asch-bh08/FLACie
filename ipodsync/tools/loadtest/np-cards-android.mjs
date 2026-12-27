@@ -63,9 +63,9 @@ async function coverPage() {
 async function page(re) {
   let u = await openNowPlaying();
   const button = (v) => v.filter((x) => re.test(label(x))).sort((a, b) => b.cy - a.cy)[0];
-  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); const o = find(await read(), /^Player options/); if (o) { tapNode(o); await sleep(1500); } u = await read(); } }
+  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); let o = null; for (let k = 0; k < 12 && !(o = find(await read(), /^Player options/)); k++) { drag(W / 2, H * .68, W / 2, H * .38); await sleep(1000); }   /* the biggest letters: below what the sheet shows at first; the finger starts above the row that stands still at the sheet's foot (27 Dec) */ if (o) { tapNode(o); await sleep(1500); } u = await read(); } }
   // with the biggest letters the button stands further down in More
-  for (let i = 0; i < 6 && !button(u) && find(u, /^Close$/); i++) { drag(W / 2, H * .85, W / 2, H * .5); await sleep(1200); u = await read(); }
+  for (let i = 0; i < 6 && !button(u) && find(u, /^Close$/); i++) { drag(W / 2, H * .68, W / 2, H * .38); await sleep(1200); u = await read(); }
   const b = button(u); if (!b) return null;
   tapNode(b); await sleep(2500); return read();
 }
@@ -112,7 +112,9 @@ async function breathing(size, on) {
   if (on) { const still = await moved(cover); check(`${size}, 4j4: paused, the cover rests`, still < .0005, pc(still)); }
   key('KEYCODE_MEDIA_PLAY'); await sleep(3000);
   check(`${size}, 4j4: the song plays`, mediaSession().state === 3);
-  const m = await moved(cover); snap(`${size}-cover-${on ? 'on' : 'off'}`);
+  // (a breath is 3.6 s and barely moves in a quiet part: looked at up to three times while it should breathe, once when it should not)
+  let m = await moved(cover); for (let k = 0; on && k < 2 && m <= .002; k++) { console.log(`  look ${k + 1}: ${pc(m)}, playing ${mediaSession().state === 3}`); await sleep(1300); m = await moved(cover); }
+  snap(`${size}-cover-${on ? 'on' : 'off'}`);
   if (on) check(`${size}, 4j4: playing, the cover breathes, softly`, m > .002 && m < .2, pc(m));
   else check(`${size}, 4j4: switched off, the cover stands still while the song plays`, m < .0005, pc(m));
   await pause(); await animations(false);
@@ -171,10 +173,10 @@ const GRAPHS = /^(Ribbons|Round bars|Landscape|Drops|Spectrum|Visualizer|Spectro
 const isSwitch = (x) => /^Breathing cover, (on|off)\b/.test(label(x));
 const graphNode = (u) => u.find((x) => /Tap for all the graphs/.test(x.desc || label(x)));
 const onWall = (u) => u.filter((x) => GRAPHS.test(label(x)) || isSwitch(x) || /^Bit rate, /.test(label(x)));
-/** A finger inside the wall, from its lowest thing up (or from its highest down). */
+/** A finger inside the wall, from its lowest thing up (or from its highest down; never from the screen's top edge, which pulls the phone's own notifications over the app). */
 const wallDrag = async (u, down = false) => {
   const t = onWall(u); if (!t.length) return false;
-  const x = t[0].cx, low = Math.max(...t.map((n) => n.cy)), high = Math.min(...t.map((n) => n.cy)), far = Math.max(low - high, 90 * DP);
+  const foot = u.find((x) => label(x) === 'Back to the cover'), x = t[0].cx, low = Math.min(Math.max(...t.map((n) => n.cy)), (foot?.y1 ?? H) - 14 * DP), high = Math.max(100 * DP, Math.min(...t.map((n) => n.cy))), far = Math.max(low - high, 90 * DP);
   if (down) drag(x, high, x, Math.min(H - 60 * DP, high + far)); else drag(x, low, x, Math.max(60 * DP, low - far));
   await sleep(1100); return true;
 };
@@ -209,7 +211,7 @@ async function graphs(size, wide) {
     u = await onTheWall(await wall() ?? [], (x) => label(x) === name, name === 'Ribbons');
     for (let i = 0; u && W < 800 && i < 4; i++) {   // (a low screen shows two rows, and a tile at the wall's edge is under the song's line: the finger brings this one to the wall's middle)
       const t = onWall(u).find((x) => label(x) === name), foot = u.find((x) => label(x) === 'Back to the cover'), aim = 74 * DP + ((foot?.y1 ?? H * .5) - 74 * DP) / 2; if (!t || Math.abs(t.cy - aim) < 40 * DP) break;
-      const by = Math.max(-130 * DP, Math.min(130 * DP, aim - t.cy)), from = aim - by / 2; sh(`input swipe ${Math.round(W / 2)} ${Math.round(from)} ${Math.round(W / 2)} ${Math.round(from + by)} 1200`); await sleep(900); u = await read();
+      const by = Math.max(-130 * DP, Math.min(130 * DP, aim - t.cy)), from = Math.max(100 * DP, aim - by / 2); sh(`input swipe ${Math.round(W / 2)} ${Math.round(from)} ${Math.round(W / 2)} ${Math.round(from + by)} 1200`); await sleep(900); u = await read();
     }
     const tile = u?.find((x) => label(x) === name); if (!tile) { check(`${size}: ${name} is on the wall`, false, words(dump())); continue; }
     tapNode(tile); await sleep(2000);

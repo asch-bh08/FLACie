@@ -120,6 +120,7 @@ builder.Services.AddSingleton<ActivityLog>();
 builder.Services.AddSingleton<ClientRegistry>();
 builder.Services.AddSingleton<Notifier>();
 builder.Services.AddSingleton(sp => new DiskHealth(sp.GetRequiredService<DataPaths>().Root));
+builder.Services.AddSingleton(sp => new HeardHealth(Path.Combine(sp.GetRequiredService<DataPaths>().Root, "heard.json")));
 // "music played": only plays that Jellyfin does not announce itself (NAS, the direct fallback) reach it; see PlayTracker
 builder.Services.AddSingleton(sp => { var n = sp.GetRequiredService<Notifier>(); return new PlayTracker((title, msg) => _ = n.NotifyAsync("plays", title, msg, 2, "musical_note"), null, () => n.Current is { Enabled: true, Plays: true }); });
 builder.Services.AddSingleton(sp => { var n = sp.GetRequiredService<Notifier>(); return new DownloadDigest((title, msg) => _ = n.NotifyAsync("downloads", title, msg, 2, "inbox_tray"), null, () => n.Current is { Enabled: true, Downloads: true }); });
@@ -461,6 +462,9 @@ LibraryFixesApi.Map(app);   // version names, album fixes and hidden copies for 
 app.MapGet("/healthz", () => Results.Ok("ok")).RateLimited("public");
 // for the watcher on another machine (squad/watch, 4i9): a real small write, at most one per ten seconds, and only a word and a time as the answer
 app.MapGet("/healthz/disk", async (DiskHealth disk) => { var a = await disk.AskAsync(); return Results.Json(new { state = a.State, ms = a.Ms }, statusCode: a.Fine ? 200 : 503); }).RateLimited("public");
+// the same for what people hear and keep: "radio" when stations drop again and again, "playlists" when some are gone that nobody deleted (4m7)
+app.MapGet("/healthz/heard", (HeardHealth heard) => { var s = heard.State; return Results.Json(new { state = s }, statusCode: s == "ok" ? 200 : 503); }).RateLimited("public");
+{ var heard = app.Services.GetRequiredService<HeardHealth>(); UserSession.ListsHeld = heard.Held; app.Services.GetRequiredService<RadioService>().Health = heard; }
 // a self-hosted music server has no place in search results (every answer also says X-Robots-Tag: noindex)
 app.MapGet("/robots.txt", () => Results.Text(SecurityHeaders.RobotsTxt, "text/plain; charset=utf-8")).RateLimited("public");
 app.MapGet("/licenses", () => Results.Text(AppInfo.Licenses(), "text/plain; charset=utf-8")).RateLimited("public");

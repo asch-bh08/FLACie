@@ -17,3 +17,5 @@ export const saidIn = (page) => [...new Set(plain(page).split('\n').map((l) => l
 async function page(p) { const r = await fetch(HOST + p, { headers: { 'user-agent': 'check' }, signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`GitHub's page says ${r.status}`); return r.text(); }
 export const listed = async (slug, { branch, file } = {}) => runsIn(await page(`${slug}/actions${file ? `/workflows/${file}` : ''}${branch ? `?query=${encodeURIComponent(`branch:${branch}`)}` : ''}`));
 export const said = async (slug, id) => saidIn(await page(`${slug}/actions/runs/${id}`));
+/** What the tests themselves printed (their measured numbers), out of Playwright's own report, a line each. */
+export const printed = (j) => { const out = [], walk = (s) => { for (const q of s.specs ?? []) for (const r of q.tests?.[0]?.results ?? []) for (const x of r.stdout ?? []) out.push(...String(x.text ?? '').split('\n').map((l) => l.trim().slice(0, 240)).filter(Boolean)); for (const c of s.suites ?? []) walk(c); }; for (const s of j.suites ?? []) walk(s); return out; };

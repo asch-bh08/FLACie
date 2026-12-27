@@ -6,11 +6,13 @@ import { setupDone } from './setup-done';
 // signed out, and nobody else signed in on this browser, ever sees it. Looked at through a line that can hold the server's Home back.
 test.use({ serviceWorkers: 'allow', viewport: { width: 1280, height: 800 } });
 test.describe.configure({ timeout: 120_000 });
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 const TO = Number(process.env.WEB_PORT || 0);
-let web = '', hold = 0, homes = 0, line: net.Server;
+let web = '', hold = 0, homes = 0, down = false, line: net.Server;
 test.beforeAll(async ({}, info) => {
   const to = TO || Number(new URL(info.project.use.baseURL!).port);
   line = net.createServer((c) => {
+    if (down) { c.destroy(); return; }
     const o = net.connect(to, '127.0.0.1'); let turn = Promise.resolve();
     c.on('data', (b) => { const home = /^GET \/ HTTP/.test(b.subarray(0, 12).toString('latin1')); if (home) homes++; const wait = home ? hold : 0; turn = turn.then(async () => { if (wait) await new Promise((r) => setTimeout(r, wait)); if (!o.destroyed) o.write(b); }); });
     o.on('data', (b) => c.write(b)); c.on('close', () => o.destroy()); o.on('close', () => c.end()); c.on('error', () => o.destroy()); o.on('error', () => c.destroy());
@@ -19,7 +21,7 @@ test.beforeAll(async ({}, info) => {
 });
 test.afterAll(() => { line.close(); });
 test.beforeEach(async ({ context }) => {
-  hold = 0;
+  hold = 0; down = false;
   // every kept Home that is ever put into a page says so, also in a page that is gone a moment later
   await context.addInitScript(() => { new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if ((n as Element).className === 'home-last') console.log('KEPT HOME SHOWN'); }).observe(document, { childList: true, subtree: true }); });
 });
@@ -30,8 +32,8 @@ async function signIn(page: Page, name = 'tester') {
 }
 const live = (page: Page) => page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 30_000 });
 /** Signed in, Home looked at for a while: it is kept, and the worker is there. */
-async function ready(context: BrowserContext) {
-  const page = await context.newPage(); await signIn(page); await live(page); await setupDone(page);
+async function ready(context: BrowserContext, name = 'tester') {
+  const page = await context.newPage(); await signIn(page, name); await live(page); await setupDone(page);
   await page.goto(web + '/'); await live(page); await expect(page.locator('body > .app .home-tri')).toBeVisible();
   await expect.poll(() => page.evaluate(async () => !!localStorage.getItem('flacie.home') && !!navigator.serviceWorker.controller || !!localStorage.getItem('flacie.home') && !!(await navigator.serviceWorker.getRegistration())?.active && !!(await caches.match('/__shell'))), { timeout: 40_000 }).toBe(true);
   return page;
@@ -78,6 +80,26 @@ test('signed out, or another person signed in here: the last Home is never on th
   // a browser never signed in: the ordinary way to the sign-in page
   const other = await browser.newContext({ serviceWorkers: 'allow' }), p2 = await other.newPage(); await p2.goto(web + '/'); await expect(p2).toHaveURL(/\/login/); await expect(p2.locator('.home-last')).toHaveCount(0); await other.close();
 });
+test('an account whose sign-in the music server has taken back: signed out here, and its last Home is not shown to its next sign-in either', async ({ context, request }) => {
+  const page = await ready(context, 'dropped'), l = shown(page), mine = (await page.evaluate(() => localStorage.getItem('flacie.home')))!; const who = JSON.parse(mine).who;
+  await request.get(`${MOCK}/__revoke`);
+  // (the server learns of it when it next asks: from then on the browser is signed out)
+  await expect.poll(async () => { await page.goto(web + '/songs').catch(() => { }); return new URL(page.url()).pathname; }, { timeout: 40_000 }).toBe('/login');
+  expect(await page.evaluate(() => localStorage.getItem('flacie.home'))).toBeNull(); expect((await context.cookies(web)).map((c) => c.name)).not.toContain('flacie.who');
+  const n = l.length; await signInHere(page, 'dropped', () => page.evaluate((v) => localStorage.setItem('flacie.home', v), mine)); await live(page);
+  expect((await context.cookies(web)).find((c) => c.name === 'flacie.who')!.value).not.toBe(who);   // the same person, another sign-in
+  await page.evaluate((v) => localStorage.setItem('flacie.home', v), mine); await page.goto(web + '/'); await live(page); expect(l.length).toBe(n);
+});
+
+test('the server cannot be reached: the browser says so; signed out, nothing of Home is shown even then', async ({ context }) => {
+  const page = await ready(context), l = shown(page), mine = (await page.evaluate(() => localStorage.getItem('flacie.home')))!;
+  down = true; await page.goto(web + '/', { waitUntil: 'commit' }).catch(() => { }); await expect.poll(() => page.evaluate(() => document.querySelector('.app, .home-last') ? 'home' : location.protocol), { timeout: 15_000 }).toBe('chrome-error:');
+  down = false; await page.goto(web + '/'); await live(page); await expect(page.locator('body > .app .home-tri')).toBeVisible();   // back as ever
+  await page.evaluate(() => { const f = document.createElement('form'); f.method = 'post'; f.action = '/auth/logout'; document.body.append(f); f.submit(); }); await page.waitForURL(/\/login/);
+  await page.evaluate((v) => localStorage.setItem('flacie.home', v), mine); const n = l.length;
+  down = true; await page.goto(web + '/').catch(() => { }); await expect.poll(() => page.evaluate(() => location.protocol)).toBe('chrome-error:'); expect(l.length).toBe(n);
+});
+
 async function signInHere(page: Page, name: string, left: () => Promise<unknown>) {
   if (!await page.locator('#user').isVisible()) await page.locator('#jf-form summary').click();
   await page.locator('#user').fill(name); await page.locator('#password').fill('pw'); await left();

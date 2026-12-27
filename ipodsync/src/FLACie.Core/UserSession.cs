@@ -166,6 +166,7 @@ public sealed partial class UserSession
             if (ChooseProfile(own, nasCopy, Jellyfin?.UserId) is { } chosen) Profile = chosen;
             // until the profile has really been read, nothing is saved back (an empty one would wipe the real one)
             if (own is not null) lock (listLock) { atAccount = ListsOf(own); looksAtAccount = LooksOf(own); }
+            if (own is not null) TellHeld(own);
             if (profileOk) { ProfileLoaded = true; profileSeen = Profile["updated"]?.GetValue<long>() ?? 0; ProfileRev++; Changed?.Invoke(); }
             // (songs known from last time and the profile read: nothing is waited for any more. The refresh is background work, held for as long as anybody
             // streams, and the page went on saying that the server is slow all that time: 24 Dec)
@@ -474,7 +475,7 @@ public sealed partial class UserSession
         }
         Exception? failure = null;
         if (Nas is { } na) try { await Task.Run(() => NasClient.WriteText(na, na.ProfilePath, indented), ct); } catch (Exception e) { failure = e; }
-        if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); var saved = JsonNode.Parse(compact)!.AsObject(); lock (listLock) { atAccount = ListsOf(saved); looksAtAccount = LooksOf(saved); } unsaved = false; } catch (Exception e) { if (!ct.IsCancellationRequested) { unsaved = true; ListsBehind = true; } failure = e; }
+        if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); var saved = JsonNode.Parse(compact)!.AsObject(); lock (listLock) { atAccount = ListsOf(saved); looksAtAccount = LooksOf(saved); } TellHeld(saved); unsaved = false; } catch (Exception e) { if (!ct.IsCancellationRequested) { unsaved = true; ListsBehind = true; } failure = e; }
         if (failure is not null) throw failure;
     }
 
@@ -490,6 +491,19 @@ public sealed partial class UserSession
     /// <summary>The looks turned back as the account held them then, the same way.</summary>
     string looksAtAccount = "[]";
     static string LooksOf(JsonObject profile) => (profile["oldLooks"] as JsonArray ?? []).ToJsonString();
+    /// <summary>Set by the server: the account's playlists as they were just read or saved, and those the person deleted, so lists that vanish by themselves are noticed (4m7).</summary>
+    public static Action<string, IEnumerable<string>, IEnumerable<string>>? ListsHeld { get; set; }
+    void TellHeld(JsonObject p)
+    {
+        if (ListsHeld is not { } tell || Jellyfin is not { } a) return;
+        try
+        {
+            // (somebody else's list that the phone keeps in the account goes when it is no longer shared)
+            tell(a.Server + "|" + a.UserId, (p["playlists"] as JsonArray ?? []).OfType<JsonObject>().Where(o => S2(o, "jf") is not { Length: > 0 } jf || S(o, "id") != "jf" + jf).Select(o => S(o, "id")).ToList(),
+                (p["deleted"] as JsonArray ?? []).Select(d => d?.GetValue<string>()).OfType<string>().ToList());
+        }
+        catch (Exception) { }
+    }
     static Dictionary<string, JsonObject> ListsOf(JsonObject profile)
     {
         var res = new Dictionary<string, JsonObject>();
@@ -533,6 +547,7 @@ public sealed partial class UserSession
         try { remote = await jf.PullProfileAsync(a, ct); } catch (Exception) { return false; }
         var seen = remote?["updated"]?.GetValue<long>() ?? 0;
         if (remote is null || seen == 0 || seen == profileSeen) return false;   // (not "older": the other device's clock may be behind this one's)
+        TellHeld(remote);
         bool changed = false, played = false;
         lock (listLock)
         {

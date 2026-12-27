@@ -161,7 +161,9 @@ async function main() {
     const u2 = dump() ?? [], lit = u2.find((y) => label(y) === 'Shown here: More: Lyrics timing');
     check('3z5: the DJ says it, More is lit', !!lit && u2.some((y) => /^Lyrics timing is in Now Playing's More/.test(label(y))), u2.map(label).filter(Boolean).slice(0, 20).join(' | '));
     if (lit) { tapAt(lit.cx, lit.cy); await sleep(2000); const o = (dump() ?? []).find((y) => /^Player options/.test(label(y))); if (o) { tapNode(o); await sleep(1500); } } step('6-lyrics-timing-more');
-    check('3z5: the menu has Lyrics timing, nothing over it', texts().includes('Lyrics timing') && away(), texts().slice(0, 25).join(' | ')); }
+    // (a playing song keeps the screen reader from its tree now and then: read again until it has something, 27 Dec)
+    let row = []; for (let i = 0; i < 6 && !(row = texts()).includes('Lyrics timing'); i++) await sleep(1200);
+    check('3z5: the menu has Lyrics timing, nothing over it', row.includes('Lyrics timing') && away(), row.slice(0, 25).join(' | ') || 'nothing could be read'); }
   // the shortest screens have no row of buttons: More is beside the heart, and it is lit there (FLACie closed while the size changes: GitHub's emulator stops otherwise)
   const usual = () => { sh('wm size reset; wm density reset', { quiet: true }); }; process.on('exit', usual);
   sh(`am force-stop ${PKG}`); sh('wm size 720x1000'); sh('wm density 320'); await sleep(4000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000);

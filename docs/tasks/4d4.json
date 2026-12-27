@@ -3,12 +3,12 @@
   {
    "name": "Same colours from the cover as the website",
    "web": "5f46ba75a: on the web's phone pages Play and the played part wear the cover's colour too; else the website is the example",
-   "phone": null
+   "phone": "now-playing walk, GitHub 52071420787, 27 Dec: 41 passed, the strip behind the clock and the page are one colour, from the cover, when it opens and when a song starts"
   },
   {
    "name": "Same top bar, one with the page",
    "web": "none: the website is the example the phone follows",
-   "phone": null
+   "phone": "now-playing walk of 27 Dec (52071420787): the clock's strip and the page are one; np-edges: no hard band at either edge"
   },
   {
    "name": "Same places: title, buttons, cover, seek bar, tabs",

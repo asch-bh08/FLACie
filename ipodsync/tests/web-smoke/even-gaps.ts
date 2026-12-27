@@ -4,7 +4,9 @@ import { Page } from '@playwright/test';
 // Judged: visible children of one flex or grid box (or a list) with the same tag and first class. A pair with something else between it is left alone.
 
 /** Layouts that are uneven on purpose: what (a selector of the box or of the items) and why. Keep it short. */
-export const ON_PURPOSE: [string, string][] = [];
+export const ON_PURPOSE: [string, string][] = [
+  ['.lib-covers.lead > :first-child', 'the Library leads with one big cover as high as two rows of the small ones'],
+];
 /** Real uneven places others are repairing: not failed, but said, each with its board item. */
 export const KNOWN: [string, string][] = [];
 
@@ -18,9 +20,9 @@ export async function uneven(page: Page, skip = [...ON_PURPOSE, ...KNOWN].map(([
     for (const box of document.body.querySelectorAll('*')) {
       if (box.children.length < 3 || !/flex|grid/.test(getComputedStyle(box).display) && !/^(UL|OL)$/.test(box.tagName)) continue;
       const all = [...box.children].filter(seen), kinds = new Map<string, Element[]>();
-      for (const e of all) if (!/^(SPAN|I|B|EM|SMALL|BR|svg|OPTION)$/.test(e.tagName)) kinds.set(name(e), [...(kinds.get(name(e)) ?? []), e]);
+      for (const e of all) if (!skip.some((q) => e.matches(q)) && !/^(SPAN|I|B|EM|SMALL|BR|svg|OPTION)$/.test(e.tagName)) kinds.set(name(e), [...(kinds.get(name(e)) ?? []), e]);
       for (const [kind, items] of kinds) {
-        if (items.length < 3 || skip.some((q) => box.matches(q) || items[0].matches(q))) continue;
+        if (items.length < 3) continue;
         const rects = items.map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top || a.left - b.left);
         const rows: DOMRect[][] = [];
         for (const r of rects) { const row = rows.find((w) => Math.min(w[0].bottom, r.bottom) - Math.max(w[0].top, r.top) > Math.min(w[0].height, r.height) / 2); if (row) row.push(r); else rows.push([r]); }

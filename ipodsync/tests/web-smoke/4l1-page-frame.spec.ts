@@ -10,6 +10,8 @@ async function signIn(page: Page, width = 390) {
     ws.onMessage((m) => server.send(m));
     server.onMessage((m) => { const wait = hold; line = line.then(async () => { if (wait) await new Promise((r) => setTimeout(r, wait)); ws.send(m); }); });
   });
+  // (the page itself, asked for at the press, would be there before its frame: 4l1-page-ahead. Here that answer is slow too)
+  await page.route((u) => /^\/(album|artist)\//.test(u.pathname), (r) => r.request().headers()['x-ahead'] ? r.abort() : r.continue());
   await page.setViewportSize({ width, height: 844 });
   await page.goto('/login');
   await page.locator('#jf-form summary').click();

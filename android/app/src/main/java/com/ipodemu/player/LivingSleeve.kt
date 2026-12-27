@@ -947,8 +947,6 @@ private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, 
         val carried = app.player.carriedOn?.takeIf { it.first == t.path }?.second
         CoverFrame(t.artKey, snap.playing, shape, p, side, pos, dur, scrub, compact, shared = true, mark = carried,
             onSeek = { app.player.seekTo(it) }, onToggle = { app.player.toggle() }, onSkip = { app.player.skipBy(it) }, onFast = { app.player.holdFast(it) })
-        // live radio: a LIVE tag on the cover (owner, 13 Dec)
-        if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTag(Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         // where Listen picked the song up: said in words on the cover's foot (no height of its own, so nothing below moves); a press goes back there
         if (carried != null && snap.breakOn == null) Row(
             Modifier.align(Alignment.BottomCenter).lively().padding(bottom = (if (compact) NowPlayingFit.COMPACT_BAND.dp else NowPlayingFit.normalBand(side.value).dp) + 12.dp)

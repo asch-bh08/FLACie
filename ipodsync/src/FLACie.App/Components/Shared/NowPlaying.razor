@@ -51,7 +51,6 @@
                             @if (OnAirArt(t) is { } oa) { <Cover @key="oa" ArtKey="@oa" Class="np-cover np-onair" Full="true" /> }
                         }
                         else { <Cover @key="@(Art.KeyFor(t) is { } ck ? CoverOverrides.Map(ck) : null)" ArtKey="@(Art.KeyFor(t))" Class="np-cover" Full="true" /> }
-                        @if (LiveRadio.IsLive(t)) { <span class="np-live-tag" aria-hidden="true"><i></i>LIVE</span> }
                     </button>
                     <DjCaption Text="@Player.DjCaption" Class="np-dj-caption" />
                 </div>

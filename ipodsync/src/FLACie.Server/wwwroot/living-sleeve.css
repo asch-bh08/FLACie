@@ -1480,8 +1480,6 @@ body.np-open .dj-bar { display: none; }
 @keyframes np-live-pulse { to { box-shadow: 0 0 0 10px #e5484d00; } }
 .np-live-song { overflow-wrap: anywhere; }
 .ls-cover { position: relative; }
-.np-live-tag { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 8px; background: #e5484d; color: #fff; font: 700 var(--k-type-label)/1 'DM Mono', monospace; letter-spacing: .14em; pointer-events: none; }
-.np-live-tag i { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
 :root.pref-calm .np-live-dot { animation: none; }
 @media (prefers-reduced-motion: reduce) { .np-live-dot { animation: none; } }
 .np-air-dot i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #e5484d; }   /* the red live circle, where a song has Jellyfin's mark (4s9) */

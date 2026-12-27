@@ -173,7 +173,7 @@ Measured 26 Dec: 43 of 65 phone walks red, 31 minutes each; account tests 13 of 
 - **4v0, 27 Dec 23:40, goes before landing 4m1/4m3/4m6:** the new Home with Radio in the half circle does NOT land or go live as it is: too much empty room on a wide window (owner). First five mockups that use the room, Radio tab open, web and phone, the owner picks, then it is built on squad/a1's work. Pictures for Review show the Radio tab, not Quick picks, beside the look of today, and never one taken while a cover is still moving. Radio cover for adverts (4m4) and the Hub's Brain times (4t0) may land on their own.
 
 ## Night of 27 to 28 Dec, the order (4v3, 27 Dec 23:50; replaces the shorter list above)
-The 5-hour limits may be used whole; from 07:10 stop at 80 %, 20 % is free for the owner about 09:00. No questions, the test phone silent, nothing on the gaming PC.
+The 5-hour limits may be used whole; from 07:10 stop at 80 %, 20 % is free for the owner about 09:00. No questions, the test phone silent, nothing on the gaming PC; only HS-1, and the NUC when needed (owner, 27 Dec): not the streaming PC either.
 1. Finish: the release (work/bar-top) on the website, the copied likes (4u4), the phone test that breaks by itself, beta b149.120.
 2. Five-minute jobs: 4u0's skip delay with its test, 4p0, 4o3's new version by itself, 4v1's cut-off strip; 4f9, 3q2, 3p8 checked and closed; 4s1, 4s2 looked at; account 1's 4m4 and 4t0 landed.
 3. Left over from the work meant for 06:00 on 27 Dec: 4m0 with 4t6 (cuts out), 4l9 + 4m5 (one dial, five mockups), 4m1 + 4m3 + 4m6 as 4v0 (five mockups).

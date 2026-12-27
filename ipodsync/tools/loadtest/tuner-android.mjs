@@ -147,11 +147,14 @@ async function main() {
   check('the strip says it is on the air', (ui ?? []).some((x) => AIR.test(label(x))));
   let pk = playKey(ui); check('one tap stops it', /^Stop /.test(label(pk ?? {})), label(pk ?? {})); if (pk) { tapNode(pk); await sleep(2500); check('it stopped', !hear().playing); pk = playKey(dump()); if (pk) tapNode(pk); await sleep(3500); check('and one tap plays it again', hear().playing); }
   const before = label(strip(dump()) ?? {}); const next = find(dump(), 'Next station'); check('Next station is on the strip', !!next); if (next) { tapNode(next); await sleep(4500); check('it goes to another station', label(strip(dump()) ?? {}) !== before && hear().playing, `${before} > ${label(strip(dump()) ?? {})}`); }
-  // Now Playing: the small dial
-  await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Now Playing has the dial', !!dial);
+  // Up next: the small dial at its top, and none on the page with the cover (4s2)
+  await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); check("the cover's page has no dial", !!ui && !ui.some((x) => /^Stations: swipe/.test(label(x))));
+  const upNext = async () => { const tip = find(dump(), 'OK'); if (tip) { tapNode(tip); await sleep(900); } let line = (dump() ?? []).filter((x) => /^UP NEXT/.test(label(x))).pop();
+    if (!line) { const more = find(dump(), 'More'); if (more) { tapNode(more); await sleep(1500); } line = (dump() ?? []).find((x) => /^Up next$/.test(label(x))); } if (line) tapNode(line); await sleep(2500); };
+  await upNext(); pic('7-upnext'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Up next has the dial', !!dial, (ui ?? []).map(label).filter(Boolean).slice(0, 14).join(' | '));
   if (dial) {
     // (the station's name stands as LIVE, or in the line of its ad break; at the last one there is no next, so the other way)
-    const name = () => { for (const x of (dump() ?? []).map(label)) { const m = /^(?:LIVE|DAB RADIO|Ad break|Music.s back) · (.+)$/i.exec(x); if (m) return m[1]; } return null; };
+    const name = () => { for (const x of (dump() ?? []).map(label)) { const m = /^On air: (.+)$/.exec(x); if (m) return m[1]; } for (const x of (dump() ?? []).map(label)) { const m = /^(?:LIVE|DAB RADIO|Ad break|Music.s back) · (.+)$/i.exec(x); if (m) return m[1]; } return null; };
     const was = name(); drag(700, dial.cy, 420, dial.cy); await sleep(4500); let is = name();
     if (is === was) { drag(420, dial.cy, 700, dial.cy); await sleep(4500); is = name(); }
     check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next');

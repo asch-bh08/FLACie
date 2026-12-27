@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4d4** [DONE: by a3, a80754851] (owner, 23 Dec ~01:08): So: Now Playing in the phone app must look as good as the website at phone size: same colours from the cover, same top bar, same places for everything
 - [x] **4p6** [DONE: by a3, d4165c7bd] (owner, 26 Dec ~21:48): So: DJ BoBo, Love is All Around, on 25 Years - Greatest Hits: wrong lyrics. Find which source and version gave them and why the check by ear let them through; right ones or plain none; then the same check over every song whose lyrics came the same way
 - [x] **4p1** [DONE: by a3, d4165c7bd] (owner, 26 Dec ~21:40): So: Web, with 4o9: the mini player opens by itself when the owner leaves the tab while music plays, in the owner's own browser (Brave). Find out whether Brave ever calls the page's handler (flacie.js:1660, enterpictureinpicture); if it does, repair ours; if it does not, say so in the app, and make one press keep it open over every tab
 - [x] **4o9** [DONE: by a3, d4165c7bd] (owner, 26 Dec ~21:37): So: Web: find out where the mini player (small window that stays on top) went or where its button is, make it easy to find again, and prove it opens, plays, skips and closes

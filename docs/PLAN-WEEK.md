@@ -145,3 +145,12 @@ As fast as it can be. "Quicker than before" does not close anything.
 - Speed: plain commands at once; otherwise its first words within 1 second, music never waits for talk.
 - Bar: 150 spoken requests as people say them (vague, long, follow-ups, corrections, slips, noise), kept from the builder until the end, right 95 of 100 times, on web and phone, by what the app really did.
 - First step: three models tried on 40 of those, with right answers, time and cost per 1,000 requests side by side. Free ones first. Nothing that costs money is switched on without the owner's OK.
+
+## Less compiling, saving, testing and merging (4q9)
+Measured 26 Dec: 43 of 65 phone walks red, 31 minutes each; account tests 13 of 28 red, 36 minutes each; 43 of 100 commits are merges, notes or claims; a third of all commands is git; 85 % of the text read back comes from reading files and pictures.
+- From now on: one batch, one merge, one test run. Several small asks on the same page are one batch. Words, colours and spacing: build once, look at the page once at three sizes, done. No run on GitHub for one small change.
+- A phone walk goes only when the phone's code of that page changed, and first its one step on hs-1's emulator (minutes), then the whole walk once per batch. A walk that is red by its own fault is repaired once for good or taken out with a line that says what no longer guards that page.
+- Kept as they are: music that stops, wrong song, lost data, sign-in, update over the old version, and every ask's own test (4m7).
+- To build, managing chat, 27 Dec: (1) one command that lands a batch: fetch, merge, the tests that belong to it, push, close its asks, in one go; (2) claims and logged asks live on the Hub and reach the repo in one commit an hour; (3) the reason each of the 43 walks was red, by kind, and the largest kind repaired first.
+- Goal: under 25 % of commands and time, measured the same way on 28 Dec, and no more faults found by the owner than before.
+- Tools may be installed on hs-1 and the NUC. The real Jellyfin may be used from both, read and play only, under the test account.

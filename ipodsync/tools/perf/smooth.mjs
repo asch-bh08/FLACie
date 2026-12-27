@@ -40,6 +40,7 @@ function read(events, from, to) {
   }
   for (const e of events) if (e.name === 'GPUTask' && e.ph === 'X' && e.ts > from && e.ts < to) r.gpu += e.tdur ?? e.dur;
   for (const k in r) r[k] /= 1000;
+  if (TOP) for (const e of events) { const d = e.args?.data; if (e.pid === main.pid && d?.compositeFailed) (by[`not on the compositor (${d.compositeFailed}): ${(d.unsupportedProperties ?? []).join(' ')}`] ??= []).push(99); }
   if (TOP) {   // the functions the time went to, from the profiler's samples
     const nodes = new Map(), self = new Map();
     for (const e of events) if (e.name === 'ProfileChunk' && e.pid === main.pid) { const d = e.args.data, c = d.cpuProfile ?? {}; for (const n of c.nodes ?? []) nodes.set(n.id, n); (c.samples ?? []).forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (d.timeDeltas?.[i] ?? 0))); }
@@ -85,7 +86,7 @@ async function build(which, i) {
         if (SHOTS && !round) await page.screenshot({ path: path.join(SHOTS, `${which}-${W}-${name.replace(/\W+/g, '-')}.png`), animations: 'disabled' }).catch(() => { });
       };
       const press = async (l) => { const b = await l.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };   // (a real mouse, without the script's own waiting and looking)
-      await go('/');
+      await go('/'); if (!round) { await page.getByRole('button', { name: 'Got it', exact: true }).click({ timeout: 6000 }).catch(() => { }); await sleep(2500); await go('/'); }   // (the welcome comes once, a while after the page)
       await step('Home to Library', () => press(page.locator('.rail a[href="/library"]').first()));
       await step('Library to Albums', () => press(page.locator('main a[href="/albums"]:visible').first()));
       await step('Albums to an album', () => press(page.locator('main a[href^="/album/"]:visible').nth(2)));

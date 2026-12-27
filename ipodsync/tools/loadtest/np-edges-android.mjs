@@ -83,7 +83,11 @@ for (const [name, size, density, font] of [['320', '720x1280', 360, 1], ['320 bi
   let b = await at(/^Lyrics$/); if (!b) { const more = await at(/^More$|^More options/); if (more) { tapNode(more); await sleep(1500); b = await at(/^Lyrics$/); } }
   if (!b) { check(`${name}: Lyrics to open`, false, (dump() ?? []).map(label).filter(Boolean).slice(0, 24).join(' | ')); shot(path.join(SHOTS, `no-lyrics-${h}.png`)); continue; }
   // (waited for: a second press on a page that was only slow closed it again, 27 Dec)
+  // (where the row and the next song's line stood before the press and after it: a line that comes or goes would move the button from under the finger)
+  const stand = (v) => (v ?? []).filter((x) => /^(Lyrics|Visualisers|More|More options|UP NEXT|Close Now Playing|Back to the cover)$/.test(label(x))).map((x) => `${label(x)} ${x.x1},${x.y1}-${x.x2},${x.y2}`).join('; ') || 'nothing read';
+  const before = stand(dump());
   tapNode(b); const shown = await waitUi((v) => v.some(line), 12000, 800);
+  if (!shown) { console.log(`NUMBER ${name}: pressed ${b.cx},${b.cy}`); console.log(`NUMBER ${name} before: ${before}`); console.log(`NUMBER ${name} after: ${stand(dump())}`); }
   check(`${name}: the lyrics are on the page`, !!shown, shown ? '' : (dump() ?? []).map(label).filter(Boolean).slice(0, 18).join(' | ')); if (!shown) shot(path.join(SHOTS, `lyrics-away-${h}.png`)); bands(`${name}, lyrics`);
 }
 done();

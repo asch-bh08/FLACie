@@ -124,6 +124,13 @@ test.describe('signed in', () => {
     await page.route('**/stream?p=*', async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.continue().catch(() => {}); });
     await playFirst(page);
     await expect(page.locator('html.buffering')).toHaveCount(1, { timeout: 2000 });
+    // the ring keeps the button's outline while its light goes round: it never turns as a whole (4t9)
+    const ring = await page.evaluate(async () => {
+      const b = [...document.querySelectorAll('.play')].find((e) => e.getBoundingClientRect().width > 0)!; const seen: string[][] = [];
+      for (let i = 0; i < 6; i++) { const c = getComputedStyle(b, '::after'); seen.push([c.transform, c.getPropertyValue('--buf-at')]); await new Promise((r) => setTimeout(r, 70)); }
+      return { turns: seen.filter((s) => s[0] !== 'none').length, places: new Set(seen.map((s) => s[1])).size };
+    });
+    expect(ring.turns).toBe(0); expect(ring.places).toBeGreaterThan(2);
   });
 
   test('keyboard: Space plays/pauses, N skips, typing in a box is left alone', async ({ page }) => {

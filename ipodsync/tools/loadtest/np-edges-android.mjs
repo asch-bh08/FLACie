@@ -75,9 +75,11 @@ const usual = () => { sh('wm size reset; wm density reset; settings put system f
 process.on('exit', usual);
 for (const [name, size, density, font] of [['320', '720x1280', 360, 1], ['320 big text', '720x1280', 360, 1.3], ['S22 big text', '1080x2340', 480, 1.3], ['fold open', '2176x1812', 420, 1]]) {
   sh(`wm size ${size}; wm density ${density}; settings put system font_scale ${font}`, { quiet: true }); await sleep(5000);
-  const h = Number(size.split('x')[1]), at = async (re) => (await waitUi((v) => v.some((x) => re.test(label(x)) && x.cy > h * .3), 8000, 700))?.find((x) => re.test(label(x)) && x.cy > h * .3);
+  const h = Number(size.split('x')[1]), at = async (re) => (await waitUi((v) => v.some((x) => re.test(label(x)) && x.cy > h * .12), 8000, 700))?.find((x) => re.test(label(x)) && x.cy > h * .12);
   bands(`${name}, as it was left`);
   // (with little room Lyrics is in the ⋯ of the page)
+  // (they can be on already from the shape before; and on an open fold their button stands at the top of the right half: both were called missing, 26 Dec)
+  if ((dump() ?? []).some(line)) { check(`${name}: the lyrics are on the page`, true); bands(`${name}, lyrics`); continue; }
   let b = await at(/^Lyrics$/); if (!b) { const more = await at(/^More$|^More options/); if (more) { tapNode(more); await sleep(1500); b = await at(/^Lyrics$/); } }
   if (!b) { check(`${name}: Lyrics to open`, false, (dump() ?? []).map(label).filter(Boolean).slice(0, 24).join(' | ')); shot(path.join(SHOTS, `no-lyrics-${h}.png`)); continue; }
   tapNode(b); await sleep(2500); const on = (dump() ?? []).some(line); if (!on) { tapNode(b); await sleep(2500); }

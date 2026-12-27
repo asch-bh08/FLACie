@@ -130,3 +130,27 @@ As fast as it can be. "Quicker than before" does not close anything.
 - Mobile data is a main case (4q2): every action is measured on Wi-Fi, 5G, ordinary 4G, a weak signal, and while the phone changes from Wi-Fi to mobile. Counted each time: time, MB used, battery. Fewest trips to the server first (one answer instead of several, the connection kept), then smallest answers (only what changed, covers at the size shown), then quality that follows the signal without a gap: sound first, better quality once the line carries it. A song that plays is never stopped by a page or a cover that loads.
 - For each action: measure, find the largest cost, take it away, measure again. It is finished at its target, or when the report names what limits it (the line, the disk, the decoder) with a number.
 - The list goes from what is used most to least. Each line: before, now, target, on which device.
+
+## Night of 26 to 27 December (4q6): this wins over the release rule until the owner asks for one
+- No website release and no beta in the morning. No release walk, notes, build or smoke run for one. Finished work lands on the shared branch once its own tests are green, and stays there.
+- No waiting and no hanging: while a run goes, the next item. A command that says nothing for 5 minutes is stopped and looked at. The same red test twice: find the cause, or put it down with one line and take the next item.
+- Spare the limit: read parts of files, not whole ones; only the tests the change touches; helpers only for work that is really apart; no reports in between.
+- Each ask is closed with its test (4m7). Tools and tests still to build: radio (stalls, drops, adverts), a jump inside a song, smoothness on a graphics card, playlists count, menus one at a time, even spacing and the middle line of Home, matching badges, lyrics checked before they are shown, Retro's lyrics in step, the VU scale, before pictures in Review, speed on the real phone with a simulated mobile line, the stress test, the idle gaming PC.
+- The owner's test phone: `phone-quiet.sh` first, always (hard rule).
+
+## The DJ overhaul (4q8), after the speed work; 4i7 was repairs to the old design and does not close it
+- A capable model decides, with the app's features as its tools: find in the library and online, play, queue, move, remove, make and change playlists, radio and stations, jump and lyrics, like, devices, Jam, sleep timer, settings, facts about the song. A new feature of the app becomes a tool, not a new phrase. Fixed phrases stay only as the quick way for plain commands (pause, next, volume).
+- Context with every request: what plays and played, the queue, the page that is open, the talk so far, taste and likes, time of day, what the listener turned down before. It remembers between days, and the listener can see and clear that.
+- It asks one short question when a request can mean two things, does several things from one sentence, says what it did, and can undo it. It never claims something it did not do.
+- Speed: plain commands at once; otherwise its first words within 1 second, music never waits for talk.
+- Bar: 150 spoken requests as people say them (vague, long, follow-ups, corrections, slips, noise), kept from the builder until the end, right 95 of 100 times, on web and phone, by what the app really did.
+- First step: three models tried on 40 of those, with right answers, time and cost per 1,000 requests side by side. Free ones first. Nothing that costs money is switched on without the owner's OK.
+
+## Less compiling, saving, testing and merging (4q9)
+Measured 26 Dec: 43 of 65 phone walks red, 31 minutes each; account tests 13 of 28 red, 36 minutes each; 43 of 100 commits are merges, notes or claims; a third of all commands is git; 85 % of the text read back comes from reading files and pictures.
+- From now on: one batch, one merge, one test run. Several small asks on the same page are one batch. Words, colours and spacing: build once, look at the page once at three sizes, done. No run on GitHub for one small change.
+- A phone walk goes only when the phone's code of that page changed, and first its one step on hs-1's emulator (minutes), then the whole walk once per batch. A walk that is red by its own fault is repaired once for good or taken out with a line that says what no longer guards that page.
+- Kept as they are: music that stops, wrong song, lost data, sign-in, update over the old version, and every ask's own test (4m7).
+- To build, managing chat, 27 Dec: (1) one command that lands a batch: fetch, merge, the tests that belong to it, push, close its asks, in one go; (2) claims and logged asks live on the Hub and reach the repo in one commit an hour; (3) the reason each of the 43 walks was red, by kind, and the largest kind repaired first.
+- Goal: under 25 % of commands and time, measured the same way on 28 Dec, and no more faults found by the owner than before.
+- Tools may be installed on hs-1 and the NUC. The real Jellyfin may be used from both, read and play only, under the test account.

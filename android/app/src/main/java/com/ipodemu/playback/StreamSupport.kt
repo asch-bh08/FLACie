@@ -183,8 +183,7 @@ object HeadWarm {
 class NetworkWatch(ctx: Context, private val onUp: () -> Unit, private val onChange: () -> Unit = {}) {
     private val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val cb = object : ConnectivityManager.NetworkCallback() {
-        // another network: the connections standing open over the last one lead nowhere, and a song asked for over one would wait out its whole time limit (4q2)
-        override fun onAvailable(network: Network) { com.ipodemu.library.JellyfinNet.streams.connectionPool.evictAll(); onUp(); onChange() }
+        override fun onAvailable(network: Network) { onUp(); onChange() }
         // validated or not, mobile or Wi-Fi: the signal shown on Now Playing and in the car follows it ([SignalState])
         override fun onCapabilitiesChanged(network: Network, caps: android.net.NetworkCapabilities) { onChange() }
         override fun onLost(network: Network) { onChange() }

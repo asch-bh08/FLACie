@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4t5** (owner, 27 Dec ~21:13): So: Radio, web and phone: tuning in to a station in the middle of a song, or at any moment, the song and its lyrics are known, and the lyrics stand at the right line; now nothing is shown until the next song. With 4s1
 - [ ] **4t4** (owner, 27 Dec ~20:52): So: Widens 4n4, 3g0, 3g1 and 3e8: every animation is smooth on every platform, not only on the owner's PC: web on a computer, a phone and a tablet, the Android app on phones and tablets, the Windows app. Page changes, opening and closing Now Playing, menus, pop-ups, lists and the dial, each at the screen's own rate; done only when measured on each platform, on real devices where there is one
 - [ ] **4t3** (owner, 27 Dec ~20:41): So: Now Playing on a station, web and phone: the red line with DAB RADIO and the station's name stands at the top, where DAB RADIO alone is, and no longer above the title; ON AIR is always there, red, with its circle, on every size; the cover gets the room
 - [ ] **4t2** (owner, 27 Dec ~20:19): So: The size tool (fit.mjs) also catches, before anything is built or released, buttons, covers, words and gaps of the wrong size on any screen, web and phone, and repairs by itself what it safely can

@@ -12,7 +12,9 @@ function Test-Game {
   if ((Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).RunningAppID) { return $true }
   [bool](Get-Process | Where-Object { $_.Path -match '\\steamapps\\common\\(?!wallpaper_engine|Steamworks)|\\XboxGames\\|\\Riot Games\\(?!Riot Client)|\\Epic Games\\(?!Launcher|Epic Online)|\\Rockstar Games\\(?!Launcher)|\\Battle\.net Games\\' })
 }
-if ($Down) { 1..6 | ForEach-Object { Stop-Emu $_ }; & $adb kill-server; 'the emulators of the walks are down'; exit 0 }
+if ($Down) {   # (a lane somebody walks on stays as it is)
+  $kept = @(); foreach ($n in 1..6) { $x = New-Object Threading.Mutex($false, "Global\FLACieWalk$n"); $free = $false; try { $free = $x.WaitOne(0) } catch [Threading.AbandonedMutexException] { $free = $true }; if ($free) { Stop-Emu $n; $x.ReleaseMutex() } else { $kept += $n }; $x.Dispose() }
+  if ($kept) { "down, but lane $($kept -join ', ') is still walked on" } else { & $adb kill-server; 'the emulators of the walks are down' }; exit 0 }
 if ($Sha -notmatch '^[0-9a-f]{40}$' -or $Walk -notmatch '^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$' -or $Id -notmatch '^[a-z0-9-]+$' -or $Apk -notmatch '^[\w.-]*$' -or $Bundle -notmatch '^[\w.-]*$') { 'FAIL odd words'; exit 2 }
 if (Test-Game) { 'NOT RUN: a game is on'; exit 4 }
 

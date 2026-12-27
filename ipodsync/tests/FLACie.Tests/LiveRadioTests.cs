@@ -214,6 +214,8 @@ public class LiveRadioTests
     [InlineData("Capital FM London", "Capital FM London")]
     [InlineData("24/7", "24/7")]
     public void A_stations_name_as_the_dj_says_it(string name, string want) => Assert.Equal(want, LiveRadio.SpokenName(name));
+    [Fact]
+    public void A_stations_name_is_shown_without_its_slogan() => Assert.Equal("KISS DANCE UK", LiveRadio.ShortName("KISS DANCE UK: The biggest dance anthems 24/7 - London, England"));
 
     // "near you" from the clock's time zone, not the browser's language (owner, 14 Dec: a UK PC with a US-English browser got US stations: "…")
     [Theory]

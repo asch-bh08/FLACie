@@ -14,7 +14,7 @@
     <header class="ls-top">
         <button class="ls-icon ls-glass" @onclick="Back" aria-label="Close Now Playing" title="Close Now Playing"><Icon Name="chevron-down" Size="24" /></button>
         @* a station's name stands here in red, so the cover has the room it took above the title (4t3, 27 Dec) *@
-        @if (t is not null && LiveRadio.IsLive(t)) { <span class="ls-where np-live-top" role="status"><b class="np-live-mq">@("DAB radio · " + LiveRadio.SpokenName(t.Title))</b></span> }
+        @if (t is not null && LiveRadio.IsLive(t)) { <span class="ls-where np-live-top" role="status"><b class="np-live-mq">@("DAB radio · " + LiveRadio.ShortName(t.Title))</b></span> }
         else { <span class="ls-where">@(t is null ? "" : WhereLine(t))</span> }
         <div class="ls-tools">
             @if (t is not null)
@@ -76,7 +76,7 @@
                             }
                             else
                             {
-                                <h2 class="np-live-song">@t.Title</h2>
+                                <h2 class="np-live-song">@LiveRadio.ShortName(t.Title)</h2>
                                 <p class="ls-artist">@t.Artist</p>
                             }
                             @* back on the station by your own choice while its adverts are still on: the chip says so, and a tap puts the song back *@
@@ -814,7 +814,8 @@
         if (shownTab != tab) { shownTab = tab; try { await Js.InvokeVoidAsync("flacie.panelTop"); } catch (Exception) { } }
         if (Player.Current is not { } t) return;
         // the player's colour comes from the cover: read once per cover in the browser (flacie.js npAccent)
-        var coverUrl = Art.KeyFor(t) is { } art ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(art)!) : null;
+        // (a station: the cover of the song on air, as it is shown; its colours never changed with the songs, 4t7)
+        var coverUrl = ((LiveRadio.IsLive(t) ? onAirArt : null) ?? Art.KeyFor(t)) is { } art ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(art)!) : null;
         if (coverUrl != accentFor) { accentFor = coverUrl; try { await Js.InvokeVoidAsync("flacie.npAccent", npEl, coverUrl); } catch (Exception) { } }
         // the seek bar's shape: this song's own loudness (the server works it out once)
         if (t.Path != waveFor) { waveFor = t.Path; try { await Js.InvokeVoidAsync("flacie.npWave", waveEl, "/api/wave?p=" + Uri.EscapeDataString(t.Path), ringEl, frameCv, frameEl); } catch (Exception) { } }

@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,5 +47,19 @@ class SleeveGroundTest {
         // (whole lines: "viz" stands before the call, so the part from the call on never had it and the list was always empty)
         val calls = src.lines().filter { "SleeveLyricsGround(" in it && "t: Track" !in it && "\"viz\"" in it }
         assertTrue(calls.toString(), calls.isNotEmpty() && calls.all { "calm = true" in it })
+    }
+
+    /** 3h3a: whatever the cover, the page's quiet words read on the still ground, at its top (the cover's tone) and its foot (4.5 to 1, as the web's spec asks). */
+    @Test fun quietWordsReadOnEveryCover() {
+        fun lum(c: Int): Double { fun p(v: Int): Double { val x = v / 255.0; return if (x <= .04045) x / 12.92 else Math.pow((x + .055) / 1.055, 2.4) }; return .2126 * p((c shr 16) and 255) + .7152 * p((c shr 8) and 255) + .0722 * p(c and 255) }
+        fun over(ink: Int, on: Int): Int { val a = (ink ushr 24) / 255.0; fun m(s: Int) = Math.round(((ink shr s) and 255) * a + ((on shr s) and 255) * (1 - a)).toInt() shl s; return (0xFF shl 24) or m(16) or m(8) or m(0) }
+        val covers = mapOf("white" to 0xFFFFFFFF, "black" to 0xFF000000, "yellow" to 0xFFFFEB3B, "red" to 0xFFD8402C, "green" to 0xFF40FF60, "cyan" to 0xFF30FFFF, "pink" to 0xFFFFB0D8, "blue" to 0xFF2040FF)
+        val ink = InkDim.toArgb()
+        val poor = covers.flatMap { (name, rgb) ->
+            val c = SleeveColours.extract(IntArray(24 * 24) { rgb.toInt() })
+            listOf("top" to SleeveGround.top(c.tone), "foot" to SleeveGround.foot(c.ground)).mapNotNull { (where, bg) ->
+                val k = (lum(over(ink, bg)) + .05) / (lum(bg) + .05); if (k < 4.5) "$name, $where: %.1f".format(k) else null }
+        }
+        assertEquals("under 4.5 to 1", emptyList<String>(), poor)
     }
 }

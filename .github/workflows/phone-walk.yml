@@ -131,8 +131,6 @@ jobs:
           ok=$(grep -cE '\bPASS\b' /tmp/walk.txt || true); echo "::notice title=walk::$WALK: $ok passed, exit $code"
           # what it measured, in one note: a PC without gh can read notes, not logs (24 Dec, 4i2)
           n=$(grep '^NUMBER' /tmp/walk.txt | cut -c1-160 | head -240 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' || true); if [ -n "$n" ]; then echo "::notice title=walk numbers::$n"; fi
-          # --pictures a,b: up to eight of its pictures, small, as notes too: a PC without gh can then look at them (27 Dec). The mock's songs only. Read with squad/shots/walk-pics.py
-          if [[ "$WALK" =~ --pictures[[:space:]]([A-Za-z0-9,._-]+) ]]; then python3 -I squad/shots/walk-pics.py make /tmp/shots "${BASH_REMATCH[1]}" || true; fi
           grep -E '\bFAIL\b' /tmp/walk.txt | head -12 | cut -c1-900 | sed 's/^/::error title=phone walk::/' || true
           if [ -s /tmp/shots/crash.txt ]; then
             sed 's/.*AndroidRuntime: \?//' /tmp/shots/crash.txt > /tmp/shots/crash-real.txt; R=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/retrace 2>/dev/null | head -1)
@@ -140,6 +138,12 @@ jobs:
             head -80 /tmp/shots/crash-real.txt; echo "::error title=phone walk::where: $(grep -oE 'com\.ipodemu\.[^ ]+' /tmp/shots/crash-real.txt | head -5 | tr '\n' ' ')"
             echo "::error title=phone walk::THE APP CRASHED: $(sed -n 2p /tmp/shots/crash.txt | cut -c1-200)"; exit 1; fi
           [ $code = 0 ] || { [ "$(grep -cE '\bFAIL\b' /tmp/walk.txt)" -gt 0 ] || echo "::error title=phone walk::$( (grep -E '^[A-Za-z]*Error' /tmp/walk.txt || tail -1 /tmp/walk.txt) | tail -1 | cut -c1-260)"; }; exit $code
+      # --pictures a,b: up to eight of its pictures, small, as notes too: a PC without gh can then look at them (27 Dec). The mock's songs only. Read with squad/shots/walk-pics.py
+      # (GitHub shows 4096 characters of a note and ten notes of a step: a picture goes in pieces, over four steps)
+      - { name: Pictures 1, if: "always() && contains(env.WALK, '--pictures')", run: 'python3 -I squad/shots/walk-pics.py make /tmp/shots 0 || true' }
+      - { name: Pictures 2, if: "always() && contains(env.WALK, '--pictures')", run: 'python3 -I squad/shots/walk-pics.py make /tmp/shots 1 || true' }
+      - { name: Pictures 3, if: "always() && contains(env.WALK, '--pictures')", run: 'python3 -I squad/shots/walk-pics.py make /tmp/shots 2 || true' }
+      - { name: Pictures 4, if: "always() && contains(env.WALK, '--pictures')", run: 'python3 -I squad/shots/walk-pics.py make /tmp/shots 3 || true' }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ strategy.job-index }}", path: /tmp/shots, retention-days: 3 }

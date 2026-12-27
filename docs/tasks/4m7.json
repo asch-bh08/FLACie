@@ -2,53 +2,53 @@
  "parts": [
   {
    "name": "Ten minutes of radio that stalls, drops and has adverts: no gap, cover, lyrics and graph move",
-   "web": null,
-   "phone": null
+   "web": "1z-radio-drops.spec long listen, GitHub 52102027046, 27 Dec: 10 min, 15 stalls and drops, none heard; only 1.9 s into adverts (4m0); names, covers, lyrics, graph",
+   "phone": "radio-drops walk and line-change walk 52097534415, 27 Dec: held, cut, another network: no silence; the ten minutes run on the web player"
   },
   {
    "name": "Every playlist on Home and in the Library, also after a restart and an update",
-   "web": null,
-   "phone": null
+   "web": "4m7-every-list.spec, green 27 Dec: every playlist on Home and Library, also after the server is restarted and updated",
+   "phone": "none: tests of the account's lists on the server, the phone reads the same lists"
   },
   {
    "name": "Even spacing on every page, in the size check",
-   "web": null,
-   "phone": null
+   "web": "1z-fit-everywhere.spec with even-gaps.ts, green 27 Dec: the gaps between a page's parts are measured at every size",
+   "phone": "fit-android walk, GitHub 52066132178, 27 Dec: every page at the smallest phone with big text, passed"
   },
   {
    "name": "The live server tells the Hub when radio drops or playlists fall",
-   "web": null,
-   "phone": null
+   "web": "HeardHealthTests and watch.test, green 27 Dec: /healthz/heard says radio or playlists; the watcher asks it. Landed a80754851; it speaks once released",
+   "phone": "none: the server watches; the phone's own radio log goes to it already"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
-   "phone": null
+   "web": "1z-radio-drops.spec: held 2 to 20 s, frozen, hung up, line dead or cut, server restarted; long names: 1z-fit-everywhere, green 27 Dec",
+   "phone": "line-change and radio-drops walks: held, cut, another network, no signal for 15 s; GitHub 52097534415, 27 Dec: 11 passed"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
-   "web": null,
-   "phone": null
+   "web": "1z-fit-everywhere.spec with even-gaps, 320 px to a wide window, green 27 Dec",
+   "phone": "fit-android walk, GitHub 52066132178, 27 Dec: smallest phone and big text"
   },
   {
    "name": "Not slower than before, opening and scrolling",
-   "web": null,
-   "phone": null
+   "web": "only app change: a graph asks twice a second whether a station plays, before it was every frame; 1n-ipod-desk vizFrame test green 27 Dec",
+   "phone": "none: no app code of the phone was changed for this"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "none: a daily test, not something a listener uses, so there is no app to set beside it",
+   "phone": "none: a daily test, not something a listener uses"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "The long listen also names cover, lyrics and graph, and says when the test machine itself was starved, so a false alarm costs no hour",
+   "phone": "The change of network in a song is walked too: 0 ms of silence, GitHub 52097534415, 27 Dec"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: a test and a notice to the Hub, nothing on a page to use",
+   "phone": "none: a test and a notice to the Hub, nothing on a page to use"
   }
  ]
 }

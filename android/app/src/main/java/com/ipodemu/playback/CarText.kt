@@ -25,18 +25,21 @@ object CarText {
     /** A station's name without its slogan ("Capital FM - London's No.1 Hit Music Station" is "Capital FM"); a short front is part of the name ("XS - Manchester"). */
     private val brackets = Regex("""\s*[(\[][^)\]]*[)\]]""")
     private val streamWords = Regex("""(\s+(\d+\s?k(bps)?|aac\+?|he-aac|mp3|ogg|opus|flac|hls))+\s*$""", RegexOption.IGNORE_CASE)
+    // made once, not per name: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+    private val dashAround = Regex("""\s[-–]\s""")
+    private val spaces = Regex("\\s+")
 
     fun station(name: String): String {
         // "(EU)", "[128kbps MP3]" and a closing "320k AAC" are for the stream, not the listener
         val n = streamWords.replace(brackets.replace(name, ""), "").trim().ifEmpty { name.trim() }
         val bar = n.indexOf(" | ")
         if (bar >= 2) return n.substring(0, bar).trim()
-        val dash = Regex("""\s[-–]\s""").find(n)?.range?.first ?: -1
+        val dash = dashAround.find(n)?.range?.first ?: -1
         if (dash >= 5) return n.substring(0, dash).trim()
         return n
     }
 
-    private fun cap(s: String) = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+    private fun cap(s: String) = s.trim().split(spaces).filter { it.isNotEmpty() }.joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
 
     // the directory's tags hold places and years too ("california", "1930"): only a word that is a kind of music is shown as one
     private val genres = setOf("pop", "rock", "dance", "hip hop", "jazz", "classical", "indie", "electronic", "chill", "country", "news", "talk", "ambient", "oldies",

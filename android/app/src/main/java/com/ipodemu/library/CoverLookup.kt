@@ -14,12 +14,18 @@ object CoverLookup {
     class Song(val album: String, val artUrl: String?)
 
     private val sizedPath = Regex("""/(\d{3,4})x(\d{3,4})(bb|-)""")
+    // once, not per lookup: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+    private val editionBracket = Regex("""\s*[(\[][^)\]]*[)\]]""")
+    private val featGroup = Regex("""\s*[(\[](feat|ft|with)[^)\]]*[)\]]""")
+    private val featTailWord = Regex("""\s+(feat|ft)\.?\s.*$""")
+    private val singleEpTail = Regex("""\s*-\s*(Single|EP)$""")
+    private val variantExtra = Regex("""[(\[]([^)\]]*)[)\]]|\s-\s(.*)$""")
     /** The same catalogue cover at 250 px (Deezer's and iTunes' addresses name the size): what a list row or a card shows, a twentieth of the bytes of the 1000 px one. */
     fun small(url: String): String = sizedPath.replace(url) { m -> if (m.groupValues[1].toInt() > 250) "/250x250${m.groupValues[3]}" else m.value }
 
     /** An album name as a catalog search wants it: "[CD1]", "(Deluxe)" and the like taken off, as the server does (owner, 2 Nov: Voodoo People had no cover,
      *  "…" found nothing). */
-    fun searchable(album: String): String = album.replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "").trim().ifEmpty { album }
+    fun searchable(album: String): String = album.replace(editionBracket, "").trim().ifEmpty { album }
 
     /** The file a cover is kept in. */
     fun fileName(key: String): String {
@@ -55,7 +61,7 @@ object CoverLookup {
     }
 
     private val compilation = Regex("""\b(now|hits?|best of|greatest|various|top \d+|mix|party|summer|workout|anthems?|ministry|essentials?|chart|collection|playlist|radio|karaoke|tribute)\b""", RegexOption.IGNORE_CASE)
-    private fun normTitle(s: String) = s.lowercase().replace(Regex("""\s*[(\[](feat|ft|with)[^)\]]*[)\]]"""), "").replace(Regex("""\s+(feat|ft)\.?\s.*$"""), "").replace(Regex("[^a-z0-9]"), "")
+    private fun normTitle(s: String) = s.lowercase().replace(featGroup, "").replace(featTailWord, "").replace(notPlain, "")
 
     /**
      * The cover of the best Deezer result for a song, scored as the server does (MediaEndpoints.OnlineAlbumUncached): by this artist, and the album itself
@@ -95,7 +101,7 @@ object CoverLookup {
         val arr = search("$artist $title", "song") ?: return null
         val best = (0 until arr.length()).map { arr.getJSONObject(it) }
             .firstOrNull { norm(it.optString("artistName")).contains(norm(artist)) || norm(artist).contains(norm(it.optString("artistName"))) } ?: return null
-        return Song(best.optString("collectionName").replace(Regex("""\s*-\s*(Single|EP)$"""), ""), big(best.optString("artworkUrl100")))
+        return Song(best.optString("collectionName").replace(singleEpTail, ""), big(best.optString("artworkUrl100")))
     }
 
     /** The most popular song matching free text ("rap god" -> Eminem, "Rap God"), as artist to title. */
@@ -108,7 +114,7 @@ object CoverLookup {
         // the original over a variant ("Espresso" over "Espresso (On Vacation Version)", a remix or a cover "- Artist for
         // Babies"), unless the variant's words were typed; "(feat. ...)" is not a variant
         fun variant(title: String): Boolean {
-            val extra = Regex("""[(\[]([^)\]]*)[)\]]|\s-\s(.*)$""").findAll(title).map { (it.groupValues[1] + it.groupValues[2]).trim().lowercase() }
+            val extra = variantExtra.findAll(title).map { (it.groupValues[1] + it.groupValues[2]).trim().lowercase() }
                 .filterNot { it.startsWith("feat") || it.startsWith("ft.") || it.startsWith("with ") }.joinToString(" ")
             return extra.isNotBlank() && !extra.split(' ').filter { it.length > 2 }.all { it in words }
         }

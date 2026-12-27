@@ -2,23 +2,24 @@
  "parts": [
   {
    "name": "a report on where FLACie on an iPhone stands",
-   "web": null,
-   "phone": null
+   "web": "docs/IPHONE.md, 27 Dec: what works, what is missing, the way to a real app; not tried on a real iPhone",
+   "phone": "none: a report about another phone, for the website's part see there"
   },
   {
    "name": "the phone comes first in the speed work",
-   "web": null,
-   "phone": null
+   "web": "none: this part is the phone's",
+   "phone": "docs/PLAN-WEEK.md, targets of 4p8: the phone first; done first on 27 Dec: fewer layers drawn, Songs 60 to 90 ms a row where it was 115 to 145 (walk 52085990563)"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: a report and an order of work, nothing on a screen",
+   "phone": "none: a report and an order of work, nothing on a screen"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "none: a report and an order of work, nothing on a screen",
+   "phone": "none: a report and an order of work, nothing on a screen"
   }
- ]
+ ],
+ "done": true
 }

@@ -33,6 +33,9 @@ object LinkAnswers {
     // made once: Search made both again each time it opened and at every letter, 5 % of its opening (4l1)
     private val WHOLE = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
     private val HALF = Regex("""(?<![\w.])((open|play)\.spotify\.com|music\.apple\.com|(www\.|m\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com|(listen\.)?tidal\.com|(www\.)?deezer\.com|deezer\.page\.link|spotify\.link)/\S+""", RegexOption.IGNORE_CASE)
+    // made once, not per link: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+    private val creditSplit = Regex("""\s+(feat\.?|ft\.?|featuring|with|x|&)\s+|,|;""", RegexOption.IGNORE_CASE)
+    private val sharePath = Regex("^/s/([A-Za-z0-9]{8,16})/?$")
     /** The web address in what was pasted, even with words round it (a share sheet's "Cheap Thrills by Sia https://...") or without its https://
      *  ("open.spotify.com/track/..."): the address alone is read, the words never searched for (owner, 13 Dec, 1d2; as the web's LinkIn). */
     fun linkIn(text: String): String? {
@@ -59,14 +62,14 @@ object LinkAnswers {
 
     /** A song link is searched as the song: its name and its lead artist (owner, 13 Dec: "…"); then its name alone ([titleOf]). */
     fun searchFor(s: Song): String =
-        "${titleOf(s)} ${s.artist.split(Regex("""\s+(feat\.?|ft\.?|featuring|with|x|&)\s+|,|;""", RegexOption.IGNORE_CASE)).first().trim()}".trim()
+        "${titleOf(s)} ${s.artist.split(creditSplit).first().trim()}".trim()
 
     /** The id of a FLACie share link on [server] ("https://host/s/AbCd1234"), else null. */
     fun shareId(text: String, server: String): String? {
         val u = try { java.net.URI(text.trim()) } catch (_: Exception) { return null }
         val home = try { java.net.URI(server.trim()) } catch (_: Exception) { return null }
         if (u.host.isNullOrBlank() || !u.host.equals(home.host, ignoreCase = true)) return null
-        val m = Regex("^/s/([A-Za-z0-9]{8,16})/?$").find(u.path ?: "") ?: return null
+        val m = sharePath.find(u.path ?: "") ?: return null
         return m.groupValues[1]
     }
 

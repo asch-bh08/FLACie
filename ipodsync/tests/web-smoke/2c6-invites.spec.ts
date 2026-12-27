@@ -55,10 +55,12 @@ test('invite someone to a live station: the list, Sent, their notice, Join', asy
   // the phone's side: the same people and the open line, with the listener's Jellyfin token
   const h = { 'Content-Type': 'application/json', 'X-Emby-Token': 'mock-token-listener' };
   const people = await (await b.request.get('/api/people', { headers: h })).json();
-  expect(people.map((p: any) => p.name)).toEqual(['tester']);
+  const names = people.map((p: any) => p.name);
+  // (another test may have signed someone else in on this server before: everyone but oneself, not only these two)
+  expect(names).toContain('tester'); expect(names).not.toContain('listener');
   const waited = b.request.get('/api/invites/wait?seen=', { headers: h, timeout: 30_000 });
   const t0 = Date.now();
-  const r = await a.request.post('/api/invites', { headers: { 'Content-Type': 'application/json', 'X-Emby-Token': 'mock-token' }, data: { to: (await (await a.request.get('/api/people', { headers: { 'X-Emby-Token': 'mock-token' } })).json())[0].id, kind: 'jam', what: 'g1', name: "tester's Jam" } });
+  const r = await a.request.post('/api/invites', { headers: { 'Content-Type': 'application/json', 'X-Emby-Token': 'mock-token' }, data: { to: (await (await a.request.get('/api/people', { headers: { 'X-Emby-Token': 'mock-token' } })).json()).find((p: any) => p.name === 'listener').id, kind: 'jam', what: 'g1', name: "tester's Jam" } });
   expect(r.status()).toBe(200);
   const got = await (await waited).json();
   expect(Date.now() - t0).toBeLessThan(5_000);

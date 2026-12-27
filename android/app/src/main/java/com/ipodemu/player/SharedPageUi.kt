@@ -105,8 +105,9 @@ internal fun SharedScreen(d: Screen.Shared, nav: PlayerNav, snap: PlayerSnap) {
                     if (modern) KitTxt(by, KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim, maxLines = 2)
                     save()
                 }
-                if (empty) Box(Modifier.weight(1f).fillMaxWidth()) {
-                    EmptyState(if (list != null) "None of these songs could be found." else if (failed) (if (online) "This link doesn't lead to anything." else "Can't reach FLACie Web to read that link. It's read as soon as you're back online.") else "Loading…")
+                if (empty && list == null && !failed) ShapeRows("Loading the playlist", Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 20.dp))
+                else if (empty) Box(Modifier.weight(1f).fillMaxWidth()) {
+                    EmptyState(if (list != null) "None of these songs could be found." else if (online) "This link doesn't lead to anything." else "Can't reach FLACie Web to read that link. It's read as soon as you're back online.")
                 } else if (twoPane) Row(Modifier.fillMaxSize()) {
                     Column(Modifier.width(DetailFit.sideWidth(cfg.screenWidthDp.toFloat(), FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())).dp).fillMaxHeight()
                         .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { head() }

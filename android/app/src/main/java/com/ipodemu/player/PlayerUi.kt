@@ -2428,7 +2428,6 @@ internal fun FirstWait(words: String) {
 @Composable
 fun LoadingRows(text: String = "Loading your library…") {
     val sc = LocalScheme.current
-    val shade = sc.onBg.copy(alpha = .09f)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) { contentDescription = text }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         KitTxt(text.uppercase(), KitStyle.LABEL, ipod = 11f, color = sc.onBgDim)
         // over the shapes a circle of covers spins and, as the songs come, throws them into their places (owner, 17 Dec, 1y4 1F)
@@ -2436,14 +2435,45 @@ fun LoadingRows(text: String = "Loading your library…") {
             WaitingDial(Modifier.align(Alignment.CenterHorizontally).size(130.dp))
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Flung.gone() } }
         }
-        repeat(8) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(shade))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.fillMaxWidth(.62f).height(11.dp).clip(RoundedCornerShape(6.dp)).background(shade))
-                    Box(Modifier.fillMaxWidth(.38f).height(11.dp).clip(RoundedCornerShape(6.dp)).background(shade.copy(alpha = .06f)))
+        repeat(8) { ShapeRow(sc.onBg, true) }
+    }
+}
+
+/** The rows of a list that is on its way, as grey shapes from the first frame: a wait of more than 0.4 s is noticed, and a word alone says nothing of what comes
+ *  (4r9). [text] is for TalkBack only. Still, as [LoadingRows]; [covers] false: a list with numbers, as an album's songs. */
+@Composable
+fun ShapeRows(text: String, modifier: Modifier = Modifier, rows: Int = 8, covers: Boolean = true) {
+    Column(modifier.fillMaxWidth().shapesFor(text), verticalArrangement = Arrangement.spacedBy(16.dp)) { repeat(rows) { ShapeRow(LocalScheme.current.onBg, covers) } }
+}
+
+/** As [ShapeRows], for a page of covers two beside each other. */
+@Composable
+fun ShapeTiles(text: String, modifier: Modifier = Modifier, rows: Int = 3) {
+    val shade = LocalScheme.current.onBg.copy(alpha = .09f)
+    Column(modifier.fillMaxWidth().shapesFor(text), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        repeat(rows) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(2) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(shade))
+                        Box(Modifier.fillMaxWidth(.7f).height(11.dp).clip(RoundedCornerShape(6.dp)).background(shade))
+                    }
                 }
             }
+        }
+    }
+}
+
+private fun Modifier.shapesFor(text: String) = semantics(mergeDescendants = true) { contentDescription = text }
+
+@Composable
+private fun ShapeRow(ink: Color, covers: Boolean) {
+    val shade = ink.copy(alpha = .09f)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.size(if (covers) 44.dp else 20.dp).clip(RoundedCornerShape(if (covers) 10.dp else 6.dp)).background(shade))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.fillMaxWidth(.62f).height(11.dp).clip(RoundedCornerShape(6.dp)).background(shade))
+            Box(Modifier.fillMaxWidth(.38f).height(11.dp).clip(RoundedCornerShape(6.dp)).background(shade.copy(alpha = .06f)))
         }
     }
 }
@@ -2868,7 +2898,7 @@ private fun CatalogAlbumPage(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Playe
                 }
             }
             val list = tracks
-            if (list == null) item { BusyLine("Loading the songs", color = sc.onBgDim, modifier = Modifier.padding(24.dp), ipod = 14f) }
+            if (list == null) item { ShapeRows("Loading the songs", Modifier.padding(horizontal = 16.dp, vertical = 20.dp), covers = false) }
             // the web's words when the catalogue gave no songs (parity list), not an empty Songs heading
             else if (list.isEmpty()) item { KitTxt("The catalogue didn't list this album's songs.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(24.dp), color = sc.onBgDim) }
             else {
@@ -2904,7 +2934,7 @@ private fun OnlineAlbumPage(a: WebCatalog.Album, songs: List<Track>, loading: Bo
     val facts = DetailFacts.line(y, if (loading) a.trackCount else songs.size, songs.sumOf { it.durationMs }, emptyList())
     val kind = PageKind.label(DetailKind.ALBUM, y)
     val since = rememberEntrance()
-    val busy: (@Composable () -> Unit)? = if (loading) ({ BusyLine("Loading the songs", color = LocalScheme.current.onBgDim, modifier = Modifier.padding(24.dp), ipod = 14f) }) else null
+    val busy: (@Composable () -> Unit)? = if (loading) ({ ShapeRows("Loading the songs", Modifier.padding(horizontal = 16.dp, vertical = 20.dp), covers = false) }) else null
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = maxWidth.value; val h = maxHeight.value
         if (!DetailFit.twoPane(w, h)) DetailFullPage(DetailKind.ALBUM, a.artUrl, title, a.artist, facts, songs, nav, snap, null, kind, null, since, false, emptyList(), emptyMap(), busy, Cascade.LIST, 0)
@@ -2952,7 +2982,8 @@ private fun MadeScreen(d: Screen.Made, nav: PlayerNav, snap: PlayerSnap) {
     Column(Modifier.fillMaxSize()) {
         TopBar(if (LocalStyle.current.modern) "" else title, nav, showBack = true)
         if (tracks.isEmpty() && missing.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) { EmptyState(if (failed) "Couldn't load this playlist. Check the connection and try again" else if (full == null) "Loading…" else "None of this playlist's songs are on this phone yet") }
+            if (!failed && full == null) ShapeRows("Loading the playlist", Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 20.dp))
+            else Box(Modifier.weight(1f).fillMaxWidth()) { EmptyState(if (failed) "Couldn't load this playlist. Check the connection and try again" else "None of this playlist's songs are on this phone yet") }
             return@Column
         }
         SongList(tracks, nav, snap, showArt = false, numbered = true, missing = missing, header = {
@@ -4004,7 +4035,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         }
                     }
                     val shownLists = allLists
-                    if (shownLists == null) item { Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) { BusyLine("Finding playlists", color = sc.onBgDim, ipod = 13f) } }
+                    if (shownLists == null) item { ShapeTiles("Finding playlists", Modifier.padding(16.dp), rows = 2) }
                     else if (shownLists.isEmpty()) item { KitTxt("No playlists for this yet.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(16.dp), color = sc.onBgDim) }
                     // two covers a row
                     else items(shownLists.chunked(2), key = { row -> "pl" + row.first().id }, contentType = { "lists" }) { row ->

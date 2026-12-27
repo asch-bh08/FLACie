@@ -257,7 +257,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             if (find.isNotBlank()) {
                 // while searching, only the results: the live stations called that, then a mix made from it (owner, 13 Dec: "…")
                 head("found-h", "Stations for “${find.trim()}”")
-                if (l == null) item("busy") { BusyLine("Finding stations", sc.onBgDim) }
+                if (l == null) item("busy") { ShapeRows("Finding stations", rows = 6) }
                 else if (l.isEmpty()) item("none") { KitTxt(if (failed) "The station list didn't answer. Check the connection and try again." else "No DAB stations called “${find.trim()}”" + if (country.isNotEmpty()) " here. Try Everywhere." else ".", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 3) }
                 else cards("found-", l.take(shown), l)
                 head("make-h", "Make a mix")
@@ -320,7 +320,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             // (owner, 13 Dec: "…")
             head("pop-h", "Popular" + if (country.isNotEmpty()) " near you" else "", "DAB radio: the real stations, on air now.")
             val pop = popular
-            if (pop == null) item("pop-busy") { BusyLine("Finding stations", sc.onBgDim) }
+            if (pop == null) item("pop-busy") { ShapeRows("Finding stations", rows = 4) }
             else if (pop.isEmpty()) item("pop-none") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { KitTxt("The station list didn't answer.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim); SmallButton("Try again", { listsAgain++ }) } }
             else {
                 cards("pop-", pop.take(popShown), pop)
@@ -355,7 +355,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     for (g in LiveRadio.genres) DesignChip(cap(g), tag == g, { tag = g })
                 }
             }
-            if (l == null) item("busy") { BusyLine("Finding stations", sc.onBgDim) }
+            if (l == null) item("busy") { ShapeRows("Finding stations", rows = 6) }
             else if (l.isEmpty()) item("none") { KitTxt(if (failed) "The station list didn't answer. Check the connection and try again." else "No stations found" + (if (tag.isNotEmpty()) " for ${cap(tag)}" else "") + if (country.isNotEmpty()) " here. Try Everywhere." else ".", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 3) }
             else {
                 items(l.distinctBy { it.id }.take(shown), key = { "live-" + it.id }) { st -> LiveStationRow(st, snap, { playStation(l, st) }) }

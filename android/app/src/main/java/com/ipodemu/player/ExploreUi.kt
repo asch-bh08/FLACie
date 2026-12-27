@@ -287,7 +287,7 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
     val list = songs
     when {
         error != null -> EmptyState("Couldn't load the chart", detail = error!!.ifEmpty { null }, action = "Try again", onAction = { again++ })
-        list == null -> EmptyState("Loading the chart…")
+        list == null -> ShapeRows("Loading the chart", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         list.isEmpty() -> EmptyState("The chart couldn't be loaded right now", action = "Try again", onAction = { again++ })
         else -> {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {

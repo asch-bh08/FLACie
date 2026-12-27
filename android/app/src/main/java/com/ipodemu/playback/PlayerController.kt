@@ -114,14 +114,17 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private val bandwidth = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(ctx).build()
     @OptIn(UnstableApi::class)
     private val upstream = DefaultDataSource.Factory(ctx, MultiServerDataSourceFactory(prefs)).setTransferListener(object : androidx.media3.datasource.TransferListener {
-        override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = bandwidth.onTransferInitializing(source, dataSpec, isNetwork)
-        override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = bandwidth.onTransferStart(source, dataSpec, isNetwork)
+        override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { if (isNetwork) tapStep(TapClock.Step.OPEN, true); bandwidth.onTransferInitializing(source, dataSpec, isNetwork) }
+        override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { if (isNetwork) tapStep(TapClock.Step.ANSWER, true); bandwidth.onTransferStart(source, dataSpec, isNetwork) }
         override fun onBytesTransferred(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
-            if (isNetwork) { measuredBytes.addAndGet(bytesTransferred.toLong()); signalMeter.bytes() }
+            if (isNetwork) { measuredBytes.addAndGet(bytesTransferred.toLong()); signalMeter.bytes(); tapStep(TapClock.Step.BYTES, true) }
             bandwidth.onBytesTransferred(source, dataSpec, isNetwork, bytesTransferred)
         }
         override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = bandwidth.onTransferEnd(source, dataSpec, isNetwork)
     })
+    /** Where the time from a press to the sound goes ([TapClock]). */
+    val tapClock = TapClock { android.util.Log.i("FLACieTap", it) }
+    private fun tapStep(s: TapClock.Step, net: Boolean = false) = tapClock.step(s, android.os.SystemClock.uptimeMillis(), net)
     /** Bytes streamed so far: until there are enough, the meter's figure is a guess, not the line ([StreamQuality.MIN_MEASURED_BYTES]). */
     private val measuredBytes = java.util.concurrent.atomic.AtomicLong()
     @OptIn(UnstableApi::class)
@@ -1123,6 +1126,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         com.ipodemu.library.TapToEar.warm = { url -> HeadWarm.cache(warmSource.createDataSource(), url, com.ipodemu.library.TapWarm.HEAD_BYTES) }
         applyOutputVolume()
         applyModes()
+        exo.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onAudioDecoderInitialized(e: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) = tapStep(TapClock.Step.DECODER)
+            override fun onPlaybackStateChanged(e: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, state: Int) { if (state == Player.STATE_READY) tapStep(TapClock.Step.READY) }
+            // (told on the clock of the wall: when the first sound of the new song leaves, a little ahead of now or behind it)
+            override fun onAudioPositionAdvancing(e: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) =
+                tapClock.step(TapClock.Step.SOUND, android.os.SystemClock.uptimeMillis() + playoutStartSystemTimeMs - System.currentTimeMillis())
+        })
         exo.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) { noteLine(); fire() }
             // the player has read as far ahead as it wants for now: the songs after are fetched into the cache while the line is free; once it reads
@@ -1658,7 +1668,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         exo.stop(); exo.clearMediaItems(); queue = emptyList(); try { queueFile.delete() } catch (_: Exception) {}; fire()
     }
 
-    fun skipTo(index: Int) { if (interceptor?.skipTo(index) == true) return; askedAnother(); exo.seekTo(index, 0L); exo.play() }
+    fun skipTo(index: Int) { if (interceptor?.skipTo(index) == true) return; tapClock.asked("tap", android.os.SystemClock.uptimeMillis()); askedAnother(); exo.seekTo(index, 0L); exo.play() }
 
     /**
      * "Start radio from this song" (the car's button; owner, 13 Dec, queue 1d0): [song] carries on where it is and [mix] follows it instead of the rest of
@@ -1812,7 +1822,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         private set
 
     fun play(list: List<Track>, index: Int, shuffle: Boolean? = null, context: String? = null, contextId: String? = null, from: String? = null) {
-        contextName = context; listenFrom = from
+        contextName = context; listenFrom = from; tapClock.asked("tap", android.os.SystemClock.uptimeMillis())
         // counted so a closed mini bar comes back when another song is picked (MiniDock)
         plays++
         // a new queue started by anything but an answer: the request still waiting is dropped
@@ -1957,6 +1967,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun next() {
         Diag.add("skip", "next pressed at ${exo.currentMediaItemIndex + 1} of ${exo.mediaItemCount}${if (interceptor != null) " (a Jam or another device plays)" else ""}${if (exo.shuffleModeEnabled) ", shuffle on" else ""}")
         if (interceptor?.next() == true) return
+        tapClock.asked("next", android.os.SystemClock.uptimeMillis())
         askedAnother()
         if (skip(true)) return
         if (exo.hasNextMediaItem()) exo.seekToNextMediaItem() else if (hasQueue) exo.seekTo(0, 0L)

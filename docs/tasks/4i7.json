@@ -50,5 +50,6 @@
    "web": "none: no separate helper used it; the browser specs that ask, listen and answer like a listener are green (1z-dj-ask)",
    "phone": "none: no separate helper used it; the walk speaks four asks and listens for the DJ like a listener"
   }
- ]
+ ],
+ "done": true
 }

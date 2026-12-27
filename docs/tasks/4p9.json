@@ -20,5 +20,6 @@
    "web": "none: a report and an order of work, nothing on a screen",
    "phone": "none: a report and an order of work, nothing on a screen"
   }
- ]
+ ],
+ "done": true
 }

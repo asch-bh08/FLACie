@@ -776,7 +776,7 @@ object WholeRow {
 }
 
 @Composable
-private fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) =
+internal fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) =
     androidx.compose.ui.layout.Layout(content, modifier) { ms, c ->
         val g = gap.roundToPx()
         val ps = ms.map { it.measure(androidx.compose.ui.unit.Constraints()) }

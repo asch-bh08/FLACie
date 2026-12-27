@@ -82,7 +82,8 @@ for (const [name, size, density, font] of [['320', '720x1280', 360, 1], ['320 bi
   if ((dump() ?? []).some(line)) { check(`${name}: the lyrics are on the page`, true); bands(`${name}, lyrics`); continue; }
   let b = await at(/^Lyrics$/); if (!b) { const more = await at(/^More$|^More options/); if (more) { tapNode(more); await sleep(1500); b = await at(/^Lyrics$/); } }
   if (!b) { check(`${name}: Lyrics to open`, false, (dump() ?? []).map(label).filter(Boolean).slice(0, 24).join(' | ')); shot(path.join(SHOTS, `no-lyrics-${h}.png`)); continue; }
-  tapNode(b); await sleep(2500); const on = (dump() ?? []).some(line); if (!on) { tapNode(b); await sleep(2500); }
-  check(`${name}: the lyrics are on the page`, (dump() ?? []).some(line)); bands(`${name}, lyrics`);
+  // (waited for: a second press on a page that was only slow closed it again, 27 Dec)
+  tapNode(b); const shown = await waitUi((v) => v.some(line), 12000, 800);
+  check(`${name}: the lyrics are on the page`, !!shown, shown ? '' : (dump() ?? []).map(label).filter(Boolean).slice(0, 18).join(' | ')); if (!shown) shot(path.join(SHOTS, `lyrics-away-${h}.png`)); bands(`${name}, lyrics`);
 }
 done();

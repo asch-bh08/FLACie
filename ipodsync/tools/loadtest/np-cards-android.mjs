@@ -112,7 +112,9 @@ async function breathing(size, on) {
   if (on) { const still = await moved(cover); check(`${size}, 4j4: paused, the cover rests`, still < .0005, pc(still)); }
   key('KEYCODE_MEDIA_PLAY'); await sleep(3000);
   check(`${size}, 4j4: the song plays`, mediaSession().state === 3);
-  const m = await moved(cover); snap(`${size}-cover-${on ? 'on' : 'off'}`);
+  // (a breath is 3.6 s and barely moves in a quiet part: looked at up to three times while it should breathe, once when it should not)
+  let m = await moved(cover); for (let k = 0; on && k < 2 && m <= .002; k++) { console.log(`  look ${k + 1}: ${pc(m)}, playing ${mediaSession().state === 3}`); await sleep(1300); m = await moved(cover); }
+  snap(`${size}-cover-${on ? 'on' : 'off'}`);
   if (on) check(`${size}, 4j4: playing, the cover breathes, softly`, m > .002 && m < .2, pc(m));
   else check(`${size}, 4j4: switched off, the cover stands still while the song plays`, m < .0005, pc(m));
   await pause(); await animations(false);

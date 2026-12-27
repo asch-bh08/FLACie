@@ -25,9 +25,10 @@ for (const [name, size] of [['pc', { width: 1440, height: 900 }], ['phone', { wi
     test.setTimeout(120_000); await seed(); await page.setViewportSize(size); await signIn(page);
     const seen: Record<string, string[][]> = { b1: [], b2: [], b3: [], b4: [] }; const type: string[] = [];
     for (const [url, pic] of [['/library', '.lib-cover-pic'], ['/playlists', ':is(.lib-mosaic, .cover)']] as const) {
-      await page.goto(url);
+      // (read once the page is live: the copy the server draws first is replaced then)
+      const ws = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 }); await page.goto(url); await ws; await page.waitForTimeout(800);
       for (const id in seen) {
-        const card = `main a.card[href="/playlist/${id}"]`; await page.locator(card).first().scrollIntoViewIfNeeded(); await expect(page.locator(`${card} img`).first()).toBeVisible({ timeout: 20_000 });
+        const card = `main a.card[href="/playlist/${id}"]`; await expect(page.locator(`${card} img`).first()).toBeVisible({ timeout: 20_000 });
         seen[id].push(await covers(page, `${card} ${pic}`));
       }
       type.push(await page.locator('main a.card[href="/playlist/b1"] .card-sub').first().evaluate((e) => { const c = getComputedStyle(e); return [c.fontFamily, c.textTransform, c.letterSpacing].join(' / '); }));

@@ -1832,8 +1832,10 @@ private fun ShuffleHeader(tracks: List<Track>, nav: PlayerNav, sortLabel: String
 
 /** Songs' search box: every word must be in the title, artist or album, in any order, case ignored. Pure, unit-tested (SongsFilterTest). */
 object SongsFilter {
+    // made once, not per search: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+    private val spaces = Regex("\\s+")
     fun match(songs: List<Track>, query: String): List<Track> {
-        val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val words = query.trim().lowercase().split(spaces).filter { it.isNotEmpty() }
         if (words.isEmpty()) return songs
         return songs.filter { t -> val hay = (t.title + " " + t.artist + " " + t.album).lowercase(); words.all { it in hay } }
     }
@@ -4249,9 +4251,13 @@ private fun AlbumCard(a: WebCatalog.Album, owned: Boolean, status: DownloadStatu
 private class WebResults(val songs: List<WebCatalog.Song>, val albums: List<WebCatalog.Album>, val versions: Map<String, List<WebCatalog.Song>> = emptyMap())
 private fun versionKey(s: WebCatalog.Song) = s.artist + "|" + s.title
 
+// made once, not per album: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+private val deluxeWord = Regex("""\s*[(\[](deluxe|expanded|anniversary|remaster)[^)\]]*[)\]]""")
+private val epWord = Regex("""\s*-?\s*\b(ep|single)\s*$""")
+
 /** "Espresso", "Espresso EP", "Espresso - Single" and "Espresso (Deluxe)" are one release when checking what's owned. */
 private fun ownedAlbumKey(artist: String, album: String) = com.ipodemu.library.primaryArtist(artist) + "|" +
-    album.lowercase().replace(Regex("""\s*[(\[](deluxe|expanded|anniversary|remaster)[^)\]]*[)\]]"""), "").replace(Regex("""\s*-?\s*\b(ep|single)\s*$"""), "").filter { it.isLetterOrDigit() }
+    album.lowercase().replace(deluxeWord, "").replace(epWord, "").filter { it.isLetterOrDigit() }
 
 /**
  * A song or album from the web catalog: cover, title, a second line that turns into live progress while downloading, and

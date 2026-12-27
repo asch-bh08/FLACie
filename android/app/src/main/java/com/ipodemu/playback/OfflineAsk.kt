@@ -69,6 +69,15 @@ object OfflineAsk {
 
     private val plainFeel = Regex("^(?:(?:a bit|a little|a|an|much|way|even|more|some|really|very|proper|old school|old|classic|good|nice|the|going) )+| only$")
     private val nothingNamed = Regex("^(?:(?:the|my|a|an|some|of|by|to|for|from|that|me|and)(?: |$))+$")
+
+    // made once, not per ask: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+    private val punct = Regex("[.,!?;:\"]+")
+    private val spaces = Regex("\\s+")
+    private val playTwice = Regex("^(?:play )+(?=play \\S)")
+    private val giveMe = Regex("^(play |put on |give )me (?=(?:some|something|anything|a|an|the)\\b)")
+    private val splitAnd = Regex(" and (?:then )?")
+    private val either = Regex("^(.+?) (?:and|or) (.+)$")
+    private val creditSplit = Regex("\\s*(;|,|&|/|\\s+(feat\\.?|ft\\.?|featuring)\\s+)\\s*", RegexOption.IGNORE_CASE)
     /** A mood said, and Home's shelf for it (the server's DjAskRules.MoodWords and Feelings). */
     private val moods = listOf(
         "Relax" to "chill chilled relaxing relax calm mellow sleepy quiet soft easy sleep bedtime unwind slower slow calmer softer quieter mellower tired stressed sleeping asleep bed yoga reading bath background dinner", "Late night" to "sad moody dark rainy romantic night late raining lonely sadder heartbroken",
@@ -127,14 +136,14 @@ object OfflineAsk {
     internal fun artistKey(t: Track): String = memo.get()?.artists?.getOrPut(t.artist) { fold(primaryArtist(t.artist)) } ?: fold(primaryArtist(t.artist))
 
     private fun answer(words: String, why: Why, lib: Lib, playing: Track?, depth: Int): DjAskAnswer {
-        var s = words.trim().lowercase().replace('’', '\'').replace(Regex("[.,!?;:\"]+"), " ").replace(Regex("\\s+"), " ").trim()
+        var s = words.trim().lowercase().replace('’', '\'').replace(punct, " ").replace(spaces, " ").trim()
         s = noise.replace(filler.replace(s, ""), "")
         s = slangOn.matchEntire(s)?.let { "play " + it.groupValues[1] } ?: slangPlay.replace(s, "play ")
         // said twice ("play play adele")
-        s = Regex("^(?:play )+(?=play \\S)").replace(s, "")
+        s = playTwice.replace(s, "")
         val asked = playLed.containsMatchIn(s)
         s = manners.replace(s, "")
-        s = Regex("^(play |put on |give )me (?=(?:some|something|anything|a|an|the)\\b)").replace(s, "play ")
+        s = giveMe.replace(s, "play ")
         // everything that is not simply a name to play (26 Dec, 4i7)
         if (depth < 3) OfflineEveryday.answer(s, why, lib, playing) { part -> answer(part, why, lib, playing, depth + 1) }?.let { return it }
         while (true) { val t = lead.replace(s, "").trim(); if (t == s) break; s = t }
@@ -148,7 +157,7 @@ object OfflineAsk {
         // the plain controls first: they need nothing but the player
         if (!shuffle) {
             // two buttons in one breath ("turn it up and skip")
-            val parts = s.split(Regex(" and (?:then )?"))
+            val parts = s.split(splitAnd)
             if (parts.size > 1) parts.map(::button).let { found -> if (found.all { it != null }) return DjAskAnswer(found[0]!!, "", intent = INTENT, steps = found.map { DjAskStep(it!!) }) }
             button(s)?.let { return said(it, "") }
             if (previous.matches(s)) return control("previous", "")
@@ -283,7 +292,7 @@ object OfflineAsk {
     }
     /** "adele and kendrick", "adele or kendrick": both, when each is somebody of theirs. */
     private fun twoArtists(s: String, all: List<Track>): Found? {
-        val m = Regex("^(.+?) (?:and|or) (.+)$").matchEntire(s) ?: return null
+        val m = either.matchEntire(s) ?: return null
         val a = findArtist(m.groupValues[1], all, exact = true) ?: partOfArtist(m.groupValues[1], all) ?: return null
         val b = findArtist(m.groupValues[2], all, exact = true) ?: partOfArtist(m.groupValues[2], all) ?: return null
         return Found(Kind.ARTIST, "${a.name} and ${b.name}", a.tracks + b.tracks)
@@ -378,7 +387,7 @@ object OfflineAsk {
     private fun byEar(name: String, all: List<Track>): Found? =
         DjSoundsLike.nearest(name, all.mapTo(HashSet()) { it.artist }.mapTo(LinkedHashSet()) { primaryArtist(it) }, 0.77)?.let { findArtist(it, all, exact = true) }
 
-    private fun primaryArtistName(a: String) = a.split(Regex("\\s*(;|,|&|/|\\s+(feat\\.?|ft\\.?|featuring)\\s+)\\s*", RegexOption.IGNORE_CASE)).firstOrNull { it.isNotBlank() }?.trim() ?: a
+    private fun primaryArtistName(a: String) = a.split(creditSplit).firstOrNull { it.isNotBlank() }?.trim() ?: a
 
     private fun findAlbum(name: String, artist: String, all: List<Track>, exact: Boolean = false): Found? {
         val q = fold(name); if (q.isEmpty()) return null

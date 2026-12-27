@@ -9,6 +9,16 @@ public class LiveTimelineTests
     static string Song(string t, string url = "") => $"StreamTitle='{t}';StreamUrl='{url}';";
     const string Ad = "StreamTitle='';StreamUrl='';adw_ad='true';durationMilliseconds='30000';adId='27359';insertionType='midroll';";
 
+    // the first adverts of a break come without a mark: no name and no address, where a presenter comes with the address for "nothing on" (as sent, 27 Dec; 4m4)
+    [Fact]
+    public void On_the_network_no_name_and_no_address_is_an_advert_already()
+    {
+        const string ev = "https://listenapi.planetradio.co.uk/api9.2/eventdata/";
+        var t = new LiveTimeline(); t.Add(Song("Strangers - Kenya Grace", ev + "440484136"), 0); t.Add(Song("", ev + "-1"), 150); t.Add(Song(""), 200); t.Add(Song("AD 3"), 220);
+        Assert.False(t.Heard(170)!.Ad); Assert.True(t.Heard(205)!.Ad); Assert.True(t.Heard(225)!.Ad);
+        var other = new LiveTimeline(); other.Add(Song("Toto - Africa"), 0); other.Add(Song(""), 100); Assert.False(other.Heard(105)!.Ad);   // a station that never sends one: not known
+    }
+
     [Fact]
     public void The_old_song_stays_until_the_player_reaches_the_new_one()
     {

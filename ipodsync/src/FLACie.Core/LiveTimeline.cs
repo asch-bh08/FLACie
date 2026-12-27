@@ -27,6 +27,7 @@ public sealed class LiveTimeline
     public static bool LongGap(Moment m, double pos) => m is { Raw.Length: 0, Ad: false, AdsEnd: false, SongAt: { } next, QuietFrom: { } quiet } && next - quiet >= LongGapSecs && pos >= quiet + LongGapWaitSecs;
     const int Keep = 200;
     readonly List<(double At, string Key, Moment M)> list = [];
+    bool network;   // (a station of the network that sends an address with every song, and one for "nothing on")
 
     /// <summary>The station's words [meta] (StreamTitle='...'; and whatever else it sends) came [secs] into the sound.</summary>
     public void Add(string meta, double secs)
@@ -35,6 +36,10 @@ public sealed class LiveTimeline
         string raw = IcyMetaReader.Title(meta), url = IcyMetaReader.Url(meta);
         var over = IsAdsEnd(raw);
         var ad = !over && IsAd(raw) || raw.Length == 0 && IcyMetaReader.Field(meta, "adw_ad='") == "true";
+        // no name and no address at all, where the address is always there between songs: the first advert or two of a break, 9 to 30 s before the first one it
+        // marks (eight breaks of eight on seven of its stations, 27 Dec; 4m4). A presenter comes with the address for "nothing on"
+        network |= PlanetRadio.IsNetwork(url);
+        ad |= network && raw.Length == 0 && meta.Contains("StreamUrl='';", StringComparison.OrdinalIgnoreCase);
         // an advert's own name is no song's, and the address with it is still the song's before
         if (ad || over) raw = url = "";
         lock (list)

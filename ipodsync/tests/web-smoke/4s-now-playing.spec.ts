@@ -10,7 +10,10 @@ async function playing(page: Page) {
   await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForLoadState('load'); await page.waitForTimeout(1500);
   await page.goto('/songs'); await page.locator('.track .track-main').first().click();
   await page.locator('.player .bar-song').click(); await expect(page.locator('.ls-cover')).toBeVisible({ timeout: 15_000 });
-  const ok = page.locator('.ls-tip:visible button'); await page.waitForTimeout(500); if (await ok.count()) await ok.click();   // (the first-run tip stands where the line comes)
+  // the first-run tip stands where the line comes, and the cover stays put when it goes
+  const ok = page.locator('.ls-tip:visible button'), cover = () => page.locator('.ls-cover').boundingBox(); await page.waitForTimeout(900);
+  await page.screenshot({ path: test.info().outputPath('tip.png') });
+  await expect(ok).toBeVisible(); const before = await cover(); await ok.click(); await page.waitForTimeout(400); const after = await cover(); for (const k of ['x', 'y', 'width'] as const) expect(Math.abs(after![k] - before![k]), k).toBeLessThan(3);   // (it breathes by a pixel)
 }
 async function swipe(page: Page, x0: number, x1: number, y: number) {
   const c = await page.context().newCDPSession(page); const at = (x: number) => [{ x, y }];

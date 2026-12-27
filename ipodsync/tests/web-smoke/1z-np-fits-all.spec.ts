@@ -3,8 +3,8 @@ import { test, expect, Page } from '@playwright/test';
 // The owner (10 Nov): on earlier versions his dad had to scroll down to see the playback controls and the graphs. Now Playing, the player bar and the
 // full-screen graph fit every screen with nothing to scroll for: play / pause, previous / next, the seek bar, the volume and the graphs are all inside the
 // window, none on top of another. Where room is short the cover shrinks first, then the graph gets shorter (never below about 80px, and drawn at the
-// screen's own pixel density so it stays crisp), and only then do secondary things move behind More. On a phone held upright no main control sits in
-// the bottom 90px (the system's home gesture lives there).
+// screen's own pixel density so it stays crisp), and only then do secondary things move behind More. On a phone held upright none of play, skip and
+// seek sits in the bottom 90px (the system's home gesture lives there); the row of four buttons is last, under the Up next line (4s5, 27 Dec), 20px clear.
 // Short laptops, a browser window with its toolbars (1366 x 657), browser zoom at 125% and 150% on a 1366 x 768 laptop (a smaller window drawn at a
 // higher pixel density, as zoom does), tablets both ways round, and phones both ways round.
 
@@ -114,8 +114,9 @@ for (const [name, w, h, dpr] of sizes) {
       await expect(page.locator('.ls-names h2')).toBeVisible();
       await page.waitForTimeout(1200);
       const main = ['.ls-top button[aria-label="Close Now Playing"]', '.ls-frame', '.ls-times', '.ls-transport > button', '.ls-transport .ls-play',
-        ...(phone ? ['.ls-actions > button', '.ls-actions .ls-more-btn'] : ['.ls-dock-l > button', '.ls-dock .ls-more-btn', '.ls-tiles .ls-tile', '.ls-tile-eq .chipbtn', '.ls-volpill-bar', '.ls-volpill-mute', '.ls-volpill .snd-speaker', '.ls-volpill-more'])];
-      const np = await check(page, main, upright ? 90 : 0, [['.ls-frame', '.ls-times']]);
+        ...(phone ? ['.ls-actions > button', '.ls-actions .ls-more-btn', '.ls-stage > .ls-peek', '.ls-stage > .ls-tip'] : ['.ls-dock-l > button', '.ls-dock .ls-more-btn', '.ls-tiles .ls-tile', '.ls-tile-eq .chipbtn', '.ls-volpill-bar', '.ls-volpill-mute', '.ls-volpill .snd-speaker', '.ls-volpill-more'])];
+      const np = await check(page, main, upright ? 20 : 0, [['.ls-frame', '.ls-times']]);
+      if (upright) problems.push(...(await check(page, ['.ls-transport > button', '.ls-transport .ls-play', '.ls-times'], 90)).problems.map((p) => 'Now Playing: ' + p));
       problems.push(...np.problems.map((p) => 'Now Playing: ' + p));
       // (the test songs last three seconds: between two of them the button may say Play)
       for (const need of ['Previous', 'Next', 'Pause']) if (!np.names.includes(need) && !(need === 'Pause' && np.names.includes('Play'))) problems.push(`Now Playing: no ${need} on screen`);

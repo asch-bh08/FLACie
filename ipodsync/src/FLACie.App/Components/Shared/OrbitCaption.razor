@@ -32,7 +32,7 @@
                             <Cover ArtKey="@t.ArtKey" Size="40" /><span class="opair-row-text"><b>@t.Title</b><small>@t.Artist</small></span>
                             <span class="opair-row-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
                         </button>
-                        <button type="button" class="icon-btn opair-row-more" @onclick="() => menu = menu == at ? -1 : at" aria-label="@("More for " + t.Title)" title="@("More for " + t.Title)" aria-expanded="@(menu == at ? "true" : "false")"><Icon Name="more" /></button>
+                        <button type="button" class="icon-btn opair-row-more" @onclick="() => menu = menu == at ? -1 : at" aria-label="@("More for " + t.Title)" title="@("More for " + t.Title)" aria-haspopup="menu" aria-expanded="@(menu == at ? "true" : "false")"><Icon Name="more" /></button>
                         @if (menu == at) { <SongMenu Song="t" OnClose="() => menu = -1" /> }
                     </div>
                 }

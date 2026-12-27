@@ -33,7 +33,7 @@
             </span>
             <span class="track-time">@(row.T.DurationMs > 0 ? Time(row.T.DurationMs / 1000.0) : "")</span>
             <button class="icon-btn @(Session.IsFavorite(row.T) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, row.T, SaveProfile); }" aria-label="@(Session.IsFavorite(row.T) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(row.T) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(row.T) ? "heart-fill" : "heart")" /></button>
-            <button class="icon-btn" @onclick="() => { menu = menu == row.I ? -1 : row.I; }" aria-label="More for @row.T.Title" aria-expanded="@((menu == row.I) ? "true" : "false")" title="More for @row.T.Title"><Icon Name="more" /></button>
+            <button class="icon-btn" @onclick="() => { menu = menu == row.I ? -1 : row.I; }" aria-label="More for @row.T.Title" aria-haspopup="menu" aria-expanded="@((menu == row.I) ? "true" : "false")" title="More for @row.T.Title"><Icon Name="more" /></button>
             @if (menu == row.I)
             {
                 <SongMenu Song="row.T" OnClose="() => menu = -1" OnNever="() => Never(row.T)" />

@@ -12,7 +12,7 @@
         var other = t.Path.StartsWith(StreamLabel.Prefix); var plain = Plain || other; var heard = other ? StreamOf?.Invoke(t) : null;   // a song that is no file here says nothing about that (4l0)
         var picked = selected.Contains(idx);
         @* the song whose menu is open stays lit with a ring, so it is plain which song the menu is for (owner, 20 Dec, 3k5) *@
-        <li class="track @(now ? "now" : "") @(other && QuietWaiting ? "coming" : "") @(picked ? "picked" : "") @(Owned ? "owned" : "") @(menu == idx ? "held" : "")" data-song="@(selecting ? null : t.Path)" data-testid="@(other && QuietWaiting ? "coming-song" : null)" data-ahead="@(other ? AheadGroup : null)" data-ahead-key="@(other && AheadGroup is not null ? StreamAhead.Key(t.Artist, t.Title) : null)">
+        <li class="track @(now ? "now" : "") @(other && QuietWaiting ? "coming" : "") @(picked ? "picked" : "") @(Owned ? "owned" : "")" data-song="@(selecting ? null : t.Path)" data-testid="@(other && QuietWaiting ? "coming-song" : null)" data-ahead="@(other ? AheadGroup : null)" data-ahead-key="@(other && AheadGroup is not null ? StreamAhead.Key(t.Artist, t.Title) : null)">
             @if (selecting)
             {
                 <button class="track-pick" aria-pressed="@(picked ? "true" : "false")" aria-label="Select @t.Title" @onclick="() => Pick(idx)" title="Select @t.Title"><Icon Name="@(picked ? "check" : "plus")" Size="18" /></button>

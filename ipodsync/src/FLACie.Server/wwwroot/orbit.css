@@ -544,6 +544,8 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
    equaliser, devices and song menus share its ground, 22 px corners, accent rim and shadow; their switches, segments and sliders are its */
 /* a song's menu is in that song's colours throughout (its ticks, hearts and lit tiles too), not the playing song's (owner, 15 Dec) */
 .song-sheet[data-accent="cover"] { --accent: var(--np-accent); --accent-fg: var(--np-accent-fg); }
+/* the ground of a menu is dark on every page and in either theme, so its words are the player's light ink everywhere: the same menu had two whites (4n6) */
+:is(.menu.nps, .song-sheet, .pb-menu) { --ink: #f4efe6; --ink-2: #f4efe6c7; --dim: #a9a6b3; --faint: #8c8996; --line: #f4efe666; --i-line: #f4efe659; --surface-2: #1e1e25; --surface-3: #282832; --danger: #ff7a8a; --ok: #6fd6a3; --accent-text: var(--accent); }
 :is(.ls-volpill-pop, .chip-pop, .devpop, .menu.nps, .song-sheet) {
   background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000) !important; color: var(--ink, #fff);
   border: 0 !important; border-radius: 22px !important;

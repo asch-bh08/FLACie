@@ -9,8 +9,8 @@ try {
   if (Test-Path "$dir\.git") { git -C $dir checkout -q --detach --force $Sha } else { git -C $repo worktree add -q --detach $dir $Sha }
   if ((git -C $dir rev-parse HEAD) -ne $Sha) { 'that commit is not here'; exit 3 }
   Set-Location "$dir\android"; $t = Get-Date
-  # one Java for all of it, gone ten minutes after the last build: a second one for the compiler kept 3.4 GB
-  cmd /c ".\gradlew.bat $Tasks --continue --console=plain -Dorg.gradle.priority=low -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.daemon.idletimeout=600000 --max-workers=8 > C:\temp\far.log 2>&1"; $code = $LASTEXITCODE
+  # (the compiler keeps its own helper: without it every build starts from nothing, 6 minutes instead of 1; both are held to 2.5 GB and gone ten minutes after the last build)
+  cmd /c ".\gradlew.bat $Tasks --continue --console=plain -Dorg.gradle.priority=low -Dorg.gradle.jvmargs=-Xmx2500m -Pkotlin.daemon.jvmargs=-Xmx2500m -Dorg.gradle.daemon.idletimeout=600000 --max-workers=8 > C:\temp\far.log 2>&1"; $code = $LASTEXITCODE
   if ($code) { Select-String -Path C:\temp\far.log -Pattern '^e: |FAILED|error:|Error:|went wrong|^\s+at com\.ipodemu' | Select-Object -First 25 | ForEach-Object { $_.Line } }
   $n = 0; $f = 0; Get-ChildItem "$dir\android\app\build\test-results\testDebugUnitTest" -Filter *.xml -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $t } | ForEach-Object { $x = ([xml](Get-Content $_.FullName)).testsuite; $n += [int]$x.tests; $f += [int]$x.failures + [int]$x.errors }
   "$n tests, $f failed, $([int]((Get-Date) - $t).TotalSeconds) s on the build PC"; exit $code

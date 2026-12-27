@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs, drag } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { slowLine } from './slow-line.mjs';
 
@@ -27,6 +27,22 @@ async function skipLands(limitMs) {
 }
 /** How long the player was not playing in the next [ms]. */
 async function silence(ms) { const t0 = Date.now(); let quiet = 0, at = t0; while (Date.now() - t0 < ms) { await sleep(300); const on = mediaSession().state === 3, now = Date.now(); if (!on) quiet += now - at; at = now; } return quiet; }
+
+/** A song far down the list, of which the phone holds nothing: where to tap for it. */
+async function farSong() {
+  for (let i = 0; i < 8; i++) { const ui = dump(); if (ui?.some((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1800)) break;
+    const lib = ui?.find((n) => label(n).toLowerCase() === 'library' && n.cy >= 1900); if (lib) { tapNode(lib); await sleep(2000); } await openSongs(); await sleep(1500); }
+  for (let i = 0; i < 5; i++) { drag(500, 1600, 500, 800); await sleep(700); }
+  await sleep(1500); return (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1700).at(-1);
+}
+async function tapPlays(row, limitMs) {
+  const was = mediaSession().description, t0 = Date.now(); tapAt(500, row.cy);
+  while (Date.now() - t0 < limitMs) { const m = mediaSession(); if (m.state === 3 && m.description && m.description !== was) return Date.now() - t0; await sleep(100); }
+  return -1;
+}
+/** The kind of network Android sends by, from its own words. */
+const network = () => { const t = sh('dumpsys connectivity', { quiet: true }) ?? '', id = /Active default network: (\d+)/.exec(t)?.[1]; return id ? new RegExp(`NetworkAgentInfo\\{network\\{${id}\\}[^\\n]*?(WIFI|MOBILE|CELLULAR)`).exec(t)?.[1] ?? 'unread' : 'none'; };
+async function until(kind, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (kind.test(network())) return true; await sleep(200); } return false; }
 
 try {
   requireEmulator(); await requireMock(`http://127.0.0.1:${BEHIND}`); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
@@ -70,6 +86,15 @@ try {
   line.use('4g'); await sleep(10_000); line.reset(); line.move('4g');
   const q = await silence(20_000); check('another network: the song plays on', q < 1500, `${q} ms of silence in 20 s`); said('after the change');
   line.move('4g'); const ms = await skipLands(30_000); check('another network and Next at once: plays within 20 s', ms >= 0 && ms < 20_000, ms + ' ms'); await sleep(8000); said('after the change and Next');
+  // The same with Android's own word of it, and a song the phone holds nothing of. First without that word (what was open is dead, Android sees no change): the song may
+  // wait out one time limit of 12 s. Then from Wi-Fi to mobile data and back, all that was open dead: the ready connections are given up at Android's word, so no wait.
+  { const row = await farSong(); line.reset(); const open = line.counted().open; line.move('4g'); const alone = await tapPlays(row, 40_000); console.error(`[line] all open lines dead, no word from Android: a song of the list after ${alone} ms (${open} were open)`); check('all open lines dead, no word: the song comes', alone >= 0, alone + ' ms'); await sleep(8000); }
+  for (const [say, cmd, kind] of [['Wi-Fi to mobile data', 'svc wifi disable', /MOBILE|CELLULAR/], ['mobile data to Wi-Fi', 'svc wifi enable', /WIFI/]]) {
+    const row = await farSong(), from = network(); await sleep(3000); line.reset(); const open = line.counted().open;
+    line.move('4g'); sh(cmd); const came = await until(kind, 30_000); check(`${say}: Android changed over`, came, `${from} to ${network()}`);
+    await sleep(500); const took = await tapPlays(row, 40_000); check(`${say}: a song of the list plays within 5 s`, took >= 0 && took < 5000, `${took} ms (${open} lines were open)`);
+    const gap = await silence(15_000); check(`${say}: and plays on`, gap < 1500, `${gap} ms of silence in 15 s`); said(say);
+  }
   // no signal for 15 s
   line.signal(false); const g = silence(25_000); setTimeout(() => line.signal(true), 15_000); const quiet = await g; check('no signal for 15 s in a song: heard to the end', quiet < 1500, `${quiet} ms of silence`);
   // started again with the library saved
@@ -77,5 +102,5 @@ try {
   const reads = c.paths.filter((p) => p.startsWith('GET /DisplayPreferences')).length, writes = c.paths.filter((p) => p.startsWith('POST /DisplayPreferences')).length; check('the account is read at most twice at a start', reads <= 2, `${reads} read, ${writes} written`);
   const crash = sh('logcat -b crash -d', { quiet: true }).split('\n').filter((l) => /app\.flacie|com\.ipodemu/.test(l)); check('no crash', !crash.length, crash.slice(0, 2).join(' / '));
 } catch (e) { check('the walk came to its end', false, String(e?.stack ?? e).slice(0, 400)); shot(path.join(SHOTS, '99-failed.png')); }
-await line.close();
+sh('svc wifi enable', { quiet: true }); await line.close();
 console.error(`line-change: ${results.filter(Boolean).length} passed, ${results.filter((x) => !x).length} failed`); process.exit(results.every(Boolean) ? 0 : 1);

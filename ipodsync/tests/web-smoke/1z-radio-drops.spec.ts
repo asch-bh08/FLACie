@@ -112,3 +112,39 @@ test('in the background: hung up on, the line cut, all of it as in front', async
   console.log('the tab is', await page.evaluate(() => document.visibilityState));
   within(await listen('background: hung up, then cut for 5 s', 45, async () => { station.hangUp(); await sl(12_000); await line.lose(5); }), 1.5); await other.close();
 });
+// 4m7 (27 Dec): the faults a listener notices at once, in one long listen: a station that stalls, freezes and hangs up between songs and adverts. No gap, and the name,
+// the cover, the lyrics and the graph go on. Ten minutes in the daily run of everything only; FLACIE_LONG=<seconds> anywhere else.
+const LONG = Number(process.env.FLACIE_LONG || 0), SONGS = ['Aurora Vale - Velvet 1', 'Brass Monkeys - Velvet 9', 'Aurora Vale - Velvet 2'], SONG = 55, ADS = 15;
+test('ten minutes of a station that stalls, drops and has adverts', async () => {
+  test.skip(!LONG, 'only in the daily run of everything (FLACIE_LONG)'); test.setTimeout((LONG + 240) * 1000);
+  // two songs, adverts, two songs, ... counted from now, in the station's own seconds
+  const start = station.now() / 16000, ROUND = 2 * SONG + ADS, on = (sec: number) => { const at = Math.max(0, sec - start), r = Math.floor(at / ROUND), i = at % ROUND; return i >= 2 * SONG ? null : SONGS[(2 * r + (i >= SONG ? 1 : 0)) % SONGS.length]; };
+  station.show = on; station.hangUp();   // (joined again, now with names)
+  try {
+    await page.getByRole('button', { name: 'Open Now Playing' }).first().click(); await page.locator('button[aria-label="Lyrics"]:visible').first().click({ timeout: 15_000 });
+    await expect(page.locator('.np-live-song')).toHaveText(/Velvet/, { timeout: 60_000 });
+    // every fifth of a second: is any of the page's players heard, and has its sound moved on? (a break may be covered by a song of the library, in another player)
+    await page.evaluate(() => { const w = window as any, at = new Map<HTMLAudioElement, number>(); w.__gaps = []; let since = 0;
+      w.__ear = setInterval(() => { let heard = false; for (const a of w.__played as Set<HTMLAudioElement>) { if (!a.paused && !a.muted && a.volume > 0 && a.playbackRate >= .5 && a.currentTime !== at.get(a)) heard = true; at.set(a, a.currentTime); }
+        const now = Date.now(); if (!heard) since ||= now; else if (since) { if (now - since > 700) w.__gaps.push([since, now - since]); since = 0; } w.__since = since; }, 200); });
+    const t0 = Date.now(), faults: [string, () => void][] = [['held 5 s', () => station.hold(5)], ['hung up', () => station.hangUp()], ['froze', () => station.freeze()]], did: string[] = [], named = new Set<string>(), lines = new Map<string, Set<string>>(), blank: string[] = [];
+    let next = 0, graph = false, moved = 0;
+    for (let n = 0; Date.now() - t0 < LONG * 1000; n++) {
+      const secs = (Date.now() - t0) / 1000;
+      if (secs > 20 + next * 40) { const [what, go] = faults[next++ % faults.length]; did.push(`${secs.toFixed(0)} ${what}`); go(); }
+      if (!graph && secs > LONG * .7) { graph = true; await page.locator('button[aria-label="Visualisers"]:visible').first().click(); await page.locator('.viz-tile').first().click(); }
+      const s = await page.evaluate(async () => { const c = document.querySelector('#viz') as HTMLCanvasElement | null, small = () => { const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d')!; g.drawImage(c!, 0, 0, 32, 32); return [...g.getImageData(0, 0, 32, 32).data]; };
+        let light = 0; if (c?.width) { const a = small(); await new Promise((r) => setTimeout(r, 300)); const b = small(); light = b.reduce((n, v, i) => n + Math.abs(v - a[i]), 0); }
+        return { song: document.querySelector('.np-live-song')?.textContent?.trim() ?? '', line: document.querySelector('#lyrics li.cur')?.textContent?.trim() ?? '', art: !!document.querySelector('.player .cover img, .ls .cover img'), light }; });
+      if (s.song) { named.add(s.song); if (s.line) (lines.get(s.song) ?? lines.set(s.song, new Set()).get(s.song)!).add(s.line); if (!s.art) blank.push(`${secs.toFixed(0)} ${s.song}`); } if (graph) moved += s.light;
+      await sl(2000);
+    }
+    const { gaps, since } = await page.evaluate(() => ({ gaps: (window as any).__gaps as [number, number][], since: (window as any).__since as number }));
+    if (since && Date.now() - since > 700) gaps.push([since, Date.now() - since]);
+    const told = `${gaps.length} gaps [${gaps.map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(0)}`).join(', ')}]; done to it: ${did.join(', ')}; named ${[...named].join(', ')}; lines ${[...lines].map(([k, v]) => `${k}: ${v.size}`).join(', ')}; graph ${moved}\n${said.join('\n')}`;
+    console.log(told); test.info().annotations.push({ type: 'silence', description: told });
+    expect(gaps, `no gap is heard: ${told}`).toEqual([]);
+    expect(named.size, `the songs are named as they come: ${told}`).toBeGreaterThanOrEqual(2); expect(blank, 'every song has its cover').toEqual([]);
+    expect([...lines.values()].some((v) => v.size >= 5), `the lyrics go on: ${told}`).toBe(true); expect(moved, `the graph moves: ${told}`).toBeGreaterThan(0);
+  } finally { station.show = null; }
+});

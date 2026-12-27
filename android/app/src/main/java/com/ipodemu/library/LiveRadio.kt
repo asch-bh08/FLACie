@@ -169,7 +169,7 @@ object LiveRadio {
     /** As it is said: "KISS" of "KISS | The Beat Of The UK" ([com.ipodemu.playback.CarText.station]). */
     fun shortName(t: Track): String = com.ipodemu.playback.CarText.station(stationName(t))
 
-    private fun words(x: String) = x.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    private fun words(x: String) = x.lowercase().split(nonAlnum).filter { it.isNotEmpty() }
 
     fun filter(s: List<Station>, tag: String? = null, language: String? = null, query: String? = null): List<Station> = s.filter { x ->
         (tag.isNullOrBlank() || x.tags.any { it.equals(tag.trim(), true) }) &&
@@ -231,12 +231,14 @@ object RadioStations {
     data class Song(val title: String, val artist: String, val durationMs: Long)
     data class Station(val id: String, val name: String, val lists: Int, val songs: List<Song>)
 
-    private fun words(x: String) = x.replace('-', ' ').replace('&', ' ').lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    private fun words(x: String) = x.replace('-', ' ').replace('&', ' ').lowercase().split(nonAlnum).filter { it.isNotEmpty() }
     private fun cap(w: String) = w.replaceFirstChar { it.uppercase() }
 
     fun fromLibrary(query: String, songs: List<Track>, take: Int = 300): Station? {
         val q = words(query); if (q.isEmpty()) return null
-        fun has(f: String) = words(f).let { fw -> q.all { it in fw } }
+        // a library has few artists, genres and albums beside its songs: each name is read once
+        val seen = HashMap<String, Boolean>()
+        fun has(f: String) = seen.getOrPut(f) { words(f).let { fw -> q.all { it in fw } } }
         val hits = songs.filter { !com.ipodemu.playback.SpeedPolicy.isLong(it.durationMs) }.filter { has(it.artist) || has(it.albumArtist) || has(it.genre) || has(it.album) }
         if (hits.isEmpty()) return null
         val groups = hits.groupBy { it.artist }.values.map { g -> g.sortedBy { (it.title.lowercase() + "|" + it.artist.lowercase()).hashCode().toUInt() } }.sortedByDescending { it.size }

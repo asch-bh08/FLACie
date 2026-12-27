@@ -7,7 +7,7 @@ package com.ipodemu.library
 object HeardMatch {
     private val credits = Regex("\\s*(?:,|;|&|/|\\bx\\b|\\band\\b|\\bfeat\\.?|\\bft\\.?|\\bfeaturing\\b|\\bwith\\b|\\bvs\\.?)\\s*", RegexOption.IGNORE_CASE)
     private val version = Regex("\\s*(?:\\(([^)]*)\\)|\\[([^]]*)]|\\s-\\s(.*))\\s*$")
-    private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().removePrefix("the ").trim()
+    private fun norm(s: String) = s.lowercase().replace(nonAlnum, " ").trim().removePrefix("the ").trim()
     private fun artists(s: String) = s.split(credits).map(::norm).filter { it.isNotEmpty() }.toSet()
     /** The title without its version ("Family Affair (Radio Edit)" -> "family affair") and the version words ("radio edit"). */
     private fun split(title: String): Pair<String, String> {

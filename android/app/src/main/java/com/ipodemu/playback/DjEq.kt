@@ -15,7 +15,7 @@ object DjEq {
 
     private val PC = setOf("pc", "computer", "desktop", "laptop", "edge", "chrome", "firefox", "browser", "web", "windows")
     private val PHONE = setOf("galaxy", "fold", "fold7", "pixel", "iphone", "mobile", "android")
-    private fun words(x: String) = x.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() && it !in setOf("the", "my", "a", "s") }
+    private fun words(x: String) = x.lowercase().split(com.ipodemu.library.nonAlnum).filter { it.isNotEmpty() && it !in setOf("the", "my", "a", "s") }
         .map { when (it) { in PC -> "pc"; in PHONE -> "phone"; "telly" -> "tv"; "speakers" -> "speaker"; else -> it } }
 
     /** A device by the words said for it: its own name, or part of it ("my phone", "the living room speaker"). */

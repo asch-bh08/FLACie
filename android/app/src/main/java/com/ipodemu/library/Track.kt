@@ -62,7 +62,9 @@ class SortKeys {
 private val featParen = Regex("""\s*[(\[](feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
 private val featTail = Regex("""\s+(feat\.?|ft\.?|featuring)\s.*$""", RegexOption.IGNORE_CASE)
 private val artistSplit = Regex("""\s*(;|,|&|/|\s+x\s+|\s+(feat\.?|ft\.?|featuring|with|and)\s+)\s*""", RegexOption.IGNORE_CASE)
-private val nonAlnum = Regex("""[^\p{L}\p{N}]+""")
+/** What stands between words. One for the whole app: a pattern like this holds over 64 KB outside Java, and one made anew for every song (four a song, a radio
+ *  tile, seven tiles) used up the phone's memory maps, which ended the app while Songs was scrolled (27 Dec). RegexOnceTest keeps it so. */
+internal val nonAlnum = Regex("""[^\p{L}\p{N}]+""")
 
 /** Title with "(feat. X)" / "ft. X" dropped and punctuation folded, for matching one song across sources. */
 /** The song's own name for matching: "Song - Single Version", "Song (From X)" and "Song" are one; "Song (Remix)" is not (WebCatalog.baseTitle). */

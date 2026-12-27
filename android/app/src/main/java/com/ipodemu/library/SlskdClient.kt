@@ -182,7 +182,7 @@ class SlskdClient {
         listOf("remix", "live", "instrumental", "karaoke", "acapella", "cover", "sped", "slowed", "nightcore", "8d", "reverb", "edit", "demo", "mix")
             .firstOrNull { it in leaf && it !in wanted }
 
-    private fun tokens(s: String) = s.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), " ").split(' ').filter { it.isNotBlank() && it != "the" }
+    private fun tokens(s: String) = s.lowercase().replace(nonAlnum, " ").split(' ').filter { it.isNotBlank() && it != "the" }
 
     /** Queues files from one peer in a single request; slskd writes each into its downloads directory once complete. */
     suspend fun download(url: String, apiKey: String, files: List<FileResult>) = withContext(Dispatchers.IO) {

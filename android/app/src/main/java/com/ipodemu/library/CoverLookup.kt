@@ -126,7 +126,8 @@ object CoverLookup {
 
     /** [album] is the song [title]'s own release: named after it ("Careless Whisper EP", "Careless Whisper (Remastered)"). */
     internal fun pickSingle(album: String, title: String): Boolean { val t = norm(title); return t.isNotEmpty() && norm(album).startsWith(t) }
-    private fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
+    private val notPlain = Regex("[^a-z0-9]")
+    private fun norm(s: String) = s.lowercase().replace(notPlain, "")
     private fun big(u: String) = u.takeIf { it.isNotEmpty() }?.replace("100x100bb", "600x600bb")
 
     private fun search(term: String, entity: String): org.json.JSONArray? {

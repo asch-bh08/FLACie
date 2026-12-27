@@ -90,10 +90,11 @@ object SearchLayout {
      *  labels that don't change the sound dropped (a remaster, "Album Version", "Explicit", a featured credit). A live take, a remix, an edit or a
      *  session keeps its label, so it is a song of its own in the results, as Spotify lists them. The web's SearchLayout.CopyKey. */
     fun copyKey(title: String, artist: String): String {
-        val t = Regex("""\s*(\([^)]*\)|\[[^\]]*\]|\s-\s[^()\[\]]*$)""").replace(title) { m ->
+        val t = titleLabel.replace(title) { m ->
             if (sameSound.matches(m.value.trim().trim('(', ')', '[', ']', '-', ' '))) "" else m.value }
-        return primaryArtist(artist) + "|" + t.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim()
+        return primaryArtist(artist) + "|" + t.lowercase().replace(nonAlnum, " ").trim()
     }
+    private val titleLabel = Regex("""\s*(\([^)]*\)|\[[^\]]*\]|\s-\s[^()\[\]]*$)""")
     private val sameSound = Regex("""^((\d{4}\s*)?(digital(ly)?\s*)?remaster(ed)?(\s*(version|\d{4}))?(\s*\d{4})?|(album|single|lp|original)\s*version|explicit|clean|mono|stereo|deluxe(\s*edition)?|bonus\s*track|(feat\.?|ft\.?|featuring|with)\s.*|from\s.*)$""", RegexOption.IGNORE_CASE)
 
     fun catalogTop(query: String, libraryBest: String?, catalogTitles: List<String>, libraryBestIsOwn: Boolean = false, catalogArtists: List<String>? = null,
@@ -141,7 +142,7 @@ object SearchLayout {
     /** A search's outside songs with those already on their way to the library ([coming]) that it names put first, each song once: a song being fetched is
      *  never "nothing found" (owner, 15 Dec). */
     fun onTheirWay(query: String, coming: List<WebCatalog.Song>, found: List<WebCatalog.Song>): List<WebCatalog.Song> {
-        val notWord = Regex("[^\\p{L}\\p{N}]+")
+        val notWord = nonAlnum
         fun words(s: String) = s.lowercase().replace("'", "").replace("’", "").split(notWord).filter { it.isNotEmpty() }
         val asked = words(query)
         if (asked.isEmpty()) return found

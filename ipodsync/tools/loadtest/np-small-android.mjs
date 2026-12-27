@@ -1,6 +1,6 @@
 // Four small things of 24 Dec on the phone, at its own size, on the smallest one (with the usual and the biggest text) and on a tablet. Prints PASS/FAIL lines.
-//   4j1  the floating DJ button lies over no Play button at any scroll place of Home
-//   4j3  Jellyfin's mark on Now Playing wears the page's theme colour and reads on its chip
+//   4j1  no DJ button floats over Home (gone with 4k8)
+//   4j3  Jellyfin's mark on Now Playing wears the colour of the quality beside it and reads on its chip
 //   4j0  the breathing cover's switch is the last row of the visualisers, under Bit rate, and says what it does
 //   4i8  pictures of the open graphs while a song plays: that no cover lies behind them is looked at, not measured (so is: no wave sign before the quality)
 //   node squad/test/check.mjs --walk "np-small-android.mjs"
@@ -55,35 +55,14 @@ const setScreen = async (size, density, font) => {
 };
 
 // ---- 4j1: Home, step by step ----
+// (4k8, 25 Dec: the button that floated over the pages is gone, Search held asks the DJ. So: at no place of Home does it come back)
 const isDj = (x) => /^Ask the DJ how$/.test(label(x));
-// a Play button: named so, and of a button's size (the big cover is named "Play ..." too, and is no button)
-const isPlay = (x) => /^(Play|Pause)( |$)/.test(label(x)) && x.w > 0 && x.w <= 120 * DP && x.h > 0 && x.h <= 120 * DP;
-const overlap = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
 async function djWalk(size) {
   await tapNav('Home');
-  for (let i = 0; i < 6; i++) { drag(W / 2, H * .35, W / 2, H * .75); await sleep(400); }
-  await sleep(1500);
-  const places = [], on = [], seen = new Set(); let last = '', same = 0, mixes = null;
-  for (let step = 0; step < 90 && same < 2; step++) {
-    const u = await read(), dj = u.find(isDj), plays = u.filter(isPlay).filter((p) => p.h >= 24 * DP);   // (most of it in sight: 11 px of one at the edge counted, 25 Dec)
-    if (!step) mixes = plays.find((p) => /Mixes for you/.test(label(p))) ?? null;   // where it starts: Home at its top
-    if (dj) { for (const p of plays) if (overlap(dj, p)) { on.push(`step ${step}: ${label(p)} ${p.x1},${p.y1}-${p.x2},${p.y2} under DJ ${dj.x1},${dj.y1}-${dj.x2},${dj.y2}`); snap(`${size}-dj-over-${on.length}`); }
-      places.push({ dj, plays }); }
-    const now = u.map((x) => `${label(x)}@${x.cy}`).join(); same = now === last ? same + 1 : 0; last = now;
-    drag(W / 2, H * .6, W / 2, H * .6 - 64 * DP); await sleep(700);
-  }
+  let read1 = 0, back = 0;
+  for (let step = 0; step < 6; step++) { const u = await read(); if (u.length > 5) read1++; if (u.some(isDj)) back++; drag(W / 2, H * .7, W / 2, H * .35); await sleep(700); }
   snap(`${size}-home-end`);
-  check(`${size}, 4j1: the DJ button is on Home while it scrolls`, places.length >= 3, `${places.length} places read`);
-  check(`${size}, 4j1: at no scroll place does it lie on a Play button`, places.length >= 3 && !on.length, on.slice(0, 4).join('; '));
-  if (!places.length) return;
-  // where it rests: the place it stood most often. A Play that came level with that place made it move, or passed beside it
-  const count = new Map(); for (const { dj } of places) count.set(`${dj.x1},${dj.y1}`, (count.get(`${dj.x1},${dj.y1}`) ?? 0) + 1);
-  const [rx, ry] = [...count].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number), d = places[0].dj, rest = { x1: rx, y1: ry, x2: rx + d.w, y2: ry + d.h };
-  for (const { plays } of places) for (const p of plays) if (overlap(rest, p)) seen.add(label(p));
-  check(`${size}, 4j1: a Play button did come to the button's own place (else nothing was tried)`, seen.size > 0, [...seen].join(', ') || 'none came there');
-  // (a scroll only takes Mixes for you's Play up: where it starts above the button's place, as on the tall phone, it can never come there, 25 Dec)
-  if (mixes && mixes.y2 <= rest.y1) console.log(`SKIP ${size}, 4j1: Mixes for you's Play starts above the button's place (${mixes.y2} over ${rest.y1})`);
-  else check(`${size}, 4j1: Mixes for you's Play was one of them`, [...seen].some((s) => /Mixes for you/.test(s)), [...seen].join(', '));
+  check(`${size}, 4j1: no DJ button floats over Home`, read1 >= 3 && !back, `${read1} places read, seen at ${back}`);
 }
 
 // ---- Now Playing ----
@@ -130,8 +109,9 @@ async function mark(size, must) {
     const ink = chip.filter((p) => contrast(p, ground) > 2).sort((a, b) => contrast(b, ground) - contrast(a, ground)), solid = ink.slice(0, Math.ceil(ink.length / 2));
     const colour = [0, 1, 2].map((i) => solid.map((p) => p[i]).sort((a, b) => a - b)[solid.length >> 1] ?? 0), theme = play ? most(at(play, .6)) : null;
     check(`${size}, 4j3, song ${song}: the mark reads on its chip`, solid.length > 10 && contrast(colour, ground) >= 4.3, `${colour} on ${ground}, ${contrast(colour, ground).toFixed(1)} to 1`);
-    const c = hsl(colour), t = theme && hsl(theme);
-    check(`${size}, 4j3, song ${song}: it wears the colour of the Play button`, !!t && (t.d < 40 || Math.abs((c.h - t.h + 540) % 360 - 180) <= 30), `mark ${colour} hue ${Math.round(c.h)}, Play ${theme} hue ${t ? Math.round(t.h) : '-'}`);
+    const c = hsl(colour), t = theme && hsl(theme), quality = u.map(label).find((x) => /^(HI-?RES|FLAC)\b/i.test(x)) ?? '';
+    // (4p5, 26 Dec: gold with Hi-Res, green with FLAC, else the page's colour)
+    check(`${size}, 4j3, song ${song}: it wears the colour of the quality beside it, or else the Play button's`, /^HI/i.test(quality) ? c.h >= 30 && c.h <= 55 : quality ? c.h >= 85 && c.h <= 160 : !!t && (t.d < 40 || Math.abs((c.h - t.h + 540) % 360 - 180) <= 30), `mark ${colour} hue ${Math.round(c.h)}, Play ${theme} hue ${t ? Math.round(t.h) : '-'}`);
     const q = u.find((x) => /^(FLAC|HI-RES|ALAC|WAV|MP3|AAC|OGG|OPUS)\b/i.test(label(x)) && Math.abs(x.cy - m.cy) < 24 * DP);
     console.log(`LOOK ${size}, 4j3, song ${song}: the quality reads "${q ? label(q) : '?'}"; no wave sign before it (${size}-np-${song}.png)`);
     const next = u.find((x) => label(x) === 'Next'); if (song === 1 && next) { tapNode(next); await sleep(3500); }
@@ -165,7 +145,7 @@ const wallTo = async (u, there, down = false) => {
 async function visualisers(size) {
   let u = await openNowPlaying(); if (!u) { check(`${size}, 4j0: Now Playing opens`, false, words(dump())); return; }
   const button = (v) => v.find((x) => /^(Visuals|Visualisers)$/.test(label(x)));
-  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); const o = (await read()).find((x) => /^Player options/.test(label(x))); if (o) { tapNode(o); await sleep(1500); } u = await read(); }
+  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); let o = null; for (let k = 0; k < 5 && !(o = (await read()).find((x) => /^Player options/.test(label(x)))); k++) { drag(W / 2, H * .85, W / 2, H * .55); await sleep(1000); } if (o) { tapNode(o); await sleep(1500); } u = await read(); }
     // with big text on the smallest phone the sheet lists Visualisers below what it shows at first: scrolled to (25 Dec)
     for (let i = 0; i < 6 && !button(u); i++) { drag(W / 2, H * .85, W / 2, H * .55); await sleep(900); u = await read(); } }
   const b = button(u); if (b) { tapNode(b); await sleep(2500); }

@@ -107,12 +107,15 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     public StationPlays? Plays { get; set; }
     /// <summary>The radio's own lines (joined, ran dry, ended) also kept in data/radio-log.txt, which outlives a deploy (owner, 18 Dec, 2c9). Set once at start.</summary>
     public RollingNotes? Notes { get; set; }
+    /// <summary>Silences are counted here for the watcher (4m7).</summary>
+    public HeardHealth? Health { get; set; }
     static readonly DateTime upSince = System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime();
     /// <summary>A player was silent for [secs] seconds and plays again: written to the radio's log with its cause (1h4).</summary>
     public string Silent(string user, LiveRadio.Station st, string player, double secs, double at, string where)
     {
         var now = DateTime.UtcNow; var known = tapes.TryGetValue((user, st.Id, player), out var t);
-        var line = LiveGap.Line(st.Name, where, secs, at, LiveGap.Cause(secs, now, upSince, known ? t.Tape.Pauses(now) : [], known));
+        var cause = LiveGap.Cause(secs, now, upSince, known ? t.Tape.Pauses(now) : [], known); Health?.Silent(cause, where == "on the phone");
+        var line = LiveGap.Line(st.Name, where, secs, at, cause);
         Notes?.Add($"{line} ({player})"); return line;
     }
     // each player's latest connection to each station, and what the station said along it (owner, 14 Dec: "…"; 16 Dec:

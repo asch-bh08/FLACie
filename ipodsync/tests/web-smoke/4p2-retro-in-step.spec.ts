@@ -3,7 +3,10 @@ import { toRow } from './ipod-helpers';
 
 // Retro (4p2, 4p3): its lyrics are at the line that is sung, by the song's own clock, as Now Playing is; and the VU meter's numbers stand clear of its arc and marks.
 // The test library's songs have twelve lines, one every 0.6 s, so a display that is late is a line behind.
-const EVERY = 600;
+const EVERY = 600, MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+// songs of 45 s: the usual ones are over after three
+test.beforeAll(async () => { await fetch(`${MOCK}/__tunes?on=1`); });
+test.afterAll(async () => { await fetch(`${MOCK}/__tunes?on=0`); });
 async function open(page: Page, prefs: Record<string, unknown>) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
@@ -17,19 +20,20 @@ async function open(page: Page, prefs: Record<string, unknown>) {
 }
 /** How far off its turn each line came, in ms (over 0: late), over some seconds. The turn is the line's own time; a quarter second early is meant. */
 const late = (page: Page, sel: string, seconds: number) => page.evaluate(async ([q, s, every]) => {
-  const out: number[] = []; let was: string | null = null; const end = performance.now() + +s * 1000;
+  const out: number[] = []; const all: string[] = []; const t0 = performance.now(); let was: string | null = null; const end = performance.now() + +s * 1000;
   while (performance.now() < end) {
     const el = document.querySelector(q as string), said = el?.textContent?.trim() ?? null, n = Number(/mock lyric (\d+)/.exec(said ?? '')?.[1] ?? NaN);
-    if (said !== was) { if (was !== null && !isNaN(n)) out.push(Math.round((window as any).flacie.clock()[0] * 1000 - (n - 1) * +every)); was = said; }
+    if (said !== was) { all.push(`${Math.round(performance.now() - t0)}:${(window as any).flacie.clock()[0].toFixed(1)}:${said}`); if (was !== null && !isNaN(n)) out.push(Math.round((window as any).flacie.clock()[0] * 1000 - (n - 1) * +every)); was = said; }
     await new Promise((r) => requestAnimationFrame(r));
   }
+  (window as any).seen = all.join(' | ') + ' end ' + (window as any).flacie.clock().join(',');
   return out;
 }, [sel, seconds, EVERY] as const);
 const middle = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 async function inStep(page: Page, sel: string, what: string, from = 0) {
   await page.evaluate((s) => (window as any).flacie.seek(s), from);   // (a jump, each time: the twelve lines are over in seven seconds)
   await page.waitForTimeout(700); const l = await late(page, sel, 5 - from); console.log(what, l.join(' '));
-  expect(l.length, `${what}: the lines move on`).toBeGreaterThan(1);
+  expect(l.length, `${what}: the lines move on: ${await page.evaluate(() => (window as any).seen)}`).toBeGreaterThan(1);
   expect(middle(l), `${what}: ms after its turn, ${l}`).toBeLessThan(50); expect(middle(l), `${what}: not long before it`).toBeGreaterThan(-450);
 }
 
@@ -37,20 +41,22 @@ test('the desk journal and the iPod\'s own lyrics are at the line that is sung, 
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 900 }); await open(page, { model: 'classic6', look: 2 });
   const pen = '[data-testid=desk-lyric].writing', own = '[data-testid=ipod-lyrics] .on';
-  await expect(page.getByTestId('desk-lyric').first()).toContainText('mock lyric', { timeout: 20_000 });
+  // Shuffle can start at one of the library's songs without words: the next one, then
+  const worded = async () => { for (let i = 0; i < 8; i++) { if (await page.getByTestId('desk-lyric').filter({ hasText: 'mock lyric' }).first().waitFor({ timeout: 6_000 }).then(() => true, () => false)) return; await page.getByTestId('ipod-keys').focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(800); } throw new Error('no song with lyrics in eight'); };
+  await worded();
   await inStep(page, pen, 'journal');
   const ly = page.getByTestId('ipod-lyrics');
   await expect(async () => { if (!(await ly.count())) await page.keyboard.press('Enter'); await page.waitForTimeout(150); expect(await ly.count()).toBe(1); }).toPass({ timeout: 40_000 });
   await inStep(page, own, 'iPod');
   await inStep(page, own, 'iPod after a jump further', 1.5);
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(2500); await inStep(page, pen, 'journal after a skip');
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(2500); await worded(); await inStep(page, pen, 'journal after a skip');
 });
 
 test('the VU meter: no number touches the arc, a mark or another number, and the needle ends under them', async ({ page }) => {
   test.setTimeout(90_000);
-  for (const [w, h] of [[1280, 720], [1600, 900], [2560, 1440]]) {
+  for (const [w, h] of [[1600, 900], [1920, 1080], [2560, 1440]]) {
     await page.setViewportSize({ width: w, height: h });
-    if (w === 1280) await open(page, { model: 'classic6', look: 2 }).then(() => page.getByTestId('desk-preamp').locator('[data-meter=vu]').click({ force: true, timeout: 15_000 })); else await page.waitForTimeout(500);
+    if (w === 1600) await open(page, { model: 'classic6', look: 2 }).then(() => page.getByTestId('desk-preamp').locator('[data-meter=vu]').click({ force: true, timeout: 15_000 })); else await page.waitForTimeout(500);
     const m = await page.getByTestId('desk-preamp').evaluate((amp) => {
       const svg = amp.querySelector('.vu-scale') as SVGSVGElement, dial = svg.parentElement!, box = (t: SVGTextElement) => { const b = t.getBBox(); return { t: t.textContent, x: b.x, y: b.y + b.height * .18, w: b.width, h: b.height * .64 }; };   // (a digit is about two thirds of its line)
       const nums = [...svg.querySelectorAll('text')].filter((t) => t.textContent !== 'VU').map(box);

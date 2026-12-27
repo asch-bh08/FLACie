@@ -52,7 +52,8 @@ if (most) {
   console.log = (...a) => { was(...a); see(String(a[0] ?? '')); };
 }
 
-const unesc = (s) => s.replace(/&#10;/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+// (a space that never breaks is a space to who reads the screen: tests wait for the words, not for how a line may wrap)
+const unesc = (s) => s.replace(/&#160;|\u00a0/g, ' ').replace(/&#10;/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
 export function parseDump(xml) {
   const nodes = [];

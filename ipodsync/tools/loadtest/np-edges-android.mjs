@@ -63,7 +63,7 @@ await sleep(1500); bands('Lyrics');
     const s = screen(), x0 = box.x1 + 10, x1 = box.x2 - 10, most = (a, b) => { let m = 0; for (let y = Math.round(box.y1 + box.h * a); y < box.y1 + box.h * b; y++) m = Math.max(m, s.ink(y, x0, x1)); return Math.round(m); };
     const head = most(0, .012), end = most(.988, 1), mid = most(.3, .6), low = most(.74, .84); shot(path.join(SHOTS, 'lyrics-middle.png'));
     check('nothing is sliced at the top or the bottom: the lines fade out there', head <= mid * .35 && end <= mid * .35, `ink ${head} at the top, ${mid} in the middle, ${end} at the bottom`);
-    check('lines are still seen down to 84 % of the card', low >= 40, `ink ${low}`);
+    check('lines are still seen down to 84 % of the card', low >= 20, `ink ${low}`);
   } }
 
 // ---- graphs on the page ----

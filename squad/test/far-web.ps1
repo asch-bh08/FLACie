@@ -15,6 +15,14 @@ Set-Location ipodsync\tests\web-smoke
 $have = (Get-FileHash package-lock.json).Hash; if ((Get-Content "$root\$($j.slot).npm" -EA SilentlyContinue) -ne $have) { cmd /c "npm ci --no-audit --no-fund 2>&1" | Select-Object -Last 2; cmd /c "npx playwright install chromium 2>&1" | Select-Object -Last 1; if ($LASTEXITCODE -eq 0) { $have | Set-Content "$root\$($j.slot).npm" } }
 $n = 0; foreach ($c in $j.slot.ToCharArray()) { $n = ($n * 31 + [int]$c) % 40 }; $base = 21000 + $n * 200
 $env:MOCK_PORT = $base; $env:FM_PORT = $base + 1; $env:WHISPER_PORT = $base + 2; $env:WEB_PORT = $base + 3; $env:SMOKE_LANES = [string]$j.lanes
+if ($j.kind -eq 'fit') {
+  Set-Location $dir; $w = @($j.words); $at = [array]::IndexOf($w, '--at')
+  if ($at -ge 0) { $c = $w[$at + 1]; $w = @($w | Select-Object -First $at) + @($w | Select-Object -Skip ($at + 2)); git rm -r -q --cached ipodsync/src 2>&1 | Out-Null; Remove-Item -Recurse -Force ipodsync\src -EA SilentlyContinue; git checkout -q $c -- ipodsync/src 2>&1 | % { "$_" }; if ($LASTEXITCODE) { 'that commit is not here'; exit 3 }; git add -A ipodsync/src 2>&1 | Out-Null }
+  $o = "$root\$($j.slot).fit"; New-Item -ItemType Directory -Force $o | Out-Null; Get-ChildItem $o -File | Remove-Item -Force -EA SilentlyContinue
+  $env:MOCK_PORT = $base + 4; $env:WEB_PORT = $base + 5; & node ipodsync/tools/fit/fit.mjs @w --web-only --out $o 2>&1 | % { "$_" }; $code = $LASTEXITCODE
+  git diff -- ipodsync/src | Out-File -Encoding utf8 "$o\fix.patch"; Get-ChildItem $o -File | ? { $_.Name -notlike '.*' } | Compress-Archive -DestinationPath $out -Force -EA SilentlyContinue
+  git reset -q --hard $j.sha 2>&1 | Out-Null; exit $code
+}
 $words = $j.words; & cmd /c npx playwright test @words --reporter=line --retries=0 2>&1 | % { "$_" }; $code = $LASTEXITCODE
 if (Test-Path test-results) { Compress-Archive -Path test-results\* -DestinationPath $out -Force -EA SilentlyContinue }
 exit $code

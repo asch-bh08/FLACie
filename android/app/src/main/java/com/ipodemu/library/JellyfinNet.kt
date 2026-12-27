@@ -59,16 +59,37 @@ object JellyfinNet {
     private val client: OkHttpClient by lazy {
         // a 500-song page with stream facts is a big answer from a busy server: read timeout 45 s, whole call 90 s (a timeout is retried twice at most)
         OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS)
-            .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).followRedirects(true)
-            // one connection shared by many calls (HTTP/2) that died with the signal is noticed, not waited on by all of them
-            .pingInterval(15, TimeUnit.SECONDS).build()
+            .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).followRedirects(true).build()
     }
-    /** The songs' own calls over the same open connections (4q1): they had a pool of their own (HttpURLConnection's), so a tap on mobile data waited for a new
-     *  connection and its handshake while one to the same server lay open. A whole song may take as long as it plays: no limit on the call, only on a silence. */
-    val songs: OkHttpClient by lazy {
-        client.newBuilder().callTimeout(0, TimeUnit.SECONDS).connectTimeout(com.ipodemu.playback.StreamTimeouts.CONNECT_MS.toLong(), TimeUnit.MILLISECONDS)
-            .readTimeout(com.ipodemu.playback.StreamTimeouts.READ_MS.toLong(), TimeUnit.MILLISECONDS).dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).build()
+    /** The songs' own calls ([streamsOver]). */
+    val streams: OkHttpClient by lazy { streamsOver(client) }
+
+    /**
+     * A song's connection ends with the song when it is cut off, so each tap made a new secure one first: some 110 ms of a tap's wait on a real phone, more
+     * on mobile data (4q1, 27 Dec). Now a spare one stands open ([spare]). One connection for each song on purpose: over HTTP/2 all share one, and a new
+     * song then waited 1.7 s behind the megabytes of the last that were on their way. No limit on a whole call: a song may take minutes.
+     */
+    fun streamsOver(shared: OkHttpClient): OkHttpClient = shared.newBuilder().protocols(listOf(okhttp3.Protocol.HTTP_1_1)).callTimeout(0, TimeUnit.MILLISECONDS)
+        .connectionPool(okhttp3.ConnectionPool(3, 4, TimeUnit.MINUTES)).dispatcher(Dispatcher())
+        .connectTimeout(com.ipodemu.playback.StreamTimeouts.CONNECT_MS.toLong(), TimeUnit.MILLISECONDS)
+        .readTimeout(com.ipodemu.playback.StreamTimeouts.READ_MS.toLong(), TimeUnit.MILLISECONDS).build()
+
+    @Volatile private var spareAsked = 0L
+
+    /** Opens connections to [server] until [want] stand open: one for the next song, one for its jump over the cover ([com.ipodemu.playback.CoverSkip]). Never waits; no answer is no harm. */
+    fun spare(server: String, songs: OkHttpClient = streams, now: Long = System.nanoTime() / 1_000_000, want: Int = 2) {
+        val missing = want - songs.connectionPool.idleConnectionCount()
+        if (server.isBlank() || missing <= 0 || now - spareAsked in 0 until SPARE_EVERY_MS) return
+        spareAsked = now
+        try {
+            repeat(missing) { songs.newCall(Request.Builder().url(server.trimEnd('/') + "/System/Ping").build()).enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) { }
+                override fun onResponse(call: Call, response: Response) { try { response.use { it.body?.bytes() } } catch (_: IOException) { } }
+            }) }
+        } catch (_: IllegalArgumentException) { /* no address yet */ }
     }
+    private const val SPARE_EVERY_MS = 300L
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val gate: JellyfinGate by lazy {

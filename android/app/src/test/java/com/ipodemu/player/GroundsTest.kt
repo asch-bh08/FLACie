@@ -42,9 +42,10 @@ class GroundsTest {
         assertEquals("a hole off the screen hides nothing", listOf(Rect(0f, 0f, 100f, 200f)), Grounds.open(100f, 200f, Rect(100f, 0f, 200f, 200f)))
     }
 
+    /** The screen as it stands: the first picture after the switch is thrown is drawn twice over (both its grounds counted twice, 27 Dec), so the second one counts. */
     private fun picture(act: android.app.Activity, sparing: Boolean): Pair<IntArray, Double> {
         val v = act.window.decorView; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        rule.runOnUiThread { Grounds.sparing = sparing; Grounds.painted = 0; v.draw(Canvas(b)); Grounds.sparing = true }
+        rule.runOnUiThread { Grounds.sparing = sparing; v.draw(Canvas(b)); Grounds.painted = 0; v.invalidate(); v.draw(Canvas(b)); Grounds.sparing = true }
         return IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) } to Grounds.painted.toDouble() / (v.width * v.height)
     }
 
@@ -75,18 +76,19 @@ class GroundsTest {
                 says.append("%s: %.2f screens of ground, now %.2f\n".format(java.util.Locale.ROOT, what, before, after))
                 assertTrue("$what paints its ground about once: $after (was $before)", after <= most && after < before - .5)
             }
-            rests("Home", 1.3)
+            // the one ground, and once more the strips it leaves open round it (the bars' places, as high as the machine's letters make them: 1.34 on Linux, 27 Dec); a second whole ground would be 2
+            rests("Home", 1.5)
             for ((what, s) in listOf("Songs" to Screen.Lib(LibKind.SONGS), "an album" to Screen.Detail(DetailKind.ALBUM, songs[0].albumKey), "Settings" to Screen.Settings)) {
                 rule.runOnUiThread { nav.push(s) }
                 repeat(12) { n -> frames(2); both(act, "$what on its way in, $n") }
-                rests(what, 1.3)
+                rests(what, 1.5)
                 rule.runOnUiThread { nav.pop() }
                 repeat(6) { n -> frames(2); both(act, "back from $what, $n") }
                 frames(60)
             }
             rule.runOnUiThread { nav.selectTab(Tab.entries.first { it != Tab.HOME && it.root != null }) }
             repeat(20) { n -> frames(2); both(act, "from tab to tab, $n") }
-            rests("another tab", 1.3)
+            rests("another tab", 1.5)
             rule.runOnUiThread { nav.nowPlaying = true }
             repeat(15) { n -> frames(3); both(act, "Now Playing opening, $n") }
             frames(60); both(act, "Now Playing")
@@ -94,7 +96,7 @@ class GroundsTest {
             rule.runOnUiThread { nav.npPulling = true; nav.npPull = .2f }
             frames(2); assertTrue("pulled down, the page behind is back", !nav.grounds.playerCovers); both(act, "Now Playing pulled")
             rule.runOnUiThread { nav.npPull = 0f; nav.npPulling = false }; frames(5)
-            rule.runOnUiThread { nav.nowPlaying = false }
+            rule.runOnUiThread { nav.nowPlaying = false }; frames(1)   // (the player hears of it in the next frame, before that frame is drawn)
             assertTrue("closing, too", !nav.grounds.playerCovers)
             repeat(15) { n -> frames(3); both(act, "Now Playing closing, $n") }
             java.io.File("build/grounds.txt").writeText(says.toString())

@@ -110,6 +110,9 @@ public class NoRealServerInTestsTests
             var text = File.ReadAllText(f);
             if (talks.IsMatch(text) && !MarkerTokens.Any(text.Contains) && !text.Contains("FLACie test")) bad.Add(Path.GetRelativePath(Root(), f));
         }
+        // the one tool that plays from a real library (27 Dec, 4p8) refuses every account but the test one, before it asks the server anything
+        var real = File.ReadAllText(Path.Combine(Root(), "ipodsync/tools/loadtest/real-phone.mjs"));
+        Assert.InRange(real.IndexOf("testOnly(f.user);", StringComparison.Ordinal), 1, real.IndexOf("Users/AuthenticateByName", StringComparison.Ordinal));
         Assert.True(bad.Count == 0, "These files talk to a Jellyfin without checking the mock marker (GET /__mock, see tools/loadtest/require-mock.mjs):\n" + string.Join("\n", bad));
 
         var setup = File.ReadAllText(Path.Combine(Root(), "ipodsync/tests/web-smoke/global-setup.ts"));

@@ -23,8 +23,11 @@ internal object LyricFill {
     /** The words not sung yet, on the line being sung: the web's #ffffff57. */
     const val WAITING = .34f
 
+    // made once, not per line: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+    private val nonSpace = Regex("\\S+")
+
     /** Where each word of [line] stands in it: split at spaces and nothing else, as the server counts them. */
-    fun ranges(line: String): List<IntRange> = Regex("\\S+").findAll(line).map { it.range }.toList()
+    fun ranges(line: String): List<IntRange> = nonSpace.findAll(line).map { it.range }.toList()
 
     /** How full word [i] is at [ms], 0 to 1; [w] is start, end, start, end... With [calm] (no motion) a word lights up at once. */
     fun part(w: LongArray, i: Int, ms: Long, calm: Boolean): Float {

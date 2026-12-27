@@ -140,7 +140,7 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
         const now = Date.now(); if (!heard) since ||= now; else if (since) { if (now - since > 700) w.__gaps.push([since, now - since]); since = 0; } w.__since = since; }, 200); });
     const joined = station.now() / 16000 - start;
     const t0 = Date.now(), faults: [string, () => void][] = [['held 5 s', () => station.hold(5)], ['hung up', () => station.hangUp()], ['froze', () => station.freeze()]], did: string[] = [], named = new Set<string>(), lines = new Map<string, Set<string>>(), blank: string[] = [];
-    let next = 0, graph = false, moved = 0, words = '', sung = 0;
+    let next = 0, graph = false, moved = 0, words = '', sung = 0, slowest = 0, slow = 0;
     for (let n = 0; Date.now() - t0 < LONG * 1000; n++) {
       const secs = (Date.now() - t0) / 1000;
       if (secs > 20 + next * 40) { const [what, go] = faults[next++ % faults.length]; did.push(`${secs.toFixed(0)} ${what}`); go(); }
@@ -149,13 +149,16 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
       const s = await page.evaluate(async () => { const c = document.querySelector('#viz') as HTMLCanvasElement | null, small = () => { const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d')!; g.drawImage(c!, 0, 0, 32, 32); return [...g.getImageData(0, 0, 32, 32).data]; };
         let light = 0; if (c?.width) { const a = small(); await new Promise((r) => setTimeout(r, 300)); const b = small(); light = b.reduce((n, v, i) => n + Math.abs(v - a[i]), 0); }
         return { song: document.querySelector('.np-live-song')?.textContent?.trim() ?? '', line: document.querySelector('#lyrics li')?.textContent?.trim() ?? '', art: !!document.querySelector('.np-onair img'), light }; });
-      if (s.song) { named.add(s.song); if (s.line) (lines.get(s.song) ?? lines.set(s.song, new Set()).get(s.song)!).add(s.line); if (!s.art) blank.push(`${secs.toFixed(0)} ${s.song}`); } if (graph) moved += s.light;
+      if (/Velvet/.test(s.song)) { named.add(s.song);   // (a song: "Ad break" and the station's own name have no cover)
+        if (s.line) (lines.get(s.song) ?? lines.set(s.song, new Set()).get(s.song)!).add(s.line); if (!s.art) blank.push(`${secs.toFixed(0)} ${s.song}`); } if (graph) moved += s.light;
+      // how fast FLACie itself answers, past the browser and its line: a PC that is starved makes silences no listener has (27 Dec: 33 s for the station, and 99 s of silence)
+      const q = Date.now(); await fetch(`http://127.0.0.1:${webPort}/healthz`, { signal: AbortSignal.timeout(20_000) }).catch(() => { }); const took = Date.now() - q; slowest = Math.max(slowest, took); if (took > 1000) slow++;
       await sl(2000);
     }
     const { gaps, since } = await page.evaluate(() => ({ gaps: (window as any).__gaps as [number, number][], since: (window as any).__since as number }));
     if (since && Date.now() - since > 700) gaps.push([since, Date.now() - since]);
     const deeds = gaps.length ? await page.evaluate((t) => ((window as any).__did as [number, string][]).map((d) => `${((d[0] - t) / 1000).toFixed(1)} ${d[1]}`).join(', '), t0) : '';
-    const told = `${gaps.length} gaps [${gaps.map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(0)}`).join(', ')}]; done to it: ${did.join(', ')}; the player did (s): ${deeds}; named ${[...named].join(', ')}; lyrics ${[...lines].map(([k, v]) => `${k}: ${[...v].join(' | ')}`).join(', ')}; graph ${moved}; its panel said: ${words}\n${said.join('\n')}`;
+    const told = `${slow ? `THIS MACHINE WAS STARVED: ${slow} answers of FLACie took over a second; ` : ''}slowest answer ${slowest} ms; ${gaps.length} gaps [${gaps.map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(0)}`).join(', ')}]; done to it: ${did.join(', ')}; the player did (s): ${deeds}; named ${[...named].join(', ')}; lyrics ${[...lines].map(([k, v]) => `${k}: ${[...v].join(' | ')}`).join(', ')}; graph ${moved}; its panel said: ${words}\n${said.join('\n')}`;
     console.log(told); test.info().annotations.push({ type: 'silence', description: told });
     // the way into and out of a break (a library song over the adverts) has a short silence of its own while the station is asked for again: 4m0's. Here it may be no
     // longer than it is today; everywhere else a drop, a stall or a freeze must not be heard at all

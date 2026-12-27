@@ -28,10 +28,12 @@ data class SongTags(
         }
 
         private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        // made once, not per song: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+        private val isoDate = Regex("^(\\d{4})-(\\d{2})-(\\d{2})")
 
         /** "2011-08-26T00:00:00Z" → "26 Aug 2011"; 1 January is a tag with the year only → "1997". */
         internal fun released(iso: String): String {
-            val m = Regex("^(\\d{4})-(\\d{2})-(\\d{2})").find(iso) ?: return ""
+            val m = isoDate.find(iso) ?: return ""
             val (y, mo, d) = m.destructured
             if (mo == "01" && d == "01") return y
             return "${d.toInt()} ${MONTHS.getOrElse(mo.toInt() - 1) { "" }} $y"

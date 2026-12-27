@@ -13,6 +13,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+// made once, not per file: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
+private val yearTail = Regex("\\s*\\(\\d{4}\\)\\s*$")
+private val trackNoPrefix = Regex("^(\\d+[\\s.\\-_]+)+")
+private val hiResBadge = Regex("\\s*\\[Hi-Res]\\s*$", RegexOption.IGNORE_CASE)
+
 /**
  * Browses an SMB/CIFS network share directly from the phone -- a plain "\\server\share" NAS, no
  * Jellyfin/Plex media server required. The listing comes first, with titles/artists/albums inferred from the folder
@@ -158,12 +163,12 @@ class NasDirectClient(
      * regex nothing to grab since the remainder still started with a letter, not a digit. */
     private fun cleanTitle(filename: String, artist: String?, album: String?): String {
         var t = filename.substringBeforeLast('.')
-        val albumCore = album?.trim()?.replace(Regex("\\s*\\(\\d{4}\\)\\s*$"), "")
+        val albumCore = album?.trim()?.replace(yearTail, "")
         if (!artist.isNullOrBlank() && t.startsWith("$artist - ", ignoreCase = true)) t = t.substring(artist.length + 3)
         if (!albumCore.isNullOrBlank() && t.startsWith("$albumCore - ", ignoreCase = true)) t = t.substring(albumCore.length + 3)
-        t = t.replace(Regex("^(\\d+[\\s.\\-_]+)+"), "")
+        t = t.replace(trackNoPrefix, "")
         if (!artist.isNullOrBlank() && t.startsWith("$artist - ", ignoreCase = true)) t = t.substring(artist.length + 3)
-        t = t.replace(Regex("\\s*\\[Hi-Res]\\s*$", RegexOption.IGNORE_CASE), "")   // the Hi-Res badge says it
+        t = t.replace(hiResBadge, "")   // the Hi-Res badge says it
         return t.trim().ifBlank { filename.substringBeforeLast('.') }
     }
 }

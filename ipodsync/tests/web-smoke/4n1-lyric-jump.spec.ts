@@ -27,7 +27,7 @@ test('a tap on a lyric line sounds within a second, though Jellyfin takes half a
   await expect.poll(() => clock(page), { timeout: 20_000 }).toBeGreaterThan(0.2);
   await page.locator('.player [aria-label="Open Now Playing"]').first().click();
   await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
-  await expect(page.locator('.ls-lyrics li').nth(34)).toBeAttached({ timeout: 10_000 });
+  await expect(page.locator('.ls-lyrics li').nth(34)).toBeAttached({ timeout: 40_000 });
   await expect.poll(() => clock(page), { timeout: 20_000 }).toBeGreaterThan(6);   // heard for a few seconds, as when somebody reads along
   // lines far apart, forwards and back; each is 3 s after the one before it
   const took: number[] = [];

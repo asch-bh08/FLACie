@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4s0** (owner, 27 Dec ~16:59): So: Twenty more rules of page design from a set of slides: check FLACie against them, web and phone, and repair what falls short (with 4r8)
 - [ ] **4r9** (owner, 27 Dec ~16:51): So: Whatever is pressed answers within 0.4 s, or shows the shape of what is coming at once instead of the word Loading, web and phone
 - [ ] **4r8** (owner, 27 Dec ~16:48): So: Ten rules of page design from a set of slides: check FLACie against them, web and phone, and repair what falls short
 - [ ] **4r7** (owner, 27 Dec ~14:09): So: The two speed goals from tap to sound, on a real phone and on the web: a song of the library is instant (no wait to be noticed); a song that is not in the library and comes from a service sounds within 0.4 s. Both measured for each release, and reported apart.

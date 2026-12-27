@@ -40,6 +40,27 @@ test('song rows: the mark has the ground, ink, outline and height of the quality
   await page.screenshot({ path: test.info().outputPath('rows.png') });
 });
 
+// a playlist, Liked and Recent draw their labels themselves: the mark stood there in the page's colour beside a green FLAC (27 Dec)
+test('a page of songs with its own labels: the mark is as the label beside it there too', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/songs');
+  const heart = page.locator('.track button[aria-label="Add to liked songs"]:visible').first();
+  await heart.click(); await page.waitForTimeout(800);
+  await page.goto('/favorites');
+  const rows = page.locator('.pl-page .track .pills:has(> .badge.jellyfin:visible + .badge.fmt:visible)');
+  await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(700);
+  const pairs = await rows.evaluateAll((els) => els.map((p) => {
+    const m = p.querySelector('.badge.jellyfin') as HTMLElement, q = m.nextElementSibling as HTMLElement;
+    const look = (e: HTMLElement) => { const s = getComputedStyle(e); return [s.backgroundColor, s.color, s.borderColor, s.borderRadius, Math.round(e.getBoundingClientRect().height)].join(' | '); };
+    return { mark: look(m), label: look(q) };
+  }));
+  for (const p of pairs) expect(p.mark).toBe(p.label);
+  await page.goto('/songs'); await page.locator('.track button[aria-label=\"Remove from liked songs\"]:visible').first().click({ timeout: 15_000 }); await page.waitForTimeout(800);   // as it was, for the specs after this one
+});
+
 test('Now Playing: the mark and the quality chip beside it have one ground, ink and height', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });

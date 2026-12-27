@@ -239,9 +239,9 @@ async function web() {
       'playlist-menu': async () => { await go('/playlists'); await click(page.locator('a[href^="/playlist/"]', { hasText: 'Late Night Drive' })); await clickTop('^(More|More options)$'); },
       'add-to-playlist': async () => { await go('/songs'); await click(page.locator('.tracks .track').first().getByRole('button', { name: /^More/ })); await click(page.getByRole('menuitem', { name: /Add to playlist/ }).or(page.getByRole('button', { name: /^Add to playlist/ }))); },
       'queue-menu': async () => { await npTab('Up next'); await click(page.locator('.ls-q-row, .q-row, [class*=queue] .track').nth(1).getByRole('button', { name: /^More/ })); },
-      'np-rate': async () => { await openNp(); await clickTop('^(More|More options)$'); await click(page.getByRole('menuitem', { name: /^Rate/ })); },
-      'np-speed': async () => { await openNp(); await clickTop('^(More|More options)$'); await click(page.getByRole('menuitem', { name: /^Speed/ })); },
-      'np-sleep': async () => { await openNp(); await clickTop('^(More|More options)$'); await click(page.getByRole('menuitem', { name: /^Sleep/ })); },
+      'np-rate': async () => { await openNp(); await clickTop('^(More|More options)$'); await click(page.getByRole('menuitem', { name: 'More for this song' })); },
+      'np-speed': async () => { await openNp(); await clickTop('^(More|More options)$'); await click(page.getByRole('menuitem', { name: 'Player options' })); await click(page.getByRole('menuitem', { name: /^Speed/ })); },
+      'np-sleep': async () => { await openNp(); await clickTop('^(More|More options)$'); await click(page.getByRole('menuitem', { name: 'Player options' })); await click(page.getByRole('menuitem', { name: /^Sleep/ })); },
       eq: async () => { await openNp(); const o = page.locator('.ls-opt'); if (await o.isVisible().catch(() => false)) await click(o); await clickTop('^(Equaliser|Equalizer|EQ)$'); },
       'dj-panel': async () => { await go('/playlists'); await click(page.locator('a[href^="/playlist/"]', { hasText: 'Late Night Drive' })); await click(page.getByRole('button', { name: /^DJ$/ })); },
       jam: () => go('/jam'),
@@ -269,7 +269,7 @@ async function web() {
       },
       car: async () => {
         await openNp(); await clickTop('^(More|More options)$');
-        await click(page.getByRole('menuitem', { name: 'Car mode' })).catch(() => go('/car'));
+        await click(page.getByRole('menuitem', { name: 'Player options' })).then(() => click(page.getByRole('menuitem', { name: 'Car mode' }))).catch(() => go('/car'));
       },
     };
     // the button of that name (aria-label or words) that is on top, as a finger would find it

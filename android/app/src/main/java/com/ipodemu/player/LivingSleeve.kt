@@ -208,8 +208,6 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     val smallest = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp
     val lastPage = remember { NowPlayingPages.reopen(app.prefs.npPage, smallest) }
     var tab by rememberSaveable { mutableStateOf(if (lastPage == "art") "queue" else lastPage) }
-    // which More sheet is up: "all" (the ⋯ button) or "playback" (the top bar's Options: rating, speed, sleep timer, sound); null when none
-    var moreMode by remember { mutableStateOf<String?>(null) }
     // the player draws every menu it opens in design I itself
     androidx.compose.runtime.DisposableEffect(nav) { nav.designSheets = true; onDispose { nav.designSheets = false } }
     // the phone's panes, as in the old player: Lyrics, the cover, Info, Up next side by side; swipe sideways between them, or use the row at the bottom
@@ -218,6 +216,8 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         launch { androidx.compose.runtime.snapshotFlow { tab }.drop(1).collect { app.prefs.npPage = it } }
         launch { androidx.compose.runtime.snapshotFlow { pane }.drop(1).collect { app.prefs.npPage = it } }
     } }
+    // the ⋯: the song's own menu and the player's options in it (4n6); when the row under the controls is just More, those list Lyrics, Up next and Song info too
+    val menuCtx = LocalContext.current
     val toggle: (String) -> Unit = { id -> pane = if (pane == id) "art" else id }
     // the DJ was asked for one of these pages ("show me the lyrics"): the side panel of a wide screen or the pane of a phone
     LaunchedEffect(app.ui.djPart) { app.ui.djPart?.let { p -> tab = p; pane = p; app.ui.djPart = null } }
@@ -245,6 +245,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         val sideOn = NowPlayingFit.sideBySide ?: LocalApp.current.prefs.npSideBySide
         val fit = remember(maxWidth, maxHeight, fontScale, top0, nav0, sideOn) { NowPlayingFit.plan(maxWidth.value, maxHeight.value, fontScale, top0.value, nav0.value, sideOn) }
         val wide = fit.layout == NowPlayingFit.Layout.WIDE
+        val onMore = { openPlayerMenu(app, nav, t, menuCtx, onOpen = { id -> if (wide) tab = id else pane = id }, panes = !wide && fit.actions == NowPlayingFit.Actions.MORE_ONLY, upNext = !wide) }
         // unfolded or folded with a page open: that page is still the one open (25 Dec: song info became the queue)
         var wasWide by rememberSaveable { mutableStateOf(wide) }
         LaunchedEffect(wide) { if (wide != wasWide) { if (wide) tab = PaneCarry.unfolded(pane, tab) else pane = PaneCarry.folded(tab); wasWide = wide } }
@@ -258,16 +259,16 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             if (wholeGround) SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize(), calm = !SleeveGround.moves(tab, coloured))
             Column(Modifier.fillMaxSize().then(if (wholeGround) Modifier else Modifier.calmGround(palette, coloured))) {
                 Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                    SleeveTopBar(snap, nav, t, palette) { moreMode = "playback" }
+                    SleeveTopBar(snap, nav, t, palette)
                 }
                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                    SleeveStage(snap, nav, t, palette, wide = true, tab = tab, onOpen = { tab = it }, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.weight(1.25f).fillMaxHeight(), fit = fit, topBar = false)
+                    SleeveStage(snap, nav, t, palette, wide = true, tab = tab, onOpen = { tab = it }, onMore = onMore, modifier = Modifier.weight(1.25f).fillMaxHeight(), fit = fit, topBar = false)
                     SleevePanel(snap, nav, t, palette, tab, { tab = it }, onClose = null, ownGround = false, modifier =
                         Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = 16.dp, end = 24.dp, top = 8.dp, bottom = 12.dp))
                 }
             }
         } else {
-            BackHandler(enabled = pane != "art" && moreMode == null && nav.sheet == null) { pane = "art" }
+            BackHandler(enabled = pane != "art" && nav.sheet == null) { pane = "art" }
             // Lyrics: the cover washed across the whole screen, top bar to the buttons at the foot, its colours moving with the song (owner, 10 Dec)
             // Every other page stands still on the cover's colour, soft and dim, drawn by the page itself (3h3a, 23 Dec; the blurred cover of 3h3 went)
             if (SleeveGround.moves(pane, coloured)) SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize())
@@ -282,10 +283,10 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                 var footGrow by remember { mutableFloatStateOf(1f) }
                 PanePager(PaneNav(pane, toggle, { pane = it }), Modifier.weight(1f).fillMaxWidth()) { id ->
                     when (id) {
-                        "art" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.fillMaxSize(), fit = fit,
+                        "art" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = onMore, modifier = Modifier.fillMaxSize(), fit = fit,
                             onFootGrow = { if (it != footGrow) footGrow = it })
                         // Lyrics and Info take the cover's place as a card of its size: the title, the seek line and the controls stay where they are
-                        "lyrics", "info", "viz" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.fillMaxSize(), card = id, fit = fit)
+                        "lyrics", "info", "viz" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = onMore, modifier = Modifier.fillMaxSize(), card = id, fit = fit)
                         else -> SleevePane(id, snap, nav, t, palette, onTab = { pane = it }) { pane = "art" }
                     }
                 }
@@ -304,7 +305,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                     if (fit.actions == NowPlayingFit.Actions.MORE_ONLY) Spacer(Modifier.height(maxDp(nav0 + 10.dp, 18.dp)))
                     else Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = maxDp(nav0 + 12.dp, 16.dp))) {
                         SleeveActions(snap, false, pane, grow = if (fit.fits && fit.layout != NowPlayingFit.Layout.SIDE) NowPlayingFit.heightGrow(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()) * (if (pane == "art") footGrow else 1f) else 1f,
-                            onOpen = toggle, onAdd = addToPlaylist, actions = fit.actions, fill = Color(0x14FFFFFF)) { moreMode = "all" }
+                            onOpen = toggle, onAdd = addToPlaylist, actions = fit.actions, fill = Color(0x14FFFFFF), onMore = onMore)
                     }
                 }
             } }
@@ -312,9 +313,6 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         CoverFlightLayer(CoverFlights.PLAYER)   // the small cover growing back into the big one (3t4)
         // the DJ's words while it talks, over the top of the cover (faded in and out)
         DjCaptionCard(snap.djCaption, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 72.dp, start = 24.dp, end = 24.dp))
-        // when the row under the controls is just More, its sheet lists Lyrics, Up next and Song info too
-        PlayerMoreSheet(moreMode != null, moreMode == "playback", t, nav, palette, onDismiss = { moreMode = null }, onOpen = { id -> if (wide) tab = id else pane = id },
-            panes = !wide && fit.actions == NowPlayingFit.Actions.MORE_ONLY, upNext = !wide)
         // every menu the player opens (rating, speed, sleep timer, sound, playlists, MusicBrainz, a queue row) in the same design I sheet
         DesignSheet(nav.sheet, palette) { nav.sheet = null }
     }
@@ -450,7 +448,7 @@ private fun timingFade(page: String, t: Track, usual: Dp): Dp = if (page == "lyr
 // ---- the stage: hero cover, top bar, title, controls, actions ------------------------------------------------------------
 
 @Composable
-private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, wide: Boolean, tab: String?, onOpen: (String) -> Unit, onMore: () -> Unit, onOptions: () -> Unit, modifier: Modifier, card: String? = null, fit: NowPlayingFit.Plan, topBar: Boolean = true, onFootGrow: (Float) -> Unit = {}) {
+private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, wide: Boolean, tab: String?, onOpen: (String) -> Unit, onMore: () -> Unit, modifier: Modifier, card: String? = null, fit: NowPlayingFit.Plan, topBar: Boolean = true, onFootGrow: (Float) -> Unit = {}) {
     val app = LocalApp.current
     // the next two songs' shapes are made while this one plays, so the frame is drawn the moment each starts (as the web does); looked at again now and
     // then, because the prefetcher fills the cache with them as the song goes on
@@ -486,7 +484,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 else SleeveCard(card, snap, t, p, Modifier.width(maxWidth - 16.dp).fillMaxHeight(), nav, onTab = { onOpen(it) }) { onOpen(card) }
             }
             Column(Modifier.weight(.55f).fillMaxHeight().padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                SleeveTopBar(snap, nav, t, p, onOptions)
+                SleeveTopBar(snap, nav, t, p)
                 Spacer(Modifier.weight(1f))
                 // also while the words or Song info stand in the cover's place: the title went with the cover and left a hole, and on a small phone, where
                 // More is beside the heart, there was no way to More, nor out of the words but Back (24 Dec, 3z5)
@@ -509,7 +507,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             // foot (owner, 26 Nov: "…")
             verticalArrangement = if (cramped) Arrangement.Top else Arrangement.SpaceBetween,
         ) {
-            if (topBar) SleeveTopBar(snap, nav, t, p, onOptions)
+            if (topBar) SleeveTopBar(snap, nav, t, p)
             // the cover in its frame of bars takes whatever height is left, as a square: on a short screen the plan has already made room by
             // compacting the band and putting the secondary things away, so the time, the title and the controls below are always on screen
             // only as tall as the cover's square (fill = false): the height a tall phone has spare is no longer split into gaps above and below
@@ -610,7 +608,7 @@ private fun SlidersIcon(tint: Color) {
 }
 
 @Composable
-private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, onOptions: () -> Unit) {
+private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette) {
     val app = LocalApp.current
     val ctx = LocalContext.current
     app.userData.rev
@@ -1803,223 +1801,62 @@ internal fun LyricsSyncButton(word: String, description: String, modifier: Modif
 
 // ---- the More sheet ----------------------------------------------------------------------------------------------------------
 
-/** A row of the More sheet: its own icon, the label, the current value in DM Mono, a chevron when it opens something further. */
-private class MoreRow(val label: String, val icon: @Composable (Color) -> Unit, val value: String? = null, val opens: Boolean = false, val onClick: () -> Unit)
+/** The one row Now Playing's ⋯ has over a list's (4n6): what belongs to the player and not to the song, a step further in. The same name and words as the web's. */
+object PlayerOptions { const val LABEL = "Player options"; const val WORDS = "Speed, sleep timer, sound, settings" }
 
 /**
- * Everything the player can do with the song, in design I: a rounded sheet with a handle (drag it down, tap outside or Back to close), the song's cover,
- * title and artist, four big tiles for the things done most, then the rest in groups (the song menu's GO TO, SHARE AND SAVE, FOR YOU AND THE DJ, then PLAYBACK, MORE) of 56 dp rows, each with its own icon.
+ * Now Playing's ⋯: the song's own menu, the same as behind its row in any list, and [PlayerOptions]. [panes]: the row under the controls is just More, so Lyrics,
+ * Up next, Visualisers and Song info are listed too; [upNext]: Up next has no button of its own here.
  */
-@Composable
-private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav: PlayerNav, p: SleevePalette, onDismiss: () -> Unit, onOpen: (String) -> Unit, panes: Boolean = false, upNext: Boolean = false) {
-    val app = LocalApp.current
-    val ctx = LocalContext.current
-    val scrim = animateFloatAsState(if (open) 1f else 0f, tween(if (Tweaks.motion) KitTokens.MOTION_OPEN_MS else 0), label = "moreScrim")
-    // only whether there is a dim is composed, as in the kit's Sheet: read here, every row was composed again in each frame it opened (3f7)
-    val dimmed by remember { androidx.compose.runtime.derivedStateOf { scrim.value > 0f } }
-    val pull = rememberSheetPull(onDismiss)
-    if (open) BackHandler { onDismiss() }
-    if (dimmed) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * scrim.value * pull.dim())) }.then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { onDismiss() } } else Modifier))
-    LaunchedEffect(open) { if (open) pull.reset() }
-    AnimatedVisibility(
-        open, Modifier.fillMaxSize(), enter = EnterTransition.None, exit = ExitTransition.None,
-    ) {
-        // it unrolls up from the foot and rolls back down, as every other menu (owner, 16 Dec, pick B)
-        val unrolled = transition.animateFloat({
-            if (!Tweaks.motion) androidx.compose.animation.core.snap() else if (targetState == androidx.compose.animation.EnterExitState.Visible) unfoldOpen() else unfoldClose()
-        }, label = "unfold") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
-            val fav by app.userData.favState(t)
-            app.userData.rev
-            val close: (() -> Unit) -> () -> Unit = { action -> { onDismiss(); action() } }
-            val off = app.offline.entry(t.path)
-            val song = buildList {
-                // moving the words by hand, only when wanted (23 Dec, 3z5; as in the web's menu)
-                val lt = if (com.ipodemu.library.LiveRadio.isLive(t)) t.copy(path = "radio-on-air:" + t.artist + "|" + t.title) else t
-                // there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row
-                val unplaced = lt !== t && app.player.onAir?.songAt == null && app.lyrics.cached(lt) != null   // on air, and nobody knows since when
-                // decided as the menu opens: the words arriving took the row away, and every row under it moved up under the finger (24 Dec, 3f7)
-                val timed = remember(lt.path) { !unplaced && !app.lyrics.timeless(lt) }
-                if (timed) add(MoreRow("Lyrics timing", { GlyphIcon(Glyph.CLOCK, Modifier.size(24.dp), it) },
-                    app.lyrics.nudge(t).takeIf { it != 0L }?.let { com.ipodemu.library.LyricsTiming.describe(it) }, true, close { app.lyrics.timingFor = t.path; onOpen("lyrics") }))
-                // (Info and Lyrics are their own buttons under the cover, so they are not repeated here: owner, 7 Nov, "…";
-                // only on a screen too short for that row, where More is all that is left of it, are they listed here, first)
-                if (panes) {
-                    add(MoreRow("Lyrics", { GlyphIcon(Glyph.LYRICS, Modifier.size(24.dp), it) }, null, true, close { onOpen("lyrics") }))
-                    add(MoreRow("Up next", { GlyphIcon(Glyph.QUEUE, Modifier.size(24.dp), it) }, null, true, close { onOpen("queue") }))
-                    add(MoreRow("Visualisers", { GlyphIcon(Glyph.WAVE, Modifier.size(24.dp), it) }, null, true, close { onOpen("viz") }))
-                    add(MoreRow("Song info", { GlyphIcon(Glyph.INFO, Modifier.size(24.dp), it) }, null, true, close { onOpen("info") }))
-                } else {
-                    // Up next has no slot of its own now (swiping, or the line under the controls on a tall phone): here too, so a tap always reaches it
-                    if (upNext) add(MoreRow("Up next", { GlyphIcon(Glyph.QUEUE, Modifier.size(24.dp), it) }, null, true, close { onOpen("queue") }))
-                    // (Info is a button under the cover again: owner, 28 Nov, "where's Info")
-                }
-            }
-            // the same words in the same order as every other song menu (docs/plans/one-app-words.md), under the web's labels; this sheet has room,
-            // so More…'s four are listed flat
-            val goTo = buildList {
-                if (t.isMusic && t.artist.isNotEmpty()) add(MoreRow("Go to artist", { GlyphIcon(Glyph.ARTIST, Modifier.size(24.dp), it) }, t.artist, true, close { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }))
-                if (t.isMusic && t.album.isNotEmpty()) add(MoreRow("Go to album", { GlyphIcon(Glyph.ALBUM, Modifier.size(24.dp), it) }, t.album, true, close { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }))
-            }
-            val shareSave = buildList {
-                add(MoreRow("Share", { ShareIcon(it) }, null, false, close { shareTrack(ctx, t) }))
-                // with Share: on a live station or in a jam, invite people to it (2h0: "…")
-                (app.stations.view?.name ?: app.jam.groupName.takeIf { app.jam.inJam })?.let { onName ->
-                    add(MoreRow("Invite to $onName", { GlyphIcon(Glyph.ARTIST, Modifier.size(24.dp), it) }, null, true, close { nav.nowPlaying = false; nav.push(Screen.Together(invite = true)) }))
-                }
-                if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
-                    // "Save offline", not "Download" (item 25, owner 30 Nov: Download already means fetching a song for the library)
-                    if (off == null) add(MoreRow("Save offline", { GlyphIcon(Glyph.DOWNLOADED, Modifier.size(24.dp), it) }, null, false, close {
-                        askQuality(app, nav, 1) { k -> val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving “${t.title}” offline" else "Already offline") }
-                    }))
-                    else {
-                        val failed = off.state == com.ipodemu.library.offline.OfflineState.FAILED
-                        add(MoreRow(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove from offline"; com.ipodemu.library.offline.OfflineState.FAILED -> "Save again"; else -> "Stop saving" },
-                            { GlyphIcon(if (failed) Glyph.DOWNLOAD else Glyph.CLOSE, Modifier.size(24.dp), it) }, if (failed) "Failed" else null, false,
-                            close { if (failed) app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) else app.offline.remove(t.path) }))
-                    }
-                }
-            }
-            val forYou = buildList {
-                if (t.isMusic) add(MoreRow("Not for me", { GlyphIcon(Glyph.CLOSE, Modifier.size(24.dp), it) }, null, true, close {
-                    nav.sheet = SheetSpec("Not for me", t.title, listOf(
-                        SheetItem("Less like this", Glyph.MORE) { app.listened(com.ipodemu.library.ListenKind.LESS_LIKE_THIS, t); app.ui.say("Fewer songs like “${t.title}”") },
-                        SheetItem("Never pick this song", Glyph.CLOSE) { thumbsDown(app, t) },
-                    ))
-                }))
-                add(MoreRow("Rate", { GlyphIcon(Glyph.STAR, Modifier.size(24.dp), it) }, app.userData.rating(t).takeIf { it > 0 }?.let { RatingStore.label(it) } ?: "None", true, close { nav.sheet = ratingSheet(app, t) }))
-                if (djSongAvailable(app, t)) add(MoreRow("The DJ and this song", { GlyphIcon(Glyph.DJ, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = djSongSheet(app, t) }))
-                // the remix studio, as the song menu and the web's Now Playing menu have it (owner, 13 Dec, 1b0: "…")
-                if (RemixUi.available(app, t)) add(MoreRow("Make a version", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, null, true, close { RemixUi.open(app, nav, t) }))
-            }
-            val songMore = buildList {
-                if (hiResAllowed(app, t)) add(MoreRow("✦ Hi-Res version", { GlyphIcon(Glyph.IPOD, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = hiResAsk(app, t) }))
-                if (t.isMusic) add(MoreRow("Fix the match", { GlyphIcon(Glyph.SEARCH, Modifier.size(24.dp), it) }, null, true, close { musicBrainzSheet(app, nav, t) }))
-            }
-            val playback = listOf(
-                // the volume dial (owner, 3 Dec: "…"), with Max and Min on it; it was "…" (30 Nov)
-                if (Looks.on("volume")) MoreRow("Volume", { GlyphIcon(Glyph.VOLUME, Modifier.size(24.dp), it) }, volumeNow(ctx), true, close { nav.sheet = volumeDialSheet(app) })
-                // (the "volume" look turned off: Max in one move and back, as it was)
-                else MoreRow("Volume to max", { GlyphIcon(Glyph.VOLUME, Modifier.size(24.dp), it) }, "Again goes back", false, close {
-                    app.ui.say(if (com.ipodemu.playback.VolumeMax.toggle(ctx)) "Volume at max" else "Volume back down")
-                }),
-                MoreRow("Speed", { GaugeIcon(it) }, com.ipodemu.playback.SpeedPolicy.label(app.player.speed), true, close { nav.sheet = speedSheet(app) }),
-                MoreRow("Sleep timer", { MoonIcon(it) }, sleepStatus(app), true, close { nav.sheet = sleepSheet(app) }),
-                MoreRow("Sound", { GlyphIcon(Glyph.WAVE, Modifier.size(24.dp), it) }, soundLabel(app), true, close { nav.sheet = soundSheet(app) }),
-                MoreRow("Equaliser", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, com.ipodemu.playback.SharedEq.read(app.prefs.eqBands)?.let { com.ipodemu.playback.SharedEq.nameOf(it) } ?: "Flat", true, close { nav.sheet = eqSheet(app) }),
-                // as the web bar's More (parity list 1j: the phone could only tuck the bar away, nothing closed the player)
-                MoreRow("Stop playing", { GlyphIcon(Glyph.CLOSE, Modifier.size(24.dp), it) }, "Close the player", false, close { nav.nowPlaying = false; app.player.clearQueue() }),
-            )
-            // the song's More rows lead the sheet's own More group, so the sheet has one MORE label, not two
-            val more = buildList {
-                addAll(songMore)
-                if (!app.ui.guest) {
-                    add(MoreRow(if (app.jam.inJam) "In a Jam" else "Jam", { GlyphIcon(Glyph.JAM, Modifier.size(24.dp), it) }, null, true, close { app.ui.jamOpen = true }))
-                    add(MoreRow("Devices", { GlyphIcon(Glyph.DEVICES, Modifier.size(24.dp), it) }, null, true, close { app.ui.devicesOpen = true }))
-                }
-                // Settings from the player too (owner, 12 Nov: "…")
-                add(MoreRow("Settings", { GlyphIcon(Glyph.GEAR, Modifier.size(24.dp), it) }, null, true, close { nav.nowPlaying = false; nav.push(Screen.Settings) }))
-                add(MoreRow("Car mode", { GlyphIcon(Glyph.CAR, Modifier.size(24.dp), it) }, null, true, close { nav.nowPlaying = false; app.ui.carOpen = true }))
-                add(MoreRow("Retro", { GlyphIcon(Glyph.CASSETTE, Modifier.size(24.dp), it) }, null, true, close { openRetro(ctx) }))
-            }
-            val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            // the kit's sheet behaviour (item 7): opens at half height, rises as you scroll, a scroll down past the top closes it
-            val rise = rememberSheetRise(playbackOnly, maxHeight, .92f, pull)
-            Column(
-                Modifier.cappedWidth(1f, 640.dp).then(rise.room)
-                    .unfold(playbackOnly, unrolled)
-                    .graphicsLayer { translationY = pull.y }
-                    .nestedScroll(rise.connection)
-                    .clip(shape).drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = 420.dp.toPx())) }
-                    .border(1.dp, Line, shape)
-                    .pointerInput(Unit) { detectTapGestures { } },
-            ) {
-                // the handle: drag the sheet down to close it
-                Box(
-                    Modifier.lively().fillMaxWidth().height(28.dp)
-                        .semantics { contentDescription = "Close"; role = Role.Button }
-                        .clickable(onClick = onDismiss).pullToClose(pull),
-                    contentAlignment = Alignment.Center,
-                ) { Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(InkFaint)) }
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
-                    Row(rise.row(-1).cascadeIn(0, Unit).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        ArtImage(t.artKey, Modifier.size(56.dp), thumb = true, corner = 10.dp)
-                        Column(Modifier.weight(1f)) {
-                            SText(remember(t.title) { serifTitle(t.title) }, family = SleeveFonts.serif, size = 24f, weight = FontWeight.Normal)
-                            SText(listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · "), size = 13f, color = InkDim)
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    // all four the same height, the tallest's: "Add to playlist" takes two lines (owner, 15 Dec: "…")
-                    Row(rise.row(-2).cascadeIn(1, Unit).fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // the web's words under the icons (owner, 12 Dec: "…": they fit in two lines)
-                        MoreTile("Play next", Glyph.NEXT, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Play next", onClick = close { app.player.addNext(t); app.ui.say("“${t.title}” plays next") })
-                        MoreTile("Add to queue", Glyph.QUEUE, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Add to queue", onClick = close { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
-                        MoreTile(if (fav) "Remove from liked songs" else "Add to liked songs", if (fav) Glyph.HEART_FILLED else Glyph.HEART, p, fav, Modifier.weight(1f).fillMaxHeight(), word = "Like") { app.userData.toggleFavorite(t) }
-                        MoreTile("Add to playlist", Glyph.PLUS, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Add to playlist", onClick = close { nav.sheet = playlistPicker(app, nav, t) })
-                    }
-                    // each group's rows keyed apart (100 a group), so the opening height can stop under a whole row
-                    MoreGroup("Song", song, rise, 0)
-                    MoreGroup(SongMenuGroups.GO_TO, goTo, rise, 100)
-                    MoreGroup(SongMenuGroups.SHARE_AND_SAVE, shareSave, rise, 200)
-                    MoreGroup(SongMenuGroups.FOR_YOU, forYou, rise, 300)
-                    MoreGroup("Playback", playback, rise, 400)
-                    MoreGroup("More", more, rise, 500)
-                }
-            }
+private fun openPlayerMenu(app: com.ipodemu.App, nav: PlayerNav, t: Track, ctx: android.content.Context, onOpen: (String) -> Unit, panes: Boolean, upNext: Boolean) {
+    val again = { openPlayerMenu(app, nav, t, ctx, onOpen, panes, upNext) }
+    val named = menuSong(app, t) != null   // (a station that has named no song has nothing else in its menu, so nothing to go back to)
+    openTrackSheet(app, nav, t, place = SheetItem(PlayerOptions.LABEL, Glyph.EQ) { openPlayerOptions(app, nav, t, ctx, onOpen, panes, upNext, if (named) again else null) }
+        .also { it.opens = true; it.words = PlayerOptions.WORDS })
+}
+
+/** The step behind [PlayerOptions]: the pages without a button of their own, the playback, and where else to go. What a row opens comes back here. */
+private fun openPlayerOptions(app: com.ipodemu.App, nav: PlayerNav, t: Track, ctx: android.content.Context, onOpen: (String) -> Unit, panes: Boolean, upNext: Boolean, back: (() -> Unit)?) {
+    val again = { openPlayerOptions(app, nav, t, ctx, onOpen, panes, upNext, back) }
+    fun row(label: String, g: Glyph, group: String?, value: String? = null, opens: Boolean = true, icon: (@Composable (Color) -> Unit)? = null, onClick: () -> Unit) =
+        SheetItem(label, g, group = group, onClick = onClick).also { it.value = value; it.opens = opens; it.icon = icon }
+    /** One that opens a sheet of its own, which comes back here. */
+    fun step(label: String, g: Glyph, value: String?, icon: (@Composable (Color) -> Unit)? = null, onClick: () -> Unit) =
+        SongMenuShort.step(nav, row(label, g, null, value, icon = icon, onClick = onClick), t.artKey, again).let { s -> row(label, g, "Playback", value, icon = icon, onClick = s.onClick) }
+    val rows = buildList {
+        if (panes) add(row("Lyrics", Glyph.LYRICS, null) { onOpen("lyrics") })
+        if (panes || upNext) add(row("Up next", Glyph.QUEUE, null) { onOpen("queue") })
+        if (panes) { add(row("Visualisers", Glyph.WAVE, null) { onOpen("viz") }); add(row("Song info", Glyph.INFO, null) { onOpen("info") }) }
+        // moving the words by hand, only when wanted (23 Dec, 3z5; as in the web's menu)
+        val lt = if (com.ipodemu.library.LiveRadio.isLive(t)) t.copy(path = "radio-on-air:" + t.artist + "|" + t.title) else t
+        // there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row
+        val unplaced = lt !== t && app.player.onAir?.songAt == null && app.lyrics.cached(lt) != null   // on air, and nobody knows since when
+        // (decided as the menu opens, so no row moves under the finger: 24 Dec, 3f7)
+        if (!unplaced && !app.lyrics.timeless(lt)) add(row("Lyrics timing", Glyph.CLOCK, null, app.lyrics.nudge(t).takeIf { it != 0L }?.let { com.ipodemu.library.LyricsTiming.describe(it) }) { app.lyrics.timingFor = t.path; onOpen("lyrics") })
+        // on a live station or in a jam, invite people to it (2h0)
+        (app.stations.view?.name ?: app.jam.groupName.takeIf { app.jam.inJam })?.let { onName -> add(row("Invite to $onName", Glyph.ARTIST, null) { nav.nowPlaying = false; nav.push(Screen.Together(invite = true)) }) }
+        // the volume dial (owner, 3 Dec), with Max and Min on it; with the "volume" look turned off: Max in one move and back, as it was
+        if (Looks.on("volume")) add(step("Volume", Glyph.VOLUME, volumeNow(ctx)) { nav.sheet = volumeDialSheet(app) })
+        else add(row("Volume to max", Glyph.VOLUME, "Playback", "Again goes back", opens = false) { app.ui.say(if (com.ipodemu.playback.VolumeMax.toggle(ctx)) "Volume at max" else "Volume back down") })
+        add(step("Speed", Glyph.CLOCK, com.ipodemu.playback.SpeedPolicy.label(app.player.speed), { GaugeIcon(it) }) { nav.sheet = speedSheet(app) })
+        add(step("Sleep timer", Glyph.MOON, sleepStatus(app), { MoonIcon(it) }) { nav.sheet = sleepSheet(app) })
+        add(step("Sound", Glyph.WAVE, soundLabel(app)) { nav.sheet = soundSheet(app) })
+        add(step("Equaliser", Glyph.EQ, com.ipodemu.playback.SharedEq.read(app.prefs.eqBands)?.let { com.ipodemu.playback.SharedEq.nameOf(it) } ?: "Flat") { nav.sheet = eqSheet(app) })
+        // as the web bar's More (parity list 1j: the phone could only tuck the bar away, nothing closed the player)
+        add(row("Stop playing", Glyph.CLOSE, "Playback", opens = false) { nav.nowPlaying = false; app.player.clearQueue() })
+        if (!app.ui.guest) {
+            add(row(if (app.jam.inJam) "In a Jam" else "Jam", Glyph.JAM, "More") { app.ui.jamOpen = true })
+            add(row("Devices", Glyph.DEVICES, "More") { app.ui.devicesOpen = true })
         }
+        // Settings from the player too (owner, 12 Nov)
+        add(row("Settings", Glyph.GEAR, "More") { nav.nowPlaying = false; nav.push(Screen.Settings) })
+        add(row("Car mode", Glyph.CAR, "More") { nav.nowPlaying = false; app.ui.carOpen = true })
+        add(row("Retro", Glyph.CASSETTE, "More") { openRetro(ctx) })
     }
+    nav.sheet = SheetSpec(PlayerOptions.LABEL, null, rows).also { it.back = back; it.colourOf = t.artKey }
 }
 
-@Composable
-private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, modifier: Modifier, word: String? = null, onClick: () -> Unit) {
-    val src = remember { MutableInteractionSource() }
-    Column(
-        modifier.lively().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
-            .drawBehind { drawRect(if (on) p.main.value else p.tone.value) }
-            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = label; if (g == Glyph.HEART || g == Glyph.HEART_FILLED) stateDescription = if (on) "On" else "Off" }
-            .clickable(src, null, onClick = onClick).padding(horizontal = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) 4.dp else 8.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        // on, the tile is the cover's colour: its ink is the one that reads on it (white on a dark cover), not a fixed dark
-        val onInk = Color(DesignColour.readableOn(p.main.value.toArgb()))
-        GlyphIcon(g, Modifier.size(28.dp), if (on) onInk else p.toneFg.value)
-        // the word under it, as the web's tile; two short lines at most, never cut with "…" (owner's rule)
-        if (word != null) WholeWords(word, (minOf(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp, 560) - 56) / 4f - 8f, 11f) {
-            SText(AnnotatedString(word), Modifier.padding(top = 4.dp), size = 11f, weight = FontWeight.Medium, color = if (on) onInk else p.toneFg.value, maxLines = 2, align = TextAlign.Center)
-        }
-    }
-}
-
-@Composable
-private fun MoreGroup(name: String, rows: List<MoreRow>, rise: SheetRise, at: Int) {
-    if (rows.isEmpty()) return
-    SText(name.uppercase(), Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp).semantics { heading() }, family = SleeveFonts.mono, size = 11f, color = InkDim, spacing = .14f)
-    // the value leaves the label its room on a narrow phone at big text (SheetFit); the rows grow rather than cut a label
-    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val valueMax = SheetFit.valueMax(minOf(cfg.screenWidthDp, 640).toFloat(), cfg.fontScale).dp
-    rows.forEachIndexed { i, r ->
-        Row(
-            rise.row(at + i).cascadeIn(at + i + 2, Unit).lively().fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = r.onClick).padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { r.icon(Ink) }
-            SText(r.label, Modifier.weight(1f), size = 15f, weight = FontWeight.Medium, maxLines = 2)
-            if (r.value != null) SText(r.value, Modifier.widthIn(max = valueMax), family = SleeveFonts.mono, size = 13f, color = InkDim)
-            if (r.opens) GlyphIcon(Glyph.CHEVRON, Modifier.size(16.dp), InkFaint)
-        }
-    }
-}
-
-/** Outlined icons the app's glyph set lacks, drawn in the same 1.8 dp line: share, a speed gauge, a moon for the sleep timer. */
-@Composable
-private fun ShareIcon(tint: Color) = Canvas(Modifier.size(22.dp)) {
-    val w = 1.8.dp.toPx(); val r = size.width * .13f
-    val a = Offset(size.width * .78f, size.height * .2f); val b = Offset(size.width * .22f, size.height * .5f); val c = Offset(size.width * .78f, size.height * .8f)
-    drawLine(tint, a, b, w); drawLine(tint, b, c, w)
-    for (o in listOf(a, b, c)) drawCircle(tint, r, o, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-}
-
+/** Outlined icons the app's glyph set lacks, drawn in the same 1.8 dp line: a speed gauge, a moon for the sleep timer. */
 @Composable
 private fun GaugeIcon(tint: Color) = Canvas(Modifier.size(22.dp)) {
     val w = 1.8.dp.toPx()

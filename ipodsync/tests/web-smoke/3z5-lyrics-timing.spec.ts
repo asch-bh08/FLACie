@@ -3,6 +3,7 @@ import fs, { mkdirSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { freshSongs } from './fresh-songs';
+import { playerOptions } from './player-options';
 
 // 3z5: "Lyrics early" and "Lyrics late" stay in reach while the words scroll by, move them a tenth of a second at a time, and keep going while held.
 
@@ -17,10 +18,10 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-/** Out of the way until asked for (23 Dec): More, Lyrics timing. */
+/** Out of the way until asked for (23 Dec): More, Player options, Lyrics timing. */
 async function openTiming(page: Page) {
   await expect(page.getByTestId('lyrics-sync')).toHaveCount(0);
-  await page.locator('.ls [aria-label="More options"]:visible').last().click(); await page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' }).first().click();
+  await page.locator('.ls [aria-label="More options"]:visible').last().click(); await playerOptions(page); await page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' }).first().click();
   await expect(page.getByTestId('lyrics-sync')).toBeVisible();
   await page.mouse.move(5, 5);   // (the menu row was over a button, which lifts a little under the mouse)
 }

@@ -433,7 +433,7 @@ else
                 @if (dlMenu == hiKey)
                 {
                     <button class="scrim" aria-label="Close" @onclick="() => dlMenu = null"></button>
-                    <div class="dl-menu" role="menu">
+                    <div class="dl-menu" role="menu" aria-label="@MoreLabel(s.Title)">
                         @* the heart and + here too: a narrow list hides them from the row *@
                         <button role="menuitem" @onclick="() => { dlMenu = null; Heart(s); }">@(Session.IsFavorite(Stub(s)) ? "Remove from liked songs" : "Add to liked songs")</button>
                         <button role="menuitem" @onclick="() => { dlMenu = null; plMenu = hiKey; }">Add to playlist</button>

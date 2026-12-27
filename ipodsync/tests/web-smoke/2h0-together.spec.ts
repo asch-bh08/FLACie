@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { playerOptions } from './player-options';
 
 // Together (owner, 18 Dec, 2h0: "…"):
 // an invite waits on Together under Library (a red dot on its tile) after "Not now"; put away it goes. On a live station, More has "Invite to ..."
@@ -60,6 +61,8 @@ test('Together: invites wait there, a red dot on Library, and Invite in More', a
   const moreBtn = a.getByRole('button', { name: 'More options' }).filter({ visible: true }).first();
   if (!(await moreBtn.isVisible().catch(() => false))) await a.locator('button.bar-song[data-np]').click();
   await moreBtn.click();
+  // (a station that names its song has the song's menu, the player's rows under Player options; one that names none has those rows at once)
+  await playerOptions(a);
   const inv = a.getByRole('menuitem', { name: /^Invite to / });
   await expect(inv).toBeVisible();
   await inv.click();

@@ -74,7 +74,7 @@ a.detail-shuffle { text-decoration: none; }
 .pb-dl.done .pb-ring .bg{stroke:var(--np-accent,var(--accent))}
 .pb-more{position:relative;flex:none}
 .pb-menu{position:absolute;right:0;top:calc(100% + 26px);z-index:60;width:236px;max-width:calc(100vw - 24px);max-height:min(420px,60vh);overflow-y:auto;
- background:#1d2024;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:6px;box-shadow:0 18px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;
+ border:0;border-radius:22px;padding:6px;box-shadow:0 18px 50px #0008,0 0 0 1px color-mix(in srgb,var(--np-accent,var(--accent)) 22%,transparent);display:flex;flex-direction:column;
  animation:pb-pop var(--m-open) var(--m-ease)}
 @keyframes pb-pop{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
 .pb-menu button{display:flex;align-items:center;gap:12px;padding:10px;border:0;border-radius:10px;background:none;color:var(--fg,#f3efe8);font:500 15px var(--sans);text-align:left;white-space:normal}
@@ -86,14 +86,13 @@ a.detail-shuffle { text-decoration: none; }
 @media (max-width:360px){.page-buttons{gap:6px}.pb-sq{width:44px;height:46px}.pb-play{height:46px;min-width:84px}}
 /* the open card sits over the songs and covers under the header, not beneath them: lift the row and whatever header holds it */
 .page-buttons{position:relative;z-index:40}
-header:has(.pb-menu),.detail-text:has(.pb-menu),.pl-hero:has(.pb-menu) .pl-hero-text{position:relative;z-index:50}
+header:has(.pb-menu),.detail-text:has(.pb-menu),.pl-hero:has(.pb-menu) .pl-hero-text,.page-buttons:has(.pb-menu){position:relative;z-index:310}
 header:has(.pb-menu){isolation:auto}
 /* Liked songs' orange title: on a wide window it lies on the orange card itself and could not be read, so there it is the colour of every page's title;
    on a phone it stands on the plain page and stays orange, the darker orange on the light look */
 :root[data-theme="light"] .liked-hero.liked-hero h1,:root[data-theme="light"] .liked-hero.liked-hero h1 i{color:var(--accent-text)}
 @media (min-width:761px) and (orientation:landscape),(min-width:1101px){:root .liked-hero.liked-hero.liked-hero h1,:root .liked-hero.liked-hero.liked-hero h1 i{color:var(--ink)}}
-.pb-menu{background-color:#1d2024!important;isolation:isolate}
-/* it wears the page's colour, dark, as the playlist's menu and the phone's do; a page with none keeps the grey (3u8) */
-[data-accent="cover"] .pb-menu{background-color:color-mix(in srgb,var(--ground,#1d2024) 90%,#000)!important}
+/* solid, and the same ground as every other menu (4n7) */
+.pb-menu{background:color-mix(in srgb,var(--ground,#163a3f) 90%,#000)!important;isolation:isolate}
 /* "Got all" is news, not a switched-off button */
 .pb-dl.done:disabled{opacity:1}

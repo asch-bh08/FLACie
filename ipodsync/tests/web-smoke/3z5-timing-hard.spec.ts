@@ -2,6 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { playerOptions } from './player-options';
 
 // 3z5, hard cases of the lyrics timing: the listener down or answering nonsense, words without times, no words, the line cut, and every window size.
 async function signIn(page: Page) {
@@ -39,7 +40,7 @@ test('3z5: the listener down or talking nonsense leaves the words as they came',
       nonsense = true;
     }
     // it can still be put right by hand
-    await more(page).click(); await row(page).first().click(); await page.getByTestId('lyrics-late').click(); await expect(page.locator('.ls-sync-now')).toHaveText('Shown 0.1 s earlier');
+    await more(page).click(); await playerOptions(page); await row(page).first().click(); await page.getByTestId('lyrics-late').click(); await expect(page.locator('.ls-sync-now')).toHaveText('Shown 0.1 s earlier');
     await page.locator('.ls-sync').getByRole('button', { name: 'Reset' }).click(); await expect(page.locator('.ls-sync-now')).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally { forget('s38'); forget('s6'); await new Promise<void>((ok) => { whisper.close(() => ok()); whisper.closeAllConnections(); }); }
@@ -50,12 +51,12 @@ test('3z5: words without times have no timing to set; the row fits every window,
   await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
   // asked for before the words were ever read: the row is there, and the page says why there is nothing to move
   await page.goto('/artist/Aurora%20Vale'); await page.locator('main a[href*="/album/"]', { hasText: 'Aurora Album 2' }).first().click(); await page.locator('.tracks .track-main', { hasText: 'Meridian 7' }).first().click();
-  await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click(); await more(page).click(); await row(page).first().click();
+  await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click(); await more(page).click(); await playerOptions(page); await row(page).first().click();
   await expect(page.getByTestId('lyrics-no-times')).toHaveText('These words have no times to move'); await page.getByTestId('lyrics-no-times').getByRole('button').click(); await expect(page.getByTestId('lyrics-no-times')).toHaveCount(0);
   await lyricsOf(page, 'Aurora Vale', 'Aurora Album 2', 'Meridian 7'); await expect(page.locator('#lyrics li').first()).toContainText('without a time');
-  await more(page).click(); await expect(page.locator('[role=menuitem]:visible').first()).toBeVisible(); await expect(row(page)).toHaveCount(0); await page.keyboard.press('Escape');
+  await more(page).click(); await playerOptions(page); await expect(page.locator('[role=menuitem]:visible').first()).toBeVisible(); await expect(row(page)).toHaveCount(0); await page.keyboard.press('Escape');
   await lyricsOf(page, 'Aurora Vale', 'Aurora Album 2', 'Static 6'); await expect(page.locator('.ls-lyrics.synced li').nth(3)).toBeVisible();
-  await more(page).click(); await row(page).first().waitFor();
+  await more(page).click(); await playerOptions(page); await row(page).first().waitFor();
   const ms = await page.evaluate(() => new Promise<number>((ok) => { const b = ([...document.querySelectorAll('[role=menuitem]')] as HTMLElement[]).find((e) => e.offsetParent && e.textContent!.includes('Lyrics timing'))!, t = performance.now(); new MutationObserver((_, o) => { if (document.querySelector('[data-testid=lyrics-sync]')) { o.disconnect(); ok(performance.now() - t); } }).observe(document.body, { childList: true, subtree: true }); b.click(); }));
   console.log(`timing opens in ${Math.round(ms)} ms`); expect(ms).toBeLessThan(400);
   for (let i = 0; i < 2; i++) await page.getByTestId('lyrics-early').click(); await expect(page.locator('.ls-sync-now')).toContainText('later');

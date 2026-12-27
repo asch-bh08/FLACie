@@ -81,19 +81,17 @@ fun removeFromQueueWithUndo(app: App, index: Int) {
 }
 
 /**
- * The actions of one song in Up next, as a sheet (reachable with touch and with the d-pad / gamepad, which have no drag): play next, move up,
- * move down, remove. [pos] is its place among the [count] upcoming songs shown ([more] when further ones follow); the current song can only be removed.
+ * What Up next adds to a song's menu (reachable with touch and with the d-pad / gamepad, which have no drag): to the top, up, down, remove. [pos] is its
+ * place among the [count] upcoming songs shown ([more] when further ones follow); the current song can only be removed.
  */
-fun upNextSheet(app: App, t: Track, index: Int, pos: Int, count: Int, more: Boolean, current: Boolean): SheetSpec {
-    val items = ArrayList<SheetItem>()
+fun upNextPlace(app: App, index: Int, pos: Int, count: Int, more: Boolean, current: Boolean): List<SheetItem> = buildList {
     if (!current && app.player.canEditQueue) {
         val a = QueueEdit.rowActions(pos, count, more)
-        if (a.top) items += SheetItem("Play next", Glyph.CHEVRON) { app.player.moveUpNext(index, QueueEdit.Step.TOP) }
-        if (a.up) items += SheetItem("Move up", Glyph.CHEVRON) { app.player.moveUpNext(index, QueueEdit.Step.UP) }
-        if (a.down) items += SheetItem("Move down", Glyph.CHEVRON) { app.player.moveUpNext(index, QueueEdit.Step.DOWN) }
+        if (a.top) add(SheetItem("Move to top", Glyph.CHEVRON) { app.player.moveUpNext(index, QueueEdit.Step.TOP) })
+        if (a.up) add(SheetItem("Move up", Glyph.CHEVRON) { app.player.moveUpNext(index, QueueEdit.Step.UP) })
+        if (a.down) add(SheetItem("Move down", Glyph.CHEVRON) { app.player.moveUpNext(index, QueueEdit.Step.DOWN) })
     }
-    items += SheetItem("Remove from the queue", Glyph.CLOSE) { removeFromQueueWithUndo(app, index) }
-    return SheetSpec(t.title, t.artist.ifEmpty { null }, items)
+    add(SheetItem("Remove from the queue", Glyph.CLOSE) { removeFromQueueWithUndo(app, index) })
 }
 val PANES = listOf("lyrics", "art", "viz", "info", "queue")
 /** The tabs of the wide layout, in the web's order. */
@@ -188,7 +186,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
                 SwitchPill(on)
             }
         }
-        if (cur != null) item { DrawerRow(cur, current = true, onClick = {}, onMore = nav?.let { n -> { n.sheet = upNextSheet(app, cur, snap.index, -1, next.size, more, true) } }) }
+        if (cur != null) item { DrawerRow(cur, current = true, onClick = {}, onMore = nav?.let { n -> { openTrackSheet(app, n, cur, upNextPlace(app, snap.index, -1, next.size, more, true)) } }) }
         if (next.isEmpty()) item { Txt(if (app.prefs.autoplay) "Nothing after this song." else "Nothing after this song. Turn Autoplay on to keep the music going.", Modifier.padding(horizontal = 4.dp, vertical = 8.dp), size = 14f, color = sc.onBgDim) }
         // keyed by the song, so a moved or removed song glides (QueueKeys)
         itemsIndexed(next, key = { pos, _ -> keys[pos] }) { pos, p ->
@@ -196,7 +194,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
             val dim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(p.second.path, snap.signal, snap.rev) { app.player.onPhone(p.second) }
             Column(Modifier.fillMaxWidth().glide(this@itemsIndexed).then(if (dim) Modifier.alpha(KitTokens.DISABLED) else Modifier)) {
                 if (p.first == plan.dividerBefore) AutoplayDivider()
-                DrawerRow(p.second, current = false, onMore = nav?.let { n -> { n.sheet = upNextSheet(app, p.second, p.first, pos, next.size, more, false) } },
+                DrawerRow(p.second, current = false, onMore = nav?.let { n -> { openTrackSheet(app, n, p.second, upNextPlace(app, p.first, pos, next.size, more, false)) } },
                     onUp = if (pos > 0) ({ app.player.moveInQueue(p.first, next[pos - 1].first) }) else null,
                     onDown = if (pos < next.size - 1) ({ app.player.moveInQueue(p.first, next[pos + 1].first) }) else null,
                     onRemove = { removeFromQueueWithUndo(app, p.first) }) { app.player.skipTo(p.first) }

@@ -258,6 +258,7 @@ async function main() {
   // icons only since 28 Nov: the button is named "More options" (its word is gone)
   const moreBtn = ui && ui.filter((q) => /^More( options)?$/.test(label(q))).sort((a, b) => b.cy - a.cy)[0];
   if (moreBtn) { tapNode(moreBtn); await sleep(1500); ui = dump(); }
+  { const o = ui && find(ui, /^Player options/); if (o) { tapNode(o); await sleep(1500); ui = dump(); } }   // (the player's own rows are a step further in, 4n6)
   const upBtn = ui && find(ui, /^Up next$/i);
   if (upBtn) { tapNode(upBtn); await sleep(2000); }
   shot(S('11-up-next'));

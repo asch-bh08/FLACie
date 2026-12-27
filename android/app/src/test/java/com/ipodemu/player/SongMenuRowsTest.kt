@@ -1,6 +1,7 @@
 package com.ipodemu.player
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,6 +45,15 @@ class SongMenuRowsTest {
         val first = listOf(row("Move up", null).also { it.enabled = false }, row("Move to top", null).also { it.enabled = false }, row("Move down", null), row("Remove from playlist", null))
         assertEquals(listOf(false, false, true, true), SongMenuShort.bar(first).map { it.enabled })
         assertTrue(!first[0].under("x").enabled)
+    }
+
+    /** 4n6: Now Playing and Up next open the same menu as a list's row, and only add what belongs to them. */
+    @Test fun oneSongMenuEverywhere() {
+        fun src(name: String) = java.io.File("src/main/java/com/ipodemu/player/$name").readText()
+        assertTrue("openTrackSheet(app, nav, t, place = SheetItem(PlayerOptions.LABEL" in src("LivingSleeve.kt")); assertFalse("PlayerMoreSheet" in src("LivingSleeve.kt"))
+        assertTrue("openTrackSheet(app, n, p.second, upNextPlace(" in src("UpNextDrawer.kt"))
+        assertEquals("Player options", PlayerOptions.LABEL); assertEquals("Speed, sleep timer, sound, settings", PlayerOptions.WORDS)
+        assertEquals(listOf("Move to top", "Remove from the queue"), SongMenuShort.bar(listOf(row("Remove from the queue", null), row("Move to top", null))).map { it.label })
     }
 
     /** Song info draws each fact with its value; only the names were there (23 Dec). */

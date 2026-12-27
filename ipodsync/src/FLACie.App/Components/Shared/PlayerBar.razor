@@ -68,7 +68,7 @@
                     <button class="icon-btn" @onclick="ToggleBarMore" aria-label="More player options" aria-haspopup="menu" aria-expanded="@(barMore ? "true" : "false")" title="More"><Icon Name="more" /></button>
                     @if (barMore)
                     {
-                        <div class="menu bar-menu" role="menu">
+                        <div class="menu bar-menu" role="menu" aria-label="More player options">
                             <a role="menuitem" class="retro-link" href="/retro" aria-label="Retro" data-testid="bar-retro" @onclick="() => barMore = false"><Icon Name="retro" Size="18" /><span><b>Retro</b><small>Music players, a car stereo, a hi-fi…</small></span></a>
                             @* a narrow window or an upright tablet (761-1000 wide): shuffle and repeat leave the bar so every button fits, and wait here *@
                             <button role="menuitem" class="bar-narrow @(Player.Shuffle && !NoOrder ? "on" : "")" disabled="@NoOrder" @onclick="() => { Player.PressShuffle(); barMore = false; }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="18" /><span><b>Shuffle@(Player.Shuffle ? " (on)" : "")</b><small>Play this queue in any order</small></span></button>

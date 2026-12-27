@@ -1594,10 +1594,26 @@ window.flacie = (() => {
     if (!(el instanceof Element) || el.scrollLeft === 0 || !el.closest(".np.ls")) return;
     if (getComputedStyle(el).overflowX === "hidden") el.scrollLeft = 0;
   }, true);
-  // a song row's "..." menu closes on a click outside it or Escape: press its own toggle, which Blazor already handles
-  const closeRowMenu = () => document.querySelector(".track button[aria-expanded=true]")?.click();
-  document.addEventListener("pointerdown", e => { if (!e.target.closest(".track .menu, .track button[aria-expanded]")) closeRowMenu(); }, true);
-  document.addEventListener("keydown", e => { if (e.key === "Escape") closeRowMenu(); });
+  // one menu at a time (4n7): a press outside an open menu closes it, and so does opening another with the keyboard, by pressing the menu's own button, which Blazor
+  // handles. Not those that close themselves: with a layer behind them (.scrim; another menu's button can stand over that layer, and then it does count), or watched (watchOutside: Now Playing's, the bar's, the small pills)
+  const MENU = ".menu:not(.m-ghost), .pb-menu:not(.m-ghost), .dl-menu:not(.m-ghost), .account-menu:not(.m-ghost)", closed = new WeakMap();
+  const closeMenus = (at, self) => {
+    for (const m of document.querySelectorAll(MENU)) {
+      const host = m.parentElement, b = host && [...host.querySelectorAll(':scope > button[aria-expanded="true"]')].pop();
+      if (!b || m.contains(at) || b.contains(at) || self && host.querySelector(":scope > .scrim") && !at.closest?.('button[aria-haspopup="menu"]')) continue;
+      if (m.closest(".np-more, .bar-more, .chip-menu")) { if (!self) window.flacie.dismissOutside?.(at); continue; }
+      if (performance.now() - (closed.get(m) || -9999) < 1500) continue;   // (this very menu: pressed already, the server has not answered yet: a second press opened it again)
+      closed.set(m, performance.now()); b.click();
+    }
+  };
+  const byKeys = (e) => { const b = e.detail === 0 && e.isTrusted && e.target.closest?.('button[aria-haspopup="menu"]'); if (b) closeMenus(b, false); };
+  document.addEventListener("pointerdown", (e) => closeMenus(e.target, true), true);
+  document.addEventListener("click", byKeys, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { const b = document.querySelector('.menu:not(.m-ghost, .chip-pop, .bar-menu, .np-more *)')?.parentElement?.querySelector(':scope > button[aria-expanded="true"]'); if (b && !b.parentElement.querySelector(":scope > .scrim")) b.click(); } });
+  // a focus mark is for the keyboard (4n6): a menu opened with the mouse or a finger puts the focus in it too, and some browsers drew the ring round its first button
+  const how = (by) => { if (document.documentElement.dataset.by !== by) document.documentElement.dataset.by = by; };
+  document.addEventListener("pointerdown", () => how("pointer"), true);
+  document.addEventListener("keydown", (e) => { if (!["Control", "Shift", "Alt", "Meta"].includes(e.key)) how("keys"); }, true);
   // the page's More card closes itself on Escape while the focus is in it; after a choice in it the focus comes back a trip to the server later, and an Escape in
   // between was lost (25 Dec, the red 1z-playlists): then its own button is pressed
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.target?.closest?.(".page-buttons")) document.querySelector(".pb-more > button[aria-expanded=true]")?.click(); });
@@ -2365,8 +2381,11 @@ window.flacie = (() => {
     async npMenu(word) {
         const seen = (e) => e && e.getClientRects().length > 0;
         const find = async (look) => { for (let i = 0; i < 40; i++) { const e = look(); if (e) return e; await new Promise((r) => setTimeout(r, 50)); } return null; };
-        const item = () => [...document.querySelectorAll('.np [role="menuitem"]')].find((e) => seen(e) && e.textContent.trim().startsWith(word));
+        const item = () => [...document.querySelectorAll('.np .np-more [role="menuitem"]')].find((e) => seen(e) && e.textContent.trim().startsWith(word));
         if (!item()) (await find(() => [...document.querySelectorAll('.np .ls-more-btn')].find(seen)))?.click();
+        // the player's own rows and the song's rarer ones are a step further in (4m9)
+        const step = item() ? null : await find(() => item() || [...document.querySelectorAll(word === "Equaliser" ? ".np .sm-place" : ".np .sm-last")].find(seen));
+        if (step && !item()) step.click();
         const line = await find(item);
         if (!line) return;
         if (line.getAttribute('aria-expanded') !== 'true') line.click();
@@ -2840,11 +2859,13 @@ window.flacie = (() => {
       } else pop.style.setProperty('max-height', Math.max(120, Math.floor(below)) + 'px', 'important');
       pop.style.overflowY = 'auto';
     },
+    /** Another menu is opened with the keyboard: the watched one goes, as for a press outside it. */
+    dismissOutside(at) { if (outside && !at.closest(outside.selector)) outside.down({ target: at }); },
     watchOutside(selector, ref) {
       window.flacie.unwatchOutside();
       const down = e => { if (!e.target.closest(selector)) ref.invokeMethodAsync("Dismiss").catch(() => { }); };
       const key = e => { if (e.key === "Escape") ref.invokeMethodAsync("Dismiss").catch(() => { }); };
-      outside = { down, key };
+      outside = { down, key, selector };
       // after the click that opened it has finished, or it would close at once
       setTimeout(() => { if (outside && outside.down === down) { document.addEventListener("pointerdown", down, true); document.addEventListener("keydown", key); } }, 0);
     },
@@ -4262,7 +4283,7 @@ window.flacie.recogniseLive = async (net, tab) => {
 (() => {
   const ROLL = [".bar-text b", ".bar-text small", ".rn-text b", ".dd-val", ".graph-song b", ".graph-song small", ".dl-activity span", ".home-hero-actions .carry-title",
     ".home-now-text b", ".home-now-text > span", ".car-artist", ".frame-title", ".ls-where", ".ls-artist", ".dj-bar-dj span",
-    ".ls-peek b", ".ls-side-song b", ".ls-side-song small", ".nps-head b", ".nps-head small", ".orbit-title", ".orbit-sub", ".opair-title", ".opair-sub",
+    ".ls-peek b", ".ls-side-song b", ".ls-side-song small", ".orbit-title", ".orbit-sub", ".opair-title", ".opair-sub",
     ".vdial-stats dd", ".pl-stats dd", ".odial-label-text b", ".odial-label-text small", ".ocap-text small"].join(",");
   const SPEED = 28, WAIT = 1600;   // px a second; ms still at each end
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
@@ -4312,7 +4333,7 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
    below it, or above when there is no room, kept on screen, and it grows out of that button ---- */
 (() => {
   const place = (m) => {
-    const host = m.parentElement; if (!host || m.closest(".np, .ls") || innerWidth <= 760) return;   // Now Playing places its own; a phone width gets a sheet
+    const host = m.parentElement; if (!host || innerWidth <= 760 || m.closest(".np, .ls") && !m.matches(".song-sheet")) return;   // Now Playing's small ones are placed by its own rules; a phone width gets a sheet
     const btn = [...host.querySelectorAll(':scope > [aria-expanded="true"], :scope > .k-plus')].pop() || host.querySelector('[aria-expanded="true"]');
     if (!btn) return;
     // (the button by its own size: under the mouse it is drawn a few pixels bigger and higher (moves.js), and the menu jumped by those when it was placed again)

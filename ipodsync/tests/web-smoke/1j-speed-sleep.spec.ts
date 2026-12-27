@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { playerOptions } from './player-options';
 
 // Speed, sleep timer, volume levelling and fade between songs in the full-screen player: three pills (Speed, Sleep timer, Sound) that open short menus above them,
 // and skip back 10 / forward 30 for long items.
@@ -25,7 +26,7 @@ async function playLab(page: Page) {
 
 const rate = (page: Page) => page.evaluate(() => (window as any).flacie.rate() as number);
 // owner, 12 Dec: the Options strip is gone; speed, the sleep timer and the sound are rows of ⋯ More, on a phone as on a PC
-const menu = (page: Page) => page.locator('.np-menu.nps:not(.m-ghost)');
+const menu = (page: Page) => page.locator('.np-more .song-sheet:not(.m-ghost)');
 const pill = (page: Page, label: string) => menu(page).getByRole('menuitem', { name: new RegExp('^' + label) });
 async function closeMore(page: Page) {
   if (!(await menu(page).isVisible())) return;
@@ -33,9 +34,8 @@ async function closeMore(page: Page) {
   await expect(menu(page)).toBeHidden();
 }
 async function openMore(page: Page) {
-  if (await menu(page).isVisible()) return;
-  await page.locator('.ls-more-btn:visible').first().click();
-  await expect(menu(page)).toBeVisible();
+  if (!(await menu(page).isVisible())) { await page.locator('.ls-more-btn:visible').first().click(); await expect(menu(page)).toBeVisible(); }
+  await playerOptions(page, 3_000);   // (4m9: the song's own menu first, the player's rows one step further; a menu that was just closing is opened again by who asked)
 }
 const says = async (page: Page, label: string, value: string | RegExp) => {
   // (a choice just made may still be closing the menu: then it is opened again)
@@ -67,13 +67,13 @@ test.use({ viewport: { width: 390, height: 844 } });
 const loopSong = (page: Page) => page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
 
 test.describe.serial('speed and sleep', () => {
-  test('speed, the sleep timer, the sound and the equaliser are rows of the one ⋯ menu, and the Options button is gone', async ({ page }) => {
+  test('speed, the sleep timer, the sound and the equaliser are rows under Player options in the one ⋯ menu, and the Options button is gone', async ({ page }) => {
     test.setTimeout(120_000);
     await signIn(page);
     await playLab(page);
     await expect(page.getByRole('button', { name: 'Options', exact: true })).toHaveCount(0);
     await openMore(page);
-    for (const n of ['Speed', 'Sleep timer', 'Sound', 'Equaliser', 'Rate']) await expect(pill(page, n)).toBeVisible();
+    for (const n of ['Speed', 'Sleep timer', 'Sound', 'Equaliser']) await expect(pill(page, n)).toBeVisible();
     await says(page, 'Speed', '1x'); await says(page, 'Sleep timer', 'off'); await says(page, 'Sound', 'even out');
     // pictures for a person to look at (test-results is not kept)
     await page.screenshot({ path: 'test-results/icons.png' });
@@ -157,6 +157,7 @@ test.describe.serial('speed and sleep', () => {
 
   test('fade between songs fades the start of the first track of an album and is off by default', async ({ page }) => {
     test.setTimeout(120_000);
+    await loopSong(page);   // (the album's first song has to stay on while the menu is gone through)
     await signIn(page);
     await playLab(page);
     const gain = () => page.evaluate(() => (window as any).flacie.xfade() as number);

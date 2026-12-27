@@ -362,7 +362,7 @@
   .ls-dock-r { display: flex; align-items: center; justify-content: flex-end; gap: 4px; grid-column: 3; min-width: 0; }
   .ls-dock .ls-heart { width: 46px; height: 46px; border-radius: 23px; }
   .ls-dock .np-more .menu { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; }
-  .ls-dock .chip-pop, .ls-dock .menu { top: auto !important; bottom: calc(100% + 8px) !important; }
+  .ls-dock .chip-pop, .ls-dock .menu:not(.song-sheet) { top: auto !important; bottom: calc(100% + 8px) !important; }
   /* the transport sits in the middle of the bar (it stays where it is in the page for the phone) */
   .ls-body { position: static; padding-bottom: 8px; }
   .ls-transport { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: auto; z-index: 4; }
@@ -544,7 +544,6 @@ body.np-open .dj-bar { display: none; }
   .ls-dock .ls-tile-eq .chipbtn { width: auto; min-width: 76px; padding: 0 12px; }
   .ls-tile-eq .chipbtn span { max-width: 96px; white-space: normal; text-align: center; line-height: 1.15; }
   .ls-dock .menu-val { margin-left: auto; padding-left: 12px; opacity: .65; font-size: var(--k-type-meta); }
-  .ls-dock .np-menu .stars.sub { display: flex; gap: 2px; padding: 4px 12px 8px; }
 
   /* Sound: hover (or click / Tab) opens the volume as a tall slider in the cover's colour beside bars that move with the music */   /* the gap the pointer crosses to reach the pop-up */
   @keyframes ls-eqb { from { height: 15%; } to { height: 95%; } }
@@ -1006,17 +1005,6 @@ body.np-open .dj-bar { display: none; }
 /* (the four tiles are icons only since 28 Nov, owner: "…"; their names are their labels and tooltips)
    ==== One More (owner, 28 Nov: "ONE APP"): Now Playing's More is the phone's sheet on the web too: the song at the top, four … Song, Playback and More, each row an icon and its word, a value at the right ==== */
 .menu.nps { width: min(420px, calc(100vw - 24px)); min-width: 0; max-height: min(82vh, 720px); padding: 14px 10px 10px; border-radius: 22px; overflow-y: auto; }
-.nps-head { display: flex; align-items: center; gap: 14px; padding: 2px 10px 12px; }
-.nps-head .cover { flex: none; width: 56px !important; height: 56px !important; border-radius: 10px; overflow: hidden; }
-/* a song's menu opened from inside a card whose own cover rules reach every cover in it (Search's Top result made it 380 px and hid the song's name,
-   5 Dec): the menu's small cover stays small wherever it opens */
-.nps-head .cover:not(#nps-none) { width: 56px !important; height: 56px !important; aspect-ratio: auto; box-shadow: none; border-radius: 10px; }
-.nps-head .nps-art { position: relative; flex: none; display: block !important; }
-.nps-head .nps-art i { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--accent); color: var(--on-accent, #1a120c); }
-.nps-head > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.nps-head b { font: 400 24px/1.1 var(--k-serif, Georgia, serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: clip; }
-.nps-head b i { font-style: italic; }
-.nps-head small { font: var(--k-type-meta)/1.3 var(--k-sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .nps-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 4px 4px; }
 .menu.nps .nps-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 60px; margin: 0; padding: 0;
   border: 0; border-radius: 18px; background: var(--k-glass, #ffffff12); color: var(--ink); text-align: center; font: 600 var(--k-type-meta)/1.15 var(--k-sans); white-space: normal; }
@@ -1035,15 +1023,6 @@ body.np-open .dj-bar { display: none; }
 .menu.nps > .has-sub { justify-content: flex-start; }
 .menu.nps > .has-sub .chev { margin-left: auto; }
 .menu.nps > .has-sub .menu-val + .chev { margin-left: 8px; }
-/* a phone-width window (or a tablet upright): a sheet from the foot of the screen with a handle, the player dimmed behind it, as on the phone */
-@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  .ls .menu.np-menu.nps { position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto; max-width: 640px;
-    margin: 0 auto; max-height: 86dvh; padding: 26px 12px calc(env(safe-area-inset-bottom, 0px) + 14px); border-radius: 24px 24px 0 0; z-index: 90;
-    box-shadow: 0 0 0 100vmax #00000099; transform: none; animation-name: nps-up; }
-  .ls .menu.np-menu.nps::before { content: ""; position: absolute; left: 50%; top: 9px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: #ffffff40; }
-}
-@keyframes nps-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .ls .menu.np-menu.nps { animation: none; } }
 /* New playlist, first in Add to playlist… (as on the phone) */
 .menu .menu-new { display: flex; gap: 8px; align-items: center; padding: 6px 12px 6px 46px; }
 .menu .menu-new input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--k-rim, #ffffff24); border-radius: 12px; background: transparent; color: var(--ink); font: inherit; font-size: 15px; }
@@ -1675,8 +1654,7 @@ body.np-open .dj-bar { display: none; }
 /* (the words under an opened graph end clear of the panel's faded bottom edge: 17 Dec, 2a5) */
 .ls.viz-tab .ls-panel { -webkit-mask-image: linear-gradient(180deg, transparent, #000 20px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(180deg, transparent, #000 20px, #000 calc(100% - 22px), transparent); }
 
-/* which song a menu is for (owner, 20 Dec, 3k5: "…"): the song menu's head is a lit
-   card with a ring in the accent and says so, the name wraps (never "…"); the row whose menu is open keeps the same ring (the phone's HeldSong) */
+/* (no head and no ring round the row it was opened from: the menu starts with its buttons, 4n6) */
 /* The song menu (4d7, picked 23 Dec, C): panels, each its own card. On a PC they stand side by side, the menu itself on the right where its button is; on a
    phone's width it is one sheet that shows the last one opened, with a way back */
 .menu.nps.song-sheet { width: auto; max-width: none; padding: 0; gap: 8px; flex-direction: row-reverse; align-items: flex-start; overflow: visible; background: none !important; box-shadow: none !important; }
@@ -1697,7 +1675,11 @@ body.np-open .dj-bar { display: none; }
 .sm-r.open, .sm-r.sm-last { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 @media (hover: hover) { button.sm-r:not(:disabled):hover, a.sm-r:hover, .sm-bar button:not(:disabled):hover, .sm-back:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
 .sm-r:focus-visible, .sm-bar button:focus-visible, .sm-back:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-.sm-last { margin-top: 8px; padding-block: 8px; } .sm-last small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--dim); }
+/* opened with the mouse or a finger no button in a menu wears the keyboard's mark (4n6; flacie.js says which it was) */
+:root[data-by="pointer"] [role="menu"]:focus-visible, :root[data-by="pointer"] [role="menu"] :is(button, a):focus-visible { outline: none !important; }
+.sm-place { margin-top: 8px; padding-block: 8px; } .sm-place small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
+.sm-place + .sm-last { margin-top: 2px; }
+.sm-last { margin-top: 8px; padding-block: 8px; } .sm-last small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
 .sm-p:focus { outline: none; }
 .sm-r.sm-rate { padding-block: 0; padding-right: 2px; } .sm-r.sm-rate > span:not(.stars) { flex: none; } .sm-rate .stars { display: flex; margin-left: auto; } .sm-rate .star { display: grid; place-items: center; width: 34px; height: 44px; padding: 0; }
 /* Play next, Add to queue and Add to playlist, big and side by side over the rows (4h8, 4i1) */
@@ -1711,6 +1693,9 @@ body.np-open .dj-bar { display: none; }
 .sm-sub { width: min(330px, 100vw - 24px); } .sm-sub .menu-new { padding: 6px 4px 8px; } .menu.nps .sm-sub button.pl-pick { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 5px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: 500 15px/1.2 var(--k-sans); text-align: left; }
 .menu.nps .sm-sub :is(.sub, .song-facts) { padding-left: 10px !important; } .sm-sub :is(.mb, .menu-ask) { padding: 4px 10px 10px; }
 @media (hover: hover) { .menu.nps .sm-sub button.pl-pick:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
+/* what belongs to the player, in the song menu Now Playing opens (4m9): the same rows, a choice under one stands in under its word */
+.sm-is-np { width: min(360px, 100vw - 24px); } .np-rows { display: flex; flex-direction: column; } .np-rows > .nps-label:first-child { padding-top: 6px; }
+.np-rows > .sub:not(#nps-none) { padding-left: 46px !important; } .np-rows .sm-r.sel { font-weight: 700; } .np-rows .menu-val + .chev { margin-left: 8px; } .np-rows .sm-r > .chev:not(.menu-val + .chev) { margin-left: auto; }
 /* a PC: the menu itself says what is open, so a way back is only needed where a panel hides the one before it */
 .song-sheet h3.sm-name:not(#nps-none) { display: none; margin: 0 0 4px; padding: 12px 10px 11px; font: 400 23px/1.1 var(--k-serif, Georgia, serif); letter-spacing: normal; text-transform: none; color: inherit; opacity: 1; }
 @media (min-width: 761px) { .sm-back { display: none; } .song-sheet h3.sm-name:not(#nps-none) { display: block; } }
@@ -1724,14 +1709,8 @@ body.np-open .dj-bar { display: none; }
 @media (max-width: 360px) { .sm-rate { gap: 10px; } .sm-rate .star { width: 36px; } }
 /* the smallest phones: the whole short menu in sight, More for this song too */
 @media (max-width: 760px) and (max-height: 640px) {
-  .menu.nps.song-sheet { max-height: 94vh; padding-top: 18px; /* fit: ok, a sheet lies over the bar */ } .sm-r { min-height: 45px; } .menu.nps .sm-two .nps-tile { min-height: 66px; } .song-sheet .sm-root .nps-head { margin-bottom: 4px; padding: 5px 8px; } .song-sheet .sm-root .nps-head .cover:not(#nps-none) { width: 46px !important; height: 46px !important; } .sm-last { margin-top: 4px; padding-block: 5px; }
+  .menu.nps.song-sheet { max-height: 94vh; padding-top: 18px; /* fit: ok, a sheet lies over the bar */ } .sm-r { min-height: 45px; } .menu.nps .sm-two .nps-tile { min-height: 66px; } .sm-last { margin-top: 4px; padding-block: 5px; }
 }
-.song-sheet .nps-head { margin: 0 0 8px; padding: 8px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }
-.song-sheet .nps-head .cover:not(#nps-none) { width: 52px !important; height: 52px !important; border-radius: 9px; }
-.song-sheet .nps-head small { white-space: normal; overflow-wrap: anywhere; }
-.song-sheet .nps-head b { white-space: normal; overflow-wrap: anywhere; font-size: 21px; }
-.nps-head .nps-for { display: block; font: 700 11px/1.2 var(--k-sans, sans-serif); font-style: normal; color: var(--np-accent, var(--accent)); }
-ol.tracks > li.track.held { border-radius: 16px; background: color-mix(in srgb, var(--np-accent, var(--accent)) 18%, transparent) !important; box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }
 
 /* a phone on its side, 761 px and wider: the cover beside the title, as on the narrower ones (above the title it had 44 px left) (3h3a) */
 @media (min-width: 761px) and (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {

@@ -52,10 +52,10 @@ test('Back closes the player\'s More menu first, then the player', async ({ page
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await expect(page.locator('.ls-names h2')).toBeVisible(); await page.waitForTimeout(1200);
   await page.locator('.ls-dock .np-more button').first().click();
-  await expect(page.locator('.np-menu')).toBeVisible();
+  await expect(page.locator('.np-more .song-sheet')).toBeVisible();
   await page.waitForTimeout(300);
   await page.goBack();
-  await expect(page.locator('.np-menu')).toHaveCount(0);
+  await expect(page.locator('.np-more .song-sheet')).toHaveCount(0);
   await page.waitForTimeout(500);
   await expect(page.locator('.ls-names h2')).toBeVisible();
   await page.goBack();

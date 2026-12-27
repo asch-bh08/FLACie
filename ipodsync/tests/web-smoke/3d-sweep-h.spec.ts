@@ -46,7 +46,7 @@ test('S10: on live radio, Add to playlist puts in the song on air, not the stati
   await page.getByRole('button', { name: 'Open Now Playing' }).first().click();
   await expect(page.locator('.ls-names h2')).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'More options' }).first().click();
-  const menu = page.getByRole('menu', { name: 'More for this song' });
+  const menu = page.locator('.np-more .song-sheet:not(.m-ghost)');
   await expect(menu).toBeVisible();
   await menuUp(page);
   await menu.getByRole('menuitem', { name: 'Add to playlist' }).click();

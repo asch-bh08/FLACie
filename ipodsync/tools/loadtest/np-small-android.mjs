@@ -165,7 +165,7 @@ const wallTo = async (u, there, down = false) => {
 async function visualisers(size) {
   let u = await openNowPlaying(); if (!u) { check(`${size}, 4j0: Now Playing opens`, false, words(dump())); return; }
   const button = (v) => v.find((x) => /^(Visuals|Visualisers)$/.test(label(x)));
-  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); u = await read(); }
+  if (!button(u)) { const more = find(u, /^More options$/); if (more) { tapNode(more); await sleep(1500); const o = (await read()).find((x) => /^Player options/.test(label(x))); if (o) { tapNode(o); await sleep(1500); } u = await read(); }
     // with big text on the smallest phone the sheet lists Visualisers below what it shows at first: scrolled to (25 Dec)
     for (let i = 0; i < 6 && !button(u); i++) { drag(W / 2, H * .85, W / 2, H * .55); await sleep(900); u = await read(); } }
   const b = button(u); if (b) { tapNode(b); await sleep(2500); }

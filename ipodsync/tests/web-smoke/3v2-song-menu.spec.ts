@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
+import { playerOptions } from './player-options';
 
 // 3v2 (22 Dec), more controls no test pressed: a song menu's Go to artist and Go to album, and Now Playing's Lyrics early, Lyrics late and Reset.
 test.use({ actionTimeout: 10_000 });
@@ -25,7 +26,7 @@ test('Lyrics early and late move the words, are kept for the song, and Reset put
   await page.locator('.player button[aria-label^="Pause"]').first().click();   // (3 s songs: hold it here)
   await page.locator('.player .bar-song').click();
   await page.getByRole('tab', { name: 'Lyrics' }).click();
-  await page.locator('.ls [aria-label="More options"]:visible').last().click(); await page.getByRole('menuitem', { name: /Lyrics timing/ }).click();   // out of the way until asked for (3z5)
+  await page.locator('.ls [aria-label="More options"]:visible').last().click(); await playerOptions(page); await page.getByRole('menuitem', { name: /Lyrics timing/ }).click();   // out of the way until asked for (3z5)
   const early = page.getByTestId('lyrics-early'), late = page.getByTestId('lyrics-late'), now = page.locator('.ls-sync-now');
   await early.click();
   await expect(now).toContainText('later');

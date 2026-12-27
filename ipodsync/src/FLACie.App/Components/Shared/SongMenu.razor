@@ -1,22 +1,24 @@
 @inherits UserComponent
-@* The song menu, the one every song list uses (TrackList, Songs). Items and words are the phone's (openTrackSheet) and docs/plans/one-app-words.md.
+@* The song menu, the one every song list and Now Playing use (4m9): the same buttons everywhere, and only what belongs to the place (Move, Remove, the player's own rows) is added. Items and words are the phone's (openTrackSheet) and docs/plans/one-app-words.md.
    Short first (4d7, picked 23 Dec, mockup C): the seven everyday actions, three of them big (4h8, 4i1), then More for this song with everything else. On a PC it opens beside the menu, and
    what a row there opens beside that; on a phone's width each is a page of its own with a way back (living-sleeve.css .sm-p). *@
 <div class="menu nps song-sheet @(sub.Length > 0 ? "d3" : more ? "d2" : "")" @ref="menuEl" role="menu" data-direct="@(direct ? "1" : null)" aria-label="@("More for " + Song.Title)" @onkeydown="Key">
 <div class="sm-p sm-root" role="none">
-    @* which song this menu is for: its cover with the song icon on the corner, no line of words above (3n9); lit as a card saying which song this menu is for (owner, 20 Dec, 3k5: "…") *@
-    <div class="nps-head" role="group" aria-label="@("This menu is for " + Song.Title)"><span class="nps-art"><Cover ArtKey="@(Art.KeyFor(Song))" Size="56" /><i><Icon Name="note" Size="12" /></i></span><span><b>@Lead(Song.Title)<i>@Last(Song.Title)</i></b><small>@(string.Join(" · ", new[] { Song.Artist, Song.Album }.Where(x => x.Length > 0)))</small></span></div>
+    @* (no head: the menu starts with its buttons, and which song it is for is its name to a screen reader, 4n6) *@
+    @if (LiveRadio.IsLive(Song)) { @* a station that names no song: only what belongs to the player *@ @Place }
+    else
+    {
     @* the three done most, big and side by side, as the menu before this one had them (4h8, 4i1) *@
     <div class="nps-tiles sm-two" role="none">
-    <button role="menuitem" class="nps-tile" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="24" /><span>Play next</span></button>
-    <button role="menuitem" class="nps-tile" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="24" /><span>Add to queue</span></button>
+    <button role="menuitem" class="nps-tile" disabled="@NotHere" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="24" /><span>Play next</span></button>
+    <button role="menuitem" class="nps-tile" disabled="@NotHere" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="24" /><span>Add to queue</span></button>
     <button role="menuitem" class="nps-tile @(sub == "pl" ? "open" : "")" aria-expanded="@(sub == "pl" ? "true" : "false")" @onclick='() => Sub("pl")' aria-label="Add to playlist" title="Add to playlist"><Icon Name="plus" Size="24" /><span>Add to playlist</span></button>
     </div>
-    @{ var liked = Session.IsFavorite(Song); }
+    var liked = Session.IsFavorite(Song);
     <button role="menuitem" class="sm-r @(liked ? "on" : "")" @onclick="() => { Toast.Hearted(Session, Song, SaveProfile); Close(); }" aria-label="@(liked ? "Remove from liked songs" : "Add to liked songs")" title="@(liked ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(liked ? "heart-fill" : "heart")" Size="20" /><span>@(liked ? "Liked" : "Like")</span></button>
     <a role="menuitem" class="sm-r" href="/artist/@Uri.EscapeDataString(ArtistKey)" @onclick="() => GoTo(true)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@ArtistKey</small></a>
     @if (Song.Album.Length > 0) { <a role="menuitem" class="sm-r" href="/album/@Uri.EscapeDataString(Song.AlbumKey)" @onclick="() => GoTo(false)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@Song.Album</small></a> }
-    <button role="menuitem" class="sm-r" @onclick='async () => { Close(); await Sharing.ShareAsync(Session, "song", Song.Title, [Song]); }'><Icon Name="share" Size="20" />Share</button>
+    <button role="menuitem" class="sm-r" disabled="@NotHere" @onclick='async () => { Close(); await Sharing.ShareAsync(Session, "song", Song.Title, [Song]); }'><Icon Name="share" Size="20" />Share</button>
     @if (OnMove is not null || OnRemove is not null)
     {
         @* in a list of your own: where it stands and out of it, always in sight *@
@@ -30,7 +32,9 @@
             @if (OnRemove is not null) { <button role="menuitem" class="danger" aria-label="Remove from playlist" title="Remove from playlist" @onclick="() => { OnRemove(); Close(); }"><Icon Name="x" Size="20" /><span>Remove</span></button> }
         </div>
     }
+    @if (Place is not null) { <button role="menuitem" class="sm-r sm-place @(sub == "np" ? "open" : "")" aria-expanded="@(sub == "np" ? "true" : "false")" aria-label="@PlaceName" @onclick='() => Sub("np")'><Icon Name="sliders" Size="20" /><span>@PlaceName<small>@PlaceWords</small></span><i class="sm-ch" aria-hidden="true"><Icon Name="chevron-right" Size="18" /></i></button> }
     <button role="menuitem" class="sm-r sm-last @(more ? "open" : "")" aria-expanded="@(more ? "true" : "false")" aria-label="More for this song" @onclick="ToggleMore"><Icon Name="more" Size="20" /><span>More for this song<small>@(Player.Dj is null ? "Save, radio, rate, info" : "Save, radio, rate, the DJ, info")</small></span><i class="sm-ch" aria-hidden="true"><Icon Name="chevron-right" Size="18" /></i></button>
+    }
 </div>
 @if (more)
 {
@@ -38,7 +42,7 @@
     <button type="button" class="sm-back" aria-label="Back" @onclick="() => more = false"><Icon Name="back" Size="20" /><span>More for this song</span></button><h3 class="sm-name">More for this song</h3>
     <button role="menuitem" class="sm-r" @onclick="RadioFromSong" disabled="@radioBusy"><Icon Name="radio" Size="20" />Start a radio from this</button>
     @* "Save the file", not "Download": Download means getting a song for the library (item 37, owner: two names for two jobs) *@
-    <a role="menuitem" class="sm-r" href="/stream?p=@Uri.EscapeDataString(Song.Path)" download="@FileName(Song)" title="Save this song's file to this computer" @onclick="Close"><Icon Name="download" Size="20" />Save the file</a>
+    @if (!NotHere) { <a role="menuitem" class="sm-r" href="/stream?p=@Uri.EscapeDataString(Song.Path)" download="@FileName(Song)" title="Save this song's file to this computer" @onclick="Close"><Icon Name="download" Size="20" />Save the file</a> }
     @* the remix studio: FLACie's own versions of the song (bass boosted, slowed, sped up), heard at once on the song itself (3r1) *@
     @if (Remixer is { } rx && rx.CanMake(Session, Song))
     {
@@ -57,7 +61,7 @@
 }
 @if (sub.Length > 0)
 {
-<div class="sm-p sm-sub" role="group" aria-label="@SubName" @key="sub">
+<div class="sm-p sm-sub sm-is-@sub" role="group" aria-label="@SubName" @key="sub">
     <button type="button" class="sm-back" aria-label="Back" @onclick="Back"><Icon Name="back" Size="20" /><span>@SubName</span></button><h3 class="sm-name">@SubName</h3>
     @if (sub == "pl")
     {
@@ -84,6 +88,7 @@
         <button role="menuitem" class="sm-r" @onclick='() => { Feedback.LessLikeThis(Session, Song); Toast.Show($"Fewer songs like “{Song.Title}”"); Close(); }'>Less like this</button>
         <button role="menuitem" class="sm-r" @onclick="Never">Never pick this song</button>
     }
+    else if (sub == "np") { @Place }
     else if (sub == "dj") { <DjSongMenu Player="Player" Session="Session" Song="Song" OnDone="Close" /> }
     else if (sub == "mb") { <MusicBrainzMatch Track="Song" /> }
     else if (sub == "hi")
@@ -108,15 +113,23 @@
     [Parameter] public Action? OnNever { get; set; }
     /// <summary>Choosing several songs; only lists that can do it offer it.</summary>
     [Parameter] public Action? OnSelect { get; set; }
+    /// <summary>What belongs to the place alone, as a step of its own (Now Playing: speed, sleep timer, sound, settings).</summary>
+    [Parameter] public RenderFragment? Place { get; set; }
+    [Parameter] public string PlaceName { get; set; } = "";
+    [Parameter] public string PlaceWords { get; set; } = "";
+    /// <summary>A song named on the radio that the library doesn't have: it can be liked and kept in a playlist, not played or saved from here.</summary>
+    bool NotHere => Song.Path.StartsWith("catalog:", StringComparison.Ordinal);
     /// <summary>The sub-menu to open with (the row's "+": "pl", add to a playlist).</summary>
     [Parameter] public string StartSub { get; set; } = "";
     protected override void OnInitialized() { base.OnInitialized(); sub = StartSub; direct = sub.Length > 0; }
-    ElementReference menuEl;
+    ElementReference menuEl; string? wears;
     // the menu wears its own song's cover colours, not those of the song playing (owner, 15 Dec, 1o1)
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
-        if (!firstRender || Art.KeyFor(Song) is not { Length: > 0 } key) return;
+        // (in Now Playing the next song can start under the open menu: it is that song's menu then)
+        if (Art.KeyFor(Song) is not { Length: > 0 } key || key == wears) return;
+        wears = key;
         try { await Js.InvokeVoidAsync("flacie.npAccent", menuEl, "/art/" + Uri.EscapeDataString(CoverOverrides.Map(key) ?? key) + "?v=3"); } catch (Exception) { }
     }
     [Inject] IDownloads Downloads { get; set; } = default!;
@@ -132,9 +145,9 @@
     bool more, direct;   // (direct: opened straight on a step, by the row's +; Back then closes it)
     void ToggleMore() { direct = false; more = !more; sub = ""; }
     void Back() { direct = false; sub = ""; }
-    string SubName => sub switch { "pl" => "Add to playlist", "info" => "Song info", "nope" => "Not for me", "dj" => "The DJ and this song", "mb" => "Fix the match", "hi" => "Hi-Res version", _ => "" };
+    string SubName => sub switch { "pl" => "Add to playlist", "info" => "Song info", "nope" => "Not for me", "dj" => "The DJ and this song", "np" => PlaceName, "mb" => "Fix the match", "hi" => "Hi-Res version", _ => "" };
     // Left goes one step back, as in any menu with more beside it
-    void Key(KeyboardEventArgs e) { if (e.Key != "ArrowLeft" || sub == "pl" || sub == "mb") return; if (sub.Length > 0) sub = ""; else more = false; }
+    void Key(KeyboardEventArgs e) { if (e.Key != "ArrowLeft" || sub is "pl" or "mb" or "np") return; if (sub.Length > 0) sub = ""; else more = false; }
     string sub = "", newName = "";
     void NewPlaylist()
     {
@@ -145,7 +158,7 @@
     string ArtistKey => Song.PageArtist;
     // administrators only: a Hi-Res copy of a song already in the library (saved beside it; the normal download runs instead only when asked for from Search)
     bool HiResAllowed => AdminAccess.Is(Session, Conf) && Downloads.Allowed && Session.Services.SoulseekReady && !Song.Path.Contains("[Hi-Res]", StringComparison.OrdinalIgnoreCase);
-    void Sub(string which) { direct = false; sub = sub == which ? "" : which; if (which == "pl") more = false; }
+    void Sub(string which) { direct = false; sub = sub == which ? "" : which; if (which is "pl" or "np") more = false; }
     Task Close() => OnClose.InvokeAsync();
     static string FileName(Track t) => string.Concat($"{t.Artist} - {t.Title}".Split(Path.GetInvalidFileNameChars())) + (MediaInfo.FromExtension(t.FilePath ?? "") is { Length: > 0 } e ? "." + e : "");
     bool radioBusy;
@@ -182,8 +195,5 @@
         Session.SetRating(Song, stars); SaveProfile();
         if (Song.JellyfinId is { Length: > 0 } id && Session.Jellyfin is { } a) _ = Task.Run(async () => { try { await Jellyfin.SetRatingAsync(a, id, stars); } catch { } });
     }
-    // the title's last word in italics (design I), as Now Playing and its More
-    static string Lead(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? "" : s[..(i + 1)]; }
-    static string Last(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? s : s[(i + 1)..]; }
     void GetHiRes() { _ = Close(); Downloads.Song(Session, new CatalogSong(Song.Artist, Song.Title, Song.Album, null, Song.DurationMs, Song.TrackNo, Song.DiscNo), true, false); }
 }

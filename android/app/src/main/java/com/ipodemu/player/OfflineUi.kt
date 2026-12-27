@@ -228,7 +228,7 @@ fun DownloadsScreen(nav: PlayerNav) {
                 nav.sheet = SheetSpec("Remove “${s.list.name}”?", s.list.detail, listOf(
                     SheetItem("Remove", Glyph.CLOSE) { s.keptId?.let { m.setKept(it, false) }; s.paths.forEach { m.remove(it) } }, SheetItem("Keep it", Glyph.CHECK) { }))
             },
-        ))
+        )).also { it.menu = true }
     }
     @Composable fun shelfRow(s: Shelf) {
         IpodRow({ nav.push(s.to) }, onLong = { rowSheet(s) }, height = 64.dp,

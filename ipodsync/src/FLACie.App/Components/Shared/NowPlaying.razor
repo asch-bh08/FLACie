@@ -394,7 +394,7 @@
                             <button class="ls-slot @(tab == "lyrics" ? "on" : "")" data-help="lyrics" @onclick='() => Open("lyrics")' aria-label="Lyrics" title="Lyrics"><Icon Name="lyrics" Size="24" /></button>
                             <button class="ls-slot ls-slot-viz @(tab == "viz" ? "on" : "")" @onclick='() => Open("viz")' aria-label="Visualisers" title="Visualisers"><Icon Name="wave" Size="24" /></button>
                             <button class="ls-slot ls-slot-info @(tab == "info" ? "on" : "")" @onclick='() => Open("info")' aria-label="Info" title="Info"><Icon Name="info" Size="24" /></button>
-                            @MoreMenu("p", t)
+                            @MoreMenu("p foot", t)
                         </div>
                         @if (tab != "queue" && Player.Repeat != 2 && AfterThis is { } nx2)
                         {
@@ -544,19 +544,11 @@
     }
 
     // the "..." menu: closes on a click anywhere outside it or Escape (flacie.watchOutside calls Dismiss)
-    [Inject] MakeVersion Versions { get; set; } = default!;
-    bool more, plOpen, nopeOpen, djOpen, opts, soundOpen, eqOpen; string moreAt = "w";
+    bool more, opts, soundOpen, eqOpen; string moreAt = "w";
     // one sub-menu open at a time, so the menu never grows past the screen
-    bool rateOpen, speedOpen, sleepOpen;
-    void Sub(ref bool which) { var was = which; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = soundOpen = eqOpen = false; which = !was; }
+    bool speedOpen, sleepOpen;
+    void Sub(ref bool which) { var was = which; speedOpen = sleepOpen = soundOpen = eqOpen = false; which = !was; }
     async Task Sleep(Task work) { await work; CloseMore(); }
-    [Inject] JellyfinClient RateJf { get; set; } = default!;
-    // kept in the profile and written to Jellyfin when the song is a Jellyfin one (best effort)
-    void Rate(Track t, int stars)
-    {
-        Session.SetRating(t, stars); SaveProfile();
-        if (t.JellyfinId is { Length: > 0 } id && Session.Jellyfin is { } a) _ = Task.Run(async () => { try { await RateJf.SetRatingAsync(a, id, stars); } catch { } });
-    }
     [JSInvokable] public void Dismiss() => InvokeAsync(() => { CloseMore(); StateHasChanged(); });
     // decided as the menu opens, for the song it is about: the words arriving took the row away, and every row under it moved up under the finger (24 Dec, 3f7)
     (string Key, bool Show)? timingRow;
@@ -568,8 +560,8 @@
     }
     async Task ToggleMore(string at)
     {
-        more = !(more && moreAt == at); moreAt = at; timingRow = null; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = false;
-        if (more && self is not null) { try { await Js.InvokeVoidAsync("flacie.watchOutside", ".np-more." + at, self); } catch (Exception) { } }
+        more = !(more && moreAt == at); moreAt = at; timingRow = null; speedOpen = sleepOpen = soundOpen = eqOpen = false;
+        if (more && self is not null) { try { await Js.InvokeVoidAsync("flacie.watchOutside", ".np-more." + at.Replace(' ', '.'), self); } catch (Exception) { } }
         else { try { await Js.InvokeVoidAsync("flacie.unwatchOutside"); } catch (Exception) { } }
     }
     // a link out of the player keeps its #now-playing history entry, so Back returns to the full-screen player you came from
@@ -601,17 +593,7 @@
         CloseMore();
         try { await Js.InvokeVoidAsync("flacie.npGo", "/car"); } catch (Exception) { await OnClose.InvokeAsync(); Nav.NavigateTo("/car"); }
     }
-    string newName = "";
-    // New playlist from More's Add to playlist (as on the phone: named here, made with this song in it)
-    void NewPlaylist(Track t)
-    {
-        if (string.IsNullOrWhiteSpace(newName)) return;
-        var p = Session.CreatePlaylist(newName.Trim()); newName = "";
-        Toast.Added(Session, p, t, SaveProfile); CloseMore();
-    }
-    void CloseMore() { more = false; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = false; _ = Js.InvokeVoidAsync("flacie.unwatchOutside").AsTask().ContinueWith(_ => { }); }
-    void Plain(Action act, string message) { act(); Toast.Show(message); CloseMore(); }
-    static string FileName(Track t) => string.Concat($"{t.Artist} - {t.Title}".Split(Path.GetInvalidFileNameChars())) + (MediaInfo.FromExtension(t.FilePath ?? "") is { Length: > 0 } e ? "." + e : "");
+    void CloseMore() { more = false; speedOpen = sleepOpen = soundOpen = eqOpen = false; _ = Js.InvokeVoidAsync("flacie.unwatchOutside").AsTask().ContinueWith(_ => { }); }
     // on a phone the first Back closes an open sheet (back to the cover), the next one closes the player
     async Task Back()
     {
@@ -687,122 +669,72 @@
     string? Mark(Track t) => Carried(t) is { } at && Player.Duration > 0 ? Math.Clamp(at / Player.Duration, 0, 1).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : null;
     public override void Dispose() { StopNudge(); onAirTimer?.Dispose(); if (aura is not null) { _ = StopAura(aura); aura = null; } if (auraSide is not null) { _ = StopAura(auraSide); auraSide = null; } if (timing is not null && timingHooked) timing.Done -= TimingDone; infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
     /// <summary>The "..." menu: drawn beside the heart (PC) and in the phone's lower row; only one of the two is shown, and it opens where it was pressed.</summary>
+    // ([at] is its place, and its classes. Two places may never share one: both their menus were then in the page at once, one of them out of sight, 4n7)
     RenderFragment MoreMenu(string at, Track t) => @<div class="np-more @at">
-        <button class="ls-icon ls-more-btn" data-help="more" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at == "p" ? 24 : 22)" /></button>
+        <button class="ls-icon ls-more-btn" data-help="more" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at[0] == 'p' ? 24 : 22)" /></button>
         @if (more && moreAt == at)
         {
-            @* nine words, in groups, and the rarer choices one tap further in (owner, 7 Nov: "…");
-               Song info is the Info page beside the cover, so it is not here *@
-            @* one More on both apps (owner, 28 Nov: "…"): the phone's sheet, the same on the web: the
-               song at the top, four tiles for what is done most, then Song, Playback and More, each row an icon and its word *@
-            <div class="menu np-menu nps" role="menu" aria-label="More for this song">
-                <div class="nps-head"><Cover ArtKey="@(Art.KeyFor(t))" Size="56" /><span><b>@Lead(t.Title)<i>@Last(t.Title)</i></b><small>@(string.Join(" · ", new[] { t.Artist, t.Album }.Where(x => x.Length > 0)))</small></span></div>
-                <div class="nps-tiles">
-                    <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.PlayNext(t), $"“{t.Title}” plays next")' aria-label="Play next" title="Play next"><Icon Name="next" Size="22" /><span>Play next</span></button>
-                    <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.AddToQueue(t), $"Added “{t.Title}” to the queue")' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="22" /><span>Add to queue</span></button>
-                    <button role="menuitem" class="nps-tile @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); CloseMore(); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Like</span></button>
-                    @{ var plSong = LiveRadio.SongOf(t, onAir, Lib); }
-                    @if (plSong is not null) {
-                    <button role="menuitem" class="nps-tile has-sub @(plOpen ? "on" : "")" aria-expanded="@(plOpen ? "true" : "false")" @onclick="() => Sub(ref plOpen)" aria-label="Add to playlist" title="Add to playlist"><Icon Name="plus" Size="22" /><span>Add to playlist</span></button>
-                    }
-                </div>
-                @if (plOpen && LiveRadio.SongOf(t, onAir, Lib) is { } plTo)
+            @* the song's own menu, the same as behind the ⋯ of its row in any list (4m9); what belongs to the player is one row in it that opens beside it,
+               or as a page of its own on a phone's width *@
+            <SongMenu Song="@(LiveRadio.SongOf(t, onAir, Lib) ?? t)" OnClose="CloseMore" PlaceName="Player options" PlaceWords="Speed, sleep timer, sound, settings" Place="PlayerRows(at, t)" />
+        }
+    </div>;
+    /// <summary>What belongs to the player, not to the song: in the song's menu, under Player options.</summary>
+    RenderFragment PlayerRows(string at, Track t) => @<div class="np-rows" role="none">
+        @if (at[0] == 'p' && Player.UpNext(1).Any()) { <button role="menuitem" class="sm-r" @onclick='() => { more = false; Open("queue"); }'><Icon Name="queue" Size="20" />Up next</button> }
+        @* there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row (3z5, 23 Dec) *@
+        @if (TimingRow(t)) { var moved = LyricsSvc.Nudge(t); <button role="menuitem" class="sm-r" @onclick="() => OpenTiming(t)"><Icon Name="clock" Size="20" />Lyrics timing @if (moved != 0) { <small class="menu-val">@LyricsTiming.Describe(moved)</small> }</button> }
+        @* with Share: on a jam or a live station, invite people to it (2h0: "…") *@
+        @if (FLACie.Core.OnNow.Of(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) is { } onNow) { <a role="menuitem" class="sm-r" href="/together?invite=true" @onclick="CloseMore"><Icon Name="artists" Size="20" />Invite to @onNow.Name</a> }
+        <small class="nps-label">Playback</small>
+        <button role="menuitem" class="sm-r has-sub" aria-expanded="@(speedOpen ? "true" : "false")" @onclick="() => Sub(ref speedOpen)"><Icon Name="gauge" Size="20" />Speed <small class="menu-val">@SpeedPolicy.Label(Player.Speed)</small> <span aria-hidden="true" class="chev">›</span></button>
+        @if (speedOpen)
+        {
+            @foreach (var sp in SpeedPolicy.Steps)
+            {
+                var v = sp;
+                <button role="menuitemradio" class="sm-r sub @(Math.Abs(v - Player.Speed) < 0.001 ? "sel" : "")" aria-checked="@(Math.Abs(v - Player.Speed) < 0.001 ? "true" : "false")" @onclick="async () => { await Player.SetSpeedAsync(v); CloseMore(); }">@SpeedPolicy.Label(v)</button>
+            }
+        }
+        <button role="menuitem" class="sm-r has-sub" aria-expanded="@(sleepOpen ? "true" : "false")" @onclick="() => Sub(ref sleepOpen)"><Icon Name="moon" Size="20" />Sleep timer <small class="menu-val">@(Player.SleepMode == SleepMode.Off ? "off" : Player.SleepStatus())</small> <span aria-hidden="true" class="chev">›</span></button>
+        @if (sleepOpen)
+        {
+            @if (Player.SleepMode != SleepMode.Off) { <button role="menuitem" class="sm-r sub" @onclick="() => Sleep(Player.ExtendSleepAsync())">Add @SleepPlan.ExtendMinutes minutes</button> }
+            <button role="menuitem" class="sm-r sub" @onclick="() => Sleep(Player.SetSleepAsync(SleepMode.EndOfTrack))">End of this song</button>
+            <button role="menuitem" class="sm-r sub" @onclick="() => Sleep(Player.SetSleepAsync(SleepMode.EndOfAlbum))">End of this album</button>
+            @foreach (var m in new[] { 15, 30, 60, 90, 120 })
+            {
+                var mm = m;
+                <button role="menuitem" class="sm-r sub" @onclick="() => Sleep(Player.SetSleepAsync(SleepMode.Minutes, mm))">@mm minutes</button>
+            }
+            @if (Player.SleepMode != SleepMode.Off) { <button role="menuitem" class="sm-r sub danger" @onclick="() => Sleep(Player.SetSleepAsync(SleepMode.Off))">Turn off</button> }
+        }
+        @* owner, 12 Dec: the sliders strip's options live in this one menu, on web and phone (its button is gone) *@
+        <button role="menuitem" class="sm-r has-sub" aria-expanded="@(soundOpen ? "true" : "false")" @onclick="() => Sub(ref soundOpen)"><Icon Name="wave" Size="20" />Sound <small class="menu-val">@(Player.LevelVolume && Player.FadeSecs > 0 ? $"even out, fade {Player.FadeSecs} s" : Player.LevelVolume ? "even out" : Player.FadeSecs > 0 ? $"fade {Player.FadeSecs} s" : "default")</small> <span aria-hidden="true" class="chev">›</span></button>
+        @if (soundOpen)
+        {
+            <label class="sub nps-vol"><Icon Name="volume-1" Size="18" /><input type="range" min="0" max="100" step="1" value="@((int)Math.Round(Player.Volume * 100))" aria-label="Volume" style="--fill:@((int)Math.Round(Player.Volume * 100))%"
+                oninput="flacie.userVolume(this.value / 100); this.style.setProperty('--fill', this.value + '%')" @onchange="e => int.TryParse(e.Value?.ToString(), out var v) ? Player.SetVolumeAsync(v / 100.0) : Task.CompletedTask" /></label>
+            <label class="switch-row sub"><span>Even out volume</span><input type="checkbox" role="switch" aria-label="Even out volume" checked="@Player.LevelVolume" @onchange="e => Player.SetLevelVolumeAsync((bool)(e.Value ?? false))" /><i class="switch" aria-hidden="true"></i></label>
+            <div class="seg sub" role="group" aria-label="Fade between songs">
+                @foreach (var n in FadeBetween.Choices)
                 {
-                    <form class="menu-new sub" @onsubmit="() => NewPlaylist(plTo)" @onsubmit:preventDefault="true"><input type="text" placeholder="New playlist name" aria-label="New playlist name" @bind="newName" @bind:event="oninput" maxlength="120" /><button type="submit" class="k-btn-sm" disabled="@(string.IsNullOrWhiteSpace(newName))">Create</button></form>
-                    @foreach (var p in Session.Playlists)
-                    {
-                        <button role="menuitem" class="sub pl-pick" aria-label="Add to @p.Name" title="@(p.Has(plTo) ? "The song is in this one" : null)" @onclick="() => { Toast.Added(Session, p, plTo, SaveProfile); CloseMore(); }"><Cover ArtKey="@(Session.Resolve(p.Entries.Take(8)).Select(x => x.ArtKey).FirstOrDefault(k => k is not null))" Size="36" Class="pl-thumb" /><span>@p.Name</span>@if (p.Has(plTo)) { <Icon Name="check" Size="18" /> }<small class="menu-val">@p.Entries.Count</small></button>
-                    }
+                    var nn = n;
+                    <button type="button" class="@(Player.FadeSecs == nn ? "sel" : "")" aria-pressed="@(Player.FadeSecs == nn ? "true" : "false")" @onclick="() => Player.SetFadeSecsAsync(nn)">@(nn == 0 ? "Off" : $"{nn} s")</button>
                 }
-                <small class="nps-label">Song</small>
-                @if (at == "p" && Player.UpNext(1).Any()) { <button role="menuitem" @onclick='() => { more = false; Open("queue"); }'><Icon Name="queue" Size="20" />Up next</button> }
-                @* there until the words are known to have no times: they are only read once Lyrics opens, and a song just started had no such row (3z5, 23 Dec) *@
-                @if (TimingRow(t)) { var moved = LyricsSvc.Nudge(t); <button role="menuitem" @onclick="() => OpenTiming(t)"><Icon Name="clock" Size="20" />Lyrics timing @if (moved != 0) { <small class="menu-val">@LyricsTiming.Describe(moved)</small> }</button> }
-                <a role="menuitem" href="/artist/@Uri.EscapeDataString(t.PageArtist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@t.PageArtist</small></a>
-                @if (t.Album.Length > 0) { <a role="menuitem" href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@t.Album</small></a> }
-                <button role="menuitem" @onclick='async () => { CloseMore(); await Sharing.ShareAsync(Session, "song", t.Title, [t]); }'><Icon Name="share" Size="20" />Share</button>
-                @* with Share: on a jam or a live station, invite people to it (2h0: "…") *@
-                @if (FLACie.Core.OnNow.Of(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) is { } onNow) { <a role="menuitem" href="/together?invite=true" @onclick="CloseMore"><Icon Name="artists" Size="20" />Invite to @onNow.Name</a> }
-                <a role="menuitem" href="/stream?p=@Uri.EscapeDataString(t.Path)" download="@FileName(t)" @onclick="CloseMore"><Icon Name="download" Size="20" />Download</a>
-                <button role="menuitem" class="has-sub" aria-expanded="@(nopeOpen ? "true" : "false")" @onclick="() => Sub(ref nopeOpen)"><Icon Name="x" Size="20" />Not for me <span aria-hidden="true" class="chev">›</span></button>
-                @if (nopeOpen)
-                {
-                    <button role="menuitem" class="sub" @onclick='() => Plain(() => Feedback.LessLikeThis(Session, t), $"Fewer songs like “{t.Title}”")'>Less like this</button>
-                    <button role="menuitem" class="sub" @onclick='() => Plain(() => _ = Feedback.ThumbDown(Session, t, Player), Feedback.NeverPicked(t))'>Never pick this song</button>
-                }
-                @{ var stars0 = Session.Rating(t); }
-                <button role="menuitem" class="has-sub" aria-expanded="@(rateOpen ? "true" : "false")" @onclick="() => Sub(ref rateOpen)"><Icon Name="star-fill" Size="20" />Rate <small class="menu-val">@Ratings.Label(stars0)</small> <span aria-hidden="true" class="chev">›</span></button>
-                @if (rateOpen)
-                {
-                    <div class="stars sub" role="group" aria-label="Rate this song">
-                        @for (var i = 1; i <= 5; i++)
-                        {
-                            var n = i;
-                            <button type="button" class="star @(n <= stars0 ? "on" : "")" aria-label="@Ratings.Label(n)" aria-pressed="@(n == stars0 ? "true" : "false")" @onclick="() => Rate(t, n == stars0 ? 0 : n)" title="@Ratings.Label(n)">★</button>
-                        }
-                    </div>
-                }
-                @if (Player.Dj is not null)
-                {
-                    <button role="menuitem" class="has-sub" aria-expanded="@(djOpen ? "true" : "false")" @onclick="() => Sub(ref djOpen)"><Icon Name="dj" Size="20" />The DJ and this song <span aria-hidden="true" class="chev">›</span></button>
-                    @if (djOpen) { <DjSongMenu Player="Player" Session="Session" Song="t" OnDone="CloseMore" /> }
-                }
-                @* the remix studio, as in a song row's menu (owner, 13 Dec, 1b0: "…") *@
-                @if (Services.GetService(typeof(IRemix)) is IRemix rx && rx.CanMake(Session, t))
-                {
-                    <button role="menuitem" @onclick="() => { CloseMore(); Versions.Open(t); }"><Icon Name="sliders" Size="20" />Make a version</button>
-                }
-                <small class="nps-label">Playback</small>
-                <button role="menuitem" class="has-sub" aria-expanded="@(speedOpen ? "true" : "false")" @onclick="() => Sub(ref speedOpen)"><Icon Name="gauge" Size="20" />Speed <small class="menu-val">@SpeedPolicy.Label(Player.Speed)</small> <span aria-hidden="true" class="chev">›</span></button>
-                @if (speedOpen)
-                {
-                    @foreach (var sp in SpeedPolicy.Steps)
-                    {
-                        var v = sp;
-                        <button role="menuitemradio" class="sub @(Math.Abs(v - Player.Speed) < 0.001 ? "sel" : "")" aria-checked="@(Math.Abs(v - Player.Speed) < 0.001 ? "true" : "false")" @onclick="async () => { await Player.SetSpeedAsync(v); CloseMore(); }">@SpeedPolicy.Label(v)</button>
-                    }
-                }
-                <button role="menuitem" class="has-sub" aria-expanded="@(sleepOpen ? "true" : "false")" @onclick="() => Sub(ref sleepOpen)"><Icon Name="moon" Size="20" />Sleep timer <small class="menu-val">@(Player.SleepMode == SleepMode.Off ? "off" : Player.SleepStatus())</small> <span aria-hidden="true" class="chev">›</span></button>
-                @if (sleepOpen)
-                {
-                    @if (Player.SleepMode != SleepMode.Off) { <button role="menuitem" class="sub" @onclick="() => Sleep(Player.ExtendSleepAsync())">Add @SleepPlan.ExtendMinutes minutes</button> }
-                    <button role="menuitem" class="sub" @onclick="() => Sleep(Player.SetSleepAsync(SleepMode.EndOfTrack))">End of this song</button>
-                    <button role="menuitem" class="sub" @onclick="() => Sleep(Player.SetSleepAsync(SleepMode.EndOfAlbum))">End of this album</button>
-                    @foreach (var m in new[] { 15, 30, 60, 90, 120 })
-                    {
-                        var mm = m;
-                        <button role="menuitem" class="sub" @onclick="() => Sleep(Player.SetSleepAsync(SleepMode.Minutes, mm))">@mm minutes</button>
-                    }
-                    @if (Player.SleepMode != SleepMode.Off) { <button role="menuitem" class="sub danger" @onclick="() => Sleep(Player.SetSleepAsync(SleepMode.Off))">Turn off</button> }
-                }
-                @* owner, 12 Dec: the sliders strip's options live in this one menu, on web and phone (its button is gone) *@
-                <button role="menuitem" class="has-sub" aria-expanded="@(soundOpen ? "true" : "false")" @onclick="() => Sub(ref soundOpen)"><Icon Name="wave" Size="20" />Sound <small class="menu-val">@(Player.LevelVolume && Player.FadeSecs > 0 ? $"even out, fade {Player.FadeSecs} s" : Player.LevelVolume ? "even out" : Player.FadeSecs > 0 ? $"fade {Player.FadeSecs} s" : "default")</small> <span aria-hidden="true" class="chev">›</span></button>
-                @if (soundOpen)
-                {
-                    <label class="sub nps-vol"><Icon Name="volume-1" Size="18" /><input type="range" min="0" max="100" step="1" value="@((int)Math.Round(Player.Volume * 100))" aria-label="Volume" style="--fill:@((int)Math.Round(Player.Volume * 100))%"
-                        oninput="flacie.userVolume(this.value / 100); this.style.setProperty('--fill', this.value + '%')" @onchange="e => int.TryParse(e.Value?.ToString(), out var v) ? Player.SetVolumeAsync(v / 100.0) : Task.CompletedTask" /></label>
-                    <label class="switch-row sub"><span>Even out volume</span><input type="checkbox" role="switch" aria-label="Even out volume" checked="@Player.LevelVolume" @onchange="e => Player.SetLevelVolumeAsync((bool)(e.Value ?? false))" /><i class="switch" aria-hidden="true"></i></label>
-                    <div class="seg sub" role="group" aria-label="Fade between songs">
-                        @foreach (var n in FadeBetween.Choices)
-                        {
-                            var nn = n;
-                            <button type="button" class="@(Player.FadeSecs == nn ? "sel" : "")" aria-pressed="@(Player.FadeSecs == nn ? "true" : "false")" @onclick="() => Player.SetFadeSecsAsync(nn)">@(nn == 0 ? "Off" : $"{nn} s")</button>
-                        }
-                    </div>
-                }
-                <button role="menuitem" class="has-sub" aria-expanded="@(eqOpen ? "true" : "false")" @onclick="() => Sub(ref eqOpen)"><Icon Name="eq" Size="20" />Equaliser <span aria-hidden="true" class="chev">›</span></button>
-                @if (eqOpen) { <div class="sub"><EqMenu Inline="true" /></div> }
-                <small class="nps-label">More</small>
-                @if (AppHost.Server)
-                {
-                    <button role="menuitem" @onclick='() => GoOut("/jam")'><Icon Name="jam" Size="20" />Jam</button>
-                    <button role="menuitem" @onclick='() => GoOut("/devices")'><Icon Name="devices" Size="20" />Devices</button>
-                }
-                <button role="menuitem" @onclick="GoSettings"><Icon Name="settings" Size="20" />Settings</button>
-                <button role="menuitem" @onclick="GoCar"><Icon Name="car" Size="20" />Car mode</button>
-                <a role="menuitem" href="/retro" @onclick="CloseMore"><Icon Name="retro" Size="20" />Retro</a>
             </div>
         }
+        <button role="menuitem" class="sm-r has-sub" aria-expanded="@(eqOpen ? "true" : "false")" @onclick="() => Sub(ref eqOpen)"><Icon Name="eq" Size="20" />Equaliser <span aria-hidden="true" class="chev">›</span></button>
+        @if (eqOpen) { <div class="sub"><EqMenu Inline="true" /></div> }
+        <small class="nps-label">More</small>
+        @if (AppHost.Server)
+        {
+            <button role="menuitem" class="sm-r" @onclick='() => GoOut("/jam")'><Icon Name="jam" Size="20" />Jam</button>
+            <button role="menuitem" class="sm-r" @onclick='() => GoOut("/devices")'><Icon Name="devices" Size="20" />Devices</button>
+        }
+        <button role="menuitem" class="sm-r" @onclick="GoSettings"><Icon Name="settings" Size="20" />Settings</button>
+        <button role="menuitem" class="sm-r" @onclick="GoCar"><Icon Name="car" Size="20" />Car mode</button>
+        <a role="menuitem" class="sm-r" href="/retro" @onclick="CloseMore"><Icon Name="retro" Size="20" />Retro</a>
     </div>;
     // the title's last word is set in italics (design I)
     static string Lead(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? "" : s[..(i + 1)]; }

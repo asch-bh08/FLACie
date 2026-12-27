@@ -30,7 +30,10 @@ async function heard(press, most) {
 }
 let silent = 0;
 const mid = (l) => { const s = l.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
-await signIn(`http://10.0.2.2:${PORT}`); await welcomeAway(); await openSongs(); await sleep(3000);
+await signIn(`http://10.0.2.2:${PORT}`); await welcomeAway();
+// Library > Songs: on Search, where the app opens, there is no Songs row, and what was tapped there played nothing (27 Dec)
+for (let i = 0, there = false; i < 6 && !there; i++) { const tab = (dump() ?? []).find((x) => /^Library$/.test(label(x)) && x.cy >= 1900); if (tab) { tapNode(tab); await sleep(2500); } there = await openSongs(); if (!there && i === 5) { console.log('FAIL no Songs in the Library', onScreen()); process.exit(1); } }
+await sleep(3000);
 for (const [name, speed, delay] of LINES) {
   line(speed, delay); await sleep(1500);
   for (const kind of ['tap', 'next']) {

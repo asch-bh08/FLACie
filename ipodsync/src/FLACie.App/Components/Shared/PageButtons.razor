@@ -22,7 +22,7 @@
         <button class="@($"pb-sq {(open ? "on" : "")}")" @ref="moreEl" @onclick="Toggle" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")"><Icon Name="more" Size="22" /></button>
         @if (open)
         {
-            <div class="pb-menu" role="menu" aria-label="More" tabindex="-1" @ref="menuEl">
+            <div class="pb-menu" role="menu" aria-label="@($"More for {Context}".Trim())" tabindex="-1" @ref="menuEl">
                 @if (asking is { } a)
                 {
                     <p class="pb-ask" role="alert">@a.Ask</p>
@@ -39,14 +39,6 @@
                 }
                 else
                 {
-                    @* says what the menu is for: every song on the page (owner, 21 Dec, 3l5: the mockup's list menu) *@
-                    @* what the menu is for, in one small row (owner, 21 Dec, 3n4: "…"):
-                       the cover with the kind's icon on its corner, the name and how many songs; no line of words above it (3n9) *@
-                    var kindWord = SaveWord.Contains("album", StringComparison.OrdinalIgnoreCase) ? "album" : SaveWord.Contains("their", StringComparison.OrdinalIgnoreCase) ? "artist" : SaveWord.Contains("liked", StringComparison.OrdinalIgnoreCase) ? "liked" : SaveWord.Contains("genre", StringComparison.OrdinalIgnoreCase) ? "genre" : SaveWord.Contains("mix", StringComparison.OrdinalIgnoreCase) ? "mix" : "playlist";
-                    <div class="pb-for" role="group" aria-label="@("This menu is for the whole " + (kindWord == "liked" ? "list" : kindWord) + ": " + Context)">
-                        <span class="pb-for-art">@if (Songs.FirstOrDefault() is { } first) { <Cover ArtKey="@(Art.KeyFor(first))" Size="40" /> }<i><Icon Name="@(kindWord == "liked" ? "heart" : kindWord is "genre" or "mix" ? "note" : kindWord)" Size="12" /></i></span>
-                        <span class="pb-for-words"><b>@Context</b><small>@Songs.Count @(Songs.Count == 1 ? "song" : "songs")</small></span>
-                    </div>
                     @foreach (var it in Items)
                     {
                         @if (it.Word == "-") { <hr /> }

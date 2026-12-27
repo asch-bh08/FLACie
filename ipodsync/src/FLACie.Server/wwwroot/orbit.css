@@ -544,6 +544,8 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
    equaliser, devices and song menus share its ground, 22 px corners, accent rim and shadow; their switches, segments and sliders are its */
 /* a song's menu is in that song's colours throughout (its ticks, hearts and lit tiles too), not the playing song's (owner, 15 Dec) */
 .song-sheet[data-accent="cover"] { --accent: var(--np-accent); --accent-fg: var(--np-accent-fg); }
+/* the ground of a menu is dark on every page and in either theme, so its words are the player's light ink everywhere: the same menu had two whites (4n6) */
+:is(.menu.nps, .song-sheet, .pb-menu) { --ink: #f4efe6; --ink-2: #f4efe6c7; --dim: #a9a6b3; --faint: #8c8996; --line: #f4efe666; --i-line: #f4efe659; --surface-2: #1e1e25; --surface-3: #282832; --danger: #ff7a8a; --ok: #6fd6a3; --accent-text: var(--accent); }
 :is(.ls-volpill-pop, .chip-pop, .devpop, .menu.nps, .song-sheet) {
   background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000) !important; color: var(--ink, #fff);
   border: 0 !important; border-radius: 22px !important;
@@ -1102,7 +1104,10 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .ocap .odial-rows:has(.menu), .opair-row-wrap:has(> .menu) { z-index: 61; }
 /* the dial lives in Home's hero, its own layer (isolation, and a clip while it animates): while a song menu from the dial is open the hero comes up
    over the sections below it, else Browse by mood and Discover drew over the menu's sheet (9 Dec, 800 wide) */
-.home-hero:has(.ocap .menu) { z-index: 100; clip-path: none; }
+.home-hero:has(.menu) { z-index: 100; clip-path: none; }   /* (any song's menu in it: the lists beside the dial have them too, 4n7) */
+/* and where the menu is a sheet from the foot, Home itself (a layer of its own, for the glow behind it) comes over the tab bar and the player, under the top bar: the tabs were drawn
+   over the menu's last rows (4n7) */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { main.content:has(.home-hero):has(.menu) { z-index: 36; } }
 /* "See all" (owner, 10 Dec: "…"): it was in the cover's accent (red on some covers) and cut off at the card's edge. Now a small ink pill
    that never leaves the card: the heading wraps under the album's name when the line is full */
 .opair-rows-head { flex-wrap: wrap; row-gap: 6px; }

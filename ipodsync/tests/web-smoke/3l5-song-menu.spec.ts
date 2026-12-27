@@ -15,7 +15,7 @@ async function signIn(page: Page) {
   if (new URL(page.url()).pathname === '/') await setupDone(page);
 }
 
-test('the song menu names its song, and Song info and Start a radio work', async ({ page }) => {
+test('the song menu starts with its buttons and is named for its song, and Song info and Start a radio work', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -27,9 +27,10 @@ test('the song menu names its song, and Song info and Start a radio work', async
   await expect(row).toBeVisible({ timeout: 20_000 });
   await row.getByRole('button', { name: /^More for/ }).click();
   const menu = page.locator('.song-sheet');
-  // which song: its cover with the song icon on the corner, no words above (3n4 / 3n9)
-  await expect(menu.locator('.nps-head .nps-art i svg')).toBeVisible();
-  await expect(menu.locator('.nps-for')).toHaveCount(0);
+  // no cover and no name on top (4n6): the first thing in it is a button; which song it is for is its name to a screen reader
+  await expect(menu).toHaveAttribute('aria-label', /^More for ./);
+  await expect(menu.locator('img, .nps-head')).toHaveCount(0);
+  await expect(menu.locator('.sm-root > :first-child [role=menuitem]').first()).toHaveAccessibleName('Play next');
   await menu.getByRole('menuitem', { name: 'More for this song' }).click();
   await menu.getByRole('menuitem', { name: /Song info/ }).click();
   await expect(menu.locator('.song-facts dt', { hasText: 'Length' })).toBeVisible();
@@ -47,13 +48,10 @@ test('a page\'s ⋯ says it is for the whole album, and Play next works', async 
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await page.locator('.pb-more > button').click();
-  const card = page.locator('.pb-menu .pb-for');
-  // one small row: cover with the album icon on its corner, the name (3n4 / 3n9)
-  await expect(card).toHaveAttribute('aria-label', /This menu is for the whole album/);
-  await expect(card.locator('.pb-for-art i svg')).toBeVisible();
-  await expect(card.locator('em')).toHaveCount(0);
-  expect((await card.boundingBox())!.height).toBeLessThan(64);
-  await expect(card.locator('b')).toContainText('Lab Album');
+  // no head (4n6): its buttons at once, and what it is for is its name to a screen reader
+  const card = page.locator('.pb-menu');
+  await expect(card).toHaveAttribute('aria-label', /^More for .*Lab Album/);
+  await expect(card.locator('.pb-for, img')).toHaveCount(0);
   await page.locator('.pb-menu').getByRole('menuitem', { name: 'Play next' }).click();
   await expect(page.locator('.toast, [role="status"]').first()).toBeVisible({ timeout: 10_000 });
 });

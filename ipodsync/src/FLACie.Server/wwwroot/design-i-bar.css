@@ -132,6 +132,10 @@ body.np-open .dl-activity { display: none; }
 /* ---- the bar fits every window (owner, 10 Nov: the controls must never need a scroll or hang off the screen) ---- */
 /* an upright tablet or a narrow window (761-1000 wide): with the DJ, the mic and the touch-sized buttons the right-hand group ran off the right edge and
    Shuffle ran under the song. Shuffle and Repeat move into More (they are in Now Playing too), and Full screen goes: a tap on the song opens it */
+/* the mini player's own button (4o9) where the bar has room for one more; narrower it is a line in More */
+.player .bar-pip { display: none; }
+.player .bar-pip.on { color: var(--accent-text); }
+@media (min-width: 1200px) { .player .bar-pip { display: grid; } }
 .player .bar-menu .bar-narrow { display: none; }
 @media (min-width: 761px) and (orientation: landscape) and (max-width: 1000px) {
   .player .bar-controls .buttons > [data-pip="shuffle"], .player .bar-controls .buttons > [data-pip="repeat"] { display: none; }

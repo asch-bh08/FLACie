@@ -1646,17 +1646,21 @@ window.flacie = (() => {
       c.fillStyle = "#c4c4d2"; c.font = "22px Archivo,system-ui,sans-serif"; c.fillText((cur.artist || "").slice(0, 44), 24, W - 28);
       if (isFinite(audio.duration) && audio.duration > 0) { c.fillStyle = "#ffffff30"; c.fillRect(0, W - 6, W, 6); c.fillStyle = "#ff4f7b"; c.fillRect(0, W - 6, W * audio.currentTime / audio.duration, 6); }
     }
+    // read before it is needed: the window must be asked for in the press itself
+    const getCss = () => fetch("/mini-player.css", { credentials: "same-origin" }).then(r => r.ok ? r.text() : CSS).catch(() => CSS).then(t => css = t);
+    let pressed = null;
+    const told = () => { barRef?.invokeMethodAsync("OnPip", !!(win || vidWin)).catch(() => { }); };
     // F19: the window's content and styles live in flacie-pip.js and mini-player.css
     async function openDoc() {
-      if (css === null) css = await fetch("/mini-player.css", { credentials: "same-origin" }).then(r => r.ok ? r.text() : CSS).catch(() => CSS);
+      const style = css === null ? getCss() : null;
       const w = await window.documentPictureInPicture.requestWindow({ width: 340, height: 520 });
-      el = window.flaciePip.build(w, audio, css, () => send("OnPrev"), () => send("OnNext"));
+      el = window.flaciePip.build(w, audio, css ?? await style, () => send("OnPrev"), () => send("OnNext"));
       window.flaciePip.setLyrics(el, lyrics);
-      win = w; w.addEventListener("pagehide", () => { win = null; el = null; });
+      win = w; w.addEventListener("pagehide", () => { win = null; el = null; told(); });
       paint();
     }
     async function openVid() {
-      if (!canvas) { canvas = document.createElement("canvas"); canvas.width = canvas.height = 480; vid = document.createElement("video"); vid.muted = true; vid.playsInline = true; vid.srcObject = canvas.captureStream(5); vid.addEventListener("leavepictureinpicture", () => { vidWin = null; }); }
+      if (!canvas) { canvas = document.createElement("canvas"); canvas.width = canvas.height = 480; vid = document.createElement("video"); vid.muted = true; vid.playsInline = true; vid.srcObject = canvas.captureStream(5); vid.addEventListener("leavepictureinpicture", () => { vidWin = null; told(); }); }
       draw(); await vid.play().catch(() => { });
       vidWin = await vid.requestPictureInPicture();
     }
@@ -1667,6 +1671,11 @@ window.flacie = (() => {
       active: () => !!(win || vidWin),
       meta(title, artist, art) { cur = { title, artist, art }; lyrics = null; if (el) window.flaciePip.setLyrics(el, null); setArt(art); paint(); },
       lyrics(lines) { lyrics = lines; if (el) window.flaciePip.setLyrics(el, lines); paint(); },
+      ready() { if (css === null) getCss(); },
+      /** The browser asks for it by itself (another tab was opened while music plays): never closes one that is open (4p1). */
+      async open() { if (win || vidWin) return true; const on = await this.toggle(); if (on) told(); return on; },
+      press() { pressed = this.toggle(); },
+      async pressed() { const p = pressed; pressed = null; return p ? await p : this.toggle(); },
       async toggle() {
         if (win) { win.close(); return false; }
         if (vidWin) { try { await document.exitPictureInPicture(); } catch { } return false; }
@@ -1674,9 +1683,11 @@ window.flacie = (() => {
       },
     };
   })();
+  document.addEventListener("click", (e) => { if (e.target.closest?.("[data-pip-toggle]")) pip.press(); }, true);
+  document.addEventListener("pointerover", (e) => { if (e.target.closest?.("[data-pip-toggle]")) pip.ready(); }, { passive: true });
   if ("mediaSession" in navigator) {
     // Chrome can open the mini player by itself when you switch to another tab while music plays
-    try { navigator.mediaSession.setActionHandler("enterpictureinpicture", () => { pip.toggle(); }); } catch { }
+    try { navigator.mediaSession.setActionHandler("enterpictureinpicture", () => { pip.open(); }); } catch { }
   }
   let outside = null, pendingLoad = 0, pendingPlay = false, lastLoadAt = -1e9;
   // Play or Pause pressed while a song of a burst of skips waits to load: kept for when it does. The player is silent during the wait, so Pause was taken
@@ -1752,6 +1763,7 @@ window.flacie = (() => {
     pipSupported() { return pip.supported(); },
     pipActive() { return pip.active(); },
     pipToggle() { return pip.toggle(); },
+    pipPressed() { return pip.pressed(); },
     // the current song's synced lyrics for the mini player ([{t: ms, text}]), sent by the player bar while the mini player is open
     pipLyrics(lines) { pip.lyrics(lines); },
     // tap-to-ear: the playing song's source becomes the lossless file at the same moment (offset worked out on the server), an equal-power dip around it.

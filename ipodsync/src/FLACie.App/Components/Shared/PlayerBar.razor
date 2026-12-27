@@ -62,6 +62,8 @@
                 else { <button class="icon-btn fav @(Session.IsFavorite(t) ? "on" : "")" data-pip="heart" @onclick="() => { DjToast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button> }
                 @if (AppHost.DevicePicker is { } picker) { <DynamicComponent Type="picker" /> }
                 @* Retro and the mini player, in words behind one More (owner, 7 Nov: "…") *@
+                @* the mini player's own button where the bar has the room (4o9): in More alone it was not found; narrower, it is still there. data-pip-toggle: flacie.js opens it in the press itself *@
+                @if (pipOk) { <button class="icon-btn bar-pip @(pipOn ? "on" : "")" data-pip-toggle @onclick="PipPressed" aria-label="Mini player" aria-pressed="@(pipOn ? "true" : "false")" title="@(pipOn ? "Close the mini player" : "Mini player: a small window that stays on top of every tab")"><Icon Name="pip" Size="20" /></button> }
                 <div class="bar-more">
                     <button class="icon-btn" @onclick="ToggleBarMore" aria-label="More player options" aria-haspopup="menu" aria-expanded="@(barMore ? "true" : "false")" title="More"><Icon Name="more" /></button>
                     @if (barMore)
@@ -72,7 +74,7 @@
                             <button role="menuitem" class="bar-narrow @(Player.Shuffle && !NoOrder ? "on" : "")" disabled="@NoOrder" @onclick="() => { Player.PressShuffle(); barMore = false; }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="18" /><span><b>Shuffle@(Player.Shuffle ? " (on)" : "")</b><small>Play this queue in any order</small></span></button>
                             <button role="menuitem" class="bar-narrow @(Player.Repeat > 0 && !NoOrder ? "on" : "")" disabled="@NoOrder" @onclick="() => { Player.CycleRepeat(); barMore = false; }" aria-label="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })"><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" Size="18" /><span><b>@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat" })</b><small>Off, the whole queue, or this song</small></span></button>
                             <button role="menuitem" @onclick="async () => { barMore = false; await Player.StopAsync(); }" aria-label="Stop playing and close the player"><Icon Name="x" Size="18" /><span><b>Stop playing</b><small>Close the player</small></span></button>
-                            @if (pipOk) { <button role="menuitem" class="@(pipOn ? "on" : "")" @onclick="async () => { barMore = false; await TogglePip(); }" aria-label="Mini player (picture in picture)"><Icon Name="pip" Size="18" /><span><b>Mini player@(pipOn ? " (on)" : "")</b><small>Cover and controls on top of other tabs</small></span></button> }
+                            @if (pipOk) { <button role="menuitem" class="@(pipOn ? "on" : "")" data-pip-toggle @onclick="async () => { barMore = false; await PipPressed(); }" aria-label="Mini player (picture in picture)"><Icon Name="pip" Size="18" /><span><b>Mini player@(pipOn ? " (on)" : "")</b><small>One press: it stays on top of every tab</small></span></button> }
                         </div>
                     }
                 </div>
@@ -134,6 +136,10 @@
         }
         catch (Exception) { }
     }
+    // the page opened or closed it in the press itself (a browser opens such a window only straight from a press; by way of the server a slow line was too late)
+    async Task PipPressed() { try { pipOn = await PageJs.InvokeAsync<bool>("flacie.pipPressed"); } catch (Exception) { pipOn = false; } lyricsFor = null; if (pipOn && Player.Current is { } c) await SendLyrics(c); }
+    /// <summary>The mini player was opened by the browser or closed at its own ✕.</summary>
+    [JSInvokable] public void OnPip(bool open) { if (pipOn == open) return; pipOn = open; lyricsFor = null; if (open && Player.Current is { } c) _ = SendLyrics(c); StateHasChanged(); }
     async Task TogglePip() { try { pipOn = await PageJs.InvokeAsync<bool>("flacie.pipToggle"); } catch (Exception) { pipOn = false; } lyricsFor = null; if (pipOn && Player.Current is { } c) await SendLyrics(c); }
 
     /// <summary>The mini player's "Next:" line: the song after this one (Up next, else Autoplay's), "Title · Artist".</summary>

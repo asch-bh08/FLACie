@@ -7,18 +7,18 @@
   },
   {
    "name": "Every playlist on Home and in the Library, also after a restart and an update",
-   "web": null,
-   "phone": null
+   "web": "4m7-every-list.spec, green 27 Dec: every playlist on Home and Library, also after the server is restarted and updated",
+   "phone": "none: tests of the account's lists on the server, the phone reads the same lists"
   },
   {
    "name": "Even spacing on every page, in the size check",
-   "web": null,
-   "phone": null
+   "web": "1z-fit-everywhere.spec with even-gaps.ts, green 27 Dec: the gaps between a page's parts are measured at every size",
+   "phone": "fit-android walk, GitHub 52066132178, 27 Dec: every page at the smallest phone with big text, passed"
   },
   {
    "name": "The live server tells the Hub when radio drops or playlists fall",
-   "web": null,
-   "phone": null
+   "web": "HeardHealthTests and watch.test, green 27 Dec: /healthz/heard says radio or playlists; the watcher asks it. Landed a80754851; it speaks once released",
+   "phone": "none: the server watches; the phone's own radio log goes to it already"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",

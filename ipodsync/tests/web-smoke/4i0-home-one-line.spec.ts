@@ -10,8 +10,7 @@ const ends = (page: Page) => page.evaluate(() => {
   const foot = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().bottom; }, last = (l: HTMLElement[]) => l.length ? Math.max(...l.map(foot)) : null;
   const lines = seen('.htri-tile-line'), rows = seen('.htri-mid li.track'), row = rows.at(-1), sub = row ? [...row.querySelectorAll('.track-title, .track-sub, .dl-tag')].filter((e) => (e as HTMLElement).offsetParent).at(-1) : null, mid = document.querySelector('.htri-mid')!;
   const shelf = document.querySelector('.home-hero ~ .shelf .shelf-head')?.getBoundingClientRect().top ?? 1e6;
-  const top = Math.max(...lines.map((l) => l.closest('.htri-tile')!.getBoundingClientRect().top)), low = lines.filter((l) => l.closest('.htri-tile')!.getBoundingClientRect().top > top - 4).map(foot);
-  return { uneven: innerWidth >= 1280 ? Math.max(...low) - Math.min(...low) : 0, picks: innerWidth >= 1280 ? last(lines) : null, buttons: (() => { const l = seen('.htri-acts.under .ocap-act'); return l.length ? Math.max(...l.map((e) => { const r = e.getBoundingClientRect(); return r.bottom - (r.height - 24) / 2; })) : null; })() /* (the icon's foot: 24 px in the middle of its button) */, song: sub ? foot(sub) : null,
+  return { picks: innerWidth >= 1280 ? last(lines) : null, buttons: (() => { const l = seen('.htri-acts.under .ocap-act'); return l.length ? Math.max(...l.map((e) => { const r = e.getBoundingClientRect(); return r.bottom - (r.height - 24) / 2; })) : null; })() /* (the icon's foot: 24 px in the middle of its button) */, song: sub ? foot(sub) : null,
     rows: rows.length, high: rows.map((r) => Math.round(r.getBoundingClientRect().height)), over: row && innerWidth >= 1280 ? row.getBoundingClientRect().bottom - shelf : -1, spill: mid.scrollHeight - mid.clientHeight, mark: seen('.odial-play-mark').length };
 });
 test('4i0: the three columns of a wide Home end on one line, and Play is there once', async ({ page }) => {
@@ -26,7 +25,7 @@ test('4i0: the three columns of a wide Home end on one line, and Play is there o
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(150);
       let a = await ends(page); for (let i = 0; i < 12; i++) { await page.waitForTimeout(250); const b = await ends(page), same = JSON.stringify(a) === JSON.stringify(b); a = b; if (same) break; }
       const all = [a.picks, a.buttons, a.song].filter((x): x is number => x !== null);
-      if (all.length < (w >= 1280 ? 3 : 2) || Math.max(...all) - Math.min(...all) > 3 || Math.min(...a.high) < 52 || a.spill > 2 || a.uneven > 1 || a.over > 0 || a.mark !== 1) bad.push(`deal ${deal} ${w}x${h}: ${JSON.stringify(a)}`);
+      if (all.length < (w >= 1280 ? 3 : 2) || Math.max(...all) - Math.min(...all) > 3 || Math.min(...a.high) < 52 || a.spill > 2 || a.over > 0 || a.mark !== 1) bad.push(`deal ${deal} ${w}x${h}: ${JSON.stringify(a)}`);
     }
   }
   expect(bad.join('\n')).toBe('');

@@ -437,15 +437,16 @@ def _pool():
     return _race_pool
 
 
-def race(finders, start, timeout=6.0, grace=0.25):
-    """The cold tap (PLAN-2026-12-09-speed.md section 3): every finder searches at once, and the first good match wins.
+def race(finders, start, timeout=6.0, grace=0.1):
+    """The cold tap (PLAN-2026-12-09-speed.md section 3): every finder searches at once, and the first good match that can play wins.
     finders: [(name, fn(early))], best source first; fn returns its checked match ({"videoId"} or {"url"}) or None, and may call early(guess) with
     its unchecked top result first, so that guess's link and first audio are fetched while the check runs (cancelled if the check says otherwise).
     start(candidate, cancel_event) -> the resolved output (link + first audio), raising when the link is dead.
-    A lower finder that finishes first waits [grace] s for a better one. Returns (name, candidate, output), or None when nobody found a working one."""
+    What is ready first waits [grace] s for a better source, no longer. (Until 27 Dec the first match was taken and its link waited for, 0.4-1 s at
+    YouTube, while SoundCloud could already play.) Returns (name, candidate, output), or None when nobody found a working one."""
     import queue as _q
     pool = _pool()
-    done = _q.Queue()
+    events = _q.Queue()   # ("match", finder, candidate or None) and ("ready", key, None)
     lock = threading.Lock()
     started = {}  # key -> (future, cancel event)
 
@@ -455,12 +456,16 @@ def race(finders, start, timeout=6.0, grace=0.25):
     def begin(c):
         k = key(c)
         with lock:
-            if k not in started:
+            new = k not in started
+            if new:
                 ev = threading.Event()
                 started[k] = (pool.submit(start, c, ev), ev)
-            return started[k][0]
+            f = started[k][0]
+        if new:
+            f.add_done_callback(lambda _: events.put(("ready", k, None)))
+        return f
 
-    def run(i, name, fn):
+    def run(i, fn):
         guesses = []
         def early(g):
             if g and key(g):
@@ -475,47 +480,49 @@ def race(finders, start, timeout=6.0, grace=0.25):
                     started[g][1].set()
         if c and key(c):
             begin(c)
-        done.put((i, name, c))
+        events.put(("match", i, c if c and key(c) else None))
 
-    for i, (name, fn) in enumerate(finders):
-        pool.submit(run, i, name, fn)
+    for i, (_, fn) in enumerate(finders):
+        pool.submit(run, i, fn)
     deadline = time.monotonic() + timeout
-    found, left = [], len(finders)
-    while left and time.monotonic() < deadline:
-        try:
-            i, name, c = done.get(timeout=max(0.01, deadline - time.monotonic()))
-        except _q.Empty:
-            break
-        left -= 1
-        if c:
-            found.append((i, name, c))
-        if not found:
-            continue
-        # a match from the best finder still running may be on its way: wait a moment for it, never longer than [grace]
-        best = min(found)
-        wait_until = time.monotonic() + grace
-        while left and any(j < best[0] for j in range(len(finders))) and time.monotonic() < min(wait_until, deadline):
-            try:
-                i, name, c = done.get(timeout=max(0.01, min(wait_until, deadline) - time.monotonic()))
-            except _q.Empty:
+    searching = set(range(len(finders)))
+    matched, dead, settle = {}, set(), None   # finder -> its match; finders whose link is dead; when the best one ready is taken
+    won = None
+    while True:
+        ready = []
+        for i, c in matched.items():
+            f = begin(c)
+            if i not in dead and f.done():
+                if f.cancelled() or f.exception():
+                    dead.add(i)
+                else:
+                    ready.append(i)
+        coming = searching | {i for i in matched if i not in dead and i not in ready}
+        now = time.monotonic()
+        if ready:
+            best = min(ready)
+            settle = settle or now + grace
+            if now >= settle or not any(i < best for i in coming):
+                won = best
                 break
-            left -= 1
+        elif not coming:
+            break
+        if now >= deadline:
+            won = min(ready) if ready else None
+            break
+        try:
+            what, who, c = events.get(timeout=max(0.001, min(settle or deadline, deadline) - now))
+        except _q.Empty:
+            continue
+        if what == "match":
+            searching.discard(who)
             if c:
-                found.append((i, name, c))
-                best = min(found)
-        for j, name, c in sorted(found):
-            try:
-                out = begin(c).result(timeout=max(0.1, deadline - time.monotonic()))
-                for k, (f, ev) in started.items():
-                    if k != key(c):
-                        ev.set()
-                return name, c, out
-            except Exception:  # noqa: BLE001 - a dead link: the next match
-                continue
-        found.clear()
-    for f, ev in started.values():
-        ev.set()
-    return None
+                matched[who] = c
+    with lock:
+        for k, (f, ev) in started.items():
+            if won is None or k != key(matched[won]):
+                ev.set()
+    return None if won is None else (finders[won][0], matched[won], begin(matched[won]).result())
 
 
 def pick_sc(tracks, artist, title, dur=0):

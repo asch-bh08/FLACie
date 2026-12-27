@@ -197,7 +197,8 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of ((r + SWAP) % 2 ? [...APKS].r
   if (held) console.log(`NOTE ${name}: ${held} of the pulls came as a long press`);
   await there(/\. Open Now Playing$/, 'the bar, carried and let go,');
   // and the chip at the top: the bar put away, the chip pulled down slowly less than a third of the way (it goes back up), eight times; then far down, and it is the bar again
-  sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); await sleep(1800);
+  // (up to three times, slower each time: a stalled emulator makes one jump of it, which is no pull, and the bar stays; as with the chip below, 27 Dec)
+  for (let i = 0; i < 3; i++) { sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} ${700 + 600 * i}`); await sleep(1800); if ((dump() ?? []).some((n) => /Hold for the song menu/.test(label(n)) && n.cy < 500)) break; console.log(`NOTE ${name}: pull ${i + 1} of the bar did not make the chip`); }
   const chip = await there(/Hold for the song menu/, 'the chip', 0, 500);
   for (let i = 0; i <= 8; i++) { reset(); sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 60} ${chip.cy + 330} 1100`); const f = frames(); if (i > 0) keep(name, 'chip pulled', f); await sleep(900); }
   await there(/Hold for the song menu/, 'the chip, pulled a little and let go,', 0, 500);

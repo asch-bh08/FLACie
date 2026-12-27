@@ -2,8 +2,8 @@
  "parts": [
   {
    "name": "Ten minutes of radio that stalls, drops and has adverts: no gap, cover, lyrics and graph move",
-   "web": null,
-   "phone": null
+   "web": "1z-radio-drops.spec long listen, GitHub 52102027046, 27 Dec: 10 min, 15 stalls and drops, none heard; only 1.9 s into adverts (4m0); names, covers, lyrics, graph",
+   "phone": "radio-drops walk and line-change walk 52097534415, 27 Dec: held, cut, another network: no silence; the ten minutes run on the web player"
   },
   {
    "name": "Every playlist on Home and in the Library, also after a restart and an update",

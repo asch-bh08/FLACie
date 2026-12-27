@@ -28,7 +28,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "4j4-breathing-hard.spec: main thread 9.9 % with it, 9.7 % without, no more layout",
-   "phone": null
+   "phone": "walk beside 149.115 on one emulator, GitHub 52092450302, 27 Dec: the cover breathing, 0.2 ms of the app's work a frame (was 2.0), late frames 91 % as before on a machine without a graphics card"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

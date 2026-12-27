@@ -28,7 +28,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "same PC, beside the build of 25 Dec, 27 Dec: opens in 254 and 265 ms (was about 290 and 180 to 260), a computer draws 37 frames a second (was 20), 6.1 ms each (was 6 to 7); phone 60 (was 50)",
-   "phone": null
+   "phone": "walk beside 149.115 on one emulator, GitHub 52092450302, 27 Dec: opens, first frame 57 ms (was 89); closes, all standing 1109 ms (was 1177); the app's work a frame 5.1 ms (was 5.3)"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

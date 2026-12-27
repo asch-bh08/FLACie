@@ -159,7 +159,7 @@ async function judged() {
     // two seconds of it standing there with the song on: the cover's breathing, the seek bar, the clock
     const still = []; for (let i = 0; i <= REPEATS; i++) { await play(true); reset(); await sleep(2000); const f = frames(); await play(false); if (i > 0 && f.length) still.push(ofFrames(f)); }
     done('Now Playing with a song on', still);
-    tapNode(await there(/^Up next$/, 'Up next')); await sleep(2500); shot(path.join(SHOTS, 'frames-up-next.png'));
+    tapNode(await there(/^Up next/i, 'Up next', 1900)); await sleep(2500); shot(path.join(SHOTS, 'frames-up-next.png'));
     const flung = []; for (let i = 0; i <= REPEATS; i++) { reset(); for (let k = 0; k < 3; k++) sh(`input swipe 540 ${i % 2 ? '900 540 1600' : '1600 540 900'} 120`); const f = frames(); await sleep(900); if (i > 0 && f.length) flung.push(ofFrames(f)); }
     done('Up next flung', flung);
     console.log(`measured in ${Math.round((Date.now() - t0) / 1000)} s`); return bad;

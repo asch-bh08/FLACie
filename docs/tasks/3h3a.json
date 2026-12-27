@@ -8,12 +8,12 @@
   {
    "name": "Phone: the cover itself behind Now Playing the same way",
    "web": "none: this part is the phone's",
-   "phone": null
+   "phone": "np-twin walk's pictures of 27 Dec looked at (52083912790): cover, Visualisers and Info stand on the cover's colour, dim and even as on the web; Lyrics alone has the cover's light"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
    "web": "3h3a-calm-ground.spec, 9 passed here 23 Dec: a white cover leaves every word readable; cover colours off gives one plain colour",
-   "phone": null
+   "phone": "SleeveGroundTest, green 27 Dec (52085510461): white and bright covers leave every quiet word readable, cover colours off gives the plain ground; np-edges: a song without words or cover light"
   },
   {
    "name": "Fits: the smallest phone, big text, a tablet or fold, a wide window",
@@ -23,7 +23,7 @@
   {
    "name": "Not slower than before, opening and scrolling",
    "web": "4d4-np-speed.spec, 27 Dec, beside the build of 25 Dec on the same PC: at rest 6.1 ms a frame (was 6 to 7), 37 frames a second (was 20); phone size 3.6 ms (was 4.6), 60 frames",
-   "phone": null
+   "phone": "walk beside 149.115 on one emulator, GitHub 52092450302, 27 Dec: with a song on 0.2 ms of the app's work a frame (was 2.0); opens at 57 ms (was 89)"
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",

@@ -114,7 +114,7 @@ test('in the background: hung up on, the line cut, all of it as in front', async
 });
 // 4m7 (27 Dec): the faults a listener notices at once, in one long listen: a station that stalls, freezes and hangs up between songs and adverts. No gap, and the name,
 // the cover, the lyrics and the graph go with it. Ten minutes in the daily run of everything only; FLACIE_LONG=<seconds> anywhere else.
-const LONG = Number(process.env.FLACIE_LONG || 0), SONGS = ['Aurora Vale - Velvet 1', 'Brass Monkeys - Velvet 9', 'Aurora Vale - Velvet 2'], SONG = 55, ADS = 15;
+const LONG = Number(process.env.FLACIE_LONG || 0), SONGS = ['Aurora Vale - Velvet 1', 'Brass Monkeys - Velvet 9', 'Cobalt Sky - Velvet 17'], SONG = 55, ADS = 15;
 test('ten minutes of a station that stalls, drops and has adverts', async () => {
   test.skip(!LONG, 'only in the daily run of everything (FLACIE_LONG)'); test.setTimeout((LONG + 240) * 1000);
   // two songs, adverts, two songs, ... counted from now, in the station's own seconds
@@ -136,7 +136,7 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
       if (!graph && secs > LONG * .7) { graph = true; await page.locator('button[aria-label="Visualisers"]:visible').first().click(); await page.locator('.viz-tile').first().click(); }
       const s = await page.evaluate(async () => { const c = document.querySelector('#viz') as HTMLCanvasElement | null, small = () => { const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d')!; g.drawImage(c!, 0, 0, 32, 32); return [...g.getImageData(0, 0, 32, 32).data]; };
         let light = 0; if (c?.width) { const a = small(); await new Promise((r) => setTimeout(r, 300)); const b = small(); light = b.reduce((n, v, i) => n + Math.abs(v - a[i]), 0); }
-        return { song: document.querySelector('.np-live-song')?.textContent?.trim() ?? '', line: document.querySelector('#lyrics li')?.textContent?.trim() ?? '', art: !!document.querySelector('.player .cover img, .ls .cover img'), light }; });
+        return { song: document.querySelector('.np-live-song')?.textContent?.trim() ?? '', line: document.querySelector('#lyrics li')?.textContent?.trim() ?? '', art: !!document.querySelector('.np-onair img'), light }; });
       if (s.song) { named.add(s.song); if (s.line) (lines.get(s.song) ?? lines.set(s.song, new Set()).get(s.song)!).add(s.line); if (!s.art) blank.push(`${secs.toFixed(0)} ${s.song}`); } if (graph) moved += s.light;
       await sl(2000);
     }

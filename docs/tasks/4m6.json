@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "Even gaps, covers as wide as their column, the small line right under the name",
-   "web": null,
+   "web": "4m6-picks-spacing: gaps even over 7 deals at 3 PC sizes; picture at PC size",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "fit.mjs on Home and Radio at 12 sizes, 320 to 1920 wide: 0 problems, sizes and gaps included",
    "phone": null
   },
   {

@@ -61,4 +61,14 @@ public class SharedWithYouTests
         Assert.Equal(["p1", "jf:pub"], yours.Select(p => p.Id));
         Assert.Equal(["jf:nm"], toYou.Select(p => p.Id));
     }
+
+    // 4m2 (26 Dec): Home's half circle held only the account's own, so all but one were missing where the rest belong to another account on the same server
+    [Fact]
+    public void Home_has_every_playlist_yours_newest_first_then_the_public_then_the_shared()
+    {
+        var old = new Playlist("p1", "Old", 1, null, []); var fresh = new Playlist("p2", "New", 9, null, []);
+        var pub = PlaylistOwner.AsShared("http://jf.test", "pub", "Paper Planes", [], isPublic: true);
+        var named = PlaylistOwner.AsShared("http://jf.test", "nm", "Dad's mix", [], isPublic: false);
+        Assert.Equal(["p2", "p1", "jf:pub", "jf:nm"], PlaylistOwner.OnHome([old, fresh], [named, pub]).Select(p => p.Id));
+    }
 }

@@ -49,4 +49,14 @@ public static class PlaylistOwner
         var o = others.ToList();
         return (own.Concat(o.Where(p => p.Public)).ToList(), o.Where(p => !p.Public).ToList());
     }
+
+    /// <summary>
+    /// Home's half circle: every playlist the account has, as on the phone (4m2, 26 Dec). Your own newest first, then the public ones, then those shared with you.
+    /// It read only your own: once FLACie learned that a playlist belongs to another account on the server, it went to the others and off Home, until one was left.
+    /// </summary>
+    public static List<Playlist> OnHome(IEnumerable<Playlist> own, IEnumerable<Playlist> others)
+    {
+        var (yours, sharedToYou) = Groups(own.OrderByDescending(p => p.Modified), others);
+        return [.. yours, .. sharedToYou];
+    }
 }

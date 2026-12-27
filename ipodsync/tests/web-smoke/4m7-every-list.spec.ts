@@ -5,7 +5,7 @@ import { setupDone } from './setup-done';
 
 // 4m7: every playlist of the account is in the Library and on Home, and still is after FLACie was restarted and after an update (a new install folder, the
 // same saved data). What each page promises: the Playlists page has every one (yours and the public ones, then those shared with you by name); the Library's
-// "All N" counts them; Home's half circle holds YOUR OWN newest 40 (Home.razor PlaylistItems: others' playlists are not on Home), each reached by turning it.
+// "All N" counts them; Home's half circle holds the first 40, your own newest first and others' after them (4m2), each reached by turning it.
 const HOME_HOLDS = 40, OWN = 44, MADE = 'Made on this page';
 const AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
 const names = Array.from({ length: OWN }, (_, i) => `List ${String(i + 1).padStart(2, '0')}`);   // newest first

@@ -903,7 +903,7 @@ else
         () => PlayFull(dial, i, qp.Title), Now: Player.Current?.Path == t.Path, Warm: Warm(t), Shuffle: () => ShuffleFull(qp.Tracks, qp.Title),
         Songs: () => Lib.AlbumOf(t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t])).ToList(); }
     // every playlist (no fixed ten: the full ring takes them all, as the phone's, owner 7 Dec)
-    List<Orbit.Item> PlaylistItems() => Session.Playlists.OrderByDescending(p => p.Modified).Take(40).Select(p =>
+    List<Orbit.Item> PlaylistItems() => FLACie.Core.PlaylistOwner.OnHome(Session.Playlists, Session.SharedPlaylists).Take(40).Select(p =>
     {
         var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
         return new Orbit.Item(p.Id, art, p.Name, $"{p.Entries.Count} {(p.Entries.Count == 1 ? "song" : "songs")}",

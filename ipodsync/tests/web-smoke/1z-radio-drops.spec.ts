@@ -133,7 +133,7 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
       const secs = (Date.now() - t0) / 1000;
       if (secs > 20 + next * 40) { const [what, go] = faults[next++ % faults.length]; did.push(`${secs.toFixed(0)} ${what}`); go(); }
       if (n === 12) { await page.screenshot({ path: 'test-results/shots/4m7-long-listen.png' }); words = (await page.locator('.ls-panel').first().innerText().catch(() => 'no panel')).slice(0, 200).replace(/\s+/g, ' '); }
-      if (!graph && secs > LONG * .7) { graph = true; await page.locator('button[aria-label="Visualisers"]:visible').first().click(); await page.locator('.viz-tile').first().click(); }
+      if (!graph && secs > LONG * .7) { graph = true; did.push(`${secs.toFixed(0)} graph opened`); await page.locator('button[aria-label="Visualisers"]:visible').first().click(); await page.locator('.viz-tile').first().click(); }
       const s = await page.evaluate(async () => { const c = document.querySelector('#viz') as HTMLCanvasElement | null, small = () => { const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d')!; g.drawImage(c!, 0, 0, 32, 32); return [...g.getImageData(0, 0, 32, 32).data]; };
         let light = 0; if (c?.width) { const a = small(); await new Promise((r) => setTimeout(r, 300)); const b = small(); light = b.reduce((n, v, i) => n + Math.abs(v - a[i]), 0); }
         return { song: document.querySelector('.np-live-song')?.textContent?.trim() ?? '', line: document.querySelector('#lyrics li')?.textContent?.trim() ?? '', art: !!document.querySelector('.np-onair img'), light }; });
@@ -143,6 +143,7 @@ test('ten minutes of a station that stalls, drops and has adverts', async () => 
     const { gaps, since } = await page.evaluate(() => ({ gaps: (window as any).__gaps as [number, number][], since: (window as any).__since as number }));
     if (since && Date.now() - since > 700) gaps.push([since, Date.now() - since]);
     const told = `${gaps.length} gaps [${gaps.map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(0)}`).join(', ')}]; done to it: ${did.join(', ')}; named ${[...named].join(', ')}; lyrics ${[...lines].map(([k, v]) => `${k}: ${[...v].join(' | ')}`).join(', ')}; graph ${moved}; its panel said: ${words}\n${said.join('\n')}`;
+    if (gaps.length) console.log('what the player did (s): ' + await page.evaluate((t) => ((window as any).__did as [number, string][]).map((d) => `${((d[0] - t) / 1000).toFixed(1)} ${d[1]}`).join(', '), t0));
     console.log(told); test.info().annotations.push({ type: 'silence', description: told });
     expect(gaps, `no gap is heard: ${told}`).toEqual([]);
     expect(named.size, `the songs are named as they come: ${told}`).toBeGreaterThanOrEqual(2); expect(blank, 'every song has its cover').toEqual([]);

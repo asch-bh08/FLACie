@@ -43,4 +43,19 @@ public class HomeMarkTests
         Assert.Equal("", await Asked("/", nobody, null));
         Assert.Equal("", await Asked("/songs", me, null));
     }
+
+    [Fact]
+    public async Task Switched_off_it_notes_nobody_and_the_worker_is_one_that_leaves()
+    {
+        var me = P("one", "token-a");
+        async Task<string?> Worker() { var ctx = new DefaultHttpContext(); ctx.Request.Method = "GET"; ctx.Request.Path = "/sw.js"; var body = new MemoryStream(); ctx.Response.Body = body; var passed = false; await HomeMark.Set(ctx, _ => { passed = true; return Task.CompletedTask; }); return passed ? null : System.Text.Encoding.UTF8.GetString(body.ToArray()); }
+        Assert.Null(await Worker());   // as ever: the file itself
+        HomeMark.Off = true;
+        try
+        {
+            Assert.Equal("", await Asked("/", me, null)); Assert.Contains("1970", await Asked("/", me, "left"));
+            var w = await Worker(); Assert.Contains("unregister()", w); Assert.DoesNotContain("addRoutes", w);
+        }
+        finally { HomeMark.Off = false; }
+    }
 }

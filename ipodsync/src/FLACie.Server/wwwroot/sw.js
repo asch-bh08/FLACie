@@ -2,6 +2,9 @@
 // the page's head straight away (the same for everybody, kept from last time), with a script that puts in the Home this browser kept (home-last.js), and lets the
 // server's answer follow in the same page. Everything else, music and covers above all, goes past it to the server without waking it (the routes below), and a
 // browser that has no such routes does not get it at all. Nothing that belongs to a person is kept here.
+// To switch it off for everyone: start the server with FLACIE_LAST_HOME=off. /sw.js is then another script (HomeMark.Leaves) that empties the cache here and
+// unregisters itself. The browser looks for a new /sw.js by itself each time this one was used, past its cache, so also a broken one goes at the next opening.
+// Never just delete this file: a browser that finds none keeps the one it has. (Tested: 4l1-last-home.spec.ts, "switched off for everyone")
 const SHELL = "flacie-shell-1", KEY = "/__shell";
 let past = 0;
 self.addEventListener("install", (e) => {

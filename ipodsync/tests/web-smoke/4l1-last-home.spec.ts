@@ -1,6 +1,7 @@
 import { test, expect, BrowserContext, Page } from '@playwright/test';
 import net from 'node:net';
 import { setupDone } from './setup-done';
+import { ownServer } from './own-server';
 
 // 4l1, part 4 (27 Dec): the site opens with the last Home at once, from this browser, and the real one takes its place as it comes. It is one sign-in's: nobody
 // signed out, and nobody else signed in on this browser, ever sees it. Looked at through a line that can hold the server's Home back.
@@ -119,4 +120,19 @@ test('a sign-in that has ended elsewhere, and a new version of the site: what th
   // the sign-in itself gone, only the note of it left: to the sign-in page, and nothing is kept
   await context.clearCookies({ name: 'flacie' }); await page.goto(web + '/', { waitUntil: 'commit' }); await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
   await expect(page.locator('.home-last')).toHaveCount(0); await expect.poll(() => page.evaluate(() => localStorage.getItem('flacie.home'))).toBeNull(); expect((await context.cookies(web)).map((c) => c.name)).not.toContain('flacie.who');
+});
+
+test('switched off for everyone: the worker leaves the browser by itself, also where the page does nothing for it, and nothing is kept or shown', async ({ context }) => {
+  const own = await ownServer(), shared = web;
+  try {
+    web = own.base; let page = await ready(context); const has = (p: Page) => p.evaluate(async () => [(await navigator.serviceWorker.getRegistrations()).length, (await caches.keys()).length, localStorage.getItem('flacie.home') ? 1 : 0].join());
+    expect(await has(page)).toBe('1,1,1'); await page.close();
+    process.env.FLACIE_LAST_HOME = 'off'; await own.restart();
+    // the page's own script cannot ask for the new one here: the browser does it, as it would with a worker that is broken
+    await context.addInitScript(() => { navigator.serviceWorker.register = () => new Promise(() => { }); });
+    page = await context.newPage(); await page.goto(web + '/'); await live(page);
+    await expect.poll(() => has(page), { timeout: 60_000 }).toBe('0,0,0');
+    const l = shown(page); await page.goto(web + '/songs'); await page.goto(web + '/'); await live(page); await expect(page.locator('body > .app .home-tri')).toBeVisible();
+    expect(l).toEqual([]); expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(false); expect((await context.cookies(web)).map((c) => c.name)).not.toContain('flacie.who');
+  } finally { delete process.env.FLACIE_LAST_HOME; web = shared; await own.stop(); }
 });

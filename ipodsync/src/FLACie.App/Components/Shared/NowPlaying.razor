@@ -14,7 +14,7 @@
     <header class="ls-top">
         <button class="ls-icon ls-glass" @onclick="Back" aria-label="Close Now Playing" title="Close Now Playing"><Icon Name="chevron-down" Size="24" /></button>
         @* a station's name stands here in red, so the cover has the room it took above the title (4t3, 27 Dec) *@
-        @if (t is not null && LiveRadio.IsLive(t)) { <span class="ls-where np-live-top" role="status"><b>DAB radio</b><span>@LiveRadio.SpokenName(t.Title)</span></span> }
+        @if (t is not null && LiveRadio.IsLive(t)) { <span class="ls-where np-live-top" role="status"><b class="np-live-mq">@("DAB radio · " + LiveRadio.SpokenName(t.Title))</b></span> }
         else { <span class="ls-where">@(t is null ? "" : WhereLine(t))</span> }
         <div class="ls-tools">
             @if (t is not null)

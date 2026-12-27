@@ -235,12 +235,11 @@ internal fun OnAirTags(t: Track, playing: Boolean, ground: Color, ink: Color, mo
     }
 }
 
-/** The top of Now Playing on a station: DAB RADIO and the station's name, red, on two lines, so a small phone has room for both (4t3). */
+/** The top of Now Playing on a station: DAB RADIO and the station's name, red, on one line; it slides between the buttons when it is too long for the room there (4t3). */
 @Composable
 internal fun StationTop(t: Track) {
     val app = LocalApp.current; LaunchedEffect(Unit) { SavedStations.load(app) }   // (they name the station after a restart, before the Radio page is opened)
-    androidx.compose.foundation.layout.Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "DAB radio, ${LiveRadio.stationName(t)}" }, horizontalAlignment = Alignment.CenterHorizontally) {
-        SText("DAB RADIO", family = DesignFonts.mono, size = 10f, color = LiveRed, spacing = .14f, maxLines = 1)
-        SText(LiveRadio.stationName(t), Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500), family = DesignFonts.sans, size = 14f, color = LiveRed, maxLines = 1)
-    }
+    val name = LiveRadio.stationName(t)
+    SText("DAB RADIO · $name", Modifier.semantics { contentDescription = "DAB radio, $name" }.padding(vertical = 7.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500),
+        family = DesignFonts.mono, size = 11f, weight = FontWeight.SemiBold, color = LiveRed, spacing = .14f, maxLines = 1)
 }

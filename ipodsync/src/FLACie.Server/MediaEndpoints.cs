@@ -399,10 +399,12 @@ public static class MediaEndpoints
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
             if (WaveTrack(s, p) is not { } t) return Results.NotFound();
-            if (await lyrics.GetAsync(t, s.Jellyfin, ctx.RequestAborted) is not { Synced: true } l)
+            var got = await lyrics.GetAsync(t, s.Jellyfin, ctx.RequestAborted);
+            if (got is not { Synced: true } l)
             {
-                // no source has words for it: the ones made by ear, every line (the phone shows them as they are: made = true); asked for once
-                if (sync.Made(s, t) is { } made)
+                // no source has words for it: the ones made by ear, every line (the phone shows them as they are: made = true); asked for once.
+                // Words that are known but have no times are never replaced by misheard ones: they are shown themselves, at the times heard (4p6)
+                if ((got is { Lines.Count: > 0 } ? sync.ByEar(s, t, got) : sync.Made(s, t)) is { } made)
                     return Results.Json(new { @checked = true, offset = 0L, made = true, lines = made.Lines.Select(x => new { t = x.TimeMs, text = x.Text }) });
                 return Results.Json(new { @checked = false, offset = 0L, lines = Array.Empty<object>() });
             }

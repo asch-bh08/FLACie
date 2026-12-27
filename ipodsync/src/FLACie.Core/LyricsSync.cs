@@ -159,6 +159,21 @@ public static class LyricsSync
         return true;
     }
 
+    /// <summary>
+    /// What was heard in this recording, said in the song's own words (4p6): [heard] gives the times, [own] the text. Heard words were shown as they were in
+    /// place of lyrics that are known, and over a loud beat many are misheard: wrong lyrics. A line that sounds like none of the song's is left out; null
+    /// when fewer than six (all, of a shorter text), or under half of the lines, are the song's own: then its plain words are shown, without times.
+    /// </summary>
+    public static List<LyricLine>? InOwnWords(IReadOnlyList<LyricLine> own, IReadOnlyList<LyricLine> heard)
+    {
+        var sung = own.Select(x => x.Text).Where(x => Key(x).Length > 0).Distinct().ToList();
+        var said = heard.Where(x => x.TimeMs >= 0 && Key(x.Text).Length >= 5).ToList();
+        var res = new List<LyricLine>();
+        foreach (var h in said)
+            if (sung.Select(x => (Text: x, Like: Alike(x, h.Text))).MaxBy(x => x.Like) is { Like: >= .55 } best) res.Add(new(h.TimeMs, best.Text));
+        return res.Count >= Math.Clamp(sung.Count, 1, 6) && res.Count * 2 >= said.Count ? res : null;
+    }
+
     /// <summary>How alike two lines are written, 0 to 1: the pairs of letters they share (Dice). Lines of a word or two say nothing: 0.</summary>
     public static double Alike(string a, string b)
     {
@@ -212,6 +227,11 @@ public static class LyricsShown
         else shift += timing?.OffsetFor(s, t, l, played: true) ?? 0;
         return shift == 0 ? l : l with { Lines = [.. l.Lines.Select(x => x.TimeMs < 0 ? x : x with { TimeMs = Math.Max(0, x.TimeMs + shift) })], Words = null };
     }
+
+    /// <summary>Lyrics that are known but have no times, in time with the song: their own words at the moments heard (4p6: the phone showed the heard words
+    /// themselves). Null until the song was heard, and when what was heard is not this text.</summary>
+    public static Lyrics? ByEar(this ILyricsTiming? timing, UserSession s, Track t, Lyrics plain) =>
+        timing?.Made(s, t) is { } made && LyricsSync.InOwnWords(plain.Lines, made.Lines) is { } own ? new Lyrics(own, true, plain.Source) : null;
 }
 
 /// <summary>Works out and keeps how far each song's lyrics are off its recording (the server's LyricsSyncService); the web player and the phone show

@@ -180,7 +180,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
                 // Heads Will Roll (A-Trak Remix) switched halfway to plain lines "…"); made once, in the background, if not yet
                 // ...but when those sound like the song's own lyrics at their own times, Whisper only misheard the words: the real ones are shown (3l3)
                 return m.Lines.Count > 0 ? new Lyrics(m.Lines, true, l.Source)
-                    : Made(s, t) is not { } made ? null : LyricsSync.SoundsRight(l.Lines, made.Lines) ? new Lyrics([.. l.Lines], true, l.Source) : made;
+                    : Made(s, t) is not { } made ? null : LyricsSync.SoundsRight(l.Lines, made.Lines) ? new Lyrics([.. l.Lines], true, l.Source)
+                    // never the misheard words themselves in place of lyrics that are known (4p6): the song's own words at the times heard, or plain ones
+                    : LyricsSync.InOwnWords(l.Lines, made.Lines) is { } mine ? new Lyrics(mine, true, l.Source) : null;
         }
         catch (Exception) { }
         if (whisper is null || !Wrong(t) || t.DurationMs <= 0 || t.DurationMs > MadeLongest.TotalMilliseconds) return null;

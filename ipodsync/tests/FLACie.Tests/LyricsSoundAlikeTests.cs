@@ -24,4 +24,17 @@ public class LyricsSoundAlikeTests
         Assert.False(LyricsSync.SoundsRight(same, [.. same.Select(x => x with { TimeMs = x.TimeMs + 300 })]));
     }
     [Fact] public void Lyrics_without_times_are_never_right() => Assert.False(LyricsSync.SoundsRight([.. Own.Select(x => x with { TimeMs = -1 })], Misheard(0)));
+
+    // 4p6: a remix's lyrics that could not be lined up showed what was heard, misheard words and all, in place of the song's own
+    static readonly LyricLine[] Song = [new(1000, "See the river running down"), new(5000, "Carry all my sorrow home"), new(9000, "Every light is burning low"), new(13000, "Nobody can hear me now"),
+        new(17000, "Dancing on the empty floor"), new(21000, "Never coming back again")];
+    [Fact] public void Misheard_lines_are_shown_in_the_songs_own_words_at_the_times_heard()
+    {
+        LyricLine[] heard = [new(31000, "See the river run in town"), new(35000, "Carry on my sorrow home"), new(38000, "Tickets please gentlemen"), new(40000, "Every light is burning slow"), new(44000, "Nobody can hear me know"),
+            new(47000, "Dancing on an empty floor"), new(52000, "Never coming back a gain")];
+        var got = LyricsSync.InOwnWords(Song, heard)!;
+        Assert.Equal(Song.Select(x => x.Text), got.Select(x => x.Text)); Assert.Equal([31000L, 35000, 40000, 44000, 47000, 52000], got.Select(x => x.TimeMs));
+    }
+    [Fact] public void Words_that_are_not_the_songs_are_not_shown() =>
+        Assert.Null(LyricsSync.InOwnWords(Song, [.. Enumerable.Range(0, 12).Select(i => new LyricLine(i * 3000, i < 2 ? Song[i].Text : "Thank you for watching this video"))]));
 }

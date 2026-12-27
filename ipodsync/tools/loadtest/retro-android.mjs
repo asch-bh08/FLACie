@@ -34,6 +34,7 @@ const done = () => { const f = results.filter((r) => !r).length; console.log(`re
 const S = (n) => shot(path.join(SHOTS, n + '.png'));
 
 // ---- the page, over its debugging socket
+const DEV = 9339 + Number(process.env.FLACIE_PORT_SHIFT || 0);   // (several emulators on one PC)
 let ws, id = 0; const waits = new Map();
 const cmd = (method, params = {}) => new Promise((ok, no) => { const n = ++id, t = setTimeout(() => { waits.delete(n); no(new Error(`${method}: no answer`)); }, 60_000); waits.set(n, (m) => { clearTimeout(t); m.error ? no(new Error(m.error.message)) : ok(m.result); }); ws.send(JSON.stringify({ id: n, method, params })); });
 const js = async (code) => { const r = await cmd('Runtime.evaluate', { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'the page threw'); return r.result.value; };
@@ -41,8 +42,8 @@ async function attach() {
   for (let i = 0; i < 40; i++) {
     const pid = sh(`pidof ${PKG}`, { quiet: true }).trim().split(/\s+/)[0];
     if (pid) try {
-      adb(['forward', 'tcp:9339', `localabstract:webview_devtools_remote_${pid}`], { quiet: true });
-      const page = (await (await fetch('http://127.0.0.1:9339/json/list', { signal: AbortSignal.timeout(4000) })).json()).find((p) => /appassets/.test(p.url));
+      adb(['forward', `tcp:${DEV}`, `localabstract:webview_devtools_remote_${pid}`], { quiet: true });
+      const page = (await (await fetch(`http://127.0.0.1:${DEV}/json/list`, { signal: AbortSignal.timeout(4000) })).json()).find((p) => /appassets/.test(p.url));
       if (page) { ws = new WebSocket(page.webSocketDebuggerUrl); ws.onmessage = (e) => { const m = JSON.parse(e.data), w = waits.get(m.id); if (w) { waits.delete(m.id); w(m); } }; await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('no socket')); }); return true; }
     } catch { }
     await sleep(1000);

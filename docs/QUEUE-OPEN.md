@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4s6** (owner, 27 Dec ~17:23): So: The FLAC and Jellyfin labels follow the theme colour as before, not green, on Now Playing, rows and everywhere, web and phone
 - [ ] **4s5** (owner, 27 Dec ~17:23): So: The Up next line goes back between the play controls and the row of buttons; find what moved it
 - [ ] **4s4** (owner, 27 Dec ~17:23): So: Remove the arrows that change the graph on the phone: swiping does it
 - [ ] **4s3** (owner, 27 Dec ~17:23): So: Swiping between graphs must never seek the song by accident

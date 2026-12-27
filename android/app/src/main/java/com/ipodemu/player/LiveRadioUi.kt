@@ -1,6 +1,7 @@
 package com.ipodemu.player
 
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -218,13 +219,17 @@ internal fun LiveTag(modifier: Modifier = Modifier) {
     }
 }
 
-/** Where the time goes on a song, in the same row (owner, 13 Dec: "…"): LIVE where the time
- *  played is, a full line where the seek bar is (nothing to seek to), "on air" where the length is. The web's player bar does the same. */
+/** What [OnAirTags] says: ON AIR with the station's own quality after it, as "FLAC 16-bit / 44.1 kHz" does; STOPPED while it does not play. */
+internal fun onAirWords(playing: Boolean, quality: String?): Pair<String, String> = airWord(playing, onBreak = false, ending = false) to quality.orEmpty().trim()
+
+/** A station on the air, where a song has its quality label and Jellyfin's mark and looking the same (4s9): ON AIR, and the red live circle beside it. */
 @Composable
-internal fun LiveTimeNote(color: Color, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().padding(vertical = 10.dp).semantics { contentDescription = "DAB radio, on air now" }, verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.foundation.text.BasicText("● ON AIR", style = TextStyle(fontFamily = LocalStyle.current.font, color = color, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp))
-        Box(Modifier.weight(1f).padding(horizontal = 12.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(color.copy(alpha = .55f)))
-        androidx.compose.foundation.text.BasicText("DAB", style = TextStyle(fontFamily = LocalStyle.current.font, color = color.copy(alpha = .8f), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+internal fun OnAirTags(t: Track, playing: Boolean, ground: Color, ink: Color, modifier: Modifier = Modifier) {
+    val (word, quality) = onAirWords(playing, LiveRadio.stationOf(t)?.quality)
+    WholeRow(modifier.semantics(mergeDescendants = true) { contentDescription = if (playing) "On air now" else "Stopped" }, gap = 8.dp) {
+        FormatTag(androidx.compose.ui.text.buildAnnotatedString { append(word); if (quality.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(color = ink.copy(alpha = .8f))); append(" $quality"); pop() } }, bg = ground, fg = ink)
+        Box(Modifier.heightIn(min = 22.dp).clip(RoundedCornerShape(Kit.rFormat)).background(ground).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(11.dp).clip(CircleShape).background(if (playing) LiveRed else ink.copy(alpha = .4f)))
+        }
     }
 }

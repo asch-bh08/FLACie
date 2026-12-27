@@ -512,7 +512,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 // More is beside the heart, there was no way to More, nor out of the words but Back (24 Dec, 3z5)
                 SleeveTitle(nav, t, p, Modifier.padding(horizontal = 12.dp), fit, snap, onMore.takeIf { fit.actions == NowPlayingFit.Actions.MORE_ONLY })
                 Spacer(Modifier.height(8.dp))
-                SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
+                SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) { if (card != null) OnAirTags(t, snap.playing, p.tone.value, p.toneFg.value, Modifier.padding(vertical = 8.dp)) } else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
                 Spacer(Modifier.height(8.dp))
                 SleeveControls(snap, p, Modifier.padding(horizontal = 8.dp), fit.bigControls)
                 Spacer(Modifier.weight(1f))
@@ -559,7 +559,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 } else Modifier), thumb = true, corner = if (big) 12.dp else 8.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) { Body(t.title, color = Ink, weight = FontWeight.SemiBold); Small(t.artist, color = InkDim) }
             }
-            SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
+            SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) { if (card != null) OnAirTags(t, snap.playing, p.tone.value, p.toneFg.value, Modifier.padding(vertical = 8.dp)) } else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
             Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp))
             // the card's header names the song, so the big title steps aside for it
             if (card == null) {
@@ -727,10 +727,9 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             // "…"). While the signal's chip shows, that one says the quality.
             if (chips && said != null) SaysChip(said.text, said.glyph, if (said.warn) Kit.amber else p.main.value, if (said.warn) Kit.onAmber else onMain)
             else if (chips && away) breakChip()
-            else if (live) {
-                // live: the station's quality ("AAC 127 kbps"), never a file's format or "Streaming"
-                if (fit.chips || wide) com.ipodemu.library.LiveRadio.stationOf(t)?.quality?.takeIf { it.isNotEmpty() }?.let { q -> QualityMark(AnnotatedString(q), p.tone.value, p.toneFg.value) }
-            } else if ((fit.chips && station == null || wide) && !signalShown(snap)) {
+            // live: ON AIR in the quality label's place, the red circle where Jellyfin's mark stands; on every size, as nothing else says it (4s9)
+            else if (live) OnAirTags(t, snap.playing, p.tone.value, p.toneFg.value)
+            else if ((fit.chips && station == null || wide) && !signalShown(snap)) {
                 // its room is kept while the song's facts load, so nothing under it moves; each tag whole or not at all (fit check, 21 Dec)
                 WholeRow(Modifier.heightIn(min = 22.dp), gap = 8.dp) {
                     // Streaming in blue for a song that isn't in the library yet

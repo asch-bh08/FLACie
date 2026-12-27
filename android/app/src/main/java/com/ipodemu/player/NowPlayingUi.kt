@@ -322,7 +322,7 @@ private fun NpSeek(snap: PlayerSnap) {
     val pos by rememberPosition(app.player, snap.playing)
     val dur = app.player.durationMs
     // a station has no length and nothing to seek to (owner, 13 Dec: "always live")
-    if (snap.track?.let(com.ipodemu.library.LiveRadio::isLive) == true) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LiveTimeNote(LiveRed) }; return }
+    if (snap.track?.let(com.ipodemu.library.LiveRadio::isLive) == true) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { OnAirTags(snap.track!!, snap.playing, sc.onBg.copy(alpha = .12f), sc.onBg, Modifier.padding(vertical = 10.dp)) }; return }
     Column(Modifier.fillMaxWidth()) {
         SeekBar(if (dur > 0) pos.toFloat() / dur else 0f,
             onSeek = { f -> if (dur > 0) app.player.seekTo((f * dur).toLong()) },

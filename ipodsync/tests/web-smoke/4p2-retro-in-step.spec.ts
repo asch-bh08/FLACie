@@ -2,6 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { toRow } from './ipod-helpers';
 import { freshSongs } from './fresh-songs';
 import { playerOptions } from './player-options';
+import { vuGaps, vuWrong } from '../../tools/loadtest/vu-gaps.mjs';
 
 // Retro (4p2, 4p3): its lyrics are at the line that is sung, by the song's own clock, as Now Playing is; and the VU meter's numbers stand clear of its arc and marks.
 // The test library's songs have twelve lines, one every 0.6 s, so a display that is late is a line behind.
@@ -87,27 +88,18 @@ test('beside Now Playing in the same song, also with its lyrics moved by hand', 
 
 test('the VU meter: no number touches the arc, a mark or another number, and the needle ends under them', async ({ page }) => {
   test.setTimeout(90_000);
-  for (const [w, h] of [[1600, 900], [1920, 1080], [2560, 1440]]) {
+  for (const [w, h] of [[1600, 900], [1100, 640], [1920, 1080], [2560, 1440]]) {
     await page.setViewportSize({ width: w, height: h });
     if (w === 1600) await open(page, { model: 'classic6', look: 2 }).then(() => page.getByTestId('desk-preamp').locator('[data-meter=vu]').click({ force: true, timeout: 15_000 })); else await page.waitForTimeout(500);
-    const m = await page.getByTestId('desk-preamp').evaluate((amp) => {
-      const svg = amp.querySelector('.vu-scale') as SVGSVGElement, dial = svg.parentElement!, box = (t: SVGTextElement) => { const b = t.getBBox(); return { t: t.textContent, x: b.x, y: b.y + b.height * .18, w: b.width, h: b.height * .64 }; };   // (a digit is about two thirds of its line)
-      const nums = [...svg.querySelectorAll('text')].filter((t) => t.textContent !== 'VU').map(box);
-      const pts: { x: number; y: number; r: number }[] = [];
-      for (const p of svg.querySelectorAll('path')) for (let i = 0; i <= 200; i++) { const q = p.getPointAtLength(p.getTotalLength() * i / 200); pts.push({ x: q.x, y: q.y, r: parseFloat(p.getAttribute('stroke-width')!) / 2 }); }
-      for (const l of svg.querySelectorAll('line')) for (let i = 0; i <= 10; i++) { const g = (a: string) => +l.getAttribute(a)!; pts.push({ x: g('x1') + (g('x2') - g('x1')) * i / 10, y: g('y1') + (g('y2') - g('y1')) * i / 10, r: .4 }); }
-      const gap = (b: typeof nums[0], p: typeof pts[0]) => Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Math.max(b.y - p.y, 0, p.y - b.y - b.h)) - p.r;
-      const near = nums.map((b) => ({ t: b.t, gap: Math.min(...pts.map((p) => gap(b, p))) }));
-      const between = nums.slice(1).map((b, i) => Math.max(b.x - nums[i].x - nums[i].w, Math.abs(b.y - nums[i].y) - b.h));
-      const cut = nums.filter((b) => b.x < 0 || b.y < 0 || b.x + b.w > 100 || b.y + b.h > 60).map((b) => b.t);
-      const needle = dial.querySelector('.needle') as HTMLElement, unit = dial.offsetWidth / 100;
-      return { near, between, cut, count: nums.length, tip: needle.offsetHeight / unit, wide: dial.offsetWidth, high: dial.offsetHeight, face: (dial.parentElement as HTMLElement).offsetHeight };
-    });
-    expect(m.count).toBe(9); expect(m.cut, `cut off at ${w}`).toEqual([]);
-    expect(Math.min(...m.near.map((n) => n.gap)), `${w}: ${JSON.stringify(m.near)}`).toBeGreaterThan(.6);
-    expect(Math.min(...m.between), `${w}: between the numbers ${m.between}`).toBeGreaterThan(1);
-    expect(m.tip, 'the needle ends at the arc').toBeLessThanOrEqual(52.5); expect(m.tip).toBeGreaterThan(48);
-    expect(m.high, 'the whole scale is in the window').toBeLessThanOrEqual(m.face + 1);
+    const m = await page.getByTestId('desk-preamp').evaluate(vuGaps);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/desk-${w}.png` });
+    expect(vuWrong(m), `${w}x${h}`).toBe('');
   }
   if (process.env.SHOTS) await page.getByTestId('desk-preamp').screenshot({ path: `${process.env.SHOTS}/vu.png` });
+  // a small desk puts the meter away whole, never a piece of it, also with big text
+  for (const [w, h, big] of [[390, 844, 0], [320, 568, 0], [320, 568, 1]]) {
+    await page.setViewportSize({ width: w, height: h }); if (big) await page.addStyleTag({ content: 'html { font-size: 130% }' }); await page.waitForTimeout(500);
+    await expect(page.getByTestId('desk-preamp')).toBeHidden(); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${w}: nothing scrolls sideways`).toBe(true);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/desk-${w}${big ? '-big' : ''}.png` });
+  }
 });

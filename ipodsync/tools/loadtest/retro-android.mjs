@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { adb, requireEmulator, sh, sleep, setAdb, label, tapNode, tapAt, shot, waitUi, key, dump, mediaSession } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { PKG, signIn, dumpSure, tapNav, dismissGuide } from './signin-android.mjs';
+import { vuGaps, vuWrong } from './vu-gaps.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/retro'); setAdb(arg('adb', '')); fs.mkdirSync(SHOTS, { recursive: true });
@@ -207,6 +208,15 @@ try {
     sh(`wm size ${size}`); sh(`wm density ${density}`); sh(`settings put system font_scale ${font}`); await sleep(6000);
     if (!await until(`${q('ipod')}`, 5000).catch(() => false)) await attach();
     for (const m of ['classic6', 'ipod4']) { check(`${name}, ${m}: opens`, await model(m)); check(`${name}, ${m}: whole on the screen`, await outside() === '', await outside()); S(`${name.split(',')[0]}-${m}`); }
+    // the Desk (4p3): upright it has no room for the meter and puts it away whole
+    check(`${name}, the Desk: opens`, await model('classic6', false, 2)); const away = await js(`const p = ${q('desk-preamp')}; return !p || !p.getClientRects().length`), out = await outside(); check(`${name}, the Desk: whole on the screen, no piece of the meter`, away && out === '', `${away} ${out}`); S(`${name.split(',')[0]}-desk`);
+  }
+  // on its side a tablet has the whole desk: the meter's numbers stand clear of the line, by the measure the web's spec uses
+  sh('wm size 2560x1600'); await sleep(6000);
+  for (const font of [1, 1.3]) {
+    sh(`settings put system font_scale ${font}`); await sleep(4000); if (!await until(`${q('ipod')}`, 5000).catch(() => false)) await attach();
+    check(`tablet on its side, text ${font}: the Desk opens`, await model('classic6', false, 2)); await js(`document.querySelector('[data-testid=desk-preamp] [data-meter=vu]')?.click()`); await sleep(1200);
+    const m = await js(`const p = ${q('desk-preamp')}; return p && p.getClientRects().length ? (${vuGaps})(p) : null`); check(`tablet on its side, text ${font}: the VU meter's numbers stand clear of the line`, m && vuWrong(m) === '', m ? vuWrong(m) || `nearest ${Math.min(...m.near.map((n) => n.gap)).toFixed(1)}, ${m.wide} wide` : `no meter at ${await js('return innerWidth + "x" + innerHeight')}`); S(`side-desk-${font}`);
   }
   }
 } catch (e) { check('the walk came to its end', false, e.message); S('stopped'); }

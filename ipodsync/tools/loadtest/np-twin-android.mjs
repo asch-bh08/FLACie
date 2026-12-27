@@ -66,5 +66,6 @@ for (const [name, button] of [['cover', null], ['lyrics', /^Lyrics$/], ['visuals
 }
 const near = (a, b, d) => a && b && a.every((v, i) => Math.abs(v - b[i]) <= d);
 for (const k of ['close', 'settings', 'lyrics', 'visuals', 'info', 'more']) check(`${k} stands still on every page`, Object.values(pages).every((p) => near(p[k], pages.cover[k], 1)), Object.values(pages).map((p) => p[k]?.join(',') ?? 'none').join(' / '));
+for (const [name, p] of Object.entries(pages)) check(`${name}: the next song's line is under the row of buttons, as on the website`, p.upnext && p.lyrics && p.upnext[1] >= p.lyrics[1] + p.lyrics[3], `${p.upnext} under ${p.lyrics}`);
 for (const k of ['shuffle', 'previous', 'play', 'next', 'repeat']) check(`${k} stands still on Lyrics, Visualisers and Info`, near(pages.lyrics?.[k], pages.visuals?.[k], 1) && near(pages.lyrics?.[k], pages.info?.[k], 1), Object.values(pages).map((p) => p[k]?.join(',') ?? 'none').join(' / '));
 done();

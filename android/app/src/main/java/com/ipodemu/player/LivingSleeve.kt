@@ -281,12 +281,14 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             androidx.compose.runtime.CompositionLocalProvider(LocalVizPick provides viz) { Column(Modifier.fillMaxSize()) {
                 // how much taller the row at the foot is while the cover's page has no Up next line (repeat one, the queue's end)
                 var footGrow by remember { mutableFloatStateOf(1f) }
+                // the next song's line stands under the row of buttons, at the very foot, as on the web (4d4); the page above says whether it has room
+                val foot = remember(fit) { FootLine() }
                 PanePager(PaneNav(pane, toggle, { pane = it }), Modifier.weight(1f).fillMaxWidth()) { id ->
                     when (id) {
                         "art" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = onMore, modifier = Modifier.fillMaxSize(), fit = fit,
-                            onFootGrow = { if (it != footGrow) footGrow = it })
+                            foot = foot, onFootGrow = { if (it != footGrow) footGrow = it })
                         // Lyrics and Info take the cover's place as a card of its size: the title, the seek line and the controls stay where they are
-                        "lyrics", "info", "viz" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = onMore, modifier = Modifier.fillMaxSize(), card = id, fit = fit)
+                        "lyrics", "info", "viz" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = onMore, modifier = Modifier.fillMaxSize(), card = id, fit = fit, foot = foot)
                         else -> SleevePane(id, snap, nav, t, palette, onTab = { pane = it }) { pane = "art" }
                     }
                 }
@@ -302,11 +304,23 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                 // Lyrics, More, Info and Add: secondary actions, so they take the bottom strip (above the gesture bar) instead of leaving it empty;
                 // on its side the phone has them at the foot of the controls' column instead; with room for none of them More is beside the heart
                 if (fit.layout != NowPlayingFit.Layout.SIDE) {
-                    if (fit.actions == NowPlayingFit.Actions.MORE_ONLY) Spacer(Modifier.height(maxDp(nav0 + 10.dp, 18.dp)))
-                    else Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = maxDp(nav0 + 12.dp, 16.dp))) {
+                    // (not on Up next itself, as on the web; repeat one has its own line, counting the times round)
+                    val again = snap.repeat == RepeatCycle.ONE
+                    val nextUp = if (again || pane == "queue" || !foot.on) null else app.player.upNext(1).firstOrNull()?.second
+                    val line = nextUp != null || (again && pane != "queue" && fit.fits)
+                    val row = fit.actions != NowPlayingFit.Actions.MORE_ONLY
+                    // the gaps beside the row are 8 dp smaller above and below while the line is there, so the page above keeps its height
+                    if (row) Box(Modifier.fillMaxWidth().padding(top = if (line) 0.dp else 8.dp, bottom = if (line) 8.dp else maxDp(nav0 + 12.dp, 16.dp))) {
                         SleeveActions(snap, false, pane, grow = if (fit.fits && fit.layout != NowPlayingFit.Layout.SIDE) NowPlayingFit.heightGrow(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()) * (if (pane == "art") footGrow else 1f) else 1f,
                             onOpen = toggle, onAdd = addToPlaylist, actions = fit.actions, fill = Color(0x14FFFFFF), onMore = onMore)
                     }
+                    if (line) {
+                        val d = LocalDensity.current
+                        DisposableEffect(foot) { onDispose { foot.height = 0.dp } }
+                        Box(Modifier.onSizeChanged { foot.height = with(d) { it.height.toDp() } }) { if (nextUp != null) SleeveUpNextPeek(nextUp, palette, foot.slim) { toggle("queue") } else SleeveRepeatLine(t) }
+                        if (row) Spacer(Modifier.height(maxDp(nav0 + 12.dp, 16.dp)))
+                    }
+                    if (!row) Spacer(Modifier.height(maxDp(nav0 + 10.dp, 18.dp)))
                 }
             } }
         }
@@ -445,10 +459,18 @@ private fun Modifier.bleed(): Modifier = layout { m, c ->
 @Composable
 private fun timingFade(page: String, t: Track, usual: Dp): Dp = if (page == "lyrics" && LocalApp.current.lyrics.timingFor == t.path) 0.dp else usual
 
+/** The line under the player's row of buttons (the next song, or how often this one has gone round): whether the page above has room for it, and its height. */
+private class FootLine {
+    var on by mutableStateOf(false)
+    var slim by mutableStateOf(false)
+    var height by mutableStateOf(0.dp)
+    var byCover = false
+}
+
 // ---- the stage: hero cover, top bar, title, controls, actions ------------------------------------------------------------
 
 @Composable
-private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, wide: Boolean, tab: String?, onOpen: (String) -> Unit, onMore: () -> Unit, modifier: Modifier, card: String? = null, fit: NowPlayingFit.Plan, topBar: Boolean = true, onFootGrow: (Float) -> Unit = {}) {
+private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, wide: Boolean, tab: String?, onOpen: (String) -> Unit, onMore: () -> Unit, modifier: Modifier, card: String? = null, fit: NowPlayingFit.Plan, topBar: Boolean = true, foot: FootLine? = null, onFootGrow: (Float) -> Unit = {}) {
     val app = LocalApp.current
     // the next two songs' shapes are made while this one plays, so the frame is drawn the moment each starts (as the web does); looked at again now and
     // then, because the prefetcher fills the cache with them as the song goes on
@@ -513,10 +535,6 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             // only as tall as the cover's square (fill = false): the height a tall phone has spare is no longer split into gaps above and below
             // the cover (owner, 26 Nov: "…"), it goes to the foot, where Up next names the next song
             var spare by remember { mutableStateOf(0.dp) }
-            // the Up next line's own height while it shows: the room is judged as if it were not there, so showing it never takes away the room
-            // that made it show (that loop flickered the line and moved the buttons under the finger; owner, 26 Nov)
-            var peekH by remember { mutableStateOf(0.dp) }
-            var peekOn by remember { mutableStateOf(false) }
             // the height the play row and the foot row took for themselves while there is no Up next line (added back to what is measured)
             var given by remember { mutableStateOf(0f) }
             BoxWithConstraints(if (cramped) Modifier.fillMaxWidth().height(200.dp) else Modifier.fillMaxWidth().weight(1f, fill = false).padding(top = 4.dp), contentAlignment = Alignment.Center) {
@@ -566,17 +584,14 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             SleeveControls(snap, p, Modifier.padding(horizontal = 16.dp).then(if (wideScreen) Modifier.widthIn(max = 600.dp) else Modifier), fit.bigControls, if (wideScreen) maxOf(grow, 1.3f) else grow,
                 tall = NowPlayingFit.transportTall(free, fit.bigControls))
             Spacer(Modifier.height(12.dp))
-            val room = spare + if (peekOn) peekH else 0.dp
-            // the full line (cover, two lines) from 56 dp of room, a slim one-line one from 28 (owner, 30 Nov: the S22 had room for it; the cover gives up a few dp for it)
-            val wantPeek = next != null && room > 28.dp
-            val slimPeek = room <= 56.dp
-            if (wantPeek != peekOn) SideEffect { peekOn = wantPeek }
-            if (peekOn && next != null) {
-                val d = LocalDensity.current
-                // a height of 0 (a frame with nothing in it) is not kept: the room judged without the line would then never let it back (6 Dec)
-                Box(Modifier.onSizeChanged { if (it.height > 0) peekH = with(d) { it.height.toDp() } }) { SleeveUpNextPeek(next, p, slimPeek) { onOpen("queue") } }
+            // the room is judged as if the line at the foot were not there, so showing it never takes away the room that made it show (that loop
+            // flickered the line and moved the buttons under the finger, 26 Nov). The cover's page decides; another page only until it has been seen,
+            // so the buttons stand still from page to page
+            if (foot != null) {
+                val room = spare + foot.height + given.dp
+                // the full line (cover, two lines) from 56 dp of room, a slim one-line one from 28 (owner, 30 Nov: the S22 had room for it; the cover gives up a few dp for it)
+                SideEffect { if (!cramped && (card == null || !foot.byCover)) { foot.on = room > 28.dp; foot.slim = room <= 56.dp; if (card == null) foot.byCover = true } }
             }
-            if (onRepeat) SleeveRepeatLine(t)
             // on a phone the Lyrics / Up next / Info / More row sits at the foot of the screen, under every pane
             if (wide) { Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp)); SleeveActions(snap, wide, tab, onOpen, { nav.sheet = playlistPicker(app, nav, t) }, fit.actions, onMore = onMore) }
         }

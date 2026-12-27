@@ -258,8 +258,9 @@ slow as the rest (the browser's own throttle leaves it out). From the finger to 
 
 - **Left out at a press:** the page fetched and the live answer share the line and the server, so both came later. A finger gives no earlier sign, so on a phone in the browser a page
   not seen before still takes the 0.2 to 0.3 s of one trip.
-- **Where a mouse rests 0.3 s first** (`--mouse`, the same day): Songs from Library 233 ms (216 to 251) to **92 ms** (72 to 108). The others gave no clear answer, their ranges overlap: Albums
-  231 to 166, an album 206 to 246, the Library tab 448 to 601, Home 359 to 387. Everything in and still: no better anywhere, Home 1373 to 1634. Not decided yet.
+- **Where a mouse rests 0.3 s first: kept** (`--mouse --rounds 12`, the same day). First new thing: Albums from Library 269 ms (213 to 372) to **105 ms** (84 to 352), Songs from Library
+  245 ms (204 to 295) to **126 ms** (73 to 254). No difference for the others: an album 240 to 242, the Library tab 635 to 607, Home 444 to 457. Everything in and still: Songs later, 460 ms
+  (382 to 545) to 556 ms (393 to 651); Albums 539 to 506, Library 1159 to 1123, Home 1894 to 1886.
 - **Opening Home again** (`open-speed.mjs --pages /`, 3 rounds): something seen after 152 ms (140 to 172), the first screen complete after 754 ms (256 to 1437), its buttons answer after 757 ms.
 
 ### What pages in the browser would win and cost (4l1, 25 Dec)

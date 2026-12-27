@@ -1,6 +1,6 @@
 // fit.mjs: does every page fit every screen, in every state of the player? One command, one line per problem, a picture sheet per page.
 //
-//   node ipodsync/tools/fit/fit.mjs                      every page at 11 sizes (S22 and the Fold included), every state; pictures in C:\wt\fit
+//   node ipodsync/tools/fit/fit.mjs                      every page at 12 sizes (S22 and the Fold included), every state; pictures in C:\wt\fit
 //   node ipodsync/tools/fit/fit.mjs --pages home,np      only these pages (names from pages.mjs: home search library songs albums album artist
 //                                                        playlists playlist radio settings devices jam account np np-lyrics np-info np-queue, and the quieter ones)
 //   node ipodsync/tools/fit/fit.mjs --changed [<ref>]    only the pages your change touches (the table in pages.mjs); <ref> defaults to the
@@ -43,6 +43,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PAGES, pagesForFiles, changedFiles } from './pages.mjs';
+import { collect } from './sizes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..', '..');
@@ -65,7 +66,7 @@ const { chromium } = createRequire(path.join(pwFrom, 'x.js'))('playwright');
 // [name, width, height, zoom]: S22 = a Galaxy S22's browser (360 x 780), 884x1104 = the Fold open, 844x390 = a phone on its side
 const SIZES = [
   ['320x568', 320, 568], ['360x740', 360, 740], ['S22-360x780', 360, 780], ['390x844', 390, 844], ['430x932', 430, 932], ['844x390', 844, 390], ['884x1104', 884, 1104],
-  ['768x1024', 768, 1024], ['1280x720', 1280, 720], ['1440x900', 1440, 900], ['1920x1080', 1920, 1080],
+  ['768x1024', 768, 1024], ['1024x1366', 1024, 1366], ['1280x720', 1280, 720], ['1440x900', 1440, 900], ['1920x1080', 1920, 1080],
 ];
 // --every: these widths, each at a short and a tall height
 const WIDTHS = Array.from({ length: 86 }, (_, i) => 300 + i * 20), HEIGHTS = [['short', 420], ['tall', 960]];
@@ -297,6 +298,7 @@ async function sweepSize(win, [size, w, h], found, shots) {
   const say = (pg, st, list) => { for (const [kind, detail] of list) found.push({ page: pg, state: st, size, w, h, kind, detail }); };
   const look = async (pg, st, np = false) => {
     say(pg, st, await measure(win, np, w, h));
+    if (flag('boxes') && st !== '3-bar-again') fs.writeFileSync(path.join(OUT, `boxes-${pg}-${st}-${size.replace('%', 'pc')}.json`), JSON.stringify(await page.evaluate(collect, { np })));
     if (SHOTS) { const f = path.join(OUT, 'shots', `${pg}-${st}-${size.replace('%', 'pc')}.jpg`); await page.screenshot({ path: f, type: 'jpeg', quality: 60 }).catch(() => { }); ((shots[pg] ??= {})[st] ??= {})[size] = f; }
   };
   for (const p of pages) {

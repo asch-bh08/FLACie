@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4o9** [DONE: by a3, d4165c7bd] (owner, 26 Dec ~21:37): So: Web: find out where the mini player (small window that stays on top) went or where its button is, make it easy to find again, and prove it opens, plays, skips and closes
 - [x] **4p9** [DONE: by a3, d4165c7bd] (owner, 26 Dec ~23:27): So: 4p8 goes for the phone first of all. And a report on where FLACie on an iPhone stands
 - [x] **4n1** [DONE: by a3, d4165c7bd] (owner, 26 Dec ~17:59): So: Seen in the video of 26 Dec 17:51, web: a jump by tapping a lyric line gives 6 s of silence on the home network, and Weak signal stays after the sound is back; Go to artist says Various Artists where the row names the artist; rows still say Jellyfin; one playlist has three different covers on Library, Playlists and its own page; the Playlists page writes FROM DAD in typewriter capitals, Library does not; the DJ button in Now Playing opens Settings behind it; Now Playing turns teal and orange for a moment before the song's colour; Settings shows every section as three cut columns although it is a list now; the message about the last song's like stands under the next song
 - [x] **3t1** [DONE: by a3, 457b0e176] (owner, 21 Dec ~21:06): So: The lyrics view and the line highlight feel cheap, as do the moving visualizers, on phone and web.

@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4s8** (owner, 27 Dec ~19:33): So: A second TikTok of the evening to look at: say what of it is useful
 - [ ] **4s7** (owner, 27 Dec ~19:18): So: A TikTok to look at: say what of it is useful
 - [ ] **4s2** (owner, 27 Dec ~17:23): So: The DAB dial belongs in the Up next place, not on Now Playing's cover page, web and phone
 - [ ] **4s1** (owner, 27 Dec ~17:23): So: Radio lyrics were timed and right, then turned to plain ones during the song: find why, keep them timed, web and phone

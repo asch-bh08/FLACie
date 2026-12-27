@@ -149,7 +149,7 @@ async function main() {
   const before = label(strip(dump()) ?? {}); const next = find(dump(), 'Next station'); check('Next station is on the strip', !!next); if (next) { tapNode(next); await sleep(4500); check('it goes to another station', label(strip(dump()) ?? {}) !== before && hear().playing, `${before} > ${label(strip(dump()) ?? {})}`); }
   // Up next: the small dial at its top, and none on the page with the cover (4s2)
   await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); check("the cover's page has no dial", !!ui && !ui.some((x) => /^Stations: swipe/.test(label(x))));
-  const upNext = async () => { const tip = find(dump(), 'OK'); if (tip) { tapNode(tip); await sleep(900); } let line = (dump() ?? []).filter((x) => /^UP NEXT/.test(label(x))).pop();
+  const upNext = async () => { const tip = (dump() ?? []).find((x) => /^Swipe sideways/.test(label(x))); if (tip) { tapNode(tip); await sleep(900); } let line = (dump() ?? []).filter((x) => /^UP NEXT/.test(label(x))).pop();
     if (!line) { const more = find(dump(), 'More'); if (more) { tapNode(more); await sleep(1500); } line = (dump() ?? []).find((x) => /^Up next$/.test(label(x))); } if (line) tapNode(line); await sleep(2500); };
   await upNext(); pic('7-upnext'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Up next has the dial', !!dial, (ui ?? []).map(label).filter(Boolean).slice(0, 14).join(' | '));
   if (dial) {

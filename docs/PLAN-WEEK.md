@@ -160,3 +160,9 @@ Measured 26 Dec: 43 of 65 phone walks red, 31 minutes each; account tests 13 of 
 - To build, managing chat, 27 Dec: (1) one command that lands a batch: fetch, merge, the tests that belong to it, push, close its asks, in one go; (2) claims and logged asks live on the Hub and reach the repo in one commit an hour; (3) the reason each of the 43 walks was red, by kind, and the largest kind repaired first.
 - Goal: under 25 % of commands and time, measured the same way on 28 Dec, and no more faults found by the owner than before.
 - Tools may be installed on hs-1 and the NUC. The real Jellyfin may be used from both, read and play only, under the test account.
+
+## Left out of the 30 jobs of 27 Dec, found on a second look (22:25)
+- Nothing found under their number in the code history, so to be built or decided: 3u1 (demo and a list of every feature), 3q4 (what FLACie 1.5 holds), 3p0 (the walk through every page with the owner, goal 28 Dec), 3s2 + 3v5 (Jarvis by voice), 4q3 (the phone's slowest list built the classic way, side by side).
+- Work done, proof still missing: 4j9 (mixes), 3z5 (lyric timing; its small-phone test is red), 4m2 (Home's playlists; its test is red at 360 and 1280 in run 52168054465), 4m8 (stress test, night), 4i9 (server alerts).
+- 14 half-done items sit as [~] in QUEUE-OPEN and are not counted by the board: 1w7 (radio behind DAB, never measured), 1w9 + 1y0 + 2a9 + 2c9 (radio, phone proof), 1y4 + 3b0 + 3b5 + 3e8 (motion, phone proof), 3e4 + 3f9 (Home scroll), 3f0 + 3f1 (fit), 3a6 (test tool on the old main branch, owner's OK).
+- Now Playing tests red before the release of tonight as well: 1x-new-look 47 and 132, 1w-np-1g2 64, 3z5 small-phone, 1w-np-quality-row 9. Find the cause (4t1 is the first suspect, not proven), never bend the test.

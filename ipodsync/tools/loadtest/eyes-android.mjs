@@ -96,6 +96,16 @@ await part('songs', async () => {
   if (row) { tapNode(row); check('songs: a tap plays', await plays()); await sleep(1500); await pic('songs-playing-bar'); }
 });
 
+// (27 Dec, 4m9: Now Playing was in no picture, so its menu, the quality with the source's mark beside it and the lyrics were never looked at after a change)
+await part('now-playing', async () => {
+  await fresh('Library'); await tap(/^Songs$/, { most: 20 });
+  const row = await look(/^Song \d+$/, { minY: 600, maxY: 1700, most: 2 }); if (!check('now-playing: a song to play', !!row, words())) return;
+  tapNode(row); check('now-playing: it plays', await plays());
+  if (!await page('now-playing', await tap(/Open Now Playing/, { most: 1, minY: 1500, maxY: 2300 }))) return;
+  await menu('now-playing-menu', /^More\b/, { most: 1, minY: 60, maxY: 2350 });
+  for (const t of ['Lyrics', 'Info']) await page(`now-playing-${t.toLowerCase()}`, await tap(new RegExp(`^${t}$`), { most: 1, minY: 60, maxY: 2390 }));
+});
+
 await part('albums', async () => {
   await fresh('Library');
   if (!await page('albums', await tap(/^Albums$/, { most: 20 }))) return;

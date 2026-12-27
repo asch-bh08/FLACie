@@ -40,12 +40,23 @@ public static class AutoplaySpread
         var on = list[index]; var piece = Matching.PieceKey(on.Title);
         if (Matching.NoNameOfItsOwn(piece)) return (list, index);
         if (!found) { var album = Matching.AlbumNorm(on.Album); if (album.Length == 0 || list.Any(t => Matching.AlbumNorm(t.Album) != album)) return (list, index); }
-        // (only a title that starts with the same word can be the same piece: a list can be the whole library)
-        var word = new string(on.Title.TakeWhile(char.IsLetterOrDigit).ToArray());
-        bool Same(Track t) => t.Title.StartsWith(word, StringComparison.OrdinalIgnoreCase) && Matching.PieceKey(t.Title) == piece;
+        // (only a title that starts the same can be the same piece: a list can be the whole library)
+        bool Same(Track t) => StartsTheSame(on.Title, t.Title) && Matching.PieceKey(t.Title) == piece;
         var left = new List<Track>(list.Count); var at = 0;
         for (var i = 0; i < list.Count; i++) { if (i == index) at = left.Count; else if (Same(list[i])) continue; left.Add(list[i]); }
         return left.Count == list.Count ? (list, index) : (left, at);
+    }
+
+    /// <summary>Whether [b] has the first word of [a], or its first sign when that is no letter: a title that began with a sign had no first word, so every title of
+    /// the library was taken apart at each press of it (27 Dec, 4q1). The phone's startsTheSame.</summary>
+    public static bool StartsTheSame(string a, string b)
+    {
+        if (a.Length == 0 || b.Length == 0) return a.Length == b.Length;
+        if (!char.IsLetterOrDigit(a[0]) && a[0] == b[0]) return true;
+        int i = 0, j = 0; while (i < a.Length && !char.IsLetterOrDigit(a[i])) i++;
+        var n = 0; while (i + n < a.Length && char.IsLetterOrDigit(a[i + n])) n++;
+        while (j < b.Length && !char.IsLetterOrDigit(b[j])) j++;
+        return n > 0 && j + n <= b.Length && string.Compare(a, i, b, j, n, StringComparison.OrdinalIgnoreCase) == 0 && (j + n == b.Length || !char.IsLetterOrDigit(b[j + n]));
     }
 
     /// <summary>How many of the chosen songs Autoplay goes by.</summary>

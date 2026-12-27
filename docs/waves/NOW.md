@@ -3,4 +3,4 @@
 
 OPEN since 26 Dec 19:02: website and beta 149.115 are out. Finished and tested work lands now.
 a3 | 4l1 | speed, web and phone | since 27 Dec 05:36
-a1 | 4p5 | Jellyfin mark's colours, 4p4 4p5 4n2 4n3 | since 27 Dec 06:37
+a1 | 4d4 | Now Playing and Lyrics: 4d4 3h3a 4j4 3t1 3z5 3l3; phone proofs of 4p2-4p5 4n2 | since 27 Dec 06:52

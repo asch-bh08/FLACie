@@ -2,7 +2,7 @@
 // Phone walks on emulators of the fast PC, three side by side, instead of waiting for GitHub's machines (27 Dec, 4r1).
 //   node squad/test/gp-walk.mjs --apk C:/wt/apk/new.apk "a-android.mjs" "b-android.mjs --flag"    this worktree as it is, also what is not committed
 //   --all     to its end (a walk stops at its second FAIL)     --shots <folder>   where the pictures go     --say   every PASS too
-//   --lane 4 --gpu host   a lane of its own beside the three, drawn by the graphics card
+//   --lane 4   a lane of its own beside the three     --gpu swangle_indirect   drawn without the graphics card, as at GitHub (Retro ends that emulator there)
 //   node squad/test/gp-walk.mjs --down    shuts those emulators: at the end of the work
 // The APK: node squad/test/far.mjs ":app:assembleRelease" --apk <path>. Walks that need Python or two builds are only GitHub's (check.mjs --walk).
 // Exit 0 all passed, 1 one failed, 3 could not run (that PC is off, or somebody plays on it).

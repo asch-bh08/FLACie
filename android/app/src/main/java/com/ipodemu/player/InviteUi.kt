@@ -202,7 +202,7 @@ private fun InviteSheet(kind: String, what: String, name: String, link: (() -> U
     val sc = LocalScheme.current
     // down to the screen's edge and no wider than the app's other sheets (25 Dec: the tabs stuck out under it, and on an open fold the buttons stood a screen from their words)
     val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true, clippingEnabled = false)) {
+    Popup(popupPositionProvider = WholeScreen, onDismissRequest = onClose, properties = PopupProperties(focusable = true, clippingEnabled = false)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * u.value)) }.pointerInput(Unit) { detectTapGestures { onClose() } }) {
             Column(Modifier.align(Alignment.BottomCenter).cappedWidth(1f, 640.dp).heightIn(max = 560.dp + foot).unfold("invite", u, up = true)
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Palette.surface).border(1.dp, Line, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
@@ -274,7 +274,7 @@ private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.User
     val sc = LocalScheme.current
     // down to the screen's edge and no wider than the app's other sheets (25 Dec: the tabs stuck out under it, and on an open fold the buttons stood a screen from their words)
     val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true, clippingEnabled = false)) {
+    Popup(popupPositionProvider = WholeScreen, onDismissRequest = onClose, properties = PopupProperties(focusable = true, clippingEnabled = false)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * u.value)) }.pointerInput(Unit) { detectTapGestures { onClose() } }) {
             Column(Modifier.align(Alignment.BottomCenter).cappedWidth(1f, 640.dp).heightIn(max = 600.dp + foot).unfold("share", u, up = true)
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Palette.surface).border(1.dp, Line, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))

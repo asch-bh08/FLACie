@@ -42,9 +42,10 @@ class GroundsTest {
         assertEquals("a hole off the screen hides nothing", listOf(Rect(0f, 0f, 100f, 200f)), Grounds.open(100f, 200f, Rect(100f, 0f, 200f, 200f)))
     }
 
+    /** The screen as it stands: the first picture after the switch is thrown is drawn twice over (both its grounds counted twice, 27 Dec), so the second one counts. */
     private fun picture(act: android.app.Activity, sparing: Boolean): Pair<IntArray, Double> {
         val v = act.window.decorView; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        rule.runOnUiThread { Grounds.sparing = sparing; Grounds.painted = 0; v.draw(Canvas(b)); Grounds.sparing = true }
+        rule.runOnUiThread { Grounds.sparing = sparing; v.draw(Canvas(b)); Grounds.painted = 0; v.invalidate(); v.draw(Canvas(b)); Grounds.sparing = true }
         return IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) } to Grounds.painted.toDouble() / (v.width * v.height)
     }
 
@@ -95,7 +96,7 @@ class GroundsTest {
             rule.runOnUiThread { nav.npPulling = true; nav.npPull = .2f }
             frames(2); assertTrue("pulled down, the page behind is back", !nav.grounds.playerCovers); both(act, "Now Playing pulled")
             rule.runOnUiThread { nav.npPull = 0f; nav.npPulling = false }; frames(5)
-            rule.runOnUiThread { nav.nowPlaying = false }
+            rule.runOnUiThread { nav.nowPlaying = false }; frames(1)   // (the player hears of it in the next frame, before that frame is drawn)
             assertTrue("closing, too", !nav.grounds.playerCovers)
             repeat(15) { n -> frames(3); both(act, "Now Playing closing, $n") }
             java.io.File("build/grounds.txt").writeText(says.toString())

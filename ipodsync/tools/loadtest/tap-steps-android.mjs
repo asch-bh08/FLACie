@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapNode, tapAt, key, openSongs, onScreen, mediaSession } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapNode, tapAt, key, openSongs, onScreen, mediaSession, lineState } from './adbui.mjs';
 import { signIn, welcomeAway } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -37,6 +37,7 @@ async function heard(press, most) {
   sh('logcat -c', { quiet: true }); press();
   for (const t0 = Date.now(); Date.now() - t0 < most;) { await sleep(400); const l = /FLACieTap: (.*)/.exec(sh('logcat -d -s FLACieTap:I', { quiet: true }))?.[1]; if (l) return { said: l.trim(), ...Object.fromEntries([...l.matchAll(/([a-z ]+?) (\d+)(?=,| ms)/g)].map((m) => [m[1].trim().replace(/^\w+: /, ''), Number(m[2])])) }; }
   console.log(`NOTHING SAID: session ${JSON.stringify(mediaSession()).slice(0, 260)} | on screen: ${String(onScreen()).slice(0, 300)} | ${(sh("logcat -d -v brief | grep -E 'FLACie|ExoPlayer|AudioTrack|AndroidRuntime' | tail -8", { quiet: true }) || '').slice(0, 900)}`);
+  console.log(`THE LINE: ${await lineState(PORT)}`); console.log(`THE APP: ${(sh("logcat -d -v time | grep -iE 'FLACie|ExoPlayer|HttpDataSource|IOException|timeout|ConnectivityService' | tail -90", { quiet: true }) || '').slice(0, 14000)}`);
   if (++silent === 2) { console.log('FAIL the app says nothing of a song twice: stopped here'); process.exit(1); }   // (32 waits of 40 s told nothing more, 27 Dec)
   return null;
 }

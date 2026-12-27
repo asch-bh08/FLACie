@@ -110,6 +110,7 @@ test('opened while its row is still sliding in, the menu stands on the screen an
 for (const [w, h] of [[320, 568], [1440, 900]] as const)
   test(`very long names wrap inside the song menu and leave every row on the screen (${w}x${h})`, async ({ page }) => {
     const LONG = 'The Extraordinarily Long Playlist Of Everything We Ever Danced To Between Midnight And Morning, Part Two (Remastered)';
+    test.setTimeout(150_000);   // (four menus and a new playlist: past 60 s on a busy machine)
     await page.setViewportSize({ width: w, height: h }); await signIn(page);
     await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();
     const m = menu(page), open = () => page.locator('.tracks li.track').nth(1).getByRole('button', { name: /^More for/ }).click();

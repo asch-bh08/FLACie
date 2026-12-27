@@ -118,7 +118,10 @@ for (const [name, w, h] of SIZES) {
   });
 
   test(`a song's menu is the same behind its row and in Now Playing (${name})`, async ({ page }) => {
-    test.setTimeout(120_000); await page.setViewportSize({ width: w, height: h }); await signIn(page);
+    test.setTimeout(120_000);
+    // (the mock's songs last 3 s: looped, or on a busy machine the next one was playing by the time Now Playing's menu was open)
+    await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
+    await page.setViewportSize({ width: w, height: h }); await signIn(page);
     const rows = () => page.evaluate(() => [...document.querySelectorAll('.song-sheet:not(.m-ghost) .sm-root [role="menuitem"]:not(.sm-place)')].map((e) => { const s = getComputedStyle(e), p = getComputedStyle(e.closest('.sm-p')!), g = getComputedStyle(e.closest('.song-sheet')!); return [e.getAttribute('aria-label') ?? '', (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim(), s.color, s.backgroundColor, s.fontSize, p.backgroundColor, g.backgroundColor].join(' | '); }));
     await live(page, '/songs'); const row = page.locator('.track').first();
     await row.locator('button[aria-label^="More for"]').click(); await menuUp(page); await page.locator('.song-sheet[data-accent="cover"]').waitFor(); const there = await rows(); expect(there.length).toBeGreaterThan(5);

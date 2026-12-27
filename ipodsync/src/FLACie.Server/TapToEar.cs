@@ -184,11 +184,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     /// </summary>
     public static async Task<int> Proxy(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct)
     {
-        // the browser may keep what it was sent (4r7: the start read as the finger goes down is what the player then begins with); a part of another copy of the song never joins it
-        // (named by what the song is, not by its address: a fresh link in the middle of a song leads to the same file)
-        var tag = $"\"{link.Source}-{link.Format}-{link.Bitrate}-{link.DurationSec}-{link.Bytes}\"".Replace(' ', '_');
-        if (res.HttpContext.Request.Headers.IfRange.ToString() is { Length: > 0 } had && had != tag) range = null;
-        if (link.Hls) return await ProxyHls(http, link, range, tag, res, ct);
+        if (link.Hls) return await ProxyHls(http, link, range, res, ct);
         var want = ParseRange(range);
         long start = want?.Start ?? 0;
         // the first chunk also tells the total size when the helper didn't
@@ -204,7 +200,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
             res.ContentLength = end0 + 1;
             res.ContentType = head.Type is { Length: > 0 } t0 && !t0.Contains("octet") ? t0 : link.Format.Equals("MP3", StringComparison.OrdinalIgnoreCase) ? "audio/mpeg" : "audio/mp4";
             res.Headers.AcceptRanges = "bytes";
-            MayKeep(res, tag);
+            res.Headers.CacheControl = "no-store";
             var n0 = (int)Math.Min(head.Bytes.Length, end0 + 1);
             await res.Body.WriteAsync(head.Bytes.AsMemory(0, n0), ct);
             await CopyRest(http, link, n0, end0, res, ct);
@@ -222,14 +218,12 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         res.ContentLength = end - start + 1;
         res.ContentType = first.Content.Headers.ContentType?.MediaType is { Length: > 0 } mt && !mt.Contains("octet") ? mt : link.Format.Equals("MP3", StringComparison.OrdinalIgnoreCase) ? "audio/mpeg" : "audio/mp4";
         res.Headers.AcceptRanges = "bytes";
-        MayKeep(res, tag);
+        res.Headers.CacheControl = "no-store";
         var at = start;
         await using (var s = await first.Content.ReadAsStreamAsync(ct)) at += await CopyUpTo(s, res.Body, end - at + 1, ct);
         await CopyRest(http, link, at, end, res, ct);
         return res.StatusCode;
     }
-
-    static void MayKeep(HttpResponse res, string tag) { res.Headers.CacheControl = "private, max-age=3600"; res.Headers.ETag = tag; }
 
     static async Task CopyRest(HttpClient http, Link link, long at, long end, HttpResponse res, CancellationToken ct)
     {
@@ -245,7 +239,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     }
 
     /// <summary>A SoundCloud HLS link: the same Range answers, from the playlist joined into one file (init, index, segments).</summary>
-    static async Task<int> ProxyHls(HttpClient http, Link link, string? range, string tag, HttpResponse res, CancellationToken ct)
+    static async Task<int> ProxyHls(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct)
     {
         HlsFile? f;
         try { f = await HlsFile.Load(http, link.StreamUrl, ct); }
@@ -263,7 +257,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         res.ContentLength = end - start + 1;
         res.ContentType = "audio/mp4";
         res.Headers.AcceptRanges = "bytes";
-        MayKeep(res, tag);
+        res.Headers.CacheControl = "no-store";
         await res.Body.WriteAsync(first, ct);
         var at = start + first.Length;
         while (at <= end)

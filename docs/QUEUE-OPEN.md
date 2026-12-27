@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4t0** (owner, 27 Dec ~20:00): So: The Brain page in the Hub: an account that used up its week shows the day and time its week starts again, not the runner's next look (it said back in 10 minutes); and the helpers of the managing chat show too
 - [ ] **4s9** (owner, 27 Dec ~19:46): So: Now Playing on radio, web and phone: ON AIR stands in the quality label's place and style, the red live circle where Jellyfin's mark stands, and the red ON AIR bar under the cover goes
 - [ ] **4s8** (owner, 27 Dec ~19:33): So: A second TikTok of the evening to look at: say what of it is useful
 - [ ] **4s7** (owner, 27 Dec ~19:18): So: A TikTok to look at: say what of it is useful

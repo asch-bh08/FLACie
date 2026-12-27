@@ -8,7 +8,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Which streams are kept on the phone (4q1, 27 Dec). A server reached through Tailscale is called something.ts.net, and ".ts" anywhere in an address meant "a piece
+ * Which streams are kept on the phone (4q1, 27 Dec). A server reached through Tailscale is called box.example.ts.net, and ".ts" anywhere in an address meant "a piece
  * of a converted stream": since October no song of such a server was kept, fetched ahead or played again from the phone. No test saw it: their servers are numbers.
  */
 @RunWith(RobolectricTestRunner::class)

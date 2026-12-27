@@ -17,6 +17,7 @@ const measure = (page: Page) => page.evaluate(() => {
 });
 
 for (const what of ['a song', 'a station'] as const) test(`${what}: cover, buttons and name are the right size on every upright screen`, async ({ page }) => {
+  test.setTimeout(180_000);   // (nine sizes, each twice and with a picture: over a minute on GitHub's machines)
   await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
   if (what === 'a song') { await page.goto('/songs'); await page.locator('.track .track-main').first().click(); }
   else { await page.goto('/radio'); await page.locator('.tuner-stop').filter({ hasText: 'Lab FM London' }).first().click(); }

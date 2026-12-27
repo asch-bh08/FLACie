@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "Same colours from the cover as the website",
-   "web": null,
+   "web": "5f46ba75a: on the web's phone pages Play and the played part wear the cover's colour too; else the website is the example",
    "phone": null
   },
   {
    "name": "Same top bar, one with the page",
-   "web": null,
+   "web": "none: the website is the example the phone follows",
    "phone": null
   },
   {
    "name": "Same places: title, buttons, cover, seek bar, tabs",
-   "web": null,
+   "web": "none: the website is the example the phone follows",
    "phone": null
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",
-   "web": null,
+   "web": "none: the website is the example the phone follows",
    "phone": null
   },
   {
@@ -32,18 +32,18 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "none: no research round, nothing extra and no second reviewer since the rules of 25 Dec",
+   "phone": "none: no research round, nothing extra and no second reviewer since the rules of 25 Dec"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "none: no research round, nothing extra and no second reviewer since the rules of 25 Dec",
+   "phone": "none: no research round, nothing extra and no second reviewer since the rules of 25 Dec"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",
-   "web": null,
-   "phone": null
+   "web": "none: no research round, nothing extra and no second reviewer since the rules of 25 Dec",
+   "phone": "none: no research round, nothing extra and no second reviewer since the rules of 25 Dec"
   }
  ]
 }

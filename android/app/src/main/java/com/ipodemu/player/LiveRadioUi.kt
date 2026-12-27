@@ -240,7 +240,7 @@ internal fun OnAirTags(t: Track, playing: Boolean, ground: Color, ink: Color, mo
 internal fun StationTop(t: Track) {
     val app = LocalApp.current; LaunchedEffect(Unit) { SavedStations.load(app) }   // (they name the station after a restart, before the Radio page is opened)
     androidx.compose.foundation.layout.Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "DAB radio, ${LiveRadio.stationName(t)}" }, horizontalAlignment = Alignment.CenterHorizontally) {
-        SText("DAB RADIO", family = SleeveFonts.mono, size = 10f, color = LiveRed, spacing = .14f, maxLines = 1)
-        SText(LiveRadio.stationName(t), Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500), family = SleeveFonts.sans, size = 14f, color = LiveRed, maxLines = 1)
+        SText("DAB RADIO", family = DesignFonts.mono, size = 10f, color = LiveRed, spacing = .14f, maxLines = 1)
+        SText(LiveRadio.stationName(t), Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500), family = DesignFonts.sans, size = 14f, color = LiveRed, maxLines = 1)
     }
 }

@@ -1813,5 +1813,5 @@ body.np-open .dj-bar { display: none; }
 /* on a station: its name at the top in red, and ON AIR always red with its live circle (4t3, 27 Dec) */
 .ls .ls-where.np-live-top { display: flex; flex-direction: column; align-items: center; gap: 1px; color: #ff6b70; background: none; white-space: normal; overflow: visible; }
 .ls .ls-where.np-live-top b { font-size: var(--k-type-label); font-weight: 600; } .ls .ls-where.np-live-top span { font: 700 var(--k-type-item)/1.15 Archivo, system-ui, sans-serif; letter-spacing: 0; text-transform: none; text-align: center; overflow-wrap: anywhere; }
-.ls .ls-chips .badge.np-air { background: #e5484d; color: #fff; } .ls .ls-chips .badge.np-air.off { background: var(--tone); color: var(--tonefg); }
+.ls .ls-chips .badge.fmt.ls-chip.np-air { background: #e5484d; color: #fff; } .ls .ls-chips .badge.fmt.ls-chip.np-air.off { background: var(--tone); color: var(--tonefg); }
 .np-air i { flex: none; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: currentColor; }

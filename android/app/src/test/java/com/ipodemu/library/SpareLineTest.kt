@@ -20,9 +20,9 @@ class SpareLineTest {
         val s = MockWebServer().apply { repeat(6) { enqueue(MockResponse().setBody(Buffer().write(ByteArray(if (it % 2 == 0) 20 else 4_000_000)))) }; start() }
         val songs = JellyfinNet.streamsOver(app); var now = 1_000_000L
         try {
-            fun spare() { now += 1000; JellyfinNet.spare(s.url("/jf").toString(), songs, now); waitFor("no spare connection came") { songs.connectionPool.idleConnectionCount() == 1 }; assertEquals("/jf/System/Ping", s.takeRequest(5, TimeUnit.SECONDS)!!.path) }
+            fun spare() { now += 1000; JellyfinNet.spare(s.url("/jf").toString(), songs, now, want = 1); waitFor("no spare connection came") { songs.connectionPool.idleConnectionCount() == 1 }; assertEquals("/jf/System/Ping", s.takeRequest(5, TimeUnit.SECONDS)!!.path) }
             repeat(2) { n ->
-                spare(); now += 1000; JellyfinNet.spare(s.url("/jf").toString(), songs, now)
+                spare(); now += 1000; JellyfinNet.spare(s.url("/jf").toString(), songs, now, want = 1)
                 assertNull("one stands open: no other is made", s.takeRequest(200, TimeUnit.MILLISECONDS))
                 songs.newCall(Request.Builder().url(s.url("/song$n")).build()).also { c -> val song = c.execute(); song.body!!.source().readByte(); val r = s.takeRequest(5, TimeUnit.SECONDS)!!
                     assertEquals("/song$n", r.path); assertEquals("the song's ask is the second on a connection that was open", 1, r.sequenceNumber); c.cancel(); song.close() }

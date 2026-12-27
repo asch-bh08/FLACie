@@ -30,6 +30,7 @@ import com.ipodemu.library.AudioFacts
 import com.ipodemu.library.NasSmb
 import com.ipodemu.library.Track
 import com.ipodemu.library.matchKey
+import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ln
@@ -153,6 +154,15 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         .setUpstreamDataSourceFactory(DefaultDataSource.Factory(ctx, MultiServerDataSourceFactory(prefs)))
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR or CacheDataSource.FLAG_BLOCK_ON_CACHE)
 
+    private val fillScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    private val filling = ArrayDeque<kotlinx.coroutines.Job>()
+    /** The part of [url] that was jumped over, fetched once its music has been going for a moment. Two at most (the song and the next one): skipping through songs leaves none behind. */
+    @OptIn(UnstableApi::class)
+    private fun fillFront(url: String, end: Long) {
+        filling.removeAll { it.isCompleted }; while (filling.size >= 2) filling.removeFirst().cancel()
+        filling += fillScope.launch { kotlinx.coroutines.delay(FRONT_AFTER_MS); HeadWarm.cache(prefetchSource.createDataSource(), url, end) }
+    }
+
     @OptIn(UnstableApi::class)
     val live = LiveAudio()
     @OptIn(UnstableApi::class)
@@ -166,7 +176,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                     .setAudioProcessorChain(androidx.media3.exoplayer.audio.DefaultAudioSink.DefaultAudioProcessorChain(versionSound, androidx.media3.exoplayer.audio.TeeAudioProcessor(live))).build()
         })
         .setMediaSourceFactory(
-            DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) })
+            DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) },
+                // the cover in front of a FLAC's music comes after the first sound, not before it: the file is still kept whole (its shape, no signal)
+                CoverSkip.Factory(androidx.media3.extractor.DefaultExtractorsFactory()) { uri, end -> if (StreamSupport.cacheable(uri)) handler.post { fillFront(uri.toString(), end) } })
                 // a failed read is tried again and again (every 1-5 s, for over two minutes: NetPatience) while what is buffered plays on, so a dead zone
                 // in the car is a pause at worst and the song carries on from the same place; six tries (about 15 s) gave up inside an ordinary dead zone
                 .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy({ serverAwayAt = android.os.SystemClock.elapsedRealtime() }, { netWatch.online }) { signalMeter.failed(); handler.post { refreshSignal() } }),
@@ -2906,6 +2918,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         /** How often the line's state (network, bars, link speed) is asked of the system. */
         const val LINE_EVERY_MS = 3000L
         const val BURST_MS = 400L
+        /** The cover jumped over at a song's start is fetched this long after. */
+        const val FRONT_AFTER_MS = 2500L
         const val SETTLE_MS = 250L
         /** How often a line that is not good is looked at again. */
         const val SIGNAL_AGAIN_MS = 15_000L

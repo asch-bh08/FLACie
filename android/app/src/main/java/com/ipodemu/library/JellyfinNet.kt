@@ -70,21 +70,22 @@ object JellyfinNet {
      * song then waited 1.7 s behind the megabytes of the last that were on their way. No limit on a whole call: a song may take minutes.
      */
     fun streamsOver(shared: OkHttpClient): OkHttpClient = shared.newBuilder().protocols(listOf(okhttp3.Protocol.HTTP_1_1)).callTimeout(0, TimeUnit.MILLISECONDS)
-        .connectionPool(okhttp3.ConnectionPool(2, 4, TimeUnit.MINUTES)).dispatcher(Dispatcher())
+        .connectionPool(okhttp3.ConnectionPool(3, 4, TimeUnit.MINUTES)).dispatcher(Dispatcher())
         .connectTimeout(com.ipodemu.playback.StreamTimeouts.CONNECT_MS.toLong(), TimeUnit.MILLISECONDS)
         .readTimeout(com.ipodemu.playback.StreamTimeouts.READ_MS.toLong(), TimeUnit.MILLISECONDS).build()
 
     @Volatile private var spareAsked = 0L
 
-    /** Opens a connection to [server] for the next song, unless one stands open or was asked for a moment ago. Never waits; no answer is no harm. */
-    fun spare(server: String, songs: OkHttpClient = streams, now: Long = System.nanoTime() / 1_000_000) {
-        if (server.isBlank() || songs.connectionPool.idleConnectionCount() > 0 || now - spareAsked in 0 until SPARE_EVERY_MS) return
+    /** Opens connections to [server] until [want] stand open: one for the next song, one for its jump over the cover ([com.ipodemu.playback.CoverSkip]). Never waits; no answer is no harm. */
+    fun spare(server: String, songs: OkHttpClient = streams, now: Long = System.nanoTime() / 1_000_000, want: Int = 2) {
+        val missing = want - songs.connectionPool.idleConnectionCount()
+        if (server.isBlank() || missing <= 0 || now - spareAsked in 0 until SPARE_EVERY_MS) return
         spareAsked = now
         try {
-            songs.newCall(Request.Builder().url(server.trimEnd('/') + "/System/Ping").build()).enqueue(object : Callback {
+            repeat(missing) { songs.newCall(Request.Builder().url(server.trimEnd('/') + "/System/Ping").build()).enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) { }
                 override fun onResponse(call: Call, response: Response) { try { response.use { it.body?.bytes() } } catch (_: IOException) { } }
-            })
+            }) }
         } catch (_: IllegalArgumentException) { /* no address yet */ }
     }
     private const val SPARE_EVERY_MS = 300L

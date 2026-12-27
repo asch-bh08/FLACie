@@ -532,7 +532,8 @@ window.flacie = (() => {
   // A song whose line died without a word (Wi-Fi left behind, the phone on mobile data): the browser waits on it for minutes, and says nothing (4q2). So when nothing
   // of a song has come for three seconds, a few small questions at once find out: one that hears nothing while another is answered means the open connections are dead
   // (each is closed as it gives up). The song is then opened again at its second, as soon as the sound in hand is used up. All answered: the line is good and the song
-  // is slow at the server, which is left alone for 20 s; none: there is no line, and it is asked again.
+  // is slow at the server, which is left alone for 20 s; none: there is no line, and it is asked again. A song that has sent nothing at all is left to the server first:
+  // it gives Jellyfin 15 s for a first answer and then says why (opened again before that, the song was asked for over and over and the reason never shown).
   let songEnd = 0, songCame = 0, songOf = "", songAsking = false, songDead = false, songDoubt = false, songTimer = 0, songOpened = 0;
   const songSilent = () => audio.src && !isLive(audio.src) && !audio.error && !audio.ended && audio.networkState === 2;
   const songGrew = () => {
@@ -543,9 +544,9 @@ window.flacie = (() => {
   const songLook = async () => {
     clearTimeout(songTimer); songTimer = 0; songGrew();
     if (audio.paused || !songSilent()) return;
-    const dry = audio.readyState < 3, quiet = performance.now() - songCame;
+    const dry = audio.readyState < 3, quiet = performance.now() - songCame, least = audio.readyState ? 2900 : 17000;
     if (dry && (songDead || quiet > 20000 && !songDoubt && audio.readyState > 0) && performance.now() - songOpened > 5000) { songReopen(); return; }
-    if (!songDead && !songAsking && quiet > 2900 && quiet < 600000) {
+    if (!songDead && !songAsking && quiet > least && quiet < 600000) {
       songAsking = true; const src = audio.src;
       const all = await Promise.allSettled(Array.from({ length: 5 }, (_, i) => fetch(`/healthz?${Date.now()}-${i}`, { cache: "no-store", signal: AbortSignal.timeout(1500) })));
       songAsking = false; if (audio.src !== src) return;
@@ -559,6 +560,7 @@ window.flacie = (() => {
   };
   for (const e of ["stalled", "waiting"]) audio.addEventListener(e, () => { if (!songTimer && !songAsking) songLook(); });
   audio.addEventListener("progress", songGrew);
+  audio.addEventListener("loadstart", () => { songOf = ""; songGrew(); });   // (the same song asked for again has its time again)
   // why a song that sent nothing failed: "jellyfin" when Jellyfin did not answer it in time (an audio element never sees the HTTP status, so the server is asked)
   const failedWhy = async (src) => {
     try {

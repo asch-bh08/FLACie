@@ -12,6 +12,7 @@ import com.ipodemu.player.BareScreen
 import com.ipodemu.player.DesignFonts
 import com.ipodemu.player.KitTokens
 import com.ipodemu.player.NoCut
+import com.ipodemu.player.PlayerOptions
 import com.ipodemu.App
 import com.ipodemu.library.Track
 import com.ipodemu.library.TrackSource
@@ -171,7 +172,7 @@ class PhoneFitTest {
             "sound" to { ui { nav.sheet = soundSheet(app) } },
             // the same menus over the player, and the player's own
             "player, more" to { player(); tap("More options") },
-            "player, options" to { player(); tap("More options"); tap("Player options") },
+            "player, options" to { player(); tap("More options"); settle(); ui { nav.sheet!!.items.first { it.label == PlayerOptions.LABEL }.onClick() } },   // (on the smallest screens the row is further down the menu, not in sight yet)
             "player, DJ" to { player(); ui { nav.sheet = djPanelSheet(app, nav) } },
             "player, equaliser" to { player(); ui { nav.sheet = eqSheet(app) } },
             "account" to { tap("Account") },

@@ -553,7 +553,7 @@
     async Task ToggleMore(string at)
     {
         more = !(more && moreAt == at); moreAt = at; timingRow = null; speedOpen = sleepOpen = soundOpen = eqOpen = false;
-        if (more && self is not null) { try { await Js.InvokeVoidAsync("flacie.watchOutside", ".np-more." + at, self); } catch (Exception) { } }
+        if (more && self is not null) { try { await Js.InvokeVoidAsync("flacie.watchOutside", ".np-more." + at.Replace(' ', '.'), self); } catch (Exception) { } }
         else { try { await Js.InvokeVoidAsync("flacie.unwatchOutside"); } catch (Exception) { } }
     }
     // a link out of the player keeps its #now-playing history entry, so Back returns to the full-screen player you came from

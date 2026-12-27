@@ -157,6 +157,7 @@ test.describe.serial('speed and sleep', () => {
 
   test('fade between songs fades the start of the first track of an album and is off by default', async ({ page }) => {
     test.setTimeout(120_000);
+    await loopSong(page);   // (the album's first song has to stay on while the menu is gone through)
     await signIn(page);
     await playLab(page);
     const gain = () => page.evaluate(() => (window as any).flacie.xfade() as number);

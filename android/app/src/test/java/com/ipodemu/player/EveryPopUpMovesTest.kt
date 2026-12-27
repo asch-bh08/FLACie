@@ -40,7 +40,7 @@ class EveryPopUpMovesTest {
     @Test fun every_sheet_is_pulled_down_the_same_way() {
         val own = Regex("""onDragEnd = .*(onClose|onDismiss)\(\)""")
         assertEquals("", sources.flatMap { f -> f.readLines().withIndex().filter { (_, l) -> own.containsMatchIn(l) }.map { "${f.name}:${it.index + 1}" } }.joinToString("\n"))
-        assertTrue("the sheets use it", sources.sumOf { f -> f.readLines().count { ".pullToClose(" in it && "fun " !in it } } >= 3)
+        assertTrue("the sheets use it", sources.sumOf { f -> f.readLines().count { ".pullToClose(" in it && "fun " !in it } } >= 2)   // (the one Sheet and the hold bar's; Now Playing's ⋯ had one of its own until 4m9)
     }
 
     @Test fun a_still_one_is_caught() {

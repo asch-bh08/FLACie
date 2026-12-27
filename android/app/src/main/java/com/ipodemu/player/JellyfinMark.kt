@@ -2,6 +2,7 @@ package com.ipodemu.player
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,10 +19,16 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Jellyfin's own mark, its shape unchanged, its colour the page's (4j3) (jellyfin-ux branding/SVG/icon-transparent.svg, CC BY-SA 4.0, see THIRD-PARTY-NOTICES.md). */
 object JellyfinMark {
@@ -44,10 +51,27 @@ object JellyfinMark {
     }
 }
 
-/** Where the song plays from, on Now Playing: the mark in the page's [theme] colour (4j3) on the page's own [tone], as the quality beside it (4d2, 4k9), as on the web. */
+/** Where the song plays from, on Now Playing: the mark on the ground and in the ink of the quality beside it (4p4, 4p5); with no [ink] of its own, the page's [theme] colour (4j3) on [tone]. */
 @Composable
-fun JellyfinChip(theme: Color, tone: Color, modifier: Modifier = Modifier) = Box(
+fun JellyfinChip(theme: Color, tone: Color, modifier: Modifier = Modifier, ink: Color? = null) = Box(
     modifier.heightIn(min = 22.dp).clip(RoundedCornerShape(Kit.rFormat)).background(tone).padding(horizontal = 7.dp)
         .semantics { contentDescription = "Playing from Jellyfin" },
     contentAlignment = Alignment.Center,
-) { val c = JellyfinMark.lit(theme, tone); Canvas(Modifier.size(15.dp)) { JellyfinMark.draw(this, c) } }
+) { val c = ink ?: JellyfinMark.lit(theme, tone); Canvas(Modifier.size(15.dp)) { JellyfinMark.draw(this, c) } }
+
+/** The mark where the name "Jellyfin" stood as a song's source (4n2): the word is only what TalkBack reads. */
+@Composable
+fun JellyfinWord(color: Color, size: Dp, modifier: Modifier = Modifier) =
+    Canvas(modifier.size(size).semantics { contentDescription = "Jellyfin" }) { JellyfinMark.draw(this, color) }
+
+/** The mark as a row tag beside the quality: a [StatusTag] with the mark for its word, so the two have one outline and one height (4p4, 4p5). */
+@Composable
+internal fun JellyfinTag(tone: StatusTone, compact: Boolean = false) {
+    val ink = Color(KitTags.statusInk(tone, LocalScheme.current.accent.toArgbInt()))
+    val shape = RoundedCornerShape(50)
+    Box(Modifier.clip(shape).border(1.dp, ink.copy(alpha = KitTags.rimAlpha(tone)), shape).padding(horizontal = if (compact) 7.dp else 10.dp, vertical = if (compact) 0.dp else 3.dp), contentAlignment = Alignment.Center) {
+        // an empty word of the tag's own size gives the height
+        NoCutText(" ", style = TextStyle(fontSize = 11.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
+        JellyfinWord(ink, with(LocalDensity.current) { 13.sp.toDp() })
+    }
+}

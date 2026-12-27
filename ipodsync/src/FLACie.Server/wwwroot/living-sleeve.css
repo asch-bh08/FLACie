@@ -1741,3 +1741,52 @@ ol.tracks > li.track.held { border-radius: 16px; background: color-mix(in srgb, 
   .ls .ls-stage .ls-times { grid-column: 2; grid-row: 3; margin: 0; justify-self: start; }
   .ls .ls-names h2 { font-size: 30px; }
 }
+
+/* Jellyfin's mark where its name stood (4n2): the size of the letters round it, on their line */
+/* one mask for every row, not a drawing in each (a list repeats it for every song, and Home must stay light) */
+.src-jf { --jf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M256,201.6c-20.4,0-86.2,119.3-76.2,139.4s142.5,19.9,152.4,0S276.5,201.6,256,201.6z'/%3E%3Cpath d='M256,23.3c-61.6,0-259.8,359.4-229.6,420.1s429.3,60,459.2,0S317.6,23.3,256,23.3z M406.5,390.8c-19.6,39.3-281.1,39.8-300.9,0s110.1-275.3,150.4-275.3S426.1,351.4,406.5,390.8z'/%3E%3C/svg%3E");
+  display: inline-block; flex: none; width: 1.2em; height: 1.3em; vertical-align: -0.25em; background: currentColor; -webkit-mask: var(--jf) center / contain no-repeat; mask: var(--jf) center / contain no-repeat; }
+@media (forced-colors: active) { .src-jf { background: CanvasText; forced-color-adjust: none; } }
+/* the mark has the colours of the quality beside it (4p4, 4p5): gold with Hi-Res, green with lossless; with any other quality, or none, the mark
+   and that quality are in the page's theme colour. Ground, ink, outline and height are the label's */
+:root .badge.jellyfin, :root .pills .badge.jellyfin + .badge.fmt:not(.hires):not(.lossless) {
+  background: color-mix(in srgb, var(--accent) 16%, transparent) !important; color: var(--accent-text, var(--accent)) !important; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent) !important; box-shadow: none !important; }
+:root .badge.jellyfin { padding: 2px 6px; border-radius: var(--k-r-fmt); font-size: 11px; line-height: 1.3; }
+:root .pills .badge.jellyfin:has(+ .badge.fmt.hires:not(.k-own)):not(.pl-page *) { background: linear-gradient(135deg, #ffd57d, #ffb12e) !important; color: #2a1d00 !important; border-color: transparent !important; }
+:root .pills .badge.jellyfin:has(+ .badge.fmt.lossless:not(.k-own)):not(.pl-page *) { background: #1d2a1c !important; color: #b8f0a8 !important; border-color: transparent !important; }
+:root[data-theme="light"] .pills .badge.jellyfin:has(+ .badge.fmt.lossless:not(.k-own)):not(.pl-page *) { background: #e0f0dc !important; color: #275f1c !important; }
+:root .pills .badge.jellyfin:has(+ .badge.fmt.k-own.hires):not(.pl-page *) { background: color-mix(in srgb, var(--k-fmt-hires) 18%, transparent) !important; color: var(--k-fmt-hires) !important; border-color: color-mix(in srgb, var(--k-fmt-hires) 45%, transparent) !important; }
+:root .pills .badge.jellyfin:has(+ .badge.fmt.k-own.lossless):not(.pl-page *) { background: color-mix(in srgb, var(--k-fmt-lossless) 16%, transparent) !important; color: var(--k-fmt-lossless) !important; border-color: color-mix(in srgb, var(--k-fmt-lossless) 40%, transparent) !important; }
+/* before the artist on a narrow row: beside the Hi-Res tag when there is one, else on its own */
+.track-sub .track-src { color: var(--accent-text, var(--accent)); }
+.track-sub .track-tag.hires + .track-src { color: var(--k-amber); }
+/* Now Playing */
+:root .ls-chips > .badge.fmt.ls-chip.lossless { background: #1d2a1c; color: #b8f0a8; }
+:root .ls-chips:has(> .ls-from) > .badge.fmt.ls-chip:not(.hires):not(.lossless) { color: var(--np-accent); }
+@supports (color: oklch(from red max(l, .7) c h)) { :root .ls-chips:has(> .ls-from) > .badge.fmt.ls-chip:not(.hires):not(.lossless) { color: oklch(from var(--np-accent) max(l, .86) c h); } }
+.ls-chips:has(> .fmt.hires) > .badge.ls-chip.ls-from { background: #ffc857; color: var(--k-amber-fg); }
+.ls-chips:has(> .fmt.lossless) > .badge.ls-chip.ls-from { background: #1d2a1c; color: #b8f0a8; }
+
+.ls-dock-start { display: none; }
+
+/* a PC: the next song in the bar, between the mic and Shuffle (4n3). It takes only the room left there (nothing else moves): the cover and
+   both lines where they fit, the lines alone where it is narrower, a square with the Up next sign where there is hardly any */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .ls-dock-start { display: flex; align-items: center; gap: 8px; min-width: 0; grid-column: 1; grid-row: 1; }
+  .ls-dock-start > .ls-dock-l:last-child { flex: 1; }   /* (the repeat-one rounds still go to the Shuffle end of the bar) */
+  .ls-dock-next { flex: 1 1 0; min-width: 0; container-type: inline-size; pointer-events: auto; }
+  .ls .ls-dock .ls-dock-next .ls-peek { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 340px; height: 52px; box-sizing: border-box; padding: 4px 10px 4px 8px; border: 0; border-radius: 14px; background: #f4efe612; color: var(--ink); font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+  .ls .ls-dock .ls-dock-next .ls-peek > span { display: flex !important; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
+  .ls-dock-next .ls-peek .cover, .ls-dock-next .ls-peek .ls-peek-logo { flex: none; width: 36px; height: 36px; border-radius: 7px; overflow: hidden; }
+  .ls .ls-dock .ls-dock-next .ls-peek > span.ls-peek-logo { display: grid !important; flex: none; }
+  .ls-dock-next .ls-peek small { font-size: var(--k-type-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; /* fit: ok, two short words */ }
+  .ls-dock-next .ls-peek b { font-size: var(--k-type-body); font-weight: 500; white-space: nowrap; overflow: hidden; /* fit: ok, a name too long for it glides (flacie.js, the moving lines) */ }
+  .ls-dock-next .ls-peek > svg { display: none; flex: none; }
+  @container (max-width: 169px) { .ls .ls-dock .ls-dock-next .ls-peek .cover, .ls .ls-dock .ls-dock-next .ls-peek > span.ls-peek-logo { display: none !important; } }
+  /* hardly any room (1024 px): the sign alone, the song's name is the button's accessible name and its hover */
+  @container (max-width: 103px) {
+    .ls .ls-dock .ls-dock-next .ls-peek { justify-content: center; padding: 0; }
+    .ls .ls-dock .ls-dock-next .ls-peek > span { display: none !important; }
+    .ls-dock-next .ls-peek > svg { display: block; }
+  }
+}

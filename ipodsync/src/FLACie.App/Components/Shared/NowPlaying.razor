@@ -100,7 +100,7 @@
                                 @if (t.Source == TrackSource.Cloud) { <span class="badge cloud ls-chip">@StreamLabel.Of(t)</span> }
                                 @if (shownInfo is { Format.Length: > 0 } fi)
                                 {
-                                    <span class="badge fmt ls-chip @(fi.HiRes ? "hires" : "")"><span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span>@if (shownInfo is { Sampling.Length: > 0 } si) { <span class="ls-chip-dim">@si.Sampling</span> }</span>
+                                    <span class="badge fmt ls-chip @(fi.HiRes ? "hires" : fi.Lossless ? "lossless" : "")"><span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span>@if (shownInfo is { Sampling.Length: > 0 } si) { <span class="ls-chip-dim">@si.Sampling</span> }</span>
                                 }
                                 @if (t.Source == TrackSource.Jellyfin) { <span class="badge ls-chip ls-from" role="img" aria-label="Playing from Jellyfin" title="Playing from Jellyfin"><JellyfinMark /></span> }
                                 }
@@ -410,6 +410,8 @@
             @* PC (owner, 12 Nov: "…"; "…"): the same slots on both sides, the transport in the middle (the frame round the
                cover is the seek bar: owner, 12 Nov: "…"). Left: more, devices, the DJ, the mic. Right: favourite, EQ, the volume
                (two slots wide), so the two sides are the same width. Add and Share live in More, and the slots have no words (owner, 28 Nov: "…") *@
+            @* the buttons, and in the room they leave before Shuffle the next song (4n3): outside their row, so its slots stay even and the mic last *@
+            <div class="ls-dock-start">
             <div class="ls-dock-l">
                 @* More first and the DJ last, beside the transport (owner, 12 Nov: "…") *@
                 @MoreMenu("d", t)
@@ -422,6 +424,12 @@
                 <span class="ls-dbtn-wrap ls-dock-mic"><DjMic Class="ls-dbtn" Size="22" Word="Mic" /></span>
                 @* on a PC the times round sit in the bar, between the mic and shuffle (owner, 12 Dec: "…") *@
                 @if (Player.Repeat == 2) { @OnRepeat(t, "in-dock") }
+            </div>
+            @* a PC: the next song between the mic and Shuffle, as the phone's line at its foot; a tap opens Up next (4n3) *@
+            @if ((Player.Repeat != 2 || station is not null) && AfterThis is { } nd)
+            {
+                <div class="ls-dock-next"><button type="button" class="ls-peek" @onclick='() => Show("queue")' aria-label="Up next: @nd.Title" title="Up next: @nd.Title">@PeekOf(nd)<Icon Name="queue" Size="22" /></button></div>
+            }
             </div>
             <div class="ls-dock-c" aria-hidden="true"></div>
             <div class="ls-dock-r">

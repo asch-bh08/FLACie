@@ -200,8 +200,8 @@ sealed interface Screen {
     data object Stations : Screen
 }
 
-/** A sheet: its title, a line under it and its rows. A song's sheet (owner, 28 Nov: one More on both apps) also has [art], its cover beside the
- *  title, and [tiles], the four things done most (…) as tiles over the rows. */
+/** A sheet: its title, a line under it and its rows. A song's sheet (owner, 28 Nov: one More on both apps) also has [art], the cover whose colours it wears,
+ *  and [tiles], the things done most as tiles over the rows. */
 class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetItem>, val art: String? = null, val tiles: List<SheetItem> = emptyList(),
     /** what the iPod skins list instead (their sheet is untouched: one flat list, as before) */
     val classic: List<SheetItem>? = null,
@@ -213,10 +213,10 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
     val bare: Boolean = false) {
     /** Whose cover colours the sheet: its own song's, and the same for a menu opened from it; none: the song playing (owner, 15 Dec, 1o1). */
     var colourOf: String? = art?.takeIf { it.isNotEmpty() }
-    /** The card's first line in place of "This menu is for": a page's ⋯ says it is for the whole album or list (3l5, [PageMenuFor]). */
-    var forWhat: String? = null
-    /** The kind's icon on the corner of the menu's cover (3n4 / 3n9: a familiar icon instead of "This menu is for the whole album"). */
-    var forGlyph: Glyph? = null
+    /** The ⋯ menu of a song, an album, a playlist, an artist or a station: it starts with its buttons, no cover and no name over them; a screen reader is told
+     *  what it is for (4n6). A sheet with an [art] is one. */
+    var menu: Boolean = art != null
+    val spoken: String get() = if (menu) "More for $title" else title
     /** One step back, with a ‹ before the title and by the phone's Back; none: Back closes it (4d7). */
     var back: (() -> Unit)? = null
     /** A few small buttons side by side under the rows (a playlist's To top, Up, Down, Remove), and the filled last row that holds the rest (4d7). */
@@ -255,34 +255,8 @@ object PageKind {
 
 object LikedPage { fun plain(kind: DetailKind) = kind == DetailKind.FAVORITES }
 
-/** A page's ⋯ menu says what it is for (owner, 21 Dec, 3l5: the mockup's list menu, the web's .pb-for): the whole album, artist or list. */
-object PageMenuFor {
-    /** The icon on the corner of a page menu's cover: album, artist, or the list icon for a playlist (3n4). */
-    fun glyph(kind: String): Glyph = when {
-        kind.contains("album", true) -> Glyph.ALBUM
-        kind.contains("artist", true) -> Glyph.ARTIST
-        else -> Glyph.LIST
-    }
-    fun label(kind: String): String = "This menu is for the whole " + when {
-        kind.contains("album", true) -> "album"
-        kind.contains("artist", true) -> "artist"
-        kind.contains("playlist", true) -> "playlist"
-        else -> "list"
-    }
-}
-
-@androidx.compose.runtime.Stable
-/** Which song a menu is for (owner, 20 Dec, 3k5: "…"): its row stays lit while the
- *  menu is open, and the menu opens with a card naming it. */
-object HeldSong {
-    const val LABEL = "This menu is for"
-    fun lit(sheetOpen: Boolean, heldPath: String?, path: String): Boolean = sheetOpen && heldPath == path
-}
-
 class PlayerNav {
     val stack = mutableStateListOf<Screen>(Screen.Home)
-    /** The song whose menu was opened last (its row is lit while a menu is open: [HeldSong]). */
-    var heldPath by mutableStateOf<String?>(null)
     val top: Screen get() = stack.last()
     /** The tab just tapped, lit before its page is there (4l1); null once it is. */
     var asked by mutableStateOf<Tab?>(null)
@@ -792,9 +766,6 @@ fun TrackRow(
         // the playing song lit in every list (item 23): a playlist with a look uses its cover's colour, every other list (album, Favourites,
         // search, Explore) the accent
         modifier = Modifier.playlistNowRow(look, isCurrent).then(if (look == null && isCurrent) Modifier.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .14f)) else Modifier)
-            // the song whose menu is open stays lit with a ring, so it is plain which song the menu is for (3k5)
-            .then(if (HeldSong.lit(nav.sheet != null, nav.heldPath, t.path)) Modifier.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .18f))
-                .border(2.dp, sc.accent, RoundedCornerShape(16.dp)) else Modifier)
             // no signal: a song that isn't on the phone is dimmed (as Spotify greys it); a tap still queues it, it plays when the signal is back
             .then(if (offlineDim) Modifier.alpha(KitTokens.DISABLED) else Modifier),
         leading = {
@@ -938,17 +909,31 @@ object SongFacts {
     }
 }
 
-fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = emptyList()) {
-    nav.heldPath = t.path
+/** The song a song menu is about: on a live station the song on air (the library's own copy where there is one), null while the station has named none (as the web's). */
+internal fun menuSong(app: App, t: Track): Track? {
+    if (!com.ipodemu.library.LiveRadio.isLive(t)) return t
+    val on = app.player.onAir?.takeIf { app.player.onAirPath == t.path && it.title.isNotBlank() && it.artist.isNotBlank() } ?: return null
+    return app.library.findSong(on.title, on.artist) ?: catalogStub(app, on.artist, on.title, "", 0)
+}
+
+/** The one song menu, wherever a song's ⋯ is (4n6): a list's row, Up next, Now Playing. Only what belongs to the place is added: [extra] (a playlist's or the
+ *  queue's moves) and [place], a row that opens the player's own options. */
+fun openTrackSheet(app: App, nav: PlayerNav, t0: Track, extra: List<SheetItem> = emptyList(), place: SheetItem? = null) {
+    val t = menuSong(app, t0)
+    if (t == null) {   // a station that has not said what it plays: only what belongs to the place
+        if (place != null) place.onClick() else nav.sheet = SheetSpec(t0.title, null, emptyList(), art = t0.artKey ?: "").also { it.bar = SongMenuShort.bar(extra) }
+        return
+    }
+    val away = t.path.startsWith("catalog:")   // on air, and not in the library: nothing to queue or to send
     // the everyday choices first, in words, and the rarer ones one tap further in (owner, 7 Nov: "…"); as on the web
     val ud = app.userData
     // the four done most as tiles over the rows, as Now Playing's More and the web's song menu (owner, 28 Nov: "ONE APP")
     val tiles = ArrayList<SheetItem>()
-    tiles += SheetItem("Play next", Glyph.NEXT) { app.player.addNext(t); app.ui.say("“${t.title}” plays next") }
-    tiles += SheetItem("Add to queue", Glyph.QUEUE) { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") }
+    tiles += SheetItem("Play next", Glyph.NEXT) { app.player.addNext(t); app.ui.say("“${t.title}” plays next") }.also { it.enabled = !away }
+    tiles += SheetItem("Add to queue", Glyph.QUEUE) { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") }.also { it.enabled = !away }
     val items = ArrayList<SheetItem>()
-    tiles += SheetItem(if (ud.isFavorite(t)) "Remove from liked songs" else "Add to liked songs", if (ud.isFavorite(t)) Glyph.HEART_FILLED else Glyph.HEART, selected = ud.isFavorite(t)) { val was = ud.isFavorite(t); ud.toggleFavorite(t); app.ui.say(if (was) "Removed “${t.title}” from liked songs" else "Added “${t.title}” to liked songs") }
-    tiles += SheetItem("Add to playlist", Glyph.PLUS) { nav.sheet = playlistPicker(app, nav, t) }
+    tiles += SheetItem(if (ud.isFavorite(t)) "Remove from liked songs" else "Add to liked songs", if (ud.isFavorite(t)) Glyph.HEART_FILLED else Glyph.HEART, selected = ud.isFavorite(t)) { val was = ud.isFavorite(t); if (away) heartCatalog(app, t.artist, t.title, t.album, t.durationMs) else ud.toggleFavorite(t); app.ui.say(if (was) "Removed “${t.title}” from liked songs" else "Added “${t.title}” to liked songs") }
+    tiles += SheetItem("Add to playlist", Glyph.PLUS) { nav.sheet = playlistPicker(app, nav, t0) }
     // under the web's labels (GO TO, SHARE AND SAVE, FOR YOU AND THE DJ, MORE), so the long list reads in parts
     val G = SongMenuGroups
     if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Go to artist", Glyph.ARTIST, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }
@@ -956,8 +941,8 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     // the mockup's last two rows (owner, 21 Dec, 3l5), as on the web: a radio from this song's artist, and what the file is
     if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Start a radio from this", Glyph.RADIO, group = G.GO_TO) { startRadio(app, com.ipodemu.library.primaryArtist(t.albumArtist.ifEmpty { t.artist }), t.title) }
     items += SheetItem("Song info", Glyph.INFO, group = G.GO_TO) { nav.sheet = songInfoSheet(t) }
-    if (t.isMusic) items += SheetItem("Share", Glyph.SHARE, group = G.SHARE_AND_SAVE) { shareTrack(app, t) }
-    if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
+    if (t.isMusic && !away) items += SheetItem("Share", Glyph.SHARE, group = G.SHARE_AND_SAVE) { shareTrack(app, t) }
+    if (t.source == com.ipodemu.library.TrackSource.JELLYFIN && !away) {
         val off = app.offline.entry(t.path)
         if (off == null) items += SheetItem("Save offline", Glyph.DOWNLOADED, group = G.SHARE_AND_SAVE, detail = "Keep a copy on this phone, to play with no signal") { askQuality(app, nav, 1) { k -> val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving “${t.title}” offline" else "Already offline") } }
         else items += SheetItem(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove from offline"; com.ipodemu.library.offline.OfflineState.FAILED -> "Save again"; else -> "Stop saving" }, if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) Glyph.DOWN else Glyph.CLOSE, group = G.SHARE_AND_SAVE) {
@@ -975,9 +960,9 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     val more = SheetItem("More", Glyph.MORE) { nav.sheet = trackMoreSheet(app, nav, t) }
     val classic = listOf(SheetItem("Play next", Glyph.PLAY, onClick = tiles[0].onClick), tiles[1], tiles[3], tiles[2]) + items + extra.filter { it.group == G.MORE } + more
     // short first (4d7, picked 23 Dec: C; the web's SongMenu.razor): the seven everyday actions, then More for this song with everything else, a step further
-    val again = { openTrackSheet(app, nav, t, extra) }
+    val again = { openTrackSheet(app, nav, t0, extra, place) }
     val liked = ud.isFavorite(t)
-    val rows = listOf(SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick)) + SongMenuShort.everyday(items)
+    val rows = listOf(SheetItem(if (liked) "Liked" else "Like", if (liked) Glyph.HEART_FILLED else Glyph.HEART, onClick = tiles[2].onClick)) + SongMenuShort.everyday(items) + listOfNotNull(place)
     val rate = SheetItem("Rate", Glyph.STAR) { }.also { it.stars = ud.rating(t); it.onStars = { n -> ud.setRating(t, n) } }
     val rest = SongMenuShort.rest(items.filter { it.group != null } + rate + trackMoreSheet(app, nav, t).items + extra.filter { it.group == G.MORE })
     nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, rows, art = t.artKey ?: "", tiles = tiles.take(2) + SongMenuShort.step(nav, tiles[3], t.artKey, again), classic = classic).also { s ->   // (Play next, Add to queue and Add to playlist big, side by side: 4h8, 4i1)
@@ -2267,7 +2252,7 @@ fun SharedWithYouHead(count: Int, modifier: Modifier = Modifier) {
 internal fun playlistSheet(app: com.ipodemu.App, nav: PlayerNav, p: com.ipodemu.library.UserPlaylist): SheetSpec {
     val ud = app.userData
     // someone else's (Shared with you): theirs to share or delete, so only opening it is offered here
-    if (p.theirs) return SheetSpec(p.name, songCount(p.paths.size), listOf(SheetItem("Open", Glyph.LIST) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }))
+    if (p.theirs) return SheetSpec(p.name, songCount(p.paths.size), listOf(SheetItem("Open", Glyph.LIST) { nav.push(Screen.Detail(DetailKind.USER, p.id)) })).also { it.menu = true }
     return SheetSpec(p.name, songCount(p.paths.size), listOfNotNull(
         // share the Jellyfin copy with someone else on the same server (it then shows in their Jellyfin and FLACie)
         SheetItem("Share", Glyph.SHARE) { app.ui.sharingPlaylist = p.id },
@@ -2275,7 +2260,7 @@ internal fun playlistSheet(app: com.ipodemu.App, nav: PlayerNav, p: com.ipodemu.
             nav.sheet = SheetSpec("Delete “${p.name}”?", if (p.jfId != null) "It is also deleted from your account" else null, listOf(
                 SheetItem("Delete", Glyph.CLOSE) { ud.deletePlaylist(p.id) }, SheetItem("Keep it", Glyph.CHECK) {}))
         },
-    ))
+    )).also { it.menu = true }
 }
 
 /**
@@ -3098,7 +3083,7 @@ private fun sharePlaylistOrLink(app: App, id: String?, title: String, tracks: Li
 }
 
 /** A playlist's More: Rename, Remove duplicates, Delete (and Share where the page has no Share button of its own). */
-private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = if (isTheirs(app, playlistId)) SheetSpec(title, "Playlist", listOfNotNull(
+private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = (if (isTheirs(app, playlistId)) SheetSpec(title, "Playlist", listOfNotNull(
     if (withShare) SheetItem("Share", Glyph.SHARE) { sharePlaylistOrLink(app, playlistId, title, tracks) } else null, takeOff(app, nav, title, playlistId)))
 else SheetSpec(title, "Playlist", listOfNotNull(
     if (withShare) SheetItem("Share", Glyph.SHARE) { sharePlaylistOrLink(app, playlistId, title, tracks) } else null,
@@ -3110,7 +3095,7 @@ else SheetSpec(title, "Playlist", listOfNotNull(
         app.ui.say(if (n == 0) "No duplicates in this playlist" else "Removed $n duplicate${if (n == 1) "" else "s"}", warn = n == 0)
     },
     SheetItem("Delete playlist", Glyph.CLOSE) { nav.sheet = SheetSpec("Delete “$title”?", null, listOf(SheetItem("Delete", Glyph.CLOSE) { app.userData.deletePlaylist(playlistId); nav.pop() }, SheetItem("Keep it", Glyph.BACK) {})) },
-))
+))).also { it.menu = true }
 
 /** A playlist somebody else made (shared with you, or public): its songs and name are not changed from here (they were back, or gone, at the next sync; 1y5). */
 private fun isTheirs(app: App, id: String) = app.userData.playlists.any { it.id == id && it.theirs }
@@ -3186,7 +3171,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     if (isList) PlTool("More") { IconMain(Glyph.MORE, "More", toolBg, toolFg, { nav.sheet = SheetSpec(title, "Playlist", listOfNotNull(
                         SheetItem("Keep on this phone", Glyph.DOWNLOADED) { nav.sheet = downloadOptions(app, nav, tracks, listId, title) },
                         if (app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null,   // admins only (0v)
-                    )) }, it) }
+                    )).also { s -> s.menu = true } }, it) }
                     if (playlistId != null && djKey != null && app.player.djAvailable) PlTool("DJ") { PlaylistDjChip(djKey, slot = it, accent = look.accent) }
                 }
             }
@@ -4298,7 +4283,7 @@ internal fun catalogSongSheet(app: App, nav: PlayerNav, artist: String, title: S
     items += SheetItem("Find on YouTube", Glyph.SEARCH) {
         app.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("$artist $title"))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
     }
-    nav.sheet = SheetSpec(title, artist.ifEmpty { null }, items)
+    nav.sheet = SheetSpec(title, artist.ifEmpty { null }, items).also { it.menu = true }
 }
 
 /** Runs [action] the moment a finger touches, before the tap completes, leaving the touch to the button under it (cold tap, 9 Dec: the
@@ -4543,12 +4528,12 @@ private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
                 val remove = remember(i, t) { SwipeAction("Remove", Glyph.CLOSE, { Color(0xFFD9423F) }) { removeFromQueueWithUndo(app, i) } }
                 SwipeRow(right = remove, left = remove) {
                 val tagged = isTagged(t)
-                IpodRow({ app.player.skipTo(i) }, height = if (tagged) 74.dp else 56.dp, onLong = { nav.sheet = queueRowSheet(app, t, i, snap.index, q.size) },
+                IpodRow({ app.player.skipTo(i) }, height = if (tagged) 74.dp else 56.dp, onLong = { openTrackSheet(app, nav, t, queueRowPlace(app, i, snap.index, q.size)) },
                     leading = { Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) { if (cur) EqualizerBars(Modifier.size(18.dp), snap.playing, sc.accent) else KitTxt("${i + 1}", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim) } },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             DownloadedMark(t.path, 15.dp)
-                            Box(Modifier.lively().size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable { nav.sheet = queueRowSheet(app, t, i, snap.index, q.size) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.MORE, Modifier.size(18.dp), sc.onBgDim) }
+                            Box(Modifier.lively().size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable { openTrackSheet(app, nav, t, queueRowPlace(app, i, snap.index, q.size)) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.MORE, Modifier.size(18.dp), sc.onBgDim) }
                             Box(Modifier.lively().size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Remove ${t.title}" }.clickable { removeFromQueueWithUndo(app, i) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(18.dp), sc.onBgDim) }
                         }
                     }) { hi ->
@@ -4567,16 +4552,14 @@ private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
     }
 }
 
-/** The Up Next screen lists the queue in its stored order: its row actions move a song in that order (the playing song keeps playing). */
-internal fun queueRowSheet(app: App, t: Track, i: Int, current: Int, count: Int): SheetSpec {
-    val items = ArrayList<SheetItem>()
+/** The Up Next screen lists the queue in its stored order: what its place adds to the song's menu moves a song in that order (the playing song keeps playing). */
+internal fun queueRowPlace(app: App, i: Int, current: Int, count: Int): List<SheetItem> = buildList {
     if (app.player.canEditQueue) {
-        if (com.ipodemu.playback.QueueEdit.playNextTarget(current, i) != null) items += SheetItem("Play next", Glyph.CHEVRON) { app.player.playNextInQueue(i) }
-        if (i > 0) items += SheetItem("Move up", Glyph.CHEVRON) { app.player.moveInQueue(i, i - 1) }
-        if (i < count - 1) items += SheetItem("Move down", Glyph.CHEVRON) { app.player.moveInQueue(i, i + 1) }
+        if (com.ipodemu.playback.QueueEdit.playNextTarget(current, i) != null) add(SheetItem("Move to top", Glyph.CHEVRON) { app.player.playNextInQueue(i) })
+        if (i > 0) add(SheetItem("Move up", Glyph.CHEVRON) { app.player.moveInQueue(i, i - 1) })
+        if (i < count - 1) add(SheetItem("Move down", Glyph.CHEVRON) { app.player.moveInQueue(i, i + 1) })
     }
-    items += SheetItem("Remove from the queue", Glyph.CLOSE) { removeFromQueueWithUndo(app, i) }
-    return SheetSpec(t.title, t.artist.ifEmpty { null }, items)
+    add(SheetItem("Remove from the queue", Glyph.CLOSE) { removeFromQueueWithUndo(app, i) })
 }
 
 // ---- iPod list conventions ----------------------------------------------------------------------------------------

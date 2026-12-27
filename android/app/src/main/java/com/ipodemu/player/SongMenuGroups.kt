@@ -42,13 +42,13 @@ internal object SongMenuShort {
 
     /** A playlist's own rows (a caller adds them with no group): To top first, then Up, Down and Remove. */
     fun bar(extra: List<SheetItem>): List<SheetItem> = extra.filter { it.group == null }.sortedBy { BAR.keys.indexOf(it.label).let { i -> if (i < 0) BAR.size else i } }
-    val BAR = linkedMapOf("Move to top" to "To top", "Move up" to "Up", "Move down" to "Down", "Remove from playlist" to "Remove")
+    val BAR = linkedMapOf("Move to top" to "To top", "Move up" to "Up", "Move down" to "Down", "Remove from playlist" to "Remove", "Remove from the queue" to "Remove")
 
     /** [item] opens a sheet of its own, and that one comes back by [back] and keeps the song's cover colours ([colour]). */
     fun step(nav: PlayerNav, item: SheetItem, colour: String?, back: () -> Unit) = SheetItem(item.label, item.glyph, item.selected, null, item.tile, item.art, item.detail) {
         val was = nav.sheet; item.onClick(); nav.sheet?.let { if (it !== was && it.back == null) { it.back = back; it.colourOf = it.colourOf ?: colour } }
-    }.also { it.opens = true }
+    }.also { it.opens = true; it.value = item.value; it.words = item.words; it.icon = item.icon; it.enabled = item.enabled }
 }
 
 /** The same row, without a group and under another name. */
-private fun SheetItem.named(name: String) = SheetItem(name, glyph, selected, null, tile, art, detail, onClick).also { it.stars = stars; it.onStars = onStars; it.opens = opens; it.enabled = enabled }
+private fun SheetItem.named(name: String) = SheetItem(name, glyph, selected, null, tile, art, detail, onClick).also { it.stars = stars; it.onStars = onStars; it.opens = opens; it.enabled = enabled; it.value = value; it.words = words; it.icon = icon }

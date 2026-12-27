@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -249,7 +250,7 @@ private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, mod
     val shape = RoundedCornerShape(Kit.rButton)
     Column(
         modifier.lively().heightIn(min = if (words) 76.dp else 60.dp).clip(shape).background(colours.ink.copy(alpha = .08f))
-            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = item.label; if (item.selected) stateDescription = "On" }.clickable(onClick = onClick).then(if (words) Modifier.padding(6.dp) else Modifier),
+            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = item.label; if (item.selected) stateDescription = "On" }.clickable(enabled = item.enabled, onClick = onClick).faintUnless(item.enabled).then(if (words) Modifier.padding(6.dp) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
         // four of them: icons only (owner, 28 Nov: "…"); the name is the tile's description
@@ -690,7 +691,7 @@ fun Sheet(
         val accent = colours.accent()
         val djLook = Looks.on("popups")
         // a short list of choices, one of them picked (speed, sleep, sort...): the DJ panel's chips instead of rows (the "popups" look)
-        val chips = djLook && s.body == null && s.art == null && s.items.size in 2..8 && s.items.any { it.selected } &&
+        val chips = djLook && s.body == null && !s.menu && s.items.size in 2..8 && s.items.any { it.selected } &&
             s.items.all { !it.tile && it.art == null && it.group == null && it.label.length <= 18 }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -703,11 +704,13 @@ fun Sheet(
                     .nestedScroll(rise.connection)
                     .clip(shape).drawBehind { drawRect(Brush.verticalGradient(listOf(colours.top(), colours.bottom()), endY = 360.dp.toPx())) }
                     .border(1.dp, if (djLook) accent.copy(alpha = .24f) else colours.line, shape)
+                    .semantics { paneTitle = s.spoken }
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 // the one close X, top right, the web's .k-close (item 29); the handle still drags the sheet away
                 Box(Modifier.fillMaxWidth()) {
-                    CloseX(onDismiss, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp), tint = colours.ink)
+                    // (not on a ⋯ menu, which starts with its buttons there: as on the web, the handle, a tap beside it and Back close that one, 4n6)
+                    if (!s.menu) CloseX(onDismiss, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp), tint = colours.ink)
                 Box(
                     Modifier.lively().fillMaxWidth().height(28.dp).semantics { contentDescription = "Drag to close"; role = Role.Button }.clickable(onClick = onDismiss).pullToClose(pull),
                     contentAlignment = Alignment.Center,
@@ -718,23 +721,8 @@ fun Sheet(
                 val rows = rememberScrollState()
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rows).then(if (s.more != null) Modifier.padding(bottom = 6.dp) else Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp))) {
                     if (s.bare) Box(Modifier.height(8.dp))
-                    else if (s.art != null) {
-                        // a song's sheet: its cover beside the title, then the four done most as tiles (owner, 28 Nov: one More on both apps)
-                        // lit as a card with a ring in the accent, saying which song this menu is for (owner, 20 Dec, 3k5: "…"); the name wraps, never "…"…"this uses so much space but I still need to know visually what
-                        // I'm editing"): its cover with the kind's icon on the corner, and its name; no line of words above it (3n9)
-                        Row(rise.row(-1).cascadeIn(0, s).padding(start = 20.dp, end = 60.dp, bottom = 10.dp).semantics(mergeDescendants = true) { heading(); contentDescription = (s.forWhat ?: HeldSong.LABEL) + " " + s.title },
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box {
-                                ArtImage(s.art.ifEmpty { null }, Modifier.size(40.dp), thumb = true, corner = 8.dp)
-                                Box(Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp).size(18.dp).clip(RoundedCornerShape(6.dp)).background(accent), contentAlignment = Alignment.Center) {
-                                    GlyphIcon(s.forGlyph ?: Glyph.NOTE, Modifier.size(12.dp), Color(DesignColour.readableOn(accent.toArgb())))
-                                }
-                            }
-                            Column(Modifier.weight(1f)) {
-                                KitTxt(s.title, KitStyle.BODY, ipod = 15f, color = colours.ink, weight = FontWeight.Bold, maxLines = 2)
-                                if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 1)
-                            }
-                        }
+                    else if (s.menu) {
+                        // a ⋯ menu starts with its buttons (4n6): no cover, no name; the sheet's own name is what a screen reader says (paneTitle)
                         if (s.tiles.isNotEmpty()) Row(rise.row(-2).cascadeIn(1, s).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).fillMaxHeight().then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier), words = s.tiles.size <= 3) { onPick(item) } }
                         }
@@ -753,7 +741,7 @@ fun Sheet(
                         if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
                     }
                     if (s.body != null) { rise.wholeBody(); s.body.invoke(this, colours) }
-                    else if (s.items.isEmpty()) Body("One moment…", Modifier.padding(24.dp), color = colours.dim)
+                    else if (s.items.isEmpty() && s.bar.isEmpty()) Body("One moment…", Modifier.padding(24.dp), color = colours.dim)
                     var group: String? = null
                     if (chips) {
                         // the web's .seg: one bar, the picked one filled in the accent
@@ -783,8 +771,13 @@ fun Sheet(
                                 .padding(horizontal = 24.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            GlyphIcon(item.glyph, Modifier.size(24.dp), if (on) accent else colours.ink)
-                            Body(item.label, Modifier.weight(1f), color = if (on) accent else colours.ink, weight = if (on || djLook) FontWeight.Bold else FontWeight.Medium, maxLines = 3)
+                            item.icon?.let { Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { it(colours.ink) } } ?: GlyphIcon(item.glyph, Modifier.size(24.dp), if (on) accent else colours.ink)
+                            Column(Modifier.weight(1f)) {
+                                Body(item.label, color = if (on) accent else colours.ink, weight = if (on || djLook) FontWeight.Bold else FontWeight.Medium, maxLines = 3)
+                                item.words?.let { Small(it, color = colours.dim, maxLines = 2) }
+                            }
+                            // the value leaves the label its room on a narrow phone at big text (SheetFit)
+                            item.value?.let { v -> val cfg = androidx.compose.ui.platform.LocalConfiguration.current; Small(v, Modifier.widthIn(max = SheetFit.valueMax(minOf(cfg.screenWidthDp, 640).toFloat(), cfg.fontScale).dp), color = colours.dim, maxLines = 2) }
                             if (on) GlyphIcon(Glyph.CHECK, Modifier.size(20.dp), accent)
                             else if (item.opens) GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), colours.dim)
                         }

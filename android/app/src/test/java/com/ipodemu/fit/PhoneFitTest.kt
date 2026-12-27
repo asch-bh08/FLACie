@@ -30,13 +30,13 @@ import com.ipodemu.player.musicBrainzSheet
 import com.ipodemu.player.openTrackSheet
 import com.ipodemu.player.playlistPicker
 import com.ipodemu.player.playlistSheet
-import com.ipodemu.player.queueRowSheet
+import com.ipodemu.player.queueRowPlace
 import com.ipodemu.player.ratingSheet
 import com.ipodemu.player.sleepSheet
 import com.ipodemu.player.songInfoSheet
 import com.ipodemu.player.soundSheet
 import com.ipodemu.player.speedSheet
-import com.ipodemu.player.upNextSheet
+import com.ipodemu.player.upNextPlace
 import com.ipodemu.player.volumeDialSheet
 import com.ipodemu.ui.MainActivity
 import org.junit.Rule
@@ -161,8 +161,8 @@ class PhoneFitTest {
             "a song not in the library" to { ui { catalogSongSheet(app, nav, online.artist, online.title, online.album, online.durationMs) } },
             "save offline" to { ui { nav.sheet = downloadOptions(app, nav, songs.take(25), listId, list.name) } },
             "playlist" to { ui { nav.sheet = playlistSheet(app, nav, list) } },
-            "row of Up next" to { ui { nav.sheet = upNextSheet(app, t, 2, 2, songs.size, more = true, current = false) } },
-            "row of the queue" to { ui { nav.sheet = queueRowSheet(app, t, 2, 0, songs.size) } },
+            "row of Up next" to { ui { openTrackSheet(app, nav, t, upNextPlace(app, 2, 2, songs.size, more = true, current = false)) } },
+            "row of the queue" to { ui { openTrackSheet(app, nav, t, queueRowPlace(app, 2, 0, songs.size)) } },
             "DJ" to { ui { nav.sheet = djPanelSheet(app, nav) } },
             "equaliser" to { ui { nav.sheet = eqSheet(app) } },
             "volume" to { ui { nav.sheet = volumeDialSheet(app) } },
@@ -171,6 +171,7 @@ class PhoneFitTest {
             "sound" to { ui { nav.sheet = soundSheet(app) } },
             // the same menus over the player, and the player's own
             "player, more" to { player(); tap("More options") },
+            "player, options" to { player(); tap("More options"); tap("Player options") },
             "player, DJ" to { player(); ui { nav.sheet = djPanelSheet(app, nav) } },
             "player, equaliser" to { player(); ui { nav.sheet = eqSheet(app) } },
             "account" to { tap("Account") },

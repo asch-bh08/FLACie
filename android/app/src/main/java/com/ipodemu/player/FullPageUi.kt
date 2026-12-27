@@ -212,7 +212,7 @@ internal fun PageIcons(title: String, kind: String, art: String?, actions: List<
             }
         }
         Box(Modifier.landsButton(since, row.size + 1)) {
-            BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } })
+            BoxButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "") })
         }
     }
 }
@@ -383,7 +383,7 @@ private fun StickyBar(state: LazyListState, coverDp: Float, art: String?, title:
                 .then(if (shown) Modifier.lively(sparks = true).semantics { role = Role.Button; contentDescription = if (play.on) "Pause" else "Play" }.clickable(onClickLabel = (if (play.on) "pause " else "play ") + title, onClick = play.press) else Modifier.clearAndSetSemantics { }),
                 contentAlignment = Alignment.Center) { GlyphIcon(if (play.on) Glyph.PAUSE else Glyph.PLAY, Modifier.size(FullPage.ROW_ICON.dp), playInk) }
             // (the header has its own while it is on screen)
-            if (more.isNotEmpty() && shown) Box(Modifier.graphicsLayer { alpha = p }) { IconAction(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind); it.forGlyph = PageMenuFor.glyph(kind) } }, size = FullPage.ROUND.dp) }
+            if (more.isNotEmpty() && shown) Box(Modifier.graphicsLayer { alpha = p }) { IconAction(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", more, art = art ?: "") }, size = FullPage.ROUND.dp) }
         }
     }
 }

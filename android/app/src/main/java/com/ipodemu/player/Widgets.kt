@@ -855,6 +855,10 @@ class SheetItem(
     var fact: Boolean = false
     /** The row is the song's stars, tapped where they are; how many now, -1: an ordinary row (4d7). */
     var stars: Int = -1; var onStars: (Int) -> Unit = {}
+    /** What it stands at now, small at the row's end (the speed, the sleep timer), and a line under the label that says what is behind it (4n6). */
+    var value: String? = null; var words: String? = null
+    /** An icon the glyphs lack, in the row's colour (a gauge, a moon). */
+    var icon: (@Composable (androidx.compose.ui.graphics.Color) -> Unit)? = null
 }
 
 @Composable

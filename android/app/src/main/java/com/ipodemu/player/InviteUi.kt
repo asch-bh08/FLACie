@@ -181,6 +181,11 @@ internal fun InviteButton(kind: String, what: String, name: String, primary: Boo
     if (open) InviteSheet(kind, what, name, link) { open = false }
 }
 
+/** A sheet over the whole screen lies on the screen, not from its button on: opened from a live station's Invite, the list of people was below the screen's edge (27 Dec). */
+internal object WholeScreen : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) = androidx.compose.ui.unit.IntOffset.Zero
+}
+
 @Composable
 private fun InviteSheet(kind: String, what: String, name: String, link: (() -> Unit)?, onClose: () -> Unit) {
     val app = LocalApp.current

@@ -187,6 +187,8 @@ test('a song on air that is in the library shows the library\'s own cover, in th
   await page.getByRole('button', { name: 'Open Now Playing' }).first().click();
   await expect(page.locator('.np-onair').first()).toBeAttached({ timeout: 15_000 });
   await expect.poll(() => artOf('.np-onair')).toBe(bar);
+  // the colours are that cover's, not the station's (4t7)
+  for (const sel of ['.np.ls', '.player']) await expect.poll(() => page.locator(sel).first().evaluate((e) => decodeURIComponent((e as any)._accUrl ?? '')), { message: `colours of ${sel}`, timeout: 8_000 }).toContain(bar);
   for (const [w, h] of [[1440, 900], [390, 844]] as const) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: `test-results/shots/1g2-${w}.png` }); }   // (to look at)
 });
 

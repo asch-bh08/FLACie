@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4r7** (owner, 27 Dec ~14:09): So: The two speed goals from tap to sound, on a real phone and on the web: a song of the library is instant (no wait to be noticed); a song that is not in the library and comes from a service sounds within 0.4 s. Both measured for each release, and reported apart.
 - [ ] **4r6** (owner, 27 Dec ~11:48): So: All PCs may be used now for models, emulators, tests and agents while the owner is away; they stay awake, and a PC that is set to stay awake is left that way
 - [ ] **4r5** (owner, 27 Dec ~11:22): So: The free model on the gaming PC works on tasks of the list, in a live chat the owner can watch, with its task list; the PC is free, no gaming now. The streaming PC too if it is of use: a model there or run by the first. Its work is checked before it lands
 - [ ] **4r4** (owner, 27 Dec ~10:32): So: A video about Cloudflare's code mode (the AI writes one small script instead of many tool calls). Use the idea in two places: 4r1, one script per job with a short answer back, and 4q8, the DJ's trial also tries one script over the app's features against a tool per feature: right answers, time, cost

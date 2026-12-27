@@ -176,7 +176,7 @@ const onWall = (u) => u.filter((x) => GRAPHS.test(label(x)) || isSwitch(x) || /^
 /** A finger inside the wall, from its lowest thing up (or from its highest down). */
 const wallDrag = async (u, down = false) => {
   const t = onWall(u); if (!t.length) return false;
-  const x = t[0].cx, low = Math.max(...t.map((n) => n.cy)), high = Math.min(...t.map((n) => n.cy)), far = Math.max(low - high, 90 * DP);
+  const foot = u.find((x) => label(x) === 'Back to the cover'), x = t[0].cx, low = Math.min(Math.max(...t.map((n) => n.cy)), (foot?.y1 ?? H) - 14 * DP), high = Math.min(...t.map((n) => n.cy)), far = Math.max(low - high, 90 * DP);
   if (down) drag(x, high, x, Math.min(H - 60 * DP, high + far)); else drag(x, low, x, Math.max(60 * DP, low - far));
   await sleep(1100); return true;
 };

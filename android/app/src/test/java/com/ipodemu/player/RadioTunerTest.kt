@@ -23,7 +23,8 @@ class RadioTunerTest {
 
     /** Home's half circle (4m1): a station keeps its place when it becomes the most played, new ones come behind; the two offered are the next ones, round again. */
     @Test fun homesStationsKeepTheirPlaces() {
-        fun s(vararg ids: String) = ids.map { DialStop(it, it, DialKind.DAB) }; val places = HashMap<String, Int>()
+        fun s(vararg ids: String) = ids.map { DialStop(it, it, DialKind.DAB) }
+        val places = HashMap<String, Int>()
         assertEquals(listOf("a", "b", "c"), HomeStations.keepOrder(s("a", "b", "c", "a"), places).map { it.id })
         assertEquals(listOf("a", "b", "c", "d"), HomeStations.keepOrder(s("c", "d", "a", "b"), places).map { it.id })
         assertEquals(listOf(emptyList<Int>(), emptyList(), listOf(0), listOf(2, 0), listOf(2, 3)), listOf(HomeStations.after(0, 0), HomeStations.after(1, 0), HomeStations.after(2, 1), HomeStations.after(3, 1), HomeStations.after(9, 1)))

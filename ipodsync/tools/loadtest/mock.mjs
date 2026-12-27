@@ -401,6 +401,7 @@ http.createServer(async (req, res) => {
   // Jellyfin's own conversion: a real Ogg Opus of the song's length at the bitrate asked for, sent without its size, as the real one does. The same noise each time (seed): asked for twice, a song is the same size twice, as from a real server
   if (/^\/Audio\/[^/]+\/universal/.test(p)) {
     if (cfg.nocopy) { stats.copiesRefused = (stats.copiesRefused ?? 0) + 1; return json(res, 500, {}); }   // __config?nocopy=1: a server whose converter is broken
+    stats.copiesMade = (stats.copiesMade ?? 0) + 1;
     const it = songs.find((x) => x.Id === p.split('/')[2]), secs = Math.round((it?.RunTimeTicks ?? 1.2e9) / 1e7), k = Math.round(Number(q.get('AudioBitRate') || 128000) / 1000);
     const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `anoisesrc=d=${secs}:c=pink:a=0.2:seed=7`, '-c:a', 'libopus', '-b:a', `${k}k`, '-f', 'opus', 'pipe:1'], { windowsHide: true });
     ff.on('error', (e) => { console.error('the mock needs ffmpeg for a small copy: ' + e.message); if (!res.headersSent) res.writeHead(500); res.end(); });

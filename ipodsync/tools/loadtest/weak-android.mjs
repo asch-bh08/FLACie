@@ -114,25 +114,33 @@ async function main() {
     await fetch(`${MOCK}/__profile?name=slow`);
     for (let i = 0; i < 3; i++) { await sleep(2000); weakSkips.push(await skipLands(40000)); }
     check('on a weak line skipped-to songs still play (each within 40 s)', weakSkips.every((ms) => ms >= 0), weakSkips.join(', ') + ' ms');
-    // a server that cannot make the small copy: the original plays instead, within the same time
-    const refused = async () => (await (await fetch(`${MOCK}/__stats`)).json()).copiesRefused ?? 0;
-    await fetch(`${MOCK}/__config?nocopy=1`);
-    const bare = [];
-    for (let i = 0; i < 3 && !(bare.length && await refused()); i++) { await sleep(2000); bare.push(await skipLands(40000)); }
-    check('a server that cannot make the small copy: the song itself plays', await refused() > 0 && bare.every((ms) => ms >= 0), `${bare.join(', ')} ms, ${await refused()} copies refused`);
-    await fetch(`${MOCK}/__config?nocopy=0`);
     // then the line gets worse: answers come slower than the 12 s read timeout, so loads fail as they do in a dead spot
     await fetch(`${MOCK}/__config?latency=13000`);
     for (let i = 0; i < 2; i++) { await skipLands(15000); }
-    // a song that comes while the one before it still loads is watched as well: tried afresh after 12 s, not left silent (26 Dec)
+    // a song that comes while the one before it still loads is watched as well, not left silent (26 Dec): tried afresh after 12 s, or, when nothing has come through
+    // for half a minute by then, said to wait for signal. Which of the two hangs on how long the skips before it took; only the first was counted (27 Dec, run 52066964813)
     key('KEYCODE_MEDIA_NEXT'); await sleep(1500); key('KEYCODE_MEDIA_NEXT'); await sleep(1500);
-    const second = (mediaSession().description ?? '').split(',')[0], tried = () => mediaSession().state === 3 || (sh('logcat -d -s FLACieDiag', { quiet: true }) ?? '').includes(`"${second}" loading`);
-    let watched = false; for (const t0 = Date.now(); Date.now() - t0 < 35000 && !(watched = tried());) await sleep(1000);
-    check('a song after one that still loads is tried afresh too', !!second && watched, second);
+    const second = (mediaSession().description ?? '').split(',')[0];
+    const seen = () => { if (mediaSession().state === 3) return 'plays'; const log = sh('logcat -d -s FLACieDiag', { quiet: true }) ?? ''; return log.includes(`stuck: "${second}" loading`) ? 'tried afresh' : log.includes(`stuck: "${second}" waiting for signal`) ? 'waits for signal, and says so' : ''; };
+    let watched = ''; for (const t0 = Date.now(); Date.now() - t0 < 35000 && !(watched = seen());) await sleep(1000);
+    check('a song after one that still loads is watched too', !!second && !!watched, `${second}: ${watched || 'nothing was done for it'}`);
     // (nothing at all through for half a minute is "No signal", and says so)
     const w = await waitSignal(/^(Weak|No) signal/, 90000);
     check('a weak line says so under the song', !!w, w ?? 'no note in 90 s');
     shot(S('02-weak-line'));
+    // the phone calls the line weak now, so new songs are asked for as the small copy. (Before the slow answers it did not yet, and the next songs were there
+    // already: the check stood there and no copy was asked for, 27 Dec.) First a server that makes the copy, then one that cannot: there the song itself plays.
+    const copies = async () => { const s = await (await fetch(`${MOCK}/__stats`)).json(); return { made: s.copiesMade ?? 0, refused: s.copiesRefused ?? 0, instead: (sh('logcat -d -s FLACieDiag', { quiet: true }) ?? '').split('would not play as Opus').length - 1 }; };   // instead: songs that went over to the original
+    const skipUntil = async (kind) => { const was = (await copies())[kind], ms = []; let n = 0; for (let i = 0; i < 6 && !n; i++) { ms.push(await skipLands(40000)); await sleep(1500); n = (await copies())[kind] - was; } return { ms, n }; };
+    await fetch(`${MOCK}/__profile?name=slow`);
+    const small = await skipUntil('made');
+    check('on a line known to be weak the small copy is asked for and plays', small.n > 0 && small.ms.every((ms) => ms >= 0), `${small.ms.join(', ')} ms, ${small.n} copies made`);
+    await fetch(`${MOCK}/__config?nocopy=1`);
+    const bare = await skipUntil('instead');
+    check('a server that cannot make the small copy: the song itself plays', bare.n > 0 && bare.ms.every((ms) => ms >= 0), `${bare.ms.join(', ')} ms, ${(await copies()).refused} copies refused, ${bare.n} songs went over to the original`);
+    console.error('[weak] quality: ' + (sh('logcat -d -v time -s FLACieDiag', { quiet: true }) ?? '').split('\n').filter((l) => /quality:|signal:/.test(l)).slice(-14).map((l) => l.trim().slice(6, 150)).join(' | '));
+    // and a song that waits again, for the steps without a line
+    await fetch(`${MOCK}/__config?nocopy=0&latency=13000`); key('KEYCODE_MEDIA_NEXT'); await sleep(1500);
   } finally { lineNormal(); await fetch(`${MOCK}/__config?nocopy=0`).catch(() => { }); await fetch(`${MOCK}/__profile?name=fast`).catch(() => { }); }
 
   // no line at all

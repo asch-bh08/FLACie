@@ -225,6 +225,34 @@ class ColdTapRaceTest(unittest.TestCase):
         self.assertEqual(out["streamUrl"], "https://x/quick")
         self.assertLess(time.monotonic() - t0, 0.5)
 
+    def test_the_first_that_can_play_wins_not_the_first_that_matched(self):
+        # YouTube had its match first and then took 0.4-1 s over its link, while SoundCloud could play already (27 Dec, 4r7)
+        def start(c, cancel):
+            time.sleep(0.8 if c.get("videoId") else 0.05)
+            return {"streamUrl": c.get("videoId") or c.get("url")}
+        ytm = lambda early: (time.sleep(0.05), {"videoId": "slow-link"})[1]
+        sc = lambda early: (time.sleep(0.1), {"url": "ready"})[1]
+        t0 = time.monotonic()
+        name, cand, out = fastlink.race([("ytmusic", ytm), ("soundcloud", sc)], start)
+        self.assertEqual((name, out["streamUrl"]), ("soundcloud", "ready"))
+        self.assertLess(time.monotonic() - t0, 0.6)
+
+    def test_a_better_one_a_moment_later_is_still_taken(self):
+        def start(c, cancel):
+            time.sleep(0.1 if c.get("videoId") else 0.05)
+            return {"streamUrl": c.get("videoId") or c.get("url")}
+        name, _, _ = fastlink.race([("ytmusic", lambda early: {"videoId": "v"}), ("soundcloud", lambda early: {"url": "u"})], start, grace=0.3)
+        self.assertEqual(name, "ytmusic")
+
+    def test_a_dead_link_that_came_first_does_not_stop_the_next(self):
+        def start(c, cancel):
+            if c.get("url"):
+                raise IOError("dead link")
+            time.sleep(0.2)
+            return {"streamUrl": c["videoId"]}
+        name, _, _ = fastlink.race([("ytmusic", lambda early: {"videoId": "v"}), ("soundcloud", lambda early: {"url": "u"})], start)
+        self.assertEqual(name, "ytmusic")
+
     def test_a_finder_with_nothing_or_an_error_loses_to_one_with_a_match(self):
         none = lambda early: None
         boom = lambda early: (_ for _ in ()).throw(OSError("down"))

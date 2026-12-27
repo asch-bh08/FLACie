@@ -20,12 +20,13 @@ let bad = 0, n = 0; const check = (name, yes, info = '') => { n++; if (!yes) bad
 const done = () => { console.log(`np-edges: ${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0); };
 const pause = async () => { for (let i = 0; i < 4 && mediaSession().state === 3; i++) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); } };
 
-/** The screen as raw pixels: a row's colour over [x0, x1), and how far its brightest pixel stands above its darkest (text on a plain ground). */
+/** The screen as raw pixels: a row's colour over [x0, x1), and how sharp the sharpest edge in it is (text on any ground). */
 function screen() {
   const b = adb(['exec-out', 'screencap'], { buffer: true }), w = b.readUInt32LE(0), h = b.readUInt32LE(4), at = b.length - w * h * 4, px = (x, y) => at + (y * w + x) * 4;
   return { w, h,
     row(y, x0 = 2, x1 = 14) { const t = [0, 0, 0]; for (let x = x0; x < x1; x++) for (let i = 0; i < 3; i++) t[i] += b[px(x, y) + i] / (x1 - x0); return t; },
-    ink(y, x0, x1) { let lo = 999, hi = 0; for (let x = x0; x < x1; x += 2) { const o = px(x, y), v = (b[o] + b[o + 1] + b[o + 2]) / 3; lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo; } };
+    // (the most a pixel differs from one 6 beside it: the edge of a letter. Darkest against brightest over the whole row took the cover's glow behind the page for text, 40 where nothing stood, 27 Dec)
+    ink(y, x0, x1) { let m = 0; const v = (x) => { const o = px(x, y); return (b[o] + b[o + 1] + b[o + 2]) / 3; }; for (let x = x0; x < x1 - 6; x += 2) m = Math.max(m, Math.abs(v(x + 6) - v(x))); return m; } };
 }
 const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 const inset = (type) => { const m = new RegExp(`type=${type}[^\\n]*?frame=\\[\\d+,(\\d+)\\]\\[\\d+,(\\d+)\\]`).exec(sh('dumpsys window', { quiet: true })); return m ? Number(m[2]) - Number(m[1]) : 0; };
@@ -82,6 +83,8 @@ for (const [name, size, density, font] of [['320', '720x1280', 360, 1], ['320 bi
   // (a screen that could not be read is read again: taken for a page without words, the press closed the lyrics that were open, 27 Dec)
   const first = await waitUi((v) => v.some((x) => /^(Close Now Playing|Back to the cover)$/.test(label(x))), 12000, 700); if (!first) console.log(`NUMBER ${name}: the player was not read before the press`);
   if ((first ?? []).some(line)) { check(`${name}: the lyrics are on the page`, true); bands(`${name}, lyrics`); continue; }
+  // (the shortest screens have no row of buttons under a card, by plan: back to the cover, by the cover in the card, and its ⋯ has Lyrics)
+  if (!first?.some((x) => /^(Lyrics|More|More options)$/.test(label(x)) && x.cy > h * .12)) { const c = first?.find((x) => /^Back to the cover$/.test(label(x))); if (c) { tapNode(c); await sleep(2500); } }
   let b = await at(/^Lyrics$/); if (!b) { const more = await at(/^More$|^More options/); if (more) { tapNode(more); await sleep(1500); b = await at(/^Lyrics$/); } }
   if (!b) { check(`${name}: Lyrics to open`, false, (dump() ?? []).map(label).filter(Boolean).slice(0, 24).join(' | ')); shot(path.join(SHOTS, `no-lyrics-${h}.png`)); continue; }
   // (waited for: a second press on a page that was only slow closed it again, 27 Dec)

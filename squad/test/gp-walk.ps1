@@ -2,7 +2,7 @@
 # Four lanes; whoever asks gets the next free one. The emulators are started outside the ssh call and stay up for the next walk; -Down shuts them.
 # Only emulators this file started, only its own folder, and everything stops when a game starts on that PC.
 param([string]$Sha = '', [string]$Walk = '', [string]$Id = '', [int]$Lanes = 4, [string]$Apk = '', [string]$Bundle = '', [int]$Lane = 0, [ValidateSet('swangle_indirect', 'host')][string]$Gpu = 'host', [switch]$Down)
-$ErrorActionPreference = 'Continue'; $root = 'C:\wt\gp-walks'; $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
+$ErrorActionPreference = 'Continue'; [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; $root = 'C:\wt\gp-walks'; $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
 $adb = "$sdk\platform-tools\adb.exe"; $env:ANDROID_AVD_HOME = "$root\avd"; $env:ANDROID_ADB_SERVER_PORT = '5038'; $env:ANDROID_HOME = $sdk
 New-Item -ItemType Directory -Force "$root\avd", "$root\out", "$root\in" | Out-Null
 function Start-Apart($file) { $h = ([wmiclass]'Win32_ProcessStartup').CreateInstance(); $h.ShowWindow = 0; ([wmiclass]'Win32_Process').Create("cmd /c `"$file`"", $root, $h).ProcessId }   # (a child of the ssh call ends with it)

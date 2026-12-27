@@ -50,6 +50,8 @@ internal class MultiServerDataSource(private val prefs: Prefs, private val prior
         .setAllowCrossProtocolRedirects(true).createDataSource()
     /** Songs from Jellyfin take the connection that stands ready ([com.ipodemu.library.JellyfinNet.spare]); all else (radio, Plex, clips) as before. */
     private val ready = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.ipodemu.library.JellyfinNet.streams).createDataSource()
+    /** A service's song, which comes through FLACie Web, takes one too: a song cut off by the next tap ends its connection, and the next made a new secure one first (4r7). */
+    private val readyWeb = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.ipodemu.library.JellyfinNet.webStreams).createDataSource()
     private var http: androidx.media3.datasource.HttpDataSource = plain
     private var smbStream: jcifs.smb.SmbRandomAccessFile? = null
     private var smbUri: Uri? = null
@@ -77,7 +79,8 @@ internal class MultiServerDataSource(private val prefs: Prefs, private val prior
         // or a prefetch can never flood the server; the playing song goes first, a prefetch waits behind everything and while the server is slow
         val acct = prefs.accountServer.trimEnd('/')
         val jellyfin = ServerUrl.under(uriStr, jfUrl) || ServerUrl.under(uriStr, acct)
-        http = if (jellyfin) ready else plain
+        val web = prefs.flacieWebUrl.trimEnd('/'); val service = web.isNotEmpty() && uriStr.startsWith("$web/api/stream?")
+        http = if (service) readyWeb else if (jellyfin) ready else plain
         http.clearAllRequestProperties()
         when {
             // FLACie Web first: its address can share a host with the file mover (the DJ's clips were sent the file mover's key: owner, 6 Nov)
@@ -88,6 +91,7 @@ internal class MultiServerDataSource(private val prefs: Prefs, private val prior
             ServerUrl.under(uriStr, plexUrl) -> http.setRequestProperty("X-Plex-Token", prefs.plexToken)
             ServerUrl.under(uriStr, moverUrl) -> http.setRequestProperty("X-Api-Key", prefs.fileMoverApiKey)
         }
+        if (service) return http.open(dataSpec).also { com.ipodemu.library.JellyfinNet.spareWeb(web) }
         if (!jellyfin) return http.open(if (LiveRadio.idOf(uriStr) == null) dataSpec else dataSpec.buildUpon().setUri(LiveRadio.streamFrom(uriStr, StreamSupport.liveAtMs, StreamSupport.nextLine(), StreamSupport.liveOf)).build())
         return com.ipodemu.library.JellyfinNet.gate.withPermitBlocking(priority, "stream", { e ->
             (e as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
@@ -97,7 +101,7 @@ internal class MultiServerDataSource(private val prefs: Prefs, private val prior
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
         if (usingSmb) (smbStream?.read(buffer, offset, length) ?: -1) else http.read(buffer, offset, length)
 
-    override fun addTransferListener(transferListener: TransferListener) { plain.addTransferListener(transferListener); ready.addTransferListener(transferListener) }
+    override fun addTransferListener(transferListener: TransferListener) { plain.addTransferListener(transferListener); ready.addTransferListener(transferListener); readyWeb.addTransferListener(transferListener) }
     override fun getUri() = if (usingSmb) smbUri else http.uri
     override fun getResponseHeaders(): Map<String, List<String>> = if (usingSmb) emptyMap() else http.responseHeaders
     override fun close() {
@@ -1149,6 +1153,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     init {
         com.ipodemu.library.TapToEar.swapper = { s, f -> swapToLossless(s, f) }
         com.ipodemu.library.TapToEar.warm = { url -> HeadWarm.cache(warmSource.createDataSource(), url, com.ipodemu.library.TapWarm.HEAD_BYTES) }
+        com.ipodemu.library.TapWarm.paid = { dataSaver || netWatch.metered }
         applyOutputVolume()
         applyModes()
         exo.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {

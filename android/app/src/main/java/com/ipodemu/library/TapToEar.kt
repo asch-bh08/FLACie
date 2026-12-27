@@ -43,6 +43,17 @@ object TapToEar {
     /** Set by the player: puts the first [TapWarm.HEAD_BYTES] of a stream address into its cache; cancelled with the coroutine ([TapWarm]). */
     @Volatile var warm: (suspend (url: String) -> Unit)? = null
 
+    private class Ready(val info: Info, val at: Long)
+    private val ready = java.util.concurrent.ConcurrentHashMap<String, Ready>()
+    /** FLACie Web found [key]'s link ([aheadKey]) while its row was on the screen. */
+    fun found(key: String, i: Info, nowMs: Long) { if (ready.size >= 400) ready.entries.sortedBy { it.value.at }.take(100).forEach { ready.remove(it.key) }; ready[key] = Ready(i, nowMs) }
+    /** What [key] plays as when its link is known: the tap plays it at once, instead of asking FLACie Web once more whether it can (4r7). Null: ask. */
+    fun readyFor(key: String, nowMs: Long): Info? = ready[key]?.takeIf { nowMs - it.at in 0..READY_MS }?.info
+    /** A link that did not play after all: its next tap asks again. */
+    fun lost(key: String) { ready.remove(key) }
+    /** FLACie Web keeps a link for longer than this, and finds a new one by itself when it has ended. */
+    const val READY_MS = 45 * 60_000L
+
     fun inTime(askedAtMs: Long, nowMs: Long): Boolean = nowMs - askedAtMs <= BUDGET_MS
 
     /** The latest tap that asked for a stream (its time), so a late link knows whether the person has moved on. */

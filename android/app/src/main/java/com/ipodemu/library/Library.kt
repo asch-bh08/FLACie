@@ -346,8 +346,17 @@ class Library(ctx: Context, val art: ArtCache) {
         if (title.isBlank()) { requestDownload(artist, title, album, durationMs, artUrl = artUrl); return }
         var streaming: Track? = null
         val landed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val known = TapToEar.readyFor(aheadKey(artist, title), System.currentTimeMillis())
+        // its link was found while the row was on the screen: it plays now, and all else (the download, the row's words) comes after the sound was asked for (4r7)
+        if (known != null) {
+            pressWarm?.cancel()   // (what it holds of the song is let go for the player)
+            val t = TapToEar.track(prefs.flacieWebUrl, artist, title, album, durationMs)
+            TapToEar.remember(t, known); streaming = t; TapToEar.latestTapAtMs = System.currentTimeMillis()
+            play(t)
+        }
         // the lossless file landed: if its stream is still playing, the player lines them up and swaps (or leaves it, for another version)
         requestDownload(artist, title, album, durationMs, artUrl = artUrl) { file -> landed.set(true); streaming?.let { s -> TapToEar.swapper?.invoke(s, file) } }
+        if (known != null) return
         val asked = System.currentTimeMillis()
         TapToEar.latestTapAtMs = asked
         scope.launch {
@@ -371,11 +380,14 @@ class Library(ctx: Context, val art: ArtCache) {
      */
     fun linkAndStream(url: String, artist: String, title: String, durationMs: Long, play: (Track) -> Unit, started: (Boolean) -> Unit) {
         val asked = System.currentTimeMillis()
+        val known = TapToEar.readyFor(aheadKey(artist, title, url), asked)
+        if (known != null) { pressWarm?.cancel(); TapToEar.track(prefs.flacieWebUrl, artist, title, "", durationMs, url).let { TapToEar.remember(it, known); play(it) } }   // (4r7, as [downloadAndStream])
         scope.launch {
             // the link asked for alongside the download's start, not after it (cold tap, 9 Dec): the start's round trip no longer comes first
-            val link = async(Dispatchers.IO) { try { web.hasStream(artist, title, durationMs, url) } catch (_: Exception) { null } }
+            val link = if (known != null) null else async(Dispatchers.IO) { try { web.hasStream(artist, title, durationMs, url) } catch (_: Exception) { null } }
             val ok = withContext(Dispatchers.IO) { try { web.startLink(url); true } catch (_: Exception) { false } }
             withContext(Dispatchers.Main) { started(ok) }
+            if (link == null) return@launch
             val info = link.await()
             android.util.Log.i("FLACie", "Stream timing: phone remix link ${System.currentTimeMillis() - asked} ms for $artist - $title (${info?.source ?: "none"})")
             if (info == null || !TapToEar.inTime(asked, System.currentTimeMillis())) return@launch
@@ -393,7 +405,7 @@ class Library(ctx: Context, val art: ArtCache) {
         val rows = java.util.concurrent.ConcurrentHashMap<String, StreamRow>()
         val queue = AheadQueue(scope, 3) { k ->
             rows[k]?.let { r ->
-                if (web.hasStreamOrStop(r.artist, r.title, r.durationMs, r.url) == null) return@let
+                if (!findLink(r)) return@let
                 linked += k
                 // the player made ready too: the stream's first bytes into its cache (cancelled with the ask when the row scrolls away)
                 if (TapWarm.wanted(k, lastSeen, k in pressed)) warmHead(r)
@@ -404,6 +416,18 @@ class Library(ctx: Context, val art: ArtCache) {
     private val linked = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
     private val pressed = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
     private var pressWarm: kotlinx.coroutines.Job? = null
+
+    /** Asks FLACie Web for [r]'s link and keeps the answer for its tap; a connection for the song itself is opened meanwhile. */
+    private suspend fun findLink(r: StreamRow): Boolean {
+        val i = web.hasStreamOrStop(r.artist, r.title, r.durationMs, r.url) ?: return false
+        TapToEar.found(r.key, i, System.currentTimeMillis()); JellyfinNet.spareWeb(prefs.flacieWebUrl)
+        return true
+    }
+
+    /** One song made ready for its page's Play (4r7): its link, and its start where the line is free. Ends with the page. */
+    suspend fun streamAhead(r: StreamRow) {
+        if (web.available && (TapToEar.readyFor(r.key, System.currentTimeMillis()) != null || findLink(r)) && !TapWarm.paid()) warmHead(r)
+    }
 
     private suspend fun warmHead(r: StreamRow) {
         val w = TapToEar.warm ?: return
@@ -425,7 +449,8 @@ class Library(ctx: Context, val art: ArtCache) {
         rows.forEach { g.rows[it.key] = it }
         g.queue.retain(keys)
         // rows that showed before they were registered here (the list draws, then this runs): the screen as last seen counts for them
-        g.queue.show(lastSeen.filter { g.rows.containsKey(it) })
+        // and before the screen has said anything of them, the first three: they are on it (4r7)
+        g.queue.show(lastSeen.filter { g.rows.containsKey(it) }.ifEmpty { rows.take(3).map { it.key } })
     }
 
     @Volatile private var lastSeen: List<String> = emptyList()
@@ -440,7 +465,8 @@ class Library(ctx: Context, val art: ArtCache) {
             if (!g.rows.containsKey(key)) return@forEach
             // its link came already (the ask is over): only the warm-up is left to do, one press at a time
             val r = g.rows[key]
-            if (key in linked && r != null) { pressWarm?.cancel(); pressWarm = scope.launch { warmHead(r) } }
+            JellyfinNet.spareWeb(prefs.flacieWebUrl)
+            if (key in linked && r != null) { if (!TapWarm.paid()) { pressWarm?.cancel(); pressWarm = scope.launch { warmHead(r) } } }
             else g.queue.now(key)
         }
     }

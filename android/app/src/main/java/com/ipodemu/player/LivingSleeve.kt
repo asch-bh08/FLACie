@@ -736,13 +736,13 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                     // Streaming in blue for a song that isn't in the library yet
                     if (t.source == com.ipodemu.library.TrackSource.CLOUD) SleeveChip(com.ipodemu.library.TapToEar.label(t), Color(0xCC12233B), Color(0xFF6DB3FF))
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
-                    // gold for Hi-Res, any other quality in the cover's colours, FLAC too (4s6); Jellyfin's mark beside it wears the same (4p4)
+                    // gold for Hi-Res, any other quality in the cover's colours, FLAC too (4s6); Jellyfin's mark is in the cover's accent on the same ground, gold beside Hi-Res (4s6)
                     val jf = t.source == com.ipodemu.library.TrackSource.JELLYFIN
                     val ground = if (ai.hiRes) Kit.amber else p.tone.value
                     val fg = if (ai.hiRes) Kit.onAmber else p.toneFg.value
                     if (main.isNotEmpty()) QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, ground, fg)
                     // where it plays from: Jellyfin's own mark, no word (4d2)
-                    if (jf) JellyfinChip(p.main.value, if (main.isEmpty()) p.tone.value else ground, ink = fg.takeIf { main.isNotEmpty() })
+                    if (jf) JellyfinChip(p.main.value, if (main.isEmpty()) p.tone.value else ground, ink = fg.takeIf { ai.hiRes && main.isNotEmpty() })
                 }
             }
             if (station != null) StationStrip(Ink)

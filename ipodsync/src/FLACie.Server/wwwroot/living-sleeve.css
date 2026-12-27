@@ -1736,8 +1736,7 @@ body.np-open .dj-bar { display: none; }
 .track-sub .track-src { color: var(--accent-text, var(--accent)); }
 .track-sub .track-tag.hires + .track-src { color: var(--k-amber); }
 /* Now Playing */
-/* (FLAC and the rest: the cover's own tone and its ink, as before 27 Dec, 4s6; the mark beside it wears the same) */
-:root .ls-chips:has(> .badge.fmt:not(.hires)) > .badge.ls-chip.ls-from { color: var(--tonefg, var(--k-tone-fg)); }
+/* (FLAC and the rest: the cover's own tone and its ink, the mark in the accent on the same tone, as before 27 Dec: 4s6) */
 .ls-chips:has(> .fmt.hires) > .badge.ls-chip.ls-from { background: #ffc857; color: var(--k-amber-fg); }
 
 .ls-dock-start { display: none; }

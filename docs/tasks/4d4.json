@@ -13,7 +13,7 @@
   {
    "name": "Same places: title, buttons, cover, seek bar, tabs",
    "web": "none: the website is the example the phone follows",
-   "phone": null
+   "phone": "np-twin walk, GitHub 52080879766, 27 Dec: 15 passed; the row of buttons and the play row stand still from page to page, the next song's line under the row as on the website"
   },
   {
    "name": "Hard cases: empty, slow, offline, an error, very long names",

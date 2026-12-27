@@ -1782,23 +1782,6 @@ window.flacie = (() => {
   document.addEventListener("pointermove", (e) => { if (pressing && Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > 8) pressEnd(false); }, { passive: true });
   document.addEventListener("pointerup", () => pressEnd(true), { passive: true, capture: true });
   document.addEventListener("pointercancel", () => pressEnd(false), { passive: true });
-  // 4l1 (27 Dec): once a list comes to rest, the server reads the first 32 KB of the songs in sight and of the few up next, and keeps them (nothing is sent here)
-  let restTimer = 0, restWas = "", restAt = 0;
-  const songsHere = () => {
-    const seen = new Set(), top = document.querySelector(".np.ls");
-    for (const el of (top || document).querySelectorAll("[data-song], [data-warm]")) {
-      const u = el.dataset.warm || "", s = el.dataset.song || (u.startsWith("/stream?p=") ? decodeURIComponent(u.slice(10).split("&")[0]) : ""); if (!s || seen.has(s)) continue;
-      const r = el.getBoundingClientRect(); if (r.height && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth) { seen.add(s); if (seen.size === 16) break; }
-    }
-    return [...seen];
-  };
-  const rest = (wait = 300, always) => {
-    clearTimeout(restTimer); restTimer = setTimeout(() => {
-      if (document.hidden) return; const l = songsHere(), k = l.join("\n"); if (!always && (!l.length || k === restWas && Date.now() - restAt < 480e3)) return;
-      restWas = k; restAt = Date.now(); fetch("/stream/starts?" + l.map(s => "p=" + encodeURIComponent(s)).join("&"), { credentials: "same-origin" }).catch(() => { });
-    }, wait);
-  };
-  addEventListener("scroll", () => rest(), { passive: true, capture: true });
   let pre = null, preTok = 0, preTimer = 0;
   const dropPre = () => { pre = null; };
   const prefetch = (u) => {
@@ -1810,7 +1793,7 @@ window.flacie = (() => {
       preTimer = setTimeout(() => {
         if (tok !== preTok || pre === u) return;
         pre = u; fetch(u + (u.includes("?") ? "&" : "?") + "pre=1&none=1", { credentials: "same-origin" }).then(r => r.body?.cancel()).catch(() => { });   // the server reads only its start, as background work
-        window.__flaciePrefetches = (window.__flaciePrefetches || 0) + 1; rest(300, true);
+        window.__flaciePrefetches = (window.__flaciePrefetches || 0) + 1;
       }, 400);
     };
     audio.addEventListener("canplay", go, { once: true });
@@ -1819,7 +1802,6 @@ window.flacie = (() => {
   return {
     dustPalette,   // the dust's colours from a cover's accent (2e6), read by the browser checks
     prefetchOpen() { return pre ? 1 : 0; },
-    songsAtRest(wait) { rest(wait); },   // a page has come: the songs on it (motion.js, 4l1)
     pipSupported() { return pip.supported(); },
     pipActive() { return pip.active(); },
     pipToggle() { return pip.toggle(); },
@@ -4548,7 +4530,7 @@ addEventListener("input", (e) => {
   window.flacie.pressOf = (b) => name(b) ? { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href, el: b } : null;
   window.flacie.pressAgain = again;
   window.flacie.live = () => {
-    if (live) return; live = true; document.documentElement.dataset.live = ""; window.flacie?.songsAtRest?.(1500);   // (the tests wait for this instead of some seconds)
+    if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
     const p = early; early = null; again(p);
   };
 })();

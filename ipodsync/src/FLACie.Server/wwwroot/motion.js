@@ -278,7 +278,7 @@
     coming?.disconnect(); came = false; const area = live();
     if (area) { coming = new MutationObserver(() => { came = true; coming.disconnect(); }); coming.observe(area, { childList: true, subtree: true, characterData: true }); }
     if (retro(from) || retro(location.pathname)) { heroFrom = null; drop(); return; }
-    lit(); keep(url); window.flacie?.songsAtRest?.(1500);
+    lit(); keep(url);
     const hero = heroFrom && performance.now() - heroAt < 1500 && visible(heroFrom) ? heroFrom : null;
     heroFrom = null; firstUntil = 0;
     if (document.querySelector(".np")) { drop(); return; }

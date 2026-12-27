@@ -192,7 +192,6 @@ builder.Services.AddSingleton<FormatIndex>();
 builder.Services.AddSingleton<PlaybackActivity>();
 // the start of the next few songs, so Next starts at once (SongHeadCache)
 builder.Services.AddSingleton<SongHeadCache>();
-builder.Services.AddSingleton<SongStarts>();
 builder.Services.AddHostedService<MemoryKeeper>();
 // the songs Jellyfin just did not answer for in time, so the player can say why it stopped (GET /api/stream/why)
 builder.Services.AddSingleton(_ => new StreamStalls());

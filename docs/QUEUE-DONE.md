@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4s5** [DONE: 4b0bcc443, live 27 Dec 18:40, b149.117: Up next between play controls and the four buttons; S10, 4s-now-playing and fits-all specs] (owner, 27 Dec ~17:23): So: The Up next line goes back between the play controls and the row of buttons; find what moved it
 - [x] **4s4** [DONE: 4b0bcc443, live 27 Dec 18:40, b149.117: no arrows for a finger, swipe works; S10 and 4s-now-playing.spec (a mouse keeps them)] (owner, 27 Dec ~17:23): So: Remove the arrows that change the graph on the phone: swiping does it
 - [x] **4s3** [DONE: 4b0bcc443, live 27 Dec 18:40, b149.117: under a graph a swipe on the seek line changes the graph, only the handle or a tap seeks; tried on the S10 and 4s-now-playing.spec] (owner, 27 Dec ~17:23): So: Swiping between graphs must never seek the song by accident
 - [x] **4m7** [DONE: by a3, 669f5a706, tested, not released yet] (owner, 26 Dec ~17:47): So: Faults a listener sees at once must be caught before a release: the daily full test gets (1) ten minutes of radio from a stand-in station that stalls, drops and has adverts: no gap heard, cover, lyrics and visualisers moving; (2) every playlist of the account is on Home and in the Library, also after a restart and an update; (3) even spacing on every page, in the size check. And the live server tells the Hub by itself when radio drops or the number of playlists falls. An account may be interrupted only when its work cannot go on without it

@@ -7,7 +7,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 
 ## Queue (owner's order; ✔ = done, with where)
 - [ ] **4s6** (owner, 27 Dec ~17:23): So: The FLAC and Jellyfin labels follow the theme colour as before, not green, on Now Playing, rows and everywhere, web and phone
-- [ ] **4s5** (owner, 27 Dec ~17:23): So: The Up next line goes back between the play controls and the row of buttons; find what moved it
 - [ ] **4s2** (owner, 27 Dec ~17:23): So: The DAB dial belongs in the Up next place, not on Now Playing's cover page, web and phone
 - [ ] **4s1** (owner, 27 Dec ~17:23): So: Radio lyrics were timed and right, then turned to plain ones during the song: find why, keep them timed, web and phone
 - [ ] **4s0** (owner, 27 Dec ~16:59): So: Twenty more rules of page design from a set of slides: check FLACie against them, web and phone, and repair what falls short (with 4r8)

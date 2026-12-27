@@ -512,11 +512,13 @@ window.flacie = (() => {
     }, 3000);
   });
   for (const e of ["playing", "pause", "emptied", "ended"]) audio.addEventListener(e, slowOver);
-  // and taken away once the sound has gone on for half a second (4n1)
-  audio.addEventListener("playing", () => {
-    if (!slowUp) return;
-    const from = audio.currentTime;
-    setTimeout(() => { if (slowUp && !audio.seeking && audio.readyState >= 3 && audio.currentTime !== from) { slowUp = false; send("OnStreamProblem", "slow", "over"); } }, 500);
+  // and taken away once half a second of the song has sounded since (4n1). Counted in the song's own time: one look 500 ms after "playing" came too early on a
+  // slow start, and nothing looked again
+  let slowFrom = 0;
+  for (const e of ["waiting", "playing", "seeked"]) audio.addEventListener(e, () => { slowFrom = audio.currentTime; });
+  audio.addEventListener("timeupdate", () => {
+    if (!slowUp || audio.seeking || audio.currentTime - slowFrom < 0.5) return;
+    slowUp = false; send("OnStreamProblem", "slow", "over");
   });
   // why a song that sent nothing failed: "jellyfin" when Jellyfin did not answer it in time (an audio element never sees the HTTP status, so the server is asked)
   const failedWhy = async (src) => {

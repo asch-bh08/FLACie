@@ -13,11 +13,14 @@ async function playLab1(page: Page) {
   await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw'); await page.locator('#jf-form button[type="submit"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click();
-  await page.locator('.tracks .track-main').first().click();
+  // (a press before the page's line is open is lost: on a slow PC no song ever started)
+  await expect(page.locator('html[data-live]')).toBeAttached({ timeout: 20_000 });
+  await expect(async () => { if (!await page.locator('.player').count()) await page.locator('.tracks .track-main').first().click(); await expect(page.locator('.player')).toBeVisible({ timeout: 4_000 }); }).toPass({ timeout: 30_000 });
 }
 const clock = (page: Page) => page.evaluate(() => (window as any).flacie.clock()[0] as number);
 
 test('a tap on a lyric line sounds within a second, though Jellyfin takes half a second over every answer', async ({ page, request }) => {
+  test.slow();
   await request.get(`${MOCK}/__flac?on=1`); await request.get(`${MOCK}/__stream?first=500`);
   await playLab1(page);
   await expect.poll(() => clock(page), { timeout: 20_000 }).toBeGreaterThan(0.2);
@@ -42,10 +45,24 @@ test('a tap on a lyric line sounds within a second, though Jellyfin takes half a
 
 test('"Weak signal" goes once the sound is back', async ({ page, request }) => {
   await request.get(`${MOCK}/__flac?on=1`);
-  await page.route('**/stream?*', async (r) => { await new Promise((x) => setTimeout(x, 5_000)); await r.continue().catch(() => {}); });
+  // the song is held until the message is read, and then comes at once: so the message still has most of its 8 s to go, however slow the PC
+  let letGo = () => {}; const held = new Promise<void>((x) => { letGo = x; });
+  await page.route('**/stream?*', async (r) => { await held; await r.continue().catch(() => {}); });
   await playLab1(page);
   const says = page.locator('.player .bar-text .says');
-  await expect(says).toContainText('Weak signal', { timeout: 15_000 });
-  await expect.poll(() => clock(page), { timeout: 20_000 }).toBeGreaterThan(0.1);
-  await expect(says).toHaveCount(0, { timeout: 2_000 });
+  await expect(says).toContainText('Weak signal', { timeout: 30_000 });
+  // timed in the page itself: when the message left and when the sound came, both counted from now
+  const seen = page.evaluate(async () => {
+    const t0 = performance.now(); let sound = 0, gone = 0;
+    while (performance.now() - t0 < 25_000 && !(sound && gone)) {
+      await new Promise((r) => setTimeout(r, 20));
+      if (!sound && (window as any).flacie.clock()[0] > 0.1) sound = performance.now() - t0;
+      if (!gone && !document.querySelector('.player .bar-text .says')?.textContent?.includes('Weak signal')) gone = performance.now() - t0;
+    }
+    return { sound: Math.round(sound), gone: Math.round(gone) };
+  });
+  letGo();
+  const { sound, gone } = await seen;
+  expect(sound).toBeGreaterThan(0); expect(gone).toBeGreaterThan(0);
+  expect(gone - sound, `sound after ${sound} ms, message gone after ${gone} ms`).toBeLessThan(1_500);
 });

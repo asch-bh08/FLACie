@@ -1,5 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { toRow } from './ipod-helpers';
+import { freshSongs } from './fresh-songs';
+import { playerOptions } from './player-options';
 
 // Retro (4p2, 4p3): its lyrics are at the line that is sung, by the song's own clock, as Now Playing is; and the VU meter's numbers stand clear of its arc and marks.
 // The test library's songs have twelve lines, one every 0.6 s, so a display that is late is a line behind.
@@ -50,6 +52,36 @@ test('the desk journal and the iPod\'s own lyrics are at the line that is sung, 
   await inStep(page, own, 'iPod');
   await inStep(page, own, 'iPod after a jump further', 1.5);
   await page.keyboard.press('ArrowRight'); await page.waitForTimeout(2500); await worded(); await inStep(page, pen, 'journal after a skip');
+});
+
+test('beside Now Playing in the same song, also with its lyrics moved by hand', async ({ page }) => {
+  test.setTimeout(120_000); page.setDefaultTimeout(15_000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login')); await page.waitForTimeout(1500); await freshSongs(page);
+  await page.evaluate(() => localStorage.setItem('flacie.ipod', JSON.stringify({ model: 'classic6', look: 2 })));
+  const sung = '.ls-lyrics.synced li.cur', pen = '[data-testid=desk-lyric].writing', reset = page.locator('.ls-sync').getByRole('button', { name: 'Reset' });
+  // (inside the app all the way: a page loaded anew has no song in hand)
+  const go = (to: string) => page.evaluate((u) => (window as any).Blazor.navigateTo(u), to); let playing = false;
+  const nowPlaying = async () => {
+    await go(playing ? '/' : '/artist/Aurora%20Vale'); if (!playing) { await page.getByRole('link', { name: /Aurora Album 2/ }).first().click(); await page.locator('.track-main', { hasText: 'Static 6' }).first().click(); playing = true; }
+    await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
+    await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click(); await expect(page.locator('.ls-lyrics.synced li').nth(3)).toBeVisible();
+    await page.locator('.ls [aria-label="More options"]:visible').last().click(); await playerOptions(page); await page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' }).first().click();
+    await expect(page.getByTestId('lyrics-sync')).toBeVisible();
+  };
+  const of = async (sel: string, what: string) => { await page.evaluate(() => (window as any).flacie.seek(0)); await page.waitForTimeout(700); const l = await late(page, sel, 5); console.log(what, l.join(' ')); expect(l.length, `${what}: the lines move on`).toBeGreaterThan(2); return middle(l); };
+  const retro = async () => {
+    await go('/ipod'); await expect(page.getByTestId('ipod')).toBeVisible({ timeout: 20_000 }); await expect(page.getByTestId('desk-lyric').filter({ hasText: 'mock lyric' }).first()).toBeAttached({ timeout: 20_000 });
+  };
+  await nowPlaying(); if (await reset.isVisible()) await reset.click();
+  try {
+    const np = await of(sung, 'Now Playing'); await retro(); const own = await of(pen, 'journal beside it');
+    expect(Math.abs(own - np), `Retro ${own}, Now Playing ${np}`).toBeLessThan(150);
+    await nowPlaying(); for (let i = 1; i <= 4; i++) { await page.getByTestId('lyrics-early').click(); await expect(page.locator('.ls-sync-now')).toHaveText(`Shown 0.${i} s later`); }
+    const np4 = await of(sung, 'Now Playing, moved'); await retro(); const own4 = await of(pen, 'journal, moved');
+    expect(np4 - np, 'Now Playing moved').toBeGreaterThan(250); expect(own4 - own, 'Retro moved as far').toBeGreaterThan(250); expect(Math.abs(own4 - np4), `Retro ${own4}, Now Playing ${np4}`).toBeLessThan(150);
+  } finally { await nowPlaying(); if (await reset.isVisible()) await reset.click(); await expect(reset).toHaveCount(0); }   // (a song's times are the server's, for every test after this)
 });
 
 test('the VU meter: no number touches the arc, a mark or another number, and the needle ends under them', async ({ page }) => {

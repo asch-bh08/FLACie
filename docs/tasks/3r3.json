@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "Everything around the app's own buttons is tidier; the buttons themselves stay",
-   "web": null,
+   "web": "Landed 9e45f2b84, 2baa2ac28, e041240a3: genre and mix pages have the album's header, the tab bar solid ground, a late answer says so; round Play and the slot buttons unchanged",
    "phone": null
   },
   {
@@ -17,7 +17,7 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "27 Dec: Home, Library, Songs, Albums, Playlists, Radio, Search and Settings looked at, phone and PC size: whole, nothing cut or lying over another; now only, no before picture",
    "phone": null
   }
  ]

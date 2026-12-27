@@ -12,12 +12,12 @@
   },
   {
    "name": "The next thing is ready before it is asked: pages at the press, back as it was, first seconds of the songs on screen and the next in the queue",
-   "web": null,
+   "web": "27 Dec, 12 rounds: a resting mouse gets Albums after 105 ms (was 269), Songs 126 (was 245); others the same, Songs complete 96 ms later. Not at a press: slower. 4l1-page-ahead.spec",
    "phone": "AheadQueueTest, TapWarmTest and ScrollAheadTest: the rows on screen get their link and first seconds before the tap, the next four covers and the next song are ready; tap to sound 395 to 306 ms"
   },
   {
    "name": "Opening shows the last Home at once from the device, then brings it up to date",
-   "web": null,
+   "web": "none: the server draws Home itself, nothing is kept on the device; opened again it is seen after 152 ms, live after 757 (open-speed, 27 Dec)",
    "phone": "HomeSnapshot: Home as last drawn comes from the phone's own file, then is brought up to date; walk 51900873000: its rows after 458 ms, 531 in beta 149.114"
   },
   {
@@ -27,7 +27,7 @@
   },
   {
    "name": "Phone app: start, first Home, pages, scrolling with no late frames, memory",
-   "web": null,
+   "web": "none: this part is the phone app's",
    "phone": null
   },
   {

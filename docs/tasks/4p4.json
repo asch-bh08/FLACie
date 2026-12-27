@@ -3,12 +3,12 @@
   {
    "name": "the mark has the colours of the quality label beside it",
    "web": "4p5-mark-colours.spec.ts: ground, ink, outline and height equal on Songs, Liked and Now Playing",
-   "phone": null
+   "phone": "Walk run 52076533178: phone and tablet size, two songs, the mark's colour read from the screen is the quality label's; one ink for both in the code (JellyfinTag, SleeveTitle)"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "4p5-mark-sizes.spec: song rows and Now Playing at 320, 320 with letters 130 %, 390, 1024 with 130 %, 1440 and 2560: the mark is whole, in the label's colours and height; MP3's 2 px difference repaired",
-   "phone": null
+   "phone": "Walk run 52076533178: phone, smallest, smallest with the biggest letters and tablet, every mark in the rows whole; the smallest has no quality row on Now Playing, so no mark there"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

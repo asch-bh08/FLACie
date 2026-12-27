@@ -722,7 +722,7 @@ fun Sheet(
                 // the title and the subtitle scroll with the rows (a long subtitle was cut, and on a phone on its side at big text a fixed header
                 // left the rows no room)
                 // (each step from its top: Player options opened as far down as the menu before it stood, and with big letters Lyrics was out of sight, 27 Dec)
-                val rows = androidx.compose.runtime.key(s.title, s.back != null) { rememberScrollState() }
+                val rows = remember(s.title, s.back != null) { androidx.compose.foundation.ScrollState(0) }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rows).then(if (s.more != null) Modifier.padding(bottom = 6.dp) else Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp))) {
                     if (s.bare) Box(Modifier.height(8.dp))
                     else if (s.menu) {

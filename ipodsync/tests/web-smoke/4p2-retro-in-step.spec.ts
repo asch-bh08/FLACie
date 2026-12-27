@@ -66,7 +66,10 @@ test('beside Now Playing in the same song, also with its lyrics moved by hand', 
   // (inside the app all the way: a page loaded anew has no song in hand)
   const go = (to: string) => page.evaluate((u) => (window as any).Blazor.navigateTo(u), to); let playing = false;
   const nowPlaying = async () => {
-    await go(playing ? '/' : '/artist/Aurora%20Vale'); if (!playing) { await page.getByRole('link', { name: /Aurora Album 2/ }).first().click(); await page.locator('.track-main', { hasText: 'Static 6' }).first().click(); playing = true; }
+    await go(playing ? '/' : '/artist/Aurora%20Vale'); if (!playing) { // (once, 27 Dec, a press just as the artist's page came in did nothing: pressed again, and said)
+      const song = page.locator('.track-main', { hasText: 'Static 6' }).first(); let presses = 0;
+      await expect(async () => { if (!(await song.count())) { presses++; await page.getByRole('link', { name: /Aurora Album 2/ }).first().click({ timeout: 3_000 }); } await expect(song).toBeVisible({ timeout: 4_000 }); }).toPass({ timeout: 25_000 });
+      if (presses > 1) console.log(`the album opened at press ${presses}`); await song.click(); playing = true; }
     await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
     await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click(); await expect(page.locator('.ls-lyrics.synced li').nth(3)).toBeVisible();
     await page.locator('.ls [aria-label="More options"]:visible').last().click(); await playerOptions(page); await page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' }).first().click();

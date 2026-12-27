@@ -23,11 +23,12 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844], ['smallest p
     const [bar] = await keys('.player img'), seen: Record<string, string[]> = {};
     await page.locator('.player [aria-label="Open Now Playing"]').first().click();
     await expect.poll(() => keys('.living-sleeve img, .np img, .now-playing img').then((k) => k.length), { timeout: 15_000 }).toBeGreaterThan(0);
-    seen.menu = await (async () => { await page.getByRole('button', { name: 'More options' }).first().click(); await expect(page.locator('.nps-head img')).toBeVisible(); const k = await keys('.nps-head img'); await page.keyboard.press('Escape'); return k; })();
+    // (its menu has no cover any more, 4n6: it starts with its buttons)
+    await page.getByRole('button', { name: 'More options' }).first().click(); await expect(page.locator('.np-more .song-sheet .nps-tile').first()).toBeVisible(); await expect(page.locator('.np-more .song-sheet img')).toHaveCount(0); await page.keyboard.press('Escape');
     await page.locator('[role=tab][aria-label="Lyrics"]:visible, [role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
     await expect(page.locator('.ls-side-cover img')).toBeAttached({ timeout: 15_000 });
     seen.lyrics = await keys('.ls-side-cover img');
-    expect(seen).toEqual({ menu: [bar], lyrics: [bar] });
+    expect(seen).toEqual({ lyrics: [bar] });
     // 24 Dec: the cover is on the screen whole, and the next song's comes in both places together
     const box = await page.locator('.ls-side-cover img').first().evaluate((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, wide: innerWidth, drawn: (e as HTMLImageElement).naturalWidth }; });
     if (box.right > box.left) { expect(box.left).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(box.wide); expect(box.drawn, 'a picture, not a broken one').toBeGreaterThan(0); }

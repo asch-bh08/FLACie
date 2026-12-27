@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
+import { playerOptions } from './player-options';
 
 // 3f7 (24 Dec): Now Playing's More stays as it opened. "Lyrics timing" is there until the words are known to have no times; the words arriving took it out of the
 // open menu, and every row under it moved up under the finger.
@@ -22,11 +23,11 @@ test("the words arriving move nothing in Now Playing's open menu", async ({ page
     await page.getByRole('button', { name: 'Close Now Playing' }).first().click(); await expect(page.locator('.tracks .track-main').first()).toBeVisible();
   }
   expect(held, 'a song whose words are still on their way').not.toBe('');
-  const more = page.locator('.ls [aria-label="More options"]:visible').last(), menu = page.locator('.np-menu:not(.m-ghost)'), timing = menu.getByRole('menuitem', { name: 'Lyrics timing' }), artist = menu.getByRole('menuitem', { name: /^Go to artist/ });
-  await more.click(); await expect(timing).toBeVisible(); await menu.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => { }))));
-  const was = (await artist.boundingBox())!;
+  const more = page.locator('.ls [aria-label="More options"]:visible').last(), menu = page.locator('.np-more .song-sheet:not(.m-ghost)'), timing = menu.getByRole('menuitem', { name: 'Lyrics timing' }), speed = menu.getByRole('menuitem', { name: /^Speed/ });
+  await more.click(); await playerOptions(page); await expect(timing).toBeVisible(); await menu.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => { }))));
+  const was = (await speed.boundingBox())!;
   await mock(); await expect(page.locator('#lyrics li').first()).toContainText('without a time');
-  await expect(timing).toBeVisible(); expect((await artist.boundingBox())!.y).toBeCloseTo(was.y, 0);
+  await expect(timing).toBeVisible(); expect((await speed.boundingBox())!.y).toBeCloseTo(was.y, 0);
   // opened again it says what is known now
-  await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await more.click(); await expect(artist).toBeVisible(); await expect(timing).toHaveCount(0);
+  await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await more.click(); await playerOptions(page); await expect(speed).toBeVisible(); await expect(timing).toHaveCount(0);
 });

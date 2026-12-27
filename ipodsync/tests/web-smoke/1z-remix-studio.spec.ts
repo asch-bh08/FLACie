@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { test, expect, type Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
+import { songOptions } from './player-options';
 
 // The remix studio (docs/PLAN-2026-12-10-remix-studio.md): "Make a version" in a song's menu opens a sheet where the song playing turns into each style at a
 // tap (3r1), Keep makes it, and the API behind it, which only takes songs of the caller's own library. The mock has no remix helper, so this checks the menu, the sheet and the
@@ -100,7 +101,8 @@ test.describe('remix studio', () => {
     await expect(page.locator('.player')).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await page.getByRole('button', { name: 'More options' }).first().click();
-    await page.getByRole('menu', { name: 'More for this song' }).getByRole('menuitem', { name: 'Make a version' }).click();
+    await songOptions(page);
+    await page.locator('.np-more .song-sheet:not(.m-ghost)').getByRole('menuitem', { name: 'Make a version' }).click();
     await expect(sheet(page).locator('.mv-four button')).toHaveCount(4);
     await sheet(page).getByRole('button', { name: 'Close' }).click();
     await expect(sheet(page)).toHaveCount(0);

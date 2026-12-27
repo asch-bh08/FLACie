@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
+import { playerOptions } from './player-options';
 
 // owner, 18 Dec (2g5): "…"; 2g8: "…". Search held on any page; ask how,
 // it says one line, goes to the page and a light glides onto the button with a label.
@@ -58,7 +59,7 @@ test('the DJ helper knows where the lyrics timing is', async ({ page }) => {
   await page.waitForTimeout(900); await page.screenshot({ path: 'test-results/shots/3z5-where.jpg', type: 'jpeg', quality: 80 });
   const l = (await page.locator('.djh-spot.on').boundingBox())!, t = (await page.locator('.ls-more-btn:visible').first().boundingBox())!;
   expect(l.x).toBeLessThanOrEqual(t.x + 1); expect(l.x + l.width).toBeGreaterThanOrEqual(t.x + t.width - 1); expect(l.y).toBeLessThanOrEqual(t.y + 1);
-  await page.locator('.ls-more-btn:visible').first().click(); const row = page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' }).first(); await expect(row).toBeVisible(); await expect(page.locator('.djh-card')).toHaveCount(0); await row.scrollIntoViewIfNeeded();
+  await page.locator('.ls-more-btn:visible').first().click(); await playerOptions(page); const row = page.locator('[role=menuitem]:visible', { hasText: 'Lyrics timing' }).first(); await expect(row).toBeVisible(); await expect(page.locator('.djh-card')).toHaveCount(0); await row.scrollIntoViewIfNeeded();
   expect((await row.locator('svg').innerHTML()).trim(), 'its icon is drawn').not.toBe('');
   await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/3z5-where-more.jpg', type: 'jpeg', quality: 80 });
 });

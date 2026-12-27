@@ -8,7 +8,7 @@ for (const [w, h] of [[844, 390], [768, 1024]]) test(`Now Playing's pop-ups are 
   await page.setViewportSize({ width: w, height: h }); await signIn(page);
   await page.goto('/artist/Hires%20Lab'); await page.getByRole('link', { name: /Lab Album/ }).first().click(); await page.locator('.tracks .track-main').first().click();
   await page.locator('.player .bar-song').first().click(); await expect(page.locator('.ls').first()).toBeVisible();
-  for (const [opener, pop] of [['Sound options', '.ls-volpill-pop:not(.m-ghost)'], ['DJ', '.dj-pop:not(.m-ghost)'], ['More options', '.menu.np-menu:not(.m-ghost)']]) {
+  for (const [opener, pop] of [['Sound options', '.ls-volpill-pop:not(.m-ghost)'], ['DJ', '.dj-pop:not(.m-ghost)'], ['More options', '.np-more .song-sheet:not(.m-ghost)']]) {
     const b = page.locator(`.ls [aria-haspopup][aria-label^="${opener}"]:visible`).first(); if (!await b.count()) continue;
     await b.click(); await expect(page.locator(pop)).toBeVisible(); await inside(page, pop, opener);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${w}-${opener.split(' ')[0]}.png`, animations: 'disabled' });

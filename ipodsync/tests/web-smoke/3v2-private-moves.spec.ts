@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 import { menuUp } from './menu-up';
+import { playerOptions } from './player-options';
 
 // 3v2 (22 Dec), more controls no test pressed: Private session, a playlist's Move up and Move down (a song in it twice too), Save the file, and the sleep timer's End of this album.
 test.use({ actionTimeout: 10_000 });
@@ -90,7 +91,8 @@ test('the sleep timer at the end of the album stops there, not a song sooner', a
   await play(page, 'Lab 7');
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await page.locator('.ls-more-btn:visible, .ls-dock-l button[aria-label="More options"]:visible').first().click();
-  const menu = page.locator('.np-menu.nps:not(.m-ghost)');
+  const menu = page.locator('.np-more .song-sheet:not(.m-ghost)');
+  await playerOptions(page);
   await menu.getByRole('menuitem', { name: /^Sleep timer/ }).click();
   await menu.locator('.sub').filter({ hasText: 'End of this album' }).click();
   await expect(page.locator('.ls-title').first()).toContainText('Lab 8', { timeout: 15_000 });

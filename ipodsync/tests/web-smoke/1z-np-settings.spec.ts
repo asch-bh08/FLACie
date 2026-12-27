@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { playerOptions } from './player-options';
 
 // Settings from the full-screen player (owner, 12 Nov: "…"): a button beside Retro on a PC, an item in More everywhere
 async function signIn(page: Page) {
@@ -37,6 +38,7 @@ test('a phone: Settings is in More', async ({ page }) => {
   await signIn(page); await openPlayer(page);
   await expect(page.locator('.ls-tools .np-settings')).toBeHidden();
   await page.getByRole('button', { name: 'More options' }).locator('visible=true').first().click();
+  await playerOptions(page);
   await page.getByRole('menuitem', { name: 'Settings' }).first().click();
   await page.waitForURL(/\/settings/);
 });

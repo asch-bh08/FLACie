@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { playerOptions, songOptions } from './player-options';
 
 // the visualisers sit under the song's details since 9 Dec: scrolled to, as a person would, then wholly on screen. The test songs are 3 s long and
 // each new one rebuilds the panel (and its scroll), so this scrolls and looks again until it holds
@@ -154,8 +155,10 @@ test.describe('phone (390 x 844)', () => {
   test('rating, speed, sleep, sound and the equaliser are in the one ⋯ menu; no Options button', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Options', exact: true })).toHaveCount(0);
     await page.locator('.ls-more-btn:visible').first().click();
-    const m = page.locator('.np-menu.nps:not(.m-ghost)');
-    for (const n of [/^Rate/, /^Speed/, /^Sleep timer/, /^Sound/, /^Equaliser/]) await expect(m.getByRole('menuitem', { name: n })).toBeVisible();
+    const m = page.locator('.np-more .song-sheet:not(.m-ghost)');
+    await songOptions(page); await expect(m.getByRole('group', { name: 'Rate this song' })).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(m).toHaveCount(0); await page.locator('.ls-more-btn:visible').first().click(); await playerOptions(page);
+    for (const n of [/^Speed/, /^Sleep timer/, /^Sound/, /^Equaliser/]) await expect(m.getByRole('menuitem', { name: n })).toBeVisible();
     await m.getByRole('menuitem', { name: /^Equaliser/ }).click();
     await expect(m.getByRole('group', { name: 'Equaliser' }).locator('input[type=range]')).toHaveCount(5);
   });
@@ -407,7 +410,7 @@ test.describe('the full-screen player bar on a PC', () => {
     const mb = (await more.boundingBox())!;
     await more.click();
     await page.waitForTimeout(600);   // (it grows out of the button for .4 s, 3m1)
-    const menu = (await page.locator('.ls-dock .np-menu').boundingBox())!;
+    const menu = (await page.locator('.ls-dock .np-more .song-sheet:not(.m-ghost)').boundingBox())!;
     // above its button, fully on screen
     expect(menu.y).toBeGreaterThanOrEqual(0); expect(menu.y + menu.height).toBeLessThanOrEqual(mb.y + 1);
   });
@@ -471,13 +474,15 @@ test.describe('the full-screen player bar on a PC', () => {
     await page.mouse.move(10, 10);
     await page.locator('.ls-play[aria-label="Pause"]').click();
     await page.locator('.ls-dock .np-more button').first().click();
-    const menu = page.locator('.ls-dock .np-menu');
+    const menu = page.locator('.ls-dock .np-more .song-sheet:not(.m-ghost)');
+    await playerOptions(page);
     await menu.getByRole('menuitem', { name: /^Speed/ }).click();
     await menu.getByRole('menuitemradio', { name: '1.5x' }).click();
     await page.locator('.ls-dock .np-more button').first().click();
+    await playerOptions(page);
     await expect(menu.getByRole('menuitem', { name: /^Speed/ })).toContainText('1.5x');
     await expect(menu.getByRole('menuitem', { name: /^Sleep timer/ })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: /^Rate/ })).toBeVisible();
     await page.screenshot({ path: 'test-results/web-a-more.png' });
+    await songOptions(page); await expect(menu.getByRole('group', { name: 'Rate this song' })).toBeVisible();
   });
 });

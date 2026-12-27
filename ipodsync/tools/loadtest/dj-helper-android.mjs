@@ -160,7 +160,7 @@ async function main() {
     check('3z5: a song plays', hear().playing); check('3z5: asked where the lyrics timing is', await ask('where is the lyrics timing')); await sleep(4000); step('5-lyrics-timing');
     const u2 = dump() ?? [], lit = u2.find((y) => label(y) === 'Shown here: More: Lyrics timing');
     check('3z5: the DJ says it, More is lit', !!lit && u2.some((y) => /^Lyrics timing is in Now Playing's More/.test(label(y))), u2.map(label).filter(Boolean).slice(0, 20).join(' | '));
-    if (lit) { tapAt(lit.cx, lit.cy); await sleep(2000); } step('6-lyrics-timing-more');
+    if (lit) { tapAt(lit.cx, lit.cy); await sleep(2000); const o = (dump() ?? []).find((y) => /^Player options/.test(label(y))); if (o) { tapNode(o); await sleep(1500); } } step('6-lyrics-timing-more');
     check('3z5: the menu has Lyrics timing, nothing over it', texts().includes('Lyrics timing') && away(), texts().slice(0, 25).join(' | ')); }
   // the shortest screens have no row of buttons: More is beside the heart, and it is lit there (FLACie closed while the size changes: GitHub's emulator stops otherwise)
   const usual = () => { sh('wm size reset; wm density reset', { quiet: true }); }; process.on('exit', usual);

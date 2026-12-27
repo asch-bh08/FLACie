@@ -3,17 +3,17 @@
   {
    "name": "misheard words never replace known lyrics, for every song saved that way",
    "web": "Unit tests: misheard lines come back in the song's own words, foreign words are dropped; done when shown, so for all saved songs",
-   "phone": null
+   "phone": "the phone shows the words the server keeps, the same rule for both"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: which words are kept changed, nothing on a screen",
+   "phone": "none: which words are kept changed, nothing on a screen"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "none: which words are kept changed, nothing on a screen",
+   "phone": "none: which words are kept changed, nothing on a screen"
   }
  ]
 }

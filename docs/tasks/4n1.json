@@ -2,28 +2,28 @@
  "parts": [
   {
    "name": "a jump by a lyric line sounds quickly, Weak signal goes",
-   "web": null,
-   "phone": null
+   "web": "4n1-lyric-jump.spec and ConvertedSongsTests, green in the web smoke of 27 Dec: jumps are answered from the server's copy; Weak signal goes when half a second has sounded",
+   "phone": "none: seen on the website; the phone keeps the song it plays"
   },
   {
    "name": "Go to artist names the song's artist",
    "web": "Specs of the lyricjump branch green, run 52037627930",
-   "phone": null
+   "phone": "Library.kt files a compilation's songs under their own artist since 11 Dec, so there is no page for Various Artists to go to"
   },
   {
    "name": "one playlist, one cover; FROM DAD in the page's type",
    "web": "Same covers in the same order on Library, Playlists and the playlist's page, PC and phone size (4n1-one-cover, 2 passed); the line under the card is in Library's type, seen",
-   "phone": null
+   "phone": "0a916324b: card and page ask the same rule for the covers; pictures of Library, Playlists and the page looked at (walk 52064803021)"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "pictures of 27 Dec at 320, 1440 and 2560 wide looked at: Playlists, song menu, Now Playing: nothing cut",
+   "phone": "fit walk, GitHub 52066132178, 27 Dec: smallest phone and big text passed"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "pictures of 27 Dec at 320, 1440 and 2560 wide looked at: Playlists and Now Playing",
+   "phone": "pictures of the walk of 27 Dec looked at (52064803021): Library, Playlists, the playlist's page"
   }
  ]
 }

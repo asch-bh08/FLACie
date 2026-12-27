@@ -3,17 +3,17 @@
   {
    "name": "whether the browser opens it by itself is found out, and one press keeps it over every tab",
    "web": "Brave and Chrome 159 never called the page's handler on a tab switch in my tests; one press keeps it open over another tab",
-   "phone": null
+   "phone": "none: an ask for the website only"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "pictures of 27 Dec at 320, 1440 and 2560 wide looked at: nothing cut, the button on the bar whole",
+   "phone": "none: an ask for the website only"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "pictures of 27 Dec at 320, 1440 and 2560 wide looked at: nothing cut: the button stands on the bar beside Devices",
+   "phone": "none: an ask for the website only"
   }
  ]
 }

@@ -19,7 +19,29 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     /// <summary>The whole budget for finding a link: past it the caller falls back to the old path.</summary>
     public static readonly TimeSpan Budget = TimeSpan.FromSeconds(2);
     static readonly TimeSpan Keep = TimeSpan.FromMinutes(5);
-    readonly ConcurrentDictionary<string, (Link L, DateTime At)> cache = new();
+    /// <summary>A link is given up this long before its end, so that a whole song still fits in it.</summary>
+    static readonly TimeSpan Spare = TimeSpan.FromMinutes(10);
+
+    /// <summary>How long a link may be used again (4r7): it says its own end, YouTube's as expire=, a signed one in its Policy or as Expires=. Five minutes for one that
+    /// does not say, or ends sooner. After five minutes on the screen a row's link used to be thrown away, and its tap waited for the finder again.</summary>
+    public static DateTime GoodUntil(string url, DateTime now)
+    {
+        var least = now + Keep; long end = 0;
+        var m = System.Text.RegularExpressions.Regex.Match(url, @"[?&](?:expire|Expires)=(\d{9,11})(?:&|$)");
+        if (m.Success) end = long.Parse(m.Groups[1].Value);
+        else if (System.Text.RegularExpressions.Regex.Match(url, @"[?&]Policy=([A-Za-z0-9_~+/=-]+)") is { Success: true } p)
+            try
+            {
+                var b = p.Groups[1].Value.Replace('-', '+').Replace('_', '=').Replace('~', '/');
+                var e = System.Text.RegularExpressions.Regex.Match(Encoding.UTF8.GetString(Convert.FromBase64String(b)), @"""AWS:EpochTime"":\s*(\d{9,11})");
+                if (e.Success) end = long.Parse(e.Groups[1].Value);
+            }
+            catch (FormatException) { }
+        if (end == 0) return least;
+        var till = DateTimeOffset.FromUnixTimeSeconds(end).UtcDateTime - Spare;
+        return till > least ? till : least;
+    }
+    readonly ConcurrentDictionary<string, (Link L, DateTime Until)> cache = new();
     readonly Func<DateTime> now = clock ?? (() => DateTime.UtcNow);
 
     public static string Key(string user, string artist, string title, string url) =>
@@ -39,12 +61,12 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     }
     readonly Dictionary<string, Flight> flights = [];
 
-    /// <summary>A link for the song, from the last five minutes, from a look-up already on its way, or freshly found; null when none came within
+    /// <summary>A link for the song: one found before that still plays, one from a look-up already on its way, or freshly found; null when none came within
     /// [wait] (default <see cref="Budget"/>). The look-up is cancelled only when everyone waiting on it was cancelled (rows scrolled away).</summary>
     public async Task<Link?> Get(string user, string artist, string title, string url, Func<CancellationToken, Task<Link?>> resolve, CancellationToken ct, TimeSpan? wait = null)
     {
         var key = Key(user, artist, title, url);
-        if (cache.TryGetValue(key, out var hit) && now() - hit.At < Keep) return hit.L;
+        if (cache.TryGetValue(key, out var hit) && now() < hit.Until) return hit.L;
         Flight f;
         lock (flights)
         {
@@ -74,8 +96,8 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
             try { link = await resolve(f.Cts.Token); }
             catch (Exception e) when (e is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException or InvalidOperationException) { }
             if (link is not { StreamUrl.Length: > 0 }) return null;
-            cache[key] = (link, now());
-            if (cache.Count > 500) foreach (var (k, v) in cache) if (now() - v.At > Keep) cache.TryRemove(k, out _);
+            cache[key] = (link, GoodUntil(link.StreamUrl, now()));
+            if (cache.Count > 500) foreach (var (k, v) in cache) if (now() >= v.Until) cache.TryRemove(k, out _);
             return link;
         }
         finally
@@ -118,7 +140,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     public const int FirstChunk = 256 << 10;
 
     /// <summary>A link's first chunk, fetched as soon as the link is known (a search result asked ahead, or the phone's ask just before it plays),
-    /// so the tap's first read comes from memory (9 Dec: the first 256 KB was 0.12 s of every tap). Kept 10 minutes.</summary>
+    /// so the tap's first read comes from memory (9 Dec: the first 256 KB was 0.12 s of every tap). Kept an hour.</summary>
     public sealed record Head(byte[] Bytes, long Total, string? Type);
     static readonly ConcurrentDictionary<string, (Task<Head?> T, DateTime At)> heads = new();
     public const int MaxHeads = 64;
@@ -128,9 +150,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     /// <summary>Starts fetching the link's first chunk (HLS: joins its playlist), once per link.</summary>
     public static void Warm(HttpClient http, Link link)
     {
-        foreach (var (k, v) in heads) if (DateTime.UtcNow - v.At > TimeSpan.FromMinutes(10)) heads.TryRemove(k, out _);
-        // at most 64 starts held (16 MB): past that a new one is not fetched ahead (its tap fetches it as before)
-        if (heads.Count >= MaxHeads) return;
+        foreach (var (k, v) in heads) if (DateTime.UtcNow - v.At > TimeSpan.FromHours(1)) heads.TryRemove(k, out _);
         if (link.Hls) { _ = Task.Run(async () => { try { await HlsFile.Load(http, link.StreamUrl, default); } catch (Exception) { } }); return; }
         heads.GetOrAdd(link.StreamUrl, u => (Task.Run(async () =>
         {
@@ -142,6 +162,8 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
             }
             catch (Exception) { return null; }
         }), DateTime.UtcNow));
+        // at most 64 starts held (16 MB): the oldest goes for the newest, the row that is on the screen now (4r7: past 64 nothing more was fetched ahead for ten minutes)
+        while (heads.Count > MaxHeads && heads.Where(h => h.Key != link.StreamUrl).OrderBy(h => h.Value.At).Select(h => h.Key).FirstOrDefault() is { } old) heads.TryRemove(old, out _);
     }
 
     /// <summary>The caller's "bytes=a-b" / "bytes=a-" (null end = to the end); null for no Range or one this doesn't take (several ranges, suffix).</summary>
@@ -162,7 +184,11 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     /// </summary>
     public static async Task<int> Proxy(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct)
     {
-        if (link.Hls) return await ProxyHls(http, link, range, res, ct);
+        // the browser may keep what it was sent (4r7: the start read as the finger goes down is what the player then begins with); a part of another copy of the song never joins it
+        // (named by what the song is, not by its address: a fresh link in the middle of a song leads to the same file)
+        var tag = $"\"{link.Source}-{link.Format}-{link.Bitrate}-{link.DurationSec}-{link.Bytes}\"".Replace(' ', '_');
+        if (res.HttpContext.Request.Headers.IfRange.ToString() is { Length: > 0 } had && had != tag) range = null;
+        if (link.Hls) return await ProxyHls(http, link, range, tag, res, ct);
         var want = ParseRange(range);
         long start = want?.Start ?? 0;
         // the first chunk also tells the total size when the helper didn't
@@ -178,7 +204,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
             res.ContentLength = end0 + 1;
             res.ContentType = head.Type is { Length: > 0 } t0 && !t0.Contains("octet") ? t0 : link.Format.Equals("MP3", StringComparison.OrdinalIgnoreCase) ? "audio/mpeg" : "audio/mp4";
             res.Headers.AcceptRanges = "bytes";
-            res.Headers.CacheControl = "no-store";
+            MayKeep(res, tag);
             var n0 = (int)Math.Min(head.Bytes.Length, end0 + 1);
             await res.Body.WriteAsync(head.Bytes.AsMemory(0, n0), ct);
             await CopyRest(http, link, n0, end0, res, ct);
@@ -196,12 +222,14 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         res.ContentLength = end - start + 1;
         res.ContentType = first.Content.Headers.ContentType?.MediaType is { Length: > 0 } mt && !mt.Contains("octet") ? mt : link.Format.Equals("MP3", StringComparison.OrdinalIgnoreCase) ? "audio/mpeg" : "audio/mp4";
         res.Headers.AcceptRanges = "bytes";
-        res.Headers.CacheControl = "no-store";
+        MayKeep(res, tag);
         var at = start;
         await using (var s = await first.Content.ReadAsStreamAsync(ct)) at += await CopyUpTo(s, res.Body, end - at + 1, ct);
         await CopyRest(http, link, at, end, res, ct);
         return res.StatusCode;
     }
+
+    static void MayKeep(HttpResponse res, string tag) { res.Headers.CacheControl = "private, max-age=3600"; res.Headers.ETag = tag; }
 
     static async Task CopyRest(HttpClient http, Link link, long at, long end, HttpResponse res, CancellationToken ct)
     {
@@ -217,7 +245,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     }
 
     /// <summary>A SoundCloud HLS link: the same Range answers, from the playlist joined into one file (init, index, segments).</summary>
-    static async Task<int> ProxyHls(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct)
+    static async Task<int> ProxyHls(HttpClient http, Link link, string? range, string tag, HttpResponse res, CancellationToken ct)
     {
         HlsFile? f;
         try { f = await HlsFile.Load(http, link.StreamUrl, ct); }
@@ -235,7 +263,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         res.ContentLength = end - start + 1;
         res.ContentType = "audio/mp4";
         res.Headers.AcceptRanges = "bytes";
-        res.Headers.CacheControl = "no-store";
+        MayKeep(res, tag);
         await res.Body.WriteAsync(first, ct);
         var at = start + first.Length;
         while (at <= end)

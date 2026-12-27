@@ -21,4 +21,12 @@ class FavoriteMatchTest {
     @Test fun a_different_song_does_not() {
         assertNull(FavoriteMatch.storedFor("/m/x.flac", matchKey("Elastic Heart", "Sia"), listOf(webPath), meta))
     }
+
+    /** Quick picks, the mixes and Listen again looked for a like by its path alone, so one given to another copy counted for nothing (4u4). */
+    @Test fun a_like_given_to_another_copy_counts_for_the_one_in_the_library() {
+        fun t(path: String, title: String, artist: String) = Track(path, title, artist, "", "", "", 1, 1, 200_000, 2010, true, null, 0L, 0L)
+        val songs = listOf(t("/m/gold.flac", "Gold Dust", "DJ Fresh"), t("/m/a.flac", "A", "B"), t("/m/other.flac", "Other", "DJ Fresh"))
+        val far = "https://files.example.net/file?path=gold.flac"
+        assertEquals(setOf("/m/a.flac", "/m/gold.flac"), FavoriteMatch.inLibrary(listOf(far, "/m/a.flac"), mapOf(far to ("Gold Dust (feat. Ms Dynamite)" to "DJ Fresh")), songs))
+    }
 }

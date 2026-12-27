@@ -138,7 +138,7 @@ class Autoplay(private val app: App) {
     private fun spreadArtists(list: List<Track>, seed: Track, queued: List<Track>): List<Track> {
         // the song that plays before these: the queue's last, so a new song does not follow its own artist straight on
         val before = queued.lastOrNull()?.artist ?: seed.artist
-        return AutoplaySpread.spread(list, { it.artist }, before, { app.userData.isFavorite(it.path) || app.userData.rating(it) >= 4 })
+        return AutoplaySpread.spread(list, { it.artist }, before, { app.userData.isFavorite(it) || app.userData.rating(it) >= 4 })
     }
 
     /** [songsAhead] = songs between the one playing and the first of [songs] in the queue: each one further back is asked of FLACie Web for Hi-Res from the third place on (see SmartDownload.modeFor). */

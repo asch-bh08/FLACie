@@ -37,6 +37,8 @@ class UserData(dir: File) {
     val favAt = HashMap<String, Long>()
     /** The liked songs, the newest like first (4u4), as on the web; one without a time comes last. */
     fun favouritesNewestFirst(): List<String> = FavoriteSync.newestFirst(favorites.toList(), favAt.toMap())
+    /** The liked songs as [songs] has them: a like is the song's, not one file's, so one given to another copy counts too (4u4). */
+    fun favouritesIn(songs: List<Track>): Set<String> = FavoriteMatch.inLibrary(favorites.toList(), meta, songs)
     val favGone = ArrayList<FavoriteSync.Fav>()
     val playlists = ArrayList<UserPlaylist>()
     val recents = ArrayList<String>() // newest first

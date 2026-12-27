@@ -78,7 +78,7 @@ object TasteData {
 object QuickPicks {
     /** What this account has done, as plain data (so it can be tested without a phone): plays per path, favourites, the paths in playlists, recent paths newest first. */
     class Signals(val plays: Map<String, Int>, val favourites: Set<String>, val playlistPaths: List<String>, val recents: List<String>) {
-        constructor(ud: UserData) : this(ud.plays, ud.favorites, ud.playlists.flatMap { it.paths }, ud.recents.toList())
+        constructor(ud: UserData, songs: List<Track>) : this(ud.plays, ud.favouritesIn(songs), ud.playlists.flatMap { it.paths }, ud.recents.toList())
     }
 
     private class Taste(songs: List<Track>, sig: Signals, jf: List<JfPlay>, val hits: Set<String>, nowMs: Long) {
@@ -120,7 +120,7 @@ object QuickPicks {
     /** The lead artists played most (names as in the library), to look their best-known songs up. */
     fun topArtists(lib: Library, ud: UserData, jf: List<JfPlay>, n: Int): List<String> {
         val songs = lib.songs().filter { it.isMusic }
-        val t = Taste(songs, Signals(ud), jf, emptySet(), System.currentTimeMillis())
+        val t = Taste(songs, Signals(ud, songs), jf, emptySet(), System.currentTimeMillis())
         return songs.groupBy { primaryArtist(it.artist) }.filterKeys { (t.artist[it] ?: 0.0) > 0 && it.isNotEmpty() }
             .entries.sortedByDescending { t.artist[it.key] ?: 0.0 }.take(n).map { it.value.first().artist }
     }
@@ -138,7 +138,7 @@ object QuickPicks {
     }
 
     fun pick(songs: List<Track>, ud: UserData, jf: List<JfPlay>, hits: Set<String>, slot: Long, nowMs: Long, again: Set<String>, take: Int = 20, perArtist: Int = 2): List<Track> =
-        pick(songs, Signals(ud), jf, hits, slot, nowMs, again, take, perArtist, NewShare.picks(synchronized(ud.playLog) { ud.playLog.toList() }))
+        pick(songs, Signals(ud, songs), jf, hits, slot, nowMs, again, take, perArtist, NewShare.picks(synchronized(ud.playLog) { ud.playLog.toList() }))
 
     /** [newShare]: the part of the row that is new to this person ([NewShare.picks]). One version of a song in the row (4j9). */
     fun pick(songs: List<Track>, sig: Signals, jf: List<JfPlay>, hits: Set<String>, slot: Long, nowMs: Long, again: Set<String>, take: Int = 20, perArtist: Int = 2, newShare: Double = NewShare.USUAL_PICKS): List<Track> {

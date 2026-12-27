@@ -12,16 +12,20 @@ public static class FavouriteCopies
     /// <summary>How many favourites a synced profile holds (the key is the profile's spelling, not the app's word).</summary>
     public static int Count(JsonObject profile) => (profile["favorites"] as JsonArray)?.Count ?? 0;
 
-    public static (JsonObject Profile, int Removed) RemoveCopied(JsonObject source, JsonObject target, long nowMs)
+    /// <param name="own">Whether the account knows the song itself (played or hearted it): such a copy stays (4u4).</param>
+    /// <param name="mixedUntilMs">Until when hearts were copied: a song of both from before then is a copy too, though [source] hearted it again since.</param>
+    public static (JsonObject Profile, int Removed) RemoveCopied(JsonObject source, JsonObject target, long nowMs, Func<string, bool>? own = null, long mixedUntilMs = 0)
     {
-        var copied = (source["favorites"] as JsonArray ?? []).OfType<JsonObject>().Select(f => f.ToJsonString()).ToHashSet();
+        static string Song(JsonObject f) => Matching.MatchKey(f["t"]?.GetValue<string>() ?? "", f["a"]?.GetValue<string>() ?? "");
+        var theirs = (source["favorites"] as JsonArray ?? []).OfType<JsonObject>().ToLookup(Song, FavoriteSync.LikedAt);
+        bool Copied(JsonObject f) { var w = FavoriteSync.LikedAt(f); return theirs[Song(f)].Any(x => x == w || w < mixedUntilMs) && own?.Invoke(Song(f)) != true; }
         var outProfile = (JsonObject)target.DeepClone();
         var favs = outProfile["favorites"] as JsonArray ?? [];
         var gone = outProfile["favgone"] as JsonArray ?? [];
         var keep = new JsonArray(); var removed = 0;
         foreach (var f in favs.OfType<JsonObject>())
         {
-            if (!copied.Contains(f.ToJsonString())) { keep.Add(f.DeepClone()); continue; }
+            if (!Copied(f)) { keep.Add(f.DeepClone()); continue; }
             removed++;
             var g = (JsonObject)f.DeepClone(); g["w"] = nowMs; gone.Insert(0, g);
         }

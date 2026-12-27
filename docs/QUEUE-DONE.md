@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4m9** [DONE: by a3, 679fc6018] (owner, 26 Dec ~17:59): So: One song menu everywhere, web and phone: the same head, buttons, order, words and colour rule behind the ... of a row in a list and the ... of Now Playing; only what belongs to the place (move, remove) is added. Today two different menus
 - [x] **4n6** [DONE: by a3, 679fc6018] (owner, 26 Dec ~18:12): So: With 4m9, every ... menu (song, album, playlist, artist, station), web and phone: the head with cover and name goes completely, the menu starts with its buttons. No outline round the row it was opened from and none round the first button when opened by mouse or finger; the keyboard keeps a clear focus mark
 - [x] **4j4** [DONE: by a3, a80754851] (owner, 24 Dec ~19:50): So: Now Playing, web and phone: the breathing cover is the real big cover itself, moving softly with the music. No cover is ever shown in, behind or above a graph or visualizer, at any size; the graphs take that room. The switch (4j0, at the bottom of the visualizer list) turns the big cover's breathing on or off, on by default. Replaces 4j2
 - [x] **3h3a** [DONE: by a3, a80754851] (owner, 20 Dec ~17:33): So: on web the background behind Now Playing is the album cover picture itself (fading into the page colour), not just its colours - the phone must show the actual cover image the same way

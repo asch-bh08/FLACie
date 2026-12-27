@@ -1809,6 +1809,15 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-stage .ls-actions .ls-slot, .ls .ls-stage .ls-actions .np-more.p .ls-more-btn { height: 62px !important; min-height: 62px; }
 }
 
+/* an unfolded phone is short for its width: its cover keeps the size it had (358 of 690 x 829; the larger buttons had taken it to 335) */
+@media (min-width: 600px) and (max-width: 740px) and (orientation: portrait) and (min-height: 820px) and (max-height: 900px) {
+  .ls .ls-stage { --t-play-h: 72px; --t-skip-h: 60px; --np-gap: 9px; }
+  .ls .ls-stage .ls-names h2 { font-size: 42px; }
+  .ls .ls-stage .ls-actions .ls-slot, .ls .ls-stage .ls-actions .np-more.p .ls-more-btn { height: 56px !important; min-height: 56px; }
+}
+/* the first-run tip is about the cover's page: with the lyrics open it lay over the lyric timing buttons of a small phone */
+.np.ls.panel-open .ls-stage > .ls-tip { display: none; }
+
 /* on a station: its name at the top in red, and ON AIR always red with its live circle (4t3, 27 Dec) */
 .ls .ls-where.np-live-top { flex: 0 1 auto; min-width: 0; padding: 4px 0; color: #ff6b70; background: none; white-space: nowrap; overflow: hidden; }
 .np-live-mq { display: block; overflow: hidden; white-space: nowrap; font-weight: 600; }

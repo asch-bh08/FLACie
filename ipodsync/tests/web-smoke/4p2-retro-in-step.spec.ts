@@ -45,8 +45,8 @@ test('the desk journal and the iPod\'s own lyrics are at the line that is sung, 
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 900 }); await open(page, { model: 'classic6', look: 2 });
   const pen = '[data-testid=desk-lyric].writing', own = '[data-testid=ipod-lyrics] .on';
-  // Shuffle can start at one of the library's songs without words: the next one, then
-  const worded = async () => { for (let i = 0; i < 8; i++) { if (await page.getByTestId('desk-lyric').filter({ hasText: 'mock lyric' }).first().waitFor({ timeout: 6_000 }).then(() => true, () => false)) return; await page.getByTestId('ipod-keys').focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(800); } throw new Error('no song with lyrics in eight'); };
+  // Shuffle can start at one of the library's songs without words, or whose words have no times: the next one, then
+  const worded = async () => { for (let i = 0; i < 8; i++) { if (await page.getByTestId('desk-lyric').filter({ hasText: /mock lyric \d+ for/ }).first().waitFor({ timeout: 6_000 }).then(() => true, () => false)) return; await page.getByTestId('ipod-keys').focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(800); } throw new Error('no song with lyrics in eight'); };
   await worded();
   await inStep(page, pen, 'journal');
   const ly = page.getByTestId('ipod-lyrics');
@@ -74,7 +74,7 @@ test('beside Now Playing in the same song, also with its lyrics moved by hand', 
   };
   const of = async (sel: string, what: string) => { await page.evaluate(() => (window as any).flacie.seek(0)); await page.waitForTimeout(700); const l = await late(page, sel, 5); console.log(what, l.join(' ')); expect(l.length, `${what}: the lines move on`).toBeGreaterThan(2); return middle(l); };
   const retro = async () => {
-    await go('/ipod'); await expect(page.getByTestId('ipod')).toBeVisible({ timeout: 20_000 }); await expect(page.getByTestId('desk-lyric').filter({ hasText: 'mock lyric' }).first()).toBeAttached({ timeout: 20_000 });
+    await go('/ipod'); await expect(page.getByTestId('ipod')).toBeVisible({ timeout: 20_000 }); await expect(page.getByTestId('desk-lyric').filter({ hasText: /mock lyric \d+ for/ }).first()).toBeAttached({ timeout: 20_000 });
   };
   await nowPlaying(); if (await reset.isVisible()) await reset.click();
   try {
@@ -88,7 +88,8 @@ test('beside Now Playing in the same song, also with its lyrics moved by hand', 
 
 test('the VU meter: no number touches the arc, a mark or another number, and the needle ends under them', async ({ page }) => {
   test.setTimeout(90_000);
-  for (const [w, h] of [[1600, 900], [1100, 640], [1920, 1080], [2560, 1440]]) {
+  // (the panel takes 340: 1420 wide is about the smallest that still has the whole desk)
+  for (const [w, h] of [[1600, 900], [1420, 620], [1920, 1080], [2560, 1440]]) {
     await page.setViewportSize({ width: w, height: h });
     if (w === 1600) await open(page, { model: 'classic6', look: 2 }).then(() => page.getByTestId('desk-preamp').locator('[data-meter=vu]').click({ force: true, timeout: 15_000 })); else await page.waitForTimeout(500);
     const m = await page.getByTestId('desk-preamp').evaluate(vuGaps);

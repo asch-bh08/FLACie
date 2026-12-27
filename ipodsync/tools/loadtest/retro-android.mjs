@@ -8,17 +8,17 @@ import { fileURLToPath } from 'node:url';
 import { adb, requireEmulator, sh, sleep, setAdb, label, tapNode, tapAt, shot, waitUi, key, dump, mediaSession } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { PKG, signIn, dumpSure, tapNav, dismissGuide } from './signin-android.mjs';
+import { releasedApk } from './released-apk.mjs';
 import { vuGaps, vuWrong } from './vu-gaps.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/retro'); setAdb(arg('adb', '')); fs.mkdirSync(SHOTS, { recursive: true });
 // --beside b149.115 (4p2): the released app first, on the same emulator, for its numbers beside this build's; only this build's answers count
 if (arg('beside', '') && !arg('apk', '')) {
-  const list = await (await fetch('https://api.github.com/repos/asch-bh08/FLACie/releases?per_page=30', { headers: { 'user-agent': 'walk' } })).json(), url = list.find((r) => r.tag_name.endsWith(arg('beside', '')))?.assets.find((a) => a.name.endsWith('.apk'))?.browser_download_url; if (!url) throw new Error('no such released app');
-  fs.mkdirSync('/tmp/beside', { recursive: true }); fs.writeFileSync('/tmp/beside/old.apk', Buffer.from(await (await fetch(url)).arrayBuffer())); let failed = 0;
+  await releasedApk(arg('beside', '')); let failed = 0;
   for (const [name, apk] of [['before', '/tmp/beside/old.apk'], ['after', `/tmp/apk/${fs.readdirSync('/tmp/apk').find((f) => f.endsWith('.apk'))}`]]) {
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2), '--apk', apk, '--shots', path.join(SHOTS, name)], { encoding: 'utf8', timeout: 900000, maxBuffer: 64 << 20 });
-    for (const l of `${r.stdout}${r.stderr}`.split('\n').filter(Boolean)) console.log(name === 'before' ? `NUMBER before ${l.replace(/^(PASS|FAIL) /, '')}` : l); if (name === 'after' && r.status !== 0) failed = 1; }
+    for (const l of `${r.stdout}${r.stderr}`.split('\n').filter(Boolean)) console.log(name === 'before' ? `NUMBER before ${l.replace(/^(PASS|FAIL) /, '')}` : l.startsWith('MEASURE') ? `NUMBER after ${l}` : l); if (name === 'after' && r.status !== 0) failed = 1; }
   process.exit(failed);
 }
 const MOCK = `http://127.0.0.1:${PORT}`, mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--wavsec', '180', '--items', '400', '--played', '30'], { stdio: 'ignore', windowsHide: true });

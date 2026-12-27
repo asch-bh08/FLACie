@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { requireEmulator, sh, sleep, setAdb, dump, label, tapNode, tapAt, key, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
+import { releasedApk } from './released-apk.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -19,9 +20,7 @@ setAdb(arg('adb', '')); fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
 // each build in a run of its own: this walk again, with that build put on the emulator first
 if (PART === 'speed' && arg('beside', '') && !arg('apk', '')) {
-  const tag = arg('beside', ''), list = await (await fetch('https://api.github.com/repos/asch-bh08/FLACie/releases?per_page=30', { headers: { 'user-agent': 'walk' } })).json();
-  const url = list.find((r) => r.tag_name.endsWith(tag))?.assets.find((a) => a.name.endsWith('.apk'))?.browser_download_url; if (!url) throw new Error(`no released app ${tag}`);
-  fs.mkdirSync('/tmp/beside', { recursive: true }); fs.writeFileSync('/tmp/beside/old.apk', Buffer.from(await (await fetch(url)).arrayBuffer()));
+  await releasedApk(arg('beside', ''));
   const built = fs.readdirSync('/tmp/apk').find((f) => f.endsWith('.apk')); let failed = 0;
   for (const [name, apk] of [['before', '/tmp/beside/old.apk'], ['after', `/tmp/apk/${built}`], ['before', '/tmp/beside/old.apk'], ['after', `/tmp/apk/${built}`]]) {
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2), '--apk', apk], { encoding: 'utf8', timeout: 900000, maxBuffer: 64 << 20 });

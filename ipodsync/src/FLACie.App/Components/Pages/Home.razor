@@ -601,8 +601,8 @@ else
             <small><span class="htri-kind">@radio.Kind(st)</span>@(line.Length > 0 ? " · " + line : "")</small>
             <div class="htri-acts">
                 <button type="button" class="ocap-act htri-queue-btn" aria-expanded="@(wholeList ? "true" : "false")" @onclick="() => wholeList = !wholeList" title="@(wholeList ? "Fewer stations" : "All stations")"><Icon Name="queue" Size="24" /><span>@(wholeList ? "Fewer stations" : "All stations")</span></button>
-                @if (canSpin && dial is not null) { <button type="button" class="ocap-act htri-shuf" @onclick="dial.Spin" title="Spin: land on a surprise" disabled="@dial.Spinning"><Icon Name="star" Size="24" /><span>Spin</span></button> }
-                <a class="ocap-act htri-more" href="/radio"><Icon Name="radio" Size="24" /><span>Open Radio</span></a>
+                <a class="ocap-act htri-shuf" href="/radio" title="Open Radio"><Icon Name="radio" Size="24" /><span>Open Radio</span></a>
+                @if (canSpin && dial is not null) { <button type="button" class="ocap-act htri-more" @onclick="dial.Spin" title="Spin: land on a surprise" disabled="@dial.Spinning"><Icon Name="star" Size="24" /><span>Spin</span></button> }
                 @if (Player.Current is not null && !on) { <button type="button" class="ocap-act htri-more htri-back-now" @onclick="() => sel = null"><Icon Name="wave" Size="24" /><span>Playing now</span></button> }
             </div>
         }

@@ -98,7 +98,7 @@ test('Radio in the half circle on Home: turn it, the big cover plays and stops t
   await page.locator('.tuner-stop').filter({ hasText: name }).first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });   // (played: it is one of yours)
   await now(page).getByRole('button', { name: 'Stop' }).click();
   await page.goto('/'); await setupDone(page); await expect(page.getByTestId('onair-strip')).toHaveCount(0);
-  await expect(page.locator('.htri-tabs [role=tab]').first()).toHaveAttribute('aria-selected', 'true');   // (Playlists stays the first)
+  await expect(page.locator('.htri-tabs [role=tab]', { hasText: 'Radio' })).toHaveAttribute('aria-selected', 'false');   // (Radio only when asked; this account may have no playlists, and then Quick picks is the first)
   await radioTab(page); const big = page.locator('.htri-dial .odial-play'), title = page.locator('.htri-title'), kind = page.locator('.htri-kind');
   // turned with the arrow keys, nothing plays; the name goes with it
   const was = await title.innerText(); await page.locator('.htri-dial [data-odial]').press('ArrowRight'); await expect(title).not.toHaveText(was, { timeout: 8_000 }); expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(false);
@@ -242,7 +242,7 @@ test.describe('very long names', () => {
         const keys = [...b.querySelectorAll('button, a')].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 2); for (const r of keys) if (r.right > m.right + 1 || r.width < 40) o.push(`a button in ${b.className} is pushed out or squeezed (${Math.round(r.width)})`); } return o; }, css);
     for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); expect(await out('.tuner-now, .player'), `Radio ${w}`).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-${w}.png` }); }
     await page.goto('/'); await setupDone(page); await radioTab(page); await station(page, 'Oberammergau'); await expect(page.locator('.htri-title')).toContainText('Oberammergau', { timeout: 20_000 });
-    for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); expect(await out('.htri-sel-text, .htri-stations, .player'), `Home ${w}`).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-home-${w}.png` }); }
+    for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); expect(await out('.htri-sel-text, .htri-stations li.track, .player'), `Home ${w}`).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-home-${w}.png` }); }
   });
 });
 

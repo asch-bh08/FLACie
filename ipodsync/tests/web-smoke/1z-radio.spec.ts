@@ -131,11 +131,11 @@ test('live Now Playing: the station big when no song is named, "On air" small, s
   const h2 = page.locator('.ls-names h2');
   await expect(h2).toBeVisible({ timeout: 15_000 });
   await expect(h2).not.toHaveText('On air now');
-  const line = page.locator('.np-live-line');
+  const line = page.locator('.np-live-top');   // (at the top since 27 Dec: 4t3)
   // either the song on air (station small on the line) or the station itself big with "On air" small
   const big = (await h2.textContent())!.trim();
-  if (big === 'Lab FM London') { await expect(line).toContainText('DAB RADIO'); await expect(line).not.toContainText('On air'); await expect(page.locator('.np-onair-chips')).toContainText(/on air/i); }   // said once, by the label (4s9)
-  else await expect(line).toContainText('Lab FM London');
+  { await expect(line).toContainText(/DAB radio/i); await expect(line).not.toContainText('On air'); await expect(page.locator('.np-onair-chips')).toContainText(/on air/i); }   // said once, by the label (4s9)
+  await expect(line).toContainText('Lab FM London');
   const logos = page.locator('.upnext.radio-q .radio-q-logo');
   await expect(logos.first()).toBeVisible();
   for (const b of await logos.evaluateAll(els => els.slice(0, 4).map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })))

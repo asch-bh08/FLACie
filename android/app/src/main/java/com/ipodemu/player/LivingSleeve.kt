@@ -193,7 +193,7 @@ private fun SText(
 }
 
 @Composable
-private fun SText(text: String, modifier: Modifier = Modifier, family: FontFamily = SleeveFonts.sans, size: Float = 13f, weight: FontWeight = FontWeight.Medium, color: Color = Ink, maxLines: Int = 1, spacing: Float = 0f) =
+internal fun SText(text: String, modifier: Modifier = Modifier, family: FontFamily = SleeveFonts.sans, size: Float = 13f, weight: FontWeight = FontWeight.Medium, color: Color = Ink, maxLines: Int = 1, spacing: Float = 0f) =
     // plain words on BasicText's String path (lighter than wrapping them in an AnnotatedString); never cut with "…" (NoCut.kt)
     NoCutText(text, modifier, style = TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = family, letterSpacing = spacing.em), maxLines = maxLines)
 
@@ -649,6 +649,8 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
                 drawRect(Brush.horizontalGradient(0f to Color.Transparent, f / size.width to Color.Black, 1f - f / size.width to Color.Black, 1f to Color.Transparent),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }, contentAlignment = Alignment.Center) {
+            // a station's name stands here in red, so the cover has the room it took above the title (4t3, 27 Dec)
+            if (com.ipodemu.library.LiveRadio.isLive(t)) StationTop(t) else
             SText(
                 SleeveText.where(t.album, t.trackNo, fallback),
                 // plain centred text as on the web ("THE ALBUM · TRACK 1"), no pill (owner, 26 Nov); a name too long for the room scrolls slowly (12 Nov)
@@ -699,7 +701,6 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
         val live = com.ipodemu.library.LiveRadio.isLive(t)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // live radio: the red LIVE RADIO line with the station's name, the song on air as the title under it (owner, 13 Dec)
-            if (live) LiveRadioLine(t, size = 13f)
             // one of FLACie's own live stations: the song as ever, LIVE and the station over it, who is listening under it (owner, 1w2)
             val station = app.stations.view
             if (station != null) StationLine(station.name)

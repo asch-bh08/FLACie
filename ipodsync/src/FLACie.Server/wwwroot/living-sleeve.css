@@ -1482,8 +1482,6 @@ body.np-open .dj-bar { display: none; }
 .ls-cover { position: relative; }
 :root.pref-calm .np-live-dot { animation: none; }
 @media (prefers-reduced-motion: reduce) { .np-live-dot { animation: none; } }
-.np-air-dot i { display: block; width: 11px; height: 11px; border-radius: 50%; background: #e5484d; }   /* the red live circle, where a song has Jellyfin's mark (4s9) */
-.np-air-dot.off i { background: currentColor; opacity: .4; }
 /* the player bar on live radio (owner, 13 Dec: "…") */
 .bar-live { display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; padding: 2px 6px; border-radius: 5px; background: #e5484d; color: #fff; font: 700 10px/1.2 'DM Mono', monospace; letter-spacing: .14em; vertical-align: 1px; }
 .bar-live i { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
@@ -1811,3 +1809,9 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-stage .ls-names h2 { font-size: 46px; } .ls .ls-stage .ls-names h2.long { font-size: 38px; } .ls .ls-stage .ls-names h2.longer { font-size: 32px !important; } .ls .ls-stage .ls-artist { font-size: 20px; }
   .ls .ls-stage .ls-actions .ls-slot, .ls .ls-stage .ls-actions .np-more.p .ls-more-btn { height: 62px !important; min-height: 62px; }
 }
+
+/* on a station: its name at the top in red, and ON AIR always red with its live circle (4t3, 27 Dec) */
+.ls .ls-where.np-live-top { display: flex; flex-direction: column; align-items: center; gap: 1px; color: #ff6b70; background: none; white-space: normal; overflow: visible; }
+.ls .ls-where.np-live-top b { font-size: var(--k-type-label); font-weight: 600; } .ls .ls-where.np-live-top span { font: 700 var(--k-type-item)/1.15 Archivo, system-ui, sans-serif; letter-spacing: 0; text-transform: none; text-align: center; overflow-wrap: anywhere; }
+.ls .ls-chips .badge.np-air { background: #e5484d; color: #fff; } .ls .ls-chips .badge.np-air.off { background: var(--tone); color: var(--tonefg); }
+.np-air i { flex: none; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: currentColor; }

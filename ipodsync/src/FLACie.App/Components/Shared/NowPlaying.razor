@@ -13,7 +13,9 @@
     <div class="ls-fields" aria-hidden="true" @ref="fieldsEl">@if (t is not null) { <span class="ls-wash"><Cover ArtKey="@(Art.KeyFor(t))" Full="true" /></span> }<span class="ls-aura"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
     <header class="ls-top">
         <button class="ls-icon ls-glass" @onclick="Back" aria-label="Close Now Playing" title="Close Now Playing"><Icon Name="chevron-down" Size="24" /></button>
-        <span class="ls-where">@(t is null ? "" : WhereLine(t))</span>
+        @* a station's name stands here in red, so the cover has the room it took above the title (4t3, 27 Dec) *@
+        @if (t is not null && LiveRadio.IsLive(t)) { <span class="ls-where np-live-top" role="status"><b>DAB radio</b><span>@LiveRadio.SpokenName(t.Title)</span></span> }
+        else { <span class="ls-where">@(t is null ? "" : WhereLine(t))</span> }
         <div class="ls-tools">
             @if (t is not null)
             {
@@ -63,26 +65,23 @@
                             @* (owner, 13 Dec: "…") *@
                             @if (onAir is { Title.Length: > 0 } oa2)
                             {
-                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>DAB RADIO</b><span>@t.Title</span></p>
                                 <h2 class="np-live-song">@oa2.Title</h2>
                                 <p class="ls-artist">@(oa2.Artist.Length > 0 ? oa2.Artist : t.Artist)</p>
                             }
                             else if (onAirSays is { } says)
                             {
                                 @* adverts, a jingle or talk is said as that (owner, 16 Dec: "…") *@
-                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>DAB RADIO</b><span>@t.Title</span></p>
                                 <h2 class="np-live-song">@says</h2>
                                 <p class="ls-artist">@t.Artist</p>
                             }
                             else
                             {
-                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>DAB RADIO</b></p>
                                 <h2 class="np-live-song">@t.Title</h2>
                                 <p class="ls-artist">@t.Artist</p>
                             }
                             @* back on the station by your own choice while its adverts are still on: the chip says so, and a tap puts the song back *@
                             @* ON AIR stands where a song has its quality, the red circle where Jellyfin's mark is (4s9) *@
-                            <span class="ls-chips np-onair-chips" data-says><Says Chip="true">@if (Player.AdvertsOn is not null) { <button type="button" class="badge ls-chip says stays" @onclick="Player.AskCover" title="Play a song instead"><Icon Name="radio" Size="16" Weight="2.2" /><span>Ad break</span><b>Play a song</b></button> } else { <span class="badge fmt ls-chip"><span class="ls-chip-main">@(Player.Playing ? "On air" : "Stopped")</span>@if (AppHost.Radio?.Known(Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..]))?.Quality is { Length: > 0 } lq) { <span class="ls-chip-dim">@lq</span> }</span><span class="badge ls-chip ls-from np-air-dot @(Player.Playing ? "" : "off")" aria-hidden="true"><i></i></span> }</Says></span>
+                            <span class="ls-chips np-onair-chips" data-says><Says Chip="true">@if (Player.AdvertsOn is not null) { <button type="button" class="badge ls-chip says stays" @onclick="Player.AskCover" title="Play a song instead"><Icon Name="radio" Size="16" Weight="2.2" /><span>Ad break</span><b>Play a song</b></button> } else { <span class="badge fmt ls-chip np-air @(Player.Playing ? "" : "off")"><i aria-hidden="true"></i><span class="ls-chip-main">@(Player.Playing ? "On air" : "Stopped")</span></span>@if (AppHost.Radio?.Known(Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..]))?.Quality is { Length: > 0 } lq) { <span class="badge fmt ls-chip np-air-q"><span class="ls-chip-dim">@lq</span></span> } }</Says></span>
                         }
                         else {
                         @if (Player.BreakOn is { } bo) { <p class="sr-only" role="status">@LiveRadio.BreakWords(bo.Title, Player.BreakEnding) This is your own song until its music is back.</p> }

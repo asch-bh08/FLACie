@@ -86,6 +86,7 @@ async function build(which, i) {
         if (SHOTS && !round) await page.screenshot({ path: path.join(SHOTS, `${which}-${W}-${name.replace(/\W+/g, '-')}.png`), animations: 'disabled' }).catch(() => { });
       };
       const press = async (l) => { const b = await l.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };   // (a real mouse, without the script's own waiting and looking)
+      if (!ONLY || /Home|Librar|Album/.test(ONLY)) {
       await go('/'); if (!round) { await page.getByRole('button', { name: 'Got it', exact: true }).click({ timeout: 6000 }).catch(() => { }); await sleep(2500); await go('/'); }   // (the welcome comes once, a while after the page)
       await step('Home to Library', () => press(page.locator('.rail a[href="/library"]').first()));
       await step('Library to Albums', () => press(page.locator('main a[href="/albums"]:visible').first()));
@@ -93,8 +94,9 @@ async function build(which, i) {
       await step('Back to Albums', () => page.evaluate(() => history.back()));
       await step('Library to Home', () => press(page.locator('.rail a[href="/"]').first()));
       await step('Scrolling Home', async () => { await page.mouse.move(W / 2, H / 2); for (let i = 0; i < 50; i++) { await page.mouse.wheel(0, i < 25 ? 90 : -90); await sleep(16); } }, 400);
+      }
       await go('/songs');
-      await step('Scrolling Songs', async () => { await page.mouse.move(W / 2, H / 2); for (let i = 0; i < 70; i++) { await page.mouse.wheel(0, 90); await sleep(16); } }, 400);
+      if (!ONLY || /Songs/.test(ONLY)) await step('Scrolling Songs', async () => { await page.mouse.move(W / 2, H / 2); for (let i = 0; i < 70; i++) { await page.mouse.wheel(0, 90); await sleep(16); } }, 400);
       await page.evaluate(() => scrollTo(0, 0)); await sleep(500);
       const more = page.locator('.track:visible').nth(2).locator('button[aria-haspopup], button[aria-label*="More" i], button[aria-label*="Actions" i]').first();
       await step('A song\'s menu opens', () => press(more), 700); await step('A song\'s menu closes', () => page.keyboard.press('Escape'), 700);

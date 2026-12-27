@@ -277,6 +277,38 @@ connection is three trips there and back (name, connection, encryption) before t
 Something of the same length was found in the server too: giving memory back stops everything for 0.2 to 0.5 s with 30,000 songs, and only music held it off, not somebody opening pages. It now waits until
 nobody has opened or pressed anything for half a minute (15 minutes at most, and not when three times as much is held). Whether that one slow request was this is not proven; it can no longer happen that way.
 
+## Web, 26 and 27 Dec: how smooth the site moves on a PC (4n4)
+
+`node ipodsync/tools/perf/smooth.mjs --before <publish> --after <publish>`: the browser's own trace, full Chromium, builds by turns.
+PC with 4 cores (i5-7500T) and its built-in graphics (Intel HD 630, Direct3D 11), screen rate 60 Hz. **The PC was at 100 % the whole time** (other work on it), so frames are noisy; the milliseconds are processor time of the page's own thread and hold better.
+Test library of 13,000 songs, **not the real one: these numbers guard, they are not the result asked for in 4p8**. Middle (lowest..highest). Rounds that broke off (a page not up in 15 s) are left out. The builds measured here still had the Home change that was taken out afterwards.
+
+| | window | rounds | before | now | target |
+|---|---|---|---|---|---|
+| Now Playing closes: frames late | 1440x900 | 3 | 28 (23..30) | 9 (7..11) | 0 |
+| the same | 2560x1440 | 4 and 3 | 30 (25..31) | 18 (15..20) | 0 |
+| Now Playing closes: longest wait for a frame, ms | 1440x900 | 3 | 316 (250..650) | 83 (69..83) | 17 |
+| the same | 2560x1440 | 4 and 3 | 153 (150..167) | 100 (84..100) | 17 |
+| Now Playing opens: working out styles, ms | 1440x900 | 3 | 698 (106..795) | 172 (87..177) | |
+| the same | 2560x1440 | 4 and 3 | 753 (683..902) | 224 (166..249) | |
+| Now Playing opens: frames late | 1440x900 | 3 | 4 (4..13) | 5 (2..14) | 0 |
+| the same | 2560x1440 | 4 and 3 | 1.5 (0..2) | 3 (1..9) | 0 |
+| Albums to an album: frames late | 1440x900 | 3 | 11 (11..15) | 15 (12..23) | 0 |
+| the same, a second run | 1440x900 | 3 | 22 (19..24) | 13 (12..19) | 0 |
+| the same | 2560x1440 | 4 | 28 (24..32) | 21 (17..24) | 0 |
+
+What it was, and what was done (nothing looks different at rest):
+- Closing: the corners were rounded in the same animation as the move, which keeps the whole move on the page's own thread. Now two animations; the move runs on the graphics card (the trace says so).
+- Opening: the player's two ground colours blend for 1.2 s and were handed down, so 300 and more elements were styled again for every frame. Now they stay on the player.
+- Opening: the cover's and title's flight moved its own middle in the keyframes, which also kept it on the page's thread. Now the same path from the middle it has.
+- An album: the soft edge of the cover was fetched back from the graphics card (49 ms once). Now drawn off it.
+
+What did not get better:
+- Now Playing opening drops no fewer frames, only its work is less. Apart, 6 rounds each at 1440x900: the colours alone 2 (1..5) to 5 (1..6) late, styles 831 to 180 ms; the flights on top of that 5 (2..5) to 2.5 (1..4) late. What is left: the player's page is put in in one piece (about 100 ms), and the growing cut-out can only be drawn by the page's thread.
+- The album page: better in two runs of three, so not proven.
+- Home: keeping what its fitting writes from being handed down was tried and **taken out**: arriving at Home was not smoother (late 8 to 9 at 1440x900, 34 to 29 at 2560x1440, spreads over each other) and it moved the columns at 2560x1440 (4i0's test saw it).
+- Not changed, still late: arriving at Home (8 to 34 frames), Home to Library (11 to 24), Library to Albums (14 to 22), scrolling Home and Songs (9 to 30 late in some 500 to 1400; mostly the browser's Layerize, 3 ms a frame). A song's menu (0 to 2) and the open player (0) are at or near the target.
+
 ## Web, 26 Dec: every page (3y8)
 16 Dec against the shared branch of 26 Dec, both built ahead, in turns on one GitHub machine, `every-page.mjs`, middle value (run 51899759323). "Drawn" = the page's biggest part is
 there. "Busy" = how much of the time the browser works while the page is scrolled, on a computer four times slower.

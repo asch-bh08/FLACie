@@ -1236,11 +1236,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
    column where two would be too narrow for the five buttons). From 1280 px the picks stand
    on the left, the half circle in the middle. Low enough that the rows below show under it: flacie.js measures where the block starts (--tri-top),
    how many whole rows fit, and adds a little on a low window (--grow). Nothing in it scrolls by itself: Show all opens the whole list in the page */
-/* (what flacie.js writes on the block stays on the block and the two columns that ask for it: handed down to all it holds, every one of the dozen writes
-   of a fitting had the browser work out some 1200 elements again, up to 0.1 s in the middle of the page change, 4n4) */
-@property --tri-top { syntax: "*"; inherits: false; } @property --grow { syntax: "*"; inherits: false; } @property --sink { syntax: "*"; inherits: false; } @property --past { syntax: "*"; inherits: false; } @property --acts { syntax: "*"; inherits: false; } @property --trim { syntax: "*"; inherits: false; }
 @media (min-width: 761px) {
-  .home-tri > .htri-mid { --sink: inherit; --past: inherit; --trim: inherit; } .home-tri > .htri-dial, .htri-dial > .htri-acts { --acts: inherit; }
   .home-hero > .home-tri { --h: calc(clamp(384px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 200px), max(470px, 46vh)) + var(--grow, 0px));
     grid-template-columns: repeat(auto-fit, minmax(min(100%, max(290px, calc(50% - 15px))), 1fr)); gap: 20px 28px; }
   .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 24px); }

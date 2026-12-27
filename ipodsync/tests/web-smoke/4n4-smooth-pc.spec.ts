@@ -1,26 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
-import { setupDone } from './setup-done';
 
 // 4n4 (26 Dec): what held the page's own thread while something moved on a PC. The numbers are measured with tools/perf/smooth.mjs on a graphics card
 // (docs/BENCHMARKS.md); here only the causes, which no test machine is too slow or too busy to see:
-// - the player's two blending colours, and what the fitting of Home's columns writes, stay on their own element: handed down, every change styled all below it again
+// - the player's two blending colours stay on their own element: handed down, every frame of the blend styled all of the player again
 // - the player grows out of the bar and folds back into it with moves the graphics card can do by itself
-
-test('4n4: Home\'s fitting and the player\'s colours are not handed down, and still arrive where they are used', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(page);
-  if (new URL(page.url()).pathname === '/') await setupDone(page);
-  await page.goto('/');
-  await page.locator('.htri-tile:visible').first().waitFor({ timeout: 30_000 });
-  const got = await page.locator('.home-tri').evaluate((t: HTMLElement) => {
-    const v = (e: Element | null, n: string) => e ? getComputedStyle(e).getPropertyValue(n).trim() : 'no element', mid = t.querySelector('.htri-mid')!, was = t.getAttribute('style') ?? '';
-    for (const n of ['--grow', '--sink', '--past', '--acts', '--trim', '--tri-top']) t.style.setProperty(n, '7px');
-    const r = { row: ['--grow', '--sink', '--past', '--acts', '--trim', '--tri-top'].map((n) => v(mid.firstElementChild, n)).join(''), mid: v(mid, '--sink') + v(mid, '--past') + v(mid, '--trim'), acts: v(t.querySelector('.htri-dial > .htri-acts'), '--acts'), room: getComputedStyle(t.querySelector('.htri-dial > .htri-acts')!).marginBottom };
-    t.setAttribute('style', was); return r;
-  });
-  expect(got).toEqual({ row: '', mid: '7px7px7px', acts: '7px', room: '7px' });
-});
 
 test('4n4: the player opens and closes with moves the graphics card does alone', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

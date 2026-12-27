@@ -9,8 +9,9 @@ import { pathToFileURL } from 'node:url';
 
 const MIN = 60_000;
 
-/** One check: { ok, why }. `http`: any answer below 500 with the expected word; `disk`: the web app's own small write (/healthz/disk); `tcp`: something listens at host:port. */
+/** One check: { ok, why }. `http`: any answer below 500 with the expected word; `disk`: the web app's own small write (/healthz/disk); `heard`: stations and playlists there (/healthz/heard); `tcp`: something listens at host:port. */
 export async function look(c, fetchIt = fetch) {
+  const own = c.disk || c.heard;
   const ms = c.timeoutMs ?? 12_000;
   if (c.tcp) {
     const at = c.tcp.lastIndexOf(':');
@@ -21,15 +22,15 @@ export async function look(c, fetchIt = fetch) {
   }
   try {
     const r = await fetchIt(c.url, { signal: AbortSignal.timeout(ms), redirect: 'manual', headers: { 'user-agent': 'watch' } }), body = (await r.text()).slice(0, 2000);
-    if (c.disk) {
-      let a; try { a = JSON.parse(body); } catch { return { skip: true, why: `no disk answer (${r.status})` }; }   // the web app itself is down or older: its own check says so
-      if (typeof a?.state !== 'string') return { skip: true, why: 'no disk answer' };
-      return { ok: a.state === 'ok', why: { slow: `a small write took ${Math.round(a.ms / 1000)} s`, stuck: 'it is frozen: a small write never finished', 'read-only': 'it turned read-only: nothing can be saved', full: 'it is full', failing: 'it gives errors when something is saved' }[a.state] ?? '' };
+    if (own) {
+      let a; try { a = JSON.parse(body); } catch { return { skip: true, why: `no answer of its own (${r.status})` }; }   // the web app itself is down or older: its own check says so
+      if (typeof a?.state !== 'string') return { skip: true, why: 'no answer of its own' };
+      return { ok: a.state === 'ok', why: { slow: `a small write took ${Math.round(a.ms / 1000)} s`, stuck: 'it is frozen: a small write never finished', 'read-only': 'it turned read-only: nothing can be saved', full: 'it is full', failing: 'it gives errors when something is saved', radio: 'radio stations go silent again and again', playlists: 'playlists are gone that nobody deleted' }[a.state] ?? '' };
     }
     if (r.status >= 500 || (c.status && r.status !== c.status)) return { ok: false, why: `it answers with error ${r.status}` };
     if (c.word && !body.includes(c.word)) return { ok: false, why: 'it answers, but not as it should' };
     return { ok: true, why: '' };
-  } catch (e) { return c.disk ? { skip: true, why: 'no answer' } : { ok: false, why: e.name === 'TimeoutError' ? 'no answer in time' : 'no answer' }; }
+  } catch (e) { return own ? { skip: true, why: 'no answer' } : { ok: false, why: e.name === 'TimeoutError' ? 'no answer in time' : 'no answer' }; }
 }
 
 export const span = ms => { const m = Math.round(ms / MIN); return m < 1 ? 'less than a minute' : m < 60 ? `${m} minute${m === 1 ? '' : 's'}` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -46,7 +47,7 @@ export function judge(checks, seen, state, now) {
     const r = seen[c.name], s = next.on[c.name] ??= { since: null, told: false };
     if (!r || r.skip) { if (!s.told) s.since = null; continue; }
     if (r.ok) {
-      if (s.told) say.push({ title: `${c.name} ${c.disk ? 'is fine again' : 'is back'}`, message: `It took ${span(now - s.since)}.`, priority: 3, tags: ['white_check_mark'] });
+      if (s.told) say.push({ title: `${c.name} ${c.disk || c.heard ? 'is fine again' : 'is back'}`, message: `It took ${span(now - s.since)}.`, priority: 3, tags: ['white_check_mark'] });
       next.on[c.name] = { since: null, told: false };
       continue;
     }
@@ -56,9 +57,9 @@ export function judge(checks, seen, state, now) {
     if (!s.told && now - s.since >= (c.afterMin ?? 2) * MIN) {
       s.told = true; s.last = now;
       const quiet = checks.filter(k => k.needs === c.name).map(k => k.name);
-      say.push({ title: c.disk ? `${c.name} is in trouble` : `${c.name} is down`, message: `${r.why[0].toUpperCase()}${r.why.slice(1)}, for ${span(now - s.since)}.${quiet.length ? ` With it: ${quiet.join(', ')}.` : ''}`, priority: 5, tags: ['rotating_light'] });
+      say.push({ title: c.disk || c.heard ? `${c.name} is in trouble` : `${c.name} is down`, message: `${r.why[0].toUpperCase()}${r.why.slice(1)}, for ${span(now - s.since)}.${quiet.length ? ` With it: ${quiet.join(', ')}.` : ''}`, priority: 5, tags: ['rotating_light'] });
     } else if (s.told && now - s.last >= (c.againHours ?? 6) * 60 * MIN) {
-      s.last = now; say.push({ title: `${c.name} is still ${c.disk ? 'in trouble' : 'down'}`, message: `For ${span(now - s.since)} now.`, priority: 4, tags: ['rotating_light'] });
+      s.last = now; say.push({ title: `${c.name} is still ${c.disk || c.heard ? 'in trouble' : 'down'}`, message: `For ${span(now - s.since)} now.`, priority: 4, tags: ['rotating_light'] });
     }
   }
   return { state: next, say };

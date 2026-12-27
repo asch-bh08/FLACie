@@ -8,7 +8,7 @@ Tells a phone when the home server, the music server or the web app is down, or 
 2. `node watch.mjs config.json --once` looks once and prints it; nothing is sent.
 3. `watch.service` is a systemd user service: copy it to `~/.config/systemd/user/`, adjust the paths, `systemctl --user enable --now flacie-watch`.
 
-**The checks.** `url` (any answer under 500; `status` and `word` make it stricter), `tcp` (host:port), and `disk: true` for the web app's `/healthz/disk`, which really writes a small file. `needs`: quiet while that one is down. `afterMin`: minutes of trouble before it is told (2; more for something that restarts often).
+**The checks.** `url` (any answer under 500; `status` and `word` make it stricter), `tcp` (host:port), and `disk: true` for the web app's `/healthz/disk`, which really writes a small file, and `heard: true` for its `/healthz/heard` (stations that go silent again and again, playlists gone that nobody deleted). `needs`: quiet while that one is down. `afterMin`: minutes of trouble before it is told (2; more for something that restarts often).
 `self: true` marks checks on the internet itself: when all of those fail, this machine is the one that is cut off and nobody else is blamed.
 
 Tests with a pretend server and pretend senders: `node --test squad/watch/test/*.test.mjs`.

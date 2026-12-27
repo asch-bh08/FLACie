@@ -75,18 +75,19 @@ class GroundsTest {
                 says.append("%s: %.2f screens of ground, now %.2f\n".format(java.util.Locale.ROOT, what, before, after))
                 assertTrue("$what paints its ground about once: $after (was $before)", after <= most && after < before - .5)
             }
-            rests("Home", 1.3)
+            // the one ground, and once more the strips it leaves open round it (the bars' places, as high as the machine's letters make them: 1.34 on Linux, 27 Dec); a second whole ground would be 2
+            rests("Home", 1.5)
             for ((what, s) in listOf("Songs" to Screen.Lib(LibKind.SONGS), "an album" to Screen.Detail(DetailKind.ALBUM, songs[0].albumKey), "Settings" to Screen.Settings)) {
                 rule.runOnUiThread { nav.push(s) }
                 repeat(12) { n -> frames(2); both(act, "$what on its way in, $n") }
-                rests(what, 1.3)
+                rests(what, 1.5)
                 rule.runOnUiThread { nav.pop() }
                 repeat(6) { n -> frames(2); both(act, "back from $what, $n") }
                 frames(60)
             }
             rule.runOnUiThread { nav.selectTab(Tab.entries.first { it != Tab.HOME && it.root != null }) }
             repeat(20) { n -> frames(2); both(act, "from tab to tab, $n") }
-            rests("another tab", 1.3)
+            rests("another tab", 1.5)
             rule.runOnUiThread { nav.nowPlaying = true }
             repeat(15) { n -> frames(3); both(act, "Now Playing opening, $n") }
             frames(60); both(act, "Now Playing")

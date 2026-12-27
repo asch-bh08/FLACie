@@ -753,6 +753,7 @@ private fun LiveInfo(t: Track, tone: Color, width: Float, lyricsSource: String?)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Detail(rows: List<Pair<String, String?>>, title: String, tone: Color) {
+    val theme = JellyfinMark.lit(LocalScheme.current.accent, tone)
     val shown = rows.filter { !it.second.isNullOrBlank() }
     if (shown.isEmpty()) return
     Column(Modifier.softCard(tone).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -760,8 +761,8 @@ private fun Detail(rows: List<Pair<String, String?>>, title: String, tone: Color
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for ((k, v) in shown) Column(if (v!!.length > 22) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.47f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 MonoLabel(k, size = 11f, color = InfoDim)
-                // where it is from: Jellyfin by its mark (4n2), as tall as the words in the cells beside it
-                if ((k == "Source" || k == "Lyrics") && v == "Jellyfin") JellyfinWord(InfoInk, with(androidx.compose.ui.platform.LocalDensity.current) { 17.sp.toDp() })
+                // where it is from: Jellyfin by its mark (4n2), no quality beside it, so in the theme colour (4p5)
+                if ((k == "Source" || k == "Lyrics") && v == "Jellyfin") JellyfinWord(theme, with(androidx.compose.ui.platform.LocalDensity.current) { KitTokens.TYPE_BODY.sp.toDp() })
                 else KitTxt(v, KitStyle.SMALL, ipod = 14.5f, color = InfoInk, maxLines = 4)
             }
         }

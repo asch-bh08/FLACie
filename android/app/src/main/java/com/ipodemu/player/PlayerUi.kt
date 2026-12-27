@@ -839,10 +839,12 @@ fun TrackRow(
                 if (look != null) {
                     // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
                     // search is one catalog (owner, 11 Dec): a row marked "…" has no "Jellyfin" chip
-                    if (!narrow && Tweaks.badges) { fmtLabel?.let { PlTag(it, if (hiRes) TagKind.HIRES else TagKind.PLAIN) }; if (!owned) { if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) else SourceBadge(t.source) } }
+                    // beside Jellyfin's mark the label and the mark share a colour (4p4, 4p5)
+                    val byMark = KitTags.besideMark(hiRes, AudioFacts.of(t)?.lossless == true)
+                    if (!narrow && Tweaks.badges) { fmtLabel?.let { PlTag(it, if (hiRes) TagKind.HIRES else TagKind.PLAIN, tone = byMark.takeIf { !owned && t.source == com.ipodemu.library.TrackSource.JELLYFIN }) }; if (!owned) { if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) else SourceBadge(t.source, mark = byMark) } }
                 } else {
                     if (hiRes && !narrow) HiResBadge()
-                    if (!narrow && !owned && !(quiet && cloud)) SourceBadge(t.source)
+                    if (!narrow && !owned && !(quiet && cloud)) SourceBadge(t.source, mark = KitTags.besideMark(hiRes, false))
                 }
                 // times are DM Mono in design I, so the columns of digits line up
                 if (timed) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 13f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
@@ -904,14 +906,14 @@ private fun sourceBack(s: com.ipodemu.library.TrackSource, color: Color): Color 
     if (s == com.ipodemu.library.TrackSource.CLOUD) Color(0xFF12233B) else color.copy(alpha = 0.16f)
 
 @Composable
-private fun SourceBadge(source: com.ipodemu.library.TrackSource, compact: Boolean = false) {
+private fun SourceBadge(source: com.ipodemu.library.TrackSource, compact: Boolean = false, mark: StatusTone = StatusTone.ACCENT) {
     if (!Tweaks.badges) return
+    // Jellyfin by its mark alone (4n2), in the colour of the quality beside it (4p5)
+    if (source == com.ipodemu.library.TrackSource.JELLYFIN) { JellyfinTag(mark, compact); return }
     val color = sourceColor(source)
     Box(Modifier.clip(RoundedCornerShape(50)).background(sourceBack(source, color)).padding(horizontal = if (compact) 5.dp else 7.dp, vertical = if (compact) 2.dp else 4.dp)) {
         val sp = if (compact) 10f else 11f
-        // Jellyfin by its mark (4n2), as tall as the words in the tags beside it and growing with the text size
-        if (source == com.ipodemu.library.TrackSource.JELLYFIN) JellyfinWord(color, with(androidx.compose.ui.platform.LocalDensity.current) { (sp * 1.3f).sp.toDp() })
-        else KitTxt(com.ipodemu.library.SourceLabel.badge(source), KitStyle.SMALL, ipod = sp, color = color, weight = FontWeight.SemiBold, maxLines = 1)
+        KitTxt(com.ipodemu.library.SourceLabel.badge(source), KitStyle.SMALL, ipod = sp, color = color, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -1754,10 +1756,12 @@ internal fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> U
         KitTxt(t.title, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         KitTxt(t.artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
         // the song lists' label (codec, Hi-Res, ✓ kept offline), small under the name (3k9)
-        rememberRowLabel(t)?.let { Box(Modifier.padding(top = 4.dp)) { PlTag(it, if (t.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) } }
+        val byMark = KitTags.besideMark(t.hiRes, AudioFacts.of(t)?.lossless == true)
+        val marked = LocalApp.current.library.mixedSources && Tweaks.badges && t.source == com.ipodemu.library.TrackSource.JELLYFIN
+        rememberRowLabel(t)?.let { Box(Modifier.padding(top = 4.dp)) { PlTag(it, if (t.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true, tone = byMark.takeIf { marked }) } }
         if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New", KitStyle.SMALL, ipod = 11f, color = sc.accent)
         DownloadTagLine(t, size = 11f, compact = true, showNew = !(Tweaks.badges && LocalApp.current.library.mixedSources))
-        if (LocalApp.current.library.mixedSources) Box(Modifier.padding(top = 4.dp)) { SourceBadge(t.source) }
+        if (LocalApp.current.library.mixedSources) Box(Modifier.padding(top = 4.dp)) { SourceBadge(t.source, compact = true, mark = byMark) }
     }
 }
 

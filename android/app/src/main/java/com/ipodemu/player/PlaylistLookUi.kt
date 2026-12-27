@@ -96,8 +96,8 @@ enum class TagKind { PLAIN, HIRES, CLOUD }
 
 /** One tag: the kit's StatusTag (the Devices chip). [small] trims it to fit in front of the artist on a narrow row. */
 @Composable
-fun PlTag(text: String, kind: TagKind = TagKind.PLAIN, small: Boolean = false) =
-    StatusTag(text, when (kind) { TagKind.HIRES -> StatusTone.HIRES; TagKind.CLOUD -> StatusTone.CLOUD; TagKind.PLAIN -> StatusTone.PLAIN }, compact = small)
+fun PlTag(text: String, kind: TagKind = TagKind.PLAIN, small: Boolean = false, tone: StatusTone? = null) =
+    StatusTag(text, tone ?: when (kind) { TagKind.HIRES -> StatusTone.HIRES; TagKind.CLOUD -> StatusTone.CLOUD; TagKind.PLAIN -> StatusTone.PLAIN }, compact = small)
 
 /** A quieter action of the page: the kit's Slot, the icon over its word, so four fit a phone's row with their words whole (owner, 26 Nov: the
  *  cut-off pills looked odd); [on] fills it with the ink as every slot does now. [accent] is kept for old callers. */

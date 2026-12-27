@@ -24,7 +24,7 @@ for (const w of [390, 1024, 1440, 2560]) {
     if (w >= 1024) {
       const mark = row.locator('.src-jf:visible').first();
       await expect(mark).toHaveAccessibleName('Jellyfin');
-      await expect(mark.locator('svg.jf-mark')).toBeVisible();
+      expect(await mark.evaluate((e) => { const s = getComputedStyle(e); return s.maskImage || s.webkitMaskImage; })).toContain('data:image/svg');
     }
     expect(await row.innerText()).not.toMatch(/jellyfin/i);
     await page.waitForTimeout(1200);   // the page's rows have risen in, for the picture

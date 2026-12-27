@@ -1739,8 +1739,7 @@ body.np-open .dj-bar { display: none; }
 .track-sub .track-src { color: var(--accent-text, var(--accent)); }
 .track-sub .track-tag.hires + .track-src { color: var(--k-amber); }
 /* Now Playing */
-:root .ls-chips:has(> .ls-from) > .badge.fmt.ls-chip:not(.hires) { color: var(--np-accent); }
-@supports (color: oklch(from red max(l, .7) c h)) { :root .ls-chips:has(> .ls-from) > .badge.fmt.ls-chip:not(.hires) { color: oklch(from var(--np-accent) max(l, .86) c h); } }
+/* (FLAC and the rest: the cover's own tone and its ink, the mark in the accent on the same tone, as before 27 Dec: 4s6) */
 .ls-chips:has(> .fmt.hires) > .badge.ls-chip.ls-from { background: #ffc857; color: var(--k-amber-fg); }
 
 .ls-dock-start { display: none; }

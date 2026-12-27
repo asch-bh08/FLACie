@@ -35,6 +35,16 @@ test('Up next stands between the play controls and the row of buttons, on the co
   expect(peek[1]).toBeLessThanOrEqual(row[0]);
 });
 
+test('the FLAC label and the Jellyfin mark stand on the cover\'s own tone; the label in the tone\'s ink, the mark in the accent', async ({ page }) => {
+  await playing(page);
+  const got = await page.locator('.ls-chips').first().evaluate((row) => {
+    const probe = document.createElement('i'); probe.style.cssText = 'background: var(--tone); color: var(--tonefg)'; row.append(probe); const want = getComputedStyle(probe);
+    const look = (q: string) => { const e = row.querySelector(q); return e && [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]; };
+    const r = { tone: want.backgroundColor, ink: want.color, flac: look('.fmt.lossless'), mark: look('.ls-from') }; probe.remove(); return r;
+  });
+  expect(got.flac).toEqual([got.tone, got.ink]); expect(got.mark![0]).toBe(got.tone);
+});
+
 test('a swipe on the seek line under a graph goes to the next graph and leaves the song where it is; a tap seeks', async ({ page }) => {
   await playing(page);
   await page.locator('.ls-stage .ls-ring button.play, .ls-stage .ls-play').first().click(); await page.waitForTimeout(700);   // paused: only a seek can move it

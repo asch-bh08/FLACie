@@ -568,7 +568,7 @@ private fun HomePicksRow(onPicked: () -> Unit) {
     var picked by HomeTopState.picked
     if (grid.isEmpty()) return
     // a new deal starts at its first tile (it kept its place by a tile of the deal before, and so began half a tile in)
-    androidx.compose.runtime.key(grid) { SideRow(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    androidx.compose.runtime.key(grid) { SideRow(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {   // (8 dp, as Home's other rows: 4m6)
         items(grid.size, key = { grid[it].key }) { i -> val p = grid[i]; PickTile(p, arts[p.key], picked?.key == p.key) { picked = p; onPicked() } }
     } }
 }

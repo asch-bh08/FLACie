@@ -4744,22 +4744,20 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const layout = (tiles, all, h) => {
     const w = tiles.clientWidth;
     for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
-    tiles.style.removeProperty("--tile");
     let best = null; const gap = 14;
     for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
       tiles.style.setProperty("--cols", c);
       const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
       for (let r = 1, used = 0; r * c <= all.length; r++) {
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
-        // a little too tall: the covers a little smaller, the room between them a little wider (never under 92 px)
-        const spare = h - used, side = (w + 12) / c - 12, less = Math.max(0, Math.min(side - 92, side * .3, -spare / r)), over = Math.max(0, -spare - less * r);
-        const cost = (spare < 0 ? less * c / (c - 1) + (over ? 60 + over * 2 : 0) : r === 1 ? spare * 1.5 : spare / (r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
-        if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
+        // too tall: the block grows by what is missing. The covers were made smaller than their columns, down to 92 px with 55 between them (4m6, 26 Dec)
+        const spare = h - used, over = Math.max(0, -spare);
+        const cost = (spare < 0 ? over * 1.5 : r === 1 ? spare * 1.5 : spare / (r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
+        if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over };
         if (spare < 0) break;
       }
     }
-    shown = best; tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
-    tiles.style.setProperty("--tile", best.side + "px");
+    shown = best; if (!best) { tiles.style.removeProperty("--cols"); return 0; }
     tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
     // (a smaller cover can wrap its name onto one more line)
     // (where the covers end once they stand still: scrollHeight counts them as they grow in, and left a hole or ran into the row below)

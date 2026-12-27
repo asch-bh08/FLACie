@@ -6,7 +6,7 @@ import path from 'node:path';
 // tools/loadtest/service-starts-web.mjs. The figures are printed (they depend on the machine); what is held to here is that a song made ready in view starts without the finder.
 test('a service\'s song made ready in view starts well before the finder could answer', async () => {
   test.setTimeout(600_000);
-  const taps = process.env.SERVICE_TAPS || '5', p = spawn(process.execPath, ['../../tools/loadtest/service-starts-web.mjs', '--server', process.env.SMOKE_PUB || '.pub-smoke', '--taps', taps, ...(process.env.SERVICE_SAY ? ['--say', '1'] : [])], { cwd: __dirname, windowsHide: true });
+  const taps = process.env.SERVICE_TAPS || '5', p = spawn(process.execPath, ['../../tools/loadtest/service-starts-web.mjs', '--server', process.env.SMOKE_PUB || '.pub-smoke', '--taps', taps, '--say', '1'], { cwd: __dirname, windowsHide: true });
   let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
   expect(await new Promise((ok) => p.on('exit', ok)), out.slice(-2000)).toBe(0);
   console.log('\n' + out.trim());

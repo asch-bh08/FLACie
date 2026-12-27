@@ -108,6 +108,9 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         lock (gate)
         {
             if (done || sound.Count == 0) return null;
+            // past the end of what has come: the place was counted in another recording of the station. Taken for the newest sound there was never anything in hand, so it ran
+            // dry and was asked for again, every ten seconds until this recording had grown past that second (4m0, 26 Dec). The last seconds, as for a new listener
+            if (from > end / perSec + 1) from = 0;
             var at = Math.Clamp((long)(Math.Max(from, end / perSec - LiveEdge.KeepSecs) * perSec), sound[0].At, end); var lead = head;
             if (ogg is not null) { if (ogg.From(at) is not { } o) return null; (at, lead) = o; }
             else if (head.Length > 0) at = Math.Max(44, at - (at - 44) % 4);

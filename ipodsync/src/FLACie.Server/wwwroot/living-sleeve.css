@@ -1804,3 +1804,9 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-stage .np-live-line { font-size: 16px; } .ls .ls-stage .np-live-line b { font-size: 15px; }
   .ls .ls-stage .ls-actions .ls-slot, .ls .ls-stage .ls-actions .np-more.p .ls-more-btn { height: 72px !important; min-height: 72px; } .ls .ls-stage .ls-actions svg { width: 28px; height: 28px; }
 }
+/* a small tablet: between the two, so the cover keeps its room */
+@media (min-width: 600px) and (max-width: 740px) and (orientation: portrait) and (min-height: 820px) {
+  .ls .ls-stage { --t-toggle-w: 56px; --t-toggle-h: 56px; --t-skip-w: 78px; --t-skip-h: 64px; --t-play-w: 108px; --t-play-h: 78px; --t-icon: 27px; --t-play-icon: 36px; --np-gap: 12px; }
+  .ls .ls-stage .ls-names h2 { font-size: 46px; } .ls .ls-stage .ls-names h2.long { font-size: 38px; } .ls .ls-stage .ls-names h2.longer { font-size: 32px !important; } .ls .ls-stage .ls-artist { font-size: 20px; }
+  .ls .ls-stage .ls-actions .ls-slot, .ls .ls-stage .ls-actions .np-more.p .ls-more-btn { height: 62px !important; min-height: 62px; }
+}

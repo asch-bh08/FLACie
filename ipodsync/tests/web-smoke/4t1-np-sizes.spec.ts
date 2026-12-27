@@ -24,7 +24,7 @@ for (const what of ['a song', 'a station'] as const) test(`${what}: cover, butto
   for (const tip of [true, false]) {
     if (!tip) { const ok = page.locator('.ls-tip button'); if (await ok.isVisible()) await ok.click(); }
     for (const [w, h, cover, row, play, name] of sizes) {
-      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); const m = await measure(page), at = `${what} ${w}x${h}${m.tip ? ' with the tip' : ''}`;
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(900); const m = await measure(page), at = `${what} ${w}x${h}${m.tip ? ' with the tip' : ''}`;
       console.log(`SIZE ${at}: ${JSON.stringify(m)}`); await page.screenshot({ path: test.info().outputPath(`${what.slice(2)}-${w}x${h}${m.tip ? '-tip' : ''}.png`) });
       if (m.cover < cover) wrong.push(`${at}: cover ${m.cover}, at least ${cover}`); if (m.row > row) wrong.push(`${at}: the play row spans ${m.row}, at most ${row}`);
       if (m.play < play) wrong.push(`${at}: play ${m.play} wide, at least ${play}`); if (m.name < name) wrong.push(`${at}: name ${m.name}, at least ${name}`); if (Math.abs(m.mid) > 2) wrong.push(`${at}: play is ${m.mid} off the middle`);

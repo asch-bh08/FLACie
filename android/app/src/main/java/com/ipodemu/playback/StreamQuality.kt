@@ -30,6 +30,11 @@ object StreamQuality {
     /** A song on the Opus copy that failed to load or play is tried once more on the original stream; the copy is only a saving, never a reason to go silent. */
     fun retryOnFlac(uri: String, alreadyRetried: Boolean) = isOpusUri(uri) && !alreadyRetried
 
+    /** The server answers, but cannot make the small copy (its converter is missing or fails: a 500, not the 502 to 504 of a server that is away). After one
+     *  quick second try the original plays ([retryOnFlac]). It was asked for again for over two minutes like a lost line, so on a weak line every song
+     *  stayed silent, was put back, and the next one did the same (the weak walk, 27 Dec). */
+    fun copyWontCome(uri: String, httpCode: Int, errorCount: Int) = isOpusUri(uri) && httpCode in 500..599 && httpCode !in 502..504 && errorCount >= 2
+
     /** A line known to be weak (failures, a network Android has not validated, a slow measurement: [SignalState]) streams the small copy at once,
      *  rather than first trying a lossless file it can't keep up with (owner, 9 Dec: "…"). A good line
      *  keeps what the measurement chose, so it goes back to full quality once the meter has seen a fast line. */

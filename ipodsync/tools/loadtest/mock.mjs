@@ -33,7 +33,7 @@ import { spawn } from 'node:child_process';
 
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : (process.env[name.toUpperCase()] ?? def); };
 const PORT = Number(arg('port', 8196)), HOST = arg('host', '0.0.0.0'), N = Number(arg('items', 10000));
-const cfg = { latency: Number(arg('latency', 0)), jitter: Number(arg('jitter', 0)), flaky: Number(arg('flaky', 0)), ratelimit: Number(arg('ratelimit', 0)), capacity: Number(arg('capacity', 0)), streamms: Number(arg('streamms', 0)), first: Number(arg('first', 0)) };
+const cfg = { latency: Number(arg('latency', 0)), jitter: Number(arg('jitter', 0)), flaky: Number(arg('flaky', 0)), ratelimit: Number(arg('ratelimit', 0)), capacity: Number(arg('capacity', 0)), streamms: Number(arg('streamms', 0)), first: Number(arg('first', 0)), nocopy: Number(arg('nocopy', 0)) };
 const ALBUM_ART = Number(arg('album-art', 1)) !== 0;
 const PLAYED = Number(arg('played', 0)), LONG = Number(arg('long', 0)) !== 0;
 // the long names: real-world shapes that run past a phone's row (owner, 7 Dec: "Smack…" cut in the song list)
@@ -400,6 +400,8 @@ http.createServer(async (req, res) => {
   if (mm) { const s = songs.find((x) => x.Id === mm[1]); return s ? json(res, 200, sources(s)) : json(res, 404, {}); }
   // Jellyfin's own conversion: a real Ogg Opus of the song's length at the bitrate asked for, sent without its size, as the real one does. The same noise each time (seed): asked for twice, a song is the same size twice, as from a real server
   if (/^\/Audio\/[^/]+\/universal/.test(p)) {
+    if (cfg.nocopy) { stats.copiesRefused = (stats.copiesRefused ?? 0) + 1; return json(res, 500, {}); }   // __config?nocopy=1: a server whose converter is broken
+    stats.copiesMade = (stats.copiesMade ?? 0) + 1;
     const it = songs.find((x) => x.Id === p.split('/')[2]), secs = Math.round((it?.RunTimeTicks ?? 1.2e9) / 1e7), k = Math.round(Number(q.get('AudioBitRate') || 128000) / 1000);
     const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `anoisesrc=d=${secs}:c=pink:a=0.2:seed=7`, '-c:a', 'libopus', '-b:a', `${k}k`, '-f', 'opus', 'pipe:1'], { windowsHide: true });
     ff.on('error', (e) => { console.error('the mock needs ffmpeg for a small copy: ' + e.message); if (!res.headersSent) res.writeHead(500); res.end(); });

@@ -1,0 +1,39 @@
+{
+ "id": "radio-home",
+ "item": "4v0",
+ "title": "Home with Radio in the half circle",
+ "question": "Which way should Home use the room of a wide window? Each works on a PC and a phone, and for Playlists and Quick picks too.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Three parts, grown",
+   "what": "Random picks, the half circle and the list stay; the half circle and its covers grow until they fill the middle.",
+   "mockup": "docs/mockups/radio-home/a.html"
+  },
+  {
+   "key": "B",
+   "name": "One wide arc",
+   "what": "The half circle runs from edge to edge with nine stations; the list sits under it in four columns.",
+   "mockup": "docs/mockups/radio-home/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Big cover, dial beside it",
+   "what": "The chosen station is as big as it can be, the dial stands on its side next to it, nine picks fill the rest.",
+   "mockup": "docs/mockups/radio-home/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Half dial, half stations",
+   "what": "The half circle takes the left half, twelve stations as covers take the right half.",
+   "mockup": "docs/mockups/radio-home/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Fan of covers",
+   "what": "Big covers lie behind each other like records; all stations follow as one row under it.",
+   "mockup": "docs/mockups/radio-home/e.html"
+  }
+ ],
+ "recommend": "A"
+}

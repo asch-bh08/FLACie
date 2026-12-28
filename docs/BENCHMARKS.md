@@ -293,6 +293,11 @@ connection is three trips there and back (name, connection, encryption) before t
 Something of the same length was found in the server too: giving memory back stops everything for 0.2 to 0.5 s with 30,000 songs, and only music held it off, not somebody opening pages. It now waits until
 nobody has opened or pressed anything for half a minute (15 minutes at most, and not when three times as much is held). Whether that one slow request was this is not proven; it can no longer happen that way.
 
+### The style of the whole page at every page change (4l1, 27 Dec)
+
+Chrome worked out the style of all 2,101 elements of Home anew each time a page change began: 114 to 122 ms on the NUC, 1 ms without one rule, the colour of selected text on
+`:root` (found by taking half the 2,700 rules out at a time). On `body` the colour is the same and it costs 1 ms. Measured by swapping the rule in an open page, not as two releases.
+
 ## Web, 26 and 27 Dec: how smooth the site moves on a PC (4n4)
 
 `node ipodsync/tools/perf/smooth.mjs --before <publish> --after <publish>`: the browser's own trace, full Chromium, builds by turns.
@@ -508,6 +513,32 @@ b149.114 against the build with Radio's new page, by turns on one emulator witho
 |---|---|---|
 | Open Radio | 2,203 ms (1,933 to 2,617) | 2,358 ms (1,141 to 2,668): the readings overlap, **no better** |
 | Its longest frame | 1,049 ms (794 to 1,134) | 1,034 ms (934 to 1,268): the same |
+
+### Phone, 27 Dec: beside beta 149.115 (4l1, 4i2, 3g1)
+
+One GitHub emulator without a graphics card, both builds one after the other: compare the two columns, not the times with a real phone. Middle of three readings (starts: four).
+Runs 52085990563 (`cold-start-android.mjs`, `list-scroll-android.mjs`); this build = 53287dc9.
+
+| What | 149.115 | 27 Dec |
+|---|---|---|
+| Open Library | 1333 ms | **533 ms** |
+| Open Songs | 467 ms | **167 ms** |
+| Open an album | 250 ms | **152 ms** |
+| Open a playlist of 1,500 | 267 ms | **167 ms** |
+| Open Radio | 2345 ms | 1947 ms |
+| Open Search | 634 ms | 580 ms |
+| Open Now Playing | 883 ms | 910 ms: **no faster** |
+| Cold start, first frame | 1080 ms (819 to 1176) | 1066 ms (903 to 1198): the same |
+| Cold start to Home's rows | 475 ms (373 to 596) | 600 ms (364 to 659): **not faster, within the spread** |
+| Tap to sound | 884 ms (239 to 1201) | 275 ms (250 to 378) |
+| Memory after opening, after use | 151, 183 MB | **120**, 178 MB |
+| A frame while Home scrolls, middle | 550 ms | **250 ms** |
+| A frame while Songs scrolls, middle | 550 ms | **150 ms** |
+| The app's work a row: Songs down, back | 144.8, 114.6 ms | **89.6, 60.4 ms** |
+| The app's work a row: Albums down, back | 91.4, 69.2 ms | **69.4, 58.9 ms** |
+| The app's work a row: playlist down, back | 126.6, 346.3 ms | **89.9, 73.8 ms** |
+
+Nearly every frame is late on that machine in both builds, so it says nothing of whether a real phone scrolls without late frames.
 
 ## The limits, web and phone (1q4)
 Web: `1q4-light.spec.ts` fails over a limit, in every run of the web tests. Phone: `smoke-android.mjs` fails over the app's size; `cold-start-android.mjs` measures the release and the new build by

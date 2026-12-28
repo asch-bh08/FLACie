@@ -9,16 +9,19 @@ import com.ipodemu.library.Track
  * picks of every kind, each labelled with what it is, and what the middle shows. Pure, unit-tested (HomeTopTest).
  */
 object HomeTop {
-    enum class Tab { PLAYLISTS, PICKS }
+    enum class Tab(val word: String, val says: String) { PLAYLISTS("Playlists", "Your playlists"), PICKS("Quick picks", "Quick picks"), RADIO("Radio", "Radio stations") }
 
     /** Playlists first (owner: "playlists default"); Quick picks when there are no playlists. */
     fun defaultTab(hasLists: Boolean, hasPicks: Boolean): Tab = if (hasLists || !hasPicks) Tab.PLAYLISTS else Tab.PICKS
-    /** The tab that shows: the one asked for, unless it has nothing in it. */
-    fun shown(asked: Tab, hasLists: Boolean, hasPicks: Boolean): Tab = when {
+    /** The tab that shows: the one asked for, unless it has nothing in it. Radio only when asked for (4m1). */
+    fun shown(asked: Tab, hasLists: Boolean, hasPicks: Boolean, hasRadio: Boolean = false): Tab = when {
+        asked == Tab.RADIO && !hasRadio -> defaultTab(hasLists, hasPicks)
         asked == Tab.PICKS && !hasPicks -> Tab.PLAYLISTS
         asked == Tab.PLAYLISTS && !hasLists && hasPicks -> Tab.PICKS
         else -> asked
     }
+    /** The tab [by] places on from [tab], past the ones with nothing in them and round to the first again. */
+    fun next(tab: Tab, by: Int, full: (Tab) -> Boolean): Tab { val all = Tab.entries.filter { it == tab || full(it) }; return all[Math.floorMod(all.indexOf(tab) + by, all.size)] }
     /** A sideways swipe switches the tab (the web's 60 px, mostly sideways). */
     fun swipeSwitches(dx: Float, dy: Float): Boolean = kotlin.math.abs(dx) > 60f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
 

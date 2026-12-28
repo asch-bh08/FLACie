@@ -34,7 +34,7 @@ export const FEATURES = {
   ],
   'Home and suggestions': [
     ['Home', 'Quick picks, new picks, your mixes, recently added', 'page:/ + api:/api/recommend/home', 'screen:Home + ForYouUi: + HomeTopUi:"New picks'],
-    ['The carousel', 'A ring of covers you turn', 'Orbit:Play + OrbitDial:Quick picks', 'Infinity:"Quick picks + Carousel: '],
+    ['The carousel', 'A ring of covers you turn', 'Orbit:Play + OrbitDial:Quick picks', 'Infinity:"Spin to a random one + HomeTop:"Quick picks + Carousel: '],
     ['See all of a row', '', 'page:/all/{AllId}', 'screen:HomeAll'],
     ['Made for you', 'New mixes every day from what you play', 'page:/made/{Id} + api:/api/made + api:/api/recommend/mixes + job:ForYouService + job:VibeFillService', 'screen:Made'],
     ['Playlist suggestions', 'Songs that fit this playlist', 'PlaylistRecsSection:Refresh + api:/api/recommend/playlist', 'PlaylistRecsUi:Refresh'],
@@ -146,8 +146,8 @@ export const FEATURES = {
 
 // Files with controls that no proof above points at: the feature they belong to, or 'shared' for a piece many pages use.
 export const PARTS = {
-  AdminGuide: 'Setup guide', AlbumGrid: 'Albums', ArtistGrid: 'Artists', ChipMenu: 'shared', DownloadActivity: 'Fetch missing music', Dropdown: 'shared', InviteButton: 'Invites', LibraryStatus: 'Error pages',
-  LiveStationCard: 'Live radio', OnAirStrip: 'Live radio', RadioTuner: 'Live radio', MusicTabs: 'Library page', NotFoundPanel: 'Error pages', PageGuard: 'Error pages', OrbitCaption: 'The carousel', OrbitPair: 'The carousel', PageButtons: 'shared', ResultSections: 'Search', Slot: 'shared',
+  HomeStations: 'The carousel', AdminGuide: 'Setup guide', AlbumGrid: 'Albums', ArtistGrid: 'Artists', ChipMenu: 'shared', DownloadActivity: 'Fetch missing music', Dropdown: 'shared', InviteButton: 'Invites', LibraryStatus: 'Error pages',
+  LiveStationCard: 'Live radio', StationCover: 'Live radio', RadioTuner: 'Live radio', MusicTabs: 'Library page', NotFoundPanel: 'Error pages', PageGuard: 'Error pages', OrbitCaption: 'The carousel', OrbitPair: 'The carousel', PageButtons: 'shared', ResultSections: 'Search', Slot: 'shared',
   StationStrip: 'Stations from your music', StationTile: 'Stations from your music', ToastHost: 'shared', VolumeControl: 'Volume dial', App: 'Error pages', CacheLine: 'Settings', ServerSettings: 'Server admin', DeskCds: 'Retro',
   DeskPreamp: 'Retro', IpodTouchOs: 'Retro',
   AccountUi: 'Account', AccountCatcher: 'Account', DesignI: 'shared', DeviceFrame: 'Retro', DownloadsUi: 'Fetch missing music', ExploreChips: 'Explore', Focus: 'shared', FullPageUi: 'shared', Gestures: 'Swipes', HeadphoneTestUi: 'Audio test', HoldBar: 'Player at the top',

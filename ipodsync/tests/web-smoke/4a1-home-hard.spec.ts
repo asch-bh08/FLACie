@@ -133,7 +133,7 @@ test('whatever is dealt, the random picks end level with the block, on a small l
     for (let i = 0; i < 6; i++) {
       await page.getByRole('button', { name: 'New picks' }).click(); await page.waitForTimeout(700); await page.evaluate(() => { for (const x of document.querySelector('.htri-tiles')!.getAnimations({ subtree: true })) try { x.finish(); } catch { } });   // (measured as they stand, not as they grow in)
       const m = await page.evaluate(() => { const b = (e: Element) => e.getBoundingClientRect().bottom, t = [...document.querySelectorAll('.htri-tile')].filter((e) => (e as HTMLElement).offsetParent); return { hole: Math.round(b(document.querySelector('.home-tri')!) - Math.max(...t.map(b))), n: t.length, below: Math.round((document.querySelector('.player') ? document.querySelector('.player')!.getBoundingClientRect().top : innerHeight) - document.querySelector('.home-hero ~ .shelf')!.getBoundingClientRect().top) }; });
-      if (Math.abs(m.hole) > 8 || m.below < 60) bad.push(`${w}: ${JSON.stringify(m)}`);
+      if (Math.abs(m.hole) > 8 || m.below < 48 /* the next row's heading is seen; 60 before a third row of picks took the place of two rows 84 px apart (4m6) */) bad.push(`${w}: ${JSON.stringify(m)}`);
     }
   }
   expect(bad.join('\n')).toBe('');

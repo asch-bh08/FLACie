@@ -44,7 +44,8 @@ for (const [w, h] of [[1920, 1080], [800, 900]] as const) {
     await dial.locator('.odial-item[data-i="1"]').click();
     const mid = page.locator('.htri-mid');
     await expect(page.locator('.htri-kind')).toHaveText(/playlist/i, { timeout: 10_000 });
-    for (const word of [/^Play$/, 'Play next', 'Shuffle', 'Spin']) await expect(page.locator('.htri-acts .ocap-act:visible', { hasText: word })).toBeVisible();
+    await expect(page.locator('.htri-dial .odial-play')).toHaveAttribute('aria-label', /^Play /);   // (Play is on the cover, 4m3)
+    for (const word of ['Play next', 'Shuffle', 'Spin']) await expect(page.locator('.htri-acts .ocap-act:visible', { hasText: word })).toBeVisible();
     // Spin lands on another cover (the middle's title changes) and says so while it whirls
     const before = await page.locator('.htri-title').innerText();
     await page.locator('.htri-acts .ocap-act:visible', { hasText: 'Spin' }).click();

@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Radio is the third choice in Home's half circle, no strip over it",
+   "web": "Home shows Playlists, Quick picks and Radio; Radio turns the half circle; no strip (1z-home-three, picture)",
+   "phone": "Walks home-short, dial and tuner: Radio stands beside Quick picks, no strip (picture)"
+  },
+  {
+   "name": "The big cover plays and stops the station",
+   "web": "1z-home-three: the big cover plays the station and stops it",
+   "phone": "tuner walk: Stop stands on the station on air, one tap stops, one plays again"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "fit.mjs on Home and Radio at 12 sizes, 320 to 1920 wide: 0 problems, sizes and gaps included",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

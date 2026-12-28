@@ -64,7 +64,7 @@ test('it is the song playing, and the next song takes over', async ({ page }) =>
   let other = await another(); for (let i = 0; i < 12 && other < 0; i++) { await page.getByRole('button', { name: 'New picks' }).click(); await page.waitForTimeout(400); other = await another(); }
   expect(other).toBeGreaterThanOrEqual(0);
   await tiles.nth(other).click();
-  await page.locator('.htri-acts > .primary:visible').click();
+  await page.locator('.htri-dial .odial-play').click();
   await expect.poll(async () => (await now(page)) === (await bar()), { timeout: 15_000 }).toBe(true);
   // never more than the new one and the one it takes over from
   expect(await page.locator('.home-cover .cover').count()).toBeLessThanOrEqual(2);

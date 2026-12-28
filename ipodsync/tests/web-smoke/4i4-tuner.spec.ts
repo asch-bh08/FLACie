@@ -88,19 +88,33 @@ test('a tap, the arrow keys, Stop and Next all keep the needle on what plays', a
   await expect(np.locator('.tuner-stop.on .tuner-name')).toHaveText(dial[1], { timeout: 15_000 });
 });
 
-test('the strip on Home: play, stop, the next station, and a tap opens Radio', async ({ page }) => {
-  await open(page, 390, 844); const dial = ['', 'Lab Jazz UK']; await names(page);   // (by name: which one stands where follows from what was played before)
-  await page.locator('.tuner-stop').filter({ hasText: dial[1] }).first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
-  await page.goto('/'); await setupDone(page); const strip = page.getByTestId('onair-strip'); await expect(strip).toContainText(dial[1], { timeout: 20_000 });
-  const play = strip.locator('.tuner-btn.go'); if ((await play.getAttribute('aria-label'))!.startsWith('Play')) await play.click();
-  await expect(play).toHaveAttribute('aria-label', `Stop ${dial[1]}`, { timeout: 15_000 }); await expect(strip).toContainText('ON AIR');
-  await strip.getByRole('button', { name: 'Next station' }).click(); await expect(play).not.toHaveAttribute('aria-label', `Stop ${dial[1]}`, { timeout: 15_000 });
-  await expect(play).toHaveAttribute('aria-label', /^Stop /, { timeout: 15_000 }); await play.click(); await expect(play).toHaveAttribute('aria-label', /^Play /);
-  for (const [w, h] of [[320, 568], [390, 844], [820, 1180], [1440, 900]]) {
-    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); const b = (await strip.boundingBox())!, dialBox = (await page.locator('.htri-dial').boundingBox())!;
-    expect(b.x >= 0 && b.x + b.width <= w && b.height < (w < 390 ? 112 : 100) /* (a name of two lines on the smallest) */ && (h < 620 ? b.y >= dialBox.y + dialBox.height : b.y + b.height <= dialBox.y + 1), `${w}: ${JSON.stringify(b)} dial ${JSON.stringify(dialBox)}`).toBe(true);
+// 4m1 (27 Dec): no strip over Home; the stations are the third choice in its half circle
+const radioTab = async (page: Page) => { const t = page.locator('.htri-tabs [role=tab]', { hasText: 'Radio' }); await expect(t).toBeEnabled({ timeout: 20_000 }); await t.click(); await expect(t).toHaveAttribute('aria-selected', 'true'); };
+/** Presses a station in the list beside the half circle, all of them shown first. */
+const station = async (page: Page, name: string) => { const all = page.locator('.htri-queue-btn:visible, .htri-all:visible').first(); if (await all.count() && !(await page.locator('.htri-stations li.track:visible', { hasText: name }).count())) await all.click(); await page.locator('.htri-stations li.track', { hasText: name }).first().locator('.track-main').click(); };
+test('Radio in the half circle on Home: turn it, the big cover plays and stops the station, and its list and Radio are there', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, 1440, 900); const name = 'Lab Jazz UK'; await names(page);
+  await page.locator('.tuner-stop').filter({ hasText: name }).first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });   // (played: it is one of yours)
+  await now(page).getByRole('button', { name: 'Stop' }).click();
+  await page.goto('/'); await setupDone(page); await expect(page.getByTestId('onair-strip')).toHaveCount(0);
+  await expect(page.locator('.htri-tabs [role=tab]', { hasText: 'Radio' })).toHaveAttribute('aria-selected', 'false');   // (Radio only when asked; this account may have no playlists, and then Quick picks is the first)
+  await radioTab(page); const big = page.locator('.htri-dial .odial-play'), title = page.locator('.htri-title'), kind = page.locator('.htri-kind');
+  // turned with the arrow keys, nothing plays; the name goes with it
+  const was = await title.innerText(); await page.locator('.htri-dial [data-odial]').press('ArrowRight'); await expect(title).not.toHaveText(was, { timeout: 8_000 }); expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(false);
+  await station(page, name); await expect(title).toHaveText(name, { timeout: 15_000 }); await expect(kind).toHaveText(/on air|ad break|music/i, { timeout: 20_000 });
+  await expect(big).toHaveAttribute('aria-label', `Stop ${name}`); await big.click(); await expect(big).toHaveAttribute('aria-label', `Play ${name}`, { timeout: 15_000 });
+  await big.click(); await expect(big).toHaveAttribute('aria-label', `Stop ${name}`, { timeout: 15_000 });
+  for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 768], [820, 1180], [390, 844], [320, 568]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.mouse.move(1, 1); await page.waitForTimeout(700); await page.screenshot({ path: test.info().outputPath(`home-radio-${w}.png`) });
+    const bad = await page.evaluate(() => { const o: string[] = [], seen = (q: string) => [...document.querySelectorAll<HTMLElement>(q)].filter((e) => e.offsetParent); if (document.documentElement.scrollWidth > innerWidth + 1) o.push('wider than the screen');
+      for (const e of seen('.htri-tabs button')) if (e.scrollWidth > e.clientWidth + 1) o.push(`${e.textContent} cut`);
+      for (const e of seen('.htri-acts > *')) { const b = e.getBoundingClientRect(); if (b.width < 44 || b.height < 44 || b.left < 0 || b.right > innerWidth) o.push(`${e.textContent} small or off`); }
+      const c = document.querySelector('.odial-mid .st-cover')?.getBoundingClientRect(); if (!c || c.width < 100 || Math.abs(c.width - c.height) > 2) o.push(`the station's cover ${JSON.stringify(c)}`);
+      if (!seen('.htri-stations li.track').length) o.push('no stations listed'); return o; });
+    expect(bad, `${w}x${h}`).toEqual([]);
   }
-  await strip.locator('.onair-open').click(); await expect(page).toHaveURL(/\/radio$/);
+  await page.setViewportSize({ width: 1440, height: 900 }); await page.locator('.htri-acts.under').getByRole('link', { name: 'Open Radio' }).click(); await expect(page).toHaveURL(/\/radio$/);
 });
 
 // 4s2 (27 Dec): the dial stands at the top of Up next, on every size, and the cover's page has none
@@ -146,7 +160,7 @@ test('Save puts the station on the dial and in Your stations', async ({ page }) 
   await expect(save).toHaveAttribute('aria-pressed', 'false');
 });
 
-// 25 Dec: over a station's adverts one of your own songs plays; the page and Home's strip forgot the station then, and Stop and Save went away
+// 25 Dec: over a station's adverts one of your own songs plays; the page and Home forgot the station then, and Stop and Save went away
 test('a song over the adverts: Radio and Home still say the station, with Stop and Save', async ({ page }) => {
   test.setTimeout(180_000);   // (the station's own minutes: 45 seconds of adverts in every 90)
   await open(page, 390, 844); await names(page);
@@ -155,9 +169,10 @@ test('a song over the adverts: Radio and Home still say the station, with Stop a
   await expect(now(page).locator('b')).toHaveText('Lab Break UK'); await expect(page.locator('.tuner-stop.on .tuner-name')).toHaveText('Lab Break UK');
   await expect(now(page).getByRole('button', { name: /your stations$/ })).toBeVisible(); await expect(now(page).getByRole('button', { name: 'Stop' })).toBeVisible();
   await page.screenshot({ path: 'test-results/shots/4i4-break-radio.png' });
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click(); await setupDone(page);   // (the first-time guide stands where the strip does)
-  const strip = page.getByTestId('onair-strip'); await expect(strip).toContainText('Lab Break UK', { timeout: 20_000 });
-  await strip.getByRole('button', { name: 'Stop Lab Break UK' }).click(); await expect(strip.getByRole('button', { name: 'Play Lab Break UK' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click(); await setupDone(page);   // (the first-time guide stands where the half circle does)
+  await radioTab(page); await station(page, 'Lab Break UK'); const big = page.locator('.htri-dial .odial-play');   // (the one that is on: a press in the list stops it)
+  await expect(page.locator('.htri-title')).toHaveText('Lab Break UK', { timeout: 20_000 }); await expect(big).toHaveAttribute('aria-label', 'Play Lab Break UK', { timeout: 15_000 });
+  await big.click(); await expect(big).toHaveAttribute('aria-label', 'Stop Lab Break UK', { timeout: 15_000 });
 });
 
 test('Mixes: the third kind says what it is and one plays; the page opens on it again', async ({ page }) => {
@@ -221,25 +236,16 @@ test.describe('the station list is away', () => {
 
 test.describe('very long names', () => {
   test.use({ locale: 'nl-NL', timezoneId: 'Europe/Amsterdam' });
-  test('stay inside the dial, the strip and the bar, and the dial is there within a moment', async ({ page }) => {
+  test('stay inside the dial, Home and the bar, and the dial is there within a moment', async ({ page }) => {
     await open(page, 320, 568); const t0 = Date.now(); await page.goto('/radio'); await expect(page.locator('.tuner-stop').first()).toBeVisible(); console.log('dial after', Date.now() - t0, 'ms');
     await names(page); await page.locator('.tuner-stop').filter({ hasText: 'Oberammergau' }).first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
     const out = (css: string) => page.evaluate((q) => { const o: string[] = []; if (document.documentElement.scrollWidth > innerWidth + 1) o.push('the page is wider than the screen');
       for (const b of document.querySelectorAll<HTMLElement>(q)) { const m = b.getBoundingClientRect(); if (!m.width) continue; if (m.left < -1 || m.right > innerWidth + 1) o.push(`${b.className} leaves the screen`);
         const keys = [...b.querySelectorAll('button, a')].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 2); for (const r of keys) if (r.right > m.right + 1 || r.width < 40) o.push(`a button in ${b.className} is pushed out or squeezed (${Math.round(r.width)})`); } return o; }, css);
     for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); expect(await out('.tuner-now, .player'), `Radio ${w}`).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-${w}.png` }); }
-    await page.goto('/'); await setupDone(page); await expect(page.getByTestId('onair-strip')).toContainText('Oberammergau', { timeout: 20_000 });
-    for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); expect(await out('.onair, .player'), `Home ${w}`).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-home-${w}.png` }); }
+    await page.goto('/'); await setupDone(page); await radioTab(page); await station(page, 'Oberammergau'); await expect(page.locator('.htri-title')).toContainText('Oberammergau', { timeout: 20_000 });
+    for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); expect(await out('.htri-sel-text, .htri-stations li.track, .player'), `Home ${w}`).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-home-${w}.png` }); }
   });
-});
-
-test("on a short phone Home's strip makes way for the picked one and its buttons", async ({ page }) => {
-  await open(page, 320, 568); await page.goto('/'); await setupDone(page); await expect(page.locator('.onair')).toBeVisible({ timeout: 20_000 }); await page.evaluate(() => scrollTo(0, 0));
-  const at = () => page.evaluate(() => { const b = (q: string) => document.querySelector(q)!.getBoundingClientRect(); return { strip: b('.onair').top, tri: b('.htri-dial').top, end: b('.htri-dial').bottom, picks: b('.htri-grid').top, buttons: b('.home-tri .ocap-act').bottom }; });
-  // (the greeting is left where it was, over the half circle's switch and never on it)
-  const hello = await page.evaluate(() => { const h = [...document.querySelectorAll<HTMLElement>('.htri-hello')].find((e) => e.offsetHeight > 0); return h ? h.getBoundingClientRect().bottom - document.querySelector('.htri-tabs button')!.getBoundingClientRect().top : NaN; }); expect(hello).toBeLessThanOrEqual(0);
-  const small = await at(); expect(small.strip).toBeGreaterThanOrEqual(small.end); expect(small.strip).toBeLessThan(small.picks); expect(small.buttons).toBeLessThan(568 - 62 - 66 + 1); /* (half a pixel is rounding) */   // (over the tabs and the player)
-  await page.setViewportSize({ width: 390, height: 664 }); await expect.poll(async () => { const a = await at(); return a.strip < a.tri; }).toBe(true);
 });
 
 // 25 Dec: the dial waited for the connection, the browser's time zone and the list, 200 to 500 ms on a phone; seen once, it is in the first answer

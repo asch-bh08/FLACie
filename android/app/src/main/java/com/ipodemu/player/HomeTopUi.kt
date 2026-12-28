@@ -77,7 +77,7 @@ private object HomeTopState {
 private fun once(f: () -> List<Track>): () -> List<Track> { val l by lazy(f); return { l } }
 
 /**
- * The phone Home's top (owner, 12 Dec, 0t: "…"): the dial with Playlists | Quick picks above it, the picked one in its centre, under it its
+ * The phone Home's top (owner, 12 Dec, 0t: "…"): the dial with Playlists | Quick picks | Radio above it, the picked one in its centre, under it its
  * name between the song list and Shuffle, and its first two songs (4b1); with nothing picked the song playing and what is next. The web's Home.razor (Sel, MidView).
  */
 @Composable
@@ -88,7 +88,10 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
     val lib = app.library
     val now = snap.track ?: app.userData.recents.firstOrNull()?.let { k -> lib.byPath()[k] ?: lib.resolve(k, app.userData.meta[k]) }
     // (with nothing playing and nothing picked, the dial's own one: it is in the centre already)
-    val bare = picks.isEmpty() && lists.isEmpty()
+    val home = rememberHomeStations(snap); val stations = home.items()
+    var asked by rememberSaveable { mutableStateOf(HomeTop.Tab.PLAYLISTS) }
+    val tab = HomeTop.shown(asked, lists.isNotEmpty(), picks.isNotEmpty(), stations.isNotEmpty())
+    val bare = picks.isEmpty() && lists.isEmpty() && tab != HomeTop.Tab.RADIO
     val m = HomeTop.middle(picked, now, if (bare) null else dialTile, if (bare) HomeTopState.grid.value.firstOrNull() else null)
     val inPlayer = snap.track != null
     val arts by HomeTopState.arts
@@ -97,11 +100,16 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         is HomeTop.Middle.Picked -> if (m.tile.fromDial) null else InfinityItem(m.tile.key, m.tile.artKey ?: arts[m.tile.key], m.tile.title, m.tile.sub,
             play = { playTile(app, m.tile) }, rows = m.tile.songs, open = {}, first = { m.tile.songs().let { l -> l.getOrNull(HomeTop.startIndex(m.tile, l)) } })
         is HomeTop.Middle.Now -> InfinityItem("now:" + m.track.path, m.track.artKey, m.track.title, m.track.artist,
-            play = { if (inPlayer) app.player.toggle() else playFrom(app, m.track) }, rows = { emptyList() }, open = {}, first = { m.track.takeIf { !inPlayer } })
+            play = { if (inPlayer) app.player.toggle() else playFrom(app, m.track) }, rows = { emptyList() }, open = {}, first = { m.track.takeIf { !inPlayer } },
+            station = if (inPlayer && com.ipodemu.library.LiveRadio.isLive(m.track)) home.of(HomeStations.KEY + home.onId) else null)   // (a station on the air has its own face here too, and stops)
         null -> null
     }
     // a song starting, or Home opened while one plays: it's the one in the middle (owner, 15 Dec: "…"); a swipe or a tap on the dial picks something else until the next song
-    LaunchedEffect(snap.track?.path) { if (snap.track != null) picked = null }
+    // (a station chosen in the half circle is what is on: it stays there while its songs change, 4m1)
+    LaunchedEffect(snap.track?.path) { if (snap.track != null && !home.isOn(home.of(picked?.key))) picked = null }
+    // a station pressed in the list: the half circle turns to it, and it plays (or stops)
+    var turnTo by remember { mutableStateOf<String?>(null) }
+    val pressStation: (DialStop) -> Unit = { s -> stations.firstOrNull { it.station?.id == s.id }?.let { i -> tileOf(i, lists).let { dialTile = it; picked = it }; turnTo = i.key }; home.press(s) }
     // the words, buttons and songs for what's in the middle
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val beside = wide && !bare
@@ -109,6 +117,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         when {
             m is HomeTop.Middle.Now -> NowView(m.track, nav, snap, spins, beside)
             m is HomeTop.Middle.Picked && !m.tile.fromDial -> PickedView(m.tile, nav, snap, spins, null, beside) { picked = null }
+            cur.station != null -> StationView(cur.station, home, nav, snap, spins, beside, { picked = null }, pressStation)
             // the dial's pick: the one in its centre
             else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedView(t, nav, snap, spins, cur.open, beside) { picked = null } }
         }
@@ -118,19 +127,28 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         when {
             m is HomeTop.Middle.Now -> { NowName(m.track, nav, snap, spins, true); NowActions(m.track, nav, snap) }
             m is HomeTop.Middle.Picked && !m.tile.fromDial -> { PickedName(m.tile, nav, snap, spins, null, true) { picked = null }; PickedActions(m.tile, nav, snap, null) { picked = null } }
+            cur.station != null -> { StationName(cur.station, home, nav, snap, spins, true, { picked = null }, pressStation); StationActions(cur.station, home, nav, snap) { picked = null } }
             else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedName(t, nav, snap, spins, cur.open, true) { picked = null }; PickedActions(t, nav, snap, cur.open) { picked = null } }
         }
     } }
-    if (bare) { centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing) { words(c, false) } }; return }
+    if (bare) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (stations.isNotEmpty()) DialChip(HomeTop.Tab.RADIO.word, false) { asked = HomeTop.Tab.RADIO; tileOf(stations.firstOrNull { it.now } ?: stations[0], lists).let { dialTile = it; picked = it } }
+            centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing) { words(c, false) } }
+        }
+        return
+    }
+    val half: @Composable (@Composable (InfinityItem, Boolean) -> Unit) -> Unit = { below ->
+        InfinityPair(picks, lists, stations, tab, { asked = it; if (it != HomeTop.Tab.RADIO) picked = null }, onChosen = { art -> app.ui.homePickArt = art },
+            centre = centre, playing = snap.playing && (m is HomeTop.Middle.Now || centre == null), turnTo = turnTo, onTurned = { turnTo = null },
+            onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t }, below = below)
+    }
     // an unfolded phone or a tablet: the dial and the pick side by side, as the web's Home at that width (owner, 15 Dec: "…")
     if (wide) {
         var held by remember { mutableStateOf<Pair<InfinityItem, Boolean>?>(null) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f).onSizeChanged { HomeTopState.leftHigh.intValue = it.height }) {
-                InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
-                    centre = centre, playing = m is HomeTop.Middle.Now && snap.playing, sign = false,
-                    onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
-                    below = { cur, spins -> SideEffect { if (held?.first?.key != cur.key || held?.second != spins) held = cur to spins }; under(cur, spins) })
+                half { cur, spins -> SideEffect { if (held?.first?.key != cur.key || held?.second != spins) held = cur to spins }; under(cur, spins) }
             }
             // its rows know the column is half the screen (2e0: on an unfolded Fold a song name was drawn one letter wide)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).padding(top = WIDE_TOP.dp)) {
@@ -142,14 +160,11 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         }
         return
     }
-    InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
-        centre = centre, playing = m is HomeTop.Middle.Now && snap.playing,
-        onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
-        below = { cur, spins -> Column { words(cur, spins) } })
+    half { cur, spins -> Column { words(cur, spins) } }
 }
 
 private fun tileOf(i: InfinityItem, lists: List<InfinityItem>): HomeTop.Tile {
-    val kind = if (lists.any { it.key == i.key }) "Playlist" else if (i.now) "Playing now" else "Quick pick"
+    val kind = if (i.station != null) "Radio station" else if (lists.any { it.key == i.key }) "Playlist" else if (i.now) "Playing now" else "Quick pick"
     return HomeTop.Tile(i.key, kind, i.title, i.sub, i.artKey, i.rows, play = i.play, shuffle = i.shuffle, fromDial = true)
 }
 
@@ -239,6 +254,29 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, 
     }
 }
 
+/** A station picked (4m1): its name between all of them and the Radio page, and the ones to go to from here; on a wide screen they stand in a column beside it. */
+@Composable
+private fun StationView(s: DialStop, home: HomeStations, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, wide: Boolean, backToNow: () -> Unit, press: (DialStop) -> Unit) {
+    if (!wide) StationName(s, home, nav, snap, spins, false, backToNow, press)
+    val all = home.stops; val at = all.indexOfFirst { it.id == s.id }.coerceAtLeast(0)
+    if (!wide) { Column(Modifier.fillMaxWidth().padding(top = 4.dp)) { HomeStations.after(all.size, at).forEach { i -> StationLine(all[i], home) { press(all[i]) } } }; return }
+    val most = mostRows(); if (most == 0) return
+    val first = minOf(at, all.size - most).coerceAtLeast(0)
+    for (i in first until minOf(all.size, first + most)) StationLine(all[i], home, Modifier.layoutId(if (i == at) Part.START else Part.OWN)) { press(all[i]) }
+}
+@Composable
+private fun StationName(s: DialStop, home: HomeStations, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, wide: Boolean, backToNow: () -> Unit, press: (DialStop) -> Unit) {
+    val radio = Triple(Glyph.RADIO, "Open Radio") { nav.push(Screen.Radio) }
+    val ways = listOfNotNull(radio, if (snap.track != null && !home.isOn(s)) Triple(Glyph.WAVE, "Back to what's playing", backToNow) else null)
+    NameRow(s.name, home.about(s), spins, HomeStations.KEY + s.id, listSays = "All stations", shuffle = null, wide = wide, other = radio,
+        list = { nav.sheet = SheetSpec("Radio stations", null, emptyList(), icon = Glyph.RADIO, body = { SheetWays(ways, nav); Column(Modifier.padding(vertical = 4.dp)) { home.stops.forEach { x -> StationLine(x, home) { nav.sheet = null; press(x) } } } }) })
+}
+@Composable
+private fun StationActions(s: DialStop, home: HomeStations, nav: PlayerNav, snap: PlayerSnap, backToNow: () -> Unit) = Actions {
+    Act(Glyph.RADIO, "Open Radio") { nav.push(Screen.Radio) }
+    if (snap.track != null && !home.isOn(s)) Act(Glyph.WAVE, "Playing now", onClick = backToNow)
+}
+
 /** Its name, with what is next (or its album) behind the list beside it. */
 @Composable
 private fun NowName(t: Track, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, wide: Boolean) {
@@ -254,11 +292,9 @@ private fun NowName(t: Track, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, 
     }
 }
 
-/** The column beside the half circle starts this far down, and ends this far above the foot of the buttons' box: where their words end. In dp. */
+/** The column beside the half circle starts this far down, and ends this far above the foot of the buttons' box: where their icons end (4m3). In dp. */
 private const val WIDE_TOP = 8
-private const val WIDE_FOOT = 10
-/** From the line small words stand on to the foot of their box, in dp. */
-private const val WORD_FOOT = 4
+private const val WIDE_FOOT = 21
 /** The least a row of it is high, and the most room between two of them, in dp. */
 private const val WIDE_ROW = 48
 private const val WIDE_GAP = 24
@@ -281,8 +317,8 @@ private fun LevelColumn(content: @Composable () -> Unit) { val first = remember 
     val own = ms.filter { it.layoutId == Part.START || it.layoutId == Part.OWN }; val from = own.indexOfFirst { it.layoutId == Part.START }.coerceAtLeast(0)
     val rows = own.map { it.measure(w) }; val head = by[Part.HEAD]?.firstOrNull()?.measure(w); val more = by[Part.MORE].orEmpty().map { it.measure(w) }
     val start = top.sumOf { it.height } + 4.dp.roundToPx()
-    // the last song's words end where the buttons' words do, so what a row has under its words hangs below that line (4i0)
-    val hang = (rows + more).firstOrNull()?.let { r -> r[androidx.compose.ui.layout.LastBaseline].takeIf { it != androidx.compose.ui.layout.AlignmentLine.Unspecified }?.let { (r.height - it - WORD_FOOT.dp.roundToPx()).coerceIn(0, WIDE_GAP.dp.roundToPx()) } } ?: 0
+    // the last song's words stand on the line the buttons' icons end on, so what a row has under its words hangs below that line (4i0)
+    val hang = (rows + more).firstOrNull()?.let { r -> r[androidx.compose.ui.layout.LastBaseline].takeIf { it != androidx.compose.ui.layout.AlignmentLine.Unspecified }?.let { (r.height - it).coerceIn(0, WIDE_GAP.dp.roundToPx()) } } ?: 0
     // (while the songs that go with it are looked for, its own rows keep together: they would jump when those come)
     val now = HomeTop.fit(rows.map { it.height }, from, head?.height ?: 0, more.map { it.height }, HomeTopState.leftHigh.intValue - (WIDE_TOP + WIDE_FOOT).dp.roundToPx() - start + hang,
         if (by.containsKey(Part.WAIT)) 0 else WIDE_GAP.dp.roundToPx())
@@ -296,6 +332,10 @@ private fun LevelColumn(content: @Composable () -> Unit) { val first = remember 
     }
 } }
 
+/** How many rows could ever fit beside the half circle: what is not going to show is not made. 0 while its height is not known. */
+@Composable
+private fun mostRows(): Int { val high = HomeTopState.leftHigh.intValue; return if (high == 0) 0 else with(androidx.compose.ui.platform.LocalDensity.current) { ((high.toDp().value - WIDE_TOP - WIDE_FOOT) / WIDE_ROW).toInt() }.coerceAtLeast(2) }
+
 /**
  * The rows for [LevelColumn]: the pick's own ([count] of them, [at] gives each with the number [play] wants, [from] the one a tap on the cover starts), and
  * under a pick of only a few, songs that go with it ([like]; none of [has]). Tapped, one of those plays with the rest of them after it.
@@ -303,9 +343,7 @@ private fun LevelColumn(content: @Composable () -> Unit) { val first = remember 
 @Composable
 private fun WideSongs(key: String, like: Track?, has: List<Track>, count: Int, from: Int, at: (Int) -> Pair<Int, Track>, nav: PlayerNav, snap: PlayerSnap, none: String? = null, play: (Int) -> Unit) {
     val app = LocalApp.current
-    val high = HomeTopState.leftHigh.intValue; if (high == 0) return
-    // no more than could ever fit: what is not going to show is not made
-    val most = with(androidx.compose.ui.platform.LocalDensity.current) { ((high.toDp().value - WIDE_TOP - WIDE_FOOT) / WIDE_ROW).toInt() }.coerceAtLeast(2)
+    val most = mostRows(); if (most == 0) return
     val first = minOf(from, count - most).coerceAtLeast(0)
     for (i in first until minOf(count, first + most)) { val (n, t) = at(i); ShortSong(n, t, nav, snap, play, Modifier.layoutId(if (i == from) Part.START else Part.OWN)) }
     if (count == 0 && none != null) KitTxt(none, KitStyle.SMALL, ipod = 14f, color = LocalScheme.current.onBgDim, modifier = Modifier.layoutId(Part.START).padding(horizontal = 16.dp, vertical = 12.dp))
@@ -320,7 +358,7 @@ private fun WideSongs(key: String, like: Track?, has: List<Track>, count: Int, f
     rest.songs.take(most - count).forEachIndexed { i, t -> ShortSong(i, t, nav, snap, { app.player.play(rest.songs, it, null, rest.head, from = "home") }, Modifier.layoutId(Part.MORE)) }
 }
 
-/** Under the half circle on a wide screen (4e8): Play in the middle, the other ways either side of it. */
+/** Under the half circle on a wide screen (4e8): Play is on the big cover, the other ways are quiet icons as on the playlist, album and artist pages (4m3). */
 @Composable
 private fun PickedActions(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, page: (() -> Unit)?, backToNow: () -> Unit) {
     val app = LocalApp.current
@@ -331,9 +369,8 @@ private fun PickedActions(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, 
         Act(Glyph.NEXT, "Play next", off = none) {
             app.player.addNext(HomeTop.playsNext(tile, all)); app.ui.say("“${tile.title}” plays next")
         }
-        Act(Glyph.PLAY, "Play", primary = true, off = none) { playTile(app, tile) }
         (openOf(tile, nav) ?: page)?.let { if (all.size > 1 && HomeTop.playsNext(tile, all).size == 1) Act(Glyph.ALBUM, "Album", onClick = it) else Act(Glyph.CHEVRON, "See all", onClick = it) }
-        if (snap.track != null) Act(Glyph.WAVE, "Playing", says = "Playing now", onClick = backToNow)   // (one line, as the others: two lines put its picture higher)
+        if (snap.track != null) Act(Glyph.WAVE, "Playing now", onClick = backToNow)
     }
 }
 @Composable
@@ -342,27 +379,16 @@ private fun NowActions(t: Track, nav: PlayerNav, snap: PlayerSnap) {
     Actions {
         if (!com.ipodemu.library.LiveRadio.isLive(t)) Act(Glyph.SHUFFLE, "Shuffle", on = inPlayer && snap.shuffle) { if (inPlayer) app.player.pressShuffle() else albumOf(app, t).let { if (it.isNotEmpty()) app.player.shuffleAll(it) } }
         if (inPlayer) Act(Glyph.PREV, "Previous") { app.player.prev() }
-        Act(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, if (snap.playing) "Pause" else "Play", primary = true) { if (inPlayer) app.player.toggle() else playFrom(app, t) }
-        if (inPlayer) { Act(Glyph.NEXT, "Next") { app.player.next() }; Act(Glyph.CHEVRON, "Player", says = "Open player") { nav.openFromCover("home") } }
+        if (inPlayer) { Act(Glyph.NEXT, "Next") { app.player.next() }; Act(Glyph.CHEVRON, "Open player") { nav.openFromCover("home") } }
         else if (t.album.isNotBlank()) Act(Glyph.ALBUM, "Album") { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }
     }
 }
 @Composable
-private fun Actions(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) =
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom, content = content)
-/** One of them: its picture in a rounded box, its word under it. */
+private fun Actions(content: @Composable () -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) { content() }
+/** One of them: only its icon, [word] for a screen reader. */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.Act(g: Glyph, word: String, says: String = word, primary: Boolean = false, on: Boolean = false, off: Boolean = false, onClick: () -> Unit) {
-    val sc = LocalScheme.current; val lit = primary || on
-    // (a long word gets a little more of the row: "Previous" stood on two lines beside a wide page, 26 Dec)
-    Column(Modifier.weight(if (word.length > 7) 1.3f else 1f, fill = false).widthIn(max = 76.dp).fillMaxWidth().faintUnless(!off).lively().clip(RoundedCornerShape(16.dp)).clickable(enabled = !off, onClick = onClick)
-        .semantics(mergeDescendants = true) { role = Role.Button; if (on) selected = true }.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(if (primary) 58.dp else 48.dp).clip(RoundedCornerShape(if (primary) 20.dp else 16.dp)).background(if (lit) sc.accent else sc.onBg.copy(alpha = .1f)), contentAlignment = Alignment.Center) {
-            GlyphIcon(g, Modifier.size(if (primary) 24.dp else 20.dp), tint = if (lit) Color(0xFF111111) else sc.onBg)
-        }
-        KitTxt(word, KitStyle.SMALL, ipod = 11.5f, weight = FontWeight.SemiBold, color = if (lit) sc.onBg else sc.onBgDim, maxLines = 2, align = TextAlign.Center, modifier = if (says != word) Modifier.clearAndSetSemantics { contentDescription = says } else Modifier)
-    }
-}
+private fun Act(g: Glyph, word: String, on: Boolean = false, off: Boolean = false, onClick: () -> Unit) = BoxButton(g, word, onClick, Modifier.faintUnless(!off), on = on, enabled = !off)
 
 /** "Good afternoon, Sam" with the part of the day in italics. */
 internal fun greetingTitle(hi: String) = androidx.compose.ui.text.buildAnnotatedString {
@@ -400,20 +426,21 @@ private fun Hello(playing: String?) {
 
 /** The name in the middle, its songs' list at the left, Shuffle at the right where Spin was. Whole names, wrapped, never cut. */
 @Composable
-private fun NameRow(title: String, about: List<String>, spins: Boolean, key: String, list: (() -> Unit)?, shuffle: (() -> Unit)?, shuffleOn: Boolean = false, wide: Boolean = false) {
+private fun NameRow(title: String, about: List<String>, spins: Boolean, key: String, list: (() -> Unit)?, shuffle: (() -> Unit)?, shuffleOn: Boolean = false, wide: Boolean = false,
+                    listSays: String = "Its songs", /** what stands at the right where there is nothing to shuffle */ other: Triple<Glyph, String, () -> Unit>? = null) {
     val sc = LocalScheme.current; val app = LocalApp.current
     // said once, in the line that is there anyway, so nothing moves: then what it is again
     var hint by remember { mutableStateOf(spins && !app.prefs.spinKnown) }
     if (hint) LaunchedEffect(Unit) { kotlinx.coroutines.delay(HINT_MS); app.prefs.spinKnown = true; hint = false }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (list != null) RoundButton(Glyph.QUEUE, "Its songs", list) else Spacer(Modifier.size(FullPage.ROUND.dp))
+        if (list != null) RoundButton(Glyph.QUEUE, listSays, list) else Spacer(Modifier.size(FullPage.ROUND.dp))
         val side = TextAlign.Center
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             SerifTitle(title, size = if (title.length > 19) 21f else 26f, maxLines = 3, align = side, italicWords = 0)
             KitTxt(if (hint && !app.prefs.spinKnown) HINT else about.filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = if (hint) sc.accent else sc.onBgDim, maxLines = 2, align = side)
         }
         // (on a wide screen Shuffle is one of the buttons under it)
-        if (shuffle != null && !wide) RoundButton(Glyph.SHUFFLE, "Shuffle", shuffle, on = shuffleOn) else Spacer(Modifier.size(FullPage.ROUND.dp))
+        if (shuffle != null && !wide) RoundButton(Glyph.SHUFFLE, "Shuffle", shuffle, on = shuffleOn) else if (other != null && !wide) RoundButton(other.first, other.second, other.third) else Spacer(Modifier.size(FullPage.ROUND.dp))
     }
 }
 private const val HINT = "Tap to play, tap twice to spin"
@@ -568,12 +595,12 @@ private fun HomePicksRow(onPicked: () -> Unit) {
     var picked by HomeTopState.picked
     if (grid.isEmpty()) return
     // a new deal starts at its first tile (it kept its place by a tile of the deal before, and so began half a tile in)
-    androidx.compose.runtime.key(grid) { SideRow(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    androidx.compose.runtime.key(grid) { SideRow(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {   // (8 dp, as Home's other rows: 4m6)
         items(grid.size, key = { grid[it].key }) { i -> val p = grid[i]; PickTile(p, arts[p.key], picked?.key == p.key) { picked = p; onPicked() } }
     } }
 }
 
-/** One of them: the cover and its name, whole, wrapped; what kind it is comes with it for a screen reader, and shows in the middle once picked. */
+/** One of them: the cover, its name and what it is, whole, wrapped. */
 @Composable
 private fun PickTile(p: HomeTop.Tile, art: String?, on: Boolean, onClick: () -> Unit) {
     val sc = LocalScheme.current
@@ -582,5 +609,7 @@ private fun PickTile(p: HomeTop.Tile, art: String?, on: Boolean, onClick: () -> 
         .semantics(mergeDescendants = true) { contentDescription = p.kind + ": " + p.title + if (p.sub.isNotBlank()) ", " + p.sub else ""; selected = on; role = Role.Button }) {
         ArtImage(art, Modifier.fillMaxWidth().aspectRatio(1f).border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape), thumb = true, corner = 12.dp)
         KitTxt(p.title, KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, maxLines = 3, modifier = Modifier.padding(top = 6.dp))
+        // what it is, right under its own name, as on the web (4m6)
+        KitTxt(listOf(p.kind, p.sub).filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3, modifier = Modifier.padding(top = 2.dp))
     }
 }

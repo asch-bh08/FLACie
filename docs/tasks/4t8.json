@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "A click finds the button, label or cover by itself, as many as wanted, each larger or smaller",
+   "web": "clip.test.mjs, 7 cases; on a real Hub screenshot five presses gave the word, the row, the picture and the button, each within 0.13 s",
+   "phone": "none: a page of the Hub, not of the app; it was used at 390 wide as well"
+  },
+  {
+   "name": "One press puts the whole picture and every numbered close-up on the clipboard",
+   "web": "used in a browser: pasted, five presses, copied, and the clipboard read back holds the picture with six numbered close-ups",
+   "phone": "none: a page of the Hub, not of the app; it was used at 390 wide as well"
+  },
+  {
+   "name": "Before and after side by side",
+   "web": "used in a browser with two phone pictures: the same spot is cut out of both, side by side, in the one copied picture",
+   "phone": "none: a page of the Hub, not of the app; it was used at 390 wide as well"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "looked at 390 and 1440 wide, nothing wider than the window",
+   "phone": "none: a page of the Hub, not of the app; it was used at 390 wide as well"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "looked at the page and at the copied picture on both sizes",
+   "phone": "none: a page of the Hub, not of the app; it was used at 390 wide as well"
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "Timed radio lyrics stay timed as Now Playing opens and after a dropped line",
+   "web": "RadioFindTests and LiveSoundTests, green in run 52191509129",
+   "phone": "an ask lost on the way keeps the song and its lines (PlayerController); radio-drops walk passed, run 52193443794"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "The half circle has every playlist, and a test keeps it so",
+   "web": "4m2-home-lists.spec and 4m7-every-list.spec, green in run 52191509129",
+   "phone": "SharedWithYouTests; the phone had them all (the fault was the web's)"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ]
+}

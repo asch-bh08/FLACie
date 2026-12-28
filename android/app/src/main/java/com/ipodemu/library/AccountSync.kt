@@ -64,14 +64,20 @@ class AccountSync(private val app: App) {
 
     fun signInWithPassword(server: String, user: String, password: String) {
         val base = normalise(server)
-        run("Signing in…") {
+        // one at a time: Sign in pressed twice asked twice; and Back while it asks is a no, whatever the answer (4s8)
+        if (asking != null) return
+        val mine = Any(); asking = mine
+        run("Signing in…") { try {
             val body = JSONObject().put("Username", user).put("Pw", password)
             val (code, text) = http("POST", "$base/Users/AuthenticateByName", null, body.toString())
             if (code == 401) throw IOException("Wrong username or password")
             if (code !in 200..299) throw IOException("HTTP $code")
+            synchronized(this) { if (asking !== mine) return@run; asking = null }
             finishSignIn(base, JSONObject(text))
-        }
+        } finally { if (asking === mine) asking = null } }
     }
+    /** The password sign-in the server is being asked about now. */
+    @Volatile private var asking: Any? = null
 
     fun startQuickConnect(server: String) {
         val base = normalise(server)
@@ -109,7 +115,8 @@ class AccountSync(private val app: App) {
         }
     }
 
-    fun cancelQuickConnect() { qcJob?.cancel(); qcJob = null; quickCode = null }
+    /** Out of a sign-in step, by code or by password: what is being asked is not wanted any more. */
+    fun cancelQuickConnect() { qcJob?.cancel(); qcJob = null; quickCode = null; synchronized(this) { if (asking != null) { asking = null; busy = false } } }
 
     fun signOut() {
         // a station, a Jam and the open line are this account's: left now, without a restart (3s4)

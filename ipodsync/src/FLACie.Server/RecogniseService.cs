@@ -37,7 +37,14 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
     public void Prime(UserSession s)
     {
         if (s.Jellyfin is null || s.Library.Songs.Count == 0) return;
-        lock (gate) { latest = s; if (running || Clock() < restUntil) return; running = true; }
+        lock (gate)
+        {
+            latest = s;
+            if (running || Clock() < restUntil) return;
+            // every song that starts comes by here: a library that was gone through and has not changed is left alone
+            if (store is not null && DateTime.UtcNow < lookAgain && looked is not null && looked.TryGetTarget(out var l) && ReferenceEquals(l, s.Library)) return;
+            running = true;
+        }
         _ = Task.Run(async () =>
         {
             try { await Work(); }
@@ -50,15 +57,40 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
 
     /// <summary>A song's file is done when it has hashes, or it couldn't be read within the last day (27 songs Jellyfin couldn't give once were never
     /// tried again: an empty file is tried again a day on).</summary>
-    static bool Done(string f) => File.Exists(f) && (new FileInfo(f).Length > 64 || File.GetLastWriteTimeUtc(f) > DateTime.UtcNow.AddDays(-1));
+    bool Done(Track t) => Look(t) is not null;
+
+    /// <summary>What a song's file said, kept for a day: with 14,000 songs, asking the disk about each of them again for every song that starts
+    /// kept the server busy for nothing (27 Dec: 11 times in one minute). Only <see cref="Work"/> uses it, one at a time.</summary>
+    readonly Dictionary<string, (bool Real, DateTime Until)> seen = [];
+    WeakReference<Library>? looked;
+    DateTime lookAgain;
+    /// <summary>How many files the disk was asked about, for the tests.</summary>
+    public int FilesLookedAt { get; private set; }
+
+    /// <summary>True: it has hashes. False: it was tried within the last day and has none. Null: still to do.</summary>
+    bool? Look(Track t)
+    {
+        var now = DateTime.UtcNow;
+        if (seen.TryGetValue(t.Path, out var k) && now < k.Until) return k.Real;
+        FilesLookedAt++;
+        var f = new FileInfo(Path.Combine(SongsDir, FileName(t.Path)));
+        if (!f.Exists) return null;
+        var real = f.Length > 64;
+        var until = real ? now.AddDays(1) : f.LastWriteTimeUtc.AddDays(1);
+        if (until <= now) return null;
+        seen[t.Path] = (real, until);
+        return real;
+    }
 
     async Task Work()
     {
         Directory.CreateDirectory(SongsDir);
         LoadStores();
         var s = latest!;
-        var songs = s.Library.Songs.Where(t => t.Source is TrackSource.Jellyfin or TrackSource.Nas).ToList();
-        var done = songs.Count(t => Done(Path.Combine(SongsDir, FileName(t.Path))));
+        var library = s.Library;
+        var stopped = false;
+        var songs = library.Songs.Where(t => t.Source is TrackSource.Jellyfin or TrackSource.Nas).ToList();
+        var done = songs.Count(Done);
         Progress = (done, songs.Count, true);
         var added = 0; var addedReal = 0;
         // songs that couldn't be read one after another: Jellyfin is down or the session's sign-in ran out. Stop (and take back the empty files
@@ -66,8 +98,8 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         var failing = new List<string>();
         foreach (var t in songs)
         {
+            if (Done(t)) continue;
             var f = Path.Combine(SongsDir, FileName(t.Path));
-            if (Done(f)) continue;
             await activity.WaitIdleAsync(TimeSpan.FromSeconds(3), CancellationToken.None);   // whole files: never beside a song someone is hearing
             var hashes = await (ReadHashes ?? HashesOf)(latest ?? s, t);
             using (var w = new BinaryWriter(File.Create(f))) { w.Write(t.Path); var b = FingerprintStore.Pack(hashes ?? []); w.Write(b.Length); w.Write(b); }
@@ -78,6 +110,7 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
                 if (failing.Count >= 20)
                 {
                     foreach (var x in failing) try { File.Delete(x); } catch (IOException) { }
+                    stopped = true;
                     lock (gate) restUntil = Clock() + RestAfterStop;
                     log.LogWarning("Fingerprinting: 20 songs in a row couldn't be read; stopped, tried again in {Min} minutes", RestAfterStop.TotalMinutes);
                     break;
@@ -90,7 +123,8 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         }
         // only songs with hashes need adding to the index (an unreadable song tried again changes nothing in it)
         if (addedReal > 0 || store is null) Grow();
-        var real = songs.Count(t => new FileInfo(Path.Combine(SongsDir, FileName(t.Path))) is { Exists: true, Length: > 64 });
+        var real = songs.Count(t => Look(t) == true);
+        if (!stopped) lock (gate) { looked = new(library); lookAgain = DateTime.UtcNow.AddDays(1); }
         Progress = (done, songs.Count, false);
         // nearly every song has a version 3 fingerprint WITH hashes: the first version's index goes (its ~250 MB in memory and on disk)
         if (real >= songs.Count * 0.98 && (oldStore is not null || Directory.Exists(OldSongsDir)))

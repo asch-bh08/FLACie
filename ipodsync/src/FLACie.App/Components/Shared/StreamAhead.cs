@@ -30,10 +30,12 @@ public sealed class StreamAhead(IJSRuntime js, string kind) : IAsyncDisposable
         var list = rows.ToList();
         var keys = list.Select(r => r.Key).ToHashSet();
         foreach (var k in asks.Keys) if (!keys.Contains(k)) asks.TryRemove(k, out _);
-        foreach (var (k, a) in list) asks[k] = async ct => { try { await a(ct); } catch (Exception) { /* nothing plays ahead; the tap asks again */ } };
+        foreach (var (k, a) in list) asks[k] = async ct => { try { var t = a(ct); await t; if (t is Task<string?> { Result: { Length: > 0 } url } && !ct.IsCancellationRequested) await js.InvokeVoidAsync("flacie.aheadReady", ct, k, url); } catch (Exception) { /* nothing plays ahead; the tap asks again */ } };
         Queue.Retain(keys);
         // rows the browser reported before they were registered here: the screen as last seen counts for them
-        Seen(lastSeen);
+        if (lastSeen.Any(keys.Contains)) Seen(lastSeen);
+        // the browser has not said yet which rows are on screen: the first three are, and their links are asked for a round trip sooner (4r7)
+        else Queue.Show([.. list.Take(3).Select(r => r.Key)]);
     }
     volatile string[] lastSeen = [];
 

@@ -55,4 +55,21 @@ public class FingerprintRestTests
         await Until(() => { rec.Prime(me); return Ids().Count == 4; });
         Assert.Contains("/m/new.flac", Ids()); Assert.Equal(4, Count(read));   // the others were not read again
     }
+
+    /// <summary>Every song that starts asks for it (4u0): only a changed library may cost the disk anything.</summary>
+    [Fact]
+    public async Task A_library_that_did_not_change_is_not_looked_through_again()
+    {
+        var (_, me, _) = Make(40, readable: true);
+        var rec = new RecogniseService(new JellyfinClient(new HttpClient(), "dev"), null!, new DataPaths(Directory.CreateTempSubdirectory("flacie-look").FullName), new PlaybackActivity(), NullLogger<RecogniseService>.Instance);
+        rec.ReadHashes = (_, t) => Task.FromResult<List<Fingerprint.Hash>?>([.. Enumerable.Range(0, 50).Select(i => new Fingerprint.Hash((uint)i, i))]);
+        rec.Prime(me);
+        await Until(() => rec.Progress is { Done: 40, Running: false });
+        var before = rec.FilesLookedAt;
+        for (var i = 0; i < 11; i++) { rec.Prime(me); await Task.Delay(30); }
+        Assert.Equal(before, rec.FilesLookedAt);
+        me.AddDownloaded([new Track("/m/new.flac", "New", "A", "Album N", "A", 1, 1, 200_000, 2000, null, 0, TrackSource.Jellyfin, "/m/new.flac")]);
+        await Until(() => { rec.Prime(me); return rec.Progress is { Done: 41, Running: false }; });
+        Assert.InRange(rec.FilesLookedAt - before, 1, 5);   // the new one, not the forty
+    }
 }

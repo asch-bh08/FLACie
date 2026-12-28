@@ -10,26 +10,32 @@ namespace FLACie.Server;
 /// Now: asks that come while a wait is on are folded into it; the wait lasts till Jellyfin's scan is over; then one scan covers everything that arrived.
 /// </summary>
 public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func<JellyfinAccount, Task> start, TimeSpan? settle = null, TimeSpan? poll = null, TimeSpan? minGap = null,
-    Func<JellyfinAccount, IReadOnlyCollection<string>, Task>? startFolders = null)
+    Func<JellyfinAccount, IReadOnlyCollection<string>, Task>? startFolders = null, Func<bool>? listening = null, TimeSpan? quiet = null, TimeSpan? maxHold = null)
 {
     sealed class Server { public int Waiting; public JellyfinAccount? Account; public JellyfinAccount? Worked;   // the last account Jellyfin let start a scan
-         public long LastStart = long.MinValue / 2;
+         public long LastStart = long.MinValue / 2, LastAsk; public bool Soon;
         // the folders the asks so far landed in; Whole once an ask came with none (then the whole library is scanned, as before)
         public readonly object Sync = new(); public HashSet<string> Folders = new(StringComparer.Ordinal); public bool Whole; }
     readonly ConcurrentDictionary<string, Server> servers = new();
     readonly TimeSpan settle = settle ?? TimeSpan.FromSeconds(15);   // as before: the file lands, then the scan is asked for
     readonly TimeSpan poll = poll ?? TimeSpan.FromSeconds(10);
     readonly TimeSpan minGap = minGap ?? TimeSpan.FromMinutes(1);   // never more often than before (once a minute), even when Jellyfin's tasks can't be read
+    // a run of downloads is looked at once it is over, and not beside a song someone hears (27 Dec: 12 minutes of re-checks for about 50 songs, one a
+    // minute). The songs are in their owner's library before that; it is never put off longer than this
+    readonly TimeSpan quiet = quiet ?? TimeSpan.Zero, maxHold = maxHold ?? TimeSpan.FromMinutes(10);
     const int MaxPolls = 360;   // an hour: past it, scan anyway (a stuck task shouldn't keep songs out for good)
 
     /// <summary>The wait now running for a server, if any (tests).</summary>
     public Task? Last { get; private set; }
 
-    /// <summary>A file landed (its path under the downloads share, e.g. "music/Artist/Song.flac"), or something changed somewhere (no file).</summary>
-    public void Ask(JellyfinAccount a, string? file = null)
+    /// <summary>A file landed (its path under the downloads share, e.g. "music/Artist/Song.flac"), or something changed somewhere (no file). <paramref name="soon"/>: a file was
+    /// swapped for a better one, and Jellyfin still points at the old one: not held back.</summary>
+    public void Ask(JellyfinAccount a, string? file = null, bool soon = false)
     {
         var s = servers.GetOrAdd(a.Server.TrimEnd('/'), _ => new Server());
         s.Account = a;
+        Interlocked.Exchange(ref s.LastAsk, Environment.TickCount64);
+        if (soon) Volatile.Write(ref s.Soon, true);
         lock (s.Sync) { if (FolderOf(file) is { } f) s.Folders.Add(f); else s.Whole = true; }
         if (Interlocked.Exchange(ref s.Waiting, 1) == 1) return;   // a wait is on: its scan will find this file too
         Last = Task.Run(() => Run(s));
@@ -44,6 +50,9 @@ public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func
         try
         {
             await Task.Delay(settle);
+            var began = Environment.TickCount64;
+            while (tries == 0 && !Volatile.Read(ref s.Soon) && Environment.TickCount64 - began < maxHold.TotalMilliseconds
+                && (Environment.TickCount64 - Interlocked.Read(ref s.LastAsk) < quiet.TotalMilliseconds || listening?.Invoke() == true)) await Task.Delay(poll);
             for (var i = 0; i < MaxPolls; i++)
             {
                 bool busy;
@@ -53,6 +62,7 @@ public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func
             }
             var since = Environment.TickCount64 - Interlocked.Read(ref s.LastStart);
             if (since < (long)minGap.TotalMilliseconds) await Task.Delay(TimeSpan.FromMilliseconds(minGap.TotalMilliseconds - since));
+            Volatile.Write(ref s.Soon, false);
             Volatile.Write(ref s.Waiting, 0);   // files from here on wait for the next scan
             Interlocked.Exchange(ref s.LastStart, Environment.TickCount64);
             lock (s.Sync) { folders = [.. s.Folders]; whole = s.Whole || startFolders is null || folders.Length == 0; s.Folders.Clear(); s.Whole = false; }
@@ -117,5 +127,6 @@ public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func
             var paths = JellyfinPaths(await jf.GetAsync(a, "/Library/VirtualFolders"), folders);
             if (paths.Count == 0) { await jf.PostAsync(a, "/Library/Refresh", null); return; }
             await jf.PostAsync(a, "/Library/Media/Updated", new JsonObject { ["Updates"] = new JsonArray([.. paths.Select(p => (JsonNode)new JsonObject { ["Path"] = p, ["UpdateType"] = "Created" })]) });
-        });
+        },
+        listening: () => PlaybackActivity.Current?.Busy == true, quiet: TimeSpan.FromSeconds(45));
 }

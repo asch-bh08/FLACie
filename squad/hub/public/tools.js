@@ -39,6 +39,7 @@ export function tools({ act, api, repo }) {
     const h = el('h2', { className: 'display' }), l = el('h2', { className: 'section' }); title(h, 'Check the app'); title(l, 'Started here');
     root.replaceChildren(el('div', { className: 'lsum' }, h, el('p', { className: 'soft' }, d.on ? 'Always on the newest shared code. Checks change nothing for anyone.' : 'The PC that does this is off.')),
       el('div', { className: 'tcards' },
+        el('article', { className: 'tcard' }, el('h3', {}, 'Point at it'), el('p', { className: 'soft' }, 'Press a spot in a screenshot and the button or label there is cut out large. One press copies it all for a chat.'), el('a', { className: 'btn', href: '/hub/clip.html' }, icon('image'), 'Open it')),
         card('picture', 'image', 'Picture of a page', 'The website at any size, with a made-up library.', 'Take it', el('div', { className: 'tpicks' }, choose('page', 'Page', d.pages), choose('size', 'Size', d.sizes))),
         card('sizes', 'swap', 'Every page at every size', 'Finds anything cut off or overlapping, from the smallest phone to a big screen. Up to an hour.', 'Check the sizes'),
         card('tests', 'check', 'All tests', 'Website, server and phone. 25 to 50 minutes.', 'Run the tests'),

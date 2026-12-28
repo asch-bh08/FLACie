@@ -759,7 +759,7 @@ fun TrackRow(
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
     // an album's song that is no file here: once it can be heard its row says what it streams as (4l8)
     val coming = index != null && com.ipodemu.library.TapToEar.byName(t)
-    val heard = if (coming) rememberHeard(t.title, t.artist, albumHearing) else null
+    val heard = if (coming) rememberHeard(t.title, t.artist, albumHearing, t.path) else null
     // on an album's page a song whose file is in looks like every other one: no Streaming badge, no "Recently downloaded" (4l8); a download that runs still says so
     val quiet = LocalQuietCloud.current
     val tagged = !coming && isTagged(t, showNew = !quiet && !badgeShown && look == null, showRecent = !quiet)
@@ -1062,7 +1062,7 @@ internal fun playlistPicker(app: App, nav: PlayerNav, t0: Track): SheetSpec {
 }
 
 @Composable
-private fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: () -> Unit) {
+internal fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: () -> Unit) {
     val sc = LocalScheme.current
     var text by remember { mutableStateOf(renaming ?: "") }
     val fr = remember { FocusRequester() }
@@ -1071,6 +1071,9 @@ private fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: (
     val shortScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
     val pop = rememberPopMove(onDismiss)
     @Suppress("NAME_SHADOWING") val onDismiss = pop.close
+    // once: the box takes a moment to go, and a second press made a second playlist (4s8)
+    val saved = remember { booleanArrayOf(false) }
+    fun save() { if (text.isNotBlank() && !saved[0]) { saved[0] = true; onDone(text.trim()); onDismiss() } }
     BackHandler { onDismiss() }
     Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .67f * pop.u.value)) }.imePadding().pointerInput(Unit) { detectTapGestures { onDismiss() } }, contentAlignment = if (shortScreen) Alignment.TopCenter else Alignment.Center) {
         Column(
@@ -1080,15 +1083,15 @@ private fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: (
         ) {
             Txt(if (renaming != null) "Rename playlist" else "New playlist", size = if (shortScreen) 18f else 20f, weight = FontWeight.Bold)
             BasicTextField(
-                text, { text = it }, singleLine = true, cursorBrush = SolidColor(sc.accent),
+                text, { text = com.ipodemu.library.PlaylistNames.typed(text, it) }, singleLine = true, cursorBrush = SolidColor(sc.accent),
                 textStyle = TextStyle(fontFamily = DesignFonts.sans, color = sc.onBg, fontSize = 16.sp),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (text.isNotBlank()) { onDone(text.trim()); onDismiss() } }),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(if (shortScreen) 10.dp else 14.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.align(Alignment.End)) {
                 GlossPill("Cancel", onDismiss)
-                GlossPill(if (renaming != null) "Save" else "Create", { if (text.isNotBlank()) { onDone(text.trim()); onDismiss() } }, primary = true)
+                GlossPill(if (renaming != null) "Save" else "Create", { save() }, primary = true)
             }
         }
     }
@@ -2144,7 +2147,7 @@ private fun NewPlaylistRow(nav: PlayerNav, withField: Boolean = true) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (withField) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             androidx.compose.foundation.text.BasicTextField(
-                name, { name = it }, singleLine = true,
+                name, { name = com.ipodemu.library.PlaylistNames.typed(name, it) }, singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = sc.onBg, fontSize = 16.sp, fontFamily = DesignFonts.sans),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(sc.accent),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
@@ -2207,7 +2210,7 @@ private fun NewPlaylistTile() {
     LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         androidx.compose.foundation.text.BasicTextField(
-            name, { name = it }, singleLine = true,
+            name, { name = com.ipodemu.library.PlaylistNames.typed(name, it) }, singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(color = sc.onBg, fontSize = 15.sp, fontFamily = DesignFonts.sans),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(sc.accent),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
@@ -2809,6 +2812,7 @@ private fun CatalogSongPage(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerS
     val owned = remember(libRev) { app.library.findSong(s.title, s.artist) }
     val status = remember(libRev) { app.library.downloads[app.library.songKey(s.artist, s.title)] }
     var year by remember(s) { mutableStateOf(s.year) }
+    LaunchedEffect(s, owned == null) { if (owned == null) app.library.streamAhead(com.ipodemu.library.Library.StreamRow(s.artist, s.title, s.durationMs)) }   // its Play starts at once (4r7)
     LaunchedEffect(s) { if (year.isBlank()) year = withContext(Dispatchers.IO) { try { WebCatalog.yearOf(s) } catch (_: Exception) { "" } } }
     Column(Modifier.fillMaxSize()) {
         TopBar("", nav, showBack = true)
@@ -5073,7 +5077,7 @@ fun ratingSheet(app: App, t: Track): SheetSpec {
 object RecentSearches {
     fun add(list: List<String>, query: String): List<String> {
         val q = query.trim()
-        if (q.length < 2) return list
+        if (q.length < 2 || q.length > 200) return list   // (a pasted page is no search to keep, and these go up with the account)
         return listOf(q) + list.filter { !it.equals(q, ignoreCase = true) && !q.startsWith(it, ignoreCase = true) }.take(9)
     }
 }
@@ -5197,7 +5201,7 @@ private val albumHearing = kotlinx.coroutines.sync.Semaphore(3)
 
 /** What a missing song would play as, once FLACie Web has found it (4l8): asked while its row is on screen, three times at most; null until then. */
 @Composable
-private fun rememberHeard(title: String, artist: String, gate: kotlinx.coroutines.sync.Semaphore): com.ipodemu.library.TapToEar.Info? {
+private fun rememberHeard(title: String, artist: String, gate: kotlinx.coroutines.sync.Semaphore, plays: String? = null): com.ipodemu.library.TapToEar.Info? {
     val app = LocalApp.current
     val online = rememberOnline()
     val track = remember(title, artist, online) { otherSongs(app)?.invoke(com.ipodemu.library.RadioStations.Song(title, artist, 0)) } ?: return null
@@ -5209,8 +5213,10 @@ private fun rememberHeard(title: String, artist: String, gate: kotlinx.coroutine
             if (tries > 1) delay(1_500)   // (the server looks on past its first answer, so the next one often has it)
             gate.acquire()
             val got = try { web.hasStreamOrStop(artist, title, 0) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } finally { gate.release() }
-            if (got != null) { com.ipodemu.library.TapToEar.remember(track, got); info = got }
+            if (got != null) { com.ipodemu.library.TapToEar.remember(track, got); info = got; com.ipodemu.library.TapToEar.found(com.ipodemu.library.aheadKey(artist, title), got, System.currentTimeMillis()) }
         }
+        // its first bytes too, while the row is on the screen and the line is free: its tap then starts from the phone (4r7)
+        if (info != null && plays != null && !com.ipodemu.library.TapWarm.paid()) { gate.acquire(); try { com.ipodemu.library.TapToEar.warm?.invoke(plays) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } finally { gate.release() } }
     }
     return info
 }

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101416">
+<meta name="robots" content="noindex">
+<title>Screenshot tool</title>
+<link rel="icon" href="/hub/logo.png">
+<link rel="stylesheet" href="/hub/app.css">
+<link rel="stylesheet" href="/hub/clip.css">
+</head>
+<body>
+<main id="clip">
+<div class="top"><h1 class="display">Point at <em>it</em></h1><a class="btn" href="/hub/#tools">Back to the Hub</a></div>
+<p class="soft" id="how">Paste a screenshot, or take one. Then press what you mean: the button, label or cover there is cut out large.</p>
+<div id="pics"></div>
+<section id="cutouts" hidden><h2 class="section">Cut out</h2><ol></ol></section>
+<footer hidden><button type="button" class="btn primary" id="copy">Copy everything</button><button type="button" class="btn" id="save">Save as a picture</button><button type="button" class="btn quiet" id="again">Start again</button><p role="status" id="say"></p></footer>
+<input type="file" accept="image/*" id="file" hidden>
+</main>
+<script type="module" src="/hub/clip.js"></script>
+</body>
+</html>

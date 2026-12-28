@@ -1782,6 +1782,36 @@ window.flacie = (() => {
   document.addEventListener("pointermove", (e) => { if (pressing && Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > 8) pressEnd(false); }, { passive: true });
   document.addEventListener("pointerup", () => pressEnd(true), { passive: true, capture: true });
   document.addEventListener("pointercancel", () => pressEnd(false), { passive: true });
+  // A service's song (4r7): its row's address comes as soon as its link is found (aheadReady), and as the finger goes down a second player opens it, silent. The tap itself goes
+  // to the server and back before the player is told; by then the song's start is on its way, and Chromium gives it to the player too: one trip along the line instead of two, and
+  // nothing is read twice. Opened for a press only. Other browsers share nothing between two players, so there it is left.
+  const readyRows = new Map(), starts = new Map(), shares = /Chrome\//.test(navigator.userAgent);
+  const PLAYS = ".card-open, .open-song, .k-play, .sc-play, .sc-go, .sr-go, .detail-play, .track-main";
+  let startsSoon = null;
+  const startRead = (u) => {
+    if (!shares || starts.has(u) || audio.src.endsWith(u)) return;
+    const el = document.createElement("audio"), st = { here: false, then: null }, here = () => { st.here = true; st.then?.(); };
+    el.preload = "metadata"; el.muted = true; el.addEventListener("loadedmetadata", here, { once: true }); el.addEventListener("error", here, { once: true });
+    starts.set(u, st); el.src = u; window.__flacieStarts = (window.__flacieStarts || 0) + 1;
+    setTimeout(() => { starts.delete(u); el.removeAttribute("src"); el.load(); }, 6000);
+  };
+  // the player opens the song once its start is here (half a second at most): asked for before that, it would go along the line for it once more
+  const onceStarted = (u, open) => {
+    const st = starts.get(u); if (!st || st.here) return open();
+    audio.pause(); audio.removeAttribute("src"); audio.load();
+    const mine = pendingLoad = setTimeout(open, 500); st.then = () => { if (pendingLoad === mine) { clearTimeout(mine); open(); } };
+  };
+  const startEnd = (go) => { const p = startsSoon; startsSoon = null; if (p) { clearTimeout(p.timer); if (go) startRead(p.u); } };
+  document.addEventListener("pointerdown", (e) => {
+    startEnd(false); if (e.button || !e.isPrimary || !e.target?.closest?.(PLAYS)) return;
+    const song = e.target.closest("[data-song]")?.dataset.song, u = readyRows.get(e.target.closest("[data-ahead-key]")?.dataset.aheadKey) || (song?.startsWith("/api/stream?") ? song : "");
+    if (!u) return;
+    if (e.pointerType === "mouse") return startRead(u);
+    startsSoon = { u, x: e.clientX, y: e.clientY, timer: setTimeout(() => startEnd(true), 40) };
+  }, { passive: true, capture: true });
+  document.addEventListener("pointermove", (e) => { if (startsSoon && Math.hypot(e.clientX - startsSoon.x, e.clientY - startsSoon.y) > 8) startEnd(false); }, { passive: true });
+  document.addEventListener("pointerup", () => startEnd(true), { passive: true, capture: true });
+  document.addEventListener("pointercancel", () => startEnd(false), { passive: true });
   let pre = null, preTok = 0, preTimer = 0;
   const dropPre = () => { pre = null; };
   const prefetch = (u) => {
@@ -1866,7 +1896,7 @@ window.flacie = (() => {
       const now = performance.now(), gap = now - lastLoadAt, burst = gap < 500;
       lastLoadAt = now;
       if (pendingLoad) { clearTimeout(pendingLoad); pendingLoad = 0; }
-      if (burst) { audio.pause(); audio.removeAttribute("src"); audio.load(); pendingLoad = setTimeout(open, Math.min(800, Math.max(150, gap * 1.6))); } else open();
+      if (burst) { audio.pause(); audio.removeAttribute("src"); audio.load(); pendingLoad = setTimeout(open, Math.min(800, Math.max(150, gap * 1.6))); } else onceStarted(url, open);
       nextFor = nextUrl || "";   // the graphs load their copy of it once this song's copy is in place (syncTwin)
       prefetch(nextUrl);   // after the new source is set (or the old one cleared): "can play" then means this song
     },
@@ -2803,6 +2833,8 @@ window.flacie = (() => {
       mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ahead", "data-ahead-key"] });
       scan();
     },
+    // a row's song can be played now, from this address (StreamAhead.cs)
+    aheadReady(key, url) { if (readyRows.size > 400) readyRows.clear(); readyRows.set(key, url); },
     aheadStop(group) { if (aheads[group]) aheads[group].stop(); },
     // a grid of tiles that draws only the rows on or near the screen (Albums, Artists: TileGridBase.cs). Tells the server the grid's columns (the page's
     // own layout decides them, as many as fit), the distance from one row's top to the next, and the rows to draw: the screen's rows and one screen more

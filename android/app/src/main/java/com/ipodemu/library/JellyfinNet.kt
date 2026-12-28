@@ -63,6 +63,10 @@ object JellyfinNet {
     }
     /** The songs' own calls ([streamsOver]). */
     val streams: OkHttpClient by lazy { streamsOver(client) }
+    /** The songs that come through FLACie Web from a service ([TapToEar]): connections of their own, so the library's spare ones are not counted as theirs (4r7). */
+    val webStreams: OkHttpClient by lazy { streamsOver(client) }
+    /** A connection to FLACie Web that stands open for the next service's song. */
+    fun spareWeb(web: String) = spare(web, webStreams, want = 1, path = "/healthz")
 
     /**
      * A song's connection ends with the song when it is cut off, so each tap made a new secure one first: some 110 ms of a tap's wait on a real phone, more
@@ -74,15 +78,15 @@ object JellyfinNet {
         .connectTimeout(com.ipodemu.playback.StreamTimeouts.CONNECT_MS.toLong(), TimeUnit.MILLISECONDS)
         .readTimeout(com.ipodemu.playback.StreamTimeouts.READ_MS.toLong(), TimeUnit.MILLISECONDS).build()
 
-    @Volatile private var spareAsked = 0L
+    private val spareAsked = java.util.Collections.synchronizedMap(java.util.WeakHashMap<OkHttpClient, Long>())
 
     /** Opens connections to [server] until [want] stand open: one for the next song, one for its jump over the cover ([com.ipodemu.playback.CoverSkip]). Never waits; no answer is no harm. */
-    fun spare(server: String, songs: OkHttpClient = streams, now: Long = System.nanoTime() / 1_000_000, want: Int = 2) {
+    fun spare(server: String, songs: OkHttpClient = streams, now: Long = System.nanoTime() / 1_000_000, want: Int = 2, path: String = "/System/Ping") {
         val missing = want - songs.connectionPool.idleConnectionCount()
-        if (server.isBlank() || missing <= 0 || now - spareAsked in 0 until SPARE_EVERY_MS) return
-        spareAsked = now
+        if (server.isBlank() || missing <= 0 || spareAsked[songs]?.let { now - it in 0 until SPARE_EVERY_MS } == true) return
+        spareAsked[songs] = now
         try {
-            repeat(missing) { songs.newCall(Request.Builder().url(server.trimEnd('/') + "/System/Ping").build()).enqueue(object : Callback {
+            repeat(missing) { songs.newCall(Request.Builder().url(server.trimEnd('/') + path).build()).enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) { }
                 override fun onResponse(call: Call, response: Response) { try { response.use { it.body?.bytes() } } catch (_: IOException) { } }
             }) }

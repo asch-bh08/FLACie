@@ -29,7 +29,7 @@ h1:focus, h1:focus-visible, [tabindex="-1"]:focus { outline: none; }
 [hidden] { display: none !important; }
 h1 { font-size: 30px; line-height: 1.15; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
 /* A very long word (a name, an address) breaks and the page stays in the window; headings and ledes also shrink with their box (4t2) */
-main.content { overflow-wrap: break-word; }
+main.content { overflow-wrap: break-word; } main.content .stat { overflow-wrap: normal; }
 main.content :is(h1, h2, h3, .sub) { overflow-wrap: anywhere; }
 h2 { font-size: 18px; margin: 0; }
 code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-size: .9em; }

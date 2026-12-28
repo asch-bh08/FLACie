@@ -417,10 +417,10 @@ async function sweepSize(win, [size, w, h], found, shots) {
   }
   if (flag('look-shots')) await waiting(win, look);
 }
-/** Two walks of one build must give one picture: the song stands at one place, and what Home draws by chance is hidden (28 Dec, 4u2). */
+/** Two walks of one build must give one picture: the song stands at one place, and what is drawn by chance or by the clock is hidden: Home's random picks and greeting, the stations' songs, times (28 Dec, 4u2). */
 async function still(page) {
   await page.evaluate(() => {
-    if (!document.getElementById('look-still')) { const s = document.createElement('style'); s.id = 'look-still'; s.textContent = '.htri-grid > :not(.htri-grid-head) { visibility: hidden !important }'; document.head.append(s); }
+    if (!document.getElementById('look-still')) { const s = document.createElement('style'); s.id = 'look-still'; s.textContent = '.htri-grid > :not(.htri-grid-head), .htri-hi, .st-tile-now, .onair-text small, .dv-when, .jf-head small { visibility: hidden !important }'; document.head.append(s); }
     if (document.querySelector('.player [data-key=play]')?.getAttribute('aria-label') !== 'Pause') window.flacie?.seek?.(1);
   }).catch(() => { });
   await page.waitForTimeout(250);

@@ -121,7 +121,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      matrix: { station: ["KISS DANCE", "Groove Salad"] }
+      matrix: { station: ["KISS DANCE", "KISSTORY"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

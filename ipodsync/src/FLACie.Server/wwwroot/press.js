@@ -87,10 +87,15 @@
     // anything drawn outside the player's bar (its clock ticks by itself) is an answer, in Now Playing and dialogs too, which stand outside the page (a side chosen
     // there stayed dim for five seconds, 28 Dec, 4u2), and so is the song's name in the tab
     const ticks = (n) => player?.contains(n) || !!(n.nodeType === 1 ? n : n.parentElement)?.closest(".ls-times, .ls-side-times, .ls-lyrics, .menu-soon");
-    mo = new MutationObserver((ms) => { if (ms.some((m) => m.target !== b && !ticks(m.target) && !(m.type === "attributes" && m.attributeName === "style") || m.target === b && m.attributeName !== "data-wait" && m.attributeName !== "style")) over(); });
     b.dataset.wait = ""; stop = setTimeout(over, 5000);
-    // (what the press itself changes in this frame is not the answer)
-    requestAnimationFrame(() => { if (on !== b) return; mo?.observe(document.head, { childList: true, subtree: true, characterData: true }); mo?.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "aria-expanded", "aria-pressed", "disabled"] }); });
+    // Watched from the press on: a near server answers within the same frame, and the tab stayed dim (28 Dec, 4u2). What the press itself changes is not the
+    // answer: until it has been handled only words and parts coming or going count, and never this page's own shapes.
+    let first = true; const own = (n) => n.nodeType === 1 && n.matches(".menu-soon, .np-soon, .part-soon, .m-ghost, .toast");
+    const answer = (m) => m.type === "characterData" ? !ticks(m.target) : m.type === "childList" && !ticks(m.target) && ![...m.addedNodes, ...m.removedNodes].every(own);
+    const told = (m) => m.type !== "attributes" ? answer(m) : m.target !== b ? !ticks(m.target) && m.attributeName !== "style" : m.attributeName !== "data-wait" && m.attributeName !== "style";
+    mo = new MutationObserver((ms) => { if (ms.some(first ? answer : told)) over(); });
+    const see = { childList: true, subtree: true, characterData: true }; mo.observe(document.head, see); mo.observe(document.body, { ...see, attributes: true, attributeFilter: ["class", "aria-expanded", "aria-pressed", "disabled"] });
+    setTimeout(() => { if (on !== b) return; if (mo.takeRecords().some(answer)) over(); else first = false; });
   }, true);
 })();
 

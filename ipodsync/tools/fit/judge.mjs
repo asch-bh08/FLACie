@@ -2,7 +2,7 @@
 // has to stand (long names, huge numbers, bigger text, the other look). Only true faults, never taste. collectMore() runs in the page; moreFaults() and roleFaults()
 // are plain sums on what it wrote down. test/judge.test.mjs shows each on a made-up wrong page and on a right one.
 export const MORE = {
-  tap: 44,          // small-target  a button or link a finger cannot surely hit: under this many px each way on a touch size (unseen edges that take the tap count)
+  tap: 44,          // small-target  a button or link a finger cannot surely hit: under this many px each way on a touch size, with another one inside those px (unseen edges that take the tap count)
   cover: 2,         // cover-size    covers in one row or grid: this many px off the usual one;  cover-shape: width and height differ by more
   row: 240,         // cover-blurry  /art without s=full is a picture this many px wide (MediaEndpoints) ...
   stretch: 1.4,     //               ... shown wider than this times its own width
@@ -28,14 +28,20 @@ export function collectMore({ np, touch, tokens }) {
 
   // ---- what a finger presses ----
   const targets = [];
+  const PRESS = 'button, a[href], input:not([type=hidden]):not([type=range]), select, [role=button]', press = touch ? [...(np ? root : document.body).querySelectorAll(PRESS)].filter(seen) : [];
   if (touch) for (const e of (np ? all : [...document.body.querySelectorAll('*')].filter(seen))) {   // (the player bar and the tabs stand outside the page)
-    if (!e.matches('button, a[href], input:not([type=hidden]):not([type=range]), select, [role=button]') || e.matches('.bar-progress')) continue;
+    if (!e.matches(PRESS) || e.matches('.bar-progress')) continue;
     if (e.tagName === 'A' && css(e).display === 'inline') continue;   // a link inside running text
     const r = (e.tagName === 'INPUT' && e.closest('label') || e).getBoundingClientRect(); let w = r.width, h = r.height;
     for (const p of ['::before', '::after']) { const s = getComputedStyle(e, p); if (s.content !== 'none' && s.position === 'absolute' && s.pointerEvents !== 'none') { w = Math.max(w, parseFloat(s.width) || 0); h = Math.max(h, parseFloat(s.height) || 0); } }
     if (w >= 43.5 && h >= 43.5) continue;
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     if ([[-21.5, 0], [21.5, 0], [0, -21.5], [0, 21.5]].every(([a, b]) => e.contains(document.elementFromPoint(x + a, y + b)))) continue;
+    // smaller is only wrong where the finger may meet something else: another button in the 44 px round its middle (the same rule as the phone app's check; a letter of an A-Z rail
+    // is slid along, not hit)
+    const near = { l: Math.min(r.left, x - 22), t: Math.min(r.top, y - 22), r: Math.max(r.right, x + 22), b: Math.max(r.bottom, y + 22) };
+    const crowd = press.some((o) => { if (o === e || o.contains(e) || e.contains(o)) return false; const q = o.getBoundingClientRect(); return Math.min(near.r, q.right) - Math.max(near.l, q.left) > 2 && Math.min(near.b, q.bottom) - Math.max(near.t, q.top) > 2; });
+    if (!crowd || text(e).length <= 2 && [...e.parentElement.children].filter((c) => c.tagName === e.tagName && text(c).length <= 2).length >= 10) continue;
     targets.push({ n: name(e), w, h });
   }
 

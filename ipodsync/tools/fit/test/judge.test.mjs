@@ -22,7 +22,7 @@ const RIGHT = doc(`<h1>Albums</h1><h2>New</h2><div class="grid">${[1, 2, 3, 4].m
   <div class="list">${[1, 2, 3, 4].map((i) => `<p class="line" style="margin:0 0 8px">line ${i}</p>`).join('')}</div>`);
 const WRONG = doc(`<h1 style="font-size:41px">Albums</h1><div class="grid">${card(150)}${card(150)}${card(150)}${card(120)}${card(150, 120)}</div>
   <div class="one">${card(400)}</div>
-  <button style="min-height:0;min-width:0;width:38px;height:38px">x</button>
+  <button style="min-height:0;min-width:0;width:38px;height:38px">x</button><button style="min-height:0;min-width:0;width:38px;height:38px">x</button>
   <div style="width:70px;overflow:hidden;white-space:nowrap"><span class="cutme">words that do not fit in here</span></div>
   <div style="height:20px"><span style="display:block">first line of words</span></div><div style="margin-top:-12px"><span style="display:block">second line of words</span></div>
   <div class="list">${[8, 8, 30, 8, 8].map((m, i) => `<p class="line" style="margin:0 0 ${m}px">line ${i}</p>`).join('')}</div>`);

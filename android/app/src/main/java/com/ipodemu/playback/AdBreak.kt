@@ -143,10 +143,13 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
         /** Less than this in, it just gives way to the station. */
         const val BARELY = 35.0
         private const val LOOK_MS = 4_000L
+        private const val FRESH_MS = 8_000L
         private const val RADIO_AGAIN = 6.0
 
         /** When to ask again what is heard: every few seconds, or just as it changes when the station has said that already. */
-        fun lookAgainMs(on: LiveRadio.OnAir?, pos: Double): Long {
+        fun lookAgainMs(on: LiveRadio.OnAir?, pos: Double, /** ms since the station was pressed */ since: Long = Long.MAX_VALUE): Long {
+            // just pressed: until its song and cover are there, as a station names it within half a second of answering (4v5: the next look was four seconds on)
+            if (since < FRESH_MS && (on == null || if (on.title.isBlank()) on.on.isEmpty() else on.artUrl.isEmpty())) return 400L
             val at = listOfNotNull(on?.nextAt, on?.quietAt?.takeIf { on.title.isBlank() && on.on.isEmpty() }?.plus(on.wait)?.takeIf { it > pos }).minOrNull() ?: return LOOK_MS
             return (((at - pos) * 1000).toLong() + 150L).coerceIn(400L, LOOK_MS)
         }

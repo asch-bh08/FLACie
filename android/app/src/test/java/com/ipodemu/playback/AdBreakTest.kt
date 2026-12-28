@@ -140,6 +140,14 @@ class AdBreakTest {
         assertEquals(AdBreak.Tick.Station, covering().tick(10.0, 200.0, true))
     }
 
+    // 28 Dec, 4v5: the song and cover came seconds after the sound: the first ask came too early for an answer, the next one four seconds later
+    @Test fun a_station_just_pressed_is_asked_until_its_song_is_there() {
+        assertEquals(400L, AdBreak.lookAgainMs(null, 0.0, since = 300))
+        assertEquals("the cover follows the name", 400L, AdBreak.lookAgainMs(on("Choice").copy(artUrl = ""), 1.0, since = 1500))
+        assertEquals(4_000L, AdBreak.lookAgainMs(on("Choice").copy(artUrl = "https://x/y.jpg"), 1.0, since = 1500))
+        assertEquals("one that names nothing", 4_000L, AdBreak.lookAgainMs(null, 9.0, since = 9_000))
+    }
+
     @Test fun the_next_look_comes_when_what_is_heard_changes() {
         assertEquals(4_000L, AdBreak.lookAgainMs(on("Choice"), 50.0))
         assertEquals(1_650L, AdBreak.lookAgainMs(on("Choice").copy(nextAt = 51.5), 50.0))

@@ -2117,13 +2117,14 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     @Volatile var onAirPath: String? = null; private set
     private val onAirExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "radio-now").also { it.isDaemon = true } }
     private var onAirLost = 0
+    private var onAirSince = 0L
     private val onAirPoll = object : Runnable {
         override fun run() {
             handler.removeCallbacks(this)
             val t = current
             val id = t?.let { LiveRadio.idOf(it.path) }
             if (t == null || !LiveRadio.isLive(t) || id == null) { if (onAir != null) { onAir = null; onAirPath = null; fire() }; return }
-            if (onAirPath != t.path) { onAir = null; onAirPath = t.path; fire() }
+            if (onAirPath != t.path) { onAir = null; onAirPath = t.path; onAirSince = android.os.SystemClock.elapsedRealtime(); fire() }
             if (!wantsToPlay) return
             val web = com.ipodemu.library.FlacieWebClient(prefs)
             if (!web.available) { handler.postDelayed(this, 8_000L); return }
@@ -2144,7 +2145,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                         AdBreak.Act.COVER -> adBreak.plan?.let { breakWords(it); coverBreak(it, android.os.SystemClock.uptimeMillis()) }
                         AdBreak.Act.NONE -> {}
                     }
-                    handler.removeCallbacks(this); handler.postDelayed(this, AdBreak.lookAgainMs(now, exo.currentPosition / 1000.0).let { if (liveWords && now?.songAt == null) minOf(it, 3_000L) else it })
+                    handler.removeCallbacks(this); handler.postDelayed(this, AdBreak.lookAgainMs(now, exo.currentPosition / 1000.0, android.os.SystemClock.elapsedRealtime() - onAirSince).let { if (liveWords && now?.songAt == null) minOf(it, 3_000L) else it })
                 }
             }
             // an answer that never comes: asked again

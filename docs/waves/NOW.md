@@ -2,4 +2,4 @@
 # Remove your line when you hand off. A line over 2 hours old with no commit since is stale.
 
 OPEN since 26 Dec 19:02: website and beta 149.115 are out. Finished and tested work lands now.
-a1 | 4v9 | Home's first answer lighter | since 28 Dec 17:33
+a1 | 4v8 | Up next on a narrow phone | since 28 Dec 17:38

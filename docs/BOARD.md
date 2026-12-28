@@ -73,65 +73,61 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 67. Tick off finished asks with proof  [4g9, 24 Dec ~01:07]
 68. Hs-1 keeps its own disk space free, every hour  [4f9, 24 Dec ~00:59]
 
-## 1. Your newest asks: first of all (1)
-
-69. Lyrics timing: right without nudging, buttons in reach, finer steps  [3z5, 22 Dec ~20:34]
-
 ## 2. Nearly done: finish, land, into the next beta (2)
 
-70. Theme colour follows the page (cover/station); one motion language, same web and phone  [3u9, 21 Dec ~21:12]
-71. Buttons and text: one way everywhere  [3t3, 21 Dec ~21:06]
+69. Theme colour follows the page (cover/station); one motion language, same web and phone  [3u9, 21 Dec ~21:12]
+70. Buttons and text: one way everywhere  [3t3, 21 Dec ~21:06]
 
 ## 3. What you see: the look, page by page (4)
 
-72. Mobile first: every Android page better, Settings from the mockup  [3r7, 21 Dec ~20:56]
-73. Every page: spacing, grouping, long rows, the See-all/play/arrows row  [3u2, 21 Dec ~21:09]
-74. Remove the full-screen button by Stop (web); declutter; one quick motion set  [3r6, 21 Dec ~20:56]
-75. Professional feel: learn from Spotify, keep FLACie's buttons  [3r3, 21 Dec ~20:56]
+71. Mobile first: every Android page better, Settings from the mockup  [3r7, 21 Dec ~20:56]
+72. Every page: spacing, grouping, long rows, the See-all/play/arrows row  [3u2, 21 Dec ~21:09]
+73. Remove the full-screen button by Stop (web); declutter; one quick motion set  [3r6, 21 Dec ~20:56]
+74. Professional feel: learn from Spotify, keep FLACie's buttons  [3r3, 21 Dec ~20:56]
 
 ## 5. Broken things you would notice (2)
 
-76. Live radio wouldn't play; Lyrics tab bug  [1u4, 2d0]
-77. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
+75. Live radio wouldn't play; Lyrics tab bug  [1u4, 2d0]
+76. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
 ## 6. Features and the back end (5)
 
-78. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
-79. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
-80. Sweep EVERYTHING, even forgotten bits (Listen glow, Import page, Spotify links)  [3t0, 21 Dec ~21:02]
-81. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
-82. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
+77. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
+78. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
+79. Sweep EVERYTHING, even forgotten bits (Listen glow, Import page, Spotify links)  [3t0, 21 Dec ~21:02]
+80. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
+81. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
 
 ## 8. Speed, memory and battery (3)
 
-83. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
-84. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
-85. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
+82. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
+83. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
+84. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-86. Apple CarPlay  [3s0, 21 Dec ~20:57]
-87. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+85. Apple CarPlay  [3s0, 21 Dec ~20:57]
+86. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (10)
 
-88. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
-89. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
-90. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
-91. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
-92. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
-93. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
-94. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
-95. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
-96. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
-97. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
+87. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
+88. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
+89. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
+90. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
+91. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
+92. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
+93. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
+94. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+95. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
+96. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
 
 ## 12. Behind the scenes: checks, tools, private notes (2)
 
-98. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-99. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+97. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+98. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (2)
 
-100. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-101. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+99. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+100. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

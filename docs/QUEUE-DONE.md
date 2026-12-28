@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3z5** [DONE: live and b149.120; 3z5-lyrics-timing green, walk 51494764373] (owner, 22 Dec ~20:34): So: Lyric timing: the early/late buttons scroll out of reach before the next line, the 0.5 s step is too coarse, and synced lyrics should be right without any nudging. Web and phone.
 - [x] **4s1** [DONE: d4ecbbef5, live and b149.120; RadioFindTests, radio-drops walk run 52193443794] (owner, 27 Dec ~17:23): So: Radio lyrics were timed and right, then turned to plain ones during the song: find why, keep them timed, web and phone
 - [x] **4m2** [DONE: 5f82f95b8, live; 4m2-home-lists and 4m7-every-list green in run 52191509129] (owner, 26 Dec ~17:40): So: Home shows only one playlist in the half circle, and it has happened before: find where the others went, bring them back, and a test so it cannot come back
 - [x] **4t3** [DONE: live 28 Dec 00:39 and b149.120; sweep-radio walk 13 of 13, run 52209681365] (owner, 27 Dec ~20:41): So: Now Playing on a station, web and phone: the red line with DAB RADIO and the station's name stands at the top, where DAB RADIO alone is, and no longer above the title; ON AIR is always there, red, with its circle, on every size; the cover gets the room || Takes in 4s9: Now Playing on radio, web and phone: ON AIR stands in the quality label's place and style, the red live circle where Jellyfin's mark stands, and the red ON AIR bar under the cover goes

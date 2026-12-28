@@ -14,7 +14,7 @@ import androidx.compose.ui.text.TextLayoutResult
  *   cut         a button only partly drawn: its box is cut by the box around it (not a list, which scrolls it clear)
  *   outside     a button or words reach past the screen's side, or below its foot outside anything that scrolls
  *   small-tap   a button smaller than 48 x 48 dp (Android's own minimum for a finger)
- *   overlap     two buttons on top of each other (neither inside the other)
+ *   overlap     two buttons on top of each other (neither inside the other), or two texts of one parent (4t2)
  *   squashed    a button with words squeezed to zero width or height by its neighbours
  *   rolls       a button's word squeezed so it has to scroll sideways (the marquee)
  *   small-tap   a button under 44 dp whose 48 dp touch area runs into another button (Compose stretches it otherwise)
@@ -103,6 +103,8 @@ object PhoneFit {
                     }
                 }
             }
+            val said = shown.filter { text(it) != null && !floating(it) }.map { val b = it.boundsInRoot; PhoneSizes.Unit(name(it), it.parent?.id ?: -1, "text", Rect(b.left / c.density, b.top / c.density, b.right / c.density, b.bottom / c.density)) }
+            for (o in PhoneSizes.overWords(said)) out += "overlap | ${c.page} | $o"
             for (i in clickable.indices) for (j in i + 1 until clickable.size) {
                 val a = clickable[i]; val b = clickable[j]
                 if (closes(a) && closes(b)) continue   // (the handle and the X in it do the same)

@@ -38,6 +38,16 @@ object PhoneSizes {
         return out
     }
 
+    /** Words drawn over words: two texts of one parent that share more than 4 x 4 dp (as the web's text-overlap, judge.mjs). Boxes in dp. */
+    fun overWords(words: List<Unit>): List<String> {
+        val out = ArrayList<String>()
+        for ((_, all) in words.groupBy { it.parent }) for (i in all.indices) for (j in i + 1 until all.size) {
+            val a = all[i].at; val b = all[j].at
+            if (minOf(a.right, b.right) - maxOf(a.left, b.left) > 4f && minOf(a.bottom, b.bottom) - maxOf(a.top, b.top) > 4f) out += "${all[i].name} and ${all[j].name} are drawn over one another"
+        }
+        return out
+    }
+
     /** The lines they stand in, left to right. */
     fun rows(units: List<Unit>): List<List<Unit>> {
         val rows = ArrayList<MutableList<Unit>>()

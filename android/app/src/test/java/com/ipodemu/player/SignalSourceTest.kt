@@ -7,6 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assert
 import com.ipodemu.App
 import com.ipodemu.library.Track
 import com.ipodemu.library.TrackSource
@@ -25,6 +28,17 @@ import org.robolectric.annotation.Config
 class SignalSourceTest {
     @get:Rule(order = 0) val screen = BareScreen()
     @get:Rule(order = 1) val rule = createComposeRule()
+
+    /** 28 Dec: in the bar a tap on it unfolded words that were cut off, instead of opening Now Playing. */
+    @Test fun inABarTheChipLeavesTheTapToTheBar() {
+        val t = Track(path = "jellyfin:item/1", title = "Song", artist = "A", album = "B", albumArtist = "A", genre = "", trackNo = 1, discNo = 1, durationMs = 180_000L,
+            year = 2003, isMusic = true, artKey = null, mtime = 0L, size = 30_000_000L, source = TrackSource.JELLYFIN)
+        var says by mutableStateOf(true)
+        rule.setContent { CompositionLocalProvider(LocalApp provides RuntimeEnvironment.getApplication() as App) { SignalLine(PlayerSnap(t, true, false, 0, 0, 1, signal = SignalState.WEAK), says = says) } }
+        rule.onNodeWithContentDescription("Weak signal", substring = true).assert(hasClickAction())
+        rule.runOnUiThread { says = false }
+        rule.onNodeWithContentDescription("Weak signal", substring = true).assert(!hasClickAction())
+    }
 
     @Test fun theMarkStandsBesideTheSignalsChip() {
         val t = Track(path = "jellyfin:item/1", title = "Song", artist = "A", album = "B", albumArtist = "A", genre = "", trackNo = 1, discNo = 1, durationMs = 180_000L,

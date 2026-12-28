@@ -133,7 +133,7 @@ fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Txt(t.title, size = 14f, weight = FontWeight.SemiBold)
                 DjCaptionOr(snap.djCaption) { Txt(t.artist.ifEmpty { t.album }, size = 12f, color = sc.onBgDim) }
-                if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 11f) else DownloadTagLine(t, size = 11f) }
+                if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 11f, says = false) else DownloadTagLine(t, size = 11f) }
             }
             // the round buttons stay small in the slim bar, but each takes a 48 dp touch
             snap.dj?.let { on ->
@@ -586,7 +586,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                         }
                     }
                     // a weak line's chip takes the format's place: on a line of its own it hung over the bar's edge (22 Dec)
-                    if (said == null && away == null) { if (signalShown(snap)) { if (fit.chip || fit.tag) SignalLine(snap, size = 11f) } else if (fit.chip && !com.ipodemu.library.LiveRadio.isLive(t)) FormatChip(remember(t.path) { trackExt(t) }) }
+                    if (said == null && away == null) { if (signalShown(snap)) { if (fit.chip || fit.tag) SignalLine(snap, size = 11f, says = false) } else if (fit.chip && !com.ipodemu.library.LiveRadio.isLive(t)) FormatChip(remember(t.path) { trackExt(t) }) }
                 }
                 if (fit.tag && !signalShown(snap)) DownloadTagLine(t, size = 11f)
                 }

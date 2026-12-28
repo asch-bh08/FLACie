@@ -43,10 +43,10 @@ fun signalShown(snap: PlayerSnap): Boolean = snap.track != null && snap.signal !
  * Why the music may stall, said where the song is (owner, 9 Dec: "…"), as a chip, not a
  * line of plain words (owner, 21 Dec, 3n6 / 3n7): the signal bars and what plays now. A weak signal that dropped the stream to Opus says "OPUS 128K"
  * in amber; no signal, playing the copy on the phone, shows its full specs in red (3n8 / 3o0: "…"). A tap says why and at what
- * quality, under it. Nothing on a good line. Never "…": too long for the room, the words drop and the bars stay.
+ * quality, under it; not in the bars ([says] false): there a tap opens Now Playing as everywhere on them, and the words had no room (28 Dec). Nothing on a good line. Never "…": too long for the room, the words drop and the bars stay.
  */
 @Composable
-fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11f, align: TextAlign = TextAlign.Start, tall: Boolean = false) {
+fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11f, align: TextAlign = TextAlign.Start, tall: Boolean = false, says: Boolean = true) {
     if (!signalShown(snap)) return
     val app = LocalApp.current
     val local = app.player.currentPlaysLocal(); val low = app.player.currentLowQuality()
@@ -55,7 +55,7 @@ fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11
     var open by remember(snap.signal, words) { mutableStateOf(false) }
     var bare by remember(words) { mutableStateOf(false) }
     Column(modifier, horizontalAlignment = if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
-        Row((if (tall) Modifier.lively().fingerBelow().clickable(onClickLabel = "What this means") { open = !open }.wrapContentHeight(Alignment.Top).chipBottom() else Modifier.lively()).clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = .16f)).then(if (tall) Modifier else Modifier.clickable(onClickLabel = "What this means") { open = !open })
+        Row((if (tall) Modifier.lively().fingerBelow().clickable(onClickLabel = "What this means") { open = !open }.wrapContentHeight(Alignment.Top).chipBottom() else Modifier.lively()).clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = .16f)).then(if (tall) Modifier else if (!says) Modifier else Modifier.clickable(onClickLabel = "What this means") { open = !open })
             .padding(horizontal = 6.dp, vertical = 2.dp).semantics(mergeDescendants = true) { contentDescription = (SignalText.short(snap.signal) ?: "") + ", " + words },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (!bare) NoCutText(words, Modifier,

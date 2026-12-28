@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3q2** [DONE: Every account works from the repo's own .claude: the same hooks (no waiting, release still), the save-time skill, ACCOUNT-RULES.md and the squad tools, on any PC; looked at 28 Dec] (owner, 21 Dec ~20:43): So: Make sure all 3 accounts (2 on hs-1, 1 on the NUC) have the right skills, mods and plugins for this work and future work.
 - [x] **4f9** [DONE: The hourly task 'keep space' ran at 00, 01, 02 and 03 on 28 Dec (result 0, 9.6 GB free after); the daily time check is asked for by the runner and has its skill in the repo] (owner, 24 Dec ~00:59): So: hs-1 keeps its own disk space free, every hour; and how the daily time-saving tool is doing
 - [x] **3z5** [DONE: live and b149.120; 3z5-lyrics-timing green, walk 51494764373] (owner, 22 Dec ~20:34): So: Lyric timing: the early/late buttons scroll out of reach before the next line, the 0.5 s step is too coarse, and synced lyrics should be right without any nudging. Web and phone.
 - [x] **4s1** [DONE: d4ecbbef5, live and b149.120; RadioFindTests, radio-drops walk run 52193443794] (owner, 27 Dec ~17:23): So: Radio lyrics were timed and right, then turned to plain ones during the song: find why, keep them timed, web and phone

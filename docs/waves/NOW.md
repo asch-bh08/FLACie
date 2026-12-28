@@ -3,4 +3,4 @@
 
 OPEN since 26 Dec 19:02: website and beta 149.115 are out. Finished and tested work lands now.
 a3 | 4l1 | Speed: tap to sound on a dead line (4q2), closing Now Playing (4n4), the last Home (4l1) | since 27 Dec 15:52
-a1 | 4m1 | Radio in Home's half circle, and the buttons under it (4m1, 4m3) | since 27 Dec 21:12
+a1 | 4v1 | Mockups: 4v0 and the dial (4l9) are out; now 4v1, 4v2, 4v7, then 4u6, 4u7, 4u9 | since 28 Dec 02:28

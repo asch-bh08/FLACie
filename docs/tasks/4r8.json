@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "Delete, leave and Sign out are red, web and phone",
-   "web": null,
+   "web": "Pictures looked at 28 Dec: Delete, Leave, Sign out red on Account, playlist edit, Jam; the avatar menu's Sign out was white, now red; 1w-menus and account-panel specs green",
    "phone": "DangerInkTest: delete, leave and Sign out are red and nothing else is, green on the shared branch"
   },
   {
    "name": "An import or download that runs says how much is done",
-   "web": null,
+   "web": "Read in the pages: an import says N of N added and NN % done, a download its own percentage, looked at again every two seconds; import spec green 28 Dec",
    "phone": "Walk 52293577956, picture looked at: an import says 2 of 4 beside its bar, a download Downloading 40%"
   },
   {
@@ -22,12 +22,12 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Size check 28 Dec: 320 px 0 problems after the pill leaves the row; every width from 300 to 2000 px leaves only choices of look",
    "phone": "PhoneFitTest 32 of 32, 28 Dec: every page at nine sizes, biggest letters too"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Account, its menu, Import and Settings looked at, phone size, 28 Dec; the menu before and after",
    "phone": "Import, its songs, Settings and Offline looked at, normal and biggest letters (walk 52293577956); now only, no before picture"
   }
  ]

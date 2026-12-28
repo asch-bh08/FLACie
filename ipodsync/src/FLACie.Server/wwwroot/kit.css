@@ -107,16 +107,9 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .k-fmt.hires, .badge.fmt.hires, .ls-chip.hires { background: #ffc857; color: var(--k-amber-fg); }
 .k-fmt-dim { opacity: .8; font-variant-numeric: tabular-nums; }
 .badge.cloud.ls-chip, .ls-chip.cloud { background: #12233bcc; color: #6db3ff; }
-/* Jellyfin's mark: as tall as the quality beside it, never taller (the row's height is the cover's), and on its line on the narrowest phone too (4d2) */
-/* Jellyfin's mark in the page's theme colour (4j3); a dark one is lifted until it reads on the chip */
-.badge.ls-chip.ls-from { color: var(--np-accent); }
-@supports (color: oklch(from red max(l, .7) c h)) { .badge.ls-chip.ls-from { color: oklch(from var(--np-accent) max(l, .86) c h); } }
-/* its ground is the page's tone, as the quality's beside it (4k9); --tone itself: --k-tone is worked out at the root, so both kept the first teal on every cover */
+/* its ground is the page's tone (4k9); --tone itself: --k-tone is worked out at the root, so both kept the first teal on every cover */
 .ls-chips > .badge.fmt.ls-chip:not(.hires) { background: var(--tone, var(--k-tone)); color: var(--tonefg, var(--k-tone-fg)); }
-.badge.ls-chip.ls-from { background: var(--tone, var(--k-tone)); padding-block: 0; align-self: stretch; min-height: 19px; flex: none; }
 .jf-mark { display: block; flex: none; }
-/* beside the mark in the smallest windows the letters stand closer, so the quality is whole (its last letter ran out of its chip, 23 Dec) */
-@media (max-width: 360px), (max-height: 430px) { .ls-chips:has(> .ls-from) > .badge.ls-chip.fmt { letter-spacing: 0; } }
 
 /* ---------------------------------------------------------------- card and list row */
 .k-card { border: 1px solid var(--k-rim); border-radius: var(--k-r-card); background: var(--k-glass); }
@@ -283,7 +276,7 @@ html.buffering .play::after { border-radius: calc(var(--k-r-btn) + 3px); }
 .rail a, .rail-tab { font-size: var(--k-type-item); }
 /* a short PC window (app.css drops the side menu to its icons there): keep it to the icons, the word above would be cut off in its 64 px */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 761px) { .app:not(.collapsed) .rail a { font-size: 0; } }
-.rail-label, .badge, .kind-tag, .track-src, .pick-q, .dv-chip { font-family: var(--k-type-label-family), monospace; font-size: var(--k-type-label); }
+.rail-label, .badge, .kind-tag, .pick-q, .dv-chip { font-family: var(--k-type-label-family), monospace; font-size: var(--k-type-label); }
 .card-sub, .dd-label, .track-time, .car-tag, .dv-note { font-size: var(--k-type-meta); }
 h2.section, .dv-h { font-size: var(--k-type-section); }
 .hint, .lib-empty-line, .dj-note { font-size: var(--k-type-body); }
@@ -326,12 +319,46 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .topbar .frame-title[data-roll="wrap"] { white-space: nowrap !important; overflow-wrap: normal; /* fit: ok, left out whole with no room (3l1) */
   /* with a little room its end fades, as the rolling one's does: it was cut through a letter (25 Dec, 4g9) */
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
-/* the library mark on every song row (owner, 12 Dec, 0r): ONE pill, the format and a tick, in the format's colour from the shared tokens
-   (Hi-Res gold, lossy blue) or, for lossless, the page's theme colour (4s6), the same on every page and theme; a song not in the library has none */
-.badge.fmt.k-own.k-own { display: inline-flex; align-items: center; gap: 3px; background: color-mix(in srgb, var(--k-fmt-lossy) 16%, transparent) !important; color: var(--k-fmt-lossy) !important; border: 1px solid color-mix(in srgb, var(--k-fmt-lossy) 40%, transparent) !important; }
-.badge.fmt.k-own.k-own.lossless { background: color-mix(in srgb, var(--accent) 16%, transparent) !important; color: var(--accent-text, var(--accent)) !important; border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important; }
-.badge.fmt.k-own.k-own.hires { background: color-mix(in srgb, var(--k-fmt-hires) 18%, transparent) !important; color: var(--k-fmt-hires) !important; border-color: color-mix(in srgb, var(--k-fmt-hires) 45%, transparent) !important; box-shadow: none !important; }
-.badge.fmt.k-own svg { flex: none; }
+/* a song's one label (4u6, pick A): the mark of where it plays from in a coloured part of its own, the quality beside it; not in the library: its state.
+   Hi-Res gold, lossless the page's colour (4s6), lossy and Streaming blue, a download green, the same on every page and theme */
+.s-lb { --q: var(--k-fmt-lossy); display: inline-flex; align-items: stretch; flex: none; height: 26px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--q) 18%, transparent);
+  color: var(--q); font: 700 var(--k-type-label)/1 var(--k-sans); white-space: nowrap; }
+.s-lb.lossless { --q: var(--accent-text, var(--accent)); } .s-lb.hires { --q: var(--k-fmt-hires); } .s-lb.cloud { --q: var(--k-cloud); } .s-lb.dl { --q: var(--k-ok); }
+.s-lb > span { align-self: center; padding: 0 8px; font-variant-numeric: tabular-nums; } .s-lb small { font: inherit; font-weight: 500; }
+.s-lb-i { display: grid; place-items: center; flex: none; width: 26px; background: var(--q); color: #14181a; }
+:root[data-theme="light"] .s-lb-i { color: #fff; } :root[data-theme="light"] .ls .s-lb-i { color: #14181a; }
+/* (one mask a mark, not a drawing in each row: a list repeats it for every song) */
+.s-lb-i::before { content: ""; width: 15px; height: 15px; background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.s-lb-i.jf { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M256,201.6c-20.4,0-86.2,119.3-76.2,139.4s142.5,19.9,152.4,0S276.5,201.6,256,201.6z'/%3E%3Cpath d='M256,23.3c-61.6,0-259.8,359.4-229.6,420.1s429.3,60,459.2,0S317.6,23.3,256,23.3z M406.5,390.8c-19.6,39.3-281.1,39.8-300.9,0s110.1-275.3,150.4-275.3S426.1,351.4,406.5,390.8z'/%3E%3C/svg%3E"); }
+.s-lb-i.nas { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='7' rx='1.5'/%3E%3Crect x='4' y='13' width='16' height='7' rx='1.5'/%3E%3Cpath d='M7.5 7.5h.01M7.5 16.5h.01'/%3E%3C/svg%3E"); }
+.s-lb-i.cloud { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 11a3.8 3.8 0 0 1-.5 7.5z'/%3E%3C/svg%3E"); }
+.s-lb-i.dl { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7 10.5l5 5 5-5M5 20h14'/%3E%3C/svg%3E"); }
+@media (forced-colors: active) { .s-lb-i { forced-color-adjust: none; } }
+/* a download that runs is said once: in the label where there is one */
+@media (min-width: 351px) { .track:not(.htri-col *):has(.s-lb.dl) .dl-tag[data-dl="downloading"], .track.pending:has(.s-lb.dl) .pending-state { display: none; } }
+/* Now Playing: the same two parts in the cover's own tone (4s6), Hi-Res in gold */
+.badge.ls-chip.two { --q: var(--tonefg, var(--k-tone-fg)); min-width: 0; padding: 0; gap: 0; align-items: stretch; overflow: hidden; }
+.badge.ls-chip.two > .s-lb-i { width: 24px; min-height: 22px; color: var(--tone, var(--k-tone)); }
+.badge.ls-chip.two.hires { --q: #ffc857; background: color-mix(in srgb, var(--q) 18%, #15191b); color: var(--q); }
+.badge.ls-chip.two.cloud { --q: #6db3ff; background: #12233b; color: var(--q); }
+.badge.ls-chip.two:is(.hires, .cloud) > .s-lb-i { color: #14181a; }
+.badge.ls-chip.two > span { align-self: center; padding: 3px 0 3px 7px; } .badge.ls-chip.two > span:last-child { padding-right: 7px; }
+@media (max-width: 360px), (max-height: 430px) { .badge.ls-chip.two { letter-spacing: 0; } .badge.ls-chip.two > .s-lb-i { width: 21px; } .badge.ls-chip.two > span { padding-left: 5px; } .badge.ls-chip.two > span:last-child { padding-right: 5px; } }
+
+/* the song that plays, in every list (4u7, pick A): four small bars where its number was, or before its name, and its name in the song's own colour,
+   whatever page is open; behind it only a breath of that colour that fades away, no box, line or outline */
+.track.now, .upnext li.now { --pc: var(--song-accent, var(--accent)); --now-glow: 15%; }
+:root[data-theme="light"] .track.now { --pc: color-mix(in srgb, var(--song-accent, var(--accent)) 50%, #000); --now-glow: 9%; }
+.track.now, .track.now:hover, .upnext li.now .q-row { background: radial-gradient(60% 130% at 0 50%, color-mix(in srgb, var(--pc) var(--now-glow), transparent), transparent) !important; }
+.track.now .track-title, .upnext li.now .q-row b { color: var(--pc); }
+.s-eq.s-eq { display: inline-flex; flex-direction: row; align-items: flex-end; gap: 2.5px; height: 14px; color: var(--pc, var(--accent)); vertical-align: -1px; }
+.s-eq i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(.18); transform-origin: 50% 100%; transition: transform .25s; }
+.s-eq.on i { animation: s-eq 1.1s ease-in-out infinite alternate; }
+.s-eq.on i:nth-child(1) { animation-duration: .74s; } .s-eq.on i:nth-child(2) { animation-duration: .52s; animation-delay: -.3s; } .s-eq.on i:nth-child(3) { animation-duration: .9s; animation-delay: -.6s; } .s-eq.on i:nth-child(4) { animation-duration: .63s; animation-delay: -.15s; }
+@keyframes s-eq { 0% { transform: scaleY(.22); } 45% { transform: scaleY(.85); } 65% { transform: scaleY(.45); } 100% { transform: scaleY(1); } }
+:is(.track-title, .q-row b) > .s-eq { margin-right: 8px; }
+.track-no > .s-eq { height: 16px; vertical-align: -2px; }
+@media (prefers-reduced-motion: reduce) { .s-eq.on i { animation: none; transform: scaleY(.6); } .s-eq.on i:nth-child(2n) { transform: scaleY(1); } }
 /* the row's small rounded "+" box: add to a playlist */
 .k-plus { flex: none; width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--k-glass-rim, #ffffff24);
   background: var(--k-glass-fill, #ffffff0f); color: inherit; cursor: pointer; padding: 0; }
@@ -340,8 +367,9 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 /* song rows at phone width (plan C3, 13 Dec): the title and the artist; the album, the year and the source word drop out whole (never "…"), the
    source chip beside the time too. The pill row keeps only the format pill */
 @media (max-width: 600px) {
-  .track-main .track-sub .ts-album, .track-main .track-sub .ts-year, .track-main .track-sub .track-src { display: none; }
-  .track .pills .badge:not(.fmt) { display: none; }
+  .track-main .track-sub .ts-album, .track-main .track-sub .ts-year { display: none; }
+  .track { gap: 2px; }   /* (the label takes none of the name's room: the buttons have air of their own) */
+  .track .s-lb { height: 24px; } .track .s-lb-i { width: 22px; } .track .s-lb > span { padding: 0 6px; } .track .s-lb small { display: none; }
 }
 @media (max-width: 420px) {
   /* the song's length drops out on the narrowest phones so the title and artist get the room; words never break mid-word */

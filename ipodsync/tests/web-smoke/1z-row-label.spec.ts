@@ -1,15 +1,24 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 
-// Owner, 13 Dec (1b6/1b9): "…".
-// The web keeps nothing offline, so a library song's label is the codec alone, never a tick.
-test('a library song row says its codec, with no tick', async ({ page }) => {
+// 4u6 (28 Dec): where a song plays from and its quality are one label in two parts: the mark on the label's own colour, the quality beside it on a breath of it.
+test('a song row has one label: the mark in its own part, the quality beside it, whole at every size and in both themes', async ({ page }) => {
   await signIn(page);
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.goto('/artist/Hires%20Lab');
-  await page.getByRole('link', { name: /Lab Album/ }).first().click();
-  const pills = page.locator('.tracks .track .badge.fmt');
-  await expect(pills.first()).toBeVisible({ timeout: 20_000 });
-  expect(await pills.locator('svg').count()).toBe(0);
-  for (const t of await pills.allTextContents()) expect(t.trim()).toMatch(/^(FLAC|MP3|M4A|OPUS|OGG|WAV|ALAC|AAC|✦ Hi-Res|[A-Z0-9]{2,5})$/);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/songs');
+  const labels = page.locator('.tracks .track .s-lb');
+  await expect(labels.first()).toBeVisible({ timeout: 20_000 });
+  await expect(labels.first()).toHaveAccessibleName(/library/i);
+  for (const t of await labels.allTextContents()) expect(t.trim()).toMatch(/^(Hi-Res|[A-Z0-9]{2,5})$/);   // no tick, no star: the web keeps nothing offline
+  expect(await page.locator('.tracks .track .pills').evaluateAll((e) => e.every((p) => p.children.length <= 1)), 'one label a row').toBe(true);
+  for (const light of [false, true]) for (const [width, height] of [[390, 844], [820, 1180], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((l) => { document.documentElement.dataset.theme = l ? 'light' : 'dark'; }, light); await page.waitForTimeout(500);
+    const r = await labels.first().evaluate((e) => {
+      const mark = e.querySelector('.s-lb-i')!, word = e.querySelector('span')!, a = e.getBoundingClientRect(), m = mark.getBoundingClientRect(), w = word.getBoundingClientRect(), row = e.closest('.track')!.getBoundingClientRect();
+      return { same: getComputedStyle(mark).backgroundColor === getComputedStyle(e).color, tall: Math.abs(m.height - a.height), apart: w.left - m.right, inRow: a.right <= row.right, cut: word.scrollWidth > word.clientWidth + 1, lines: w.height < 22 };
+    });
+    expect(r, `${width} ${light ? 'light' : 'dark'}`).toMatchObject({ same: true, inRow: true, cut: false, lines: true });
+    expect(r.tall).toBeLessThanOrEqual(1); expect(r.apart).toBeGreaterThanOrEqual(-1);
+  }
 });

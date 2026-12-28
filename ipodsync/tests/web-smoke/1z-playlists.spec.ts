@@ -87,10 +87,10 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       // (item 22; the owner prefers rounded squares to pills, 30 Nov)
       const pbMore = hero.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' });
       expect(await radius(pbMore)).toBeGreaterThanOrEqual(14);
-      const shownTags = await list.locator('.track .pills .badge, .track .track-src, .track .track-tag').evaluateAll((els) =>
-        els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => ({ cls: e.className, r: parseFloat(getComputedStyle(e).borderRadius), border: getComputedStyle(e).borderStyle })));
-      // Hi-Res, a song still streaming, and where each song is from (owner, 5 Dec: the Jellyfin label back)
-      for (const t of shownTags) { expect(t.cls).toMatch(/hires|cloud|jellyfin|nas|plex|track-src|k-own/); expect(t.r).toBeGreaterThanOrEqual(10); expect(t.border).toBe('solid'); }
+      const shownTags = await list.locator('.track .s-lb').evaluateAll((els) =>
+        els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => ({ cls: e.className, r: parseFloat(getComputedStyle(e).borderRadius) })));
+      // Hi-Res, a song still streaming, and where each song is from: one label (4u6)
+      for (const t of shownTags) { expect(t.cls).toMatch(/hires|lossless|lossy|cloud|dl/); expect(t.r).toBe(9); }
       // the quieter actions are equal rounded slots, the icon over its word (the phone's ToolSlot). Rename, Remove duplicates and Delete are on the Edit
       // page; a PC also has them in a More slot after Edit (owner, 27 Nov: there's room), a phone keeps Download / DJ / Share / Edit
       // Rename, Delete (and Edit) in the page's More pbCard since 14 Dec (queue 1j7), on a phone as on a PC; Delete asks first, Keep it goes back

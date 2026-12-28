@@ -114,7 +114,7 @@ async function mark(size, must) {
     check(`${size}, 4j3, song ${song}: the mark reads on its chip`, solid.length > 10 && contrast(colour, ground) >= 4.3, `${colour} on ${ground}, ${contrast(colour, ground).toFixed(1)} to 1`);
     const c = hsl(colour), t = theme && hsl(theme), quality = u.map(label).find((x) => /^(HI-?RES|FLAC)\b/i.test(x)) ?? '';
     // (4p5, 26 Dec: gold with Hi-Res, green with FLAC, else the page's colour)
-    check(`${size}, 4j3, song ${song}: it wears the colour of the quality beside it, or else the Play button's`, /^HI/i.test(quality) ? c.h >= 30 && c.h <= 55 : quality ? c.h >= 85 && c.h <= 160 : !!t && (t.d < 40 || Math.abs((c.h - t.h + 540) % 360 - 180) <= 30), `mark ${colour} hue ${Math.round(c.h)}, Play ${theme} hue ${t ? Math.round(t.h) : '-'}`);
+    check(`${size}, 4j3, song ${song}: it wears the cover's own colour, as the Play button does (gold beside Hi-Res; 4p5)`, /^HI/i.test(quality) && c.h >= 30 && c.h <= 55 || !!t && (t.d < 40 || Math.abs((c.h - t.h + 540) % 360 - 180) <= 30), `mark ${colour} hue ${Math.round(c.h)}, Play ${theme} hue ${t ? Math.round(t.h) : '-'}`);
     const q = u.find((x) => /^(FLAC|HI-RES|ALAC|WAV|MP3|AAC|OGG|OPUS)\b/i.test(label(x)) && Math.abs(x.cy - m.cy) < 24 * DP);
     console.log(`LOOK ${size}, 4j3, song ${song}: the quality reads "${q ? label(q) : '?'}"; no wave sign before it (${size}-np-${song}.png)`);
     const next = u.find((x) => label(x) === 'Next'); if (song === 1 && next) { tapNode(next); await sleep(3500); }

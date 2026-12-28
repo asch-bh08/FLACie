@@ -86,5 +86,5 @@ await go('Home'); await sleep(2500);
   const t = u.find((x) => label(x) === "Song info" || x.desc === "Song info"); if (t) tapNode(t); else { const ok = u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(800); } sh('input swipe 900 1100 150 1100 300'); await sleep(900); sh('input swipe 900 1100 150 1100 300'); } }
 await sleep(2500); still('3b6-info');
 { const u = await dumpSure(); console.log('info labels: ' + u.filter((x) => label(x)).slice(0, 50).map((x) => label(x)).join(' | ')); }
-{ const u = await dumpSure(); check('3b6 phone: Info shows Album', has(u, 'Album')); check('3b6 phone: Info shows Year', has(u, 'Year') || has(u, 'Released')); }
+{ const u = await dumpSure(); check('3b6 phone: Info shows Album', has(u, 'Album')); check('3b6 phone: Info shows Year', u.some((x) => [x.text, x.desc].some((t) => /^(year|released)$/i.test(t ?? '')))); }
 done();

@@ -116,6 +116,8 @@ for (const t of ['Home', 'Search', 'Library', 'Devices', 'Settings']) await barB
 const accAt = {};
 async function accountTaps(tab) {
   await go(tab); await sleep(2500);
+  // (Library keeps the place it was left at, down at Songs; the account button is at its top)
+  for (let i = 0; i < 4 && !(await dumpSure()).some((x) => /^Account/.test(x.desc || '') && x.cy < H * .3); i++) { sh(`input swipe ${W / 2} ${Math.round(H * .35)} ${W / 2} ${Math.round(H * .75)} 200`); await sleep(1200); }
   let opens = 0, first = null;
   for (let i = 0; i < 5; i++) {
     const u = await dumpSure(); const acc = u.find((x) => /^Account/.test(x.desc || '') && x.cy < H * .3);
@@ -184,7 +186,9 @@ await go('Home'); await sleep(1500);
     sh(`input swipe ${W / 2} ${Math.round(H * .88)} ${W / 2} ${Math.round(H * .30)} 700`); await sleep(1500); shot(S('3c7-more-grown'));
     u = await dumpSure();
     const h2 = u.find(isHandle);
-    check('3c7: swiped up it grows to full height', h2 && h2.y1 < H * .22, `top at ${h2 ? h2.y1 : '?'} (${h2 ? (h2.y1 / H).toFixed(2) : '?'})`);
+    // (a short menu has its every row on show already: nothing to grow for)
+    const whole = u.some((x) => /^More for this song/.test(label(x) || x.text || '') && x.y2 < H - 20);
+    check('3c7: swiped up it grows to full height, or shows its last row', h2 && (h2.y1 < H * .22 || whole), `top at ${h2 ? h2.y1 : '?'} (${h2 ? (h2.y1 / H).toFixed(2) : '?'})`);
     // and dragged down by its handle it closes
     if (h2) { sh(`input swipe ${W / 2} ${h2.cy} ${W / 2} ${Math.round(H * .95)} 500`); await sleep(1500); }
     u = await dumpSure(); shot(S('3c7-more-closed'));

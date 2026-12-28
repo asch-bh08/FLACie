@@ -39,6 +39,7 @@ text-role | h1 is 22px here, 32px elsewhere | one role in two sizes: needs a cho
 text-role | h1.k-title is 76px here, 52px elsewhere | one role in two sizes: needs a choice of look
 text-role | p.sub is 15px here, 11px elsewhere | one role in two sizes: needs a choice of look
 text-role | span.track-title is 14px here, 15px elsewhere | one role in two sizes: needs a choice of look
+text-token | h2 is 21px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1 is 20px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1 is 22px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1 is 30-44px, none of the app's text sizes | a heading size of its own: needs a choice of look

@@ -29,7 +29,7 @@
    44px touch size and leaves the title room beside the device picker and Stop; the cover is a little smaller */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .player .bar { gap: 6px; padding: 6px; }
-  .player .bar-song { gap: 8px; }
+  .player .bar-song { gap: 8px; min-height: 44px; }
   .player .bar-song .cover { width: 40px !important; height: 40px !important; border-radius: 10px; }
   .player .bar-text b { font-size: 18px; }
   .player .bar-controls .buttons { gap: 2px; }

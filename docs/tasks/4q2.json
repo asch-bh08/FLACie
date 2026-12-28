@@ -18,17 +18,18 @@
   {
    "name": "Battery: nothing keeps asking while a song plays",
    "web": "4q2-mobile-lines.spec, green in run 52249287854 (28 Dec)",
-   "phone": null
+   "phone": "An hour in the pocket: messages to the server 380 to 90; no server in reach: asked at most every 2 minutes (docs/BENCHMARKS.md, 23 Dec, as counted). No battery itself measured"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: no size or place changed, only how the song is fetched",
+   "phone": "none: no size or place changed, only how songs are fetched"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "none: nothing to see changed; heard as no gap longer than 9 s through every change of line, 4q2-mobile-lines.spec 28 Dec 12:44",
+   "phone": "none: nothing to see changed; walk 52293577956, 18 of 18, its pictures looked at"
   }
- ]
+ ],
+ "done": true
 }

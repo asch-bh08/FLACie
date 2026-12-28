@@ -85,7 +85,7 @@ async function build(which, i) {
         for (const k in by) (((tops[name] ??= {})[which] ??= {})[k] ??= []).push(...by[k]);
         if (SHOTS && !round) await page.screenshot({ path: path.join(SHOTS, `${which}-${W}-${name.replace(/\W+/g, '-')}.png`), animations: 'disabled' }).catch(() => { });
       };
-      const press = async (l) => { const b = await l.boundingBox(); await (SMALL ? page.touchscreen.tap : page.mouse.click).call(SMALL ? page.touchscreen : page.mouse, b.x + b.width / 2, b.y + b.height / 2); };   // (a real mouse, without the script's own waiting and looking)
+      const press = async (l) => { await l.evaluate((e) => { const r = e.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 170) e.scrollIntoView({ block: 'center', behavior: 'instant' }); }); const b = await l.boundingBox(); await (SMALL ? page.touchscreen.tap : page.mouse.click).call(SMALL ? page.touchscreen : page.mouse, b.x + b.width / 2, b.y + b.height / 2); };   // (a real mouse, without the script's own waiting and looking)
       if (!ONLY || /Home|Librar|Album/.test(ONLY)) {
       await go('/'); if (!round) { await page.getByRole('button', { name: 'Got it', exact: true }).click({ timeout: 6000 }).catch(() => { }); await sleep(2500); await go('/'); }   // (the welcome comes once, a while after the page)
       await step('Home to Library', () => press(page.locator('nav a[href="/library"]:visible').first()));

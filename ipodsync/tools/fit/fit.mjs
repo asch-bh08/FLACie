@@ -305,7 +305,7 @@ async function openPane({ page }, pane) {
     // a short phone leaves the Up next line out and has it in More instead
     const more = page.locator('.ls button[aria-label^="More"]:visible').first(); if (!(await more.count())) return false;
     await more.evaluate((e) => e.click()); await page.waitForTimeout(400);
-    const item = page.locator('[role=menuitem]:visible').filter({ hasText: pane }).first(); if (!(await item.count())) { await page.keyboard.press('Escape'); return false; }
+    const item = page.locator('[role=menuitem]:visible').filter({ hasText: pane }).first(); if (!(await item.count())) { await page.keyboard.press('Escape'); return pane === 'Up next' && !(await page.locator('.ls-peek').count()) ? 'last song' : false; }
     await item.evaluate((e) => e.click()); await page.waitForTimeout(500); return true;
   }
   // a plain click: a Playwright click waits for a still, uncovered button, and the phone's foot buttons sit in a moving layer
@@ -408,7 +408,9 @@ async function sweepSize(win, [size, w, h], found, shots) {
     try {
       await go(win, '/'); await openNp(win);
       for (const p of npPages) {
-        if (p.pane && !(await openPane(win, p.pane))) { say(p.id, '4-np', [['broke', `no visible "${p.pane}" button in Now Playing`]]); continue; }
+        const opened = p.pane ? await openPane(win, p.pane) : true;
+        if (opened === 'last song') continue;   // (a phone draws the Up next line only while a song follows)
+        if (!opened) { say(p.id, '4-np', [['broke', `no visible "${p.pane}" button in Now Playing`]]); continue; }
         await look(p.id, '4-np', true); if (p.id === 'np') await states(p.id, true);
       }
     } catch (e) { await page.screenshot({ path: path.join(OUT, `broke-np-${size}.png`) }).catch(() => { }); say('np', '4-np', [['broke', String(e.message || e).split('\n')[0].slice(0, 140)]]); }
@@ -522,7 +524,7 @@ async function sweepEvery(win, { pages: ps, height: [hn, h] }, found) {
   await page.setViewportSize({ width: WIDTHS.at(-1), height: h });
   if (ps[0].np) {
     await go(win, '/'); await openNp(win);
-    for (const p of ps) { if (p.pane && !(await openPane(win, p.pane))) continue; await widths(p.id, '4-np', true); }
+    for (const p of ps) { if (p.pane && (await openPane(win, p.pane)) !== true) continue; await widths(p.id, '4-np', true); }
     await page.keyboard.press('Escape').catch(() => { });
     return;
   }

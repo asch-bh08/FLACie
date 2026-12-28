@@ -349,6 +349,9 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
   .track-main .track-text, .track-main .track-text * { overflow-wrap: break-word; word-break: normal; }   /* (a single word longer than the row still goes on below: it ran out of the window, 28 Dec) */
 }
 
+/* a 320 px phone: the pill left the title 40 px, so short words stood on two lines; the menu and Now Playing still say the format */
+@media (max-width: 350px) { .track .pills { display: none; } }
+
 /* artists and genres are lists on phones and grids on PC (plan D7, as the phone app): a small cover beside the name and the count */
 @media (max-width: 600px) {
   .grid.artist-grid, .grid.genre-grid { grid-template-columns: 1fr; gap: 2px; }

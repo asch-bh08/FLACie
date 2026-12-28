@@ -325,6 +325,28 @@ What did not get better:
 - Home: keeping what its fitting writes from being handed down was tried and **taken out**: arriving at Home was not smoother (late 8 to 9 at 1440x900, 34 to 29 at 2560x1440, spreads over each other) and it moved the columns at 2560x1440 (4i0's test saw it).
 - Not changed, still late: arriving at Home (8 to 34 frames), Home to Library (11 to 24), Library to Albums (14 to 22), scrolling Home and Songs (9 to 30 late in some 500 to 1400; mostly the browser's Layerize, 3 ms a frame). A song's menu (0 to 2) and the open player (0) are at or near the target.
 
+### Beside the last release, 28 Dec: tablet and phone size (4t4)
+
+The same tool and PC; the release of 27 Dec (449a0dd79) beside today's shared code, 2 rounds each by turns, both builds in turn on a PC that did little else. Middle (lowest..highest).
+
+| 820x1180 (tablet) | frames late, before | now | longest wait ms, before | now |
+|---|---|---|---|---|
+| Home to Library | 22 (12..31) | 12 (10..13) | 225 (183..266) | 125 (83..167) |
+| Library to Albums | 15 (7..23) | 9.5 (8..11) | 300 (300..300) | 134 (117..150) |
+| Albums to an album | 6.5 (6..7) | 7 (6..8) | 92 (83..100) | 92 (67..117) |
+| Back to Albums | 4.5 (4..5) | 4 (3..5) | 75 (67..84) | 67 (50..84) |
+| Library to Home | 13 (8..17) | 15 (13..17) | 175 (133..217) | 167 (133..200) |
+| Scrolling Home (some 240 shown) | 15 (15..15) | 15 (11..18) | 84 (51..117) | 58 (50..66) |
+| Scrolling Songs (some 345 shown) | 63 (56..69) | 66 (61..70) | 50 (50..50) | 50 (50..50) |
+| A song's menu opens | 0 | 0 | 0 | 0 |
+| A song's menu closes | 0 | 1 | 0 | 0 |
+| Now Playing opens | 1.5 (1..2) | 3.5 (3..4) | 33 (17..50) | 59 (51..67) |
+| Now Playing, playing | 0 | 0 | 0 | 0 |
+| Now Playing closes | 4 (4..4) | 4 (4..4) | 50 (50..50) | 67 (67..67) |
+
+Nothing is clearly slower; going to Library and Albums waits about half as long. **Not at the target of 0**: arriving at a page, scrolling Songs, Now Playing opening and closing.
+Phone size (390x844): only two scenes were measured, Home to Library 16 (8..24) late before and 19 (15..22) now, Library to Albums 0 and 0; the tool then looked for an album cover that size does not show.
+
 ## Web, 26 Dec: every page (3y8)
 16 Dec against the shared branch of 26 Dec, both built ahead, in turns on one GitHub machine, `every-page.mjs`, middle value (run 51899759323). "Drawn" = the page's biggest part is
 there. "Busy" = how much of the time the browser works while the page is scrolled, on a computer four times slower.

@@ -84,11 +84,13 @@
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest(PRESS); if (!b || b.disabled || b.matches(NOT) || !("live" in document.documentElement.dataset)) return;
     over(); on = b; const player = document.querySelector(".player");
-    // anything drawn outside the player's bar (its clock ticks by itself) is an answer, and so is the song's name in the tab
-    mo = new MutationObserver((ms) => { if (ms.some((m) => m.target !== b && !player?.contains(m.target) && !(m.type === "attributes" && m.attributeName === "style") || m.target === b && m.attributeName !== "data-wait" && m.attributeName !== "style")) over(); });
+    // anything drawn outside the player's bar (its clock ticks by itself) is an answer, in Now Playing and dialogs too, which stand outside the page (a side chosen
+    // there stayed dim for five seconds, 28 Dec, 4u2), and so is the song's name in the tab
+    const ticks = (n) => player?.contains(n) || !!(n.nodeType === 1 ? n : n.parentElement)?.closest(".ls-times, .ls-side-times, .ls-lyrics, .menu-soon");
+    mo = new MutationObserver((ms) => { if (ms.some((m) => m.target !== b && !ticks(m.target) && !(m.type === "attributes" && m.attributeName === "style") || m.target === b && m.attributeName !== "data-wait" && m.attributeName !== "style")) over(); });
     b.dataset.wait = ""; stop = setTimeout(over, 5000);
     // (what the press itself changes in this frame is not the answer)
-    requestAnimationFrame(() => { if (on !== b) return; mo?.observe(document.head, { childList: true, subtree: true, characterData: true }); mo?.observe(document.querySelector("main") || document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "aria-expanded", "aria-pressed", "disabled"] }); });
+    requestAnimationFrame(() => { if (on !== b) return; mo?.observe(document.head, { childList: true, subtree: true, characterData: true }); mo?.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "aria-expanded", "aria-pressed", "disabled"] }); });
   }, true);
 })();
 

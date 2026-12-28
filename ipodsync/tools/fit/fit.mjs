@@ -374,6 +374,7 @@ async function sweepSize(win, [size, w, h], found, shots) {
   const look = async (pg, st, np = false) => {
     say(pg, st, await measure(win, np, w, h, false, /^(1-bar|4-np|9-empty)$/.test(st) ? { page: pg, state: st, size } : null));   // (the chip changes no cover and no word)
     if (flag('boxes') && st !== '3-bar-again') fs.writeFileSync(path.join(OUT, `boxes-${pg}-${st}-${size.replace('%', 'pc')}.json`), JSON.stringify(await page.evaluate(collect, { np })));
+    if (flag('look-shots')) await still(page);
     if (SHOTS) { const f = path.join(OUT, 'shots', `${pg}-${st}-${size.replace('%', 'pc')}.${EXT}`); await page.screenshot({ path: f, ...PICTURE }).catch(() => { }); ((shots[pg] ??= {})[st] ??= {})[size] = f; }
   };
   const hard = STATES[size] ?? [];
@@ -415,6 +416,14 @@ async function sweepSize(win, [size, w, h], found, shots) {
     await page.evaluate(() => history.state && location.hash === '#now-playing' && history.back()).catch(() => { });
   }
   if (flag('look-shots')) await waiting(win, look);
+}
+/** Two walks of one build must give one picture: the song stands at one place, and what Home draws by chance is hidden (28 Dec, 4u2). */
+async function still(page) {
+  await page.evaluate(() => {
+    if (!document.getElementById('look-still')) { const s = document.createElement('style'); s.id = 'look-still'; s.textContent = '.htri-grid > :not(.htri-grid-head) { visibility: hidden !important }'; document.head.append(s); }
+    if (document.querySelector('.player [data-key=play]')?.getAttribute('aria-label') !== 'Pause') window.flacie?.seek?.(1);
+  }).catch(() => { });
+  await page.waitForTimeout(250);
 }
 /** What stands there while a song has not come: the loading ring was wrong for days, because every picture was taken at rest (4u2). */
 async function waiting(win, look) {

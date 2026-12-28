@@ -323,7 +323,9 @@ button.q-row:hover { background: #ffffff12; }
 .upnext:has(> .q-mark) { position: relative; }
 .upnext > .q-mark { position: absolute; left: 0; bottom: 0; width: 1px; height: min(1200px, 50%); margin: 0; padding: 0; pointer-events: none; }
 .upnext > .q-item { content-visibility: auto; contain-intrinsic-size: auto 60px; }
-.q-item > .q-row { flex: 1; min-width: 0; width: auto; }
+.q-item > .q-row { flex: 1 1 200px; min-width: 0; width: auto; }
+.upnext > .q-item { flex-wrap: wrap; }   /* where the buttons would leave a song's name no room (a 320 or 360 px phone, one on its side), they stand on a line below it */
+.q-item > .q-edit { margin-left: auto; }
 .q-edit { display: flex; flex: none; }
 .upnext .q-edit button { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 8px; color: var(--dim); }
 .upnext .q-edit button:hover:not(:disabled), .upnext .q-edit button:focus-visible { color: inherit; background: #ffffff1c; }

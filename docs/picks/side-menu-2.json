@@ -1,0 +1,39 @@
+{
+ "id": "side-menu-2",
+ "item": "4w2",
+ "title": "Side menu and More",
+ "question": "Which menu? All share one order on web and phone: Home, Search, Library, Radio, then playing things, then setup with Settings. Press More on the phone.",
+ "options": [
+  {
+   "key": "A",
+   "name": "A gear by your name",
+   "what": "On the phone a gear stands beside your picture; More has the same three kinds: Listen, Play it, Set up.",
+   "mockup": "docs/mockups/side-menu-2/a.html"
+  },
+  {
+   "key": "B",
+   "name": "A card for each kind",
+   "what": "Each kind is its own card, tiles on the phone; Set up is lowest, by your thumb.",
+   "mockup": "docs/mockups/side-menu-2/b.html"
+  },
+  {
+   "key": "C",
+   "name": "More is a page",
+   "what": "More opens a whole page where each line says what it does; the computer menu says it too.",
+   "mockup": "docs/mockups/side-menu-2/c.html"
+  },
+  {
+   "key": "D",
+   "name": "A fan at your thumb",
+   "what": "More fans the buttons up from the corner, Settings lowest; each kind has a colour.",
+   "mockup": "docs/mockups/side-menu-2/d.html"
+  },
+  {
+   "key": "E",
+   "name": "The bar turns over",
+   "what": "More swaps the bottom bar for the rest, Settings where More was, so two presses open it. On the computer the setup things are a row of icons.",
+   "mockup": "docs/mockups/side-menu-2/e.html"
+  }
+ ],
+ "recommend": "A"
+}

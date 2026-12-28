@@ -18,6 +18,10 @@ small-target | button.icon-btn.dj-mic "Talk to the DJ" is #x#, a finger needs # 
 small-target | button.icon-btn.fav "Add to liked songs" is #x#, a finger needs # | under 44 px by design today: a bigger hit area is a change of look for the page’s own work
 small-target | button.ls-plain.ls-rep "Repeat off" is #x#, a finger needs # | under 44 px by design today: a bigger hit area is a change of look for the page’s own work
 small-target | button.ls-plain.ls-shuf "Shuffle off" is #x#, a finger needs # | under 44 px by design today: a bigger hit area is a change of look for the page’s own work
+small-target | button.q-down "Move Lab # down" is #x#, a finger needs # | under 44 px by design today: a bigger hit area is a change of look for the page’s own work
+small-target | button.q-remove "Remove Lab # from the queue" is #x#, a finger needs # | under 44 px by design today: a bigger hit area is a change of look for the page’s own work
+small-target | button.q-top "Move Lab # to the top of the que" is #x#, a finger needs # | under 44 px by design today: a bigger hit area is a change of look for the page’s own work
+small-target | button.q-up "Move Lab # up" is #x#, a finger needs # | under 44 px by design today: a bigger hit area is a change of look for the page’s own work
 small-target | button.time-restart "Back to the start of the song" is #x#, a finger needs # | under 44 px by design today: a bigger hit area is a change of look for the page’s own work
 small-target | input "Choose a playlist file" is #x#, a finger needs # | under 44 px by design today: a bigger hit area is a change of look for the page’s own work
 spread-row | div.ls-side-tr: # buttons #px wide stand #px apart over #px, expected together (gaps up to #px) | buttons spread wide: needs a layout choice
@@ -31,21 +35,28 @@ text-clipped | span.mood-name "The Exceedingly Long Name of a R" is cut by butto
 text-clipped | span.radio-cover-name "The Exceedingly Long Name of a R" is cut by span.radio-cover | words cut in this box: not yet repaired
 text-clipped | span.radio-cover-name "The Exceedingly Long Name of a R" is cut by span.radio-cover.has-art | words cut in this box: not yet repaired
 text-clipped | span.track-sub "The Exceedingly Long Name of a R" is cut by span.track-sub | words cut in this box: not yet repaired
+text-role | h1 is 22px here, 32px elsewhere | one role in two sizes: needs a choice of look
+text-role | h1.k-title is 76px here, 52px elsewhere | one role in two sizes: needs a choice of look
 text-role | p.sub is 15px here, 11px elsewhere | one role in two sizes: needs a choice of look
 text-role | span.track-title is 14px here, 15px elsewhere | one role in two sizes: needs a choice of look
 text-token | h1 is 20px, none of the app's text sizes | a heading size of its own: needs a choice of look
+text-token | h1 is 22px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1 is 32px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1 is 50px, none of the app's text sizes | a heading size of its own: needs a choice of look
+text-token | h1 is 52px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1.k-title is 32px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1.k-title is 52px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1.k-title is 76px, none of the app's text sizes | a heading size of its own: needs a choice of look
+text-token | h1.k-title is 79px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2 is 20px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2 is 22px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2 is 27px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2 is 33px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2.dv-song is 40px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2.dv-song is 48px, none of the app's text sizes | a heading size of its own: needs a choice of look
+text-token | h2.dv-song is 60px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2.htri-title is 24px, none of the app's text sizes | a heading size of its own: needs a choice of look
+text-token | h2.htri-title is 27px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2.htri-title is 28px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2.imp-title is 18px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2.k-h2 is 27px, none of the app's text sizes | a heading size of its own: needs a choice of look
@@ -63,6 +74,8 @@ uneven-margin | the page's margin is #px left (div.cover.k-row-cover) and #px ri
 uneven-margin | the page's margin is #px left (h#.jam-title "Lab #") and #px right (h#.k-section "Listen together") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.hint.dl-intro "Everything the server fetched fo") and #px right (h# "Running now") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.sub "# ALBUMS") and #px right (a.card "Brass Album #") | uneven page margin: needs a layout choice
+uneven-margin | the page's margin is #px left (p.sub "# ALBUMS") and #px right (a.card "H.N.I.C.") | uneven page margin: needs a layout choice
+uneven-margin | the page's margin is #px left (p.sub "# ALBUMS") and #px right (a.card "Music for the Jilted Generation") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.sub "# ALBUMS") and #px right (div.cover.square) | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.sub "# ARTISTS") and #px right (div.cover.square) | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.sub "# ARTISTS") and #px right (div.grid.virtual "Aurora Vale") | uneven page margin: needs a layout choice

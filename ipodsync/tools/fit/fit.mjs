@@ -305,7 +305,10 @@ async function openPane({ page }, pane) {
     // a short phone leaves the Up next line out and has it in More instead
     const more = page.locator('.ls button[aria-label^="More"]:visible').first(); if (!(await more.count())) return false;
     await more.evaluate((e) => e.click()); await page.waitForTimeout(400);
-    const item = page.locator('[role=menuitem]:visible').filter({ hasText: pane }).first(); if (!(await item.count())) { await page.keyboard.press('Escape'); return pane === 'Up next' && !(await page.locator('.ls-peek').count()) ? 'last song' : false; }
+    let item = page.locator('[role=menuitem]:visible').filter({ hasText: pane }).first();
+    // (what belongs to the player is one row in that menu, with a page of its own)
+    if (!(await item.count())) { const own = page.locator('[role=menuitem]:visible').filter({ hasText: 'Player options' }).first(); if (await own.count()) { await own.evaluate((e) => e.click()); await page.waitForTimeout(400); } }
+    if (!(await item.count())) { await page.keyboard.press('Escape'); return pane === 'Up next' && !(await page.locator('.ls-peek').count()) ? 'last song' : false; }
     await item.evaluate((e) => e.click()); await page.waitForTimeout(500); return true;
   }
   // a plain click: a Playwright click waits for a still, uncovered button, and the phone's foot buttons sit in a moving layer

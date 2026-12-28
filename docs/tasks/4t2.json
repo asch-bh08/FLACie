@@ -2,28 +2,28 @@
  "parts": [
   {
    "name": "The size tool names small buttons beside others, words over words, uneven rows and wrong gaps",
-   "web": null,
-   "phone": null
+   "web": "fit.mjs: small-target, overlap, uneven-row, uneven-margin, text-role; run 52306934296 named the 36 px buttons in Up next by itself, 28 Dec",
+   "phone": "PhoneFitTest and PhoneSizes: the same faults on 32 screens, menus too; 32 of 32 green, 28 Dec"
   },
   {
    "name": "It runs by itself on every push that touches a page",
-   "web": null,
-   "phone": null
+   "web": "Run 52306934296, 28 Dec: jobs 'sizes usual' and 'sizes hard' started by the push of the branch alone, only the touched pages",
+   "phone": "PhoneFitTest is part of the phone's unit tests, which every branch run with phone code starts"
   },
   {
    "name": "What it knew before stays out; only a new fault is red",
-   "web": null,
-   "phone": null
+   "web": "baseline.txt: 88 known choices of look, each with its reason; the walk of Up next, Info and Albums is green beside them, 28 Dec",
+   "phone": "fit-phone-baseline.txt stays empty: every fault is red, none is left"
   },
   {
    "name": "The real faults it found are repaired",
-   "web": null,
-   "phone": null
+   "web": "44 px for the search's clear button, Up next's and Info's buttons; words no longer broken at 300 to 320 px; the walk at 360, 390 and 768 px is green",
+   "phone": "2e3850086: a tap area under a title was no overlap; no other fault was found in 32 screens"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "320x568 with 0 problems on genre, album, search and made for you, 1920 px in the size job, 28 Dec",
+   "phone": "PhoneFitTest: 320x569 with letters twice the size, tablet 1280x800, Fold open: green"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

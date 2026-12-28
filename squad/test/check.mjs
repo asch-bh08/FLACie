@@ -1,6 +1,7 @@
 // The one test command. Prints a few lines, whatever happens inside.
 //   node squad/test/check.mjs            what this branch changes: on GitHub's machines (nothing runs here), waits for the answer
 //   node squad/test/check.mjs --full     every test there (web, unit, phone unit): before a deploy or a beta
+//   node squad/test/check.mjs --round    the round before a release (4u2): every page, button and an hour of radio beside the live website; start it with --full, it needs about an hour
 //   node squad/test/check.mjs --here [spec ...]   on this PC, for quick rounds while writing (at most 6 specs; the web app is rebuilt only when its code changed)
 //     --only="part of a test's name"   just those tests of the specs, while repairing one: the whole spec still has to pass before it lands
 //     --say   also what the tests printed: their measured numbers
@@ -76,7 +77,7 @@ async function onGitHub() {
     for (let i = 0; i < 20 && !r; i++) { await sleep(4000); r = await find(branch, sha); }
     if (!r) throw new Refused('GitHub did not start the tests (does the push change ipodsync/ or android/?)', 2);
   }
-  if (flag('no-wait')) { console.log(`running: https://github.com/${SLUG}/actions/runs/${r.id}`); return 0; }
+  if (flag('no-wait')) { console.log(`running: https://github.com/${SLUG}/actions/runs/${r.id}`); if (kind === 'full') console.log('a release? the round beside the live website too: check.mjs --round'); return 0; }
   for (const end = Date.now() + 50 * 60000; r.status !== 'completed'; ) { if (Date.now() > end) throw new Refused(`still running after 50 min: ${r.html_url}`, 2); await sleep(30000); r = await api(`repos/${SLUG}/actions/runs/${r.id}`); }
   const f = await failures(r.id), min = Math.round((Date.parse(r.updated_at) - Date.parse(r.run_started_at)) / 60000);
   if (f.flaky.length) console.log(`flaky (passed the second time): ${f.flaky.join(' | ').slice(0, 400)}`);
@@ -88,6 +89,16 @@ async function onGitHub() {
   console.log(`FAILED ${kind}: ${mine.length} new, ${known} that already fail on ui/living-sleeve, ${f.tests} passed, ${min} min  ${r.html_url}`);
   for (const x of mine.slice(0, 12)) console.log(`- ${x.line}`); if (mine.length > 12) console.log(`(+${mine.length - 12} more)`);
   return mine.length ? 1 : 0;
+}
+
+/** The round before a release, beside what is live now (look.yml). The ship script on the main PC writes the live commit down; elsewhere it is named: --round <commit>. */
+async function theRound() {
+  const last = path.join(process.env.FLACIE_HANDOFF || 'C:/FLACie-handoff', 'ship-web.last'), live = (names[0] ?? (fs.existsSync(last) ? fs.readFileSync(last, 'utf8') : '')).trim();
+  git(['fetch', '-q', 'origin']);
+  if (!/^[0-9a-f]{7,40}$/.test(live) || git(['cat-file', '-e', `${live}^{commit}`], { must: false }).ok === false) throw new Refused('name the commit that is live: check.mjs --round <commit>', 2);
+  const branch = `look/${account}/${live.slice(0, 9)}`, sha = git(['rev-parse', 'HEAD']).out.trim(), there = git(['ls-remote', 'origin', `refs/heads/${branch}`]).out.split(/\s/)[0];
+  if (there !== sha) git(['push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`]);   // this account's own test branch
+  console.log(`${there === sha ? 'already started' : 'started'}, beside ${live.slice(0, 9)}: https://github.com/${SLUG}/actions?query=branch%3A${encodeURIComponent(branch)}`); return 0;
 }
 
 /** Walks of the phone app, each on its own emulator at GitHub. The walks travel in the message of a commit that exists only on walk/<account>. */
@@ -194,5 +205,5 @@ async function onThisPC() {
     for (const b of bad.slice(0, 10)) console.log(`- ${b}`); return bad.length ? 1 : 0;
   }, 20 * 60000);
 }
-if (flag('help')) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 12).filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); process.exit(0); }   // (it started a whole run, 24 Dec)
-await cli(() => flag('runs') ? runs() : flag('why') ? why() : flag('here') ? onThisPC() : flag('walk') ? onEmulators() : onGitHub());
+if (flag('help')) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 13).filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); process.exit(0); }   // (it started a whole run, 24 Dec)
+await cli(() => flag('runs') ? runs() : flag('why') ? why() : flag('here') ? onThisPC() : flag('walk') ? onEmulators() : flag('round') ? theRound() : onGitHub());

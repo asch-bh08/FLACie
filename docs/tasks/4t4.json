@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "The website measured at phone, tablet and PC size beside the last release",
-   "web": null,
-   "phone": null
+   "web": "smooth.mjs beside the release 449a0dd79, 28 Dec: tablet, PC and phone size (two scenes there); tables in docs/BENCHMARKS.md. Nothing clearly slower",
+   "phone": "none: this part is the website's"
   },
   {
    "name": "The phone app's moves measured beside the last beta",
-   "web": null,
-   "phone": null
+   "web": "none: this part is the phone app's",
+   "phone": "Motion walk beside b149.122, 28 Dec: 16 passed"
   },
   {
    "name": "What is clearly late is repaired",

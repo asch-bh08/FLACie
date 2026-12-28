@@ -758,6 +758,13 @@ body.np-open .dj-bar { display: none; }
     background: color-mix(in srgb, var(--ground, #16161b) 88%, transparent); box-shadow: 0 6px 18px #0006; }
 }
 
+/* a finger's size on a phone and a tablet (4t2): the marks stay as they are, what can be touched is 44 tall, and as wide where the row has the room */
+@media (max-width: 1100px) {
+  .upnext .q-edit button { height: 44px; }
+  .np.ls .q-save, .ls .pill-btn { min-height: 44px; }
+}
+@media (min-width: 600px) and (max-width: 1100px) { .upnext .q-edit button { width: 44px; } }
+
 /* the Devices button's word shows only in Now Playing's bar on a PC (the player bar keeps the bare icon) */
 .dp-word { display: none; }
 

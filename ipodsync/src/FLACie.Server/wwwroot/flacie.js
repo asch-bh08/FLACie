@@ -1813,12 +1813,14 @@ window.flacie = (() => {
   // The press itself (4i2, 24 Dec), on any song in a list too: the server starts reading the song while the finger is still down, and sends the page nothing, so it
   // is done on mobile data as well. A finger that starts to scroll reads nothing: it counts after 40 ms on its place, or when it goes up before that.
   let pressing = null;
+  // (written as the server writes it: only the very same address is shared between the two players)
+  const streamOf = (song) => "/stream?p=" + encodeURIComponent(song).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
   const ahead = (u) => { if (!audio.src.endsWith(u) && pre !== u) fetch(u.replace("/stream?", "/stream/ahead?"), { credentials: "same-origin" }).catch(() => { }); };
   const pressEnd = (go) => { const p = pressing; pressing = null; if (p) { clearTimeout(p.timer); if (go) ahead(p.u); } };
   document.addEventListener("pointerdown", (e) => {
     pressEnd(false); if (e.button || !e.isPrimary) return;
-    const el = e.target?.closest?.("[data-warm], .track-main"), song = el?.closest("[data-song]")?.dataset.song, u = el?.dataset.warm || (song ? "/stream?p=" + encodeURIComponent(song) : "");
-    if (!u.startsWith("/stream?")) return;
+    const el = e.target?.closest?.("[data-warm], .track-main"), song = el?.closest("[data-song]")?.dataset.song, u = el?.dataset.warm || (song ? streamOf(song) : "");
+    if (!u.startsWith("/stream?") || shares && !el.dataset.warm) return;   // (Chromium opens the song itself, below)
     if (e.pointerType === "mouse") return ahead(u);
     pressing = { u, x: e.clientX, y: e.clientY, timer: setTimeout(() => pressEnd(true), 40) };
   }, { passive: true, capture: true });
@@ -1848,7 +1850,7 @@ window.flacie = (() => {
   const startEnd = (go) => { const p = startsSoon; startsSoon = null; if (p) { clearTimeout(p.timer); if (go) startRead(p.u); } };
   document.addEventListener("pointerdown", (e) => {
     startEnd(false); if (e.button || !e.isPrimary || !e.target?.closest?.(PLAYS)) return;
-    const song = e.target.closest("[data-song]")?.dataset.song, u = readyRows.get(e.target.closest("[data-ahead-key]")?.dataset.aheadKey) || (song?.startsWith("/api/stream?") ? song : "");
+    const song = e.target.closest("[data-song]")?.dataset.song, u = readyRows.get(e.target.closest("[data-ahead-key]")?.dataset.aheadKey) || (song?.startsWith("/api/stream?") ? song : song && !/^(\/api\/|https?:)/.test(song) ? streamOf(song) : "");   // (a song of the library too: on a slow line its tap cost two trips, 4u1)
     if (!u) return;
     if (e.pointerType === "mouse") return startRead(u);
     startsSoon = { u, x: e.clientX, y: e.clientY, timer: setTimeout(() => startEnd(true), 40) };

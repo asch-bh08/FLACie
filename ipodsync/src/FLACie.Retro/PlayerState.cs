@@ -1308,6 +1308,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     async Task DjStopAsync()
     {
         djGen++;
+        if (DjReply is not null) { ReplyOff(); Changed?.Invoke(); }
         DjCaptionOff();
         if (!djActive) return;
         djActive = false;
@@ -1331,7 +1332,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task<DjAskAnswer?> AskDjAsync(string text, CancellationToken ct = default)
     {
         if (RetroHost.DjAsk is not { } ask || session is not { } s || string.IsNullOrWhiteSpace(text)) return null;
-        if (OnStation && StationAsks.Read(text) is null && DjControls.Read(text) is null && StationAsk?.Invoke(text) is { } said) { var sa = DjAskAnswer.Said(said); await DjAnswerAsync(s, sa); return sa; }
+        if (OnStation && StationAsks.Read(text) is null && DjControls.Read(text) is null && StationAsk?.Invoke(text) is { } said) { var sa = DjAskAnswer.Said(said); await DjAnswerAsync(s, sa); if (sa.Say.Length > 0) _ = ShowReplyAsync(sa.Say); return sa; }
         // the listener's hour and this player, as the phone sends them: "good evening", night-time requests and car requests read the same on both
         int? hour = null;
         try { hour = DjSwitches.LocalTime(DateTime.UtcNow, await BrowserOffsetAsync()).Hour; } catch (Exception) { }
@@ -1344,6 +1345,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         // what only this player knows (the next song, the speaker it found) is said with the rest
         if (hands.Said.Count > 0) { a = a with { Say = string.Join(" ", hands.Said.Prepend(a.Say).Where(x => x.Length > 0)) }; a = RetroHost.DjVoice?.Invoke(s, a) ?? a; }
         await DjAnswerAsync(s, a);
+        if (a.Say.Length > 0) _ = ShowReplyAsync(a.Say);
         // a question in the steps that the answer's own line did not say: shown, as the phone says it in its own voice
         if (a.AllSteps.FirstOrDefault(x => x.Do == DjAskDo.Ask)?.Say is { Length: > 0 } q && !q.Trim().Equals(a.Say.Trim(), StringComparison.OrdinalIgnoreCase)) DjAskSaid?.Invoke(q);
         if (a.Wait is { } w) _ = WaitForDownloadAsync(s, w, ticket);
@@ -1429,9 +1431,35 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public void SetDjState(DjBarState state, string? heard = null, string? doing = null)
     {
         DjState = state;
+        // a new turn starts with no words of the last one (4w8)
+        if (state == DjBarState.Listening && heard is null) { DjHeard = null; ReplyOff(); }
         if (state == DjBarState.None) { DjHeard = null; DjDoing = null; }
         else { if (heard is not null) DjHeard = heard; DjDoing = doing; }
         Changed?.Invoke();
+    }
+
+    // ---- the talk bar (4w8): the player itself shows the words while the mic is talked to, then the DJ's answer
+    /// <summary>The DJ's answer to what was said, for as long as it takes to say; a skip or a pause takes it away.</summary>
+    public string? DjReply { get; private set; }
+    /// <summary>Whose words the player shows now: "you", "dj" or "" (nobody is talking).</summary>
+    public string TalkWho => DjReply is not null ? "dj" : DjState is DjBarState.Listening or DjBarState.Thinking ? "you" : "";
+    public string TalkText => DjReply ?? (TalkWho == "you" ? DjHeard ?? "" : "");
+    /// <summary>The words so far, while the person is still talking.</summary>
+    public void DjHearing(string words)
+    {
+        if (DjState != DjBarState.Listening || words == DjHeard) return;
+        DjHeard = words; Changed?.Invoke();
+    }
+    CancellationTokenSource? replyCts;
+    void ReplyOff() { replyCts?.Cancel(); replyCts = null; DjReply = null; }
+    async Task ShowReplyAsync(string say)
+    {
+        ReplyOff();
+        var cts = replyCts = new CancellationTokenSource();
+        DjReply = say; Changed?.Invoke();
+        try { await DjWait(DjTiming.EstimateMs(say) + 1700, cts.Token); } catch (OperationCanceledException) { return; }
+        if (cts.IsCancellationRequested || replyCts != cts) return;
+        DjReply = null; Changed?.Invoke();
     }
 
     /// <summary>Puts [tracks] after the song playing; with [replace], instead of what was coming up.</summary>

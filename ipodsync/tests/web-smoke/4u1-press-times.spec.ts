@@ -25,7 +25,7 @@ test('every button on a slow line: when is the press seen', async ({ page }) => 
     const own = OWN.includes(route);
     const open = async () => {
       lag = 0; if (!own) { await page.goto(route); await page.waitForTimeout(1200); }
-      if (route === 'now') { await page.locator('.player [aria-label*="Now Playing" i], .player .cover').first().click({ timeout: 3000 }).catch(() => { }); await page.waitForTimeout(1300); }
+      if (route === 'now') { await page.getByRole('button', { name: 'Open Now Playing' }).first().click({ timeout: 3000 }).catch(() => { }); await page.waitForTimeout(1300); }
       if (route === 'menu') { await page.locator('.tracks [aria-haspopup=menu], .tracks button[aria-label*="More" i]').first().click({ timeout: 3000 }).catch(() => { }); await page.waitForTimeout(600); }
     };
     await open();
@@ -48,7 +48,7 @@ test('every button on a slow line: when is the press seen', async ({ page }) => 
 
 /** What can be pressed there, three of a kind at most. */
 const list = (page: Page, route: string) => page.evaluate((route) => {
-  const out: [string, string][] = [], kinds = new Map<string, number>(), box = ({ player: '.player', now: '[role=dialog][aria-modal=true]', menu: '[role=menu]' } as Record<string, string>)[route];
+  const out: [string, string][] = [], kinds = new Map<string, number>(), box = ({ player: '.player', now: '.np', menu: '[role=menu]' } as Record<string, string>)[route];
   const root = box ? [...document.querySelectorAll(box)].find((e) => e.getBoundingClientRect().width > 0) : document; if (!root) return out;
   for (const b of root.querySelectorAll<HTMLElement>('button,[role=button],[role=menuitem],[role=tab],[role=switch],a[href]:not([href*=":"]),input[type=checkbox]')) {
     const r = b.getBoundingClientRect();

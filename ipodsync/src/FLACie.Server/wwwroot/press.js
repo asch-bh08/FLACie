@@ -74,7 +74,7 @@
   }, true);
 })();
 
-// ---- anything else that is still on its way after a fifth of a second breathes until something comes (4u1) ----
+// ---- anything else that is still on its way after an eighth of a second breathes until something comes (4u1) ----
 (() => {
   const PRESS = "button, [role=button], a.card, a.radio-tile, .card-open", NOT = ".player [data-key], [data-now], .retro *, .ipod-dock *, .ls-lyrics *, .scrim, [data-pip-toggle], input";
   let on = null, timer = 0, stop = 0, mo = null;
@@ -87,7 +87,7 @@
     timer = setTimeout(() => {
       if (on !== b || !b.isConnected) return over();
       b.dataset.wait = ""; stop = setTimeout(over, 5000);
-    }, 200);
+    }, 130);
     // (what the press itself changes in this frame is not the answer)
     requestAnimationFrame(() => { if (on !== b) return; mo?.observe(document.head, { childList: true, subtree: true, characterData: true }); mo?.observe(document.querySelector("main") || document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "aria-expanded", "aria-pressed", "disabled"] }); });
   }, true);

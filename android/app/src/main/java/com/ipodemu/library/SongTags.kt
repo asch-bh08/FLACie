@@ -43,7 +43,7 @@ data class SongTags(
 
 /** Song info's lines, in the web's words (TrackInfoPanel). */
 object InfoLines {
-    fun loudness(gainDb: Float?): String? = gainDb?.takeIf { !it.isNaN() && !it.isInfinite() }?.let { (if (it >= 0) "+" else "") + "%.1f".format(java.util.Locale.ROOT, it) + " dB to match your other songs" }
+    fun loudness(gainDb: Float?): String? = gainDb?.takeIf { !it.isNaN() && !it.isInfinite() }?.let { com.ipodemu.playback.Loudness.db(it) }?.let { (if (it >= 0) "+" else "") + "%.1f".format(java.util.Locale.ROOT, it) + " dB to match your other songs" }
     fun added(ms: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String? =
         if (ms <= 0) null else java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH).format(java.time.Instant.ofEpochMilli(ms).atZone(zone))
     /** [bestTagged], and what it has no album or year for from the MusicBrainz match the person chose ([album], [year]), as the web does (3b6, 24 Dec). */

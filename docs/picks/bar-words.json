@@ -2,13 +2,19 @@
  "id": "bar-words",
  "item": "4w8",
  "title": "Talking in the player bar: even on both sides",
- "question": "Ten ways. In all of them left and right are equally wide, with the same gap to play, with and without the words. In A to E the words come out of the mic. Upright volume switches between the slider on hover and the bar of today. Which way?",
+ "question": "A is chosen; one thing left: do the words come out of the mic (A), or out of the quality label under the artist, as the ad break does (K)? Upright volume and Long song names are switches at the top.",
  "options": [
   {
    "key": "A",
    "name": "The mic stretches",
    "what": "The mic button stretches left into the words, the DJ button slides over beside Repeat, and Up next grows just as much on the other side.",
    "mockup": "docs/mockups/bar-words/a.html"
+  },
+  {
+   "key": "K",
+   "name": "Out of the label",
+   "what": "The quality label under the artist opens into the words and closes again, like the ad break. The bar never moves, so both sides stay even. The same on the phone.",
+   "mockup": "docs/mockups/bar-words/k.html"
   },
   {
    "key": "B",
@@ -65,5 +71,5 @@
    "mockup": "docs/mockups/bar-words/j.html"
   }
  ],
- "recommend": "A"
+ "recommend": "K"
 }

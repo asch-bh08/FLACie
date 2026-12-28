@@ -9,7 +9,7 @@ function glide(w){const g=el(`.lane.${w} .gl`),x=el(`.lane.${w} .tx`);if(!g)retu
 // One rule: the left and the right side are always equally wide, with the same gap to the play buttons, at rest and while someone talks. Up next takes up the difference;
 // the buttons on the right move over when the words need the room. [left, top, right edge, bottom edge] in the bar's own measures. In A, B and E the box IS the mic button.
 let up1=true;const own='abe'.includes(V),order={b:'mic dj',d:'mic dj',e:'mic'}[V]||'dj mic';
-function place(){const low=el('.low'),b=el('.wb');if(!low||ph)return;const o=low.getBoundingClientRect(),W=o.width,mr=(W+340)/2,ml=(W-340)/2,vol=up1?56:144,tw=132+vol,top=(o.height-56)/2,bot=top+56,GAP=W<1300?14:24,L=mr+GAP,F=ml-GAP;
+function place(){const low=el('.low'),b=el('.wb');if(!low)return;if(ph)return phone();const o=low.getBoundingClientRect(),W=o.width,mr=(W+340)/2,ml=(W-340)/2,vol=up1||who?56:144,tw=132+vol,top=(o.height-56)/2,bot=top+56,GAP=W<1300?14:24,L=mr+GAP,F=ml-GAP;
 const pre=V==='e'?198:132,rw=tw+66*order.split(' ').length,e=W-tw-10,at={heart:W-tw,eq:W-tw+66,vol:W-vol},one=order.split(' ');one.forEach((n,i)=>at[n]=e-56-66*(one.length-1-i));
 const m=at.mic,mic=[m,top,m+56,bot],hi=[L,top-66,W,bot-66],say0={a:[L+66,top,e,bot],b:[L,top,e-66,bot],d:[L,top,e-132,bot],e:[L,top,e,bot],f:[L,top,W,bot]}[V],tight=say0&&say0[2]-say0[0]<150,wide=!!who&&!!say0&&!tight;
 let rest=mic,say=tight?hi:say0;
@@ -22,27 +22,34 @@ if(V==='i'){rest=[W/2-60,top-10,W/2+60,top+20];say=[W/2-230,top-78,W/2+230,top-2
 if(V==='j'){const h=el('.hero h1').getBoundingClientRect(),x=h.right-o.left+60;rest=say=[x,h.top-o.top-20,W,h.bottom-o.top+34]}
 // too narrow for the words in the row: they stand above it, the mic with them, and the row closes up on both sides
 const gone=who&&tight&&own;if(gone&&V==='a')at.dj=at.mic;
-const u=(wide?F:rw-(gone?66:0))-pre;app.style.setProperty('--uw',u+'px');el('.up').classList.toggle('only',u<160);el('.up').classList.toggle('slim',u<200);
+const u=(wide?F:rw-(gone?66:0))-pre;app.style.setProperty('--uw',u+'px');el('.up').classList.toggle('only',u<160);el('.up').classList.toggle('slim',u<200);names(u);
 $$('.rb',app).forEach((x)=>{x.style.left=at[x.dataset.n]+'px';x.style.top=top-(V==='f'&&who?66:0)+'px'});
-const p=who?say:rest;b.style.left=p[0]+'px';b.style.top=p[1]+'px';b.style.right=W-p[2]+'px';b.style.bottom=o.height-p[3]+'px'}
+if(V==='k')return;const p=who?say:rest;b.style.left=p[0]+'px';b.style.top=p[1]+'px';b.style.right=W-p[2]+'px';b.style.bottom=o.height-p[3]+'px'}
+// Up next at its short width: a long name takes two lines (as the app's own Up next does), and only then a smaller letter; nothing is cut off
+let long=false;const NAMES=()=>long?['Another Night Under the Neon Lights','Mira Vale']:['Paper Boats','Mira Vale'];
+function names(u){const up=el('.up'),b=el('.up b');if(!b)return;const room=ph?u-7-36-11-14-33:u-7-42-11-(u<200?8:14+33);up.classList.remove('two','sm');const g=document.createRange();g.selectNodeContents(b);const w=g.getBoundingClientRect().width;up.classList.toggle('two',w>room);up.classList.toggle('sm',w>room*1.75)}
+// The phone as it is: the cover with its seek bars takes all the room there is. While someone talks it gives up just the words' height, the title moves up with it, the buttons stay where they are.
+function phone(){const f=el('.fr');if(!f)return;const h=f.clientHeight,w=f.clientWidth,s=Math.min(w,h),t=Math.min(s,h-(who?(V==='k'?22:66):0));f.style.setProperty('--fs',s+'px');f.style.setProperty('--sc',t/s);names(el('.up').clientWidth)}
 let last='';
 function word(w,n){const x=el(`.lane.${w} .tx`);if(!x)return;const s=document.createElement('span');s.className='w';s.textContent=SAY[w][n];x.append(s,' ');glide(w)}
 function talk(w){if(w)last=w;const swap=V==='h'&&w==='dj'&&who==='you';who=w;const s=el('.wb');if(!s)return;app.classList.toggle('talk',!!w);if(w){s.classList.toggle('you',w==='you');s.classList.toggle('dj',w==='dj')}el('[data-k=mic]')?.classList.toggle('on',w==='you');el('[data-k=dj]').classList.toggle('say',w==='dj');place()}
 function clear(){$$('.tx',app).forEach((x)=>{x.textContent='';x.style.transform=''})}
 const wait=(f,ms)=>{clearTimeout(t);t=setTimeout(f,ms*slow)};
 function run(){clearTimeout(t);clear();talk('you');let n=0;const step=()=>{if(n<SAY[who].length){word(who,n++);wait(step,250)}else if(who==='you')wait(()=>{n=0;talk('dj');wait(step,320)},650);else wait(()=>{talk('');wait(run,4200)},1700)};wait(step,520)}
-function draw0(){const up=`<button class="up" aria-label="Up next: Paper Boats">${cv(3)}<span class="t"><b>Paper Boats</b><small>Mira Vale</small></span><i>${ico('queue',22)}</i></button>`;
+function draw0(){const up=`<button class="up" aria-label="Up next: Paper Boats">${cv(3)}<span class="t">${ph?`<small>Up next</small><b>${NAMES().join(' · ')}</b>`:`<b>${NAMES()[0]}</b><small>${NAMES()[1]}</small>`}</span><i>${ico('queue',22)}</i></button>`;
 const words=`<div class="wb you ${own?'own':''}" aria-live="polite" ${own&&!ph?'data-act="talk"':''}><span class="ico"><span class="im">${ico('mic',24)}</span><span class="id">${ico('dj',24)}</span></span><span class="lanes">${lane('you')}${lane('dj')}</span></div>`;
+const lab=V==='k'?words.replace('class="wb','class="lab wb').replace('<span class="ico">','<span class="fl">FLAC 16/44.1</span><span class="ico">'):'',low=lab?'':words;
 const D=k('dj','DJ','dj','data-k="dj" data-act="talk"'),M=k('mic','Talk to the DJ','mi','data-k="mic" data-act="talk"'),H=k('heart','Like','he');
 const mid=`<div class="grp m">${k('shuffle','Shuffle','s')+k('prev','Previous','p')+k('pause','Pause','big')+k('next','Next','p')+k('repeat','Repeat','s')}</div>`;
-const hero=`<div class="hero">${cv(5)}<div class="nm"><div><h1>Night Bus</h1><p class="dim">Echo Harbour</p></div>${ph?`<span class="two">${own||V==='d'||V==='c'?M:''}${H}</span>`:''}</div></div>`;
+const T=long?'Everything Looks Better After Midnight':'Night Bus',A='Echo Harbour';
+const hero=ph?`<div class="fr"><div class="fb"><svg class="seek"><rect x="7" y="7" rx="24" pathLength="1000"/><rect class="dn" x="7" y="7" rx="24" pathLength="1000"/></svg>${cv(5)}</div></div><div class="ti"><p class="time">1:12 <span>/ 3:48</span></p><div class="nm"><div><h1>${T}</h1><p class="dim">${A}</p>${lab||'<em>FLAC 16/44.1</em>'}</div>${H}</div></div>`:`<div class="hero">${cv(5)}<div class="nm"><div><h1>${T}</h1><p class="dim">${A}</p>${lab}</div></div></div>`;
 const vol=`<div class="vw"><button class="k vol" aria-label="Volume">${ico('volume',22)}<span class="volb"><i></i></span></button><div class="pop"><div class="tr"><i></i></div></div></div>`;
-app.innerHTML=ph?`<div class="scene"><div class="top">${k('chevron-down','Close')}<span></span>${D+(own||V==='d'||V==='c'?'':M)}</div>${hero}<div class="low">${words+mid+up}<div class="slots">${k('lyrics','Lyrics')+k('wave','Visualisers')+k('info','Info')+k('more','More')}</div></div></div>`
-:`<div class="scene v${V}">${hero}<div class="low still"><div class="grp l">${k('more','More')+k('devices','Devices')+(V==='e'?D:'')+up}</div>${mid}<i></i>${[...order.split(' ').filter((n)=>n!=='mic'||!own).map((n)=>[n,n==='dj'?D:M]),['heart',H],['eq',k('eq','Equaliser')],['vol',vol]].map(([n,h])=>`<div class="rb" data-n="${n}">${h}</div>`).join('')}${words}</div></div>`;
+app.innerHTML=ph?`<div class="scene"><div class="top">${k('chevron-down','Close')}<span></span>${D+M}</div>${hero}<div class="low">${low+mid+up}<div class="slots">${k('lyrics','Lyrics')+k('wave','Visualisers')+k('info','Info')+k('more','More')}</div></div></div>`
+:`<div class="scene v${V}">${hero}<div class="low still"><div class="grp l">${k('more','More')+k('devices','Devices')+(V==='e'?D:'')+up}</div>${mid}<i></i>${[...order.split(' ').filter((n)=>n!=='mic'||!own).map((n)=>[n,n==='dj'?D:M]),['heart',H],['eq',k('eq','Equaliser')],['vol',vol]].map(([n,h])=>`<div class="rb" data-n="${n}">${h}</div>`).join('')}${low}</div></div>`;
 app.classList.toggle('flat',!up1);app.style.setProperty('--sl',slow);app.classList.remove('talk');who='';place();void app.offsetWidth;el('.low').classList.remove('still');const ro=new ResizeObserver(()=>{glide('you');glide('dj')});$$('.gl',app).forEach((g)=>ro.observe(g));
 const tr=el('.tr');if(tr){const set=(e)=>{const r=tr.getBoundingClientRect(),v=Math.max(0,Math.min(1,(r.bottom-e.clientY)/r.height));app.style.setProperty('--v',v*100+'%')},pop=el('.pop');pop.onpointerdown=(e)=>{pop.setPointerCapture(e.pointerId);set(e)};pop.onpointermove=(e)=>{if(e.buttons)set(e)}}
 clearTimeout(t);if(!calm)wait(run,2600)}
 addEventListener('resize',place);
-start(draw0,(b)=>{const a=b.dataset.act,off=()=>$$('[data-act=rest]').forEach((x)=>x.classList.remove('on'));if(a==='talk'){calm=false;off();run()}if(a==='rest'){calm=true;b.classList.add('on');clearTimeout(t);clear();talk('')}if(a==='vol'){up1=!up1;b.classList.toggle('on',up1);app.classList.toggle('flat',!up1);place()}if(a==='slow'){slow=slow===1?3:1;b.classList.toggle('on',slow>1);app.style.setProperty('--sl',slow);if(!calm)run()}});
+start(draw0,(b)=>{const a=b.dataset.act,off=()=>$$('[data-act=rest]').forEach((x)=>x.classList.remove('on'));if(a==='talk'){calm=false;off();run()}if(a==='rest'){calm=true;b.classList.add('on');clearTimeout(t);clear();talk('')}if(a==='vol'){up1=!up1;b.classList.toggle('on',up1);app.classList.toggle('flat',!up1);place()}if(a==='long'){long=!long;b.classList.toggle('on',long);const c=calm;draw0();if(c)clearTimeout(t)}if(a==='slow'){slow=slow===1?3:1;b.classList.toggle('on',slow>1);app.style.setProperty('--sl',slow);if(!calm)run()}});
 // a fixed moment, for pictures
 window.HOLD=(w,n)=>{clearTimeout(t);clear();talk(w);if(w==='dj')SAY.you.forEach((_,i)=>word('you',i));for(let i=0;i<n;i++)word(w,i)};

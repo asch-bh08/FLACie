@@ -303,12 +303,16 @@ public class UpgradeLosslessTests : IDisposable
     }
 
     [Fact]
-    public async Task A_song_someone_asked_for_is_looked_for_at_once_even_while_someone_plays()
+    public async Task A_song_someone_asked_for_waits_for_the_music_to_stop_and_then_goes_first()
     {
+        // was looked for at once beside the music until 28 Dec (4w9): each swap made Jellyfin read folders again, and play took 10 s
         var own = E("Mine", album: "A9"); own.FromLibrary = false;
         var r = Make(E("One", album: "A1"), own);
         r.Quiet = false;
         await r.Worker.RunOnceAsync(default);
-        Assert.Equal(["Mine"], r.Singles);
+        Assert.Empty(r.Singles);
+        r.Quiet = true;
+        await r.Worker.RunOnceAsync(default);
+        Assert.Equal("Mine", r.Singles[0]);
     }
 }

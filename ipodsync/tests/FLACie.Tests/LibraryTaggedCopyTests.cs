@@ -50,4 +50,17 @@ public class LibraryTaggedCopyTests
         Assert.Equal("jf:tagged", s.Library.BestTagged("Quiet Copy", "Untagged Lab")?.Path);
         Assert.Single(s.Library.Songs, t => t.Title == "Quiet Copy");   // still one row in the song lists
     }
+
+    [Fact]
+    public void A_song_swapped_for_a_better_file_is_found_by_the_place_a_queue_still_holds()
+    {
+        // 28 Dec (4w9): Jellyfin gives the new file another id; the queue still asked for the old one and nothing played
+        static Track Copy(string id, string title, long ms) => new($"jf:{id}", title, "Echo Harbour", "Night Bus", "Echo Harbour", 1, 1, ms, 2000, null, 0, TrackSource.Jellyfin, JellyfinId: id);
+        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "ash", "T"), null);
+        s.ApplyDelta([Copy("a1", "Paper Boats", 200_000), Copy("b1", "Low Tide", 180_000)], []);
+        s.ApplyDelta([Copy("a2", "Paper Boats", 200_400)], ["a1"]);
+        Assert.Equal("jf:a2", s.FindByPath("jf:a1")?.Path);
+        s.ApplyDelta([Copy("b2", "Low Tide", 420_000)], ["b1"]);
+        Assert.Null(s.FindByPath("jf:b1"));   // another recording of that name is not this song
+    }
 }

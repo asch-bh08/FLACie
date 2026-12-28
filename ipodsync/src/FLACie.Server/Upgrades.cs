@@ -263,7 +263,8 @@ public sealed class UpgradeWorker(
             ordered.AddRange(UpgradeList.Order(mine, queued, played, now).Select((e, i) => (e, s, queued.Contains(e.Key), i + had)));
         }
         // background songs wait while anyone is playing, downloading or searching, and once the day's number is used: asked once for the whole pass
-        var held = budget?.Waiting() ?? (quiet?.Invoke() ?? true ? null : "Waiting while the server is busy");
+        var loud = quiet?.Invoke() == false;
+        var held = budget?.Waiting() ?? (loud ? "Waiting while the server is busy" : null);
         var waiting = 0;
         int unreadable = 0, busyLanes = 0;
         // a song in anyone's queue goes first, then the ones somebody downloaded, then the background ones, whoever had fewest today first
@@ -272,7 +273,8 @@ public sealed class UpgradeWorker(
         {
             ct.ThrowIfCancellationRequested();
             if (!s.Services.SoulseekReady || !roomFor(s)) continue;
-            if (IsBackground(e) && (held is not null || roomToSpare?.Invoke(s) == false)) { waiting++; continue; }
+            // every swap makes Jellyfin read a folder again and gives the song a new id: none while someone listens, a fresh download's neither (28 Dec, 4w9)
+            if (loud || IsBackground(e) && (held is not null || roomToSpare?.Invoke(s) == false)) { waiting++; continue; }
             // a song another lane has
             if (!TryClaim(e)) { busyLanes++; continue; }
             var claimed = new List<UpgradeEntry> { e };

@@ -55,7 +55,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     /// The offset to show [l] with (ms; 0 until worked out, or when it can't be trusted), starting the work when it hasn't been done. [l] may be another
     /// copy of the lyrics than the one worked out on (the phone finds its own): its lines are lined up to that one first.
     /// </summary>
-    public long OffsetFor(UserSession s, Track t, Lyrics l, bool played = false)
+    public long OffsetFor(UserSession s, Track t, Lyrics l, bool played = false) => OffsetFor(s, t, l, played, sweep: false);
+    /// <inheritdoc cref="Request"/>
+    public long OffsetFor(UserSession s, Track t, Lyrics l, bool played, bool sweep)
     {
         if (!l.Synced || l.Lines.Count(x => x.TimeMs >= 0 && x.Text.Length > 0) < 6) return 0;
         // judged by an older rule (22 Dec: only 90 s were heard, and most songs left as they came when that was not enough): heard whole when it plays
@@ -64,7 +66,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         if (Known(t) is { } a) return a.Wrong || a.OffsetMs == 0 ? 0 : a.OffsetMs + BaseShift(a, l);
         // a song playing is checked once whatever its sources say (owner, 20 Dec, 3k3: DJ BoBo's sources agreed and were both off); the daily sweep
         // only checks songs whose sources disagree, so the server isn't asked to listen to the whole library
-        if (whisper is not null && (played || l.Alts is { Count: > 0 })) Request(s, t, l);
+        if (whisper is not null && (played || l.Alts is { Count: > 0 })) Request(s, t, l, sweep: sweep);
         return 0;
     }
 
@@ -75,19 +77,32 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         return a.BaseFirstMs - first;
     }
 
-    /// <summary>Starts working the song's timing out, once, in the background.</summary>
-    public void Request(UserSession s, Track t, Lyrics l, bool again = false)
+    /// <summary>Starts working the song's timing out, once, in the background.
+    /// <paramref name="sweep"/>: nobody is hearing this song; it waits until nobody hears any, and a song that plays goes before it.</summary>
+    public void Request(UserSession s, Track t, Lyrics l, bool again = false, bool sweep = false)
     {
         var key = Key(t);
         try { if (System.IO.File.Exists(File(t)) && JsonSerializer.Deserialize<Answer>(System.IO.File.ReadAllText(File(t))) is { } old && (!old.Tried || old.At.Date == DateTime.UtcNow.Date) && !(again && old.Rule < Now)) return; } catch (Exception) { }
         if (!queued.TryAdd(key, 0)) return;
         _ = Task.Run(async () =>
         {
-            await one.WaitAsync();
+            await TurnAsync(sweep);
             try { await Work(s, t, l); }
             catch (Exception e) { log.LogInformation("Lyrics timing for {Title}: {Kind}", t.Title, e.GetType().Name); }
             finally { one.Release(); queued.TryRemove(key, out _); }
         });
+    }
+
+    /// <summary>Takes the one turn at Whisper; a sweep's song only while nobody is listening, and it gives the turn back when someone started meanwhile.</summary>
+    async Task TurnAsync(bool sweep)
+    {
+        while (true)
+        {
+            if (sweep && PlaybackActivity.Current is { } a) await a.WaitIdleAsync(TimeSpan.FromSeconds(15), CancellationToken.None);
+            await one.WaitAsync();
+            if (!sweep || PlaybackActivity.Current?.Busy != true) return;
+            one.Release();
+        }
     }
 
     async Task Work(UserSession s, Track t, Lyrics l)
@@ -131,7 +146,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     public async Task HearAgain(UserSession s, Track t, Lyrics l)
     {
         if (!Stale(t) || !queued.TryAdd(Key(t), 0)) return;
-        await one.WaitAsync();
+        await TurnAsync(sweep: true);
         try { await Work(s, t, l); } finally { one.Release(); queued.TryRemove(Key(t), out _); }
     }
 

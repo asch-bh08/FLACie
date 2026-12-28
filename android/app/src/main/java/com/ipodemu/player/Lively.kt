@@ -71,7 +71,7 @@ private data class LivelyElement(val sparks: Boolean) : ModifierNodeElement<Live
 }
 
 private class LivelyNode(var sparks: Boolean) : Modifier.Node(), LayoutModifierNode, PointerInputModifierNode, LayoutAwareModifierNode {
-    private val grow = Animatable(1f)
+    private var grow = Animatable(1f)
     // no layer of its own until it is first touched: a long list has hundreds of these
     private var awake by mutableStateOf(false)
     private var down = false; private var over = false; private var from = Offset.Zero; private var job: Job? = null
@@ -109,6 +109,8 @@ private class LivelyNode(var sparks: Boolean) : Modifier.Node(), LayoutModifierN
         }
     }
     override fun onCancelPointerInput() { if (down) { down = false; go(1f, false) } }
+    // a list hands a row that left to the next song: flung away while it sprang back, it stayed a little small there and its next press showed nothing (28 Dec, 4u1)
+    override fun onDetach() { job = null; grow = Animatable(1f); awake = false; down = false; over = false }
 }
 
 /**

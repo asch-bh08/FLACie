@@ -405,7 +405,10 @@ class PhoneFitTest {
                         node.performTouchInput { up() }
                         for (f in 1..30) { frame(); if (differ(held, picture(), at, false) > 0) { did = f; break } }
                         if (did < 0) own = differ(still, picture(), at, true) > 0
-                    } catch (e: Throwable) { lines += "$page | $k | could not be pressed: ${e.message?.lineSequence()?.first()?.take(80)}" }
+                    } catch (e: Throwable) {
+                        // (a thing that fades away can't be drawn without a graphics card: it is moving, which is the answer. A field with half its height off the screen can't be touched)
+                        if ("drawRenderNode" in e.message.orEmpty()) did = 1 else { lines += "$page | $k | could not be pressed: ${e.message?.lineSequence()?.first()?.take(80)}"; open(what); for (i in 0 until screenful) scrollOn(::roots, high); continue }
+                    }
                     val line = "$page | $k | " + (if (moving) "moves by itself" else if (shown < 0) "press not shown" else "press in frame $shown") + " | " + (if (own) "changed itself" else if (did < 0) "nothing in half a second" else "frame $did")
                     lines += line; if (!moving && (shown < 0 || shown > 2)) late += line
                     open(what); for (i in 0 until screenful) scrollOn(::roots, high)

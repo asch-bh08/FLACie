@@ -73,6 +73,7 @@ const list = (page: Page, route: string) => page.evaluate((route) => {
 }, route);
 
 // (28 Dec: a cover that came just before the press made that link's own answer noise, and the play icon's redraw a second later was taken for it)
+// (and the pressed page's own shape always counts: right after a play button the place it goes into had just changed too, and 0.2 s read as 1.4 s)
 /** Presses it and says when the page first changed, and what changed; what moves by itself (a clock, the bars) is not an answer. */
 const press = (page: Page, name: string, at: string) => page.evaluate(async ([name, at]) => {
   const [tag, ...cls] = at.split('.');
@@ -87,7 +88,7 @@ const press = (page: Page, name: string, at: string) => page.evaluate(async ([na
   // (the page's own word for `another song` or `Now Playing opens`: the root element is noisy, these two change the picture)
   const big = () => ['song-soon', 'np-sink'].filter((c) => document.documentElement.classList.contains(c)).join(); let wasBig = '';
   const noise = new Set<Node>(); let t0 = 0, first: number | null = null, held: number | null = null, what = '';
-  const mo = new MutationObserver((ms) => { for (const m of ms) { if (!t0) { if (!b.contains(m.target)) noise.add(m.target); continue; } if (!b.contains(m.target) && ([...m.addedNodes, ...m.removedNodes] as Element[]).some((n) => n.classList?.contains('now'))) continue; if (m.attributeName === 'data-wait') { if (m.target === b && b.hasAttribute('data-wait')) held ??= Math.round(performance.now() - t0); continue; } if (first === null && m.target === document.documentElement && big() !== wasBig) { first = Math.round(performance.now() - t0); what = 'html: ' + (big() || 'no ' + wasBig); } if (first !== null || noise.has(m.target) || (m.target.nodeType === 1 ? m.target as Element : m.target.parentElement)?.closest('time')) continue; first = Math.round(performance.now() - t0); what = say(m); } });
+  const mo = new MutationObserver((ms) => { for (const m of ms) { if (!t0) { if (!b.contains(m.target)) noise.add(m.target); continue; } if (!b.contains(m.target) && ([...m.addedNodes, ...m.removedNodes] as Element[]).some((n) => n.classList?.contains('now'))) continue; if (m.attributeName === 'data-wait') { if (m.target === b && b.hasAttribute('data-wait')) held ??= Math.round(performance.now() - t0); continue; } if (first === null && m.target === document.documentElement && big() !== wasBig) { first = Math.round(performance.now() - t0); what = 'html: ' + (big() || 'no ' + wasBig); } if (first !== null || (noise.has(m.target) && !([...m.addedNodes] as Element[]).some((n) => n.classList?.contains('kept-page'))) || (m.target.nodeType === 1 ? m.target as Element : m.target.parentElement)?.closest('time')) continue; first = Math.round(performance.now() - t0); what = say(m); } });
   mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   await new Promise((r) => setTimeout(r, 400));
   wasBig = big(); t0 = performance.now(); b.click();

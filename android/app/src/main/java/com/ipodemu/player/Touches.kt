@@ -132,6 +132,7 @@ object RoundShade : IndicationNodeFactory {
 }
 private class ShadeNode(private val src: InteractionSource) : Modifier.Node(), DrawModifierNode {
     private var downs = 0; private var over = 0
+    override fun onDetach() { downs = 0; over = 0 }   // (as LivelyNode: the next song of a reused row starts unpressed)
     private fun shade() = if (downs > 0) .3f else if (over > 0) .1f else 0f
     override fun onAttach() {
         coroutineScope.launch {

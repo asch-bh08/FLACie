@@ -112,6 +112,28 @@ public class LiveEarTests
         var after = (DateTime.UtcNow - opened!.Value).TotalSeconds; stop.Cancel(); try { await run; } catch (OperationCanceledException) { }
         Assert.True(tape.Secs > 20 && after < 4, $"sound again {after:0.0} s after the station answered");
     }
+    // 28 Dec, 4t6: KISS was away for 11 and 15 s on 27 Dec, more than the ten seconds in hand. It was asked once at a time: a call that hung was waited for 6 s,
+    // one that was answered and then sent nothing 2.6 s
+    [Theory]
+    [InlineData(false)]   // the first call is never answered
+    [InlineData(true)]    // it is answered, and no sound comes
+    public async Task A_call_that_hangs_does_not_hold_up_the_next(bool answered)
+    {
+        var all = new byte[90_000]; new Random(5).NextBytes(all); var calls = 0; var left = 0;
+        var tape = new LiveTape(1000, "audio/mpeg", _ => ""); using var stop = new CancellationTokenSource(); DateTime? asked = null;
+        var run = LiveFeed.RunAsync(tape, new(new Source(all, 20_000), "audio/mpeg", 0, new MemoryStream()), async ct =>
+        {
+            asked ??= DateTime.UtcNow;
+            if (Interlocked.Increment(ref calls) > 1) return new(new Steady(all[12_000..], 10_000), "audio/mpeg", 0, new MemoryStream());
+            if (answered) return new(new Source([], 0), "audio/mpeg", 0, new Closing(() => left++));
+            await Task.Delay(Timeout.Infinite, ct); return null;
+        }, (_, _) => { }, null, stop.Token);
+        for (var i = 0; i < 200 && tape.Secs <= 20; i++) await Task.Delay(50);
+        var after = (DateTime.UtcNow - asked!.Value).TotalSeconds; stop.Cancel(); try { await run; } catch (OperationCanceledException) { }
+        Assert.True(tape.Secs > 20 && after < 2, $"sound again {after:0.0} s after the station was asked");
+        Assert.Equal(answered ? 1 : 0, left);   // (a call that is not used is hung up, or the station counts a listener who is not there)
+    }
+    sealed class Closing(Action closed) : IDisposable { public void Dispose() => closed(); }
     // away for longer than the old sound a station hands over: the place it stopped at can't be in it, and looking for it was a second and a half of silence more (24 Dec, 2c9)
     [Fact]
     public async Task A_station_away_for_long_is_heard_as_soon_as_it_sends()

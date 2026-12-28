@@ -27,6 +27,8 @@ public sealed class LiveTimeline
         if (meta.Length == 0) return;
         string raw = IcyMetaReader.Title(meta), url = IcyMetaReader.Url(meta);
         var ad = IsAd(raw) || raw.Length == 0 && IcyMetaReader.Field(meta, "adw_ad='") == "true";
+        // a name without a letter in it (Times Radio: "_") is none, and from a station that never named a song it says nothing at all: no quiet, so no adverts (4v5)
+        if (NoName(raw)) { lock (list) if (list.Count == 0) return; raw = ""; }
         // an advert's own name is no song's, and the address with it is still the song's before
         if (ad) raw = url = "";
         var key = raw + "|" + (raw.Length > 0 ? "" : ad ? "ad" : url);
@@ -103,8 +105,11 @@ public sealed class LiveTimeline
         }
     }
 
+    /// <summary>Something is sent as a name, without one letter or digit in it.</summary>
+    public static bool NoName(string name) => name.Length > 0 && !name.Any(char.IsLetterOrDigit);
+
     /// <summary>A name that marks an advert, not a song (Greatest Hits Radio: "AD 6", "STOP ADBREAK 1").</summary>
-    public static bool IsAd(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^(AD \d+|(START|STOP|END) AD ?BREAK( \d+)?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    public static bool IsAd(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^(AD \d+|(START|STOP|END) AD ?BREAK( \d+)?|.*\bcontinues? after (this|the) (short )?break\b.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>The station's latest words are an advert: one is on, or about to be heard (so the DJ's line can be made ready).</summary>
     public bool AdNext { get { lock (list) return list.Count > 0 && list[^1].M.Ad; } }

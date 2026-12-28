@@ -31,9 +31,7 @@ public static class LiveFeed
             {
                 lost ??= DateTime.UtcNow;
                 if (DateTime.UtcNow - lost > TimeSpan.FromSeconds(60)) return;
-                using var slow = CancellationTokenSource.CreateLinkedTokenSource(ct); slow.CancelAfter(TimeSpan.FromSeconds(6));
-                try { now = await again(slow.Token); }
-                catch (Exception e) when (!ct.IsCancellationRequested && e is OperationCanceledException or IOException or SocketException or System.Security.Authentication.AuthenticationException) { }
+                now = await AskAsync(again, ct);
                 if (now is null) { await Task.Delay(Math.Min(4000, 250 << Math.Min(4, tries++)), ct); continue; }
             }
             using (now.Owner)
@@ -85,6 +83,60 @@ public static class LiveFeed
             if (over) return;
             now = null; lost ??= DateTime.UtcNow;
         }
+    }
+    /// <summary>The station once more: asked again every [Next] until one of the calls gives sound, the first that does is the one. In a bad spell its servers leave
+    /// a call hanging, or answer it and send nothing: waited out one at a time, that was 11 and 15 s of a station whose next call would have been answered, with ten
+    /// seconds in hand (28 Dec, 4t6). Null when nothing came within 6 s, or every call was turned away.</summary>
+    static async Task<IcyStream.Opened?> AskAsync(Func<CancellationToken, Task<IcyStream.Opened?>> again, CancellationToken ct)
+    {
+        var calls = new List<(Task<IcyStream.Opened?> Call, CancellationTokenSource Stop)>(); var made = 0; var from = DateTime.UtcNow; IcyStream.Opened? won = null;
+        try
+        {
+            while (true)
+            {
+                if (made < 5) { made++; var stop = CancellationTokenSource.CreateLinkedTokenSource(ct); calls.Add((One(stop.Token), stop)); }
+                var left = from + TimeSpan.FromSeconds(6) - DateTime.UtcNow; if (left <= TimeSpan.Zero) return null;
+                var wait = Task.Delay(made < 5 && left > Next ? Next : left, ct);
+                while (calls.Count > 0 && await Task.WhenAny([.. calls.Select(x => (Task)x.Call), wait]) is var done && done != wait)
+                {
+                    var i = calls.FindIndex(x => x.Call == done); won = await calls[i].Call; calls.RemoveAt(i);
+                    if (won is not null) return won;
+                }
+                ct.ThrowIfCancellationRequested();
+                if (calls.Count == 0) return null;   // (turned away: the pause between tries is the caller's)
+            }
+        }
+        finally { foreach (var (call, stop) in calls) { stop.Cancel(); _ = call.ContinueWith(x => { if (x.Status == TaskStatus.RanToCompletion) x.Result?.Owner.Dispose(); }, TaskScheduler.Default); } }
+
+        async Task<IcyStream.Opened?> One(CancellationToken stop)
+        {
+            IcyStream.Opened? o = null;
+            try
+            {
+                o = await again(stop); if (o is null) return null;
+                var first = new byte[4096]; var n = await o.Body.ReadAsync(first, stop);
+                if (n > 0) return o with { Body = new Begun(first.AsMemory(0, n), o.Body) };
+            }
+            catch (Exception e) when (e is OperationCanceledException or IOException or SocketException or ObjectDisposedException or System.Security.Authentication.AuthenticationException) { }
+            o?.Owner.Dispose(); return null;
+        }
+    }
+    /// <summary>How long a call to the station may give nothing before another is made beside it.</summary>
+    static readonly TimeSpan Next = TimeSpan.FromSeconds(1);
+    /// <summary>A stream whose first bytes were read already.</summary>
+    sealed class Begun(Memory<byte> first, Stream rest) : Stream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> to, CancellationToken ct = default)
+        {
+            if (first.Length == 0) return rest.ReadAsync(to, ct);
+            var n = Math.Min(first.Length, to.Length); first[..n].CopyTo(to); first = first[n..]; return ValueTask.FromResult(n);
+        }
+        public override int Read(byte[] b, int o, int c) => throw new NotSupportedException();
+        public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false; public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { } public override long Seek(long o, SeekOrigin s) => throw new NotSupportedException(); public override void SetLength(long v) => throw new NotSupportedException();
+        public override void Write(byte[] b, int o, int c) => throw new NotSupportedException();
+        protected override void Dispose(bool all) { if (all) rest.Dispose(); base.Dispose(all); }
     }
     static async Task<int> Within(Task<int> read, TimeSpan limit) => await Task.WhenAny(read, Task.Delay(limit)) == read ? await read : 0;
 }

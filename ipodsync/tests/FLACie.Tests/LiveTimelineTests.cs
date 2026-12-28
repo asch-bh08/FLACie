@@ -136,4 +136,14 @@ public class LiveTimelineTests
     [InlineData("Song", "song")]
     [InlineData("", "")]
     public void What_is_on_in_plain_kinds(string type, string want) => Assert.Equal(want, LiveTimeline.Kind(type));
+
+    // 28 Dec, 4v5: Times Radio sends "_" for a name, America's Greatest 70s Hits says a break is on in a sentence: both stood there as songs
+    [Fact]
+    public void A_name_without_a_letter_is_no_song()
+    {
+        var t = new LiveTimeline(); t.Add("StreamTitle='_';", 0); Assert.Null(t.Heard(10));
+        t.Add("StreamTitle='Abba - Waterloo';", 20); t.Add("StreamTitle='_';", 200); Assert.Equal("", t.Heard(210)!.Raw);
+        t.Add("StreamTitle='Summer Break 5 - THIS STATION WILL CONTINUE AFTER THIS BREAK';", 300); Assert.True(t.Heard(301)!.Ad);
+        t.Add("StreamTitle='Kelly Clarkson - Breakaway';", 400); Assert.Equal("Kelly Clarkson - Breakaway", t.Heard(401)!.Raw);
+    }
 }

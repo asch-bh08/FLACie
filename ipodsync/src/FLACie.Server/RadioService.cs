@@ -334,6 +334,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     public DateTime? QuietSince(string id) => quietSince.TryGetValue(id, out var t) ? t : null;
     public void OnAir(string id, string raw, string url = "")
     {
+        if (LiveTimeline.NoName(raw)) return;
         if (raw.Length == 0 || LiveTimeline.IsAd(raw))
         {
             quietSince.TryAdd(id, DateTime.UtcNow);

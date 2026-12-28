@@ -197,10 +197,12 @@
     // the full-screen player sits over the page, so any navigation (the account menu, a link in the player, Back) has to close it first
     protected override async Task OnInitializedAsync()
     {
-        // the song on air while a live station plays (the same as Now Playing's), every 8 s
-        liveTimer = new Timer(_ => _ = InvokeAsync(() =>
+        // the song on air while a live station plays (the same as Now Playing's), every second; five times a second from the press until its song is there, as a station
+        // names it within half a second of answering (4v5, 28 Dec: 2 to 3.3 s on eight real stations, most of it waiting to ask)
+        liveTimer = new Timer(_ => { var whole = ++liveTick % 5 == 0; if (whole || LiveNew) _ = InvokeAsync(() =>
         {
             var cur = Player.Current;
+            if (cur?.Path != liveFor) { liveFor = cur?.Path; liveOwn = null; liveArtOwn = liveSaysOwn = null; liveSince = DateTime.UtcNow; }
             var id = cur is not null && LiveRadio.IsLive(cur) ? Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..]) : null;
             // what this player hears now (the station names a song before it gets here; owner, 16 Dec: the next cover came up over the old song)
             var h = id is null ? null : AppHost.Radio?.Heard(Session, id, Player.LiveKey, Player.Position);
@@ -218,8 +220,8 @@
                     _ = PageJs.InvokeVoidAsync("flacie.nowMeta", now is { Title.Length: > 0 } n ? n.Title : liveSays ?? cur.Title, now is { Title.Length: > 0 } m ? (m.Artist.Length > 0 ? m.Artist : cur.Title) : cur.Artist, pic).AsTask();
                 }
             }
-            AdBreak(cur, h);
-        }), null, 1000, 1000);
+            if (whole) AdBreak(cur, h);
+        }); }, null, 200, 200);
         await base.OnInitializedAsync();
         var here = new Uri(Nav.Uri); lastPath = here.AbsolutePath + here.Query;
         Nav.LocationChanged += OnNavigated;
@@ -355,7 +357,13 @@
         var next = Player.UpNext(2).Select(u => u.Track).Concat(Player.AutoplayNext).Take(2).Select(u => u.Path).ToArray();
         if (next.Length > 0) _ = InvokeAsync(async () => { try { await PageJs.InvokeVoidAsync("flacie.npWavePrefetch", (object)next); } catch (Exception) { } });
     }
-    Timer? liveTimer; (string Artist, string Title)? liveNow; string? liveArt, liveSays;
+    // what the station of [liveFor] has on: another station pressed shows none of it (4v5: the song before stood under the new station's name for up to a second)
+    Timer? liveTimer; int liveTick; string? liveFor; DateTime liveSince; (string Artist, string Title)? liveOwn; string? liveArtOwn, liveSaysOwn;
+    bool LiveSame => liveFor is not null && liveFor == Player.Current?.Path;
+    bool LiveNew => Player.Current is { } c && LiveRadio.IsLive(c) && (c.Path != liveFor || (liveOwn is null || liveArtOwn is null) && DateTime.UtcNow - liveSince < TimeSpan.FromSeconds(8));
+    (string Artist, string Title)? liveNow { get => LiveSame ? liveOwn : null; set => liveOwn = value; }
+    string? liveArt { get => LiveSame ? liveArtOwn : null; set => liveArtOwn = value; }
+    string? liveSays { get => LiveSame ? liveSaysOwn : null; set => liveSaysOwn = value; }
 
     // Radio ad breaks (owner, 14 Dec: "…"). An advert the station marks as one is a break at once, else
     // 8 s with no song named: the DJ says so over the adverts, then one of the songs it played this listen (the library's copy), else another of yours by those artists, plays with the station

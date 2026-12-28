@@ -612,13 +612,15 @@
         onDls = () => { var sig = FetchSig(); if (sig == fetchSig) return; fetchSig = sig; _ = InvokeAsync(StateHasChanged); };
         Dls.Subscribe(Session, onDls);
         // what is heard on a live station, by this player's own place in its stream (the station names a song before it gets here)
-        onAirTimer = new Timer(_ => _ = InvokeAsync(HearLive), null, 300, 1000);
+        // (every second; five times a second from the press until its song is there, 4v5)
+        onAirTimer = new Timer(_ => { if (++airTick % 5 == 0 || AirNew) _ = InvokeAsync(HearLive); }, null, 200, 200);
         // known before the first picture: it opened on the station's cover and swapped to the song's a moment later (owner, 17 Dec, 1x5)
         HearLive();
     }
     void HearLive()
     {
             var cur = Player.Current;
+            if (cur?.Path != airFor) { airFor = cur?.Path; airOwn = null; airArtOwn = airSaysOwn = null; airSince = DateTime.UtcNow; }
             heard = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.Heard(Session, Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..]), Player.LiveKey, Player.Position, tab == "lyrics") : null;
             var now = heard?.Song; var art = heard?.Art;
             // your own copy's cover first, when the library has the song, as on the phone (queue 1g2)
@@ -638,7 +640,13 @@
             else if (cur is not null && untimed && tab == "lyrics" && !lyricsLoading && LiveShift(cur) is not null) { untimed = false; _ = LoadLyrics(); }
     }
     bool untimed;
-    Timer? onAirTimer; (string Artist, string Title)? onAir; string? onAirSays; LiveHeard? heard;
+    // (of the station [airFor] only, as in the bar: another one pressed shows none of it)
+    Timer? onAirTimer; int airTick; string? airFor; DateTime airSince; (string Artist, string Title)? airOwn; string? airArtOwn, airSaysOwn; LiveHeard? heard;
+    bool AirSame => airFor is not null && airFor == Player.Current?.Path;
+    bool AirNew => Player.Current is { } c && LiveRadio.IsLive(c) && (c.Path != airFor || (airOwn is null || airArtOwn is null) && DateTime.UtcNow - airSince < TimeSpan.FromSeconds(8));
+    (string Artist, string Title)? onAir { get => AirSame ? airOwn : null; set => airOwn = value; }
+    string? onAirArt { get => AirSame ? airArtOwn : null; set => airArtOwn = value; }
+    string? onAirSays { get => AirSame ? airSaysOwn : null; set => airSaysOwn = value; }
     // the song on air's cover, only when the server found a real one (the catalog's, or the station network's); else the station's own logo
     // (owner, 13 Dec, 1a5: "no cover": a lookup that found nothing drew the song's initials, "WA", where the KISS DANCE logo should be)
     string? OnAirArt(Track t) => onAirArt;
@@ -648,7 +656,6 @@
         <span class="radio-q-initial" style="--rt-h:@(Math.Abs(st.Title.GetHashCode()) % 360)" aria-hidden="true">@(st.Title.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span>
         @if (LiveRadio.Logo(st) is { } lg) { <img src="@lg" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }
     };
-    string? onAirArt;
     /// <summary>Up next's line at the foot: a station is its logo and its short name, never a blank cover and a cut-off "Live radio · United K".</summary>
     RenderFragment PeekOf(Track n) => LiveRadio.IsLive(n)
         ? @<text><span class="radio-q-logo ls-peek-logo">@StationLogo(n)</span><span><small>@(Player.BreakOn?.Path == n.Path ? "Back to" : "Next station")</small><b>@LiveRadio.SpokenName(n.Title)</b></span></text>

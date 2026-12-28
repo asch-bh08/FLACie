@@ -46,7 +46,7 @@ const tapLabel = async (re, minY = 300) => { const u = dump(); const n = u && u.
 const scrollTo = async (re) => { for (let i = 0; i < 8; i++) { const u = dump(); const n = u && u.find((x) => re.test(label(x)) && x.cy > 300 && x.cy < 1900); if (n) return n; sh('input swipe 500 1600 500 900 400'); await sleep(900); } return null; };
 await nav('Home'); await tapLabel(/^Got it$/);
 await nav('Library'); await sleep(1000);
-const radio = await scrollTo(/^Live radio$/); shot(S('new-library-radio'));
+const radio = await scrollTo(/^DAB radio$/); shot(S('new-library-radio'));
 sh('input swipe 500 1500 500 1100 400'); await sleep(900); shot(S('new-library-together'));
 await scrollTo(/^Albums$/); await tapLabel(/^Albums$/); await tapLabel(/Album \d+/, 600); await sleep(1500); shot(S('new-album-top'));
 { const u = dump(); const m = u && u.find((x) => /^More$/.test(label(x)) && x.cy > 300); if (m) { tapNode(m); await sleep(350); shot(S('new-album-more-growing')); await sleep(1500); shot(S('new-album-more')); key('KEYCODE_BACK'); await sleep(1200); } else console.log('no More'); }

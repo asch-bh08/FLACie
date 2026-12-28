@@ -318,8 +318,8 @@ window.flacie = (() => {
       if (isLive(audio.src) && liveConnectAt) send("OnLiveBehind", Math.max(0, (now - liveConnectAt) / 1000 - audio.currentTime));
     }
   });
-  audio.addEventListener("play", () => send("OnState", true));
-  audio.addEventListener("pause", () => send("OnState", false));
+  audio.addEventListener("play", () => { send("OnState", true); showPlay(); });
+  audio.addEventListener("pause", () => { if (leaving) return; send("OnState", false); showPlay(); });
   // live radio (owner, 13 Dec: "…", "…"): a live stream has no end
   // and no earlier second to go back to. A drop, an end or a long stall reconnects at once, then 0.5 s, 1 s, 2 s, 3 s apart, never skipped (23 Dec, 2c9: it
   // was 1 s, then up to 8, all of it silence), telling the server how far the sound had come, which goes on from there; playing again after a pause joins it live, not where it stopped, so every device hears the same moment.
@@ -578,8 +578,8 @@ window.flacie = (() => {
   if ("mediaSession" in navigator) {
     navigator.mediaSession.setActionHandler("play", () => { skipStop = false; if (!(stopNext && holdNext())) window.flacie.play(); });
     navigator.mediaSession.setActionHandler("pause", () => { if (skipping() && !inGap()) keyPlay(false); else if (!(stopNext && inGap()) && !holdNext()) window.flacie.pause(); });
-    navigator.mediaSession.setActionHandler("nexttrack", () => { skipAsked(); send("OnNext"); });
-    navigator.mediaSession.setActionHandler("previoustrack", () => { skipAsked(); send("OnPrev"); });
+    navigator.mediaSession.setActionHandler("nexttrack", () => askSkip(1));
+    navigator.mediaSession.setActionHandler("previoustrack", () => askSkip(-1));
     navigator.mediaSession.setActionHandler("seekto", e => { selfSeek = false; audio.currentTime = e.seekTime; });
   }
   // The AI DJ (docs/spec/ai-dj.md): a short clip on a second small player over the start of a song, or the device's own voice when no clip could be
@@ -1549,11 +1549,11 @@ window.flacie = (() => {
     const t = e.target, tag = t && t.tagName ? t.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "textarea" || tag === "select" || (t && t.isContentEditable)) return;
     const k = e.key;
-    if (k === " " || k === "Spacebar") { if (tag === "button" || tag === "a" || tag === "summary") return; e.preventDefault(); if (skipping() && !inGap()) keyPlay(pendingLoad ? !pendingPlay : skipStop || audio.paused); else window.flacie.toggle(); }
+    if (k === " " || k === "Spacebar") { if (tag === "button" || tag === "a" || tag === "summary") return; e.preventDefault(); if (skipping() && !inGap()) keyPlay(pendingLoad ? !pendingPlay : skipStop || audio.paused && !leaving); else window.flacie.toggle(); }
     else if (k === "ArrowRight") { e.preventDefault(); audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + 5); }
     else if (k === "ArrowLeft") { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 5); }
-    else if (k === "n" || k === "N") { skipAsked(); send("OnNext"); }
-    else if (k === "p" || k === "P") { skipAsked(); send("OnPrev"); }
+    else if (k === "n" || k === "N") askSkip(1);
+    else if (k === "p" || k === "P") askSkip(-1);
     // volume to max and back (owner, 30 Nov: "…")
     else if (k === "M" && e.shiftKey) send("OnMax");
   });
@@ -1696,7 +1696,7 @@ window.flacie = (() => {
     async function openDoc() {
       const style = css === null ? getCss() : null;
       const w = await window.documentPictureInPicture.requestWindow({ width: 340, height: 520 });
-      el = window.flaciePip.build(w, audio, css ?? await style, () => send("OnPrev"), () => send("OnNext"));
+      el = window.flaciePip.build(w, audio, css ?? await style, () => askSkip(-1), () => askSkip(1));
       window.flaciePip.setLyrics(el, lyrics);
       win = w; w.addEventListener("pagehide", () => { win = null; el = null; told(); });
       paint();
@@ -1745,10 +1745,53 @@ window.flacie = (() => {
   let skips = 0, skipAt = 0, skipStop = false;
   const skipping = () => skips > 0 && performance.now() - skipAt < 3000;
   const skipAsked = () => { skips = skipping() ? skips + 1 : 1; skipAt = performance.now(); skipStop = false; };
-  const keyPlay = (on) => { skipStop = !on; if (on) window.flacie.play(); else { if (!pendingSet(false)) { audio.pause(); send("OnState", false); } } };
+  const keyPlay = (on) => { skipStop = !on; if (leaving) { send("OnState", on); showPlay(); return; } if (on) window.flacie.play(); else { if (!pendingSet(false)) { audio.pause(); send("OnState", false); } } };
+  // ---- the press itself acts, here in the page; the server is told after (4u1) ----
+  // Play, pause, next and previous went to the server and back first: on a slow line, or with a busy server, the music went on for as long as that took. What the page may
+  // do alone is written on the bar (data-here): nothing in a Jam, only pausing on a station that is played together.
+  const here = () => document.querySelector(".player[data-here]")?.dataset.here || "", keyOf = (e) => e.target.closest?.("[data-key]");
+  // the song is being left: silent from the press on, until the next one comes. Nothing within three seconds (the line went): it plays on
+  let leaving = false, leaveTimer = 0, passed = null, leftAt = -9999;
+  const left = () => { leaving = false; clearTimeout(leaveTimer); };
+  const leave = (next) => {
+    if (leaving || pendingLoad || here() !== "all" || audio.paused || !audio.src || lineDown() || (next && !nextFor)) return;   // (nothing comes after it: the server says what happens)
+    leaving = true; djHalt(true); audio.pause(); passed?.(); passed = next && !isLive(nextFor) && performance.now() - leftAt > 1500 ? startRead(nextFor) : null; leftAt = performance.now();   // (a song passed over is read no further, and in a row of quick skips none is read ahead)
+    leaveTimer = setTimeout(() => { left(); if (!skipStop) audio.play().catch(() => { }); showPlay(); }, 3000);
+  };
+  // Previous, more than three seconds into a song: the same song from its start
+  const restart = () => {
+    if (here() !== "all" || leaving || pendingLoad || lineDown() || isLive(audio.src) || !(audio.currentTime > 3)) return false;
+    djHalt(true); send("OnRestarted"); window.flacie.seek(0); return true;
+  };
+  const askSkip = (way) => { if (way < 0 && restart()) return; skipAsked(); leave(way > 0); send(way > 0 ? "OnNext" : "OnPrev"); };
+  // Every Play button wears what the player really does, in the same frame; the server's own icon takes over when it comes (its label says which one it is)
+  const showPlay = () => {
+    const on = leaving ? !skipStop : pendingLoad ? pendingPlay : !audio.paused;
+    for (const b of document.querySelectorAll('[data-key="play"]')) {
+      const svg = b.querySelector("svg"), was = b.querySelector("svg > .now"); if (!svg) continue;
+      if (here() === "" || b.getAttribute("aria-label") === (on ? "Pause" : "Play")) { was?.remove(); delete b.dataset.now; continue; }
+      if (b.dataset.now === (on ? "pause" : "play") && was) continue;
+      was?.remove(); const g = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.setAttribute("class", "now"); g.innerHTML = window.flacieIcons?.svg?.[on ? "pause" : "play"] || "";
+      if (!g.innerHTML) continue; svg.append(g); b.dataset.now = on ? "pause" : "play";
+    }
+  };
+  new MutationObserver((ms) => { if (ms.some((m) => m.target.dataset.now)) showPlay(); }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["aria-label"] });
   document.addEventListener("click", e => {
-    if (e.target.closest?.('.ls-next, .ls-prev, button[aria-label="Next"], button[aria-label="Previous"]')) skipAsked(); else { skips = 0; skipStop = false; }
+    const mine = keyOf(e)?.dataset.key;
+    if (e.target.closest?.('.ls-next, .ls-prev, button[aria-label="Next"], button[aria-label="Previous"]')) skipAsked(); else if (mine !== "play" || !here()) { skips = 0; skipStop = false; }
   }, true);
+  // before Blazor, which listens on the document: what is done here does not go there as well
+  document.documentElement.addEventListener("click", e => {
+    const b = keyOf(e), h = here(), key = b?.dataset.key; if (!b || b.disabled || !h || !audio.src && !pendingLoad || lineDown()) return;
+    if (key === "next") leave(true);
+    else if (key === "prev") { if (restart()) { skips = 0; e.stopPropagation(); } else leave(false); }
+    else if (key === "play") {
+      const on = leaving ? skipStop : pendingLoad ? !pendingPlay : audio.paused; if (on && h !== "all") return;   // (a station is joined again by the server)
+      e.stopPropagation(); if (!on) { send("OnPaused"); djHalt(true); }
+      if (skipping() && !inGap()) keyPlay(on); else window.flacie.toggle();
+      showPlay();
+    }
+  });
   let ipod = null, touchOs = null;
   // Search's ask-ahead watchers (aheadWatch), one per group of rows
   const aheads = {};
@@ -1793,7 +1836,8 @@ window.flacie = (() => {
     const el = document.createElement("audio"), st = { here: false, then: null }, here = () => { st.here = true; st.then?.(); };
     el.preload = "metadata"; el.muted = true; el.addEventListener("loadedmetadata", here, { once: true }); el.addEventListener("error", here, { once: true });
     starts.set(u, st); el.src = u; window.__flacieStarts = (window.__flacieStarts || 0) + 1;
-    setTimeout(() => { starts.delete(u); el.removeAttribute("src"); el.load(); }, 6000);
+    const drop = () => { if (starts.get(u) !== st) return; starts.delete(u); clearTimeout(late); el.removeAttribute("src"); el.load(); }, late = setTimeout(drop, 6000);
+    return drop;
   };
   // the player opens the song once its start is here (half a second at most): asked for before that, it would go along the line for it once more
   const onceStarted = (u, open) => {
@@ -1871,6 +1915,7 @@ window.flacie = (() => {
       dotnet = ref;
       if ((stopNext && inGap()) || (skipStop && skipping())) autoplay = false;
       if (skips > 0 && --skips === 0) skipStop = false;
+      left();
       endedAt = 0; stopNext = false;
       swapMatch = 1; swapGain = 1;
       vizArt = art || ""; pip.meta(title, artist, art);
@@ -1985,6 +2030,7 @@ window.flacie = (() => {
     sheetMode() { return window.matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches; },
     // a song that failed (Jellyfin did not answer, the music stopped) is asked for again when play is pressed: an element in error does not load again by itself
     toggle() {
+      if (leaving) { keyPlay(skipStop); return; }
       if (pendingSet(!pendingPlay) || holdNext()) return;
       if (audio.paused) askAgain(); audio.paused ? audio.play().catch(() => {}) : audio.pause();
     },
@@ -2993,8 +3039,8 @@ window.flacie = (() => {
     unstash(key) { try { return localStorage.getItem(key); } catch { return null; } },
     // the Now Playing page you were on, given back only where the screen is wider than a phone (owner, 15 Dec, queue 1p8: "…"): a folded phone opens on the cover as before
     npTabBack() { try { return Math.min(innerWidth, screen.width || innerWidth) >= 600 ? localStorage.getItem("flacie.nptab") : null; } catch { return null; } },
-    ready() { return audio.readyState >= 3; },
-    pause() { endedAt = 0; stopNext = false; pendingSet(false); audio.pause(); },   // (from the server at the end of the queue: nothing more comes, Play is Play again)
+    ready() { return !leaving && audio.readyState >= 3; },
+    pause() { left(); endedAt = 0; stopNext = false; pendingSet(false); audio.pause(); },   // (from the server at the end of the queue: nothing more comes, Play is Play again)
     // the Search page with nothing typed: the cursor in the search bar (not on a phone, where the keyboard would cover the page at once)
     focusSearch() { if (matchMedia("(pointer: fine)").matches) document.querySelector(".top-search input")?.focus(); },
     playing() { return !audio.paused; },

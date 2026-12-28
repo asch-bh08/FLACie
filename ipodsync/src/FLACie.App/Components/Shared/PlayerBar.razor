@@ -6,7 +6,7 @@
     @if (Player.DjPanelOpen && Player.Dj is not null) { <DjPanel /> }
     @if (open) { var g = openGen; <NowPlaying @key="g" @ref="full" OnClosing="() => closingGen = g" OnClose="() => { if (g == openGen) open = false; }" /> }
     @* data-pip-*: what the mini player (flacie-pip.js) shows beside the song: the next song and the seek bar's loudness shape *@
-    <section class="player @(Player.BarDocked ? "docked" : "")" aria-label="Player" @ref="barEl" inert="@Player.BarDocked" data-bar="@(Player.BarCoverOnly ? "off" : null)" data-pip-path="@t.Path" data-pip-next="@NextLine()">
+    <section class="player @(Player.BarDocked ? "docked" : "")" aria-label="Player" @ref="barEl" inert="@Player.BarDocked" data-bar="@(Player.BarCoverOnly ? "off" : null)" data-here="@Player.Here" data-pip-path="@t.Path" data-pip-next="@NextLine()">
         @* one bar for a song, FLACie's own stations and real radio (owner, 17 Dec, 1z4: "…"): the same line along the
            top; on anything live it can't be dragged, and on real radio it is simply full *@
         @if (LiveRadio.IsLive(t)) {
@@ -34,9 +34,9 @@
             <div class="bar-controls">
                 <div class="buttons" @onclick:stopPropagation="true">
                     <button class="icon-btn @(Player.Shuffle && !NoOrder ? "on" : "")" data-pip="shuffle" disabled="@NoOrder" @onclick="() => { Player.PressShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" /></button>
-                    <button class="icon-btn" @onclick="Player.Prev" aria-label="Previous" title="Previous"><Icon Name="prev" Size="22" /></button>
-                    <button class="play" @onclick="Player.Toggle" aria-label="@(Player.Playing ? "Pause" : "Play")" title="@(Player.Playing ? "Pause" : "Play")"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="22" /></button>
-                    <button class="icon-btn" @onclick="Player.Next" aria-label="Next" title="Next"><Icon Name="next" Size="22" /></button>
+                    <button class="icon-btn" data-key="prev" @onclick="Player.Prev" aria-label="Previous" title="Previous"><Icon Name="prev" Size="22" /></button>
+                    <button class="play" data-key="play" @onclick="Player.Toggle" aria-label="@(Player.Playing ? "Pause" : "Play")" title="@(Player.Playing ? "Pause" : "Play")"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="22" /></button>
+                    <button class="icon-btn" data-key="next" @onclick="Player.Next" aria-label="Next" title="Next"><Icon Name="next" Size="22" /></button>
                     <button class="icon-btn @(Player.Repeat > 0 && !NoOrder ? "on" : "")" data-pip="repeat" disabled="@NoOrder" @onclick="() => { Player.CycleRepeat(); }" aria-label="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })" title="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })"><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" /></button>
                 </div>
                 @* (owner, 13 Dec: "…": live radio keeps the same row, LIVE at the left, a full bar, "on air" at the right) *@

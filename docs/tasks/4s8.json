@@ -1,0 +1,25 @@
+{
+ "parts": [
+  {
+   "name": "What of the video is useful, looked through in the app",
+   "web": "4s8-break-it.spec: emoji, 5,000 letters, a double press, only spaces, light and dark, Arabic, another time zone, Back while saving; green in the landing 475ccd682",
+   "phone": "OddPhoneTest, PressedTwiceTest, SignInOnceTest, MenuStepsTest; green in the landing 475ccd682"
+  },
+  {
+   "name": "What it found repaired",
+   "web": "a new playlist's name ends at 80 letters",
+   "phone": "Create and Sign in pressed twice act once, Back while signing in means no, numbers right in Arabic, the radio dial's crash gone"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "5,000 letters at 390 and 1280 wide leave nothing sideways (4s8-break-it)",
+   "phone": "none: nothing drawn differently; the crash is on any size (OddPhoneTest)"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: no look changed",
+   "phone": "none: no look changed"
+  }
+ ],
+ "done": true
+}

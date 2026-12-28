@@ -38,7 +38,7 @@ export function collect({ np }) {
     const units = kids.map((k) => {
       const cs = k.matches(C) ? [k] : [...k.querySelectorAll(C)].filter(shown); if (!cs.length) return { other: true, ...box(k) };
       const m = cs.length === 1 ? cs[0] : k, t = (m.innerText || '').trim();
-      return { n: name(m), kind: [m.tagName.toLowerCase(), classes(m)[0] ?? '', k === m ? '' : classes(k)[0] ?? ''].join('.'), sel: sel(m), row: box(k), ...box(m), icon: !t && cs.length === 1 && !m.matches('input, select'), pic: !!m.querySelector('img, [class*=cover], [class*=art]') };
+      return { n: name(m), holds: cs.length > 1, kind: [m.tagName.toLowerCase(), classes(m)[0] ?? '', k === m ? '' : classes(k)[0] ?? ''].join('.'), sel: sel(m), row: box(k), ...box(m), icon: !t && cs.length === 1 && !m.matches('input, select'), pic: !!m.querySelector('img, [class*=cover], [class*=art]') };
     });
     if (units.filter((u) => !u.other).length >= 3) groups.push({ n: name(e).replace(/ ".*/, ''), sel: sel(e), disp: css(e).display, gap: css(e).columnGap, wrap: css(e).flexWrap, side: sideways(e), ...b, units });
   }

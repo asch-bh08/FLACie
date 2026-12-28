@@ -308,7 +308,7 @@ async function measure(win, np, w, h, quick) {
   const wrong = sizeFaults(boxes); for (const f of wrong) r.out.push([f.kind, f.detail]);   // wrong sizes and gaps (4t2)
   if (FIX) {   // what every button measures here, before and with the tried lines; and the rows that had a fault, which may change
     const at = `${new URL(page.url()).pathname}|${np}|${w}x${h}`;
-    boxes.groups.forEach((g, i) => g.units.forEach((u, k) => { if (!u.other) sizeOf[trial ? 'trial' : 'now'].set(`${at}|${g.sel}|${i}|${k}`, [u.w, u.h]); }));
+    boxes.groups.forEach((g, i) => g.units.forEach((u, k) => { if (!u.other && !u.holds) sizeOf[trial ? 'trial' : 'now'].set(`${at}|${g.sel}|${i}|${k}`, [u.w, u.h]); }));
     if (!trial) for (const f of wrong) { if (f.fix) { const row = `${at}|${f.fix.group}`; wrongRow.set(row, [...(wrongRow.get(row) ?? []), f.fix]); } await repair(page, np, w, r.out, f); }
   }
   return r.out;
@@ -328,9 +328,10 @@ async function repair(page, np, w, before, fault) {
 /** The lines that helped, on every page, state and size of this run: all together, else one by one. Only what spoils nothing is written. */
 async function repairAll(found, sweep) {
   const good = [...repairs].filter(([, ok]) => ok).map(([line]) => line); if (!good.length) { console.log('fix: nothing here can safely be repaired by itself'); return; }
-  const holds = async (lines) => { trial = lines.join('\n'); sizeOf.trial.clear(); const now = []; await sweep(now, {}); trial = ''; return unhurt(found, now) && !moved(sizeOf.now, sizeOf.trial, wrongRow); };
-  let keep = await holds(good) ? good : []; if (!keep.length && good.length > 1) for (const line of good) if (await holds([...keep, line])) keep.push(line);   // (each beside the ones kept already: two may contradict each other)
-  for (const line of good.filter((l) => !keep.includes(l))) console.log(`fix: left alone, it spoils another page or size: ${line}`);
+  let why = ''; const whys = new Map();
+  const holds = async (lines) => { trial = lines.join('\n'); sizeOf.trial.clear(); const now = []; await sweep(now, {}); trial = ''; const bad = unhurt(found, now), other = moved(sizeOf.now, sizeOf.trial, wrongRow); why = bad ? `brings ${bad}` : other ? `changes what was right: ${other}` : ''; return !why; };
+  let keep = await holds(good) ? good : []; if (!keep.length && good.length > 1) for (const line of good) { if (await holds([...keep, line])) keep.push(line); else whys.set(line, why); }   // (each beside the ones kept already: two may contradict each other)
+  for (const line of good.filter((l) => !keep.includes(l))) console.log(`fix: left alone, ${whys.get(line) ?? why}: ${line}`);
   for (const said of write(path.join(repo, 'ipodsync', 'src', 'FLACie.Server', 'wwwroot'), keep)) console.log(`fix: written, look at it: ${said}`);
 }
 

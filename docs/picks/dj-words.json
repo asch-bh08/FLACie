@@ -1,0 +1,39 @@
+{
+ "id": "dj-words",
+ "item": "4v2",
+ "title": "Talking to the DJ: the words in the bar",
+ "question": "How should your words and the DJ's be shown while you talk? They stand between Repeat and the DJ button. Press the microphone to see it again. In A, B, C and D the heart and the sound button step aside on a computer while you talk, so the words have room.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Like Up next",
+   "what": "One line in the same style as Up next: first your words as you say them, then the DJ's.",
+   "mockup": "docs/mockups/dj-words/a.html"
+  },
+  {
+   "key": "B",
+   "name": "You and the DJ",
+   "what": "Two lines: what you said stays on top, the answer comes under it.",
+   "mockup": "docs/mockups/dj-words/b.html"
+  },
+  {
+   "key": "C",
+   "name": "The DJ button opens",
+   "what": "The DJ button itself grows wide and holds the words, then closes again.",
+   "mockup": "docs/mockups/dj-words/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Word by word",
+   "what": "No box: large words that light up one after another as they are said.",
+   "mockup": "docs/mockups/dj-words/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Talk above the bar",
+   "what": "The bar stays as it is; the whole talk stands in a small window above it.",
+   "mockup": "docs/mockups/dj-words/e.html"
+  }
+ ],
+ "recommend": "A"
+}

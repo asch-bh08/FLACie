@@ -213,7 +213,7 @@
                 @if (Track.OrigTitle.Length > 0 && Track.OrigTitle != Track.Title) { <dt>Tagged as</dt><dd class="dim">@Track.OrigTitle</dd> }
                 @if (Track.AddedMs > 0) { <dt>Added</dt><dd>@DateTimeOffset.FromUnixTimeMilliseconds(Track.AddedMs).ToLocalTime().ToString("d MMM yyyy")</dd> }
                 @if (Listens is { } ls) { <dt>Played</dt><dd>@PlayedLine(ls)</dd> }
-                @if (Track.GainDb is { } g) { <dt>Loudness</dt><dd>@(g >= 0 ? "+" : "")@g.ToString("0.0") dB to match your other songs</dd> }
+                @if (Track.GainDb is { } measured) { var g = FLACie.Core.Loudness.Db(measured); <dt>Loudness</dt><dd>@(g >= 0 ? "+" : "")@g.ToString("0.0") dB to match your other songs</dd> }
                 @if (LyricsSource is { Length: > 0 } lsrc) { <dt>Lyrics</dt><dd><SourceName Name="@lsrc" /></dd> }
             </dl>
         </section>

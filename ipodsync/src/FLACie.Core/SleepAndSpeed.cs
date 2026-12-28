@@ -161,17 +161,22 @@ public static class TimeSpeech
     public static string Position(double positionSeconds, double durationSeconds) => durationSeconds > 0 ? Spoken(positionSeconds) + " of " + Spoken(durationSeconds) : Spoken(positionSeconds);
 }
 
-/// <summary>"Even out volume" (the same rule as the Android app's Loudness.kt): Jellyfin's measured gain in dB as a volume multiplier, clamped.</summary>
+/// <summary>"Even out volume" (the same rule as the Android app's Loudness.kt): Jellyfin's measured gain in dB as a volume multiplier, clamped.
+/// Jellyfin's gain aims at -18 LUFS; songs play at -14, as loud as the streaming services (4w5).</summary>
 public static class Loudness
 {
     public const double MaxCutDb = 15, MaxBoostDb = 6;
+    /// <summary>From Jellyfin's -18 LUFS up to -14.</summary>
+    public const double LiftDb = 4;
+    /// <summary>The gain taken for a song nobody has measured yet (just landed, streamed): the middle of a library of 15,600 songs. Played untouched it stood out by up to 12 dB.</summary>
+    public const double TypicalGainDb = -8.3;
 
-    /// <summary>1 when the setting is off or the song has no gain.</summary>
+    /// <summary>What a song is really turned up or down by, in dB.</summary>
+    public static double Db(double? gainDb) => Math.Clamp((gainDb is { } g && double.IsFinite(g) ? g : TypicalGainDb) + LiftDb, -MaxCutDb, MaxBoostDb);
+
+    /// <summary>1 when the setting is off.</summary>
     public static double Factor(double? gainDb, bool enabled)
-    {
-        if (!enabled || gainDb is not { } g || double.IsNaN(g) || double.IsInfinity(g)) return 1;
-        return Math.Pow(10, Math.Clamp(g, -MaxCutDb, MaxBoostDb) / 20);
-    }
+        => enabled ? Math.Pow(10, Db(gainDb) / 20) : 1;
 }
 
 /// <summary>"Fade between songs" (the same rules as the Android app's FadeBetween.kt): a song's end fades out and the next one's start fades in, except across the tracks of one album.</summary>

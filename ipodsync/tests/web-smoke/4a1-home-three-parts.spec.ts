@@ -70,6 +70,8 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(500);
   const all = page.locator('.htri-all'), rows = page.locator('.htri-sel li.track:visible'), few = await rows.count(); let total = Number((await page.locator('.htri-list-head').innerText()).replace(/\D+/g, ''));
   expect(total).toBeGreaterThan(20);
+  // 4v9 (28 Dec): only the first songs are sent until Show all asks for the rest
+  expect(await page.locator('.htri-sel li.track').count()).toBe(Math.min(24, total));
   await all.click(); await expect(rows).toHaveCount(total); await expect(all).toHaveText('Show less');
   await all.click(); await expect(rows).toHaveCount(few);
   await all.click(); await page.locator('.htri-tile:visible').first().click(); await expect(all).not.toHaveText('Show less');

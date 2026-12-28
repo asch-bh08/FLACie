@@ -1,0 +1,39 @@
+{
+ "id": "side-menu",
+ "item": "4w2",
+ "title": "Side menu: Settings under More, better order",
+ "question": "How should the side menu be ordered? In all five, Radio moves up and Settings leaves the top. On the phone the last tab becomes More, which opens the same list. Press PC and Phone on top to see both.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Settings in More",
+   "what": "Home, Search, Library, Radio and Devices on top; everything else under More, Settings and Server admin last.",
+   "mockup": "docs/mockups/side-menu/a.html"
+  },
+  {
+   "key": "B",
+   "name": "By what you do",
+   "what": "Named groups: Your music, Play with, Setup. Settings is under Setup.",
+   "mockup": "docs/mockups/side-menu/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Settings at the foot",
+   "what": "Settings and Server admin always stand at the very bottom of the menu.",
+   "mockup": "docs/mockups/side-menu/c.html"
+  },
+  {
+   "key": "D",
+   "name": "More folds",
+   "what": "One line called More that opens and closes; Settings is inside.",
+   "mockup": "docs/mockups/side-menu/d.html"
+  },
+  {
+   "key": "E",
+   "name": "More as tiles",
+   "what": "The things under More are small tiles with an icon.",
+   "mockup": "docs/mockups/side-menu/e.html"
+  }
+ ],
+ "recommend": "A"
+}

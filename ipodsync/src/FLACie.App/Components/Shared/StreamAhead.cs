@@ -42,8 +42,9 @@ public sealed class StreamAhead(IJSRuntime js, string kind) : IAsyncDisposable
     /// <summary>The mouse or finger went down on this row's Download.</summary>
     public void Down(string key) { if (asks.ContainsKey(key)) Queue.Now(key); }
 
-    /// <summary>From the browser: the rows on screen now, top to bottom (only this search's rows count: a late report about the old ones is ignored).</summary>
-    [JSInvokable] public void Seen(string[] keys) { lastSeen = keys; Queue.Show(keys.Where(asks.ContainsKey).ToList()); }
+    /// <summary>From the browser: the rows on screen now, top to bottom (only this search's rows count: a late report about the old ones is ignored).
+    /// A row whose song landed a moment ago has no key any more and comes as null: that stopped the whole page while an album's songs came in (4w3, 28 Dec).</summary>
+    [JSInvokable] public void Seen(string?[] seen) { string[] keys = [.. seen.OfType<string>()]; lastSeen = keys; Queue.Show(keys.Where(asks.ContainsKey).ToList()); }
 
     /// <summary>Starts the browser watching this group's rows (after the first render).</summary>
     public async Task Watch()

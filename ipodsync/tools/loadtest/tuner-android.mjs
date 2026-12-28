@@ -175,7 +175,10 @@ async function main() {
     ui = await waitUi((x) => !!tab(x) || x.some((q) => /^Home$/.test(label(q))), 20000, 900); if (!tab(ui)) { await tapWord(/^Home$/); await sleep(2000); }
     ui = await radio(); pic(`9-${n}-home`); const s = big(ui), w = W(), open = find(ui, 'Open Radio'); check(`${n}: Radio is on Home, its stations round the cover, none past the edge`, !!s && ring(ui).length > 0 && ring(ui).every((x) => x.x1 >= 0 && x.x2 <= w), `${s?.desc}, ${ring(ui).length}`);
     check(`${n}: Open Radio is there`, !!open); if (!open) continue;
-    tapNode(open); await sleep(4000); pic(`9-${n}-radio`); check(`${n}: the dial is on Radio`, (dump() ?? []).some((x) => /^Stations: swipe/.test(label(x))));
+    // (found again and pressed again: a song that starts moves the page, and a press where it stood a moment before met nothing; 28 Dec)
+    const dialOn = () => waitUi((x) => x.some((q) => /^Stations: swipe/.test(label(q))), 9000, 900);
+    let on = null; for (let i = 0, at = open; i < 3 && !on; i++, at = find(dump() ?? [], 'Open Radio')) if (at) { tapNode(at); on = await dialOn(); }
+    pic(`9-${n}-radio`); check(`${n}: the dial is on Radio`, !!on); if (!on) continue;
     await openPlayer(); await sleep(3000); pic(`9-${n}-player`); key('KEYCODE_BACK'); await sleep(1200); key('KEYCODE_BACK'); await sleep(1500);
   }
   sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1.0');

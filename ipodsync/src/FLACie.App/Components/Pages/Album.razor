@@ -38,7 +38,7 @@ else
     [Inject] WebCatalog Catalog { get; set; } = default!;
 
     // the album's tracklist from the catalog (Deezer), asked once per album while the server runs; null until it answers, empty when it has none
-    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<CatalogSong>> tracklists = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (List<CatalogSong> Songs, bool Own)> tracklists = new();
     List<CatalogSong>? listed; string? listedFor;
     protected override async Task OnParametersSetAsync()
     {
@@ -47,27 +47,25 @@ else
         listedFor = key; listed = null;
         var g = Lib.AlbumOf(key);
         if (g is null) return;
-        if (!tracklists.TryGetValue(key, out var songs))
+        if (!tracklists.TryGetValue(key, out var found))
         {
             // the page as the server draws it does not wait for the catalog: the live one asks (4i2, 24 Dec)
             if (!RendererInfo.IsInteractive) return;
-            songs = [];
+            found = ([], true);
             try
             {
                 var artist = g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist;
-                var name = Matching.NormTitle(WebCatalog.BaseTitle(g.Name));
-                var hit = (await Catalog.AlbumsAsync(artist + " " + g.Name, 10))
-                    .Where(a => Matching.NormTitle(WebCatalog.BaseTitle(a.CleanTitle)) == name && Matching.PrimaryArtist(a.Artist) == Matching.PrimaryArtist(artist))
-                    .OrderByDescending(a => a.TrackCount).FirstOrDefault();
-                if (hit is not null) songs = await Catalog.TracksAsync(hit);
+                found = await Catalog.SongsOfAsync(artist, g.Name, g.Tracks.Select(t => t.Title).ToList());
             }
             catch (Exception e) when (e is not OperationCanceledException) { }
             if (tracklists.Count > 2000) tracklists.Clear();
-            if (songs.Count > 0) tracklists[key] = songs;   // (nothing found may be the catalog away for a moment: kept, the album never showed its missing songs until a restart, 25 Dec)
+            if (found.Songs.Count > 0) tracklists[key] = found;   // (nothing found may be the catalog away for a moment: kept, the album never showed its missing songs until a restart, 25 Dec)
         }
-        listed = songs;
+        if (listedFor != key) return;   // (another album was opened meanwhile)
+        var songs = listed = found.Songs;
         // opening an album that is missing songs fetches them, as a playlist someone looked at does (owner, 13 Nov: "…")
-        if (Downloads.Ready(Session) && fetchedFor != key)
+        // (not a compilation's, forty songs by others for the one that is here: those play, and Download asks for them)
+        if (found.Own && Downloads.Ready(Session) && fetchedFor != key)
         {
             fetchedFor = key;
             var (_, wait) = AlbumRows.Build(songs, g.Tracks, (a, t) => Downloads.JobFor(Session, a, t));

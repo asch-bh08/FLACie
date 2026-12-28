@@ -175,7 +175,7 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
     val missed = HashSet<String>(); var waiting = false
     @Composable fun lookOf(key: String?, place: String? = null): ThemeColour.Look? { val r = rememberCoverRead(key); if (place != null) ColourSignal.Of(place, key, r.cols != null, if (Tweaks.motion) 400 else 0); if (r.missed && key != null) missed += key else if (key != null && r.cols == null) waiting = true; return r.cols?.let { ThemeColour.Look(key!!, it) } }
     fun short(l: ThemeColour.Look?, key: String?) = worn && (key == null || key in missed || l != null && !asPlayed && !l.cols.leads)
-    val pageLook = lookOf(if (worn) nav.overrideArt else null, "page")?.takeIf { it.cols.leads }
+    val pageLook = lookOf(if (worn) nav.overrideArt else null, "page")?.takeIf { ThemeColour.wears(it.cols) }
     val songArt = snap.track?.artKey
     val songLook = lookOf(if (worn) songArt else null, "song")
     val seenArt = if (short(songLook, songArt) && !asPlayed) ui.seenArt else null
@@ -188,7 +188,7 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
     androidx.compose.runtime.SideEffect {
         nav.pageLook = pageLook?.cols
         if (nav.worn?.art != look?.art || nav.worn?.cols != look?.cols) nav.worn = look
-        if (pageLook != null) ui.seenArt = pageLook.art
+        if (pageLook?.cols?.leads == true) ui.seenArt = pageLook.art
     }
     val coverAccent = look?.let { androidx.compose.ui.graphics.Color(it.cols.main) }
     val glow = androidx.compose.animation.animateColorAsState(

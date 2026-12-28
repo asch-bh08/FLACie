@@ -9,7 +9,7 @@ import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.pow
 
-/** The theme colour (3u8, 22 Dec): every cover's accent weighs the same, and the bar joins the page's colour when the two are nearly one. */
+/** The theme colour (3u8, 22 Dec): every cover's accent weighs the same. */
 class ThemeColourTest {
     private fun argb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     private fun cover(c: Int) = SleeveColours.extract(IntArray(576) { c })
@@ -85,14 +85,9 @@ class ThemeColourTest {
         assertEquals(0.0, grey.sat, 0.0)
     }
 
-    @Test fun nearly_the_same_colours_are_one_and_others_are_not() {
-        val orangeRed = cover(argb(200, 60, 30))
-        assertSame(red, ThemeColour.bar(red, orangeRed))
-        assertSame(blue, ThemeColour.bar(red, blue))
-        assertSame(grey, ThemeColour.bar(red, grey))
-        assertTrue(ThemeColour.near(grey, cover(argb(60, 60, 60))))
-        assertSame("a page with no colour of its own", blue, ThemeColour.bar(null, blue))
-        assertFalse(ThemeColour.near(SleeveColours.DEFAULT, SleeveColours.DEFAULT))
+    /** The bar took the page's colour when the two were close, so one song had other colours on every album (4w3, 28 Dec). */
+    @Test fun the_bar_wears_its_song_whatever_the_page() {
+        for (f in listOf("MiniDock.kt", "NowPlayingUi.kt")) assertFalse(f, "pageLook" in java.io.File("src/main/java/com/ipodemu/player/$f").readText())
     }
 
     private fun look(name: String, c: SleeveColours) = ThemeColour.Look(name, c)
@@ -108,13 +103,13 @@ class ThemeColourTest {
     @Test fun a_pages_buttons_wear_its_own_cover_or_what_is_around_it() {
         // an album of the library and one found online alike
         assertSame(blue, ThemeColour.buttons(blue, red) { yellow })
-        assertSame("a grey cover leaves the colour around it", red, ThemeColour.buttons(grey, red) { yellow })
+        assertSame("a grey cover's are grey", grey, ThemeColour.buttons(grey, red) { yellow })
         assertSame("no cover yet", red, ThemeColour.buttons(null, red) { yellow })
-        assertSame(yellow, ThemeColour.buttons(grey, null) { yellow })
+        assertSame(yellow, ThemeColour.buttons(null, null) { yellow })
     }
 
-    @Test fun a_grey_cover_is_passed_over() {
-        assertEquals("blue", plain(g, b)); assertEquals("yellow", plain(g, g, y)); assertEquals("yellow", plain(null, g, y)); assertEquals(null, plain(g, g, g, g, g))
+    @Test fun a_grey_cover_is_its_own_pages_only() {
+        assertEquals("grey", plain(g, b)); assertEquals("grey", plain(g, g, y)); assertEquals("yellow", plain(null, g, y)); assertEquals(null, plain(null, g, g, g, g))
     }
 
     @Test fun home_and_now_playing_show_the_song_as_it_is() {
@@ -136,11 +131,5 @@ class ThemeColourTest {
         val f = ThemeColour.fixed(0xFFFF4D73.toInt()); assertFalse(f.leads)
         assertTrue((lum(f.toneFg) + .05) / (lum(f.tone) + .05) > 4.5)
         assertTrue((lum(f.main) + .05) / (lum(DesignColour.readableOn(f.main)) + .05) > 4.5)
-    }
-
-    @Test fun hues_meet_across_the_top_of_the_wheel() {
-        fun at(h: Double) = SleeveColours(1, 1, true, hue = h, sat = .5)
-        assertTrue(ThemeColour.near(at(355.0), at(10.0)))
-        assertFalse(ThemeColour.near(at(355.0), at(25.0)))
     }
 }

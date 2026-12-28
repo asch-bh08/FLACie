@@ -114,12 +114,20 @@ public class TimeSpeechTests
 
 public class LoudnessTests
 {
-    [Fact] public void OffOrUnknownChangesNothing() { Assert.Equal(1, Loudness.Factor(-6, false)); Assert.Equal(1, Loudness.Factor(null, true)); Assert.Equal(1, Loudness.Factor(double.NaN, true)); }
+    [Fact] public void OffChangesNothing() { Assert.Equal(1, Loudness.Factor(-6, false)); Assert.Equal(1, Loudness.Factor(null, false)); }
+
+    // Jellyfin's gain aims at -18 LUFS, songs play at -14; one nobody measured yet plays like a usual song, not untouched (4w5)
+    [Fact] public void SongsPlayAtTheStreamingLevelAndAnUnmeasuredOneLikeAUsualSong()
+    {
+        foreach (var file in new[] { -6.2, -8.4, -11.4, -14.2 }) Assert.Equal(-14, file + Loudness.Db(-18 - file), 6);
+        var usual = Loudness.Factor(Loudness.TypicalGainDb, true);
+        Assert.True(usual < 1); Assert.Equal(usual, Loudness.Factor(null, true)); Assert.Equal(usual, Loudness.Factor(double.NaN, true)); Assert.Equal(usual, Loudness.Factor(double.NegativeInfinity, true));
+    }
 
     [Fact] public void DecibelsBecomeAFactorAndExtremesAreClamped()
     {
-        Assert.Equal(1, Loudness.Factor(0, true), 4); Assert.Equal(0.5012, Loudness.Factor(-6, true), 3); Assert.Equal(1.9953, Loudness.Factor(6, true), 3);
-        Assert.Equal(Loudness.Factor(-15, true), Loudness.Factor(-40, true)); Assert.Equal(Loudness.Factor(6, true), Loudness.Factor(20, true));
+        Assert.Equal(1, Loudness.Factor(-4, true), 4); Assert.Equal(0.5012, Loudness.Factor(-10, true), 3); Assert.Equal(1.9953, Loudness.Factor(2, true), 3);
+        Assert.Equal(Loudness.Factor(-19, true), Loudness.Factor(-40, true)); Assert.Equal(Loudness.Factor(6, true), Loudness.Factor(20, true));
     }
 
     [Fact] public void JellyfinGainIsReadIntoTheTrack()

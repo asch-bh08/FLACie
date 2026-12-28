@@ -143,7 +143,7 @@ test.describe.serial('speed and sleep', () => {
     await playLab(page);
     const vol = () => page.evaluate(() => (window as any).flacie.loud() as number);
     const base = await page.evaluate(() => (window as any).flacie.volume() as number);
-    await expect.poll(vol).toBeCloseTo(base * 0.501, 2);   // on by default: -6 dB
+    await expect.poll(vol).toBeCloseTo(base * 0.794, 2);   // on by default: Jellyfin's -6 dB, and 4 up to the streaming level (4w5)
     await says(page, 'Sound', 'even out');
     await open(page, 'Sound');
     await menu(page).locator('.switch-row').click();
@@ -151,7 +151,7 @@ test.describe.serial('speed and sleep', () => {
     await says(page, 'Sound', 'default');
     await open(page, 'Sound');
     await menu(page).locator('.switch-row').click();
-    await expect.poll(vol).toBeCloseTo(base * 0.501, 2);
+    await expect.poll(vol).toBeCloseTo(base * 0.794, 2);
     await says(page, 'Sound', 'even out');
   });
 

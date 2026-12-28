@@ -56,6 +56,7 @@ test('opening the website stays light: what is fetched and how often it asks', a
   const first = m.take(); under('first visit KB', first.kb, LIMIT.firstKb); under('first visit requests', first.asks, LIMIT.firstAsks);
   const answer = await page.goto('/'), rows = ((await answer!.text()).match(/<li class="track[ "]/g) ?? []).length; await live(page);
   // (the songs of the pick in the middle are in the answer, 2.4 KB each: a long album drawn as the first pick made Home 40 KB heavier than a short one, 28 Dec. Up to 22 is what the limit was set with)
+  expect(rows, 'songs of the pick sent before Show all').toBeLessThanOrEqual(24);
   const again = m.take(); console.log(`Home again: ${rows} songs of the pick`); under('Home again KB, a long pick\'s further songs left out', again.kb - Math.max(0, rows - 22) * 2.4, LIMIT.againKb); console.log('first visit, the heaviest: ' + first.big + '\nHome again, the heaviest: ' + again.big); under('Home again requests', again.asks, LIMIT.againAsks);
   for (const p of ['/library', '/songs', '/albums', '/search', '/radio', '/settings']) { await page.goto(p); await live(page); const t = m.take(); if (t.kb > 60) console.log(`${p}, the heaviest: ${t.big}`); under(`${p} KB`, t.kb, LIMIT.pageKb); }
 });

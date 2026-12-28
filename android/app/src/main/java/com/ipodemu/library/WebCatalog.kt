@@ -81,6 +81,20 @@ object WebCatalog {
         return if (own == null) base else (listOf(own) + base).distinctBy { it.id }
     }
 
+    /** The songs of an album of the library, and whether it is the artist's own (not a compilation): the web's WebCatalog.SongsOfAsync, step for step (4w3). */
+    fun songsOf(artist: String, album: String, titles: List<String>, find: (String) -> List<Album> = { albums(it, 10) }, read: (Album) -> List<Song> = ::tracks): Pair<List<Song>, Boolean> {
+        val name = normTitle(baseTitle(album.replace(Regex("\\s*-\\s*(Single|EP)$", RegexOption.IGNORE_CASE), ""))); val lead = primaryArtist(artist)
+        if (name.isEmpty()) return emptyList<Song>() to true
+        fun named(a: Album) = normTitle(baseTitle(a.cleanTitle)) == name
+        for (q in listOf("$artist $album", "$lead $name").distinctBy { it.lowercase() })
+            find(q).filter { named(it) && primaryArtist(it.artist) == lead }.maxByOrNull { it.trackCount }?.let { return read(it) to true }
+        for (a in find(name).filter { named(it) && it.trackCount > titles.size }.take(3)) {
+            val songs = read(a); val on = songs.filter { primaryArtist(it.artist) == lead }.map { normTitle(baseTitle(it.title)) }.toHashSet()
+            if (titles.isNotEmpty() && titles.all { normTitle(baseTitle(it)) in on }) return songs to false
+        }
+        return emptyList<Song>() to true
+    }
+
     /** An album's songs in disc/track order. */
     fun tracks(album: Album): List<Song> = if (album.itunes) itunesTracks(album.id) else {
         val arr = json("https://api.deezer.com/album/${album.id}/tracks?limit=200")?.optJSONArray("data") ?: JSONArray()

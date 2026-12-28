@@ -389,3 +389,256 @@ Only buttons that both builds have. Made by `ipodsync/tests/web-smoke/4u1-press-
 | /retro | Play or pause | none | none |
 | /retro | Select | none | none |
 | /retro | Show the panel | 518 | 516 |
+
+## the Android app: 246 buttons, shown by the third frame 211 before, 212 now
+
+28 Dec 2026, every page drawn at 360 wide on a PC; the beta of 28 Dec (b149.122) beside the shared code. The frame after the finger comes down in which the button changes (a frame is 16 ms). `not shown` = no change by the finger alone, mostly fields to type in, which open the keyboard at the tap; `moves by itself` = the button is moving already, so a press cannot be told from it. Made by `PhoneFitTest.presses` with FIT_PRESS=all.
+
+| page | button | before | now |
+|---|---|---|---|
+| home | Good afternoon | 2 | 2 |
+| home | Search songs, albums, artists | 2 | 2 |
+| home | Search | 2 | 2 |
+| home | Account | 2 | 2 |
+| home | Radio. Pick a station. DAB radio, live stations an | 2 | 2 |
+| home | Playlists | 2 | 2 |
+| home | Quick picks | 2 | 2 |
+| home | A, Masterboy | 2 | 2 |
+| home | Gold Dust, DJ Fresh featuring Ms Dynamite | 2 | 2 |
+| home | Feel The Heat Of The Night 2003 (2003 Radio Cut) 4 | 2 | 2 |
+| home | A 2, Masterboy | 2 | 2 |
+| home | Louder (feat. Sian Evans) [Extended Club Mix] 1, T | 2 | 2 |
+| home | Louder (feat. Sian Evans) [Extended Club Mix], The | 2 | 2 |
+| home | The Power (Funk Remix Edit) - Remastered 2011 Vers | 2 | 2 |
+| home | Dibby Dibby Sound (DJ Fresh & Jay Fay vs. Ms Dynam | 1 | moves by itself |
+| home | Feel The Heat Of The Night 2003 (2003 Radio Cut) 1 | 2 | 2 |
+| home | Gold Dust 1, DJ Fresh featuring Ms Dynamite | 2 | 2 |
+| home | Play Gold Dust 1 | 2 | 2 |
+| home | Pause Gold Dust 1 | 2 | 2 |
+| home | Its songs | 2 | 2 |
+| home | Shuffle | 2 | 2 |
+| home | Play Dibby Dibby Sound (DJ Fresh & Jay Fay vs. Ms  | 2 | 2 |
+| home | Pause Dibby Dibby Sound (DJ Fresh & Jay Fay vs. Ms | 2 | 2 |
+| home | New picks | 2 | 2 |
+| home | Previous | 1 | 1 |
+| home | Play | 1 | 1 |
+| home | Next | 1 | 1 |
+| home | Home | 2 | 2 |
+| home | Library | 2 | 2 |
+| home | Devices | 2 | 2 |
+| home | Settings | 2 | 2 |
+| home | Daily Mix 1, Masterboy and similar | 2 | 2 |
+| home | Louder (feat. Sian Evans) [Extended Club Mix] 4 | moves by itself | moves by itself |
+| home | Gold Dust 7 | moves by itself | moves by itself |
+| home | Earthquake 3 | moves by itself | moves by itself |
+| home | Albums for you | 2 | 2 |
+| home | Play Albums for you | 2 | 2 |
+| home | Kryptonite (Deluxe Remastered Edition), Masterboy | moves by itself | moves by itself |
+| home | Kryptonite (Deluxe Remastered Edition), DJ Fresh f | 2 | 2 |
+| home | Feel The Heat Of The Night: The Greatest Hits 1990 | 2 | 2 |
+| home | Recently added | 2 | 2 |
+| home | Play Recently added | 2 | 2 |
+| home | Kryptonite (Deluxe Remastered Edition), The Very L | moves by itself | moves by itself |
+| home | A 4. Open Now Playing | 1 | 1 |
+| search | Songs, albums, artists | not shown | not shown |
+| search | Overview | 2 | 2 |
+| search | Songs | 2 | 2 |
+| search | Albums | 2 | 2 |
+| search | Artists | 2 | 2 |
+| search | Liked songs | 2 | 2 |
+| search | Recent | 2 | 2 |
+| search | Offline music | 2 | 2 |
+| search | Recently added | 2 | 2 |
+| search | Feel The Heat Of The Night 2003 (2003 Radio Cut) | 2 | 2 |
+| search | Add to liked songs | 8 | 8 |
+| search | Remove from liked songs | 8 | 8 |
+| search | More options for Feel The Heat Of The Night 2003 ( | 8 | 8 |
+| search | Feel The Heat Of The Night 2003 (2003 Radio Cut).  | moves by itself | moves by itself |
+| search | Gold Dust | moves by itself | moves by itself |
+| search | Hot Right Now | 2 | 2 |
+| search | See all songs | 2 | 2 |
+| search | Kryptonite (Deluxe Remastered Edition), Masterboy | 1 | 1 |
+| search | Kryptonite (Deluxe Remastered Edition), DJ Fresh f | 1 | 1 |
+| search | Kryptonite (Deluxe Remastered Edition), The Very L | 1 | 1 |
+| search | Drum & Bass | 2 | 2 |
+| search | Eurodance | 2 | 2 |
+| search | Hot Right Now. Open Now Playing | 1 | 1 |
+| library | Liked songs and sources | 1 | 1 |
+| library | Songs | 1 | 1 |
+| library | Albums | 1 | 1 |
+| library | Artists | 1 | 1 |
+| library | Genres | 1 | 1 |
+| library | Charts | 1 | 1 |
+| albums | Back | 1 | 1 |
+| albums | Search | 1 | 1 |
+| albums | Feel The Heat Of The Night: The Greatest Hits 1990 | 2 | 2 |
+| albums | Kryptonite (Deluxe Remastered Edition), Masterboy | 2 | 2 |
+| albums | Kryptonite (Deluxe Remastered Edition), DJ Fresh f | 2 | 2 |
+| albums | Kryptonite (Deluxe Remastered Edition), The Very L | 2 | 2 |
+| albums | Kryptonite (Deluxe Remastered Edition), Ed | moves by itself | moves by itself |
+| albums | Nextlevelism, The Very Long Named Orchestra of Som | moves by itself | moves by itself |
+| albums | Nextlevelism, Ed | 2 | 2 |
+| albums | x, Masterboy | 2 | 2 |
+| albums | x, DJ Fresh featuring Ms Dynamite | 2 | 2 |
+| albums | x, The Very Long Named Orchestra of Somewhere | 2 | 2 |
+| albums | x, Ed | 2 | 2 |
+| artists | DJ Fresh featuring Ms Dynamite | 2 | 2 |
+| artists | Ed | 2 | 2 |
+| artists | Masterboy | 2 | 2 |
+| playlists | Import a playlist | 1 | 1 |
+| playlists | Paste a link | 1 | 1 |
+| playlists | Playlist link | not shown | not shown |
+| playlists | Paste | 1 | 1 |
+| playlists | New playlist | 2 | 2 |
+| playlists | New playlist name | 11 | 11 |
+| playlists | Liked songs, 0 songs | 8 | 8 |
+| playlists | Songs for a very long drive home on a Sunday eveni | 3 | 3 |
+| playlist | Play | 1 | 1 |
+| playlist | Share | 2 | 2 |
+| playlist | More | 2 | 2 |
+| playlist | Feel The Heat Of The Night 2003 (2003 Radio Cut) | 2 | 2 |
+| playlist | Add to liked songs | 2 | 2 |
+| playlist | Remove from liked songs | 2 | 2 |
+| playlist | More options for Feel The Heat Of The Night 2003 ( | 2 | 2 |
+| playlist | Gold Dust | 2 | 2 |
+| playlist | More options for Gold Dust | 2 | 2 |
+| playlist | Louder (feat. Sian Evans) [Extended Club Mix] | moves by itself | moves by itself |
+| playlist | More options for Louder (feat. Sian Evans) [Extend | 2 | 2 |
+| playlist | More options for Hot Right Now | 2 | 2 |
+| playlist | More options for A | 2 | 2 |
+| playlist | The Power (Funk Remix Edit) - Remastered 2011 Vers | moves by itself | moves by itself |
+| playlist | More options for The Power (Funk Remix Edit) - Rem | 2 | 2 |
+| playlist | Hot Right Now | 2 | 2 |
+| playlist | Gold Dust 1 | not shown | not shown |
+| playlist | Dibby Dibby Sound (DJ Fresh & Jay Fay vs. Ms Dynam | not shown | not shown |
+| playlist | Feel The Heat Of The Night 2003 (2003 Radio Cut) 2 | moves by itself | moves by itself |
+| playlist | More options for Gold Dust 2 | 2 | 2 |
+| playlist | More options for Hot Right Now 2 | 2 | 2 |
+| playlist | More options for A 2 | 2 | 2 |
+| playlist | More options for Earthquake 2 | 2 | 2 |
+| playlist | More options for Dibby Dibby Sound (DJ Fresh & Jay | 2 | 2 |
+| album | Masterboy | 2 | 2 |
+| album | Select | 2 | 2 |
+| album | A 4 | 2 | 2 |
+| album | More options for A 4 | 2 | 2 |
+| album | Feel The Heat Of The Night 2003 (2003 Radio Cut) | 2 | 2 |
+| album | A | 2 | 2 |
+| album | Cancel | 2 | 2 |
+| album | 1 | 2 | 2 |
+| album | 2 | 2 | 2 |
+| album | 3 | 2 | 2 |
+| album | A. Open Now Playing | 1 | 1 |
+| artist | 4 | not pressed | not pressed |
+| artist | Feel The Heat Of The Night: The Greatest Hits 1990 | moves by itself | moves by itself |
+| artist | Kryptonite (Deluxe Remastered Edition), Masterboy | 2 | 2 |
+| artist | Nextlevelism, Masterboy | 2 | 2 |
+| artist | More options for A 6 | 2 | 2 |
+| artist | 5 | 2 | 2 |
+| artist | 7 | not shown | not shown |
+| artist | 8 | 2 | 2 |
+| artist | More options for A 1 | 2 | 2 |
+| artist | More options for A 5 | 2 | 2 |
+| artist | More options for A 7 | 2 | 2 |
+| artist | More options for A 3 | 2 | 2 |
+| artist | Feel The Heat Of The Night 2003 (2003 Radio Cut) 4 | 1 | 1 |
+| liked | Browse songs | 1 | 1 |
+| radio | Find a station or make a mix | not shown | not shown |
+| radio | DAB radio | 2 | 2 |
+| radio | Live stations | 2 | 2 |
+| radio | Mixes | 2 | 2 |
+| radio | Play Masterboy Radio | 2 | 2 |
+| radio | Play Drum & Bass Radio | moves by itself | 1 |
+| radio | Play Classic Vinyl HD | 2 | 2 |
+| radio | Play Radio Paradise Main Mix (EU) 320k AAC | 2 | 2 |
+| radio | Radio Paradise Main Mix (EU) 320k AAC. Open Now Pl | moves by itself | moves by itself |
+| radio | Play 101 SMOOTH JAZZ | 2 | 2 |
+| radio | Play WALM 2 HD | 2 | 2 |
+| radio | Play Nostalgie New York | 2 | 2 |
+| radio | Drum & Bass Radio | 2 | 2 |
+| radio | Play NPR 24 Hour Program Stream | 2 | 2 |
+| radio | Play .977 Country | 2 | 2 |
+| radio | Save 181.FM - True Blues to Your stations | 3 | 3 |
+| radio | Take 181.FM - True Blues off Your stations | 3 | 3 |
+| radio | Save Hip Hop Muzic Hub to Your stations | 3 | 3 |
+| radio | Take Hip Hop Muzic Hub off Your stations | 3 | 3 |
+| radio | Save .977 Oldies to Your stations | 3 | 3 |
+| radio | Take .977 Oldies off Your stations | 3 | 3 |
+| radio | Save SMOOTH JAZZ 24/7 to Your stations | 3 | 3 |
+| radio | Take SMOOTH JAZZ 24/7 off Your stations | 3 | 3 |
+| radio | Save ROCK FM Classic Rock to Your stations | 3 | 3 |
+| radio | Take ROCK FM Classic Rock off Your stations | 3 | 3 |
+| radio | Save .977 80s to Your stations | 3 | 3 |
+| radio | Take .977 80s off Your stations | 3 | 3 |
+| radio | Show more stations | 2 | 2 |
+| radio | Save MSNBC to Your stations | 3 | 3 |
+| radio | Save 181.FM - Kickin' Country to Your stations | 3 | 3 |
+| radio | Play SomaFM Groove Salad (128k MP3) | 2 | 2 |
+| radio | Save Lofi 24/7 to Your stations | 3 | 3 |
+| radio | Play Big R Radio - Gospel Channel | 2 | 2 |
+| radio | Save Big R Radio - Gospel Channel to Your stations | 3 | 3 |
+| radio | Take Big R Radio - Gospel Channel off Your station | 3 | 3 |
+| radio | Play 181.FM - Christmas Oldies | 2 | 2 |
+| radio | Save 181.FM - Christmas Oldies to Your stations | 3 | 3 |
+| radio | Take 181.FM - Christmas Oldies off Your stations | 3 | 3 |
+| radio | Save Bob's Ska Radio to Your stations | 3 | 3 |
+| radio | Take Bob's Ska Radio off Your stations | 3 | 3 |
+| radio | Save .977 Smooth Jazz to Your stations | 3 | 3 |
+| radio | Take .977 Smooth Jazz off Your stations | 3 | 3 |
+| radio | 181.FM - Christmas Oldies. Open Now Playing | moves by itself | 1 |
+| devices | Jam | 2 | 2 |
+| devices | Car mode | 2 | 2 |
+| together | Start a Jam | 2 | 2 |
+| together | Live stations | 2 | 2 |
+| settings | Find a setting | not shown | not shown |
+| settings | Playback | 2 | 2 |
+| settings | Autoplay | 2 | 2 |
+| settings | Fetch ahead | 2 | 2 |
+| settings | With headphones | 2 | 2 |
+| settings | Always | 2 | 2 |
+| settings | Never | 2 | 2 |
+| settings | Download on this phone when FLACie Web can't | 2 | 2 |
+| settings | Offline music | 2 | 2 |
+| settings | Ultra space saver | 2 | 2 |
+| settings | Lyrics in the car | 2 | 2 |
+| settings | Off | 2 | 2 |
+| settings | Jellyfin | 2 | 2 |
+| settings | Reload | 2 | 2 |
+| settings | Playlist page | 2 | 2 |
+| settings | Accent colour | 2 | 2 |
+| settings | Player at the top | 2 | 2 |
+| settings | 181.FM - Christmas Oldies by DAB radio · United St | 1 | 1 |
+| settings | Add to liked songs | 2 | 2 |
+| settings | Server admin | 2 | 2 |
+| settings | Licences | 2 | 2 |
+| settings | Privacy | 2 | 2 |
+| np | Close Now Playing | 2 | 2 |
+| np | Settings | 2 | 2 |
+| np | DAB radio · United States | 2 | 2 |
+| np | Like | 2 | 2 |
+| np | Shuffle off | 2 | 2 |
+| np | Previous | 2 | 2 |
+| np | Play | 2 | 2 |
+| np | Next | 2 | 2 |
+| np | Repeat off | 2 | 2 |
+| np | UP NEXT | moves by itself | moves by itself |
+| np | Back to the cover | not shown | not shown |
+| np | Lyrics | 1 | 1 |
+| np | Visualisers | 1 | 1 |
+| np | Ribbons | 2 | 2 |
+| np | Ribbons. Three ribbons in the cover's colours: the | not shown | not shown |
+| np | Round bars | 2 | 2 |
+| np | Round bars. Fine bars in a ring round a glow that  | not shown | not shown |
+| np | Landscape | 2 | 2 |
+| np | Landscape. The last few seconds as hills rolling a | not shown | not shown |
+| np | Drops | 2 | 2 |
+| np | Full screen | 2 | 2 |
+| np | Song info | 1 | 1 |
+| np | More options | 1 | 1 |
+| toast | Similar to Masterboy | 2 | 2 |
+| toast | Kryptonite (Deluxe Remastered Edition), Ed | 2 | 2 |
+| toast | 181.FM - Christmas Oldies by DAB radio · United St | 1 | 1 |
+| toast | Added “Habits (Stay High) (Some Long Remix Name)”  | moves by itself | moves by itself |
+| toast | Undo | 1 | 1 |
+| other-device | Listening on The old laptop in the kitchen beside  | 1 | 1 |
+| other-device | Pause The old laptop in the kitchen beside the win | 1 | 1 |
+| other-device | Next on The old laptop in the kitchen beside the w | 1 | 2 |

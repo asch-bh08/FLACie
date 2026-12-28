@@ -135,4 +135,17 @@ public class AlbumRowsTests
     [InlineData("mira vale x the band", "mira vale", true)] [InlineData("mira vale", "mira vale x the band", true)] [InlineData("now 10", "now 102", false)]
     [InlineData("now", "now 10", false)] [InlineData("", "", false)] [InlineData("abc", "abc", true)]
     public void A_name_holds_another_word_for_word(string a, string b, bool yes) => Assert.Equal(yes, WebCatalog.Holds(a, b));
+
+    sealed class Away : HttpMessageHandler { protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)); }
+    /// <summary>4w7: a catalog that turns the question away is counted, so a song is not moved because of it.</summary>
+    [Fact]
+    public async Task A_catalog_that_does_not_answer_is_not_the_same_as_an_unknown_album()
+    {
+        var cat = new WebCatalog(new HttpClient(new Away()));
+        Assert.Empty((await cat.SongsOfAsync("Anna", "Harbour", ["One"])).Songs);
+        Assert.True(cat.Unanswered > 0);
+        var here = new WebCatalog(new HttpClient(new Deezer([], [])));
+        Assert.Empty((await here.SongsOfAsync("Anna", "Harbour", ["One"])).Songs);
+        Assert.Equal(0, here.Unanswered);
+    }
 }

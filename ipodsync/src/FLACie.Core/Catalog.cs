@@ -345,6 +345,9 @@ public sealed class WebCatalog(HttpClient http)
             }
             return j;
         }
-        catch (Exception) { return null; }
+        catch (Exception) { Interlocked.Increment(ref unanswered); return null; }
     }
+    int unanswered;
+    /// <summary>How many questions no catalog answered so far: "not found" means little when one was away meanwhile (4w7).</summary>
+    public int Unanswered => Volatile.Read(ref unanswered);
 }

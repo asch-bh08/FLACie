@@ -4892,7 +4892,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
         // too tall: the block grows by what is missing. The covers were made smaller than their columns, down to 92 px with 55 between them (4m6, 26 Dec)
         const spare = h - used, over = Math.max(0, -spare);
-        const cost = (spare < 0 ? over : r === 1 ? spare * 1.5 : wider(spare / (r - 1))) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
+        const cost = (spare < 0 ? over : r === 1 ? spare * 4 :   /* one row over a hole is the last choice (1280x720, 4v0) */ wider(spare / (r - 1))) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
         if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over };
         if (spare < 0) break;
       }

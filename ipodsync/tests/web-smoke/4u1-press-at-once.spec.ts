@@ -91,3 +91,53 @@ test('a choice shows at once and goes back when it is lost, and a menu on its wa
   lost = true; expect(await press(6800), 'lost: shown, then put back').toEqual(['false true', 'true false']);
   lost = false; lag = 500; expect(await press(2500), 'the server agrees: never back in between').toEqual(['false true']);
 });
+
+// 4u1, what closes, what is taken away and what is moved: seen in the next frame, never back in between, and there again when the press is lost.
+test('a choice in a list, a menu pressed shut, a song taken out of Up next and Now Playing closed are seen at once', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let lag = 0, lost = false;
+  await page.routeWebSocket(/_blazor/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => { if (lost) return; if (lag) setTimeout(() => server.send(m), lag); else server.send(m); });
+    server.onMessage((m) => { if (lag) setTimeout(() => ws.send(m), lag); else ws.send(m); });
+  });
+  await signIn(page);
+  const live = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 });
+  await page.goto('/songs'); await live; await page.waitForTimeout(1200);
+  // presses it in the page and says after two frames, and at the end, what `look` finds
+  const press = async (sel: string, look: string, ms: number) => { await page.evaluate(`void (window.look = () => ${look})`); return page.evaluate(async ([sel, ms]) => {
+    const see = (window as any).look, was = see(); document.querySelector<HTMLElement>(sel as string)!.click();
+    await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+    const soon = see(), all = new Set([JSON.stringify(soon)]), t0 = performance.now();
+    while (performance.now() - t0 < (ms as number)) { await new Promise(requestAnimationFrame); all.add(JSON.stringify(see())); }
+    return { was, soon, end: see(), all: [...all] };
+  }, [sel, ms] as const); };
+  const shown = (sel: string) => `[...document.querySelectorAll(${JSON.stringify(sel)})].filter((e) => !e.matches('.m-ghost') && getComputedStyle(e).opacity !== '0').length`;
+
+  await page.locator('.x-sort .dd-btn').click(); await expect(page.locator('.dd-menu')).toBeVisible(); await page.waitForTimeout(500); lag = 500;
+  const sort = await press('.dd-menu [role=option]:nth-of-type(3)', `[document.querySelector('.x-sort .dd-val').textContent, ${shown('.dd-menu')}]`, 1500);
+  expect(sort.soon).toEqual(['Artist', 0]); expect(sort.all, 'the choice stands, the list stays shut').toHaveLength(1);
+
+  lag = 0; await page.waitForTimeout(600);
+  const more = 'button[aria-haspopup=menu][aria-label^="More for"]'; await page.locator(more).first().click(); await expect(page.locator('.song-sheet')).toBeVisible(); await page.waitForTimeout(500);
+  lost = true; const menu = await press(more + '[aria-expanded=true]', shown('.song-sheet'), 6500); lost = false;
+  expect(menu.soon).toBe(0); expect(menu.end, 'the press was lost: the menu is there again').toBe(1);
+  await page.locator(more + '[aria-expanded=true]').click(); await expect(page.locator('.song-sheet:not(.m-ghost)')).toHaveCount(0);
+
+  await page.goto('/artist/Hires%20Lab'); await page.waitForTimeout(1500);
+  await page.getByRole('link', { name: /Lab Album/ }).first().click(); await page.locator('.tracks .track-main').first().click();
+  await expect(page.locator('.player [data-key=play]')).toHaveAttribute('aria-label', 'Pause'); await page.locator('.player [data-key=play]').click();
+  await page.getByRole('button', { name: 'Open Now Playing' }).first().click(); await expect(page.locator('.np')).toBeVisible();
+  if (!await page.locator('.q-remove').first().isVisible()) await page.locator('.np').getByRole('button', { name: /up next|queue/i }).first().click();
+  await expect(page.locator('.q-remove').nth(2)).toBeVisible(); await page.waitForTimeout(900);
+  const names = `[...document.querySelectorAll('.np .q-item')].filter((e) => e.querySelector('.q-remove') && !('gone' in e.dataset)).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((e) => e.querySelector('.q-row b').textContent)`;
+  const before = await page.evaluate(names) as string[]; lag = 500;
+  // two at once: the second is meant for the song that was seen there
+  await page.evaluate(() => { const b = [...document.querySelectorAll<HTMLElement>('.np .q-remove')]; b[0].click(); b[1].click(); });
+  await page.waitForTimeout(300); expect(await page.evaluate(names), 'both are gone at once').toEqual(before.slice(2));
+  await page.waitForTimeout(3500); expect(await page.evaluate(names), 'and those two songs are gone at the server').toEqual(before.slice(2));
+
+  const shut = await press('.np .ls-glass[aria-label="Close Now Playing"]', `document.querySelectorAll('.np:not(.closing)').length`, 2500);
+  expect(shut.all, 'closing from the press on').toEqual(['0']); await expect(page.locator('.np')).toHaveCount(0);
+});

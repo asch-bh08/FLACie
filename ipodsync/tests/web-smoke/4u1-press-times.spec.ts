@@ -2,7 +2,8 @@ import * as fs from 'node:fs';
 import { test, Page } from '@playwright/test';
 import { signIn, PRESS_PAGES } from './press-everything';
 
-// 4u1 (28 Dec): which buttons wait for the server before anything is seen. The line is 250 ms each way, so whatever shows before 200 ms was done by the browser itself.
+// 4u1 (28 Dec): which buttons wait for the server before anything is seen. The line is 250 ms each way, so whatever shows before 60 ms was done by the browser itself.
+// `held` is when the button only showed that it is pressed (data-wait): that is no answer, so it is counted apart from `ms`, the first thing that really changed.
 // Numbers to work from, not a check: MEASURE_PRESSES=1 (or "phone") writes test-results/press-times.json and one line per button that waits.
 const LAG = 250, SKIP = /delete|remove from (library|playlist)|sign out|log ?out|reset|erase|forget|disconnect|revoke|restart|shut ?down|leave jam|end jam|unlink|download|import|full.?screen|upload|choose (a )?file|microphone|scan/i;
 const OWN = ['player', 'now', 'menu'];
@@ -20,7 +21,7 @@ test('every button on a slow line: when is the press seen', async ({ page }) => 
   await page.goto('/artist/Hires%20Lab'); await page.waitForTimeout(1500);
   await page.getByRole('link', { name: /Lab Album/ }).first().click(); await page.locator('.tracks .track-main').first().click(); await page.waitForTimeout(1500);
 
-  const all: { route: string; name: string; at: string; ms: number | null; what: string }[] = [], done = new Set<string>();
+  const all: { route: string; name: string; at: string; ms: number | null; held: number | null; what: string }[] = [], done = new Set<string>();
   for (const route of (process.env.MEASURE_PAGES || [...OWN, ...PRESS_PAGES].join(',')).split(',')) {
     const own = OWN.includes(route);
     const open = async () => {
@@ -33,15 +34,15 @@ test('every button on a slow line: when is the press seen', async ({ page }) => 
       if (SKIP.test(name) || done.has(name + at)) continue;
       done.add(name + at); lag = LAG;
       const r = await press(page, name, at).catch(() => null); lag = 0;
-      if (r) all.push({ route, name, at, ms: r.ms, what: r.what });
+      if (r) all.push({ route, name, at, ms: r.ms, held: r.held, what: r.what });
       await page.waitForTimeout(60);
       const moved = !own && new URL(page.url()).pathname !== new URL(route, page.url()).pathname;
       if (!r || moved || (r.gone && route !== 'player')) { await page.keyboard.press('Escape').catch(() => { }); await page.waitForTimeout(250); await open(); }
       else if (r.gone) { await page.keyboard.press('Escape').catch(() => { }); await page.waitForTimeout(400); }
     }
-    const mine = all.filter((x) => x.route === route), late = mine.filter((x) => x.ms === null || x.ms > 200);
+    const mine = all.filter((x) => x.route === route), late = mine.filter((x) => x.ms === null || x.ms > 60);
     console.log(`== ${route}: ${mine.length} pressed, ${late.length} wait`);
-    for (const x of late) console.log(`   ${x.ms ?? 'nothing'} | ${x.name} | ${x.at} | ${x.what}`);
+    for (const x of late) console.log(`   ${x.ms ?? 'nothing'} (held ${x.held ?? '-'}) | ${x.name} | ${x.at} | ${x.what}`);
     fs.mkdirSync('test-results', { recursive: true }); fs.writeFileSync('test-results/press-times.json', JSON.stringify(all, null, 1));
   }
 });
@@ -72,11 +73,11 @@ const press = (page: Page, name: string, at: string) => page.evaluate(async ([na
     const e = (m.target.nodeType === 1 ? m.target : m.target.parentElement) as Element | null, n = m.addedNodes[0] as Element | undefined;
     return `${e?.tagName.toLowerCase()}.${(e?.getAttribute('class') ?? '').split(' ').slice(0, 2).join('.')}${m.attributeName ? '@' + m.attributeName : n ? '+' + (n.getAttribute?.('class') || n.nodeName) : ''}`.slice(0, 90);
   };
-  const noise = new Set<Node>(); let t0 = 0, first: number | null = null, what = '';
-  const mo = new MutationObserver((ms) => { for (const m of ms) { if (!t0) { noise.add(m.target); continue; } if (first !== null || noise.has(m.target)) continue; first = Math.round(performance.now() - t0); what = say(m); } });
+  const noise = new Set<Node>(); let t0 = 0, first: number | null = null, held: number | null = null, what = '';
+  const mo = new MutationObserver((ms) => { for (const m of ms) { if (!t0) { noise.add(m.target); continue; } if (m.attributeName === 'data-wait') { if (m.target === b && b.hasAttribute('data-wait')) held ??= Math.round(performance.now() - t0); continue; } if (first !== null || noise.has(m.target) || (m.target.nodeType === 1 ? m.target as Element : m.target.parentElement)?.closest('time')) continue; first = Math.round(performance.now() - t0); what = say(m); } });
   mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   await new Promise((r) => setTimeout(r, 400));
   t0 = performance.now(); b.click();
-  await new Promise((r) => setTimeout(r, 950)); mo.disconnect();
-  return { ms: first as number | null, what, gone: !b.isConnected || b.getBoundingClientRect().width < 4 || !!document.querySelector('button.scrim') };
+  await new Promise((r) => setTimeout(r, 1600)); mo.disconnect();
+  return { ms: first as number | null, held: held as number | null, what, gone: !b.isConnected || b.getBoundingClientRect().width < 4 || !!document.querySelector('button.scrim') };
 }, [name, at]);

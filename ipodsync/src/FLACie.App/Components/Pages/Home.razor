@@ -676,7 +676,7 @@ else
         else if (Lib.AlbumOf(t.AlbumKey) is { } al && t.Album.Length > 0)
         {
             @ListBar("From " + al.Name)
-            <TrackList Tracks="@al.Tracks" PlayContext="@al.Name" ThumbSize="40" />
+            <TrackList Tracks="@al.Tracks" PlayContext="@al.Name" ThumbSize="40" Few="@FewRows" />
         }
         @Rest("now", Shown(t), [t, .. !inPlayer ? (t.Album.Length > 0 ? Lib.AlbumOf(t.AlbumKey) : null)?.Tracks ?? []
             : Player.UpNext(FullColumn).Select(x => x.Track).ToList() is { Count: > 0 } next ? next : Player.Autoplay ? Player.AutoplayNext : []])
@@ -688,13 +688,15 @@ else
         : Player.BreakOn is { } st && Player.Current?.Path == t.Path ? $"{t.Artist} · {LiveRadio.SpokenName(st.Title)} is on an ad break" : t.Artist + (t.Album.Length > 0 ? " · " + t.Album : "");
     // the line over the songs: what they are, and Show all when more are there than fit (flacie.js: data-cut); it goes back to a few for the next pick
     bool wholeList; string? wholeFor;
+    // (about 14 rows fit a PC window, 24 a very tall one: the songs that nobody sees yet are not sent, 2.4 KB each; Show all brings them, 4v9)
+    int FewRows => wholeList ? 0 : 24;
     RenderFragment ListBar(string text) => @<div class="htri-list-bar"><h3 class="htri-list-head">@text</h3>
         <button type="button" class="htri-all" aria-expanded="@(wholeList ? "true" : "false")" @onclick="() => wholeList = !wholeList">@(wholeList ? "Show less" : "Show all")</button></div>;
     Task OpenPlayer() { Player.RequestFullScreen(); return Task.CompletedTask; }
 
     RenderFragment SelView(Sel m) => @<div class="htri-sel" @key="m.Key">
         @{ var songs = SongsOf(m); }
-        @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" Found="@(!m.Key.StartsWith("pl:", StringComparison.Ordinal))" ThumbSize="40" /> }
+        @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" Found="@(!m.Key.StartsWith("pl:", StringComparison.Ordinal))" ThumbSize="40" Few="@FewRows" /> }
         else { <p class="htri-none">No songs in it yet</p> }
         @Rest(m.Key, SongOf(m, songs) ?? songs.FirstOrDefault(), songs)
     </div>;

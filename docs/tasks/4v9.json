@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "Home draws only the first 24 rows of its long lists, the whole list one press away",
+   "web": "24 rows drawn, the rest with Show all; 6 specs of Home green (20 passed), 4a1 counts the rows",
+   "phone": "Web only: the phone's list already draws only the rows in view (LazyColumn)"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "1z-list-steps, 4h5 and 4i0 green at phone and PC width with the shorter list",
+   "phone": "Fit check 52347570169 green: smallest phone, big text, wide window"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Home opened at phone and PC size: looks as before, Show all opens the whole list",
+   "phone": "Nothing changed on the phone for this item"
+  }
+ ]
+}

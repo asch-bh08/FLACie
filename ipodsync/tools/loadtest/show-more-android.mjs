@@ -95,7 +95,7 @@ async function main() {
     const written = () => (dump() ?? []).some((x) => /EditText/.test(x.cls) && x.text === 'song 1');
     for (let i = 0; i < 3 && !written(); i++) {
       const c = (dump() ?? []).find((x) => label(x) === 'Clear search'); if (c) { tapNode(c); await sleep(800); }
-      const box = (dump() ?? []).find(isBox); if (box) tapAt(box.cx, box.cy); await fieldOpen(); typeText('song 1'); for (let j = 0; j < 8 && !written(); j++) await sleep(800);
+      const box = (dump() ?? []).find(isBox); if (box) tapAt(box.cx, box.cy); await fieldOpen(); log(`field ${size} try ${i}:`, box ? `${box.x1},${box.y1} ${box.w}x${box.h}` : 'no box', sh('dumpsys input_method', { quiet: true }).split('\n').filter((l) => /mInputShown|mServedView|mCurFocusedWindow=/.test(l)).map((l) => l.trim().slice(0, 140)).join(' ; ')); shot(path.join(SHOTS, `${size}-field-${i}.png`)); typeText('song 1'); for (let j = 0; j < 8 && !written(); j++) await sleep(800);
     }
     if (!check(`${size}, the words stand in Search's field`, written(), (dump() ?? []).filter((x) => /EditText/.test(x.cls)).map((x) => `"${x.text}"`).join(', ') || 'no field: ' + texts().slice(0, 20).join(' | '))) return;
     await keyboardAway(); await sleep(1500); step(`${size}-1-search`);

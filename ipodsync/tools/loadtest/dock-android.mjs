@@ -56,6 +56,8 @@ const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || 
 const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
 const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
 async function playSong(nth) {
+  // (paused first: the chip's rolling name kept the screen from ever coming to rest, so on a slow machine no row was read, nothing was tapped and the queue just went on by itself; 28 Dec)
+  for (let i = 0; i < 4 && mediaSession().state === 3; i++) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); }
   tapNav('Library'); await sleep(1800);
   await openSongs();
   for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
@@ -109,7 +111,8 @@ shot(path.join(SHOTS, '4-back.png'));
   sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(8000);
   tapNav('Home'); await sleep(2500);
   // (the middle cover's description is "Play …"; Home may need a little scroll to bring the dial into view)
-  const findMid = (v) => v.find((x) => /^Play /.test(x.desc || '') && x.w > 200 && x.cy > 400 && x.cy < 1800);
+  // (only where there is a half circle, known by its Playlists or Quick picks: a song alone in the middle is a Play cover too, and nothing stands beside it to slide to; 28 Dec)
+  const findMid = (v) => !v.some((x) => /^(Playlists|Quick picks|Your playlists)$/.test(label(x))) ? undefined : v.find((x) => /^Play /.test(x.desc || '') && x.w > 200 && x.cy > 400 && x.cy < 1800);
   let h = await dumpSure();
   // (the setup guide hides the dial until its Done, at the guide's foot: down to it, Done, back up to the top of Home)
   sh('wm size reset', { quiet: true }); await sleep(1500); h = await dumpSure();

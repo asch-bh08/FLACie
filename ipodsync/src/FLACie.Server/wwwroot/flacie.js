@@ -4793,7 +4793,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
   const level = t => {
     const ol = t.querySelector(".htri-sel > ol.tracks"), tiles = t.querySelector(".htri-tiles"), wide = matchMedia("(min-width: 761px)").matches, three = matchMedia("(min-width: 1280px)").matches;
-    const whole = t.classList.contains("whole"), songs = ol ? ol.children.length : 0;
+    const whole = t.classList.contains("whole"), drawn = ol ? ol.children.length : 0, songs = +ol?.dataset.total || drawn;   // (4v9: a long pick is sent with its first rows only, data-total says how many songs it has)
     const more = t.querySelector(".htri-rest > ol.tracks");
     t.style.removeProperty("--grow"); t.removeAttribute("data-rest");
     let grow = 0, rows = 2, row = 56;   // (a narrow window: two short songs, as the phone)
@@ -4821,7 +4821,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (wide && !whole) { const high = ol.clientHeight; rows = Math.max(1, Math.floor(high / 54)); row = songs >= rows ? Math.min(68, Math.floor(high / rows * 100) / 100) : fill(high, songs) || Math.min(84, Math.floor(high / songs * 100) / 100); }
     ol.style.setProperty("--row", row + "px");
     [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
-    t.toggleAttribute("data-cut", songs > rows);
+    t.toggleAttribute("data-cut", songs > Math.min(rows, drawn));
   };
   // where the words of an element end, as laid out: the covers and rows rise and turn into their places, and that is not counted
   const low = e => { let y = e.offsetHeight; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };

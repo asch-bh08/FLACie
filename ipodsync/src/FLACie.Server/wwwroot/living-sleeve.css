@@ -764,6 +764,13 @@ body.np-open .dj-bar { display: none; }
   .np.ls .q-save, .ls .pill-btn { min-height: 44px; }
 }
 @media (min-width: 600px) and (max-width: 1100px) { .upnext .q-edit button { width: 44px; } }
+/* a phone's width: the four buttons keep their places, so the time goes behind the artist and the album stays out; the name had 40 px and broke into four lines (4v8) */
+.q-len { display: none; }
+@media (max-width: 480px) and (hover: none) {
+  .upnext .q-item:has(.q-edit) .q-row { gap: 10px; padding-right: 2px; }
+  .upnext .q-item:has(.q-edit) .q-time, .upnext .q-item:has(.q-edit) .q-alb { display: none; }
+  .upnext .q-item:has(.q-edit) .q-len { display: inline; white-space: nowrap; }
+}
 
 /* the Devices button's word shows only in Now Playing's bar on a PC (the player bar keeps the bare icon) */
 .dp-word { display: none; }

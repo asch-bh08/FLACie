@@ -277,7 +277,7 @@
                                     <li class="q-divider">Autoplay · similar to what you were playing</li>
                                 }
                                 <li class="q-item">
-                                    <button class="q-row" @onclick="() => Player.SkipTo(i)"><Cover ArtKey="@(Art.KeyFor(u))" Size="44" /><span><b>@u.Title</b><small>@u.Artist@(u.Album.Length > 0 ? " · " + u.Album : "")</small><DownloadTag Session="Session" Artist="@u.Artist" Title="@u.Title" Track="u" /></span><span class="q-time">@Time(u.DurationMs / 1000.0)</span></button>
+                                    <button class="q-row" @onclick="() => Player.SkipTo(i)"><Cover ArtKey="@(Art.KeyFor(u))" Size="44" /><span><b>@u.Title</b><small>@u.Artist@if (u.Album.Length > 0) { <bdi class="q-alb"> · @u.Album</bdi> }<bdi class="q-len"> · @Time(u.DurationMs / 1000.0)</bdi></small><DownloadTag Session="Session" Artist="@u.Artist" Title="@u.Title" Track="u" /></span><span class="q-time">@Time(u.DurationMs / 1000.0)</span></button>
                                     @if (canEdit)
                                     {
                                         <div class="q-edit">

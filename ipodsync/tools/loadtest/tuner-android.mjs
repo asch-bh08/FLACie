@@ -167,7 +167,10 @@ async function main() {
     sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${font}`); await sleep(5000);
     ui = await waitUi((x) => !!strip(x) || x.some((q) => /^Home$/.test(label(q))), 20000, 900); if (!strip(ui)) { await tapWord(/^Home$/); await sleep(2000); }
     pic(`9-${n}-home`); ui = await stripBelow(); if (/^320/.test(n)) pic(`9-${n}-strip`); const s = strip(ui); check(`${n}: the strip is on Home`, !!s); if (!s) continue;
-    tapNode(s); await sleep(4000); pic(`9-${n}-radio`); check(`${n}: the dial is on Radio`, (dump() ?? []).some((x) => /^Stations: swipe/.test(label(x))));
+    // (found again and pressed again: a song that starts puts one more row above the strip, and a press where it stood a moment before met nothing. The Backs below then left the app and every size after it was red too; 28 Dec)
+    const dialOn = () => waitUi((x) => x.some((q) => /^Stations: swipe/.test(label(q))), 9000, 900);
+    let on = null; for (let i = 0, at = s; i < 3 && !on; i++, at = strip(await stripBelow())) if (at) { tapNode(at); on = await dialOn(); }
+    pic(`9-${n}-radio`); check(`${n}: the dial is on Radio`, !!on); if (!on) continue;
     await openPlayer(); await sleep(3000); pic(`9-${n}-player`); key('KEYCODE_BACK'); await sleep(1200); key('KEYCODE_BACK'); await sleep(1500);
   }
   sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1.0');

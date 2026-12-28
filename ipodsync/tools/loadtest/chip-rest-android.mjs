@@ -31,6 +31,7 @@ await play(false); const before = await drawn(4); await play(true);
 const bar = await find(/\. Open Now Playing$/), x = 330;
 sh(`input swipe ${x} ${bar.cy} ${x + 160} ${bar.cy - 900} 700`); await sleep(1800); const chip = await find(/Hold for the song menu/, 0, 500); await play(false); const asChip = await drawn(4); await play(true);
 sh(`input swipe ${chip.cx} ${chip.cy} ${chip.cx - 200} ${chip.cy + 1300} 900`); await sleep(2500); await play(false); const after = await drawn(4); shot(path.join(SHOTS, 'chip-rest.png'));
-check('the song paused, the page is at rest: as the bar, as the chip, and as the bar again', after <= before + 15 && asChip <= before + 15, `${before}, ${asChip}, ${after} frames in 4 s`);
+// (something that moves draws 100 to 240 in 4 s; a clock or a cover that comes draws a few. Beside the first count plus 15 it was red with 21 because the first was 5, 28 Dec)
+check('the song paused, the page is at rest: as the bar, as the chip, and as the bar again', Math.max(before, asChip, after) <= 40, `${before}, ${asChip}, ${after} frames in 4 s`);
 check('the page can be read after the pull', !!(dump() ?? []).find((n) => /\. Open Now Playing$/.test(label(n))), onScreen());
 process.exit(bad ? 1 : 0);

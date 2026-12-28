@@ -3,7 +3,7 @@
   {
    "name": "Every press shows in the next frame, the server is told after",
    "web": "4u1-press-at-once: theme, colour, search box, sides of Now Playing, play, volume in the next frame with the server held; 1z-radio, 3u8 green; landed 262033c44",
-   "phone": null
+   "phone": "485 presses timed (278 normal, 207 quiet): nearly all show within 3 frames; 11 late list buttons are 4w0, 13 show none, mostly text fields and Now Playing's pictures (docs/PRESSES.md)"
   },
   {
    "name": "Older releases measured beside today's on one machine and a slow line; what got slower is repaired",
@@ -23,17 +23,17 @@
   {
    "name": "Every button listed page by page with its time before and after",
    "web": "docs/PRESSES.md: 187 buttons at PC size and 190 at phone size, ms before and now; waiting for the server 117 to 67 and 119 to 78",
-   "phone": null
+   "phone": "docs/PRESSES.md: every phone button page by page, beta b149.122 beside today; 246 in both, same frames"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "Fit check 52347570169 beside the live website: quiet, hard, every and pops all green",
+   "phone": "PhoneFitTest passed when landing 99025dfc5: smallest phone, big text, wide"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "216 changed pictures of round 52307936963 looked through beside the live website: nothing worse",
+   "phone": "Look run 52294720201: the phone's 12 pages beside the last release, one named and looked at: only another song had come up; motion walk beside b149.122 16 of 16"
   }
  ]
 }

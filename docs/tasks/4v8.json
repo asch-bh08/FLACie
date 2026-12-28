@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "Up next on a narrow screen: name and artist readable beside the row's buttons",
+   "web": "Name and artist on two lines at 360, measured at 320, 360 and 412 by 1z-upnext-narrow",
+   "phone": "Web only; the phone's Up next page (queue) is in the green fit check 52347570169"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Pictures at 320, 360, 412: nothing cut off, the four buttons where they were",
+   "phone": "Fit check 52347570169 green: smallest phone, big text, wide window"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Looked at Up next at 320, 360 and 412 px, against four lines before",
+   "phone": "Nothing changed on the phone for this item"
+  }
+ ]
+}

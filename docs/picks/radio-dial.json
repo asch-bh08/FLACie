@@ -1,0 +1,39 @@
+{
+ "id": "radio-dial",
+ "item": "4l9",
+ "title": "One radio dial, on Radio and in Up next",
+ "question": "Which dial should Radio and Up next have? In all five, turning only looks and shows what is on there; the station changes only when you press Listen, and the old one plays until the new one is there. The buttons on top switch between Radio and Up next, PC and phone.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Light dots",
+   "what": "The display of a real DAB radio: the station in light dots, its song under it, arrows or a drag to go on.",
+   "mockup": "docs/mockups/radio-dial/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Roll of names",
+   "what": "Station names roll up and down like a drum, each with its song and cover; the middle one is chosen.",
+   "mockup": "docs/mockups/radio-dial/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Covers",
+   "what": "You swipe through the covers of what each station plays now, with the station on the cover.",
+   "mockup": "docs/mockups/radio-dial/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Round knob",
+   "what": "A big round knob with all stations round it and a display in the middle.",
+   "mockup": "docs/mockups/radio-dial/d.html"
+  },
+  {
+   "key": "E",
+   "name": "A display each",
+   "what": "No turning: every station has its own small display with what is on, all at once.",
+   "mockup": "docs/mockups/radio-dial/e.html"
+  }
+ ],
+ "recommend": "B"
+}

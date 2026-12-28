@@ -42,7 +42,7 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
             latest = s;
             if (running || Clock() < restUntil) return;
             // every song that starts comes by here: a library that was gone through and has not changed is left alone
-            if (store is not null && DateTime.UtcNow < lookAgain && looked is not null && looked.TryGetTarget(out var l) && ReferenceEquals(l, s.Library)) return;
+            if (store is not null && DateTime.UtcNow < lookAgain && Directory.Exists(SongsDir) && looked is not null && looked.TryGetTarget(out var l) && ReferenceEquals(l, s.Library)) return;
             running = true;
         }
         _ = Task.Run(async () =>
@@ -84,6 +84,8 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
 
     async Task Work()
     {
+        // the folder was lost, or put back from a copy without it: what is remembered of its files is not true any more (28 Dec)
+        if (!Directory.Exists(SongsDir)) seen.Clear();
         Directory.CreateDirectory(SongsDir);
         LoadStores();
         var s = latest!;

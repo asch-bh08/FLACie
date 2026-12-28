@@ -72,4 +72,16 @@ public class FingerprintRestTests
         await Until(() => { rec.Prime(me); return rec.Progress is { Done: 41, Running: false }; });
         Assert.InRange(rec.FilesLookedAt - before, 1, 5);   // the new one, not the forty
     }
+
+    /// <summary>28 Dec: the folder with what was learned is gone (lost, or a copy put back without it): it is learned again, though the library is the same.</summary>
+    [Fact]
+    public async Task What_was_learned_and_lost_is_learned_again()
+    {
+        var (_, me, _) = Make(6, readable: true); var data = Directory.CreateTempSubdirectory("flacie-lost").FullName; var read = 0;
+        var rec = new RecogniseService(new JellyfinClient(new HttpClient(), "dev"), null!, new DataPaths(data), new PlaybackActivity(), NullLogger<RecogniseService>.Instance);
+        rec.ReadHashes = (_, t) => { Interlocked.Increment(ref read); return Task.FromResult<List<Fingerprint.Hash>?>([.. Enumerable.Range(0, 50).Select(i => new Fingerprint.Hash((uint)i, i))]); };
+        rec.Prime(me); await Until(() => rec.Progress is { Done: 6, Running: false });
+        Directory.Delete(Path.Combine(data, "fingerprints"), true);
+        await Until(() => { rec.Prime(me); return read == 12 && !rec.Progress.Running; });
+    }
 }

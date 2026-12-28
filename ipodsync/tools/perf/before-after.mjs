@@ -2,6 +2,7 @@
 //   node before-after.mjs --before <publish dir> --after <publish dir> [--rounds 4] [--items 13000] [--out before-after.json]
 // The builds take turns (before, after, after, before, ...), each round on an empty data folder and a new mock and browser. Medians are printed;
 // lo/hi are the lowest and highest round. Only things both builds have are timed, by the same script.
+// More than two: --builds "115=<dir>,121=<dir>,now=<dir>". A slow line: --line 100 (ms each way, for the page's files and for its live connection) (4u1).
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -10,11 +11,11 @@ import { fileURLToPath } from 'node:url';
 import { requireMock } from '../loadtest/require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const DIRS = { before: arg('before'), after: arg('after') }, ROUNDS = Number(arg('rounds', 4)), ITEMS = Number(arg('items', 13000)), OUT = arg('out', 'before-after.json'), START = process.argv.includes('--starts');   // --starts: only the library, tap and skip times
+const LINE = Number(arg('line', 0)), DIRS = arg('builds') ? Object.fromEntries(arg('builds').split(',').map((x) => x.split('='))) : { before: arg('before'), after: arg('after') }, NAMES = Object.keys(DIRS), ROUNDS = Number(arg('rounds', 4)), ITEMS = Number(arg('items', 13000)), OUT = arg('out', 'before-after.json'), START = process.argv.includes('--starts');   // --starts: only the library, tap and skip times
 const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
 const MP = 8296, WP = 5390, MOCK = `http://127.0.0.1:${MP}`, WEB = `http://127.0.0.1:${WP}`, HZ = 100;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
-const got = { before: {}, after: {} };
+const got = Object.fromEntries(NAMES.map((n) => [n, {}]));
 const up = async (u) => { for (let i = 0; i < 600; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sleep(50); } throw new Error('not up ' + u); };
 const cpu = (pid) => { const p = fs.readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /, '').split(' '); return (Number(p[11]) + Number(p[12])) / HZ; };
 const rss = (pid) => Number(/VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${pid}/status`, 'utf8'))[1]) / 1024;
@@ -35,6 +36,10 @@ async function round(which, n) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }), cdp = await page.context().newCDPSession(page);
     await page.addInitScript(() => { const A = window.Audio; window.Audio = function (...a) { const el = new A(...a); (window.__audios ||= []).push(el); return el; }; window.__lcp = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch { } });
     await cdp.send('Performance.enable');
+    if (LINE) {
+      await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: LINE * 2, downloadThroughput: 4e6 / 8, uploadThroughput: 2e6 / 8 });
+      await page.routeWebSocket(/_blazor/, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => setTimeout(() => s.send(m), LINE)); s.onMessage((m) => setTimeout(() => ws.send(m), LINE)); });
+    }
     const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
     await page.goto(WEB + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
     const t0 = Date.now(), c0 = cpu(web.pid);
@@ -76,6 +81,16 @@ async function round(which, n) {
       const t = Date.now(); await b.click(); await plays(); put('tap a song to sound (ms)', Date.now() - t);
       const sk = []; for (let i = 0; i < 6; i++) { await sleep(2500); await page.evaluate(() => { window.__was = (window.__audios || []).find((a) => !a.paused)?.src; }); const s = Date.now(); await page.getByRole('button', { name: /^Next/ }).first().click(); await plays(); sk.push(Date.now() - s); }
       put('skip to sound (ms)', median(sk));
+      // the press itself: how long the music goes on after Pause and after Next, and how long until Play is heard and a menu stands there
+      const press = (label, until) => page.evaluate(async ([label, until]) => {
+        const on = () => (window.__audios || []).some((a) => !a.paused && !a.muted && a.src), b = [...document.querySelectorAll('.player button')].find((x) => x.getAttribute('aria-label') === label && x.offsetParent); if (!b) return null;
+        const was = document.querySelectorAll('.player [aria-expanded=true]').length, t = performance.now(); b.click();
+        while (performance.now() - t < 5000) { if (until === 'menu' ? document.querySelectorAll('.player [aria-expanded=true]').length > was : on() === (until === 'sound')) return performance.now() - t; await new Promise(requestAnimationFrame); }
+        return null;
+      }, [label, until]);
+      const all = { 'Pause to quiet (ms)': ['Pause', 'quiet'], 'Play to sound (ms)': ['Play', 'sound'], 'Next: the old song quiet (ms)': ['Next', 'quiet'], 'the bar\'s menu open (ms)': ['More player options', 'menu'] }, took = {};
+      for (let i = 0; i < 4; i++) for (const [k, [label, until]] of Object.entries(all)) { await sleep(2500); (took[k] ??= []).push(await press(label, until)); if (until === 'menu') await page.keyboard.press('Escape'); }
+      for (const k in took) put(k, median(took[k]));
     });
     const quiet = async (k) => { await sleep(3000); const a = await met(), s = cpu(web.pid); await sleep(8000); const b = await met(); put(`${k}: browser busy (% of the time)`, (b.TaskDuration - a.TaskDuration) / 8 * 100); put(`${k}: server CPU (% of a core)`, (cpu(web.pid) - s) / 8 * 100); };
     if (!START) await attempt('list playing', () => quiet('song playing, list on screen'));
@@ -85,8 +100,9 @@ async function round(which, n) {
     await attempt('restart', async () => { web.kill('SIGKILL'); await sleep(1500); web = await start(); put('server start, library saved (ms)', web.ms); const t = Date.now(); await page.goto(WEB + '/', { waitUntil: 'load' }); put('first Home after a restart (ms)', Date.now() - t); });
   } finally { await browser.close(); web.kill('SIGKILL'); mock.kill('SIGKILL'); await sleep(800); fs.rmSync(data, { recursive: true, force: true }); }
 }
-for (let i = 0; i < ROUNDS; i++) for (const w of i % 2 ? ['after', 'before'] : ['before', 'after']) { const t = Date.now(); try { await round(w, i + 1); } catch (e) { console.log(`${w} ${i + 1} FAILED ${e.message}`); } console.log(`${w} round ${i + 1}: ${Math.round((Date.now() - t) / 1000)} s`); }
+for (let i = 0; i < ROUNDS; i++) for (const w of i % 2 ? [...NAMES].reverse() : NAMES) { const t = Date.now(); try { await round(w, i + 1); } catch (e) { console.log(`${w} ${i + 1} FAILED ${e.message}`); } console.log(`${w} round ${i + 1}: ${Math.round((Date.now() - t) / 1000)} s`); }
 fs.writeFileSync(OUT, JSON.stringify(got, null, 1));
 const f = (v) => v == null ? '-' : v >= 100 ? Math.round(v) : v.toFixed(1), c = (a) => a ? `${f(median(a))} (${f(Math.min(...a))}..${f(Math.max(...a))})` : '-';
-for (const k of new Set([...Object.keys(got.before), ...Object.keys(got.after)])) console.log(`ROW | ${k} | ${c(got.before[k])} | ${c(got.after[k])}`);
+console.log(`ROW | | ${NAMES.join(' | ')}`);
+for (const k of new Set(NAMES.flatMap((n) => Object.keys(got[n])))) console.log(`ROW | ${k} | ${NAMES.map((n) => c(got[n][k])).join(' | ')}`);
 process.exit(0);

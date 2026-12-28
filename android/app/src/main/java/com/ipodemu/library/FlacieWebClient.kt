@@ -67,7 +67,7 @@ class FlacieWebClient(private val prefs: Prefs) {
 
     /** The server's own settings and storage, the same numbers as FLACie Web's Settings page. [downloads]: the server downloads at all (its Dashboard's
      *  "Allow downloads"); [bulk]: this person may import playlist files there. A server from before those switches didn't send them, and it downloaded. */
-    class ServerSettings(
+    data class ServerSettings(
         val admin: Boolean, val prefetch: Boolean, val minFreeGb: Int, val chartsOn: Boolean, val lists: List<Int>, val perList: Int, val lastRun: String, val lastNote: String,
         val available: List<Pair<Int, String>>, val musicFree: Long, val musicTotal: Long, val nasSongs: Int, val nasBytes: Long,
         val downloads: Boolean = true, val bulk: Boolean = true,

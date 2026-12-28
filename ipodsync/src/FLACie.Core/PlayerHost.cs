@@ -38,6 +38,8 @@ public interface IPlayerHost
 /// <summary>Each method returns true when it took the action (the player then does nothing itself).</summary>
 public interface IPlayInterceptor
 {
+    /// <summary>Pausing is this player's own business: nobody else has to be asked (a live station of ours).</summary>
+    bool OwnPause => false;
     bool Toggle();
     bool Seek(long ms);
     bool Next();

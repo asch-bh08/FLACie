@@ -232,6 +232,7 @@ public sealed class StationPlayer : IPlayInterceptor
 
     // ---- the player's own buttons ----
 
+    public bool OwnPause => true;
     public bool Toggle()
     {
         if (player.Playing || !On) return false;   // pause is this player's own

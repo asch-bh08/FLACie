@@ -84,47 +84,46 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 72. Remove the full-screen button by Stop (web); declutter; one quick motion set  [3r6, 21 Dec ~20:56]
 73. Professional feel: learn from Spotify, keep FLACie's buttons  [3r3, 21 Dec ~20:56]
 
-## 5. Broken things you would notice (2)
+## 5. Broken things you would notice (1)
 
-74. Live radio wouldn't play; Lyrics tab bug  [1u4, 2d0]
-75. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
+74. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
 ## 6. Features and the back end (5)
 
-76. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
-77. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
-78. Sweep EVERYTHING, even forgotten bits (Listen glow, Import page, Spotify links)  [3t0, 21 Dec ~21:02]
-79. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
-80. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
+75. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
+76. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
+77. Sweep EVERYTHING, even forgotten bits (Listen glow, Import page, Spotify links)  [3t0, 21 Dec ~21:02]
+78. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
+79. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
 
 ## 8. Speed, memory and battery (3)
 
-81. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
-82. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
-83. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
+80. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
+81. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
+82. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-84. Apple CarPlay  [3s0, 21 Dec ~20:57]
-85. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+83. Apple CarPlay  [3s0, 21 Dec ~20:57]
+84. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (8)
 
-86. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
-87. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
-88. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
-89. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
-90. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
-91. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
-92. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
-93. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+85. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
+86. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
+87. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
+88. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
+89. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
+90. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
+91. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
+92. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
 
 ## 12. Behind the scenes: checks, tools, private notes (2)
 
-94. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-95. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+93. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+94. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (2)
 
-96. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-97. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+95. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+96. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

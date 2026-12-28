@@ -540,8 +540,9 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
         try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTE_ID, notification(text)) } catch (_: Exception) {}
     }
 
-    private fun startService() { try { ContextCompat.startForegroundService(ctx, Intent(ctx, DownloadService::class.java)) } catch (_: Exception) {} }
-    private fun stopService() { try { ctx.stopService(Intent(ctx, DownloadService::class.java)) } catch (_: Exception) {} }
+    internal val gate = ServiceGate()
+    private fun startService() { gate.asked(); try { ContextCompat.startForegroundService(ctx, Intent(ctx, DownloadService::class.java)) } catch (_: Exception) { gate.refused() } }
+    private fun stopService() { if (gate.stopNow()) try { ctx.stopService(Intent(ctx, DownloadService::class.java)) } catch (_: Exception) {} }
 
     // last in the class, after every field above: begun earlier, the look at the saved songs could be done before [checkedLine] and [checkedFile] were set,
     // and what it had found was wiped again (25 Dec)
@@ -580,6 +581,23 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
     }
 }
 
+/**
+ * When [DownloadService] may be stopped. Android closes the whole app when a service it was asked to start in the foreground is stopped before it got there,
+ * and a short song is saved faster than that (the offline walk, 28 Dec: "did not then call Service.startForeground"). So a stop that comes too early is
+ * left to the service itself, as it arrives.
+ */
+internal class ServiceGate {
+    private var coming = 0
+    private var wanted = false
+    @Synchronized fun asked() { coming++; wanted = true }
+    /** The work is done: true when the service has arrived and can be stopped, false when it ends itself on arriving. */
+    @Synchronized fun stopNow(): Boolean { wanted = false; return coming == 0 }
+    /** The service is in the foreground (once per start): true when there is still work for it. */
+    @Synchronized fun arrived(): Boolean { if (coming > 0) coming--; return wanted || coming > 0 }
+    /** Android refused the start: nothing is coming. */
+    @Synchronized fun refused() { if (coming > 0) coming-- }
+}
+
 /** Holds the process in the foreground (type dataSync) while the download queue is worked; the notification is the manager's. */
 class DownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -591,6 +609,7 @@ class DownloadService : Service() {
             if (Build.VERSION.SDK_INT >= 29) startForeground(OfflineManager.NOTE_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(OfflineManager.NOTE_ID, n)
             m.foreground = true
         } catch (_: Exception) { m.foreground = false; stopSelf() }
+        if (!m.gate.arrived()) stopSelf(startId)   // (everything was saved before this came: over again; a later start keeps it)
         return START_NOT_STICKY
     }
 

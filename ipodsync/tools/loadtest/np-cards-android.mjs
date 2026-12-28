@@ -127,7 +127,7 @@ async function mark(size, must) {
   const m = u.find((x) => label(x) === 'Playing from Jellyfin');
   if (!m) { if (must) check(`${size}, 4d2: Jellyfin's mark is on Now Playing`, false, words(u)); else console.log(`SKIP ${size}, 4d2: this small screen shows no quality row, so no mark`); return; }
   const q = u.find((x) => /^(FLAC|HI-RES|ALAC|WAV|MP3|AAC|OGG|OPUS)\b/i.test(label(x)) && Math.abs(x.cy - m.cy) < 24 * DP);
-  check(`${size}, 4d2: the mark stands beside the quality, after it`, !!q && m.x1 >= q.x2 && m.x2 <= W, q ? `quality to ${q.x2}, mark ${m.x1}-${m.x2}` : words(u));
+  check(`${size}, 4d2: the mark stands right before the quality, in one label (4u6)`, !!q && m.x2 <= q.x1 + 2 && q.x2 <= W, q ? `quality from ${q.x1}, mark ${m.x1}-${m.x2}` : words(u));
 }
 
 // ---- 1n7: the lyrics ----

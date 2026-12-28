@@ -23,6 +23,6 @@ class EverySongListHasTheLabelTest {
     }
     @Test fun everyRowUsesTheLabel() {
         for ((file, fn) in listOf("PlayerUi.kt" to "TrackCard", "PlayerUi.kt" to "WebRow", "UpNextDrawer.kt" to "DrawerRow", "ForYouUi.kt" to "PickRow"))
-            org.junit.Assert.assertTrue("$fn ($file) has no format label", "rememberRowLabel(" in body(file, fn))
+            org.junit.Assert.assertTrue("$fn ($file) has no format label", body(file, fn).let { "SongTag(" in it })
     }
 }

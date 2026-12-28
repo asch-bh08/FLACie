@@ -10,9 +10,9 @@ import java.net.URLEncoder
  * Deezer can't be reached. Albums carry their tracklist (with durations), which an album download needs.
  */
 object WebCatalog {
-    /** [albumId]: Deezer's album, for its year on the song's page; [year] when the catalog said it with the song (iTunes). */
+    /** [albumId]: Deezer's album, for its year on the song's page; [year] when the catalog said it with the song (iTunes). On an [itunes] song [albumId] is iTunes' collection, never asked of Deezer. */
     data class Song(val artist: String, val title: String, val album: String, val artUrl: String?, val durationMs: Long, val trackNo: Int, val discNo: Int,
-                    val albumId: Long = 0, val year: String = "")
+                    val albumId: Long = 0, val year: String = "", val itunes: Boolean = false)
     /** [id] is a Deezer album id, or an iTunes collection id when [itunes]. */
     data class Album(val id: Long, val artist: String, val title: String, val artUrl: String?, val trackCount: Int, val year: String,
                      val type: String = "", val itunes: Boolean = false) {
@@ -60,7 +60,7 @@ object WebCatalog {
 
     /** The year of a song's album, from Deezer when the song did not carry it ("" when not known). */
     fun yearOf(s: Song): String {
-        if (s.year.isNotBlank() || s.albumId <= 0) return s.year
+        if (s.year.isNotBlank() || s.itunes || s.albumId <= 0) return s.year
         return json("https://api.deezer.com/album/${s.albumId}")?.optString("release_date").orEmpty().take(4)
     }
 
@@ -82,8 +82,10 @@ object WebCatalog {
     }
 
     /** The songs of an album of the library, and whether it is the artist's own (not a compilation): the web's WebCatalog.SongsOfAsync, step for step (4w3). */
-    fun songsOf(artist: String, album: String, titles: List<String>, find: (String) -> List<Album> = { albums(it, 10) }, read: (Album) -> List<Song> = ::tracks): Pair<List<Song>, Boolean> {
-        val name = normTitle(baseTitle(album.replace(Regex("\\s*-\\s*(Single|EP)$", RegexOption.IGNORE_CASE), ""))); val lead = primaryArtist(artist)
+    fun songsOf(artist: String, album: String, titles: List<String>, find: (String) -> List<Album> = { albums(it, 10) }, read: (Album) -> List<Song> = ::tracks,
+                itunesFind: (String) -> List<Album> = { itunesAlbums(it).orEmpty() }, deezerFound: (String) -> List<Song> = { deezerSongs(it).orEmpty() },
+                itunesFound: (String) -> List<Song> = { itunesSongs(it).orEmpty() }, brainz: (String) -> JSONObject? = ::musicBrainz, pause: () -> Unit = { Thread.sleep(1000) }): Pair<List<Song>, Boolean> {
+        val bare = baseTitle(album.replace(Regex("\\s*-\\s*(Single|EP)$", RegexOption.IGNORE_CASE), "")); val name = normTitle(bare); val lead = primaryArtist(artist)
         if (name.isEmpty()) return emptyList<Song>() to true
         fun named(a: Album) = normTitle(baseTitle(a.cleanTitle)) == name
         for (q in listOf("$artist $album", "$lead $name").distinctBy { it.lowercase() })
@@ -92,8 +94,52 @@ object WebCatalog {
             val songs = read(a); val on = songs.filter { primaryArtist(it.artist) == lead }.map { normTitle(baseTitle(it.title)) }.toHashSet()
             if (titles.isNotEmpty() && titles.all { normTitle(baseTitle(it)) in on }) return songs to false
         }
+        return byItsSongs(lead, bare, name, titles, read, itunesFind, deezerFound, itunesFound, brainz, pause)
+    }
+
+    /** An album the catalog doesn't know by that name (4w6, 28 Dec): the web's ByItsSongsAsync, step for step. */
+    private fun byItsSongs(lead: String, bare: String, name: String, titles: List<String>, read: (Album) -> List<Song>, itunesFind: (String) -> List<Album>,
+                           deezerFound: (String) -> List<Song>, itunesFound: (String) -> List<Song>, brainz: (String) -> JSONObject?, pause: () -> Unit): Pair<List<Song>, Boolean> {
+        fun t(s: String) = normTitle(baseTitle(s))
+        val mixed = lead in listOf("", "various artists", "various"); val here = titles.map(::t).filter { it.isNotEmpty() }.distinct()
+        if (here.isEmpty()) return emptyList<Song>() to true
+        fun by(artist: String) = mixed || holds(primaryArtist(artist), lead)
+        fun right(songs: List<Song>): Pair<List<Song>, Boolean>? {
+            val on = songs.filter { by(it.artist) }.map { t(it.title) }.toHashSet()
+            return if (here.count { it in on } * 2 >= here.size) songs to (!mixed && songs.count { by(it.artist) } * 2 > songs.size) else null
+        }
+        for (itunes in listOf(false, true)) {
+            if (itunes)
+                for (a in itunesFind("${if (mixed) "" else lead} $bare").filter { holds(t(it.cleanTitle), name) && (mixed || by(it.artist)) }
+                        .sortedWith(compareByDescending<Album> { t(it.cleanTitle) == name }.thenByDescending { it.trackCount }).take(2))
+                    right(read(a))?.let { return it }
+            for (title in titles.distinctBy(::t).take(3)) {
+                val q = "${if (mixed) bare else lead} ${baseTitle(title)}"
+                val on = (if (itunes) itunesFound(q) else deezerFound(q)).filter { it.albumId > 0 && t(it.title) == t(title) && by(it.artist) && holds(t(it.album), name) }
+                for (s in on.sortedByDescending { t(it.album) == name }.distinctBy { it.albumId }.take(2))
+                    right(read(Album(s.albumId, s.artist, s.album, s.artUrl, 0, "", itunes = itunes)))?.let { return it }
+            }
+        }
+        fun q(s: String) = enc("\"" + s.replace("\"", "").replace("\\", "") + "\"")
+        val found = brainz("https://musicbrainz.org/ws/2/release?query=release:${q(bare)}${if (mixed) "" else "%20AND%20artist:${q(lead)}"}&fmt=json&limit=5")?.optJSONArray("releases") ?: JSONArray()
+        for (r in objects(found).filter { holds(t(it.optString("title")), name) }.take(2)) {
+            pause()   // (MusicBrainz asks for one question a second)
+            val media = brainz("https://musicbrainz.org/ws/2/release/${r.optString("id")}?inc=recordings+artist-credits&fmt=json")?.optJSONArray("media") ?: JSONArray()
+            val songs = objects(media).flatMap { m ->
+                objects(m.optJSONArray("tracks") ?: JSONArray()).map { o ->
+                    Song(o.optJSONArray("artist-credit")?.optJSONObject(0)?.optString("name").orEmpty().ifEmpty { lead }, o.optString("title"), r.optString("title"), null,
+                        o.optLong("length"), o.optInt("position"), m.optInt("position").coerceAtLeast(1))
+                }
+            }.filter { it.title.isNotEmpty() }
+            right(songs)?.let { return it }
+        }
         return emptyList<Song>() to true
     }
+
+    /** The same name, or one that has the other whole in it, word for word ("mira vale x the band" and "mira vale"; never "now 10" in "now 102"). */
+    fun holds(a: String, b: String) = a.isNotEmpty() && b.isNotEmpty() && (a == b || minOf(a.length, b.length) >= 4 && (" $a ".contains(" $b ") || " $b ".contains(" $a ")))
+
+    private fun musicBrainz(url: String): JSONObject? = CoverLookup.bytes(url, mapOf("User-Agent" to "FLACie/1.0"))?.let { try { JSONObject(String(it)) } catch (_: Exception) { null } }
 
     /** An album's songs in disc/track order. */
     fun tracks(album: Album): List<Song> = if (album.itunes) itunesTracks(album.id) else {
@@ -217,6 +263,7 @@ object WebCatalog {
     private fun itunesSong(o: JSONObject) = Song(
         o.optString("artistName"), o.optString("trackName"), o.optString("collectionName").replace(singleEpTail, ""),
         big(o.optString("artworkUrl100")), o.optLong("trackTimeMillis"), o.optInt("trackNumber"), o.optInt("discNumber"), year = o.optString("releaseDate").take(4),
+        albumId = o.optLong("collectionId"), itunes = true,
     )
 
     // ---- ranking ----

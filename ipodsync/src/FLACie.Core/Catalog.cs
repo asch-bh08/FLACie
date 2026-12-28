@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace FLACie.Core;
 
-public sealed record CatalogSong(string Artist, string Title, string Album, string? ArtUrl, long DurationMs, int TrackNo, int DiscNo);
+public sealed record CatalogSong(string Artist, string Title, string Album, string? ArtUrl, long DurationMs, int TrackNo, int DiscNo, /* Deezer's album id, or iTunes' */ long AlbumId = 0);
 
 /// <summary>[Id] is a Deezer album id, or an iTunes collection id when [Itunes].</summary>
 public sealed record CatalogAlbum(long Id, string Artist, string Title, string? ArtUrl, int TrackCount, string Year, string Type = "", bool Itunes = false)
@@ -76,8 +76,57 @@ public sealed class WebCatalog(HttpClient http)
             var on = songs.Where(s => Matching.PrimaryArtist(s.Artist) == lead).Select(s => Matching.NormTitle(BaseTitle(s.Title))).ToHashSet();
             if (titles.Count > 0 && titles.All(t => on.Contains(Matching.NormTitle(BaseTitle(t))))) return (songs, false);
         }
+        return await ByItsSongsAsync(lead, bare, name, titles, ct);
+    }
+
+    /// <summary>
+    /// An album the catalog doesn't know by that name (4w6, 28 Dec): asked for by up to three of its songs, whose album counts when one name holds the other ("Circus" and
+    /// "Circus (Special Edition Bonus Tracks)"), in Deezer, then iTunes, then by name in MusicBrainz. Whatever is found must have at least half of the songs here on it.
+    /// </summary>
+    async Task<(List<CatalogSong> Songs, bool Own)> ByItsSongsAsync(string lead, string bare, string name, IReadOnlyList<string> titles, CancellationToken ct)
+    {
+        static string T(string s) => Matching.NormTitle(BaseTitle(s));
+        var mixed = lead is "" or "various artists" or "various"; var here = titles.Select(T).Where(t => t.Length > 0).Distinct().ToList();
+        if (here.Count == 0) return ([], true);
+        bool By(string artist) => mixed || Holds(Matching.PrimaryArtist(artist), lead);
+        (List<CatalogSong>, bool)? Right(List<CatalogSong> songs)
+        {
+            var on = songs.Where(s => By(s.Artist)).Select(s => T(s.Title)).ToHashSet();
+            return here.Count(on.Contains) * 2 >= here.Count ? (songs, !mixed && songs.Count(s => By(s.Artist)) * 2 > songs.Count) : null;
+        }
+        foreach (var itunes in new[] { false, true })
+        {
+            if (itunes)
+                foreach (var a in (await ItunesAlbums($"{(mixed ? "" : lead)} {bare}", ct) ?? []).Where(a => Holds(T(a.CleanTitle), name) && (mixed || By(a.Artist))).OrderByDescending(a => T(a.CleanTitle) == name).ThenByDescending(a => a.TrackCount).Take(2))
+                    if (Right(await TracksAsync(a, ct)) is { } hit) return hit;
+            foreach (var title in titles.DistinctBy(T).Take(3))
+            {
+                var q = $"{(mixed ? bare : lead)} {BaseTitle(title)}";
+                var on = ((itunes ? await ItunesSongs(q, ct) : await DeezerSongs(q, ct)) ?? []).Where(s => s.AlbumId > 0 && T(s.Title) == T(title) && By(s.Artist) && Holds(T(s.Album), name));
+                foreach (var s in on.OrderByDescending(s => T(s.Album) == name).DistinctBy(s => s.AlbumId).Take(2))
+                    if (Right(await TracksAsync(new CatalogAlbum(s.AlbumId, s.Artist, s.Album, s.ArtUrl, 0, "", Itunes: itunes), ct)) is { } hit) return hit;
+            }
+        }
+        static string Q(string s) => Enc("\"" + s.Replace("\"", "").Replace("\\", "") + "\"");
+        var found = (await Json($"https://musicbrainz.org/ws/2/release?query=release:{Q(bare)}{(mixed ? "" : $"%20AND%20artist:{Q(lead)}")}&fmt=json&limit=5", ct))?["releases"] as JsonArray;
+        foreach (var r in (found ?? []).OfType<JsonObject>().Where(r => Holds(T(S(r, "title")), name)).Take(2))
+        {
+            await Retry.Delay(TimeSpan.FromSeconds(1), ct);   // (MusicBrainz asks for one question a second)
+            var whole = await Json($"https://musicbrainz.org/ws/2/release/{S(r, "id")}?inc=recordings+artist-credits&fmt=json", ct);
+            var songs = (whole?["media"] as JsonArray ?? []).OfType<JsonObject>().SelectMany(m => (m["tracks"] as JsonArray ?? []).OfType<JsonObject>().Select(t => new CatalogSong(
+                S((t["artist-credit"] as JsonArray)?.FirstOrDefault(), "name") is { Length: > 0 } n ? n : lead, S(t, "title"), S(r, "title"), null, L(t, "length"), (int)L(t, "position"), Math.Max(1, (int)L(m, "position")))))
+                .Where(s => s.Title.Length > 0).ToList();
+            if (Right(songs) is { } hit) return hit;
+        }
         return ([], true);
     }
+
+    /// <summary>The same name, or one that has the other whole in it, word for word ("mira vale x the band" and "mira vale"; never "now 10" in "now 102").</summary>
+    public static bool Holds(string a, string b) => a.Length > 0 && b.Length > 0 && (a == b || Math.Min(a.Length, b.Length) >= 4 && ($" {a} ".Contains($" {b} ") || $" {b} ".Contains($" {a} ")));
+
+    /// <summary>Every release of a song the catalog has, best known first: <see cref="SongsAsync"/> keeps one of each, which may be the one on a best-of.</summary>
+    public async Task<List<CatalogSong>> ReleasesAsync(string artist, string title, CancellationToken ct = default) =>
+        await DeezerSongs($"{artist} {BaseTitle(title)}", ct) is { Count: > 0 } d ? d : await ItunesSongs($"{artist} {BaseTitle(title)}", ct) ?? [];
 
     /// <summary>An album's songs in disc/track order.</summary>
     public async Task<List<CatalogSong>> TracksAsync(CatalogAlbum album, CancellationToken ct = default)
@@ -239,7 +288,7 @@ public sealed class WebCatalog(HttpClient http)
     {
         if (await Json($"https://api.deezer.com/search?q={Enc(q)}&limit=50", ct) is not { } j || j["data"] is not JsonArray arr) return null;
         return arr.OfType<JsonObject>().Select(o => new CatalogSong(S(o["artist"], "name"), S(o, "title"), S(o["album"], "title"),
-            S(o["album"], "cover_xl") is { Length: > 0 } c ? c : null, L(o, "duration") * 1000, 0, 0)).ToList();
+            S(o["album"], "cover_xl") is { Length: > 0 } c ? c : null, L(o, "duration") * 1000, 0, 0, L(o["album"], "id"))).ToList();
     }
 
     async Task<List<CatalogAlbum>?> DeezerAlbums(string q, CancellationToken ct)
@@ -260,7 +309,7 @@ public sealed class WebCatalog(HttpClient http)
                 (int)L(o, "trackCount"), S(o, "releaseDate").Length >= 4 ? S(o, "releaseDate")[..4] : "", Itunes: true)).ToList() : null;
 
     static CatalogSong ItunesSong(JsonObject o) => new(S(o, "artistName"), S(o, "trackName"), Regex.Replace(S(o, "collectionName"), @"\s*-\s*(Single|EP)$", ""),
-        Big(S(o, "artworkUrl100")), L(o, "trackTimeMillis"), (int)L(o, "trackNumber"), (int)L(o, "discNumber"));
+        Big(S(o, "artworkUrl100")), L(o, "trackTimeMillis"), (int)L(o, "trackNumber"), (int)L(o, "discNumber"), L(o, "collectionId"));
 
     // ---- ranking ----
 

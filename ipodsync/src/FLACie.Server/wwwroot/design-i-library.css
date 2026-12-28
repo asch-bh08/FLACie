@@ -14,9 +14,6 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 .track-title { font-weight: 600; }
 .track-time { font-family: var(--mono); font-size: var(--k-type-meta); }
 .track .badge, .sr-hero .badge { font-family: var(--mono); font-weight: 500; font-size: var(--k-type-label); letter-spacing: .06em; border-radius: 6px; padding: 3px 7px; }
-.track .badge.fmt, .sr-hero .badge.fmt { background: var(--tone, var(--surface-3)); color: var(--tonefg, var(--dim)); }
-.track .badge.fmt.hires, .sr-hero .badge.fmt.hires { background: linear-gradient(135deg, #ffd57d, #ffb12e); color: #2a1d00; }
-.track .badge.fmt.lossless, .sr-hero .badge.fmt.lossless { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text, var(--accent)); }
 
 /* ---- the top result: a rounded card, serif title ---- */
 .sr-hero { border-radius: 22px; }

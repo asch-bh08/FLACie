@@ -78,8 +78,7 @@ test.describe('phone only', () => {
     await live(page, '/songs');
     const row = page.locator('.tracks .track').first();
     await expect(row).toBeVisible();
-    await expect(row.locator('.track-text .track-src')).toBeHidden();   // (no source word on a phone's rows, 13 Dec, plan C3)
-    await expect(row.locator('.pills .badge:not(.fmt)')).toBeHidden();
+    await expect(row.locator('.s-lb')).toBeVisible();   // its one label at the right, on a phone too (4u6)
     const title = (await row.locator('.track-title').boundingBox())!;
     await expect(row.locator('.track-time')).toBeHidden();   // (nor the time)
     const col = (await row.locator('.track-main').boundingBox())!;

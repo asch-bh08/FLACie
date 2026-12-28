@@ -43,7 +43,7 @@ async function openLab(page: Page) {
 async function listBadges(page: Page) {
   await openLab(page);
   await expect(page.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
-  return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.tracks .track')].map((r) => [r.querySelector('.track-title')?.textContent?.trim().slice(0, 5) ?? '', r.querySelector('.badge.fmt')?.textContent?.trim() ?? ''])));
+  return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.tracks .track')].map((r) => [r.querySelector('.track-title')?.textContent?.trim().slice(0, 5) ?? '', r.querySelector('.s-lb > span')?.textContent?.trim() ?? ''])));
 }
 
 test('the Hi-Res badge is the same everywhere and never wrong, however fast you skip', async ({ page }) => {

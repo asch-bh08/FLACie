@@ -96,7 +96,6 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .tracks { list-style: none; margin: 0; padding: 0; }
 .track { position: relative; display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 0 8px; border-radius: 12px; }
 .track:hover { background: var(--surface); }
-.track.now .track-title { color: var(--accent-text); }
 .track-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; background: none; border: 0; padding: 9px 4px; text-align: left; }
 .track-no { flex: none; width: 28px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
 .track-text { min-width: 0; display: flex; flex-direction: column; }
@@ -241,7 +240,6 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
   h1 { font-size: 26px; }
   .detail-head > .cover { width: 160px; height: 160px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 18px 14px; }
-  .track .pills .fmt { display: none; }
 }
 @media (max-width: 1100px) and (min-width: 761px) and (orientation: landscape) { .vol input { width: 70px; } .bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
@@ -309,7 +307,6 @@ body::selection { background: color-mix(in srgb, var(--np-accent, var(--accent))
 .switch-row input:checked ~ .switch { background: var(--accent); }
 .switch-row input:checked ~ .switch::after { transform: translateX(18px); }
 .switch-row input:focus-visible ~ .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
-.upnext li.now { background: #ffffff14; border-radius: 10px; }
 .q-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px; background: none; border: 0; border-radius: 10px; text-align: left; }
 div.q-row { display: flex; }
 button.q-row:hover { background: #ffffff12; }
@@ -773,7 +770,7 @@ body.np-open .np { top: 0; padding-top: var(--top); }
 .swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--sw); }
 .pref-compact .track { padding-top: 3px; padding-bottom: 3px; }
 .pref-compact .track .cover, .pref-compact .track-main .cover { transform: scale(.82); transform-origin: left center; }
-.pref-nobadges .track .badge, .pref-nobadges .track .fmt { display: none; }
+.pref-nobadges .track .s-lb { display: none; }
 .pref-calm *, .pref-calm *::before, .pref-calm *::after { animation: none !important; transition: none !important; }
 
 /* a song's actions in the search results, and the Hi-Res confirmation under its title */
@@ -879,7 +876,6 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
 @keyframes menu-in-up { from { opacity: 0; transform: translateY(6px) scale(.96); } }
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes row-pulse { 0% { background: color-mix(in srgb, var(--accent) 28%, transparent); } 100% { background: transparent; } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 
 .content > * { animation: page-in var(--m-page) var(--m-ease) backwards; }
@@ -892,7 +888,6 @@ main.content > .radio-page:has([data-at-once]) { animation: none; }   /* drawn a
 .player { animation: bar-up var(--m-page) var(--m-ease) backwards; }
 .bar-song { animation: fade-in var(--m-open) var(--m-ease) backwards; }
 .bar-song .cover { animation: pop-in .42s cubic-bezier(.2, .9, .3, 1) backwards; }
-.track.now { animation: row-pulse .9s ease-out; }
 .menu, .account-menu, .devpop { animation: menu-in var(--m-open) var(--m-ease) backwards; transform-origin: top right; }
 .menu.np-menu { animation-name: menu-in-up; transform-origin: bottom right; }
 .card .cover { transition: transform .25s var(--m-ease), box-shadow .25s; }
@@ -922,7 +917,6 @@ main.content > .radio-page:has([data-at-once]) { animation: none; }   /* drawn a
 @keyframes np-sheet-in { from { opacity: 0; transform: translateY(48px); } to { opacity: 1; transform: none; } }
 /* the quiet "Playing from ..." line above the tab strip: swipe up from it for the queue */
 /* queue polish: the playing row has an accent bar on its left edge, and the artist / album line may take two lines before it is cut off */
-.upnext li.now { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .q-row small { white-space: normal; }
 .q-row b { white-space: normal; }
 /* the format badges stay one inline row of equal-height pills */
@@ -1321,7 +1315,6 @@ html.buffering .play { --play-ic-dim: .55; }
    3y8): until it has rows its room reaches up into the screen, so it draws them while the page is at rest */
 .tracks.virtual > div:not(.track) + div:not(.track) { box-sizing: content-box; margin-top: -1000px; padding-top: 1000px; pointer-events: none; }
 /* the row that starts playing still flashes (its own animation wins over the flow-in) */
-.tracks:not(.virtual) > .track.now:nth-child(n), .tracks.virtual > .track.now { animation: row-pulse .9s ease-out; }
 /* the Info tab's graph on the whole screen (flacie.graphFull): the tabs, its name and Live on top, the graph filling the rest, on any screen either way round */
 /* the same pill as the phone's (owner, 12 Nov: "…"): the four arrows and the words, on a soft tint */
 .graph-head .graph-full-btn { margin-left: 8px; width: auto; height: 40px; padding: 0 14px; gap: 8px; border-radius: 20px; display: inline-flex; align-items: center;

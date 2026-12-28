@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4x2** (owner, 28 Dec ~19:48): So: Now Playing on the web: this song's lyrics showed as plain lines, not following the song; find why and make them follow
 - [ ] **4x1** (owner, 28 Dec ~19:37): So: Opened albums keep downloading their missing songs; when the server is busy, one at a time, the most popular and the ones that fit the account's listening first; a song that is pressed goes before all. A swapped song plays at once in the gap and on the phone too
 - [ ] **4x0** (owner, 28 Dec ~19:17): So: Lyrics timing: each song once, then only new songs, when they are played; never while it slows playing
 - [ ] **4w9** (owner, 28 Dec ~19:14): So: Play took about 10 s: downloads, swaps to lossless and lyrics timing wait while someone plays, swaps refresh Jellyfin once for many, a swapped song plays by its new id at once, each press is logged. Causes measured, in the handoff of 28 Dec 19:20

@@ -5293,7 +5293,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                         SmallButton("Delete playlist", {
                             nav.sheet = SheetSpec("Delete “${pl.name}”?", "${com.ipodemu.library.offline.OfflineMath.songs(tracks.size)}. This can't be undone here.", listOf(
                                 SheetItem("Delete", Glyph.CLOSE) { ud.deletePlaylist(id); nav.pop(); nav.pop() }, SheetItem("Keep it", Glyph.CHECK) { }))
-                        }, icon = Glyph.CLOSE, tint = LiveRed)
+                        }, icon = Glyph.CLOSE)
                     }
                 }
             }

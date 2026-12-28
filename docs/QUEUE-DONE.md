@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4f9** [DONE: The hourly task 'keep space' ran at 00, 01, 02 and 03 on 28 Dec (result 0, 9.6 GB free after); the daily time check is asked for by the runner and has its skill in the repo] (owner, 24 Dec ~00:59): So: hs-1 keeps its own disk space free, every hour; and how the daily time-saving tool is doing
 - [x] **3z5** [DONE: live and b149.120; 3z5-lyrics-timing green, walk 51494764373] (owner, 22 Dec ~20:34): So: Lyric timing: the early/late buttons scroll out of reach before the next line, the 0.5 s step is too coarse, and synced lyrics should be right without any nudging. Web and phone.
 - [x] **4s1** [DONE: d4ecbbef5, live and b149.120; RadioFindTests, radio-drops walk run 52193443794] (owner, 27 Dec ~17:23): So: Radio lyrics were timed and right, then turned to plain ones during the song: find why, keep them timed, web and phone
 - [x] **4m2** [DONE: 5f82f95b8, live; 4m2-home-lists and 4m7-every-list green in run 52191509129] (owner, 26 Dec ~17:40): So: Home shows only one playlist in the half circle, and it has happened before: find where the others went, bring them back, and a test so it cannot come back

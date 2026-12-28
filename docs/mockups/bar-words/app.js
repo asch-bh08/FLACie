@@ -6,22 +6,24 @@ const k=(i,l,c='',a='')=>`<button class="k ${c}" aria-label="${l}" title="${l}" 
 const lane=(w)=>`<span class="lane ${w}"><span class="who">${w==='you'?'You':'DJ'}</span><span class="gl"><span class="tx"></span></span></span>`;
 let calm=false,t,slow=1,who='';const el=(q)=>$(q,app);
 function glide(w){const g=el(`.lane.${w} .gl`),x=el(`.lane.${w} .tx`);if(!g)return;if('chj'.includes(V)&&!ph){const d=Math.max(0,x.offsetHeight-g.clientHeight);x.style.transform=`translateY(${-d}px)`;return}const d=Math.max(0,x.scrollWidth-g.clientWidth);x.style.transform=`translateX(${-d}px)`;g.classList.toggle('far',d>0)}
-// The words' box: where it stands at rest and while someone talks, in the bar's own measures ([left, top, right edge, bottom edge]). In A to C the box IS the mic button.
-let up1=true;const own='abc'.includes(V),right4='abcd'.includes(V);
-function place(){const low=el('.low'),b=el('.wb');if(!low||ph)return;const o=low.getBoundingClientRect(),R=(q)=>{const r=el(q).getBoundingClientRect();return{l:r.left-o.left,t:r.top-o.top,r:r.right-o.left,b:r.bottom-o.top}};
-const m=R('.grp.m'),W=o.width,mr=(W+340)/2,ml=(W-340)/2,vol=up1?56:144,tw=132+vol,top=(o.height-56)/2,bot=top+56,GAP=W<1300?14:24;
-const upw=ml-GAP-(right4?198:264);app.style.setProperty('--uw',Math.max(56,upw)+'px');el('.up').classList.toggle('only',upw<160);el('.up').classList.toggle('slim',upw<200);
-const e=W-tw-10,L=mr+GAP,mic=[e-56,top,e,bot],tight=e-L<210,hi=[L,top-66,W,bot-66];let rest,say;
-if(V==='a'){rest=mic;say=tight?hi:[L,top,e,bot]}
-if(V==='b'){rest=[L,top,L+56,bot];say=tight?hi:[L,top,e,bot]}
-if(V==='c'){rest=mic;say=[Math.max(e-330,L),bot-150,e,bot]}
-if(V==='d'){const q=el('.md');q.style.right=tw+10+'px';rest=[e-52,top+4,e-4,bot-4];say=tight?hi:[L,top,e-66,bot]}
-if(V==='e'){rest=[L,top,L+70,bot];say=tight?hi:[L,top,e,bot]}
-if(V==='f'){rest=[L,top,L+70,bot];say=[L,top,W,bot]}
+// One rule: the left and the right side are always equally wide, with the same gap to the play buttons, at rest and while someone talks. Up next takes up the difference;
+// the buttons on the right move over when the words need the room. [left, top, right edge, bottom edge] in the bar's own measures. In A, B and E the box IS the mic button.
+let up1=true;const own='abe'.includes(V),order={b:'mic dj',d:'mic dj',e:'mic'}[V]||'dj mic';
+function place(){const low=el('.low'),b=el('.wb');if(!low||ph)return;const o=low.getBoundingClientRect(),W=o.width,mr=(W+340)/2,ml=(W-340)/2,vol=up1?56:144,tw=132+vol,top=(o.height-56)/2,bot=top+56,GAP=W<1300?14:24,L=mr+GAP,F=ml-GAP;
+const pre=V==='e'?198:132,rw=tw+66*order.split(' ').length,e=W-tw-10,at={heart:W-tw,eq:W-tw+66,vol:W-vol},one=order.split(' ');one.forEach((n,i)=>at[n]=e-56-66*(one.length-1-i));
+const m=at.mic,mic=[m,top,m+56,bot],hi=[L,top-66,W,bot-66],say0={a:[L+66,top,e,bot],b:[L,top,e-66,bot],d:[L,top,e-132,bot],e:[L,top,e,bot],f:[L,top,W,bot]}[V],tight=say0&&say0[2]-say0[0]<150,wide=!!who&&!!say0&&!tight;
+let rest=mic,say=tight?hi:say0;
+if(V==='a'&&wide)at.dj=L;
+if(V==='c'||V==='d')rest=[m+4,top+4,m+52,bot-4];if(V==='c')say=[Math.max(L,e-330),top-164,e,top-10];
+if(V==='f')rest=[W-rw,top,W-rw+60,bot];
 if(V==='g'){rest=[0,top-14,W,top-10];say=[0,top-66,W,top-20]}
-if(V==='h'){const k=R(who==='dj'||last==='dj'?'[data-k=dj]':'[data-k=mic]'),c=(k.l+k.r)/2;rest=[c-20,top-30,c+20,top-14];say=[Math.max(0,c-60),top-104,Math.max(0,c-60)+360,top-16];b.style.setProperty('--tail',c-Math.max(0,c-60)-8+'px')}
+if(V==='h'){const c=at[who==='dj'||last==='dj'?'dj':'mic']+28,x=Math.min(W-360,c-60);rest=[c-20,top-30,c+20,top-14];say=[x,top-104,x+360,top-16];b.style.setProperty('--tail',c-x-8+'px')}
 if(V==='i'){rest=[W/2-60,top-10,W/2+60,top+20];say=[W/2-230,top-78,W/2+230,top-22]}
 if(V==='j'){const h=el('.hero h1').getBoundingClientRect(),x=h.right-o.left+60;rest=say=[x,h.top-o.top-20,W,h.bottom-o.top+34]}
+// too narrow for the words in the row: they stand above it, the mic with them, and the row closes up on both sides
+const gone=who&&tight&&own;if(gone&&V==='a')at.dj=at.mic;
+const u=(wide?F:rw-(gone?66:0))-pre;app.style.setProperty('--uw',u+'px');el('.up').classList.toggle('only',u<160);el('.up').classList.toggle('slim',u<200);
+$$('.rb',app).forEach((x)=>{x.style.left=at[x.dataset.n]+'px';x.style.top=top-(V==='f'&&who?66:0)+'px'});
 const p=who?say:rest;b.style.left=p[0]+'px';b.style.top=p[1]+'px';b.style.right=W-p[2]+'px';b.style.bottom=o.height-p[3]+'px'}
 let last='';
 function word(w,n){const x=el(`.lane.${w} .tx`);if(!x)return;const s=document.createElement('span');s.className='w';s.textContent=SAY[w][n];x.append(s,' ');glide(w)}
@@ -33,10 +35,10 @@ function draw0(){const up=`<button class="up" aria-label="Up next: Paper Boats">
 const words=`<div class="wb you ${own?'own':''}" aria-live="polite" ${own&&!ph?'data-act="talk"':''}><span class="ico"><span class="im">${ico('mic',24)}</span><span class="id">${ico('dj',24)}</span></span><span class="lanes">${lane('you')}${lane('dj')}</span></div>`;
 const D=k('dj','DJ','dj','data-k="dj" data-act="talk"'),M=k('mic','Talk to the DJ','mi','data-k="mic" data-act="talk"'),H=k('heart','Like','he');
 const mid=`<div class="grp m">${k('shuffle','Shuffle','s')+k('prev','Previous','p')+k('pause','Pause','big')+k('next','Next','p')+k('repeat','Repeat','s')}</div>`;
-const hero=`<div class="hero">${cv(5)}<div class="nm"><div><h1>Night Bus</h1><p class="dim">Echo Harbour</p></div>${ph?`<span class="two">${right4?M:''}${H}</span>`:''}</div></div>`;
-const vol=`<div class="vw"><button class="k vol" aria-label="Volume">${ico('volume',22)}<span class="vb"><i></i></span></button><div class="pop"><div class="tr"><i></i></div></div></div>`;
-app.innerHTML=ph?`<div class="scene"><div class="top">${k('chevron-down','Close')}<span></span>${D+(right4?'':M)}</div>${hero}<div class="low">${words+mid+up}<div class="slots">${k('lyrics','Lyrics')+k('wave','Visualisers')+k('info','Info')+k('more','More')}</div></div></div>`
-:`<div class="scene v${V}">${hero}<div class="low still"><div class="grp l">${k('more','More')+k('devices','Devices')+D+(right4?'':M)+up}</div>${mid}<div class="grp r">${V==='d'?k('mic','Talk to the DJ','mi md','data-k="mic" data-act="talk"'):''}<div class="tiles">${H+k('eq','Equaliser')+vol}</div></div>${words}</div></div>`;
+const hero=`<div class="hero">${cv(5)}<div class="nm"><div><h1>Night Bus</h1><p class="dim">Echo Harbour</p></div>${ph?`<span class="two">${own||V==='d'||V==='c'?M:''}${H}</span>`:''}</div></div>`;
+const vol=`<div class="vw"><button class="k vol" aria-label="Volume">${ico('volume',22)}<span class="volb"><i></i></span></button><div class="pop"><div class="tr"><i></i></div></div></div>`;
+app.innerHTML=ph?`<div class="scene"><div class="top">${k('chevron-down','Close')}<span></span>${D+(own||V==='d'||V==='c'?'':M)}</div>${hero}<div class="low">${words+mid+up}<div class="slots">${k('lyrics','Lyrics')+k('wave','Visualisers')+k('info','Info')+k('more','More')}</div></div></div>`
+:`<div class="scene v${V}">${hero}<div class="low still"><div class="grp l">${k('more','More')+k('devices','Devices')+(V==='e'?D:'')+up}</div>${mid}<i></i>${[...order.split(' ').filter((n)=>n!=='mic'||!own).map((n)=>[n,n==='dj'?D:M]),['heart',H],['eq',k('eq','Equaliser')],['vol',vol]].map(([n,h])=>`<div class="rb" data-n="${n}">${h}</div>`).join('')}${words}</div></div>`;
 app.classList.toggle('flat',!up1);app.style.setProperty('--sl',slow);app.classList.remove('talk');who='';place();void app.offsetWidth;el('.low').classList.remove('still');const ro=new ResizeObserver(()=>{glide('you');glide('dj')});$$('.gl',app).forEach((g)=>ro.observe(g));
 const tr=el('.tr');if(tr){const set=(e)=>{const r=tr.getBoundingClientRect(),v=Math.max(0,Math.min(1,(r.bottom-e.clientY)/r.height));app.style.setProperty('--v',v*100+'%')},pop=el('.pop');pop.onpointerdown=(e)=>{pop.setPointerCapture(e.pointerId);set(e)};pop.onpointermove=(e)=>{if(e.buttons)set(e)}}
 clearTimeout(t);if(!calm)wait(run,2600)}

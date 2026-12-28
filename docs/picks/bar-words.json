@@ -1,67 +1,67 @@
 {
  "id": "bar-words",
  "item": "4w8",
- "title": "Talking in the player bar: ten ways",
- "question": "Ten ways to show the words while you or the DJ talk. In A to D the mic sits beside the words and they come out of it. Upright volume switches between the slider on hover and the bar of today, in every one. Which way?",
+ "title": "Talking in the player bar: even on both sides",
+ "question": "Ten ways. In all of them left and right are equally wide, with the same gap to play, with and without the words. In A to E the words come out of the mic. Upright volume switches between the slider on hover and the bar of today. Which way?",
  "options": [
   {
    "key": "A",
    "name": "The mic stretches",
-   "what": "The mic sits on the right; when you talk, the button itself stretches into the words, right up to Repeat.",
+   "what": "The mic button stretches left into the words, the DJ button slides over beside Repeat, and Up next grows just as much on the other side.",
    "mockup": "docs/mockups/bar-words/a.html"
   },
   {
    "key": "B",
-   "name": "Out of the play row",
-   "what": "The mic sits straight after Repeat and stretches the other way, towards Like.",
+   "name": "The mic leads",
+   "what": "The mic slides to Repeat and pulls the words out behind it. DJ stays put, and Up next grows on the other side.",
    "mockup": "docs/mockups/bar-words/b.html"
   },
   {
    "key": "C",
    "name": "The mic unfolds up",
-   "what": "The mic button opens upwards into a small card with several lines, so nearly the whole sentence shows. Nothing in the bar moves.",
+   "what": "The words open upwards out of the mic as a card with several lines. No button moves, so both sides stay as they are.",
    "mockup": "docs/mockups/bar-words/c.html"
   },
   {
    "key": "D",
    "name": "A drop leaves the mic",
-   "what": "The mic stays a button; the words are drawn out of it like a drop and settle beside it as their own bar.",
+   "what": "The mic stays a button; the words are drawn out of it like a drop as a bar of their own, and Up next grows on the other side.",
    "mockup": "docs/mockups/bar-words/d.html"
   },
   {
    "key": "E",
-   "name": "The bar of today",
-   "what": "Every button exactly where it is now, the mic on the left. The words open in the empty room before Like.",
+   "name": "Four and four",
+   "what": "At rest four squares on each side, Up next only as its cover. While someone talks the mic opens into the words and the cover opens into Up next, as a mirror.",
    "mockup": "docs/mockups/bar-words/e.html"
   },
   {
    "key": "F",
    "name": "Buttons step up",
-   "what": "Like, equaliser and volume step up while someone talks, and the words get the whole right side.",
+   "what": "The five buttons step up, the words get the whole right side, and Up next grows to match.",
    "mockup": "docs/mockups/bar-words/f.html"
   },
   {
    "key": "G",
    "name": "A line over the bar",
-   "what": "One long line across the full width, just above all the buttons. The longest sentences fit.",
+   "what": "One long line across the full width, just above all the buttons. Nothing moves.",
    "mockup": "docs/mockups/bar-words/g.html"
   },
   {
    "key": "H",
    "name": "Speech bubbles",
-   "what": "A bubble pops up over the button of whoever is talking: the mic for you, the headset for the DJ.",
+   "what": "A bubble over the button of whoever is talking: the mic for you, the headset for the DJ. Nothing moves.",
    "mockup": "docs/mockups/bar-words/h.html"
   },
   {
    "key": "I",
    "name": "Above play",
-   "what": "The words rise in the middle from behind the play button and stand over it, as on the phone.",
+   "what": "The words rise in the middle from behind the play button and stand over it, as on the phone. Nothing moves.",
    "mockup": "docs/mockups/bar-words/i.html"
   },
   {
    "key": "J",
    "name": "Big captions",
-   "what": "No box at all: big words beside the song's name, like captions. The bar never changes.",
+   "what": "No box at all: big words beside the song's name, like captions. Nothing moves.",
    "mockup": "docs/mockups/bar-words/j.html"
   }
  ],

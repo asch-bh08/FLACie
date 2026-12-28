@@ -27,8 +27,9 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "Up next at 360, 390 and 768 px before and after, 28 Dec: the buttons are taller to the finger, the marks look the same, nothing moved",
+   "phone": "none changed on the phone: its pages were drawn and read at 32 screens, 0 faults"
   }
- ]
+ ],
+ "done": true
 }

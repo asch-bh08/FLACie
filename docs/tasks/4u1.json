@@ -2,27 +2,27 @@
  "parts": [
   {
    "name": "Every press shows in the next frame, the server is told after",
-   "web": null,
+   "web": "4u1-press-at-once: theme, colour, search box, sides of Now Playing, play, volume in the next frame with the server held; 1z-radio, 3u8 green; landed 262033c44",
    "phone": null
   },
   {
    "name": "Older releases measured beside today's on one machine and a slow line; what got slower is repaired",
-   "web": null,
+   "web": "BENCHMARKS.md and press-diff in run 52294720201: 16 Dec, 24 Dec and the live release beside today on one machine and a slow line; what was slower was repaired",
    "phone": null
   },
   {
    "name": "A busy server or PC does not slow a press",
-   "web": null,
+   "web": "Run 52294720201, job busy: a slow PC, songs coming down, others at the server: buttons that wait for it went from 136 to 52, every press still lit at once",
    "phone": null
   },
   {
    "name": "Jellyfin's folder checks gathered while songs arrive or someone listens",
-   "web": null,
-   "phone": null
+   "web": "LibraryScans gathers the checks while songs arrive or someone listens; LibraryScansTests green, 28 Dec",
+   "phone": "none: this is the server's work"
   },
   {
    "name": "Every button listed page by page with its time before and after",
-   "web": null,
+   "web": "docs/PRESSES.md: 187 buttons at PC size and 190 at phone size, ms before and now; waiting for the server 117 to 67 and 119 to 78",
    "phone": null
   },
   {

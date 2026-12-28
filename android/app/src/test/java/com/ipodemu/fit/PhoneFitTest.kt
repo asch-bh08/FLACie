@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -62,7 +63,11 @@ import kotlin.math.abs
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PhoneFitTest {
     @get:Rule val screen = BareScreen()
-    @get:Rule val rule = createEmptyComposeRule()
+    /** The press check (4u1) is a report of three minutes, asked for with FIT_PRESS=all (or page names, with commas). What a page starts in the background then comes
+     *  back on the main thread, as on a phone; the usual test clock would go on where the work ended. */
+    private val pressAsked: String? = System.getenv("FIT_PRESS")?.ifBlank { null }
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @get:Rule val rule = if (pressAsked == null) createEmptyComposeRule() else createEmptyComposeRule(kotlinx.coroutines.test.StandardTestDispatcher())
 
     // the sizes: the owner's dad's Galaxy S22, a small phone, the Fold7 closed and open, a big phone, a phone on its side, and big text
     @Test fun s22() { walk("S22-360x780", "w360dp-h780dp-xxhdpi") }
@@ -104,6 +109,9 @@ class PhoneFitTest {
     @Test fun popsLandscape() { pops("pops-side-780x360", "w780dp-h360dp-land-xxhdpi") }
     @Test fun popsFoldOpen() { pops("pops-Fold-open-750x832", "w750dp-h832dp-xxhdpi") }
     @Test fun popsTabletSide() { pops("pops-tablet-side-1280x800", "w1280dp-h800dp-land-xhdpi") }
+    // every button pressed, with nothing answering: which frame shows the press, which frame shows what it does (4u1). At one and a half points per dp: a frame is read in a moment
+    @Test fun presses() { org.junit.Assume.assumeTrue(pressAsked != null); walk("presses", "w360dp-h780dp-hdpi", presses = true) }
+    @Test fun pressesQuiet() { org.junit.Assume.assumeTrue(pressAsked != null); walk("presses-quiet", "w360dp-h780dp-hdpi", quiet = true, presses = true) }
     @Test fun everyWidth() {
         val all = LinkedHashMap<String, MutableList<Int>>()
         for (w in 300..1000 step 50) for (p in walk("w$w", "w${w}dp-h780dp-xxhdpi", gate = false)) all.getOrPut(p) { ArrayList() } += w
@@ -198,7 +206,7 @@ class PhoneFitTest {
         return found.distinct()
     }
 
-    private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true, quiet: Boolean = false, hard: Boolean = false, pops: Boolean = false): List<String> {
+    private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true, quiet: Boolean = false, hard: Boolean = false, pops: Boolean = false, presses: Boolean = false): List<String> {
         RuntimeEnvironment.setQualifiers(qualifiers)
         if (font != 1f) RuntimeEnvironment.setFontScale(font)
         val app = RuntimeEnvironment.getApplication() as App
@@ -300,7 +308,8 @@ class PhoneFitTest {
                 "other-device" to { go(Screen.Home); app.connect.fitShow(listOf(com.ipodemu.library.JellyfinConnect.Session("s1", "The old laptop in the kitchen beside the window", "FLACie Web", "me", isSelf = false,
                     controllable = true, itemId = "a1", title = songs[0].title, artist = "Someone with quite a long name feat. Somebody Else", positionMs = 62_000, durationMs = 3_725_000, paused = false, queue = emptyList(), queueIndex = 0))) },
             )
-            if (pops) found += walkPops(size, app, songs, list.id, online, offSize)
+            if (presses) found += walkPresses(size, app, pages.filter { pressAsked == "all" || it.first in pressAsked.orEmpty().split(",") })
+            else if (pops) found += walkPops(size, app, songs, list.id, online, offSize)
             else run {
                 val d = app.resources.displayMetrics
                 for ((page, open) in pages) {
@@ -324,8 +333,95 @@ class PhoneFitTest {
         }
         if (offSize.isNotEmpty()) throw AssertionError("$size: text off the shared sizes:\n" + offSize.distinct().joinToString("\n"))
         File("build/fit-phone").apply { mkdirs() }.let { File(it, "sizes-$size.txt").writeText(wrongSize.distinct().joinToString("\n")) }   // (4t2: listed, not yet a reason to fail)
-        if (gate) gate(size, found, found)
+        if (gate && !presses) gate(size, found, found)
         return found
+    }
+
+    /**
+     * Every button of every page pressed by a finger and let go, the clock moved on one frame (16 ms) at a time and the screen read after each. The library's
+     * server does not exist here, so whatever waits for an answer shows as "nothing". Written to app/build/fit-phone/<size>.txt as page | button | frames.
+     */
+    private fun walkPresses(size: String, app: App, pages: List<Pair<String, () -> Unit>>): List<String> {
+        val lines = ArrayList<String>(); val late = ArrayList<String>(); val seen = HashSet<String>()
+        // (these end the session or empty something: they ask first, and are pressed by their own tests)
+        val leave = Regex("sign out|sign in|log out|delete|remove account|clear|reset", RegexOption.IGNORE_CASE)
+        fun roots() = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true)
+        fun picture(): Pair<IntArray, Int> {
+            var out = IntArray(0); var wide = 0
+            rule.runOnUiThread {
+                val views = android.view.inspector.WindowInspector.getGlobalWindowViews().filter { it.width > 0 && it.height > 0 }
+                val all = android.graphics.Bitmap.createBitmap(views.maxOf { it.width }, views.maxOf { it.height }, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(all)
+                for (v in views) { val at = IntArray(2); v.getLocationOnScreen(at); canvas.save(); canvas.translate(at[0].toFloat(), at[1].toFloat()); v.draw(canvas); canvas.restore() }
+                wide = all.width; out = IntArray(all.width * all.height); all.getPixels(out, 0, all.width, 0, 0, all.width, all.height); all.recycle()
+            }
+            return out to wide
+        }
+        // how many points differ, inside the button's own frame or outside it
+        fun differ(a: Pair<IntArray, Int>, b: Pair<IntArray, Int>, r: androidx.compose.ui.geometry.Rect, inside: Boolean): Int {
+            if (a.first.size != b.first.size) return Int.MAX_VALUE
+            var n = 0
+            for (i in a.first.indices) if (a.first[i] != b.first[i]) { val x = i % a.second; val y = i / a.second
+                if ((x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6) == inside) n++ }
+            return n
+        }
+        fun open(what: () -> Unit) {
+            // (whatever a press opened over the pages is closed again, by its name: one left open and every later press lands under it)
+            rule.runOnUiThread { app.player.pause(); app.ui.javaClass.methods.filter { it.name.matches(Regex("set[A-Za-z]+Open")) && it.parameterTypes.contentEquals(arrayOf(java.lang.Boolean.TYPE)) }.forEach { it.invoke(app.ui, false) }
+                FitHooks.nav?.nameDialog = null; FitHooks.nav?.sheet = null; FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.ui.recogniseOpen = false; app.connect.fitShow(emptyList()) }
+            rule.mainClock.advanceTimeBy(300); rule.runOnUiThread { what() }; rule.mainClock.advanceTimeBy(1500)
+        }
+        val high = app.resources.displayMetrics.heightPixels; val dp = app.resources.displayMetrics.density
+        fun frame() { rule.mainClock.advanceTimeByFrame(); rule.runOnUiThread { }; org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
+        fun buttons(page: String): List<SemanticsNode> {
+            var rs = roots()
+            if (page.startsWith("np")) rs.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Back to the start of the song\"" }?.let {
+                rs = listOf(PhoneFit.screenOf(it, PhoneFit.Ctx(page, app.resources.displayMetrics.density, app.resources.displayMetrics.widthPixels.toFloat(), high.toFloat()))) }
+            val all = rs.flatMap { PhoneFit.all(it) }.filter { it.config.getOrNull(SemanticsActions.OnClick) != null && it.config.getOrNull(SemanticsProperties.Disabled) == null
+                && it.boundsInRoot.width > 8 && it.boundsInRoot.height > 8 && it.boundsInRoot.center.y < high && !leave.containsMatchIn(PhoneFit.name(it)) }
+            // what lies under the player bar or the tabs is theirs to press, not the row's: its middle belongs to the one drawn last
+            return all.filterIndexed { i, b -> all.drop(i + 1).none { o -> o.boundsInRoot.contains(b.boundsInRoot.center) && generateSequence(o.parent) { it.parent }.none { it.id == b.id } } }
+        }
+        fun key(n: SemanticsNode) = PhoneFit.name(n) + " " + (n.size.width / dp).toInt() + "x" + (n.size.height / dp).toInt()
+        // (the clock stands still between frames: what a press starts may turn for ever, and a test that waits for rest never ends)
+        rule.mainClock.autoAdvance = false
+        val out = File(File("build/fit-phone").apply { mkdirs() }, "$size.txt")
+        for ((page, what) in pages) {
+            out.writeText(lines.joinToString("\n") + "\n"); open(what)
+            for (screenful in 0..6) {
+                // (the page is read again after every press: a press can change what stands on it. Of rows and letters that are all alike, three)
+                val alike = HashMap<String, Int>()
+                for (turn in 0 until 60) {
+                    val n = buttons(page).firstOrNull { b -> val row = b.size.width > 280 * dp || PhoneFit.name(b).length <= 3
+                        (!row || (alike["${b.size}"] ?: 0) < 3) && seen.add(key(b)).also { new -> if (new && row) alike.merge("${b.size}", 1, Int::plus) } } ?: break
+                    val k = key(n)
+                    val at = n.boundsInRoot; val node = rule.onNode(androidx.compose.ui.test.SemanticsMatcher("the button") { it.id == n.id }, useUnmergedTree = true)
+                    val still = picture(); frame(); val moving = differ(still, picture(), at, true) > 0
+                    var shown = -1; var did = -1; var own = false
+                    try {
+                        node.performTouchInput { down(center) }
+                        for (f in 1..12) { frame(); if (differ(still, picture(), at, true) > 0) { shown = f; break } }
+                        val held = picture()
+                        node.performTouchInput { up() }
+                        for (f in 1..30) { frame(); if (differ(held, picture(), at, false) > 0) { did = f; break } }
+                        if (did < 0) own = differ(still, picture(), at, true) > 0
+                    } catch (e: Throwable) { lines += "$page | $k | could not be pressed: ${e.message?.lineSequence()?.first()?.take(80)}" }
+                    val line = "$page | $k | " + (if (moving) "moves by itself" else if (shown < 0) "press not shown" else "press in frame $shown") + " | " + (if (own) "changed itself" else if (did < 0) "nothing in half a second" else "frame $did")
+                    lines += line; if (!moving && (shown < 0 || shown > 2)) late += line
+                    open(what); for (i in 0 until screenful) scrollOn(::roots, high)
+                }
+                if (!scrollOn(::roots, high)) break
+            }
+        }
+        out.writeText(lines.joinToString("\n") + "\n")
+        println("$size: ${lines.size} buttons, ${late.size} whose press shows late or not")
+        return emptyList()
+    }
+    private fun scrollOn(roots: () -> List<SemanticsNode>, high: Int): Boolean {
+        val l = roots().flatMap { PhoneFit.all(it) }.firstOrNull { n -> n.size.height > high / 2 && n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { it.value() < it.maxValue() - 1f } == true
+            && n.config.getOrNull(SemanticsActions.ScrollBy) != null } ?: return false
+        rule.runOnUiThread { l.config[SemanticsActions.ScrollBy].action?.invoke(0f, l.size.height * .7f) }
+        rule.mainClock.advanceTimeBy(600); return true
     }
 
     /** The drawn words in a size of their own. What is typed stays 16, and a heading (the serif, or from 18 up) has its own; a line too long may be a

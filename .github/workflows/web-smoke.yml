@@ -97,6 +97,34 @@ jobs:
         if: failure()
         with: { name: "failures-${{ matrix.shard }}", path: ipodsync/tests/web-smoke/test-results, retention-days: 3 }
 
+  # the size check of the pages a branch touches (4t2): small buttons, words over words, uneven gaps; usual sizes, then very long names, big text, the other look.
+  # Only what baseline.txt does not know is red. Every page at every width is fit.yml, before a release
+  size:
+    needs: build
+    if: ${{ !cancelled() && endsWith(github.ref_name, '/touched') && needs.build.outputs.shards != '' && needs.build.outputs.shards != '[]' }}
+    name: sizes ${{ matrix.walk }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { walk: [usual, hard] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: ipodsync/tests/web-smoke/package-lock.json }
+      - uses: actions/download-artifact@v4
+        with: { name: web-app, path: /tmp/fit/.pub }
+      - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - name: The touched pages at every usual size
+        run: |
+          git fetch -q origin ui/living-sleeve; BASE=$(git merge-base HEAD origin/ui/living-sleeve); code=0
+          node ipodsync/tools/fit/fit.mjs --changed "$BASE" $([ "${{ matrix.walk }}" = hard ] && echo --hard) --gate --no-build --web-only > /tmp/fit.txt 2>&1 || code=$?
+          cat /tmp/fit.txt; grep -E '^(fit: NEW|FAILED)' /tmp/fit.txt | head -8 | cut -c1-260 | sed 's/^/::error title=sizes::/' || true; echo "::notice title=sizes::$(tail -1 /tmp/fit.txt | cut -c1-200)"
+          exit $code
+
   phone:
     needs: build
     if: ${{ !cancelled() && needs.build.outputs.phone == 'yes' }}

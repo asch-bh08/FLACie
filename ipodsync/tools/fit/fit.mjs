@@ -111,7 +111,7 @@ if (opt('pages')) {
 }
 if (flag('fix-tokens')) { const d = fixTokens(WWW); console.log(d.length ? d.join('\n') : 'fix: no written-out role size found'); process.exit(0); }
 if (flag('quiet')) pages = PAGES.filter((p) => p.quiet);
-if (HARD && !opt('pages')) pages = PAGES.filter((p) => !p.quiet);
+if (HARD && !opt('pages')) pages = (flag('changed') ? pages : PAGES).filter((p) => !p.quiet);
 if (EVERY && !opt('pages')) pages = pages.filter((p) => !p.quiet);
 let sizes = HARD ? SIZES.filter((x) => STATES[x[0]]) : SIZES;   // (--fix always looks at all of them: a line that helps on one may spoil another)
 if (opt('sizes') && !FIX) { const s = opt('sizes').split(','); sizes = SIZES.filter((x) => s.includes(x[0])); }

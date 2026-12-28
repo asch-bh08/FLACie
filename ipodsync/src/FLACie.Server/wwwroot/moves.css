@@ -152,3 +152,6 @@ html:not(.old-playlist) body main.content > .detail-head.page-c .detail-facts.ma
 @media (min-width: 761px) {
   html:not(.old-playlist) body main.content > .detail-head.page-c .detail-text > .detail-slots { grid-column: 2; margin-top: 10px !important; }
 }
+/* ---- a heart or a star that was just pressed is full (or empty) in the same frame, before the server's icon comes (press.js, 4u1) ---- */
+button[data-now="on"]:is([aria-label$="liked songs"], .tuner-btn) > svg.ic { fill: currentColor; stroke: none; }
+button[data-now="off"]:is([aria-label$="liked songs"], .tuner-btn) > svg.ic { fill: none; stroke: currentColor; stroke-width: 1.9; }

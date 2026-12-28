@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4w6** (owner, 28 Dec ~18:51): So: An album page always finds the rest of the album: when the catalog does not know it by its name, look it up by its songs and in the other catalogs, web and phone; no renumbering
 - [ ] **4w5** (owner, 28 Dec ~18:27): So: Check whether songs play quieter than the usual standard. Found: the files are not (middle -10.5 LUFS of 48), but Even out volume brings every song to about -18, while streaming apps use -14: about 4 dB quieter. Raise the target to -14 on web and phone if the owner says so.
 - [ ] **4w4** (owner, 28 Dec ~18:16): So: Goes with 4v2 (picked: A) and 4n3: the words of the person and the DJ show only while one of them is speaking; they come in and leave with a smooth animation, the Up next line making room and coming back after; web and phone.
 - [ ] **4w3** (owner, 28 Dec ~18:01): So: Album pages: the page stopped while an album's songs were coming in; its colours were not always the cover's; some albums show one song and no missing ones; near-same names are the same album; streaming quality and progress belong where the format label is; a network question from the browser.

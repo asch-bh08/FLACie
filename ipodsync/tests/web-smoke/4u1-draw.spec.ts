@@ -25,6 +25,7 @@ test(`the scripts come late: ${url} drawn before them does not go away to arrive
       if (performance.now() < 8000) requestAnimationFrame(look);
     }; look();
   }, parts);
+  await page.setViewportSize({ width: 1440, height: 1800 });   // (Settings has its list of sections above the first card since 4n1)
   await page.goto(url);
   await page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 20_000 });
   await page.waitForTimeout(800);

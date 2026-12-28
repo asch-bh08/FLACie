@@ -312,7 +312,8 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     val h = kitSizes().small
     val k = chosenAmount(selected, "chip")
-    val ink = tint ?: sc.onBg
+    val red = tint ?: DangerInk.of(text, sc.onBg)
+    val ink = red ?: sc.onBg
     val fg = androidx.compose.ui.graphics.lerp(ink, Kit.bg, k)
     // (no press dip: with one per button, lists with button headers scrolled at half the frames on the emulator, 10 Nov)
     Row(
@@ -320,7 +321,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .semantics { role = Role.Button; this.selected = selected }
             .clickable(enabled = enabled, onClick = tick(onClick)).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
             .height(h).clip(shape).faintUnless(enabled)
-            .background(sc.onBg.copy(alpha = sc.onBg.alpha * k)).border(1.dp, ink.copy(alpha = (if (tint != null) .55f else .28f) * (1f - k)), shape)
+            .background(sc.onBg.copy(alpha = sc.onBg.alpha * k)).border(1.dp, ink.copy(alpha = (if (red != null) .55f else .28f) * (1f - k)), shape)
             .padding(horizontal = padX),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
@@ -776,9 +777,10 @@ fun Sheet(
                                 .padding(horizontal = 24.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            item.icon?.let { Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { it(colours.ink) } } ?: GlyphIcon(item.glyph, Modifier.size(24.dp), if (on) accent else colours.ink)
+                            val ink = DangerInk.of(item.label, colours.ink) ?: colours.ink
+                            item.icon?.let { Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { it(ink) } } ?: GlyphIcon(item.glyph, Modifier.size(24.dp), if (on) accent else ink)
                             Column(Modifier.weight(1f)) {
-                                Body(item.label, color = if (on) accent else colours.ink, weight = if (on || djLook) FontWeight.Bold else FontWeight.Medium, maxLines = 3)
+                                Body(item.label, color = if (on) accent else ink, weight = if (on || djLook) FontWeight.Bold else FontWeight.Medium, maxLines = 3)
                                 item.words?.let { Small(it, color = colours.dim, maxLines = 2) }
                             }
                             // the value leaves the label its room on a narrow phone at big text (SheetFit)

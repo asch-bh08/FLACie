@@ -82,7 +82,7 @@ fun AccountScreen() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                         GlossPill("Settings", { frameNav?.let { nav -> close(); nav.nowPlaying = false; nav.push(Screen.Settings) } })
                         // red, as the web's (1b7: "Account / mix best of both"): the one button here that ends something
-                        SmallButton("Sign out", { acct.signOut(); ui.setLogin(""); ui.accountOpen = false }, tint = LiveRed)
+                        SmallButton("Sign out", { acct.signOut(); ui.setLogin(""); ui.accountOpen = false })
                     }
                 }
                 // the numbers: from the server when FLACie Web is reachable (its library is the whole account), else what this phone holds

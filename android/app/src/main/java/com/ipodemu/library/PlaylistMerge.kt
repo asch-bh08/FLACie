@@ -112,6 +112,9 @@ object PlaylistMerge {
     fun missingWords(away: Int, all: Int): String? = if (away <= 0) null else
         (if (away == 1) "1 song is" else if (away == all) "These songs are" else "$away songs are") + " not on Jellyfin, so other people don't get " + (if (away == 1) "it" else "them") + "."
 
+    /** A playlist as Jellyfin keeps it: its name, its songs in their order, whether everybody sees it, and who else does (plain ids). */
+    data class Copy(val name: String, val ids: List<String>, val pub: Boolean, val with: Set<String>)
+
     fun plainId(id: String) = id.replace("-", "").lowercase()
 
     /** Who was allowed to change a playlist in Jellyfin itself (GET /Playlists/{id}): sharing it from here must not take that away. */

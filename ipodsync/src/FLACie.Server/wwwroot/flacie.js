@@ -529,6 +529,38 @@ window.flacie = (() => {
     if (!slowUp || audio.seeking || audio.currentTime - slowFrom < 0.5) return;
     slowUp = false; send("OnStreamProblem", "slow", "over");
   });
+  // A song whose line died without a word (Wi-Fi left behind, the phone on mobile data): the browser waits on it for minutes, and says nothing (4q2). So when nothing
+  // of a song has come for three seconds, a few small questions at once find out: one that hears nothing while another is answered means the open connections are dead
+  // (each is closed as it gives up). The song is then opened again at its second, as soon as the sound in hand is used up. All answered: the line is good and the song
+  // is slow at the server, which is left alone for 20 s; none: there is no line, and it is asked again. A song that has sent nothing at all is left to the server first:
+  // it gives Jellyfin 15 s for a first answer and then says why (opened again before that, the song was asked for over and over and the reason never shown).
+  let songEnd = 0, songCame = 0, songOf = "", songAsking = false, songDead = false, songDoubt = false, songTimer = 0, songOpened = 0;
+  const songSilent = () => audio.src && !isLive(audio.src) && !audio.error && !audio.ended && audio.networkState === 2;
+  const songGrew = () => {
+    let end = 0; for (let i = 0; i < audio.buffered.length; i++) end = Math.max(end, audio.buffered.end(i));
+    if (songOf !== audio.src || end !== songEnd) { songOf = audio.src; songEnd = end; songCame = performance.now(); songDead = songDoubt = false; }
+  };
+  const songReopen = () => { const src = audio.src, at = audio.currentTime; songDead = songDoubt = false; songOpened = songCame = performance.now(); audio.src = src; if (at > 0) { selfSeek = true; audio.currentTime = at; } audio.play().catch(() => { }); };
+  const songLook = async () => {
+    clearTimeout(songTimer); songTimer = 0; songGrew();
+    if (audio.paused || !songSilent()) return;
+    const dry = audio.readyState < 3, quiet = performance.now() - songCame, least = audio.readyState ? 2900 : 17000;
+    if (dry && (songDead || quiet > 20000 && !songDoubt && audio.readyState > 0) && performance.now() - songOpened > 5000) { songReopen(); return; }
+    if (!songDead && !songAsking && quiet > least && quiet < 600000) {
+      songAsking = true; const src = audio.src;
+      const all = await Promise.allSettled(Array.from({ length: 5 }, (_, i) => fetch(`/healthz?${Date.now()}-${i}`, { cache: "no-store", signal: AbortSignal.timeout(1500) })));
+      songAsking = false; if (audio.src !== src) return;
+      songGrew(); if (performance.now() - songCame < 2900) return;
+      const heard = all.filter((x) => x.status === "fulfilled" && x.value.ok).length;
+      if (heard < 5) songDoubt = true;   // (kept until one is answered: with all five on dead connections the next five are the first to go over new ones)
+      if (heard && songDoubt) songDead = true;
+      if (songDead) { songLook(); return; }
+    }
+    songTimer = setTimeout(songLook, 1000);
+  };
+  for (const e of ["stalled", "waiting"]) audio.addEventListener(e, () => { if (!songTimer && !songAsking) songLook(); });
+  audio.addEventListener("progress", songGrew);
+  audio.addEventListener("loadstart", () => { songOf = ""; songGrew(); });   // (the same song asked for again has its time again)
   // why a song that sent nothing failed: "jellyfin" when Jellyfin did not answer it in time (an audio element never sees the HTTP status, so the server is asked)
   const failedWhy = async (src) => {
     try {

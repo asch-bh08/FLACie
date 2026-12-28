@@ -367,7 +367,7 @@
     bool OnStation => StationPlayer.For(Player).On;
     readonly List<(string Artist, string Title)> airSongs = [];
     readonly HashSet<string> covered = [];
-    bool breakCovered, shortened;
+    bool breakCovered, shortened; int radioFor;   // (seconds of the radio itself, no song named)
     Track? coverReturn, coverNext; string? breakContext;
     (Track Song, string Text, string? Url)? coverPlan;
     static string IdOf(Track station) => Uri.UnescapeDataString(station.Path[LiveRadio.Prefix.Length..]);
@@ -385,6 +385,9 @@
         Player.SetBreak(null);
         if (cur is null || !LiveRadio.IsLive(cur)) { stillOn = false; Player.SetAdverts(null); Player.SetAir(null); return; }
         if (h?.Song is not null || h?.On is "talk" or "live") stillOn = false;
+        // the radio again without a song named: the adverts after it are a new break. Only a song's name ended one, and stations go ten minutes without (4m4)
+        radioFor = h?.On is "talk" or "live" && h.Song is null && Player.Playing ? radioFor + 1 : 0;
+        if (radioFor >= 6) breakCovered = false;
         Player.SetAdverts(Player.Playing && (stillOn || h?.On == "ad" && breakCovered) ? cur : null);
         Player.SetAir(h?.Song is { } a1 ? LiveRadio.OnAirSong(a1) with { ArtKey = liveArt } : null);
         if (h is null) return;
@@ -412,7 +415,7 @@
         if (kept && AppHost.Radio?.BreakNow(Session, id, Player.LiveKey) is { Over: true }) { coverPlan = null; coverReturn = cur; musicBack = true; _ = Reload(cur); return; }
         if (coverPlan is not { } plan) return;
         coverPlan = null; stillOn = false;
-        covered.Add(Matching.MatchKey(plan.Song));
+        covered.Add(Matching.MatchKey(plan.Song)); hadCover = plan.Song;
         _ = Task.Run(async () =>
         {
             // over the adverts, the DJ first; the song as the line ends (at once when the voice can't be had)
@@ -457,12 +460,12 @@
         }
         else if (!b.Over && left < 6 && coverNext is null && Shared(station, PickCover(station, 90), song) is { } more)
         {
-            coverNext = more; covered.Add(Matching.MatchKey(more));
+            coverNext = hadCover = more; covered.Add(Matching.MatchKey(more));
             Player.PlayNext(more);
             // (no pop-up: the cover, the bar and Up next say it, and it lay over the buttons)
         }
     }
-    Track? lastCover;
+    Track? lastCover, hadCover;   // (the one planned; the last one really played)
     // what everyone on the station has over this break, when your library has it too
     Track? Shared(Track station, Track? mine, Track? after)
     {
@@ -485,7 +488,8 @@
         if (coverPlan is not null) return;
         // (asked for again: the one that was on goes on, not another)
         var mine = again && lastCover is { } was ? was : PickCover(cur, AppHost.Radio?.UsualBreak(IdOf(cur)) ?? 210);
-        if (Shared(cur, mine, null) is not { } song) return;
+        // (adverts again soon after the last ones: not the song of those once more, which went on from its middle, or ended at once; 4m4)
+        if (Shared(cur, mine, again ? null : hadCover) is not { } song) return;
         lastCover = song;
         var text = LiveRadio.BreakLine(cur.Title, song.Title, song.Artist);
         coverPlan = (song, text, AppHost.DjLine?.Invoke(text));

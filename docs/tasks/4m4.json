@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Adverts are covered from their first second, and every later break too",
+   "web": "4m4-adverts-again: a second break right after the first is covered with another song; unit tests for the nameless first adverts",
+   "phone": "AdBreakTest: 17 pass, among them the second break"
+  },
+  {
+   "name": "A presenter is never covered",
+   "web": "LiveTimelineTests: a mark that the adverts are over, and a presenter with no name, count as the station",
+   "phone": "AdBreakTest: a presenter or a jingle is the station, not a break"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Nothing new on the page; Radio fits at 12 sizes (fit.mjs, 0 problems)",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

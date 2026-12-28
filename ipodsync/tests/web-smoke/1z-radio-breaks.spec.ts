@@ -52,7 +52,8 @@ test('a radio ad break plays one of its songs from the library, then the station
   await expect(page.locator('.toast')).toContainText('Lab Ads UK is on an ad break', { timeout: 150_000 });
   // another of that artist's, never the very song the station has just played (owner, 17 Dec, 1x7: "…")
   const words = page.locator('.player .bar-text');
-  await expect(words).not.toContainText('Lab Ads UK', { timeout: 15_000 });
+  // (the song's own line: the station stands beside it, in "Ad break", all the time)
+  await expect(words.locator('b')).not.toHaveText('Lab Ads UK', { timeout: 15_000 });
   await expect.poll(() => page.evaluate(() => navigator.mediaSession.metadata?.artist)).toBe('Aurora Vale'); await expect(words.locator('b')).not.toHaveText('Velvet 1');
   await expect.poll(async () => (await page.request.get('/api/radio/frequent')).status()).toBe(200);
 });

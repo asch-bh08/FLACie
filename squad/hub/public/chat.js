@@ -1,5 +1,5 @@
 // Chats with the accounts and their helpers: a list on the left, the whole conversation on the right, and a box to answer in.
-import { $, EASE, ago, btn, calm, el, icon, iconBtn, left, text } from './ui.js';
+import { $, EASE, ago, atLimit, btn, calm, dayTime, el, icon, iconBtn, left, text, weekOut } from './ui.js';
 import { render } from './md.js';
 import { code, copyBtn } from './code.js';
 import { short } from './links.js';
@@ -90,7 +90,7 @@ export function chat({ api, act, toast, state, colour, go, can, share, shoot, sc
   }
 
   // ---------- what waits, and what it does right now
-  const HELD = (a) => (a.offline ? 'Waits until its PC is on' : a.state === 'limit' ? `Waits until it is back${a.usage.resetsAt ? `, in ${left(a.usage.resetsAt)}` : ''}` : a.state === 'signed-out' ? 'Waits until it is signed in' : 'Waits until you start it');
+  const HELD = (a) => (a.offline ? 'Waits until its PC is on' : a.state === 'limit' ? weekOut(a) ? `Waits until its week starts again, ${dayTime(weekOut(a))}` : `Waits until it is back${a.usage.resetsAt ? `, in ${left(a.usage.resetsAt)}` : ''}` : a.state === 'signed-out' ? 'Waits until it is signed in' : 'Waits until you start it');
   function queue() {
     const a = acc(), list = sub ? [] : a?.queue ?? [], key = JSON.stringify([id, list, a?.state, a?.offline, a?.usage.resetsAt && left(a.usage.resetsAt)]); if (key === queueKey) return; queueKey = key; const stick = low();
     $('#csent').replaceChildren(...list.map((q) => el('div', { className: `cmsg you wait ${q.state}` }, el('div', { className: 'bub' }, q.text), el('small', {}, icon(q.state === 'failed' ? 'warn' : 'moon'), [q.by === 'jarvis' && 'Through Jarvis', q.state === 'failed' ? `Not sent. ${q.out}` : q.state === 'held' ? HELD(a) : q.state === 'queued' ? 'On its way: it reads this at its next step' : 'On its way'].filter(Boolean).join(' \u00b7 '), q.state !== 'queued' && el('button', { type: 'button', onclick: async () => { const r = await api('untell', { id: q.id }); if (r.error) return toast(r.error, true); if (!words.value.trim()) { words.value = r.text; grow(); words.focus(); } } }, q.state === 'failed' ? 'Take it back' : 'Undo'))))); if (stick) down();
@@ -154,11 +154,11 @@ export function chat({ api, act, toast, state, colour, go, can, share, shoot, sc
   function head() {
     const a = acc(), key = JSON.stringify([id, sub, a && { ...a, feed: 0, shots: 0, lastText: 0, queue: 0, lastActivity: 0 }, a && share(id), a?.usage.resetsAt && left(a.usage.resetsAt)]); if (key === headKey) return; headKey = key; if (!a) return;
     const [n, mail] = who(a.label), h = helper(), up = ['working', 'idle', 'error'].includes(a.state); root.style.setProperty('--c', colour(id)); $('#cava').replaceChildren(badge(a), dot(h ? { state: h.done ? 'idle' : 'working', offline: a.offline } : a));
-    text($('#cname'), h ? h.code ?? h.name : n); const st = a.offline ? 'PC offline' : a.state === 'limit' && a.usage.resetsAt ? `At its limit, back in ${left(a.usage.resetsAt)}` : WORD[a.state];
+    text($('#cname'), h ? h.code ?? h.name : n); const st = a.offline ? 'PC offline' : a.state === 'limit' && a.usage.resetsAt ? atLimit(a) : WORD[a.state];
     $('#cline').replaceChildren(...(h ? [el('span', {}, h.name), el('span', {}, `Helper of ${n}`), el('span', {}, h.done ? 'Finished' : 'Working')] : [el('span', { className: `st ${a.offline ? '' : a.state}` }, st), a.item && el('span', { className: 'tagm' }, a.item), a.usage.fiveHour !== null && el('span', { className: 'wide' }, `5 hours ${a.usage.fiveHour}%`), a.usage.weekly !== null && el('span', { className: 'wide' }, `Week ${a.usage.weekly}%`)]).filter(Boolean));
     const power = $('#cpower'); power.hidden = !!h || a.state === 'signed-out'; const stops = up || a.state === 'limit'; power.replaceChildren(icon(stops ? 'stop' : 'play'), el('span', {}, stops ? 'Stop' : 'Start')); power.onclick = () => act(stops ? 'stop' : 'start', { accounts: [id] }, stops ? 'Stopping.' : 'Starting.');
     const facts = [['Email', mail], ['PC', a.pc], ['Model', a.model], ['Uses now', share(id)], ['Branch', a.branch]].filter(([, v]) => v);
-    $('#cinfo').replaceChildren(el('div', {}, a.item && el('span', { className: 'tagm' }, a.item), ' ', a.task ?? 'No task yet'), el('div', { className: 'mts' }, meter('5 hours', a.usage.fiveHour), meter('This week', a.usage.weekly)), a.usage.resetsAt && el('p', {}, `${a.state === 'limit' ? 'Back' : 'The 5 hours start again'} in ${left(a.usage.resetsAt)}`), el('dl', {}, ...facts.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
+    $('#cinfo').replaceChildren(el('div', {}, a.item && el('span', { className: 'tagm' }, a.item), ' ', a.task ?? 'No task yet'), el('div', { className: 'mts' }, meter('5 hours', a.usage.fiveHour), meter('This week', a.usage.weekly)), a.usage.resetsAt && el('p', {}, weekOut(a) ? `Its week starts again ${dayTime(weekOut(a))}` : `${a.state === 'limit' ? 'Back' : 'The 5 hours start again'} in ${left(a.usage.resetsAt)}`), el('dl', {}, ...facts.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
       el('div', { className: 'row' }, btn('camera', 'Take a picture', () => shoot(a)), btn('eye', 'See its screen', () => screen(id)), a.item && btn('swap', 'Hand over', () => act('handover', { account: id }))));
     words.placeholder = h ? `Ask ${n} about this helper` : `Message ${n}`; words.setAttribute('aria-label', words.placeholder);
     const stick = low(); text($('#chint'), a.offline ? 'Its PC is off. Your message is kept and goes in when it is back.' : a.state === 'limit' ? 'It is resting. Your message is kept and goes in when it is back.' : a.state === 'stopped' ? 'It is stopped. Your message is kept until you start it.' : a.state === 'signed-out' ? 'It is signed out on its PC.' : a.state === 'working' ? 'It is busy: it reads your message at its next step.' : ''); $('#chint').hidden = !$('#chint').textContent; if (stick) down();

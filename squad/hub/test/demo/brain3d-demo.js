@@ -9,7 +9,7 @@ const accounts = [
   { id: 'a2', label: 'Account 2', state: 'working', item: '3u7', task: 'Phone app: fixing the Search keyboard', lastText: null, usage: { fiveHour: 73, weekly: 35, resetsAt: null }, waiting: [], lastActivity: at(1),
     helpers: [{ id: 'h3', name: 'Emulator', at: at(1), last: 'Typing in Search on a small phone', done: false }, { id: 'h4', name: 'Lag finder', at: at(4), last: 'No slow frames left in the list', done: true }],
     feed: [step(8, 'read', 'SearchPage.kt'), step(6, 'edit', 'Keyboard stays open while results load'), step(4, 'run', 'Unit tests'), step(2, 'done', 'Search keyboard, first part')] },
-  { id: 'a3', label: 'Account 3', state: 'limit', item: '3w4', task: 'Lossless upgrades at night', lastText: 'Pushed', usage: { fiveHour: 100, weekly: 80, resetsAt: at(-95) }, waiting: [], lastActivity: at(40),
+  { id: 'a3', label: 'Account 3', state: 'limit', item: '3w4', task: 'Lossless upgrades at night', lastText: 'Pushed', usage: { fiveHour: 12, weekly: 100, resetsAt: at(-10), weekResetsAt: at(-3000) }, waiting: [], lastActivity: at(40),
     helpers: [{ id: 'h5', name: 'Sound checker', at: at(5), last: 'Checked 60 songs', done: true }], feed: [step(60, 'edit', 'A daily limit of 60 songs'), step(45, 'say', 'Pushed. I am at my limit.')] },
 ];
 let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), pickOf = (l) => l[Math.floor(r() * l.length)];
@@ -26,7 +26,8 @@ for (const n of notes) { if (r() < 0.32) tie(n, notes[0]); const same = notes.fi
 while (links < 250) tie(pickOf(notes), notes[Math.floor(r() ** 2.6 * notes.length)]);
 if (q.get('many')) for (let i = 0; i < Number(q.get('many')); i++) { add(`docs/more/${i}.md`, `More ${i}`, ''); tie(notes.at(-1), pickOf(notes)); }
 
-const state = { accounts: q.has('empty') ? [] : accounts }, api = { getState: () => state, getNotes: () => (q.has('empty') ? [] : notes), quality: q.has('q') ? Number(q.get('q')) : undefined };
+const lead = { at: at(1), helpers: [{ id: 'agent-1', name: 'Repair the phone walks', at: at(1), last: 'Two walks left', done: false }, { id: 'agent-2', name: 'Look at the release', at: at(4), last: 'All green', done: true }] };
+const state = { accounts: q.has('empty') ? [] : accounts, ...(q.has('empty') ? {} : { lead }) }, api = { getState: () => state, getNotes: () => (q.has('empty') ? [] : notes), quality: q.has('q') ? Number(q.get('q')) : undefined };
 for (const f of ['openNote', 'openAccount', 'openHelper', 'send']) api[f] = (...a) => calls.push([f, ...a]);
 window.state = state; window.notes = notes;
 window.brain = mountBrain(document.querySelector('#host'), api);

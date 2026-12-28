@@ -65,7 +65,7 @@ test('the live feed names steps, keeps 12 and hides secrets', () => {
 test('both limits are read from one message, and the one that is full gives the reset', () => {
   const st = { usage: {} }, w = { five_hour: { utilization: 0.01, resetsAt: 1797910800 }, seven_day: { utilization: 0.92, resetsAt: 1798167600 } };
   assert.equal(readEvent(st, { type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', rateLimitType: 'seven_day', utilization: 0.92, resetsAt: 1798167600, unifiedWindows: w } }), null); assert.deepEqual([st.usage.fiveHour, st.usage.weekly], [1, 92]);
-  assert.equal(readEvent(st, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt: 1798167600, unifiedWindows: w } }), 'limit'); assert.equal(st.usage.weekly, 100); assert.equal(st.usage.resetsAt, '2026-12-25T03:00:00.000Z');
+  assert.equal(readEvent(st, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt: 1798167600, unifiedWindows: w } }), 'limit'); assert.equal(st.usage.weekly, 100); assert.equal(st.usage.resetsAt, '2026-12-25T03:00:00.000Z'); assert.equal(st.usage.weekResetsAt, '2026-12-25T03:00:00.000Z');
 });
 test('with a hub: a finished item is asked for, a phone picture comes back, the list goes out when its file changes', async () => {
   const { cfg, d } = setup(); const got = []; let shot = 204;
@@ -190,7 +190,7 @@ test('the daily time check is asked for once a day, only where the config says s
 });
 test('a limit the owner resets early is noticed: the week is looked at again every hour, and "reset" goes on at once', async () => {
   const { cfg } = setup(); const a = mk(cfg, { now: () => 1e12 }); a.kill = async () => { a.child = null; }; a.saveWork = async () => true;
-  a.st.usage = { fiveHour: 50, weekly: 100, resetsAt: new Date(1e12 + 4 * 86400000).toISOString() }; await a.hitLimit(); assert.equal(Date.parse(a.st.usage.resetsAt), 1e12 + 3600000);
+  const week = new Date(1e12 + 4 * 86400000).toISOString(); a.st.usage = { fiveHour: 50, weekly: 100, resetsAt: week, weekResetsAt: week }; await a.hitLimit(); assert.equal(Date.parse(a.st.usage.resetsAt), 1e12 + 3600000); assert.equal(a.st.usage.weekResetsAt, week, 'the Hub still knows the real day (4t0)');
   const r = new Runner(cfg), b = r.accounts.get('a1'), said = []; b.checkLogin = async () => true; b.prompt = t => said.push(t); Object.assign(b.st, { state: 'limit', wanted: true, item: null, later: ['the new Home'] }); b.st.usage.resetsAt = new Date(Date.now() + 7200000).toISOString();
   await b.tick(); assert.equal(said.length, 0); assert.equal((await r.command({ type: 'reset', account: 'a1' })).ok, true); assert.match(said[0], /the new Home/); assert.notEqual(b.st.state, 'limit');
 });

@@ -330,6 +330,8 @@ http
         st('lab-gb-quiet', 'Lab Quiet UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 1)];
       // more than a list of stations shows at first, for whoever searches "many" (1f5-show-more.spec.ts)
       if (name === 'many') return json(res, 200, Array.from({ length: 40 }, (_, i) => st('lab-many-' + i, `Lab Many ${i + 1}`, 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop', 40 - i)));
+      // a song, adverts, the word that they are over with no song named after it, adverts again, a song (4m4); only for whoever searches it
+      if (name === 'lab stop') return json(res, 200, [st('lab-gb-stop', 'Lab Stop UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 1)]);
       if (cc) all = all.filter((x) => x.countrycode === cc);
       if (tag) all = all.filter((x) => x.tags.split(',').includes(tag));
       if ('lab wave'.includes(name) && name.length > 5) all = [...all, ...Array.from({ length: 40 }, (_, i) => st('lab-wave-' + i, `Lab Wave ${i + 1}`, 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop', 60 - i))];   // more than one page of them (1f5)
@@ -351,8 +353,8 @@ http
       req.on('close', () => clearInterval(t));
       return;
     }
-    if (['/__radio/live/lab-gb-ads', '/__radio/live/lab-gb-inad', '/__radio/live/lab-gb-brk'].includes(p)) {
-      const brk = p.endsWith('brk'), inAd = p.endsWith('inad') || brk;
+    if (['/__radio/live/lab-gb-ads', '/__radio/live/lab-gb-inad', '/__radio/live/lab-gb-brk', '/__radio/live/lab-gb-stop'].includes(p)) {
+      const stop = p.endsWith('stop'), brk = p.endsWith('brk'), inAd = p.endsWith('inad') || brk;
       radioPlays.push(p.slice(14));
       const metaInt = 16000;
       res.writeHead(200, { 'content-type': 'audio/wav', 'icy-metaint': String(metaInt), 'icy-br': '128' });
@@ -360,10 +362,10 @@ http
       let pending = Buffer.from(head), sec = 0;
       const meta = (t) => { const b = Buffer.from(`StreamTitle='${t}';${inAd && !t ? "adw_ad='true';" : ''}`); const n = Math.ceil(b.length / 16); const m = Buffer.alloc(1 + n * 16); m[0] = n; b.copy(m, 1); return m; };
       const t = setInterval(() => {
-        if (sec++ > (inAd && !brk ? 400 : 150) || res.destroyed) { clearInterval(t); res.end(); return; }
+        if (sec++ > (inAd && !brk || stop ? 400 : 150) || res.destroyed) { clearInterval(t); res.end(); return; }
         // (a real station hands over a few seconds at once; the advert one does too, so the player has its cushion)
         pending = Buffer.concat([pending, Buffer.alloc(inAd && !brk && sec === 1 ? 96000 : 16000)]);
-        while (pending.length >= metaInt) { res.write(pending.subarray(0, metaInt)); res.write(meta(brk ? (sec < 5 ? 'Aurora Vale - Velvet 1' : sec < 10 ? 'Brass Monkeys - Velvet 9' : sec < 40 ? '' : 'Aurora Vale - Velvet 2') : inAd ? (sec % 90 < 45 ? '' : 'Aurora Vale - Velvet 2') : sec < 6 ? 'Aurora Vale - Velvet 1' : '')); pending = pending.subarray(metaInt); }
+        while (pending.length >= metaInt) { res.write(pending.subarray(0, metaInt)); res.write(meta(stop ? (sec < 5 ? 'Aurora Vale - Velvet 1' : sec < 30 ? 'AD 1' : sec < 60 ? 'STOP ADBREAK 1' : sec < 90 ? 'AD 1' : 'Aurora Vale - Velvet 2') : brk ? (sec < 5 ? 'Aurora Vale - Velvet 1' : sec < 10 ? 'Brass Monkeys - Velvet 9' : sec < 40 ? '' : 'Aurora Vale - Velvet 2') : inAd ? (sec % 90 < 45 ? '' : 'Aurora Vale - Velvet 2') : sec < 6 ? 'Aurora Vale - Velvet 1' : '')); pending = pending.subarray(metaInt); }
       }, 1000);
       req.on('close', () => clearInterval(t));
       return;

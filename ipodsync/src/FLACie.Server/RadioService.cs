@@ -128,7 +128,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     readonly ConcurrentDictionary<string, List<double>> breaks = new();
     string KindOf(string id, LiveTimeline.Moment m)
     {
-        var k = m.Ad ? "ad" : m.Url.Length > 0 && events.TryGetValue(m.Url, out var e) ? LiveTimeline.Kind(e?.Type ?? "") : "";
+        var k = m.Ad ? "ad" : m.AdsEnd ? "talk" : m.Url.Length > 0 && events.TryGetValue(m.Url, out var e) ? LiveTimeline.Kind(e?.Type ?? "") : "";
         return m.Raw.Length == 0 && k is "" or "song" && m.Raw.Length == 0 && Marks(id, m.Url) ? "talk" : k;
     }
     bool Marks(string id, string url) => marks.ContainsKey(id) || PlanetRadio.IsNetwork(url) || Known(id)?.Url is { } su && su.Contains("sharp-stream.com", StringComparison.OrdinalIgnoreCase);
@@ -296,8 +296,9 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             // (not in the first seconds: the stream's own word is on its way, and the list's song, up to a minute old, came up only to go again; 22 Dec, 1w9)
             return pos >= FirstWordSecs && NowOn(id) is { } n ? new(n.Artist, n.Title, NowArt(id), "song", null, null, false) : null;
         var ev = m.Url.Length > 0 && events.TryGetValue(m.Url, out var e) ? e : null;
-        var kind = m.Ad ? "ad" : LiveTimeline.Kind(ev?.Type ?? "");
+        var kind = m.Ad ? "ad" : m.AdsEnd ? "live" : LiveTimeline.Kind(ev?.Type ?? "");
         if (m.Raw.Length == 0 && kind is "" or "song" && Marks(id, m.Url)) kind = "live";
+        if (kind.Length == 0 && LiveTimeline.LongGap(m, pos)) kind = "ad";
         if (m.Raw.Length == 0 || kind is "ad" or "jingle" or "talk" or "live") return new("", "", null, m.Raw.Length == 0 && kind == "song" ? "" : kind, null, m.QuietFrom ?? m.Start, l.Said.AdNext, l.Said.NextAfter(pos));
         var (artist, title, art) = Song(m.Raw);
         return new(artist, title, art is { Length: > 0 } u ? Art.ExternalKey(u) : null, "song", m.Start ?? Start(id, l, ev) ?? (l.Known is { } k && k.Raw == m.Raw ? k.Start : null), null, l.Said.AdNext, l.Said.NextAfter(pos));

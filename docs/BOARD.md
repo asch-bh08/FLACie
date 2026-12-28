@@ -108,7 +108,7 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 84. Apple CarPlay  [3s0, 21 Dec ~20:57]
 85. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
-## 11. Hub and the three accounts (9)
+## 11. Hub and the three accounts (8)
 
 86. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
 87. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
@@ -118,14 +118,13 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 91. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
 92. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
 93. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
-94. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
 
 ## 12. Behind the scenes: checks, tools, private notes (2)
 
-95. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-96. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+94. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+95. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (2)
 
-97. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-98. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+96. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+97. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

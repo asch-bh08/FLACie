@@ -28,6 +28,35 @@ public class LibraryScansTests
     }
 
     [Fact]
+    public async Task Songs_that_keep_arriving_are_looked_at_once_when_they_are_all_there()
+    {
+        var starts = 0;
+        var scans = new LibraryScans(_ => Task.FromResult(false), _ => Task.CompletedTask, Quick, Quick, TimeSpan.Zero, (_, _) => { starts++; return Task.CompletedTask; }, quiet: TimeSpan.FromMilliseconds(400));
+        for (var i = 0; i < 12; i++) { scans.Ask(A, $"music/Erasure/{i}.flac"); await Task.Delay(40); }
+        await scans.Last!;
+        Assert.Equal(1, starts);
+    }
+
+    [Fact]
+    public async Task Nothing_is_looked_at_beside_a_song_someone_hears_but_never_put_off_for_good()
+    {
+        var listening = true; var starts = 0;
+        LibraryScans Make(TimeSpan hold) => new(_ => Task.FromResult(false), _ => Task.CompletedTask, Quick, Quick, TimeSpan.Zero, (_, _) => { starts++; return Task.CompletedTask; }, () => listening, TimeSpan.Zero, hold);
+        var scans = Make(TimeSpan.FromMinutes(1));
+        scans.Ask(A, "music/Erasure/a.flac"); await Task.Delay(150);
+        Assert.Equal(0, starts);
+        listening = false; await scans.Last!;
+        Assert.Equal(1, starts);
+        listening = true;
+        scans = Make(TimeSpan.FromMilliseconds(100)); scans.Ask(A, "music/Erasure/b.flac"); await scans.Last!;
+        Assert.Equal(2, starts);
+        // a better copy in a song's place: Jellyfin has to hear of it now
+        scans = Make(TimeSpan.FromMinutes(1)); scans.Ask(A, "music/Erasure/c.flac"); await Task.Delay(50);
+        scans.Ask(A, "music/Erasure/a.flac", soon: true); await scans.Last!.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(3, starts);
+    }
+
+    [Fact]
     public async Task An_ask_with_no_file_still_gets_a_whole_scan()
     {
         var full = 0; var parts = 0;

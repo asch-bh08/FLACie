@@ -8,7 +8,7 @@ import com.ipodemu.playback.PlayerController
 import java.io.File
 import kotlinx.coroutines.launch
 
-class App : Application() {
+open class App : Application() {
     lateinit var prefs: Prefs; private set
     lateinit var art: ArtCache; private set
     lateinit var library: Library; private set

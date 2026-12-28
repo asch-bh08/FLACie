@@ -28,6 +28,9 @@ input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px color-
 h1:focus, h1:focus-visible, [tabindex="-1"]:focus { outline: none; }
 [hidden] { display: none !important; }
 h1 { font-size: 30px; line-height: 1.15; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+/* A very long word (a name, an address) breaks and the page stays in the window; headings and ledes also shrink with their box (4t2) */
+main.content { overflow-wrap: break-word; }
+main.content :is(h1, h2, h3, .sub) { overflow-wrap: anywhere; }
 h2 { font-size: 18px; margin: 0; }
 code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-size: .9em; }
 .ic { display: block; flex: none; }
@@ -98,8 +101,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .track-no { flex: none; width: 28px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
 .track-text { min-width: 0; display: flex; flex-direction: column; }
 /* a song's name and its artist line wrap to more lines when they don't fit, never cut with "…" (owner, 7 Dec: "…"); words that must stay on one line roll slowly instead (flacie.js, the rolling words) */
-.track-title { font-weight: 600; white-space: normal; overflow-wrap: break-word; }
-.track-sub { color: var(--dim); font-size: 13px; white-space: normal; overflow-wrap: break-word; }
+.track-title { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.track-sub { color: var(--dim); font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
 .track-time { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; width: 44px; text-align: right; }
 .pills { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .badge { font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 3px 9px; border-radius: 999px; background: #2a1520; color: #ff8fab; white-space: nowrap; }

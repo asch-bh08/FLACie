@@ -2,7 +2,7 @@
 
 Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the working order; [id] is the queue's own id, when the owner said it.
 
-## 0. New, not sorted yet (39)
+## 0. New, not sorted yet (38)
 
 1. Check whether songs play quieter than the usual standard  [4w5, 28 Dec ~18:27]
 2. Goes with 4v2 (picked: A) and 4n3: the words of the person and the DJ show only while one of them is speaking  [4w4, 28 Dec ~18:16]
@@ -23,44 +23,43 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 17. Song rows, web and phone: where a song comes from and its quality are ONE label, the source's icon and the quality in the same shape (Jellyfin's mark + Hi-Res or FLAC), not two beside each other  [4u6, 27 Dec ~22:05]
 18. Liked songs, web and phone: (1) in the order they were liked, the newest first, the same on both  [4u4, 27 Dec ~22:01]
 19. A round before every release that uses the app as a person does, web and phone: the real library read and played under the test account, a slow PC and a slow line, with downloads and a busy Jellyfin at the same time  [4u2, 27 Dec ~21:42]
-20. Speed work, web, phone and Windows app, with 4u0 and 4t4  [4u1, 27 Dec ~21:40]
-21. DAB radio still cuts out: 27 Dec 21:11 to 21:13 it showed Reconnecting and came back, on the website of 20:50  [4t6, 27 Dec ~21:15]
-22. Widens 4n4, 3g0, 3g1 and 3e8: every animation is smooth on every platform, not only on the owner's PC: web on a computer, a phone and a tablet, the Android app on phones and tablets, the Windows app  [4t4, 27 Dec ~20:52]
-23. Goes first on 27 December at 06:00, managing chat, and it is built, not written down: every part of how the work is done on hs-1 and the NUC is measured, its largest waste removed, measured again  [4r1, 27 Dec ~00:39]
-24. The DJ overhaul proper, web and phone (4i7 repaired 22 faults of the old design and is not this): a DJ that understands free speech with full context and can use every feature of the app, not a list of fixed phrases  [4q8, 27 Dec ~00:29]
-25. Home servers, not the app  [4p7, 26 Dec ~23:01]
-26. Hub, Review: go through all that waits and take out what is gone or about to be replaced  [4o7, 26 Dec ~18:56]
-27. Hub, Review: whatever the owner talks about with the managing chat or an account leaves Review by itself  [4o5, 26 Dec ~18:49]
-28. Changes 4o0: idle = no game has run for 10 minutes  [4o1, 26 Dec ~18:33]
-29. The gaming PC works by itself when it is on and nobody has used it for more than 10 minutes, day or night: the local model's jobs or the emulator tests  [4o0, 26 Dec ~18:30]
-30. OK given, home server: the machine that runs the apps gets the whole fast disk: its own disk larger, and a separate one for unfinished downloads and video converting, so a large download can never fill the one the apps run on  [4n9, 26 Dec ~18:28]
-31. The playlist page looks unlike the rest of FLACie: a wide band of blurred covers, its own pink, rows that fly in from the right  [4n0, 26 Dec ~17:59]
-32. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
-33. DAB radio: adverts are still heard on real stations  [4m4, 26 Dec ~17:41]
-34. Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle  [4l9, 26 Dec ~17:40]
-35. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
-36. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
-37. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
-38. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
-39. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
+20. DAB radio still cuts out: 27 Dec 21:11 to 21:13 it showed Reconnecting and came back, on the website of 20:50  [4t6, 27 Dec ~21:15]
+21. Widens 4n4, 3g0, 3g1 and 3e8: every animation is smooth on every platform, not only on the owner's PC: web on a computer, a phone and a tablet, the Android app on phones and tablets, the Windows app  [4t4, 27 Dec ~20:52]
+22. Goes first on 27 December at 06:00, managing chat, and it is built, not written down: every part of how the work is done on hs-1 and the NUC is measured, its largest waste removed, measured again  [4r1, 27 Dec ~00:39]
+23. The DJ overhaul proper, web and phone (4i7 repaired 22 faults of the old design and is not this): a DJ that understands free speech with full context and can use every feature of the app, not a list of fixed phrases  [4q8, 27 Dec ~00:29]
+24. Home servers, not the app  [4p7, 26 Dec ~23:01]
+25. Hub, Review: go through all that waits and take out what is gone or about to be replaced  [4o7, 26 Dec ~18:56]
+26. Hub, Review: whatever the owner talks about with the managing chat or an account leaves Review by itself  [4o5, 26 Dec ~18:49]
+27. Changes 4o0: idle = no game has run for 10 minutes  [4o1, 26 Dec ~18:33]
+28. The gaming PC works by itself when it is on and nobody has used it for more than 10 minutes, day or night: the local model's jobs or the emulator tests  [4o0, 26 Dec ~18:30]
+29. OK given, home server: the machine that runs the apps gets the whole fast disk: its own disk larger, and a separate one for unfinished downloads and video converting, so a large download can never fill the one the apps run on  [4n9, 26 Dec ~18:28]
+30. The playlist page looks unlike the rest of FLACie: a wide band of blurred covers, its own pink, rows that fly in from the right  [4n0, 26 Dec ~17:59]
+31. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
+32. DAB radio: adverts are still heard on real stations  [4m4, 26 Dec ~17:41]
+33. Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle  [4l9, 26 Dec ~17:40]
+34. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
+35. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
+36. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
+37. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
+38. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
 
 ## 5. Broken things you would notice (1)
 
-40. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
+39. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-41. Apple CarPlay  [3s0, 21 Dec ~20:57]
-42. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+40. Apple CarPlay  [3s0, 21 Dec ~20:57]
+41. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (1)
 
-43. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+42. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
 
 ## 12. Behind the scenes: checks, tools, private notes (1)
 
-44. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+43. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (1)
 
-45. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+44. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

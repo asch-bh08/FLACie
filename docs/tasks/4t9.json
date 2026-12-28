@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "The loading ring follows the play button's own outline, and an opening mix stays under the bars",
+   "web": "1d-g2.spec: the ring runs on the button's own outline; 1z-stations.spec; both green in run 52191509129",
+   "phone": "walk phone-pages and moves, run 52193443794: the phone's own ring and opening were right already"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "none: about how the squad works, no page of the app changes",
+   "phone": "none: about how the squad works, no page of the app changes"
+  }
+ ]
+}

@@ -182,6 +182,8 @@ export function chat({ api, act, toast, state, colour, go, can, share, shoot, sc
       threads(); open(nid ?? null, nsub ?? null);
     },
     fresh() { if (!shown) return; threads(); if (id) { head(); queue(); now(); getPics(); } }, take(v) { const s = v[id] ?? ''; if (id && s !== stamp) { stamp = s; pull(); } },
+    /** Words written to anyone here and not sent yet: they live in this page only. */
+    unsent: () => [...drafts.values()].some((v) => v.trim()),
     clear() { clearInterval(timer); id = sub = null; shown = false; items = []; drafts.clear(); for (const r of rows.values()) r.li.remove(); rows.clear(); box.replaceChildren(); $('#csent').replaceChildren(); $('#cinfo').replaceChildren(); headKey = queueKey = ''; root.classList.remove('open'); },
   };
 }

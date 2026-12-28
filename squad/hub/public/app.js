@@ -1,5 +1,5 @@
 // The Hub page. Everything from accounts, notes or the list is put in as text, never as HTML.
-import { $, EASE, ago, btn, calm, clock, dayTime, el, icon, iconBtn, left, resets, ring, svg, text, title, weekOut } from './ui.js';
+import { $, EASE, ago, btn, calm, clock, dayTime, el, icon, iconBtn, left, mayReload, resets, ring, svg, text, title, weekOut } from './ui.js';
 import { brain } from './brain.js';
 import { jarvis } from './jarvis.js';
 import { mockups, screens, shoot } from './views.js';
@@ -97,6 +97,7 @@ let downAt = null, calmUntil = 0, ran = Date.now(); // away for over a minute: w
 setInterval(() => { if (Date.now() - ran > 60000) calmUntil = Date.now() + 20000; ran = Date.now(); }, 5000);
 function take(p) {
   if (Date.now() - ran > 60000) calmUntil = Date.now() + 20000;
+  if (p.page) newer(p.page);
   if (p.flow) { flow = p.flow; if (state && !p.state) drawHome(); }
   if (p.state) { const first = !state; state = { ...p.state, accounts: coded(p.state.accounts) }; notes.fresh(state.notesAt); drawHome(); if (first && tab === 'chat') route(); if (board && !('board' in p)) drawList(); } // first: the room uses its names
   if (p.room) { seq = Math.max(seq, p.room.at(-1).seq); drawRoom(p.room); }
@@ -115,6 +116,20 @@ function take(p) {
   if (p.state) screen.fresh();
   if (p.mockups !== undefined) { mocks.fresh(p.mockups); const none = !String(p.mockups).trim().includes(' '); for (const b of document.querySelectorAll('[data-go="mockups"]')) b.hidden = none; } // nothing waits: no page for it, the picks have their own
 }
+// ---------- a new version of the Hub (4o3): the open tab loads it by itself, in a quiet moment
+let version = null, stale = false, touched = 0;
+for (const e of ['pointerdown', 'keydown', 'input', 'paste', 'drop']) addEventListener(e, () => { touched = Date.now(); }, true);
+const inUse = () => ({
+  typed: [...document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=search]')].some((e) => e.value.trim() !== e.defaultValue.trim() && !(e.offsetParent === null && e.closest('#review'))) || talkTo.unsent(),   // (Review keeps its words on this device)
+  pictures: [...document.querySelectorAll('.rvshots img')].some((e) => e.offsetParent !== null) || [...document.querySelectorAll('input[type=file]')].some((e) => e.files.length > 0),
+  busy: !!document.querySelector('dialog[open], [aria-busy="true"], #orb[data-mode]:not([data-mode="idle"])') || [...document.querySelectorAll('audio, video')].some((e) => !e.paused),
+  hidden: document.hidden, quiet: Date.now() - touched,
+});
+function newer(v) { stale = version !== null && v !== version; version ??= v; if (stale) renew(); }
+function renew() { if (stale && mayReload(inUse())) { stale = false; location.reload(); } }
+setInterval(renew, 5000);
+addEventListener('visibilitychange', renew);
+
 function follow() {
   source = new EventSource(`/hub/api/live?since=${seq}`);
   source.onopen = () => { if (downAt && Date.now() - downAt > 60000) calmUntil = Date.now() + 20000; downAt = null; online(true); clearInterval(poll); poll = null; };

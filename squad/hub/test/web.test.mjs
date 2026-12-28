@@ -74,3 +74,7 @@ test('live updates arrive, and stop at sign-out', async (t) => {
   await until('"accounts"'); await w.post('prompt', { all: true, text: 'live-hello' }, TAIL, w.sid); await until('live-hello'); await w.post('logout', {}, TAIL, w.sid); await until('event: bye');
   assert.equal(ORIGIN.startsWith('https'), true);
 });
+test('each open page is told which version of it the Hub has, once (4o3)', async (t) => {
+  const w = await ready(t), one = (await w.call('GET', '/hub/api/state?since=0', { headers: { ...TAIL, Cookie: w.sid } })).json;
+  assert.match(one.page, /^[0-9a-f]{12}$/);
+});

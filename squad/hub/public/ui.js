@@ -57,3 +57,6 @@ export function cover(id) {
   let x = 22; while (x < 200) { const n = 10 + rnd() * 54; s.append(svg('rect', { x, y: 88 - n / 2, width: 5, height: n, rx: 2.5, fill: 'currentColor', opacity: 0.55 })); x += 13; }
   return s;
 }
+
+/** May the page load itself anew now (4o3)? Never while words or a picture not sent yet are in it, something is open, recording or playing, or it was just touched; at once when nobody looks at it. */
+export const mayReload = ({ typed, pictures, busy, hidden, quiet }) => !typed && !pictures && !busy && (hidden || quiet >= 15_000);

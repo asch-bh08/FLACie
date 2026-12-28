@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { squad, tmp } from './helpers.mjs';
 import { Report } from '../lib/report.mjs';
 import { Review } from '../lib/review.mjs';
-import { ago, atLimit, resets, weekOut } from '../public/ui.js';
+import { ago, atLimit, mayReload, resets, weekOut } from '../public/ui.js';
 import { whereWords } from '../public/review.js';
 
 const at = (min) => new Date(Date.now() + min * 60_000).toISOString();
@@ -30,4 +30,10 @@ test("the managing chat's helpers are shown, on the tailnet only (4t0)", () => {
   const w = squad(); w.add('a1', 'idle'); w.sync(); const h = Object.keys(w.s.d.hosts)[0], lead = { at: at(0), helpers: [{ id: 'agent-1', name: 'Repair the walks', at: at(0), last: 'Two left', done: false }, { id: 'no good', name: 'x' }] };
   w.s.sync(h, { host: h, lead }); assert.deepEqual(w.s.view(true).lead.helpers.map((x) => x.name), ['Repair the walks']); assert.equal(w.s.view(false).lead, undefined);
   w.s.sync(h, { host: h }); assert.ok(w.s.view(true).lead, 'a runner that says nothing about it changes nothing'); w.s.sync(h, { host: h, lead: null }); assert.equal(w.s.view(true).lead, undefined);
+});
+
+test('an open page loads itself anew only when that costs nobody anything (4o3)', () => {
+  const free = { typed: false, pictures: false, busy: false, hidden: false, quiet: 60_000 };
+  assert.equal(mayReload(free), true); assert.equal(mayReload({ ...free, quiet: 3000 }), false); assert.equal(mayReload({ ...free, hidden: true, quiet: 0 }), true);
+  for (const k of ['typed', 'pictures', 'busy']) { assert.equal(mayReload({ ...free, [k]: true }), false, k); assert.equal(mayReload({ ...free, [k]: true, hidden: true }), false, `${k}, hidden`); }
 });

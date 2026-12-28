@@ -72,6 +72,8 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     const body = fs.readFileSync(path.join(HERE, 'public', f));
     return [url, { body, type: MIME[f.split('.').pop()], tag: `"${sha256(body).slice(0, 16)}"` }];
   }));
+  // which version of the page this is: an open tab that hears another one loads it by itself (4o3)
+  const page = sha256(Object.entries(files).map(([url, f]) => url + f.tag).join()).slice(0, 12);
 
   // ---------- live updates: each open page gets only the parts that changed for it
   const live = new Set();
@@ -80,6 +82,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     const out = {}, state = JSON.stringify({ ...squad.view(c.tailnet), notesAt: notes.stamp }), board = JSON.stringify(squad.boardView());
     if (state !== c.state) { c.state = state; out.state = JSON.parse(state); }
     if (board !== c.board) { c.board = board; out.board = JSON.parse(board); }
+    if (c.page !== page) out.page = c.page = page;
     const measured = JSON.stringify(progress.view()); if (measured !== c.progress) { c.progress = measured; out.progress = JSON.parse(measured); }
     if (c.tailnet) for (const [k, v] of [['jarvis', jarvis.view()], ['picks', picks.view()], ['review', review.view()], ['said', said.view()], ['flow', flow.view()], ['tools', tools.view()], ['screens', screens.view(pcs())], ['chats', chats.view()], ['machines', machines.view()], ['places', places()], ['report', report.d.n], ['sitrep', sitrep.view()], ['mockups', picks.shown().at]]) { const j = JSON.stringify(v); if (j !== c[k]) { c[k] = j; out[k] = v; } }
     const room = squad.d.room.filter((e) => e.seq > c.seq);

@@ -1,39 +1,39 @@
 {
  "id": "bar-words",
  "item": "4w8",
- "title": "Up next and the talk in one place",
- "question": "How do Up next and the words change places in the bar? The words show only while you or the DJ speak, then Up next comes back. Talk again replays it, Slow motion shows the movement, PC and Phone switch. In all five the DJ's buttons moved so Up next is wide enough.",
+ "title": "A second bar for the talk",
+ "question": "Up next always stays on the left. A second bar opens on the right only while you or the DJ speak, and both sides are the same width. How do the other buttons get out of the way? Talk again replays it, Slow motion shows the movement, PC and Phone switch.",
  "options": [
   {
    "key": "A",
-   "name": "Rolls up",
-   "what": "Up next rolls upwards out of the bar and the words roll in below it, like a counter. The DJ's words push yours up the same way.",
+   "name": "Slide aside",
+   "what": "The other buttons slide off to the right one after another, and the second bar opens in their place. The DJ and microphone buttons stay at the end.",
    "mockup": "docs/mockups/bar-words/a.html"
   },
   {
    "key": "B",
-   "name": "Turns over",
-   "what": "The whole box turns over like a card: Up next on the front, the words on the back.",
+   "name": "Drop away",
+   "what": "The other buttons drop out of the bar and the second bar comes down from above.",
    "mockup": "docs/mockups/bar-words/b.html"
   },
   {
    "key": "C",
-   "name": "Cover stays",
-   "what": "The next song's cover never leaves. Its name slides away and sound bars and the words come out beside it.",
+   "name": "Stack up",
+   "what": "The other buttons slide together into a small stack of cards beside the DJ button, so the bar for the words is a bit shorter.",
    "mockup": "docs/mockups/bar-words/c.html"
   },
   {
    "key": "D",
-   "name": "Out of the button",
-   "what": "The words spread out from the microphone's side and cover Up next. On a PC the microphone stands right beside it.",
+   "name": "Mic opens",
+   "what": "The microphone button itself stretches out to the left into the second bar, with moving sound bars in it.",
    "mockup": "docs/mockups/bar-words/d.html"
   },
   {
    "key": "E",
-   "name": "Opens up",
-   "what": "The box grows upwards with both your words and the DJ's. Up next stays readable at its foot the whole time.",
+   "name": "Nothing hides",
+   "what": "On a PC the other buttons rise to a row above the bar; on a phone the words get a line of their own. Every button still works while you talk.",
    "mockup": "docs/mockups/bar-words/e.html"
   }
  ],
- "recommend": "C"
+ "recommend": "A"
 }

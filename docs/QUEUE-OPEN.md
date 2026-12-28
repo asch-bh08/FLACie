@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4v7** (owner, 28 Dec ~00:13): So: Better cover art for every station: DAB radio, live stations and the mixes, one family, web and phone. Mockups first
 - [ ] **4v6** (owner, 28 Dec ~00:13): So: Radio, web and phone: while choosing a station one sees what is playing on it now: song, artist and cover, on the dial and in the lists. Drawn with the dial mockups
 - [ ] **4v5** (owner, 28 Dec ~00:13): So: Radio, web and phone: the song's name, cover and lyrics are there straight away when a station is pressed, not only kept when the line drops. With 4t5 and 4t7
 - [ ] **4v4** (owner, 28 Dec ~00:13): So: Radio, Now Playing, web and phone: (1) a station is not changed by accident, and it is plain what happens while one is being changed. (2) Up next on a station is like the normal one: the dial above, no second list of stations; the song on air, the songs that were on, and during adverts the one or two songs of the listener that play over them when there is time. (3) A press on a song plays it: said clearly before that the station stops; then the queue and autoplay go on as always. Drawn with the dial mockups (4l9, 4m5, 4s2)

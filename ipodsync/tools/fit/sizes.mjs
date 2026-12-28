@@ -60,6 +60,9 @@ export function rowsOf(units) {
 }
 const gapsX = (row) => row.slice(1).map((u, i) => u.x - row[i].x - row[i].w), oneKind = (row) => row.every((u) => u.kind === row[0].kind);
 
+/** The one main button of a row (Play on the car page): a class of its own and in no direction smaller, so on purpose. */
+const mainOne = (u, row) => row.every((o) => o === u || o.sel !== u.sel && u.w > o.w - 1 && u.h > o.h - 1);
+
 /** Boxes in, wrong sizes out: [{ kind, detail, fix? }]. fix: what --fix may try (fix.mjs); without one it is a choice of look, only reported. */
 export function sizeFaults(b, L = LIMITS) {
   const out = [], say = (kind, detail, fix) => out.push({ kind, detail, fix });
@@ -71,8 +74,8 @@ export function sizeFaults(b, L = LIMITS) {
         const want = usual(gaps), i = want === null ? -1 : gaps.findIndex((x) => Math.abs(x - want) > L.gap);
         if (i >= 0) say('uneven-gap', `${g.n}: ${row[i].n} | ${row[i + 1].n} are ${r0(gaps[i])}px apart, the others in the row ${r0(want)}px`, { what: 'gap', group: g.sel, unit: row[0].sel, want });
         for (const d of row.every((u) => u.icon || u.pic) ? ['h', 'w'] : ['h']) {
-          const w = usual(row.map((u) => u[d])), odd = w === null ? null : row.find((u) => Math.abs(u[d] - w) > L.size);
-          if (odd) say('unequal', `${g.n}: ${odd.n} is ${r0(odd[d])}px ${d === 'h' ? 'high' : 'wide'}, the others in the row ${r0(w)}px`, { what: d === 'h' ? 'height' : 'width', group: g.sel, unit: odd.sel, want: w });
+          const w = usual(row.map((u) => u[d])), odd = w === null ? null : row.find((u) => Math.abs(u[d] - w) > L.size && !mainOne(u, row));
+          if (odd) say('unequal', `${g.n}: ${odd.n} is ${r0(odd[d])}px ${d === 'h' ? 'high' : 'wide'}, the others in the row ${r0(w)}px`, { what: d === 'h' ? 'height' : 'width', group: g.sel, unit: odd.sel, want: w, own: !row.some((u) => u !== odd && u.sel === odd.sel) });
         }
       }
       const g0 = mid(gaps), w0 = mid(row.map((u) => u.w)); if (!g.side && row.every((u) => u.icon) && g0 > L.spreadPx && g0 > L.spread * w0) say('spread-row', `${g.n}: ${row.length} buttons ${r0(w0)}px wide stand ${r0(g0)}px apart over ${r0(row.at(-1).x + row.at(-1).w - row[0].x)}px, expected together (gaps up to ${r0(Math.max(L.spreadPx, L.spread * w0))}px)`);

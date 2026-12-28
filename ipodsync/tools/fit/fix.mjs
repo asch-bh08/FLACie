@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const named = (sel) => /^[a-z0-9]+(\.[A-Za-z_][\w-]*)+$/.test(sel ?? '');
-/** The lines worth trying for a fault, the smallest change first; none when its parts have no class to speak to them by. */
+/** The lines worth trying for a fault, the smallest change first; none when its parts have no class to speak to them by,
+ *  or when the odd one has a class of its own (its size may be meant). */
 export function tries(fix) {
-  if (!fix || !named(fix.group) || !named(fix.unit) || !(fix.want >= 0)) return [];
+  if (!fix || fix.own || !named(fix.group) || !named(fix.unit) || !(fix.want >= 0)) return [];
   const w = Math.round(fix.want * 100) / 100, unit = `${cls(fix.group)} ${cls(fix.unit)}`;
   if (fix.what === 'gap') return [`${unit} { margin-left: 0; margin-right: 0; }`, `${cls(fix.group)} { column-gap: ${w}px; }`];
   if (fix.what === 'height') return [`${unit} { height: ${w}px; min-height: 0; }`];
@@ -18,6 +19,16 @@ const cls = (sel) => sel.slice(sel.indexOf('.'));
 const key = (f) => `${f.kind}|${f.detail.replace(/\d+(\.\d+)?/g, '#')}`;
 /** Did it help? The fault is gone and nothing stands there that was not there before. */
 export function better(before, after, fault) { const was = new Set(before.map(key)); return !after.some((f) => key(f) === key(fault)) && after.every((f) => was.has(key(f))); }
+/** The same over a whole run (page, state and size count too): something got better and nothing got worse. */
+export function unhurt(before, after) { const k = (f) => [f.page, f.state, f.size, key(f)].join('|'), was = new Set(before.map(k)), now = new Set(after.map(k)); return now.size < was.size && [...now].every((x) => was.has(x)); }
+/** Did a button change its size that was right on that page and screen? Then the line is no repair but another look. Keys: page|np|size|row|number|button;
+ *  wrongRow: page|np|size|row -> the faults of that row: there the odd one may change, and with an uneven gap all of them. */
+export function moved(now, trial, wrongRow) {
+  return [...trial].some(([k, size]) => {
+    const o = now.get(k), faults = wrongRow.get(k.split('|').slice(0, 4).join('|')) ?? []; if (!o || faults.some((f) => f.what === 'gap')) return false;
+    return ['width', 'height'].some((what, d) => Math.abs(o[d] - size[d]) > 1 && !faults.some((f) => f.what === what && Math.abs(o[d] - f.want) > 2));
+  });
+}
 
 /** Where the line belongs: the stylesheet with the last rule of the group's own class, right after that rule. Null: no file speaks of it. */
 export function place(sheets, rule) {

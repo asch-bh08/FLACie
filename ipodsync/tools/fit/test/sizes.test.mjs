@@ -18,3 +18,8 @@ const cover = (w) => ({ pics: [{ n: 'img.cover', x: (390 - w) / 2, y: 100, w, h:
 test('Now Playing: a small cover beside empty room', () => assert.ok(kinds(page([], { np: true, ...cover(180) })).includes('small-cover')));
 test('Now Playing: a cover as wide as the window is fine', () => assert.ok(!kinds(page([], { np: true, ...cover(350) })).includes('small-cover')));
 test('on other pages the grid decides a cover\'s size', () => assert.ok(!kinds(page([], cover(180))).includes('small-cover')));
+test('the main button of a row may be bigger, with a class of its own', () => {
+  const main = (w) => btn(48, 0, w, 40, { sel: 'button.k.play' });
+  assert.deepEqual(kinds(page([btn(0, 0), main(60), btn(116, 0)])), []); assert.deepEqual(kinds(page([btn(0, 0), main(30), btn(86, 0)])), ['unequal']);
+  assert.equal(sizeFaults(page([btn(0, 0), main(30), btn(86, 0)]))[0].fix.own, true);
+});

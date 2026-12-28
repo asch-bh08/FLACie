@@ -41,23 +41,19 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 
 33. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
-## 8. Speed, memory and battery (1)
-
-34. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
-
 ## 10. iPhone, iPad and CarPlay (2)
 
-35. Apple CarPlay  [3s0, 21 Dec ~20:57]
-36. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+34. Apple CarPlay  [3s0, 21 Dec ~20:57]
+35. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (1)
 
-37. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+36. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
 
 ## 12. Behind the scenes: checks, tools, private notes (1)
 
-38. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+37. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (1)
 
-39. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+38. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

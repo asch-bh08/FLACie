@@ -123,7 +123,8 @@ class PatientLoadErrorPolicy(private val onServerAway: () -> Unit = {}, private 
         if (super.getRetryDelayMsFor(info) == C.TIME_UNSET) return C.TIME_UNSET
         // the line failed (a timeout, a dropped connection, a busy server): the signal meter hears of it, so the next songs come smaller ([SignalState])
         // (a server's own error answer is the server, not the line: it doesn't make a good Wi-Fi "weak", 15 Dec)
-        if (SignalMeter.lineError(info.exception)) try { onNetFailure() } catch (_: Exception) { }
+        // (and the connections standing open may be as dead as the one that failed: the next try makes a new one, instead of waiting out the time limit on each of them; 4q2)
+        if (SignalMeter.lineError(info.exception)) try { com.ipodemu.library.JellyfinNet.streams.connectionPool.evictAll(); onNetFailure() } catch (_: Exception) { }
         if (ServerAway.says(info.exception, code, online())) try { onServerAway() } catch (_: Exception) { }
         return NetPatience.loaderDelayMs(info.errorCount)
     }
@@ -183,7 +184,8 @@ object HeadWarm {
 class NetworkWatch(ctx: Context, private val onUp: () -> Unit, private val onChange: () -> Unit = {}) {
     private val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val cb = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { onUp(); onChange() }
+        // another network: the connections standing open over the last one lead nowhere, and a song asked for over one would wait out its whole time limit (4q2)
+        override fun onAvailable(network: Network) { com.ipodemu.library.JellyfinNet.streams.connectionPool.evictAll(); onUp(); onChange() }
         // validated or not, mobile or Wi-Fi: the signal shown on Now Playing and in the car follows it ([SignalState])
         override fun onCapabilitiesChanged(network: Network, caps: android.net.NetworkCapabilities) { onChange() }
         override fun onLost(network: Network) { onChange() }

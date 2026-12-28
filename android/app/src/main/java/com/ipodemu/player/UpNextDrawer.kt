@@ -57,6 +57,13 @@ fun queuePlaylistName(context: String?, taken: List<String>): String {
     return name
 }
 
+/** The same queue pressed to be saved twice in a row is one playlist, not a second one called "2" (4s8). */
+internal class SavedOnce(private val withinMs: Long = 3_000L) {
+    private var last: List<String> = emptyList(); private var at = 0L
+    fun again(paths: List<String>, now: Long): Boolean = (paths == last && now - at < withinMs).also { if (!it) { last = paths; at = now } }
+}
+private val savedOnce = SavedOnce()
+
 /** The queue as it will play (the current song first) becomes a new playlist. */
 fun saveQueueAsPlaylist(app: App) {
     val cur = app.player.current ?: return
@@ -68,6 +75,7 @@ fun saveQueueAsPlaylist(app: App) {
         app.ui.say(if (new.size == 1) "Saved 1 station to Your stations" else "Saved ${new.size} stations to Your stations")
         return
     }
+    if (savedOnce.again(songs.map { it.path }, android.os.SystemClock.elapsedRealtime())) return
     val name = queuePlaylistName(app.player.contextName, app.userData.playlists.toList().map { it.name })
     val pl = app.userData.createPlaylist(name)
     app.userData.addToPlaylist(pl.id, songs.map { it.path })

@@ -17,6 +17,8 @@ Any account picks up from any other with the one short prompt at the bottom. (Th
 Nothing is "known" until it's in one of these and pushed. A chat is not a record.
 
 ## Pickup (start of every session)
+- Find code before any grep: `node squad/where.mjs [--web|--phone|--tests] <words>` gives file:lines on web and phone, `--read <name>` prints just that part.
+- Test only what changed: `node squad/test/check.mjs`. Every test (`--full --release`) runs once, before a phone beta.
 1. `…`. Read `docs/waves/NOW.md`.
    - **Someone else's claim is under 2 hours old:** they're working. Don't touch their item or files. Work in your own worktree
      (`git worktree add C:\wt\squad-<you> -b squad/<you>`), never in C:\FLACie at the same time, and never deploy or release.

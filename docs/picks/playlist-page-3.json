@@ -1,0 +1,63 @@
+{
+ "id": "playlist-page-3",
+ "item": "4n0",
+ "title": "The playlist page",
+ "question": "Which gets you to the songs best? Try Four covers, Short, Long and Long names at the top, then scroll. Albums would follow the same page.",
+ "options": [
+  {
+   "key": "A",
+   "name": "One line at the top",
+   "what": "Name, cover as Play and More in the top bar, nothing else above the songs. Shuffle and Share are in More on the phone.",
+   "mockup": "docs/mockups/playlist-page-3/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Folds into the bar",
+   "what": "A normal header first; while you scroll, the cover, name and Play shrink into the top bar.",
+   "mockup": "docs/mockups/playlist-page-3/b.html"
+  },
+  {
+   "key": "C",
+   "name": "The playlist is a row",
+   "what": "The header is one row in the list, as high as a song or two, and it scrolls away.",
+   "mockup": "docs/mockups/playlist-page-3/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Under your thumb",
+   "what": "Name at the top, then songs. Cover, Play, Shuffle, Share and More sit just above the player. Tap the cover to see it big.",
+   "mockup": "docs/mockups/playlist-page-3/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Pull the cover down",
+   "what": "A small strip; tap or pull it down for the big cover and all the buttons.",
+   "mockup": "docs/mockups/playlist-page-3/e.html"
+  },
+  {
+   "key": "F",
+   "name": "Play wears the cover",
+   "what": "Big name, then one row: a wide Play with the cover in it, Shuffle, Share, More.",
+   "mockup": "docs/mockups/playlist-page-3/f.html"
+  },
+  {
+   "key": "G",
+   "name": "Covers to jump by",
+   "what": "A strip of the song covers to swipe and tap, starting with the playlist cover as Play.",
+   "mockup": "docs/mockups/playlist-page-3/g.html"
+  },
+  {
+   "key": "H",
+   "name": "A column beside the songs",
+   "what": "Cover and buttons stand in a column on the left and stay while the songs scroll. On the phone rows show numbers, not covers.",
+   "mockup": "docs/mockups/playlist-page-3/h.html"
+  },
+  {
+   "key": "I",
+   "name": "Five squares",
+   "what": "Name, then cover, Play, Shuffle, Share and More as five squares of one size.",
+   "mockup": "docs/mockups/playlist-page-3/i.html"
+  }
+ ],
+ "recommend": "B"
+}

@@ -184,5 +184,29 @@ class RetireTests(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.root, "inbox", "peer", "Song.flac")))
 
 
+class FetchTests(unittest.TestCase):
+    def test_a_link_comes_in_beside_the_library_and_lands_whole(self):
+        """4x3: nothing unfinished stands in the library, and nothing is left behind when a download breaks off."""
+        import io
+        from unittest import mock
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root, True); server = load_server(root)
+        def ask(data):
+            seen = []
+            class Reply(io.BytesIO):
+                def read(self, n=-1):
+                    seen.append([f for _, _, fs in os.walk(server.ROOT) for f in fs if "fetch-me" in f])
+                    if data is None: raise OSError("line went away")
+                    return super().read(n)
+            h = server.Handler.__new__(server.Handler); body = b'{"url": "https://example.org/a.mp3", "to": "in/fetch-me.mp3"}'
+            h.headers = {"Content-Length": str(len(body))}; h.rfile = io.BytesIO(body); said = []; h._reply = lambda c, o: said.append(c)
+            with tempfile.TemporaryDirectory() as t, mock.patch.object(tempfile, "tempdir", t), mock.patch.object(server, "check_public"), \
+                 mock.patch.object(server.urllib.request, "build_opener", return_value=mock.Mock(open=lambda *a, **k: Reply(data or b""))):
+                h._fetch(); left = os.listdir(t)
+            return said, seen, left
+        dst = os.path.join(server.ROOT, "in", "fetch-me.mp3")
+        said, seen, left = ask(None); self.assertEqual((said, left, os.path.exists(dst)), ([400], [], False))
+        said, seen, left = ask(b"x" * 20_000); self.assertEqual((said, left, os.path.getsize(dst)), ([200], [], 20_000)); self.assertFalse(any(seen))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

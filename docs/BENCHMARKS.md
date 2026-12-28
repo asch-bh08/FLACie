@@ -347,6 +347,10 @@ The same tool and PC; the release of 27 Dec (449a0dd79) beside today's shared co
 Nothing is clearly slower; going to Library and Albums waits about half as long. **Not at the target of 0**: arriving at a page, scrolling Songs, Now Playing opening and closing.
 Phone size (390x844): only two scenes were measured, Home to Library 16 (8..24) late before and 19 (15..22) now, Library to Albums 0 and 0; the tool then looked for an album cover that size does not show.
 
+PC size (1440x900), the same way. Middles; late frames before and now: Home to Library 16 and 15, Library to Albums 11 and 7, Albums to an album 6 and 7, Back 4 and 5, Library to Home 20 and 13,
+scrolling Home 21 and 23, Songs 37 and 38, a menu opens 1 and 0, closes 0 and 0.5, Now Playing opens 0.5 and 1, playing 0 and 0, closes 2.5 and 3. Four more rounds for Now Playing alone: opens 3 and 3 late
+(longest wait 83 and 67 ms), closes 3 and 2.5 (longest 25 and 142 ms; single spikes of 500 ms in both builds). No clear loss.
+
 ## Web, 26 Dec: every page (3y8)
 16 Dec against the shared branch of 26 Dec, both built ahead, in turns on one GitHub machine, `every-page.mjs`, middle value (run 51899759323). "Drawn" = the page's biggest part is
 there. "Busy" = how much of the time the browser works while the page is scrolled, on a computer four times slower.
@@ -429,6 +433,25 @@ b149.82 (15 Dec) against b149.113, on two GitHub machines, each measuring both, 
 | Cold start | 1.44 s and 1.88 s | 1.53 s and 1.93 s: **no better** |
 | Scrolling Songs, the middle frame | 150 ms and 150 ms | 150 ms and 200 ms: **no better** |
 | The first songs after signing in for the first time | 12.2 s and 12.2 s | 17.0 s and 29.7 s: **slower as the test sees it**. The server had sent the last page after 9.5 s (before: 16.3 s) in one and 22.3 s (13.2 s) in the other: not explained yet |
+
+### Phone, 28 Dec: the start and the other pages, last measurement (4l1, 3y8)
+One emulator without a graphics card, by turns: there every frame counts as late (about 200 ms each, nearly all of it drawing), so read the columns beside each other. **No real phone was measured.**
+The start (GitHub run 52298344906, `cold-start-android.mjs`), and scrolling (run 52301950032, `--page scroll-more`: the middle frame, and 90 of 100 within). Both columns are today's build, without and with its start profile: not a comparison with a beta (that is the table of 26 Dec below).
+
+| What | Without the profile | With it |
+|---|---|---|
+| Cold start; Home's rows | 1,472 to 1,506 ms; 847 to 858 ms | **1,414 ms; 825 ms**; the second walk 1,100; 440 without and 979; 544 with: starts differ that much by themselves |
+| Memory after opening; after use | 120 MB; 176 MB | 121 MB; 177 MB: the same |
+| Open Library; Songs; an album | 698; 217; 218 ms | 684; 229; 200 ms |
+| Open a playlist of 1,500; Radio; Search; Now Playing | 257; 1,102; 822; 848 ms | 249; 1,084; 828; 826 ms: the same |
+| Tap to sound | 367 ms | 410 ms: one walk, not explained |
+| Scroll Albums | 213; 285 ms | 204; 288 ms |
+| Scroll Artists | 207; 265 ms | 203; 267 ms |
+| Scroll a playlist of 1,500 | 230; 292 ms | 218; 277 ms |
+| Scroll Radio | 234; 317 ms | 229; 307 ms |
+| Scroll Settings | 210; 284 ms | 200; 274 ms |
+
+The app's own thread needs 1 ms a frame on these pages (7 ms at most in 90 of 100). No late frames on a real phone is **not shown** by this.
 
 ### Phone, 26 Dec: opening pages (4l1)
 b149.114 against the speed work of 25 and 26 Dec, by turns on one emulator without a graphics card (GitHub run 51895878015, `cold-start-android.mjs --old`); 6,000 songs, animations on. The middle

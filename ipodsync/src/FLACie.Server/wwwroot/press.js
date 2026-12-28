@@ -76,6 +76,13 @@
   }, true);
 })();
 
+// ---- the look and an emptied search box need no answer: the browser does both itself, and tells the server after (4u1) ----
+addEventListener("click", (e) => {
+  const b = e.target instanceof Element && e.target.closest("[data-look], .sbox [aria-label='Clear search'], .x-clear"); if (!b) return;
+  if (b.dataset.look) { const i = b.dataset.look.indexOf(":"); try { window.flacieUi.set(JSON.stringify({ ...JSON.parse(window.flacieUi.get()), [b.dataset.look.slice(0, i)]: b.dataset.look.slice(i + 1) })); } catch { } return; }
+  const box = b.parentElement.querySelector("input"); if (box) box.value = "";
+}, true);
+
 // ---- anything pressed stays pressed until something comes, and breathes when that takes longer (4u1) ----
 (() => {
   const PRESS = "button, [role=button], a[href^='/'], .card-open", NOT = ".player [data-key], [data-now], .retro *, .ipod-dock *, .ls-lyrics *, .scrim, [data-pip-toggle], input";

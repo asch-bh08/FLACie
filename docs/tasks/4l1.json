@@ -3,7 +3,7 @@
   {
    "name": "Measured as it is used: a phone at 80 ms and 10 Mbit, and the released beta: cold start, tap to page, tap to sound, next, typing, scrolling, back; split into network, server, script, drawing",
    "web": "tools/perf/tap-speed.mjs at 80 ms and 10 Mbit; tap to page, back, letter, Next to sound: table in docs/BENCHMARKS.md, 25 Dec",
-   "phone": null
+   "phone": "Walks 51895878015 (beside b149.114) and 52298344906: cold start, pages, tap to sound, scrolling, memory; table of 28 Dec in docs/BENCHMARKS.md. An emulator, no real phone"
   },
   {
    "name": "A tap answers in the next frame: the page's frame, title and cover from what is already on the screen, the rest fills in without moving",
@@ -28,7 +28,7 @@
   {
    "name": "Phone app: start, first Home, pages, scrolling with no late frames, memory",
    "web": "none: this part is the phone app's",
-   "phone": null
+   "phone": "Walk 52298344906: start 1.41 s, Home's rows 825 ms, memory 121 MB; walk 52301950032: own thread 1 ms a frame. No late frames on a real phone is not shown: the emulator draws in 200 ms"
   },
   {
    "name": "Investigation with numbers: how far the present build goes, what pages in the browser would win and cost",

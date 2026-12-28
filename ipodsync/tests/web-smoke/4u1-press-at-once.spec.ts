@@ -149,3 +149,30 @@ test('a choice in a list, a menu pressed shut, a song taken out of Up next and N
   const shut = await press('.np .ls-glass[aria-label="Close Now Playing"]', `document.querySelectorAll('.np:not(.closing)').length`, 2500);
   expect(shut.all, 'closing from the press on').toEqual(['0']); await expect(page.locator('.np')).toHaveCount(0);
 });
+
+test('the theme, the colour and an emptied search box are there in the next frame and stay', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let lag = 0;
+  await page.routeWebSocket(/_blazor/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => { if (lag) setTimeout(() => server.send(m), lag); else server.send(m); }); server.onMessage((m) => ws.send(m));
+  });
+  await signIn(page);
+  const press = async (sel: string, look: string) => { await page.evaluate(`void (window.look = () => ${look})`); return page.evaluate(async (sel) => {
+    const see = (window as any).look, t0 = performance.now(); document.querySelector<HTMLElement>(sel)!.click();
+    await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+    const soon = see(), all = new Set([soon]); while (performance.now() - t0 < 1500) { await new Promise(requestAnimationFrame); all.add(see()); }
+    return { soon, all: [...all] };
+  }, sel); };
+  const open = async (at: string) => { lag = 0; const live = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 }); await page.goto(at); await live; await page.waitForTimeout(1500); lag = 500; };
+
+  await open('/settings');
+  expect(await press('[data-look="theme:light"]', 'document.documentElement.dataset.theme')).toEqual({ soon: 'light', all: ['light'] });
+  expect(await press('[data-look="theme:dark"]', 'document.documentElement.dataset.theme')).toEqual({ soon: 'dark', all: ['dark'] });
+  const colour = await press('[data-look^="accent:#"]', 'document.documentElement.style.getPropertyValue("--accent")');
+  expect(colour.soon).toMatch(/^#/); expect(colour.all).toHaveLength(1);
+  await open('/search?q=harbour');
+  expect(await press('.page-search [aria-label="Clear search"]', 'document.querySelector(".page-search input").value')).toEqual({ soon: '', all: [''] });
+  await expect(page).toHaveURL(/\/search$/);
+});

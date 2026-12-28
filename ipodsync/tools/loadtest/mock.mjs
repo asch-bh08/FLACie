@@ -221,6 +221,8 @@ const authed = (req, u) => isDad(req) || /Token="mock-token"/.test(req.headers.a
 for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, (x) => { if (x?.code === 'EADDRINUSE') { console.error(String(x)); process.exit(1); } console.error('mock went on after: ' + (x?.stack ?? x)); });
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname, q = u.searchParams, m = req.method;
+  // the list of real stations (FLACIE_RADIO_DIRECTORY): without one the Radio page only ever showed that it was looking (4u1)
+  if (p === '/__radio/json/stations/search') return json(res, 200, Array.from({ length: 60 }, (_, i) => ({ stationuuid: `mock-${i}`, name: `Station ${i + 1}`, url_resolved: `http://127.0.0.1:9/${i}`, favicon: '', tags: 'pop', country: 'The United Kingdom Of Great Britain And Northern Ireland', countrycode: q.get('countrycode') || 'GB', language: 'english', codec: 'MP3', bitrate: 128, votes: 900 - i, lastcheckok: 1 })));
   if (p === '/__mock') return json(res, 200, { mock: true });   // marker: every test harness checks this before it talks to a Jellyfin
   if (p === '/__stats') return json(res, 200, { ...stats, config: cfg, seconds: (Date.now() - stats.since) / 1000, sockets: sockets.size, libraryCount: songs.length,
     avgLatencyMs: stats.latencyN ? Math.round(stats.latencyMsSum / stats.latencyN) : 0 });

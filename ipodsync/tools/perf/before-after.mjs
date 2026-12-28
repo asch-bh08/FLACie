@@ -41,13 +41,16 @@ const watchDrawing = () => {
     const main = document.querySelector('main.content'), now = performance.now(); if (now < 6000) requestAnimationFrame(eye); if (!main) return;
     let grey = false, faint = false; for (const e of main.querySelectorAll('.skel')) if (inSight(e)) { grey = true; break; }
     for (const m of document.getAnimations()) { const e = m.effect?.target; if (e && !m.effect.pseudoElement && (main.contains(e) || e.contains(main)) && (e.textContent.trim() || e.querySelector('img')) && inSight(e) && +getComputedStyle(e).opacity < .9) { faint = true; break; } }
-    if (grey) d.grey = now; if (grey || faint) { if (there) d.back += now - d.was; else d.unread = now; } else there = true; d.was = now;
+    if (grey) d.grey = now; if (faint) d.faint = now; if (grey || faint) { if (there) d.back += now - d.was; else d.unread = now; } else there = true; d.was = now;
   }; eye();
 };
 async function drawn(page, which, n, put, attempt) {
-  for (const [name, url] of Object.entries(PAGES)) if (!ONLY || ONLY.includes(name)) await attempt(name, async () => {
+  const cdp = await page.context().newCDPSession(page);
+  // (a first visit: nothing in the browser's cache; the servers and the page itself are warm by then)
+  for (const [page0, url] of Object.entries(PAGES)) if (!ONLY || ONLY.includes(page0)) for (const [name, empty] of [[page0, false], [page0 + ', first visit', true]]) await attempt(name, async () => {
     const all = {};
-    for (let i = 0; i < VISITS; i++) {
+    for (let i = empty ? 1 : 0; i < (empty ? Math.ceil(VISITS / 2) : VISITS); i++) {
+      if (empty) await cdp.send('Network.clearBrowserCache');
       await page.goto(WEB + url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__d.live, null, { timeout: 15000 }); await sleep(900);
       const r = await page.evaluate(() => {
         const sight = [...document.images].filter((i) => { const b = i.getBoundingClientRect(); return b.width && b.top < innerHeight && b.bottom > 0 && b.left < innerWidth && b.right > 0; }), urls = new Set(sight.map((i) => i.currentSrc));
@@ -55,10 +58,10 @@ async function drawn(page, which, n, put, attempt) {
         return { ...window.__d, ttfb: nav.responseStart, html: nav.responseEnd, fcp, last, covers: sight.map((i) => [Math.round(i.getBoundingClientRect().width), i.naturalWidth, i.currentSrc.replace(location.origin, '')]), res: res.map((e) => [Math.round(e.startTime), Math.round(e.requestStart), Math.round(e.responseEnd), e.transferSize, e.name.replace(location.origin, '').slice(0, 90)]) };
       });
       if (!i) continue;   // the first is a warm-up
-      const sizes = { 'server answers (ms)': r.ttfb, 'page read (ms)': r.html, 'first thing seen (ms)': r.fcp, 'first screen complete (ms)': r.last, 'readable (ms)': Math.max(r.fcp ?? 0, r.unread), 'grey until (ms)': r.grey, 'faint again (ms)': r.back, 'drawn (ms)': r.big.at(-1)?.at, 'live (ms)': r.live, 'moved under the eye': r.moved * 1000, 'held up (ms)': r.held };
+      const sizes = { 'server answers (ms)': r.ttfb, 'page read (ms)': r.html, 'first thing seen (ms)': r.fcp, 'first screen complete (ms)': r.last, 'readable (ms)': Math.max(r.fcp ?? 0, r.faint ?? 0), 'grey until (ms)': r.grey, 'faint again (ms)': r.back, 'drawn (ms)': r.big.at(-1)?.at, 'live (ms)': r.live, 'moved under the eye': r.moved * 1000, 'held up (ms)': r.held };
       for (const k in sizes) (all[k] ??= []).push(sizes[k]);
-      if (WHY) console.log(`WHY ${which} ${n} ${name}: seen ${Math.round(r.fcp)} complete ${Math.round(r.last)} live ${Math.round(r.live)} readable ${Math.round(r.unread)} grey until ${Math.round(r.grey ?? 0)} faint again for ${Math.round(r.back)}\n${r.big.map((b) => `  big ${Math.round(b.at)} (in ${Math.round(b.in)}) size ${b.size} ${b.what} ${b.url || JSON.stringify(b.text)}`).join('\n')}${r.moves.map((m) => `\n  moved ${Math.round(m.at)} ${m.value.toFixed(4)} ${m.what.join(' ; ')}`).join('')}`);
-      if (WHY && i === VISITS - 1 && n === 1) console.log(`  covers in sight (shown, own size): ${r.covers.map((c) => c.join(' ')).join(' | ')}\n  asked (start, sent, in, bytes): ${r.res.map((c) => c.join(' ')).join(' | ')}`);
+      if (WHY) console.log(`WHY ${which} ${n} ${name}: seen ${Math.round(r.fcp)} complete ${Math.round(r.last)} live ${Math.round(r.live)} readable ${Math.round(r.faint ?? 0)} grey until ${Math.round(r.grey ?? 0)} faint again for ${Math.round(r.back)}\n${r.big.map((b) => `  big ${Math.round(b.at)} (in ${Math.round(b.in)}) size ${b.size} ${b.what} ${b.url || JSON.stringify(b.text)}`).join('\n')}${r.moves.map((m) => `\n  moved ${Math.round(m.at)} ${m.value.toFixed(4)} ${m.what.join(' ; ')}`).join('')}`);
+      if (WHY && (i === VISITS - 1 || empty && i === 1) && n === 1) console.log(`  covers in sight (shown, own size): ${r.covers.map((c) => c.join(' ')).join(' | ')}\n  asked (start, sent, in, bytes): ${r.res.map((c) => c.join(' ')).join(' | ')}`);
     }
     for (const k in all) put(`${name}: ${k}`, median(all[k]));
   });

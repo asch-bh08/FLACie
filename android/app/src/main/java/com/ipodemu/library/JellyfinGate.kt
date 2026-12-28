@@ -157,6 +157,12 @@ class JellyfinGate(
             avgMs.toLong(), kinds.mapValues { it.value.get() })
     }
 
+    /** As if just made: a test begins with it, or the refusals of the test before still keep this gate closed (it is one for the whole program). */
+    internal fun startOver() = synchronized(lock) {
+        breaker = BreakerState.CLOSED; consecutiveFailures = 0; openUntil = 0L; cooldown = cfg.breakerCooldownMs; probing = false
+        limit = cfg.initialLimit; fastRun = 0; holdUntil = 0L; avgMs = 0.0; lastSampleAt = 0L; failures.set(0)
+    }
+
     /** Current simultaneous-request limit (changes with AIMD). */
     val currentLimit: Int get() = synchronized(lock) { limit }
 

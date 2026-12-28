@@ -379,6 +379,9 @@ class PhoneFitTest {
                 rs = listOf(PhoneFit.screenOf(it, PhoneFit.Ctx(page, app.resources.displayMetrics.density, app.resources.displayMetrics.widthPixels.toFloat(), high.toFloat()))) }
             val all = rs.flatMap { PhoneFit.all(it) }.filter { it.config.getOrNull(SemanticsActions.OnClick) != null && it.config.getOrNull(SemanticsProperties.Disabled) == null
                 && it.boundsInRoot.width > 8 && it.boundsInRoot.height > 8 && it.boundsInRoot.center.y < high && !leave.containsMatchIn(PhoneFit.name(it)) }
+            // (one with only its edge in view comes at the next scroll, whole: of a ⋮ cut off by the player bar the check saw 14 dp of empty rim, where the press shows last,
+            // and called 11 buttons late that answer in the second frame like all others; 28 Dec, 4w0)
+                .filter { it.boundsInRoot.height >= it.size.height * 0.75f && it.boundsInRoot.width >= it.size.width * 0.75f }
             // what lies under the player bar or the tabs is theirs to press, not the row's: its middle belongs to the one drawn last
             return all.filterIndexed { i, b -> all.drop(i + 1).none { o -> o.boundsInRoot.contains(b.boundsInRoot.center) && generateSequence(o.parent) { it.parent }.none { it.id == b.id } } }
         }

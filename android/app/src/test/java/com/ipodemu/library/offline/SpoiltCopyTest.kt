@@ -47,7 +47,7 @@ class SpoiltCopyTest {
     }
     // the clock of a test phone stands still just after its start, so "nobody touched the screen for 3 s" never came: each download waited its longest, 20 s, and only
     // passed when a test before it had moved the clock (25 Dec)
-    init { com.ipodemu.library.tags.UserActivity.last = -60_000 }
+    init { com.ipodemu.library.JellyfinNet.gate.startOver(); com.ipodemu.library.tags.UserActivity.last = -60_000 }
     @After fun close() { server.close(); com.ipodemu.library.tags.UserActivity.last = 0 }
 
     private fun song(id: String, title: String) = Track("$base/Audio/${id.repeat(32)}/stream?static=true", title, "Untagged Lab", "Quiet Album", "Untagged Lab", "", 1, 0, 180_000, 2011, true, null, 0, 0, TrackSource.JELLYFIN)

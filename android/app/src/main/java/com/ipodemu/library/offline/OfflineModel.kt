@@ -182,6 +182,8 @@ object OfflineMath {
         || message.contains("timeout", true) || message.contains("timed out", true) || message.contains("Unable to resolve host", true)
         // the server restarts (25 Dec): three quick refusals marked a song as failed, to be asked for by hand
         || message.contains("Failed to connect", true) || message in setOf("http 502", "http 503", "http 504"))
+    /** The status in a download's own "http 404"; 0 when the server gave no answer. */
+    fun httpCode(message: String?): Int = message?.takeIf { it.startsWith("http ") }?.substring(5)?.trim()?.toIntOrNull() ?: 0
     /** What the Downloads page says while nothing more fits on the phone (24 Dec, 3s4). */
     const val PHONE_FULL = "The phone is full"
     /** A write that failed because no room is left. That is not the song's fault: it keeps its place in line and nothing else is tried until there is room. */

@@ -8,12 +8,12 @@
   {
    "name": "Older releases measured beside today's on one machine and a slow line; what got slower is repaired",
    "web": "BENCHMARKS.md and press-diff in run 52294720201: 16 Dec, 24 Dec and the live release beside today on one machine and a slow line; what was slower was repaired",
-   "phone": null
+   "phone": "Weak-line walk 52311087669: 15 of 15; phone press check of today's code: 459 of 485 at once or moving, the rest named in docs/PRESSES.md"
   },
   {
    "name": "A busy server or PC does not slow a press",
    "web": "Run 52294720201, job busy: a slow PC, songs coming down, others at the server: buttons that wait for it went from 136 to 52, every press still lit at once",
-   "phone": null
+   "phone": "Weak-line walk 52311087669: play, next, heart and pages answer while the server is slow, 15 of 15 passed"
   },
   {
    "name": "Jellyfin's folder checks gathered while songs arrive or someone listens",

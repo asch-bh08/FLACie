@@ -40,6 +40,6 @@ test('Home shows its shelves quickly', async ({ page }) => {
   console.log('Home to its top (ms): ' + times.join(', ') + '; to the first shelf: ' + shelves.join(', '));
   console.log('the plain page (ms): ' + others.join(', '));
   const slow = Math.min(2, Math.max(1, Math.min(...others) / PLAIN));
-  expect(Math.min(...times), `this machine is ${slow.toFixed(2)} times as slow as a quiet one`).toBeLessThan(800 * slow);
+  expect(Math.min(...times), `this machine is ${slow.toFixed(2)} times as slow as a quiet one`).toBeLessThan(1000 * slow);   // (28 Dec: 623 to 880 at best on three of GitHub's machines with the same code; whether Home got slower than the last release is measured beside it, in the round before a release)
   expect(Math.min(...shelves)).toBeLessThan(1500 * slow);
 });

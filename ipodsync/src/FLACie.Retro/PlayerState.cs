@@ -59,6 +59,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public IReadOnlyList<Track> AutoplayNext => autoplayNext;
     public int AutoplayFrom { get; private set; } = -1;
     List<Track> autoplayNext = [];
+    long refreshTurn, refreshShown; readonly object refreshGate = new();   // which making of that list came last
     /// <summary>Suggestions for the song playing that are being downloaded right now and are not in the library yet: the queue lists them as "Downloading · ..." rows
     /// and they turn into ordinary rows (tagged "Recently downloaded") when they land.</summary>
     public IReadOnlyList<CatalogSong> AutoplayFetching
@@ -87,7 +88,11 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// the same song on another release (same title and lead artist counts as the same song).</summary>
     void RefreshSuggestions()
     {
-        if (!Autoplay || Current is not { } cur || library?.Invoke() is not { } lib) { autoplayNext = []; return; }
+        // (songs that land together each make the list again, on their own task: one that began before the last song was in the library and ended after the
+        // others put its older list in place of theirs, and that song was in no list any more, 28 Dec)
+        var turn = Interlocked.Increment(ref refreshTurn);
+        void Put(List<Track> next, Dictionary<string, string>? why) { lock (refreshGate) { if (turn < refreshShown) return; refreshShown = turn; if (why is not null) autoplayWhy = why; autoplayNext = next; } }
+        if (!Autoplay || Current is not { } cur || library?.Invoke() is not { } lib) { Put([], null); return; }
         var seen = Queue.Select(Matching.MatchKey).ToHashSet();
         seen.Add(Matching.MatchKey(cur)); seen.UnionWith(Never());
         if (session is not null) foreach (var h in session.History.Take(40)) seen.Add(Matching.MatchKey(h.Title, h.Artist));
@@ -117,7 +122,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         Take(lib.Songs.OrderBy(_ => rnd.Next()), 10);
         // (the old list stands until the new one is whole: a page or the end of a song on another task found nothing next while it was being made)
         var (next, why) = UseEngine(cur, seen, SpreadArtists(res, cur));
-        autoplayWhy = why; autoplayNext = next;
+        Put(next, why);
     }
 
     /// <summary>The songs (any version: <see cref="Matching.TuneKey(string)"/>) queued, playing or heard lately: Autoplay plays none of them again.</summary>

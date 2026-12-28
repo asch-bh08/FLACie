@@ -58,7 +58,7 @@ import { PAGES, pagesForFiles, changedFiles } from './pages.mjs';
 import { collect, sizeFaults } from './sizes.mjs';
 import { better, moved, tries, unhurt, write } from './fix.mjs';
 import { collectMore, harden, moreFaults, roleFaults, soften, STATE_KINDS, tokenNames } from './judge.mjs';
-import { keyOf, readKnown, writeKnown } from './known.mjs';
+import { isKnown, readKnown, writeKnown } from './known.mjs';
 import { fixTokens } from './tokens.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -216,7 +216,7 @@ async function webSweep() {
 
   for (const f of roleFaults(roles)) found.push(f);
   if (flag('baseline')) console.log(`baseline.txt: ${writeKnown(KNOWN, found)} known`);
-  const known = readKnown(KNOWN), old = found.filter((f) => known.has(keyOf(f))), fresh = found.filter((f) => !known.has(keyOf(f)));
+  const known = readKnown(KNOWN), old = found.filter((f) => isKnown(known, f)), fresh = found.filter((f) => !isKnown(known, f));
   const lines = report(fresh).concat(look);
   if (!flag('gate')) for (const l of report(old)) console.log(l.line.replace(/^fit: /, 'fit: known '));
   if (old.length) console.log(`known: ${report(old).length} in baseline.txt, not counted`);

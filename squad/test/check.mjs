@@ -1,6 +1,6 @@
 // The one test command. Prints a few lines, whatever happens inside.
 //   node squad/test/check.mjs            what this branch changes: on GitHub's machines (nothing runs here), waits for the answer
-//   node squad/test/check.mjs --full     every test there (web, unit, phone unit): before a deploy or a beta
+//   node squad/test/check.mjs --full --release     every test there (web, unit, phone unit): once, before a phone beta. Not for a website update: what it changes is tested without --full
 //   node squad/test/check.mjs --round    the round before a release (4u2): every page, button and an hour of radio beside the live website; start it with --full, it needs about an hour
 //   node squad/test/check.mjs --here [spec ...]   on this PC, for quick rounds while writing (at most 6 specs; the web app is rebuilt only when its code changed)
 //     --only="part of a test's name"   just those tests of the specs, while repairing one: the whole spec still has to pass before it lands
@@ -57,6 +57,7 @@ export const busy = (on, kind, now = Date.now()) => `NOT STARTED: your ${kind} r
 
 async function onGitHub() {
   if (git(['status', '--porcelain', '--untracked-files=no', '--', ...AREAS]).out.trim()) throw new Refused('commit your changes first: GitHub tests commits', 2);
+  if (flag('full') && !flag('release') && !flag('round')) throw new Refused('every test takes about an hour of GitHub\'s machines: leave --full out and only what this branch changes is tested. Before a phone beta: --full --release');
   const sha = git(['rev-parse', 'HEAD']).out.trim(), kind = flag('full') ? 'full' : 'touched', branch = `test/${account}/${kind}`;
   const code = createHash('sha256').update(kind + AREAS.map((a) => git(['rev-parse', `HEAD:${a}`], { must: false }).out).join()).digest('hex').slice(0, 24), pass = path.join(run, 'passed.json');
   const passed = fs.existsSync(pass) ? JSON.parse(fs.readFileSync(pass, 'utf8')) : {}; if (passed[code]) { console.log(`PASSED before on this very code (${passed[code]})`); return 0; }

@@ -1,0 +1,34 @@
+{
+ "parts": [
+  {
+   "name": "Open, album, song, Next and half a minute of listening measured on Wi-Fi, 5G, 4G and a weak line",
+   "web": "4q2-mobile-lines.spec, green in run 52249287854 (28 Dec)",
+   "phone": null
+  },
+  {
+   "name": "A change between Wi-Fi and mobile, a cut and 20 seconds without signal: the song goes on by itself",
+   "web": "4q2-mobile-lines.spec, green in run 52249287854 (28 Dec)",
+   "phone": null
+  },
+  {
+   "name": "Data: a page or a start with nothing new fetches little",
+   "web": "4q2-mobile-lines.spec, green in run 52249287854 (28 Dec)",
+   "phone": "AccountTripsTest: a start with nothing changed reads the account once and writes nothing, green in run 52249287854"
+  },
+  {
+   "name": "Battery: nothing keeps asking while a song plays",
+   "web": "4q2-mobile-lines.spec, green in run 52249287854 (28 Dec)",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

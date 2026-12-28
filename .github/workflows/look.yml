@@ -36,6 +36,48 @@ jobs:
           grep -E '^(FAILED|web:)|broke' /tmp/fit.txt | cut -c1-240 | head -30; test -n "$(ls /tmp/fit/shots)"
       - uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.which }}-${{ matrix.size }}", path: /tmp/fit/shots, retention-days: 3 }
+  # the phone's pages: the newest beta (twice, so what moves by itself is known) and today's app on one emulator
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env: { GH_TOKEN: "${{ github.token }}", ANDROID_AVD_HOME: /tmp/avd, PAGES: "home,library,search,settings,songs,albums,album,artist,playlists,liked,radio,playing" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          mkdir -p /tmp/apk; T=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" -q '.[0].tag_name'); gh release download "$T" -p '*.apk' -O /tmp/apk/old.apk; echo "beside $T"
+          cd android && chmod +x gradlew && ./gradlew :app:assembleRelease -q > /tmp/build.txt 2>&1 || { grep -E '^e: |error' /tmp/build.txt | head -8; exit 1; }
+          cp app/build/outputs/apk/release/*.apk /tmp/apk/new.apk; ls -l /tmp/apk; ./gradlew --stop > /dev/null
+          cd ../ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - name: Start the emulator
+        timeout-minutes: 15
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          mkdir -p $ANDROID_AVD_HOME; B=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $B/sdkmanager --licenses > /dev/null || true
+          $B/sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo no | $B/avdmanager create avd -n look -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
+          nohup $ANDROID_HOME/emulator/emulator -avd look -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect -memory 4096 -cores 4 > /tmp/emu.log 2>&1 < /dev/null &
+          A=$ANDROID_HOME/platform-tools/adb
+          for i in $(seq 1 150); do [ "$(timeout 10 $A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do $A shell settings put global $s 0; done
+          $A shell settings put system screen_off_timeout 2147483647; $A shell svc power stayon true; $A shell input keyevent KEYCODE_WAKEUP; $A shell wm dismiss-keyguard
+          # the same clock, battery and signal at the top of every picture
+          $A shell settings put global sysui_demo_allowed 1; for c in "enter" "clock -e hhmm 1200" "battery -e level 100 -e plugged false" "network -e wifi show -e level 4 -e mobile hide" "notifications -e visible false"; do $A shell am broadcast -a com.android.systemui.demo -e command $c > /dev/null; done
+      - name: Walk
+        run: |
+          A=$ANDROID_HOME/platform-tools/adb
+          for w in old old2 new; do mkdir -p /tmp/$w; $A uninstall app.flacie > /dev/null 2>&1 || true; $A install -r /tmp/apk/${w%2}.apk | tail -1; sleep 8
+            timeout 900 node ipodsync/tools/loadtest/phone-pages-android.mjs --adb "$A" --shots /tmp/$w --pages "$PAGES" --name 1-phone-1080x2400 2>&1 | cut -c1-300 || true; done
+          code=0; node ipodsync/tools/fit/look-diff.mjs --old /tmp/old --old2 /tmp/old2 --new /tmp/new --out /tmp/look --side phone > /tmp/look.txt 2>&1 || code=$?
+          cat /tmp/look.txt; grep -E 'NOBODY ASKED|^FAILED' /tmp/look.txt | head -20 | cut -c1-240 | sed 's/^/::error title=look, phone::/' || true; echo "::notice title=look, phone::$(tail -1 /tmp/look.txt | cut -c1-200)"
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: look-phone, path: /tmp/look, retention-days: 7 }
   # every button of every page pressed on the last release and on today's code, on the same slow line
   press:
     runs-on: ubuntu-latest
@@ -102,7 +144,7 @@ jobs:
         with: { node-version: 22 }
       - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
       - uses: actions/download-artifact@v4
-        with: { path: /tmp/all }
+        with: { path: /tmp/all, pattern: "shots-*" }
       - run: |
           for w in old old2 new; do mkdir -p /tmp/$w; cp /tmp/all/shots-$w-*/*.png /tmp/$w/; done
           code=0; node ipodsync/tools/fit/look-diff.mjs --old /tmp/old --old2 /tmp/old2 --new /tmp/new --out /tmp/look > /tmp/look.txt 2>&1 || code=$?

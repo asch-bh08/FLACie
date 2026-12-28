@@ -1,5 +1,5 @@
 // Every page of the last release beside today's: which pages look different, and where (4u2). fit.mjs --look-shots takes the pictures, this compares them.
-//   node ipodsync/tools/fit/look-diff.mjs --old <shots of the last release> --old2 <the same, a second walk> --new <today's shots> --out <dir> [--asked look-asked.json]
+//   node ipodsync/tools/fit/look-diff.mjs --old <shots of the last release> --old2 <the same, a second walk> --new <today's shots> --out <dir> [--asked look-asked.json] [--side phone]
 // The release is walked twice: what differs between those two moves by itself (a clock, a chart) and is left out. The window is looked at in squares of
 // 12 px, so a small mark that turned white counts as much as a whole page. A page named in look-asked.json changed because it was asked for: shown, not red.
 // Out: changed/<picture>.png (last release | today, the changed squares framed), index.html with all of them. Exit 1 = a difference nobody asked for.
@@ -45,7 +45,7 @@ async function beside([a, b, tiles, cols, TILE]) {
 async function main() {
   const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; }, here = path.dirname(fileURLToPath(import.meta.url));
   const [old, old2, now, out] = [arg('old'), arg('old2'), arg('new'), arg('out', 'look')], askedFile = arg('asked', path.join(here, 'look-asked.json'));
-  const asked = fs.existsSync(askedFile) ? JSON.parse(fs.readFileSync(askedFile, 'utf8')).pages ?? {} : {};
+  const asked = fs.existsSync(askedFile) ? JSON.parse(fs.readFileSync(askedFile, 'utf8'))[arg('side') === 'phone' ? 'phone' : 'pages'] ?? {} : {};
   const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
   fs.mkdirSync(path.join(out, 'changed'), { recursive: true });
   const was = new Set(fs.readdirSync(old).filter(named)), is = fs.readdirSync(now).filter(named), both = is.filter((f) => was.has(f));

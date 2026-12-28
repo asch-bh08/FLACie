@@ -13,7 +13,7 @@ class DjPlaylistEdits(private val ud: UserData) {
     fun add(name: String, paths: List<String>) {
         if (name.isBlank()) return
         val p = findOrMake(name)
-        for (path in paths) ud.addToPlaylist(p.id, path)
+        ud.addToPlaylist(p.id, paths)
     }
 
     /** Takes [paths] out of [name]; nothing happens when there is no such playlist. */

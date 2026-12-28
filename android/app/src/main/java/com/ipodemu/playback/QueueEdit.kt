@@ -80,11 +80,11 @@ object QueueEdit {
      *  (the player's own shuffle put Autoplay's songs at random places, some already passed, and the music stopped). */
     fun appendOrder(order: IntArray, added: Int): IntArray = IntArray(order.size + added) { if (it < order.size) order[it] else it }
 
-    /** The play order after one song was put in the list at [at], to play right after the song that is at [current] (which stands before [at]): "Play next" with
+    /** The play order after [count] songs were put in the list from [at] on, to play right after the song that is at [current] (which stands before [at]): "Play next" with
      *  shuffle on (the player's own shuffle put it at a random place, some already passed, 3r9). */
-    fun nextOrder(order: IntArray, current: Int, at: Int): IntArray {
-        val moved = order.map { if (it >= at) it + 1 else it }.toMutableList()
-        moved.add(moved.indexOf(current) + 1, at)
+    fun nextOrder(order: IntArray, current: Int, at: Int, count: Int = 1): IntArray {
+        val moved = order.map { if (it >= at) it + count else it }.toMutableList()
+        moved.addAll(moved.indexOf(current) + 1, (at until at + count).toList())
         return moved.toIntArray()
     }
 

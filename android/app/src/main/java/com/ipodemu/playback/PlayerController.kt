@@ -709,7 +709,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         override fun upNext(list: List<Track>, replace: Boolean) {
             // (on shuffle the songs still to come are not the ones after it in the list: 4i7)
             if (replace) clearUpNext()
-            list.asReversed().forEach { addNext(it) }
+            addNext(list)
         }
         override fun next() = this@PlayerController.next()
         override fun pause() = this@PlayerController.pause()
@@ -855,7 +855,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val plays = try { val l = App.of(ctx).userData.playLog; synchronized(l) { l.toList() } } catch (_: Exception) { emptyList() }
         if (plays.isEmpty()) return { 1.0 }
         val scores = ShuffleLean.scores(plays, System.currentTimeMillis())
-        return { i -> track(i)?.let { t -> ShuffleLean.weight(scores[com.ipodemu.library.matchKey(t.title, t.artist)]) } ?: 1.0 }
+        return { i -> track(i)?.let { t -> ShuffleLean.weight(scores[t.matchKey]) } ?: 1.0 }
     }
 
     fun reshuffle(fromStart: Boolean) {
@@ -1470,9 +1470,27 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** Tracks currently queued, in queue order (not shuffle order). */
-    fun queueTracks(): List<Track> = List(exo.mediaItemCount) { (exo.getMediaItemAt(it).localConfiguration?.tag as? Track)?.let(::fresh) }.filterNotNull()
+    fun queueTracks(): List<Track> {
+        val timeline = exo.currentTimeline
+        freshen()
+        queueKept?.let { if (it.first === timeline) return it.second }
+        return List(exo.mediaItemCount) { (exo.getMediaItemAt(it).localConfiguration?.tag as? Track)?.let(::freshKept) }.filterNotNull().also { queueKept = timeline to it }
+    }
+    // One edit of the queue asked for all its songs four times over, each looked up in the library again (4l1). The player gives every change of its list a new
+    // timeline, so the list made for one stands until the next; the songs looked up stand until the library or its fixes change, or another queue starts.
+    // (main thread only, as the player itself)
+    private var queueKept: Pair<Any, List<Track>>? = null
+    private val freshOf = java.util.IdentityHashMap<Track, Track>()
+    private var freshFor: List<Any>? = null
+    private fun freshen() {
+        val lib = App.of(ctx).library; val f = freshFor
+        val list: Any = lib.jellyfinTracks; val loaded = lib.loaded; val fixes = com.ipodemu.library.LibraryFixes.version
+        if (f != null && f[0] === list && f[1] == loaded && f[2] == fixes && f[3] == queueGen) return
+        freshFor = listOf(list, loaded, fixes, queueGen); freshOf.clear(); queueKept = null
+    }
+    private fun freshKept(t: Track): Track = freshOf[t] ?: fresh(t).also { freshOf[t] = it }
     /** Up to [n] queue songs from place [from] (a window, without building the whole queue: a library of 10,000 was rebuilt on the main thread). */
-    fun queueWindow(from: Int, n: Int): List<Track> { val end = minOf(exo.mediaItemCount, from + n); return (from.coerceAtLeast(0) until end).mapNotNull { (exo.getMediaItemAt(it).localConfiguration?.tag as? Track)?.let(::fresh) } }
+    fun queueWindow(from: Int, n: Int): List<Track> { freshen(); val end = minOf(exo.mediaItemCount, from + n); return (from.coerceAtLeast(0) until end).mapNotNull { (exo.getMediaItemAt(it).localConfiguration?.tag as? Track)?.let(::freshKept) } }
 
     /** While in a Jam, the transport and queue actions go to the group (which then drives this player) instead. */
     interface Interceptor {
@@ -1485,12 +1503,16 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** Loaded and able to play at once (a Jam waits for this before telling the group it is ready). */
     val buffered: Boolean get() = exo.playbackState == Player.STATE_READY
 
-    fun addNext(t: Track) {
-        if (interceptor?.enqueue(t, true) == true) return
-        if (!hasQueue) { play(listOf(t), 0, shuffle = false); return }
+    fun addNext(t: Track) = addNext(listOf(t))
+    /** Several songs right after this one, in their order: one change of the queue, not one per song (4l1: "Play next" on a long playlist stood still while
+     *  the whole queue was gone through again for every song). */
+    fun addNext(list: List<Track>) {
+        val mine = if (interceptor == null) list else list.asReversed().filter { interceptor?.enqueue(it, true) != true }.asReversed()
+        if (mine.isEmpty()) return
+        if (!hasQueue) { play(mine, 0, shuffle = false); return }
         val before = if (exo.shuffleModeEnabled) playOrderNow() else null; val cur = exo.currentMediaItemIndex
-        exo.addMediaItem(cur + 1, item(t))
-        if (before != null) setShuffleOrderQuiet(QueueEdit.nextOrder(before, cur, cur + 1))   // on shuffle too it is the next one, not somewhere among the rest
+        exo.addMediaItems(cur + 1, mine.map(::item))
+        if (before != null) setShuffleOrderQuiet(QueueEdit.nextOrder(before, cur, cur + 1, mine.size))   // on shuffle too it is the next one, not somewhere among the rest
         queueChanged()
     }
 
@@ -1519,12 +1541,15 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** Called as a song starts when at most one more is queued after it (Autoplay fills the queue). */
     var onQueueLow: (() -> Unit)? = null
 
-    fun addToQueue(t: Track) {
-        if (interceptor?.enqueue(t, false) == true) return
-        if (!hasQueue) { play(listOf(t), 0, shuffle = false); return }
+    fun addToQueue(t: Track) = addToQueue(listOf(t))
+    /** Several songs at the end, in their order, as one change (see [addNext]). */
+    fun addToQueue(list: List<Track>) {
+        val mine = if (interceptor == null) list else list.filter { interceptor?.enqueue(it, false) != true }
+        if (mine.isEmpty()) return
+        if (!hasQueue) { play(mine, 0, shuffle = false); return }
         val before = if (exo.shuffleModeEnabled) playOrderNow() else null
-        exo.addMediaItem(item(t))
-        if (before != null) setShuffleOrderQuiet(QueueEdit.appendOrder(before, 1))   // on shuffle too it plays after everything already there
+        exo.addMediaItems(mine.map(::item))
+        if (before != null) setShuffleOrderQuiet(QueueEdit.appendOrder(before, mine.size))   // on shuffle too it plays after everything already there
         queueChanged()
     }
 

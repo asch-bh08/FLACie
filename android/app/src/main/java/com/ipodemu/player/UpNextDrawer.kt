@@ -70,7 +70,7 @@ fun saveQueueAsPlaylist(app: App) {
     }
     val name = queuePlaylistName(app.player.contextName, app.userData.playlists.toList().map { it.name })
     val pl = app.userData.createPlaylist(name)
-    for (t in songs) app.userData.addToPlaylist(pl.id, t.path)
+    app.userData.addToPlaylist(pl.id, songs.map { it.path })
     app.ui.say("Saved the queue as “$name”")
 }
 

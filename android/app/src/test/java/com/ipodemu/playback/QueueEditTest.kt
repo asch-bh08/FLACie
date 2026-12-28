@@ -12,6 +12,15 @@ import org.junit.Test
 class QueueEditTest {
     private fun ids(n: Int) = List(n) { it * 10 }   // songs are told apart by value, not by index
 
+    /** 4l1: several songs put in at once play in the order one-by-one gave ("Play next" on a page, shuffle on). */
+    @Test fun severalNextAtOnceAreAsOneByOne() {
+        val order = intArrayOf(3, 1, 4, 0, 2); val current = 1
+        var one = order; repeat(3) { one = QueueEdit.nextOrder(one, current, current + 1) }
+        val all = QueueEdit.nextOrder(order, current, current + 1, 3)
+        assertArrayEquals(intArrayOf(6, 1, 2, 3, 4, 7, 0, 5), all); assertArrayEquals(one, all)
+        var end = order; repeat(3) { end = QueueEdit.appendOrder(end, 1) }; assertArrayEquals(end, QueueEdit.appendOrder(order, 3))
+    }
+
     // ---- move ------------------------------------------------------------------------------------------------------------------
 
     @Test fun movingTheCurrentSongCarriesTheCurrentIndexWithIt() {

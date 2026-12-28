@@ -236,7 +236,7 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
         post {
             val d = app.userData
             val id = (d.playlists.firstOrNull { !it.theirs && it.name == RetroWords.ON_THE_GO } ?: d.createPlaylist(RetroWords.ON_THE_GO)).id
-            for (p in paths) d.addToPlaylist(id, p)
+            d.addToPlaylist(id, paths)
         }
     }
 

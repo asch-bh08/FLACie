@@ -296,7 +296,7 @@
     if (retro(from) || retro(location.pathname)) { heroFrom = null; drop(); return; }
     lit(); if (vtOK() && !shown) keepSoon(url); else keep(url, high);
     const hero = heroFrom && performance.now() - heroAt < 1500 && visible(heroFrom) ? heroFrom : null;
-    heroFrom = null; firstUntil = 0;
+    heroFrom = null; firstUntil = 0; drawn = 0;
     if (document.querySelector(".np")) { drop(); return; }
     // no view transitions in this browser: the page's parts arrive as soon as the new page is put in (before it is drawn)
     M.slideFrom?.(from);
@@ -742,7 +742,7 @@
 
   // one watcher for all of it; each change list is gone through once, reads before writes
   new MutationObserver(muts => {
-    if (!on()) { snap = null; arriveAt = 0; firstUntil = 0; return; }
+    if (!on()) { snap = null; arriveAt = 0; firstUntil = 0; drawn = 0; return; }
     const pops = [], svgs = new Set(), segs = new Map(), morphs = new Set(), hearts = [];
     let listTouched = false, arrive = false;
     const anyMorph = morphLive.length > 0;

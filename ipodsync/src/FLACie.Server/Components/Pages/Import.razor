@@ -145,7 +145,7 @@
 
     static string StateText(ImportJob j) => j.State switch
     {
-        "running" => j.Failed > 0 ? $"working, {j.Failed} not found" : "working",
+        "running" => (j.Total > 0 ? $"{j.Finished * 100 / j.Total} % done" : "working") + (j.Failed > 0 ? $", {j.Failed} not found" : ""),
         "waiting" => "waiting for free space",
         "done" => j.Failed > 0 ? $"{j.Failed} not found" : "finished",
         _ => j.State,

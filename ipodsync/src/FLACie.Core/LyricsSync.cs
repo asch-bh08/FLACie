@@ -183,6 +183,14 @@ public static class LyricsSync
         return 2.0 * x.Count(y.Remove) / all;
     }
 
+    /// <summary>Whisper made out too few of the song's words to say anything about its lyrics (chopped or buried singing; Bangarang: 28 Dec, 4x2): less than half as
+    /// many different words as the lyrics have. Lyrics are then not called wrong for not being heard; they keep their own times.</summary>
+    public static bool HardlyHeard(IReadOnlyList<LyricLine> own, IReadOnlyList<LyricLine> heard)
+    {
+        static int Different(IReadOnlyList<LyricLine> l) => l.SelectMany(x => Words(x.Text)).Distinct().Count();
+        return Different(heard) * 2 < Different(own);
+    }
+
     static IEnumerable<(int Line, long Offset)> Near(Dictionary<long, List<(int Line, long Offset)>> byBin, long b) =>
         new[] { b - 1, b, b + 1 }.SelectMany(k => byBin.TryGetValue(k, out var l) ? l : []);
 

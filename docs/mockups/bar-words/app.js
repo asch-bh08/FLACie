@@ -12,9 +12,9 @@ if(V==='a'){const b=ph?44:42,x=W-(3*b+12);for(let i=0;i<6;i++)S[i]=[x+(i%3)*(b+6
 if(V==='b'){row(6,0,ph?0:-62,w6,52);words=[0,ph?62:0,W,60];H=ph?122:60}
 if(V==='c'){const w=(W-20)/3;row(3,0,ph?0:-56,w,46);row(3,3,ph?126:70,w,46);words=[0,ph?56:0,W,60];H=ph?172:60}
 if(V==='d'){const w=(W-30)/4,b=56;row(4,0,ph?0:-62,w,52);row(2,4,ph?62:0,b,60,10,W-2*b-10);words=[0,ph?62:0,W-2*b-20,60];H=ph?122:60}
-if(V==='e'){if(W>400){const b=36;row(6,0,12,b,36,5,W-6*b-25);words=[0,0,W-6*b-35,60]}else{row(6,0,ph?70:-50,w6,44);words=[0,0,W,60];H=ph?114:60}}
+if(V==='e'){if(W>350){const b=36;row(6,0,12,b,36,5,W-6*b-25);words=[0,0,W-6*b-35,60]}else{row(6,0,ph?70:-50,w6,44);words=[0,0,W,60];H=ph?114:60}}
 return{S,words,H}}
-function place(){const g=el('.grp.r');if(!g)return;const p=spots(g.clientWidth,!!who),put=(e,[x,y,w,h])=>{e.style.cssText+=`;left:${x}px;top:${y}px;width:${w}px;height:${h}px`};g.style.height=p.H+'px';$$('.b',g).forEach((b,i)=>put(b,p.S[i]));put(el('.words'),p.words)}
+function place(){const g=el('.grp.r');if(!g)return;const p=spots(g.clientWidth,!!who),put=(e,[x,y,w,h])=>{e.style.cssText+=`;left:${x}px;top:${y}px;width:${w}px;height:${h}px`};g.style.height=p.H+'px';$$('.b',g).forEach((b,i)=>put(b,p.S[i]));const m=el('.grp.m'),free=!ph&&who?Math.max(0,Math.min(150,g.getBoundingClientRect().left-m.getBoundingClientRect().right-40)):0;p.words[0]-=free;p.words[2]+=free;put(el('.words'),p.words)}
 function talk(w){who=w;const s=el('.words'),g=el('.grp.r');if(!s)return;g.classList.toggle('talk',!!w);if(w){s.classList.toggle('you',w==='you');s.classList.toggle('dj',w==='dj')}el('[data-k=mic]').classList.toggle('on',w==='you');el('[data-k=dj]').classList.toggle('on',w==='dj');place()}
 function clear(){$$('.tx',app).forEach((x)=>{x.textContent='';x.style.transform=''})}
 const wait=(f,ms)=>{clearTimeout(t);t=setTimeout(f,ms*slow)};

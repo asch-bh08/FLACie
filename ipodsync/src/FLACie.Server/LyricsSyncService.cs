@@ -197,7 +197,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
                 return m.Lines.Count > 0 ? new Lyrics(m.Lines, true, l.Source)
                     : Made(s, t) is not { } made ? null : LyricsSync.SoundsRight(l.Lines, made.Lines) ? new Lyrics([.. l.Lines], true, l.Source)
                     // never the misheard words themselves in place of lyrics that are known (4p6): the song's own words at the times heard, or plain ones
-                    : LyricsSync.InOwnWords(l.Lines, made.Lines) is { } mine ? new Lyrics(mine, true, l.Source) : null;
+                    : LyricsSync.InOwnWords(l.Lines, made.Lines) is { } mine ? new Lyrics(mine, true, l.Source)
+                    // hardly a word made out: that says nothing against the lyrics, they follow the song at their own times (4x2)
+                    : LyricsSync.HardlyHeard(l.Lines, made.Lines) && !LyricsTiming.RunsPastEnd(l.Lines, t.DurationMs) ? new Lyrics([.. l.Lines], true, l.Source) : null;
         }
         catch (Exception) { }
         if (whisper is null || !Wrong(t) || t.DurationMs <= 0 || t.DurationMs > MadeLongest.TotalMilliseconds) return null;

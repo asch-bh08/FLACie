@@ -17,10 +17,11 @@ public class AutoplayFetchTests
     sealed class Planner(List<CatalogSong> related) : IAutoplayPlanner
     {
         public readonly List<CatalogSong> Wanted = [];
+        public Action Landed = () => { };
         public readonly TaskCompletionSource Asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task<List<CatalogSong>> RelatedAsync(Track seed, CancellationToken ct = default) => Task.FromResult(related);
         public IReadOnlyList<CatalogSong> Fetching(UserSession s, IEnumerable<CatalogSong> suggested) => [];
-        public void Prefetch(UserSession s, IEnumerable<CatalogSong> wanted, int max, Action onEach) { Wanted.AddRange(wanted.Take(max)); Asked.TrySetResult(); }
+        public void Prefetch(UserSession s, IEnumerable<CatalogSong> wanted, int max, Action onEach) { Landed = onEach; Wanted.AddRange(wanted.Take(max)); Asked.TrySetResult(); }
     }
 
     sealed class Dj : IDjService
@@ -47,5 +48,25 @@ public class AutoplayFetchTests
         await p.Play(songs, 3);
         await Task.WhenAny(planner.Asked.Task, Task.Delay(5000));
         Assert.Equal(["Fetch Me One", "Fetch Me Two"], planner.Wanted.Select(w => w.Title));
+    }
+
+    [Fact]
+    public async Task Songs_that_land_together_are_all_in_the_list_whichever_ends_last()
+    {
+        var songs = Enumerable.Range(0, 4).Select(T).ToList();
+        Track Got(int n, string title) => T(n) with { Title = title };
+        var planner = new Planner([new("A", "Fetch Me One", "X", null, 100_000, 1, 1), new("A", "Fetch Me Two", "X", null, 100_000, 2, 1)]);
+        var p = new PlayerState(new Js()); var lib = new Library(songs);
+        using var began = new ManualResetEventSlim(); using var go = new ManualResetEventSlim(); var hold = false;
+        p.SetPlanner(new UserSession("jellyfin", null, null), planner); p.SetLibrary(() => lib);
+        p.SetRelated(_ => { if (hold) { hold = false; began.Set(); go.Wait(5000); } return []; });
+        await p.Play(songs, 3);
+        await Task.WhenAny(planner.Asked.Task, Task.Delay(5000));
+        // the first one lands, and its list is still being made when the second one lands and is ready with its own
+        lib = new Library([.. songs, Got(11, "Fetch Me One")]); hold = true;
+        var first = Task.Run(planner.Landed); Assert.True(began.Wait(5000));
+        lib = new Library([.. songs, Got(11, "Fetch Me One"), Got(12, "Fetch Me Two")]); planner.Landed();
+        go.Set(); await first;
+        Assert.Equal(["Fetch Me One", "Fetch Me Two"], p.AutoplayNext.Select(t => t.Title).Where(t => t.StartsWith("Fetch")).Order());
     }
 }

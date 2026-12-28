@@ -18,7 +18,8 @@ async function signIn(page: Page) {
 // a page is read once it is live: the copy drawn first by the server is replaced when the live connection starts
 async function live(page: Page, url: string) {
   const ws = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 });
-  await page.goto(url);
+  // (the page before may still be finishing a move of its own, which stops this one: asked again then, 28 Dec)
+  await page.goto(url).catch((e) => { if (!/ERR_ABORTED/.test(String(e))) throw e; return page.goto(url); });
   await ws; await page.waitForTimeout(800);
 }
 

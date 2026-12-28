@@ -36,12 +36,12 @@ async function openCounting(page: Page, context: BrowserContext, path: string) {
   return bytes;
 }
 
-// the grid's rows as drawn: how many tiles each row holds, and the columns the page's own layout makes
+// the grid's rows as laid out (offsetTop: a tile that grows under the mouse or is still coming in has its drawn top elsewhere): how many tiles each row holds, and the columns the page's own layout makes
 const rowsOf = (page: Page) => page.evaluate(() => {
   const g = document.querySelector('.grid') as HTMLElement;
   const cols = getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length;
   const tops = new Map<number, number>();
-  for (const c of g.querySelectorAll(':scope > .card')) { const t = Math.round(c.getBoundingClientRect().top + scrollY); tops.set(t, (tops.get(t) || 0) + 1); }
+  for (const c of g.querySelectorAll(':scope > .card')) { const t = (c as HTMLElement).offsetTop; tops.set(t, (tops.get(t) || 0) + 1); }
   return { cols, rows: [...tops.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]) };
 });
 

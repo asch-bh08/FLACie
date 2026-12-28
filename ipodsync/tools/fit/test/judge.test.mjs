@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { collectMore, moreFaults, roleFaults, harden, soften, tokenNames } from '../judge.mjs';
-import { keyOf, readKnown, writeKnown } from '../known.mjs';
+import { isKnown, keyOf, readKnown, writeKnown } from '../known.mjs';
 import { swap, roleSizes } from '../tokens.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -61,6 +61,12 @@ test('known faults: numbers do not matter, another one is new', () => {
   assert.equal(writeKnown(file, [f, { kind: 'broke', detail: 'x' }]), 1);
   assert.ok(readKnown(file).has(keyOf({ ...f, detail: 'div.cover "A" is 90x90, the others beside it 100x100' })));
   assert.ok(!readKnown(file).has(keyOf({ ...f, detail: 'div.cover "B" is 120x120, the others beside it 150x150' })));
+});
+test('a heading that grows with the window is known between its two ends, not outside them', () => {
+  const known = new Map([["text-token | h2.x is 24-34px, none of the app's text sizes", 'why']]);
+  const f = (sel, px) => ({ kind: 'text-token', detail: `${sel} "A" is ${px}px, none of the app's text sizes` });
+  assert.deepEqual([24, 25, 34, 23, 35].map((px) => isKnown(known, f('h2.x', px))), [true, true, true, false, false]);
+  assert.ok(!isKnown(known, f('h2.y', 28)));
 });
 test('a number becomes its role token only where the rule names the role', () => {
   const sizes = roleSizes([':root { --k-type-meta: 13px; --k-type-meta-family: Archivo; --k-type-title: 34px; }']);

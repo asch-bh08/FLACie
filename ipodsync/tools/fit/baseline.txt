@@ -41,7 +41,7 @@ text-role | p.sub is 15px here, 11px elsewhere | one role in two sizes: needs a 
 text-role | span.track-title is 14px here, 15px elsewhere | one role in two sizes: needs a choice of look
 text-token | h1 is 20px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1 is 22px, none of the app's text sizes | a heading size of its own: needs a choice of look
-text-token | h1 is 32px, none of the app's text sizes | a heading size of its own: needs a choice of look
+text-token | h1 is 30-44px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1 is 50px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1 is 52px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h1.k-title is 32px, none of the app's text sizes | a heading size of its own: needs a choice of look
@@ -50,19 +50,14 @@ text-token | h1.k-title is 76px, none of the app's text sizes | a heading size o
 text-token | h1.k-title is 79px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2 is 20px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2 is 22px, none of the app's text sizes | a heading size of its own: needs a choice of look
-text-token | h2 is 27px, none of the app's text sizes | a heading size of its own: needs a choice of look
-text-token | h2 is 33px, none of the app's text sizes | a heading size of its own: needs a choice of look
+text-token | h2 is 26-34px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2.dv-song is 40px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2.dv-song is 48px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2.dv-song is 60px, none of the app's text sizes | a heading size of its own: needs a choice of look
-text-token | h2.htri-title is 24px, none of the app's text sizes | a heading size of its own: needs a choice of look
-text-token | h2.htri-title is 27px, none of the app's text sizes | a heading size of its own: needs a choice of look
-text-token | h2.htri-title is 28px, none of the app's text sizes | a heading size of its own: needs a choice of look
+text-token | h2.htri-title is 24-34px, none of the app's text sizes | a heading size of its own: needs a choice of look
 text-token | h2.imp-title is 18px, none of the app's text sizes | a heading size of its own: needs a choice of look
-text-token | h2.k-h2 is 27px, none of the app's text sizes | a heading size of its own: needs a choice of look
-text-token | h2.k-h2 is 33px, none of the app's text sizes | a heading size of its own: needs a choice of look
-text-token | h2.k-h2.radio-up is 27px, none of the app's text sizes | a heading size of its own: needs a choice of look
-text-token | h2.k-h2.radio-up is 33px, none of the app's text sizes | a heading size of its own: needs a choice of look
+text-token | h2.k-h2 is 26-34px, none of the app's text sizes | a heading size of its own: needs a choice of look
+text-token | h2.k-h2.radio-up is 26-34px, none of the app's text sizes | a heading size of its own: needs a choice of look
 unequal | div.htri-acts.under: button.ocap-act.primary "Play" is #px high, the others in the row #px | buttons of two sizes: needs a layout choice
 unequal | section.lib-more: div.lib-section "Radio" is #px high, the others in the row #px | buttons of two sizes: needs a layout choice
 unequal | section.lib-more: div.lib-section "Together" is #px high, the others in the row #px | buttons of two sizes: needs a layout choice

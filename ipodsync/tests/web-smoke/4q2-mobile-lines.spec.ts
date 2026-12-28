@@ -62,7 +62,7 @@ for (const how of ['move', 'song', 'cut', 'gone'] as const) {
       expect(worst, 'silence').toBeLessThan({ move: 9_000, song: 9_000, cut: 5_000, gone: 20_000 }[how]);
       expect(still, 'and it plays at the end').toBeLessThan(2_000);
       const songs = line.counted().paths.filter((p: string) => /\/stream\?/.test(p) && !/pre=1/.test(p)); console.log(`${how}: asked since ${songs.length}`);
-      if (how === 'move' || how === 'song') expect(songs.length, 'opened again, not over and over').toBeLessThan(6);
+      if (how === 'move' || how === 'song') expect(songs.length, `opened again, not over and over: ${songs.join(' | ')}`).toBeLessThan(6);
     } finally { await page.close(); await line.close(); }
   });
 }

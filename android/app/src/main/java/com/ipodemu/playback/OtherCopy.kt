@@ -15,6 +15,11 @@ object OtherCopy {
         // by the same lead artist; a remix or a live take keeps its note, so it is never taken (owner's log, 6 Nov)
         ?: baseTitleKey(gone.title).let { base -> val by = primaryArtist(gone.artist); best(gone, songs) { baseTitleKey(it.title) == base && primaryArtist(it.artist) == by } }
 
+    /** Of what Jellyfin answers to the song's name, the same recording: title, artist and, when both are known, the length within 3 s; the same album first. */
+    fun swapped(gone: Track, found: List<Track>): Track? = found
+        .filter { it.path != gone.path && it.matchKey == gone.matchKey && (gone.durationMs <= 0L || it.durationMs <= 0L || kotlin.math.abs(it.durationMs - gone.durationMs) <= 3_000L) }
+        .sortedByDescending { it.album.equals(gone.album, ignoreCase = true) }.firstOrNull()
+
     private fun best(gone: Track, songs: List<Track>, same: (Track) -> Boolean): Track? = songs.asSequence()
         .filter { it.path != gone.path && same(it) && (it.durationMs == 0L || it.durationMs >= 45_000) }
         .sortedWith(compareBy<Track> { it.path.contains("/file?path=") }.thenByDescending { it.durationMs })

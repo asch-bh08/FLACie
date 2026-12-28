@@ -79,7 +79,14 @@ public sealed partial class UserSession
     public event Action? Changed;
     /// <summary>Jellyfin songs another device sent that the loaded library doesn't list; they can still be streamed.</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, Track> Extra { get; } = new();
-    public Track? FindByPath(string path) => Library.ByPath(path) ?? Extra.GetValueOrDefault(path) ?? NewCopyOf(path);
+    public Track? FindByPath(string path)
+    {
+        for (var i = 0; i < 4 && moved.TryGetValue(path, out var now); i++) { if (Library.ByPath(now.Path) is null && Extra.GetValueOrDefault(now.Path) is null && !moved.ContainsKey(now.Path)) return now; path = now.Path; }
+        return Library.ByPath(path) ?? Extra.GetValueOrDefault(path) ?? NewCopyOf(path);
+    }
+    // songs Jellyfin said are gone although this library still lists them, and where it has them now (4x1): asked once, then known
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, Track> moved = new();
+    public void Moved(string from, Track now) { if (from != now.Path) { moved.TryRemove(now.Path, out _); moved[from] = now; } }
 
     // songs that left the library, by path: a file swapped for a better one comes back from Jellyfin under another id, while queues and open pages still
     // hold the old one (28 Dec, 4w9: a press on such a song found nothing)
@@ -87,8 +94,13 @@ public sealed partial class UserSession
     Track? NewCopyOf(string path)
     {
         if (!went.TryGetValue(path, out var old)) return null;
+        return SameSong(old, Library.All);
+    }
+    /// <summary>The same recording as [old] among [songs]: title, artist and length; the one on the same album when there are more.</summary>
+    public static Track? SameSong(Track old, IEnumerable<Track> songs)
+    {
         var key = Matching.MatchKey(old);
-        return Library.All.Where(t => t.Source == TrackSource.Jellyfin && Math.Abs(t.DurationMs - old.DurationMs) <= 3000 && Matching.MatchKey(t) == key)
+        return songs.Where(t => t.Source == TrackSource.Jellyfin && t.Path != old.Path && Math.Abs(t.DurationMs - old.DurationMs) <= 3000 && Matching.MatchKey(t) == key)
             .OrderByDescending(t => string.Equals(t.Album, old.Album, StringComparison.OrdinalIgnoreCase)).FirstOrDefault();
     }
     readonly SemaphoreSlim gate = new(1, 1);

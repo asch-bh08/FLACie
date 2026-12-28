@@ -26,6 +26,8 @@ data class DownloadRecord(
 class RunningDownload(val id: String, val label: String, val kind: String, val artKey: String?, val startedAt: Long = System.currentTimeMillis()) {
     @Volatile var message = "Requested"
     @Volatile var current: String? = null
+    /** One of an opened album's missing songs, waiting its turn; false once somebody presses it (4x1). */
+    @Volatile var listed = false
     val trail = java.util.Collections.synchronizedList(mutableListOf<TrailStep>())
 }
 

@@ -197,11 +197,11 @@ class FlacieWebClient(private val prefs: Prefs) {
     private fun linkOn(c: HttpURLConnection): TapToEar.Info? =
         try { if (c.responseCode == 200) TapToEar.parseInfo(c.inputStream.bufferedReader().readText()) ?: TapToEar.Info("", "", 0) else null } catch (_: Exception) { null } finally { c.disconnect() }
 
-    fun startDownload(artist: String, title: String, album: String, durationMs: Long, mode: String, artUrl: String? = null): String {
+    fun startDownload(artist: String, title: String, album: String, durationMs: Long, mode: String, artUrl: String? = null, /** one of an album's missing songs: it waits its turn there (4x1) */ list: Boolean = false): String {
         val c = open("/api/download", "POST")
         c.connectTimeout = 6_000; c.readTimeout = 20_000
         try {
-            val b = JSONObject().put("artist", artist).put("title", title).put("album", album).put("durationMs", durationMs).put("mode", mode).apply { if (artUrl != null) put("artUrl", artUrl) }.toString().toByteArray()
+            val b = JSONObject().put("artist", artist).put("title", title).put("album", album).put("durationMs", durationMs).put("mode", mode).apply { if (artUrl != null) put("artUrl", artUrl); if (list) put("list", true) }.toString().toByteArray()
             c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.size)
             c.outputStream.use { it.write(b) }
             val code = c.responseCode

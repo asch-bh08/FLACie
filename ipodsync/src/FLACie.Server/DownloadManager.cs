@@ -8,7 +8,7 @@ namespace FLACie.Server;
 /// Every download on the server comes through here (Search, Download all, charts, imports, Autoplay, Alexa, the DJ), so this is also where the
 /// server-wide "Allow downloads" switch (<see cref="DownloadPolicy"/>) is checked: while it is off nothing is fetched, whoever or whatever asks.
 /// Without a policy (the tests) downloads are allowed.</summary>
-public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, DownloadLog log, JellyfinClient jf, DownloadDigest digest, DownloadPolicy? policy = null, UpgradeStore? upgrades = null, LibraryScans? libraryScans = null, LyricsAhead? lyricsAhead = null) : IDownloads
+public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, DownloadLog log, JellyfinClient jf, DownloadDigest digest, DownloadPolicy? policy = null, UpgradeStore? upgrades = null, LibraryScans? libraryScans = null, LyricsAhead? lyricsAhead = null, PlaybackActivity? activity = null, FLACie.Server.Dj.DjPickPopularity? popularity = null) : IDownloads
 {
     /// <summary>What a fetch answers while the server's downloads are switched off.</summary>
     public const string OffMessage = "Downloads are turned off on this server";
@@ -333,8 +333,30 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
 
     // ---- trying a failed download again ----
 
-    // a list or Retry all can start dozens at once; slskd and the file mover time out when asked for that much together, so they go through three at a time
-    readonly SemaphoreSlim listTurn = new(3);
+    // a list or Retry all can start dozens at once; slskd and the file mover time out when asked for that much together, so they go through three at a time,
+    // and one at a time while someone listens or Jellyfin is slow, the best known and best fitting first (4x1)
+    readonly ListTurns listTurn = new(3, () => activity?.Busy == true || jf.Gate.Metrics() is { } g && (g.Breaker != BreakerState.Closed || g.LatencyMs > jf.Gate.Options.SlowMs));
+
+    /// <summary>How much [title] is worth to [s] among the songs waiting: how well known it is, looked up while it waits, and how much they play its artist.</summary>
+    Func<double> WorthOf(UserSession s, string artist, string title)
+    {
+        var song = new Track("", title, artist, "", artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);
+        if (popularity is not null && popularity.Of(song) == 0) _ = Task.Run(async () => { await ranks.WaitAsync(); try { await popularity.LookUpAsync([song], CancellationToken.None); } catch (Exception) { } finally { ranks.Release(); } });
+        var (plays, most, hearted) = ArtistShare(s, Matching.PrimaryArtist(artist));
+        return () => ListTurns.Worth(popularity?.Of(song) ?? 0, plays, most, hearted);
+    }
+    readonly SemaphoreSlim ranks = new(2);   // (Deezer turns away a whole album asked for in one breath)
+    static (double Plays, double Most, bool Hearted) ArtistShare(UserSession s, string lead)
+    {
+        try
+        {
+            var by = new Dictionary<string, double>();
+            var songs = s.Library.All.Where(t => t.JellyfinId is not null).GroupBy(t => t.JellyfinId!, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            foreach (var p in s.PlayStats) if (p.Plays > 0 && songs.TryGetValue(p.Id, out var t)) { var k = Matching.PrimaryArtist(t.Artist); by[k] = by.GetValueOrDefault(k) + p.Plays; }
+            return (by.GetValueOrDefault(lead), by.Count == 0 ? 0 : by.Values.Max(), s.Favorites.Any(f => Matching.PrimaryArtist(f.Artist) == lead));
+        }
+        catch (Exception) { return (0, 0, false); }   // (the library changing under it: it goes in the order asked)
+    }
     public const string WaitingTurn = "Waiting for its turn…";
     /// <summary>A whole list's songs, fetched for later. Anything else is one song somebody wants, or paced by whoever asks (an import, the charts).</summary>
     static bool OfAList(string kind) => kind is "Playlist" or "Shared";
@@ -393,7 +415,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     /// <summary>Starts fetching one song and hands back its job, so its progress can be followed by id (the phone's POST /api/download). A song already on
     /// its way gives the job that is fetching it. Null while downloads are off.</summary>
     public DownloadJob? Start(UserSession s, string kind, string artist, string title, string album, long durationMs, DownloadMode mode) =>
-        Begin(s, kind, artist, title, album, null, durationMs, default, mode).Job;
+        Begin(s, kind, artist, title, album, null, durationMs, default, mode, byHand: OfAList(kind), inTurn: OfAList(kind)).Job;
 
     /// <param name="byHand">A person asked for this song: it is fetched whatever it looks like, and again when it was fetched before.</param>
     /// <param name="inTurn">One of many: it waits its turn, unless someone asks for it on its own meanwhile.</param>
@@ -439,7 +461,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
                 if (st.NewTracks is { Count: > 0 } t) { got.AddRange(t); s.AddDownloaded(t); NoteDone(jobs, t); }
                 jobs.Raise();
             }
-            if (inTurn) { job.Apply(new(DownloadStage.Requested, WaitingTurn)); jobs.Raise(); turn = await SourceTurns.OrHurry(listTurn, hurry, ct); }
+            if (inTurn) { job.Apply(new(DownloadStage.Requested, WaitingTurn)); jobs.Raise(); turn = await listTurn.WaitAsync(WorthOf(s, artist, title), hurry, ct); }
             if (mode == DownloadMode.HiRes) await coordinator.DownloadHiResAsync(artist, title, album, artUrl, durationMs, On, ct);
             else await coordinator.DownloadAsync(artist, title, album, artUrl, durationMs, On, ct);
         }

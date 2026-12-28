@@ -88,8 +88,20 @@ public static class MediaEndpoints
                     // early read and the seek bar's whole-file read are background work that waits out a slow Jellyfin (the early read has its own 30 s)
                     var http = hf.CreateClient("media");
                     // (a passing error from Jellyfin, a 503 or a refused connection, is asked again at once for a song someone waits for: SendSongAsync)
-                    using var res = early || quiet ? await http.SendAsync(Ranged(), HttpCompletionOption.ResponseHeadersRead, upstream)
-                        : await JellyfinFirstReply.SendSongAsync(http, Ranged, JellyfinFirstReply.Limit, upstream);
+                    Task<HttpResponseMessage> Ask() => early || quiet ? http.SendAsync(Ranged(), HttpCompletionOption.ResponseHeadersRead, upstream)
+                        : JellyfinFirstReply.SendSongAsync(http, Ranged, JellyfinFirstReply.Limit, upstream);
+                    var said = await Ask();
+                    // Jellyfin says the song is not there: its file was swapped and this library hasn't heard yet. Its new entry is looked up and played, never a
+                    // dead press (4x1). Only from the start: the middle of another file can't be joined on to what was heard
+                    if (said.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Gone && t.Source == TrackSource.Jellyfin && s.Jellyfin is { } at && asksFrom == 0
+                        && await jf.NewCopyAsync(at, t, upstream) is { } now)
+                    {
+                        said.Dispose();
+                        s.Moved(p, now); s.Moved(t.Path, now); t = now; copyKey = $"whole|{at.Server}|{now.JellyfinId}";
+                        if (!early && !quiet) Heard[s.Id] = now.Path;
+                        said = await Ask();
+                    }
+                    using var res = said;
                     if (!early && !quiet) stalls.Clear(s.Id, t.Path);
                     if (res.IsSuccessStatusCode) _ = CopyBehind(res.Content.Headers.ContentType?.MediaType, TotalOf(res));
                     // Jellyfin refused the person's own token (removed on its side while they listen): signed out, so the page goes to sign in
@@ -192,10 +204,10 @@ public static class MediaEndpoints
                     // (the copy goes on while this part is played from Jellyfin)
                     return await Proxy(() => jf.Authorized(a, jf.StreamUrl(a, t.JellyfinId!)));
                 }
-                var url = transcode ? $"{a.Server}/Audio/{t.JellyfinId}/stream.mp3?AudioCodec=mp3&AudioBitRate=256000&MaxAudioChannels=2" : jf.StreamUrl(a, t.JellyfinId!);
+                string Url() => transcode ? $"{a.Server}/Audio/{t.JellyfinId}/stream.mp3?AudioCodec=mp3&AudioBitRate=256000&MaxAudioChannels=2" : jf.StreamUrl(a, t.JellyfinId!);
                 if (transcode)
                 {
-                    using var want = converted.Want($"{a.Server}|{t.JellyfinId}", t.DurationMs, stop => JellyfinFirstReply.SendSongAsync(hf.CreateClient("media"), () => jf.Authorized(a, url), JellyfinFirstReply.Limit, stop));
+                    using var want = converted.Want($"{a.Server}|{t.JellyfinId}", t.DurationMs, stop => JellyfinFirstReply.SendSongAsync(hf.CreateClient("media"), () => jf.Authorized(a, Url()), JellyfinFirstReply.Limit, stop));
                     var job = want.Job;
                     // read ahead: converted whole now. Safari (it said what it cannot play) wants a song it can ask for in parts: worth a short wait
                     var wait = early ? 30 : ctx.Request.Cookies.ContainsKey("flacie.cant") ? 15 : 0;
@@ -217,7 +229,7 @@ public static class MediaEndpoints
                 }
                 var keep = early && !transcode;
                 var ended = keep ? heads.Begin(s.Id, t.Path) : null;
-                try { return await Proxy(() => jf.Authorized(a, url), !transcode, keepHead: keep, keptNow: ended); } finally { ended?.Invoke(); }
+                try { return await Proxy(() => jf.Authorized(a, Url()), !transcode, keepHead: keep, keptNow: ended); } finally { ended?.Invoke(); }
             }
             // a song just downloaded, playing from the file mover before Jellyfin has scanned it (only that service, with the key kept here)
             if (t.Source == TrackSource.Cloud && s.Services is { FileMoverUrl.Length: > 0 } svc && t.Path.StartsWith(svc.FileMoverUrl.TrimEnd('/') + "/file?", StringComparison.Ordinal))

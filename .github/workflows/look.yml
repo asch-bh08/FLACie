@@ -1,0 +1,57 @@
+# Every page of the last release beside today's, in pictures (4u2): what changed and nobody asked for is red. On GitHub's machines, the stand-in Jellyfin only.
+#   git push origin <commit>:refs/heads/look/<account>/<the commit that is live now>      pictures: the run's "look" download, index.html
+name: Look
+
+on:
+  push:
+    branches: ["look/**"]
+
+permissions:
+  contents: read
+
+concurrency: { group: "look-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { which: [old, old2, new], size: [390x844, 1440x900] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - run: echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: ipodsync/tests/web-smoke/package-lock.json }
+      - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - name: Walk
+        env: { REF: "${{ github.ref_name }}" }
+        run: |
+          BASE="${REF##*/}"; [[ "$BASE" =~ ^[0-9a-f]{7,40}$ ]] && git cat-file -e "$BASE^{commit}" || { echo "::error title=look::name the branch look/<account>/<live commit>"; exit 1; }
+          SRC="$PWD"; if [ "${{ matrix.which }}" != new ]; then git worktree add -q --detach /tmp/src "$BASE"; cp global.json /tmp/src/; SRC=/tmp/src; fi
+          node ipodsync/tools/fit/fit.mjs --web-only --look-shots --sizes ${{ matrix.size }} --src "$SRC" --out /tmp/fit > /tmp/fit.txt 2>&1 || true
+          grep -E '^(FAILED|web:)|broke' /tmp/fit.txt | cut -c1-240 | head -30; test -n "$(ls /tmp/fit/shots)"
+      - uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.which }}-${{ matrix.size }}", path: /tmp/fit/shots, retention-days: 3 }
+  look:
+    needs: walk
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/all }
+      - run: |
+          for w in old old2 new; do mkdir -p /tmp/$w; cp /tmp/all/shots-$w-*/*.png /tmp/$w/; done
+          code=0; node ipodsync/tools/fit/look-diff.mjs --old /tmp/old --old2 /tmp/old2 --new /tmp/new --out /tmp/look > /tmp/look.txt 2>&1 || code=$?
+          cat /tmp/look.txt; grep -E 'NOBODY ASKED|^FAILED' /tmp/look.txt | head -20 | cut -c1-240 | sed 's/^/::error title=look::/' || true; echo "::notice title=look::$(tail -1 /tmp/look.txt | cut -c1-200)"
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: look, path: /tmp/look, retention-days: 7 }

@@ -81,6 +81,10 @@ test('the Library holds Radio, Jams and Mixes, each saying what it is', async ({
   await expect(page.getByTestId('lib-retro')).toHaveAttribute('href', '/retro');
   const cut = await page.locator('.lib-more').evaluate((el) => [...el.querySelectorAll('b, small')].filter((e) => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis').map((e) => e.textContent));
   expect(cut).toEqual([]);
-  await page.getByTestId('lib-made-radio').click();
-  await expect(page).toHaveURL(/\/radio$/);
+  // each opens Radio on its own kind (28 Dec: the real stations' tile opened the page of your own library's live stations)
+  for (const [tile, name] of [['lib-made-radio', 'Mixes'], ['lib-live-radio', 'DAB radio']]) {
+    await page.getByTestId(tile).click();
+    await expect(page.locator('.radio-kinds [aria-selected="true"]')).toHaveText(name, { timeout: 15_000 });
+    await page.goto('/library');
+  }
 });

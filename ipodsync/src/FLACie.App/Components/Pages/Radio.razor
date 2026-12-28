@@ -289,6 +289,11 @@
     }
 
     // the dial is in the page from its first drawing: what this account had here last (it waited for the connection, the browser's time zone and the list)
+    /// <summary>The kind the page was opened for (the Library's two tiles): it stands on that one, whatever plays.</summary>
+    [SupplyParameterFromQuery(Name = "kind")] public string? Asked { get; set; }
+    string? askedWas;
+    protected override void OnParametersSet() { if (Asked == askedWas) return; askedWas = Asked; if (Kinds.Any(k => k.Kind == Asked)) PickKind(Asked!); }
+
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync(); if (Session is null || AppHost.Radio is not { } r) return;

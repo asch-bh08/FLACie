@@ -340,8 +340,8 @@ fun LibraryHome(nav: PlayerNav) {
             item(key = "radio-head") { Section("Radio", Modifier.entranceRise(since, 7).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "radio") {
                 LibTiles(since, 7, listOf(
-                    LibTile("Live radio", Glyph.RADIO, LibMore.LIVE) { nav.push(Screen.Stations) },
-                    LibTile("Stations from your music", Glyph.WAVE, LibMore.MADE) { nav.push(Screen.Radio) }))
+                    LibTile("Live radio", Glyph.RADIO, LibMore.LIVE) { nav.radioAsk = DialKind.DAB; nav.push(Screen.Radio) },
+                    LibTile("Stations from your music", Glyph.WAVE, LibMore.MADE) { nav.radioAsk = DialKind.MIX; nav.push(Screen.Radio) }))
             }
             item(key = "together-head") { Section("Together", Modifier.entranceRise(since, 8).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "together") {

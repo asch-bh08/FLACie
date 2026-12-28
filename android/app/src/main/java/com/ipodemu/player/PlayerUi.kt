@@ -262,6 +262,8 @@ class PlayerNav {
     var asked by mutableStateOf<Tab?>(null)
     /** The profile button was tapped while the pages slide past each other: when (uptime); the arriving page's button opens its menu ([AccountAsk], 3t8). */
     var accountAskAt by androidx.compose.runtime.mutableLongStateOf(0L)
+    /** The kind of radio the Radio page is opened for (the Library's two tiles), taken by the page as it opens; null: the kind that plays. */
+    internal var radioAsk: DialKind? = null
     var nowPlaying by mutableStateOf(false)
     /** Where the bar (or the chip, or Home's card) that opened Now Playing was, in the root: the player grows out of it and shrinks back into it
      *  (owner, 13 Dec, motion pick 1B; openNowPlayingFrom). Kept between openings: the bar comes back to the same place. */

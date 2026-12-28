@@ -225,6 +225,9 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     sh('cmd statusbar collapse'); await sleep(1500);   // (Next station was pressed in the shade: it still stood open over the bar, 26 Dec)
     await openNp();
     await fitsEverywhere({ name: 'on-air-now-playing', there: new RegExp(`^(${A.title}|${B.title})$`), before: openNp, check: fitCheck, shots: SHOTS });
+    // 4t7: the page wears the cover's own colours, not the fallback ones (seen green beside a red cover, 28 Dec)
+    { const l = String(sh('logcat -d', { quiet: true }) ?? '').split('\n').filter((x) => /FLACieColour|FLACieCover/.test(x)); const last = l.filter((x) => /now-playing (cover|last|default|none)/.test(x)).pop() ?? '';
+      console.log(l.slice(-20).join('\n')); fitCheck("4t7: on radio the page has the cover's colours", /now-playing cover/.test(last), last.slice(-90)); }
     for (let i = 0; i < 4 && isOpen(); i++) { key('KEYCODE_BACK'); await sleep(1300); }
     await fitsEverywhere({ name: 'on-air-bar', there: new RegExp(`^(${A.title}|${B.title})\\b.*Open Now Playing`), check: fitCheck, shots: SHOTS });
   } catch (e) { fitCheck('1g2: Now Playing and the bar were looked at on every size', false, String(e).slice(0, 200)); }

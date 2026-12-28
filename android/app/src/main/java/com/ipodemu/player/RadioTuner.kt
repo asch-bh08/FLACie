@@ -216,9 +216,9 @@ internal fun playDab(app: App, list: List<LiveRadio.Station>, st: LiveRadio.Stat
 
 /** The Radio page's top: three kinds, what the kind is, its dial, and what is on. [dab] null: the lists are still coming. */
 @Composable
-internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?, mixes: List<Triple<String, String, String>>, start: String?, snap: PlayerSnap, onHue: (Float) -> Unit = {}, onAgain: () -> Unit) {
+internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?, mixes: List<Triple<String, String, String>>, start: String?, snap: PlayerSnap, onHue: (Float) -> Unit = {}, ask: DialKind? = null, onAgain: () -> Unit) {
     val app = LocalApp.current; val sc = LocalScheme.current
-    var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<DialKind?>(null) }
+    var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ask) }
     val dabId = dabOn(stationOn(app.player.current, snap.breakOn)); val ownOn = app.stations.view; val ctx = app.player.contextName
     val mixId = if (snap.track == null || dabId != null || ownOn != null) null else mixes.firstOrNull { it.second == ctx }?.first
     // it opens on the kind that plays, until you pick one yourself

@@ -147,6 +147,7 @@ private val countries = listOf("" to "Everywhere", "GB" to "United Kingdom", "US
 @Composable
 fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
+    val ask = remember { nav.radioAsk.also { nav.radioAsk = null } }
     val sc = LocalScheme.current
     val seeds = remember(app.library.tracks.size) { radioSeeds(app.library.tracks) }
     var country by remember { mutableStateOf(java.util.Locale.getDefault().country.uppercase()) }
@@ -274,7 +275,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 return@LazyColumn
             }
             // the tuner (4i4, 24 Dec): pick a kind, turn the dial, and the station under the needle plays. Everything the page had stands under it
-            item("tune") { RadioTune(dial, own, seeds, places.entries.firstOrNull { it.value == 0 }?.key, snap, onHue = { nav.glowHue = it }) { listsAgain++ } }
+            item("tune") { RadioTune(dial, own, seeds, places.entries.firstOrNull { it.value == 0 }?.key, snap, onHue = { nav.glowHue = it }, ask = ask) { listsAgain++ } }
             // FLACie's own live stations (owner, 16 Dec, 1v1): the ones people are on first
             if (!own.isNullOrEmpty()) {
                 item("own-h") { Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {

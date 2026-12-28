@@ -62,11 +62,10 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 
 42. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
 
-## 12. Behind the scenes: checks, tools, private notes (2)
+## 12. Behind the scenes: checks, tools, private notes (1)
 
-43. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-44. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+43. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (1)
 
-45. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+44. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

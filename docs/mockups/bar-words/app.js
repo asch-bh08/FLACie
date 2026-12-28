@@ -6,15 +6,25 @@ let t,slow=1,on=false,who='';
 const el=(q)=>$(q,app);
 function glide(w){const g=el(`.lane.${w} .gl`),x=el(`.lane.${w} .tx`);if(!g)return;const d=Math.max(0,x.scrollWidth-g.clientWidth);x.style.transform=`translateX(${-d}px)`;g.classList.toggle('far',d>0)}
 function word(w,n){const x=el(`.lane.${w} .tx`);if(!x)return;const s=document.createElement('span');s.className='w';s.textContent=SAY[w][n];x.append(s,' ');glide(w)}
-function talk(w){who=w;const s=el('.words'),g=el('.grp.r');if(!s)return;g.classList.toggle('talk',!!w);if(w){s.classList.toggle('you',w==='you');s.classList.toggle('dj',w==='dj')}el('[data-k=mic]').classList.toggle('on',w==='you');el('[data-k=dj]').classList.toggle('on',w==='dj')}
+// where the words and the six buttons stand: [x, y, width, height] in the right side, W wide. A phone's side grows upwards, so nothing covers the play buttons.
+function spots(W,talk){const S=[],w6=(W-50)/6,row=(n,from,y,w,h,g=10,x0=0)=>{for(let i=0;i<n;i++)S[from+i]=[x0+i*(w+g),y,w,h]};let words=[0,0,W*.35,60],H=60;row(6,0,0,w6,60);if(!talk)return{S,words,H};
+if(V==='a'){const b=ph?44:42,x=W-(3*b+12);for(let i=0;i<6;i++)S[i]=[x+(i%3)*(b+6),(i<3?0:b+6)+(ph?0:30-b-3),b,b];words=[0,ph?17:0,x-10,60];H=ph?94:60}
+if(V==='b'){row(6,0,ph?0:-62,w6,52);words=[0,ph?62:0,W,60];H=ph?122:60}
+if(V==='c'){const w=(W-20)/3;row(3,0,ph?0:-56,w,46);row(3,3,ph?126:70,w,46);words=[0,ph?56:0,W,60];H=ph?172:60}
+if(V==='d'){const w=(W-30)/4,b=56;row(4,0,ph?0:-62,w,52);row(2,4,ph?62:0,b,60,10,W-2*b-10);words=[0,ph?62:0,W-2*b-20,60];H=ph?122:60}
+if(V==='e'){if(W>400){const b=36;row(6,0,12,b,36,5,W-6*b-25);words=[0,0,W-6*b-35,60]}else{row(6,0,ph?70:-50,w6,44);words=[0,0,W,60];H=ph?114:60}}
+return{S,words,H}}
+function place(){const g=el('.grp.r');if(!g)return;const p=spots(g.clientWidth,!!who),put=(e,[x,y,w,h])=>{e.style.cssText+=`;left:${x}px;top:${y}px;width:${w}px;height:${h}px`};g.style.height=p.H+'px';$$('.b',g).forEach((b,i)=>put(b,p.S[i]));put(el('.words'),p.words)}
+function talk(w){who=w;const s=el('.words'),g=el('.grp.r');if(!s)return;g.classList.toggle('talk',!!w);if(w){s.classList.toggle('you',w==='you');s.classList.toggle('dj',w==='dj')}el('[data-k=mic]').classList.toggle('on',w==='you');el('[data-k=dj]').classList.toggle('on',w==='dj');place()}
 function clear(){$$('.tx',app).forEach((x)=>{x.textContent='';x.style.transform=''})}
 const wait=(f,ms)=>{clearTimeout(t);t=setTimeout(f,ms*slow)};
 function run(){clearTimeout(t);clear();on=true;talk('you');let n=0;const step=()=>{if(n<SAY[who].length){word(who,n++);wait(step,who==='you'?260:250)}else if(who==='you')wait(()=>{n=0;talk('dj');wait(step,320)},650);else wait(()=>{talk('');on=false;wait(run,3600)},1700)};wait(step,420)}
 function draw0(){const up=`<div class="up">${cv(3)}<span class="t"><b>Paper Boats</b><small>Up next · Mira Vale</small></span></div>`,words=`<div class="words you" aria-live="polite"><div class="in"><span class="ico"><span class="im">${mic}</span><span class="id">${dj}</span></span>${bars}<span class="lanes">${lane('you')}${lane('dj')}</span></div></div>`;
-const M=k(mic,'Talk to the DJ','m','data-k="mic" data-act="talk"'),D=k(dj,'DJ','j','data-k="dj" data-act="talk"'),mid=`<div class="grp m">${k(X.shuf,'Shuffle','s')+k(X.prev,'Previous')+k(X.pause,'Pause','big')+k(X.next,'Next')+k(X.rep,'Repeat','s')}</div>`;
-const oth=(ph?[[X.heart,'Like'],[X.dev,'Devices'],[X.more,'More']]:[[X.heart,'Like'],[X.eq,'Sound'],[X.vol,'Volume']]).map(([i,l],n)=>k(i,l,'o o'+n,`style="--i:${n}"`)).join('');
-const right=V==='d'?oth+D+words+M:words+oth+D+M;
-app.innerHTML=`<div class="scene"><div class="hero">${cv(5)}<div><h1>Night Bus</h1><p class="dim">Echo Harbour</p></div></div><div class="low"><div class="grp l">${ph?up:k(X.more,'More')+k(X.dev,'Devices')+up}</div>${mid}<div class="grp r v${V}">${right}</div></div></div>`;app.style.setProperty('--sl',slow);run()}
+const mid=`<div class="grp m">${k(X.shuf,'Shuffle','s')+k(X.prev,'Previous')+k(X.pause,'Pause','big')+k(X.next,'Next')+k(X.rep,'Repeat','s')}</div>`,add=sv('<path d="M4 7h10M4 12h10M4 17h6M17 13v8M13 17h8"/>');
+const six=[[X.heart,'Like'],...(ph?[[X.dev,'Devices'],[X.eq,'Sound'],[X.more,'More']]:[[add,'Add to a playlist'],[X.eq,'Sound'],[X.vol,'Volume']]),[dj,'DJ','data-k="dj" data-act="talk"'],[mic,'Talk to the DJ','data-k="mic" data-act="talk"']];
+const right=words+six.map(([i,l,a=''],n)=>k(i,l,'b b'+n,`style="--i:${n}" ${a}`)).join('');
+app.innerHTML=`<div class="scene"><div class="hero">${cv(5)}<div><h1>Night Bus</h1><p class="dim">Echo Harbour</p></div></div><div class="low"><div class="grp l">${ph?up:k(X.more,'More')+k(X.dev,'Devices')+up}</div>${mid}<div class="grp r v${V} still">${right}</div></div></div>`;app.style.setProperty('--sl',slow);place();void app.offsetWidth;el('.grp.r').classList.remove('still');const ro=new ResizeObserver(()=>{glide('you');glide('dj')});$$('.gl',app).forEach((g)=>ro.observe(g));run()}
+addEventListener('resize',place);
 start(draw0,(b)=>{const a=b.dataset.act;if(a==='talk')run();if(a==='slow'){slow=slow===1?3:1;b.classList.toggle('on',slow>1);app.style.setProperty('--sl',slow);run()}});
 // a fixed moment, for pictures
 window.HOLD=(w,n)=>{clearTimeout(t);clear();talk(w);if(w==='dj')SAY.you.forEach((_,i)=>word('you',i));for(let i=0;i<n;i++)word(w,i)};

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession, openSongs, drag } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
+import { signIn, welcomeAway } from './signin-ui.mjs';
 import { slowLine } from './slow-line.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -47,22 +48,8 @@ async function until(kind, ms) { const t0 = Date.now(); while (Date.now() - t0 <
 try {
   requireEmulator(); await requireMock(`http://127.0.0.1:${BEHIND}`); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
   const launch = () => sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); launch();
-  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-  if (!ui) throw new Error('no login screen');
-  tapNode(find(ui, 'Sign in with Jellyfin'));
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
-  const field = ui?.find((n) => /EditText/.test(n.cls));
-  for (let i = 0; i < 4; i++) {
-    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-    typeText(DEVICE_MOCK); await sleep(1000);
-    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
-  }
-  key('KEYCODE_BACK'); await sleep(800);
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-  tapNode(find(ui, 'Sign in with Quick Connect'));
-  const gone = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
-  check('Quick Connect sign-in completes', !!gone); await sleep(15000); said('first start, whole library');
+  await signIn(DEVICE_MOCK); await welcomeAway(); let ui;   // (the sign-in all walks share: its own copy never reached the server and said it had, 28 Dec)
+  await sleep(15000); check('signed in: the library is asked for', line.counted().requests > 3, line.counted().requests + ' requests'); shot(path.join(SHOTS, '1-signed-in.png')); said('first start, whole library');
 
   // a song plays from the list
   for (let i = 0; i < 8; i++) {
@@ -76,7 +63,7 @@ try {
     if (row) { tapAt(500, row.cy); for (let k = 0; k < 100; k++) { if (mediaSession().state === 3) { played = true; break; } await sleep(150); } }
     else await sleep(1500);
   }
-  check('a song plays', played, mediaSession().description); await sleep(8000); said('a song started');
+  check('a song plays', played, mediaSession().description); shot(path.join(SHOTS, '2-a-song.png')); if (!played) throw new Error('no song plays: the rest says nothing'); await sleep(8000); said('a song started');
   for (const [name, most] of [['wifi', 10_000], ['5g', 10_000], ['4g', 15_000], ['weak', 40_000]]) {
     line.use(name); await sleep(2000); line.reset();
     const took = []; for (let i = 0; i < 2; i++) { took.push(await skipLands(most)); await sleep(6000); }

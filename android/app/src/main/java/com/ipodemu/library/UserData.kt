@@ -35,6 +35,10 @@ class UserData(dir: File) {
     val favorites = LinkedHashSet<String>()
     /** When each favourite was made (ms), and the favourites taken away with when: other devices follow by the latest change (FavoriteSync). */
     val favAt = HashMap<String, Long>()
+    /** The liked songs, the newest like first (4u4), as on the web; one without a time comes last. */
+    fun favouritesNewestFirst(): List<String> = FavoriteSync.newestFirst(favorites.toList(), favAt.toMap())
+    /** The liked songs as [songs] has them: a like is the song's, not one file's, so one given to another copy counts too (4u4). */
+    fun favouritesIn(songs: List<Track>): Set<String> = FavoriteMatch.inLibrary(favorites.toList(), meta, songs)
     val favGone = ArrayList<FavoriteSync.Fav>()
     val playlists = ArrayList<UserPlaylist>()
     val recents = ArrayList<String>() // newest first

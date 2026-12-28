@@ -35,7 +35,7 @@ object DayMixes {
         // (the phone's own stay for the day once shown, unless the library has changed since)
         val mixes = served.ifEmpty { m?.takeIf { it.songs == size }?.mixes ?: app.userData.let { ud ->
             val log = synchronized(ud.playLog) { ud.playLog.toList() }
-            ForYouMixes.build(lib.songs(), HashMap(ud.plays), ud.favorites.toList(), ud.recents.toList(), today, PlayedTogether(log, nowMs)::artists, NewShare.of(log))
+            ForYouMixes.build(lib.songs(), HashMap(ud.plays), ud.favouritesIn(lib.songs()), ud.recents.toList(), today, PlayedTogether(log, nowMs)::artists, NewShare.of(log))
         } }
         made = Made(today, me, size, mixes, served.isNotEmpty(), nowMs)
         return mixes

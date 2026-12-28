@@ -32,3 +32,8 @@ test('an unfinished file that others changed too is never touched', async (t) =>
   const { a, b, o } = two(t); put(b, 'docs/x.md', 'theirs\n'); git(b, 'commit', '-qam', 'theirs'); git(b, 'push', '-q', 'origin', 'shared'); put(a, 'docs/x.md', 'half\n'); put(a, 'docs/z.md', 'mine\n');
   await assert.rejects(land(['Mine', 'docs/z.md'], a), /unfinished here/); assert.equal(fs.readFileSync(`${a}/docs/x.md`, 'utf8'), 'half\n'); assert.equal(git(o, 'log', '--format=%s', 'shared').split('\n')[0], 'theirs');
 });
+test('others land while the tests run, and another folder has fetched that already: still lands', async (t) => {
+  const { a, b, o } = two(t); put(b, 'docs/y.md', 'theirs\n'); git(b, 'add', '.'); git(b, 'commit', '-qm', 'theirs');
+  put(a, 'squad/t/q.test.mjs', `import test from 'node:test'; import { execFileSync as x } from 'node:child_process'; test('t', () => { x('git', ['push', '-q', 'origin', 'shared'], { cwd: ${JSON.stringify(b)} }); x('git', ['fetch', '-q', 'origin'], { cwd: ${JSON.stringify(a)} }); });\n`);
+  assert.equal(await land(['Mine', 'squad/t/q.test.mjs'], a), 0); assert.equal(git(o, 'log', '--format=%s', 'shared').replaceAll('\n', '|'), 'Mine|theirs|first');
+});

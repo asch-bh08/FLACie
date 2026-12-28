@@ -1,0 +1,25 @@
+{
+ "parts": [
+  {
+   "name": "An account whose week is used up shows the day and time it starts again",
+   "web": "Demo of the Brain at 1440x900: Account 3 says its week is used up and starts again Wednesday 30 December at 00:37; runner and lead tests pass",
+   "phone": "Same page at 390x844: label and card both give that day and time"
+  },
+  {
+   "name": "The managing chat's helpers show in the Brain",
+   "web": "Demo at 1440x900: Managing chat with its two helpers, in the brain and in the list",
+   "phone": "Same page at 390x844: the managing chat stands in the brain, its helpers in the list"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "No text cut at 1440x900",
+   "phone": "No text cut at 390x844"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Pictures looked at, 28 Dec",
+   "phone": "Pictures looked at, 28 Dec"
+  }
+ ],
+ "done": true
+}

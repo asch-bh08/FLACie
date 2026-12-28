@@ -8,7 +8,7 @@ import com.ipodemu.playback.PlayerController
 import java.io.File
 import kotlinx.coroutines.launch
 
-class App : Application() {
+open class App : Application() {
     lateinit var prefs: Prefs; private set
     lateinit var art: ArtCache; private set
     lateinit var library: Library; private set
@@ -234,7 +234,7 @@ class App : Application() {
     }
 
     /** The favourites as songs of this library (the newest hearted first, so with a limit those come down first). */
-    fun favouriteTracks(): List<com.ipodemu.library.Track> = userData.favorites.toList().asReversed().mapNotNull { library.resolve(it, userData.meta[it]) }
+    fun favouriteTracks(): List<com.ipodemu.library.Track> = userData.favouritesNewestFirst().mapNotNull { library.resolve(it, userData.meta[it]) }
 
     private var offlineSyncJob: kotlinx.coroutines.Job? = null
     /** Brings the offline favourites and the playlists kept offline in line with the lists they follow (each only when it is switched on). */

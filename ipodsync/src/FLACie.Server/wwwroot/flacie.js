@@ -1433,7 +1433,7 @@ window.flacie = (() => {
     document.fonts?.addEventListener?.("loadingdone", all);
     return { stop() { document.fonts?.removeEventListener?.("loadingdone", all); mo.disconnect(); ro.disconnect(); if (frame) cancelAnimationFrame(frame); } };
   };
-  let npRef = null, npPushed = false;
+  let npRef = null, npPushed = false, npMq = null;
   let micLevelNow = null;   // F26.5: the mic's loudness while the recorder listens (null with the browser's recogniser, which gives none)
   let micRec = null;   // the speech recogniser while the mic listens (micStart), or the recorder standing in for it (micRecord)
   const micCanRecord = () => !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -2398,6 +2398,8 @@ window.flacie = (() => {
     },
     npOpen(ref) {
       npRef = ref; document.body.classList.add("np-open");
+      // a station's name slides between the top buttons when it is too long for the room there (4t3); only the top row is watched
+      npMq?.stop(); const topRow = document.querySelector(".np .ls-top"); npMq = topRow ? marquee(topRow, ".np-live-mq") : null;
       // the "swipe for Lyrics" tip: the first three times the player opens in this browser, until OK
       try { const n = +(localStorage.getItem("flacie.playerTips") || 0); if (n < 3) { localStorage.setItem("flacie.playerTips", n + 1); const tip = document.getElementById("ls-tip"); if (tip) tip.hidden = false; } } catch { }
       if (!npPushed) { history.pushState({ np: 1 }, "", location.pathname + location.search + "#now-playing"); npPushed = true; }

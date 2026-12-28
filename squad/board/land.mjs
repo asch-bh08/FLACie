@@ -67,7 +67,8 @@ export async function land(argv, cwd = process.cwd()) {
   if (red.length) throw new Refused(red.map((d) => `RED ${d.name} (${d.s} s), nothing pushed:\n${(d.out.split('\n').filter((l) => /^\s*not ok|FAILED|error|Error|expected|actual|✘/.test(l)).slice(0, 12).join('\n') || d.out.slice(-800))}`).join('\n'));
   for (let i = 0; ; i++) {
     const p = git(['push', '-q', 'origin', `HEAD:${BRANCH}`], { must: false }); if (p.ok) break; if (i === 4) throw new Refused(`could not push: ${p.err.trim().slice(-300)}`);
-    const was = git(['rev-parse', up]).out.trim(); git(['fetch', '-q', 'origin', BRANCH]); if (git(['rev-parse', up]).out.trim() === was) throw new Refused(`could not push: ${p.err.trim().slice(-300)}`);
+    git(['fetch', '-q', 'origin', BRANCH]); const was = git(['merge-base', 'HEAD', up]).out.trim(); if (git(['rev-parse', up]).out.trim() === was)   // (from what this work stands on: another folder of this PC may have fetched already)
+      throw new Refused(`could not push: ${p.err.trim().slice(-300)}`);
     const theirs = git(['diff', '--name-only', was, up]).out.split('\n').filter(Boolean), same = theirs.filter((f) => all.includes(f)); rebase(); if (same.length) throw new Refused(`${same[0]} was changed by someone else meanwhile: run it again, so the two are tested together`);
   }
   const sha = git(['rev-parse', '--short', 'HEAD']).out.trim(), not = [];

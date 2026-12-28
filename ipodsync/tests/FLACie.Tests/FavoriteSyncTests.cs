@@ -69,6 +69,21 @@ public class FavoriteClearTests
         Assert.Equal(["Two", "One"], s.Favorites.Select(f => f.Title));
     }
 
+    /// <summary>4u4: two devices' lists put together stand in no order; the page shows the newest like first, one without a time last.</summary>
+    [Fact]
+    public void The_newest_like_comes_first_however_the_list_is_kept()
+    {
+        var s = new UserSession("local", null, null);
+        static System.Text.Json.Nodes.JsonNode L(string t, long? w)
+        {
+            var o = new System.Text.Json.Nodes.JsonObject { ["p"] = "/m/" + t, ["t"] = t, ["a"] = "Artist" };
+            if (w is { } at) o["w"] = at;
+            return o;
+        }
+        s.Profile["favorites"] = new System.Text.Json.Nodes.JsonArray(L("None", null), L("Old", 1), L("New", 3), L("Mid", 2));
+        Assert.Equal(["New", "Mid", "Old", "None"], s.Favorites.Select(f => f.Title));
+    }
+
     [Fact]
     public void Unfavouriting_is_recorded_for_the_other_devices()
     {

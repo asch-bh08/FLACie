@@ -1,0 +1,39 @@
+{
+ "id": "station-art",
+ "item": "4v7",
+ "title": "Covers for the stations",
+ "question": "Which family of covers should all stations get: DAB radio, live stations and mixes? The names and colours here are examples.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Big names",
+   "what": "The name fills the cover in very large letters, on two colours.",
+   "mockup": "docs/mockups/station-art/a.html"
+  },
+  {
+   "key": "B",
+   "name": "A picture each",
+   "what": "Every station has its own simple drawing on its colour.",
+   "mockup": "docs/mockups/station-art/b.html"
+  },
+  {
+   "key": "C",
+   "name": "The song on air",
+   "what": "The cover of the song that plays now, with the station name in a strip below it. It changes with the song.",
+   "mockup": "docs/mockups/station-art/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Patterns",
+   "what": "Every station has its own pattern with its letters in the middle.",
+   "mockup": "docs/mockups/station-art/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Neon signs",
+   "what": "Drawings that glow on black, in the colour of the station.",
+   "mockup": "docs/mockups/station-art/e.html"
+  }
+ ],
+ "recommend": "B"
+}

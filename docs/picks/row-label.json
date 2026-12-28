@@ -1,0 +1,39 @@
+{
+ "id": "row-label",
+ "item": "4u6",
+ "title": "Song rows: source and quality as one label",
+ "question": "How should one label show where a song comes from and its quality? The mark in front is the source (your Jellyfin, the NAS, or streaming). A song that is not in the library shows its state instead: Streaming, or how far the download is. The same label is used everywhere.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Two-part label",
+   "what": "The source mark sits in its own coloured part, the quality beside it.",
+   "mockup": "docs/mockups/row-label/a.html"
+  },
+  {
+   "key": "B",
+   "name": "No box",
+   "what": "Only the mark and the word in one colour, nothing around them.",
+   "mockup": "docs/mockups/row-label/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Outlined pill",
+   "what": "Mark and word inside a thin round outline.",
+   "mockup": "docs/mockups/row-label/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Small tile",
+   "what": "The mark stands above the word in a small tile, all tiles the same width.",
+   "mockup": "docs/mockups/row-label/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Beside the artist",
+   "what": "The label moves into the second line, in front of the artist; the right side stays empty.",
+   "mockup": "docs/mockups/row-label/e.html"
+  }
+ ],
+ "recommend": "B"
+}

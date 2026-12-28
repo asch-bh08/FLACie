@@ -143,7 +143,7 @@ object HomeShelves {
         val listen = listenAgain(started, log) { byKey[it] }
         val plays = HashMap<String, Int>()
         ud.plays.forEach { (p, n) -> by[p]?.let { plays.merge(it.matchKey, n, Int::plus) } }
-        val favKeys = ud.favorites.mapNotNull { by[it]?.matchKey }.toHashSet()
+        val favKeys = ud.favouritesIn(songs).mapNotNull { by[it]?.matchKey }.toHashSet()
         val listKeys = ud.playlists.flatMap { it.paths }.mapNotNull { by[it]?.matchKey }.toHashSet()
         // Jellyfin's own count counts too: everything played in any app, not only here
         val jfWeight = HashMap<String, Double>()

@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+test.use({ locale: 'en-GB' });   // the Radio page lists the stations of the device's country: without it GitHub's machines have no Lab FM London
 
 // 4t1 (27 Dec): the cover and the buttons are the right size on every upright screen, on a song and on a station: a small phone's cover isn't a stamp over big buttons, a tablet's
 // buttons and words aren't a phone's, spread from edge to edge. Also while the first-run tip is there.

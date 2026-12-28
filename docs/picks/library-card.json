@@ -1,0 +1,39 @@
+{
+ "id": "library-card",
+ "item": "4n5",
+ "title": "Library: the large playlist card",
+ "question": "What should the large playlist card show? Always the whole cover of the song that plays first, also after Shuffle. The empty place beside it is gone. The names are examples.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Cover and the next songs",
+   "what": "The cover, name and buttons, with the next three songs on a computer.",
+   "mockup": "docs/mockups/library-card/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Half circle like Home",
+   "what": "Swipe through the covers to choose the song it starts with.",
+   "mockup": "docs/mockups/library-card/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Stack of covers",
+   "what": "The first cover in front, the next ones showing behind it.",
+   "mockup": "docs/mockups/library-card/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Strip of what follows",
+   "what": "Under the name a row of small covers: press one to start there.",
+   "mockup": "docs/mockups/library-card/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Large cover, buttons on it",
+   "what": "Only a large cover with the two buttons on it, no card around it.",
+   "mockup": "docs/mockups/library-card/e.html"
+  }
+ ],
+ "recommend": "A"
+}

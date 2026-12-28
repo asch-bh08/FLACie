@@ -1,0 +1,39 @@
+{
+ "id": "playlist-page-2",
+ "item": "4n0",
+ "title": "The playlist page",
+ "question": "Which page fits Library, Home and Now Playing best? No blurred band and no songs flying in; only a light in the colour of the song that starts. Albums and artists would follow the same page.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Cover and its light",
+   "what": "One whole cover beside the name, the buttons under it, then the songs.",
+   "mockup": "docs/mockups/playlist-page-2/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Half circle like Home",
+   "what": "The covers of the songs stand in a half circle: swipe to choose where it starts, press the middle one to play.",
+   "mockup": "docs/mockups/playlist-page-2/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Cover stays in sight",
+   "what": "On a computer the cover and buttons stay on the left while the songs scroll, like Now Playing. On the phone they become a small bar at the top.",
+   "mockup": "docs/mockups/playlist-page-2/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Card like Library",
+   "what": "The same card as in Library: cover, name and buttons together, on a computer also the first songs.",
+   "mockup": "docs/mockups/playlist-page-2/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Songs first",
+   "what": "No cover at the top: one line with the name and the buttons, which stays while you scroll.",
+   "mockup": "docs/mockups/playlist-page-2/e.html"
+  }
+ ],
+ "recommend": "C"
+}

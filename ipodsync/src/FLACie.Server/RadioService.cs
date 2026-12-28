@@ -173,7 +173,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         l.Before = null;
         if (!ReferenceEquals(b.Tape, tape)) return;
         var shift = began - b.Began;
-        l.Sound.From(b.Sound, shift);
+        l.Sound.From(b.Sound, shift); l.Ear.From(b.Ear, shift);
         if (b.Said.Heard(b.Secs) is { Raw.Length: > 0, Start: { } at } m) l.Known = (m.Raw, at - shift);
         else if (b.Known is { } k) l.Known = (k.Raw, k.Start - shift);
     }

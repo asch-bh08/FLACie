@@ -5,7 +5,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot as shot0, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot as shot0, waitUi, mediaSession, openSongs, drag } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -207,11 +207,12 @@ for (const n of [0, 1, 2]) await playSong(n);
     tapNode(vb); await sleep(3000);
     // a still check (the emulator's sound gives the graphs nothing to move with): the same page with a boxed graph (Spectrogram), then with Aura,
     // one of the two drawn edge to edge behind everything; what changes between the two shots is Aura, under the top bar and across the width
-    // a tile off the wall, then on with the page's own arrow: seventeen graphs no longer stand on one screen, and a tap to go back to the wall opened the tile under it (26 Dec: Aura never picked)
+    // a tile off the wall, then on with a swipe, as a finger does it (the arrows are gone since 27 Dec, 4s4): seventeen graphs no longer stand on one screen, and a tap to go back to the wall opened the tile under it (26 Dec: Aura never picked)
     const open = (v) => v.map((x) => /^(.+?)\. .*Tap for all the graphs/.exec(x.desc || label(x))?.[1]).find(Boolean);
     const pickGraph = async (name) => { for (let i = 0; i < 22; i++) { const v = await dumpSure(), now = open(v);
       if (now === name) { await sleep(2500); return true; }
-      const n = now ? v.find((x) => label(x) === 'Next graph') : v.find((x) => /^(Ribbons|Spectrum|Spectrogram|Loudness)$/.test(label(x)) && x.cy > 250 && x.cy < 1500);
+      if (now) { drag(860, 1000, 220, 1000); await sleep(1500); continue; }
+      const n = v.find((x) => /^(Ribbons|Spectrum|Spectrogram|Loudness)$/.test(label(x)) && x.cy > 250 && x.cy < 1500);
       if (n) tapNode(n); await sleep(1200); } return false; };
     const boxed = await pickGraph('Spectrogram');
     const f1 = snap('s18-boxed');

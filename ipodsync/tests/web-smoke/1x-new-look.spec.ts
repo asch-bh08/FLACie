@@ -45,6 +45,8 @@ test.describe('phone (390 x 844)', () => {
 
   // owner, 12 Dec: "…": repeat-one shows its line with the times round, in place of Up next
   test('repeat one shows the On repeat line with the round, and the Up next peek goes', async ({ page }) => {
+    const tip = page.locator('.ls-tip button');   // the first-run tip has the line's place until it is read (4s5)
+    if (await tip.isVisible()) await tip.click();
     const rep = page.locator('.ls-transport .ls-rep');
     await rep.click(); await rep.click();   // off → all → one
     await expect(rep).toHaveAttribute('aria-label', /Repeat one/);
@@ -130,9 +132,10 @@ test.describe('phone (390 x 844)', () => {
   });
 
   test('no main control is in the bottom 100px and there are no lyrics on the main screen', async ({ page }) => {
-    for (const sel of ['.ls-prev', '.ls-ring', '.ls-next', '.ls-actions', '.ls-times']) {
+    // (the four buttons are under the Up next line since 27 Dec, 4s5, so they are the ones at the foot: clear of its edge)
+    for (const [sel, clear] of [['.ls-prev', 90], ['.ls-ring', 90], ['.ls-next', 90], ['.ls-times', 90], ['.ls-actions', 20]] as const) {
       const b = (await page.locator(sel).boundingBox())!;
-      expect(b.y + b.height, sel).toBeLessThanOrEqual(844 - 90);
+      expect(b.y + b.height, sel).toBeLessThanOrEqual(844 - clear);
     }
     await expect(page.locator('.ls-lyrics')).toHaveCount(0);
     // the time is easy to read and sits above the transport (shuffle and repeat beside it, previous / play / next below)

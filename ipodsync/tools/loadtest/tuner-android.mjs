@@ -161,7 +161,7 @@ async function main() {
   await upNext(); pic('7-upnext'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Up next has the dial', !!dial, (ui ?? []).map(label).filter(Boolean).slice(0, 14).join(' | '));
   if (dial) {
     // (the station's name stands as LIVE, or in the line of its ad break; at the last one there is no next, so the other way)
-    const name = () => { for (const x of (dump() ?? []).map(label)) { const m = /^On air: (.+)$/.exec(x); if (m) return m[1]; } for (const x of (dump() ?? []).map(label)) { const m = /^(?:LIVE|DAB RADIO|Ad break|Music.s back) · (.+)$/i.exec(x); if (m) return m[1]; } return null; };
+    const name = () => { for (const x of (dump() ?? []).map(label)) { const m = /^On air: (.+)$/.exec(x); if (m) return m[1]; } for (const x of (dump() ?? []).map(label)) { const m = /^(?:(?:LIVE|DAB RADIO|Ad break|Music.s back) · |DAB radio, )(.+)$/i.exec(x); if (m) return m[1]; } return null; };
     const was = name(); drag(700, dial.cy, 420, dial.cy); await sleep(4500); let is = name();
     if (is === was) { drag(420, dial.cy, 700, dial.cy); await sleep(4500); is = name(); }
     check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next');

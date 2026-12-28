@@ -18,7 +18,7 @@ public class LiveEarTests
         e.Placed("Dom Dolla", "Danger Danger", null, from: 101, at: 40); e.Tried();   // began at 61, before the naming stopped
         Assert.Null(e.At(99));
         Assert.Equal(("Danger Danger", 61.0), (e.At(112)!.Title, e.At(112)!.Start));
-        Assert.Null(e.At(152));
+        Assert.NotNull(e.At(152)); Assert.Null(e.At(245));   // one listen that finds nothing never empties the page in the middle of a song (4t7)
         Assert.True(e.Due(100, 135, T0.AddSeconds(25))); e.Placed("Dom Dolla", "Danger Danger", null, 125, 64.4);
         Assert.Equal(61, e.At(170)!.Start);   // the same playing, held longer
         e.Placed("Becky Hill", "Disconnect", null, from: 150, at: 20);
@@ -41,6 +41,15 @@ public class LiveEarTests
         Assert.Equal(("Two", "C"), b.Choose("Two", "C", 90, ("One", "A"), T0.AddSeconds(205)));   // a long break: the next one is shared too
         Assert.Equal(("Two", "C"), b.Choose("Three", "D", 90, ("One", "A"), T0.AddSeconds(207)));
         Assert.Equal(("Four", "E"), b.Choose("Four", "E", 200, null, T0.AddMinutes(30)));   // the next break has its own
+    }
+
+    // 27 Dec, 4t7: after each dropped line the cover and the title went, until the sound had been known again
+    [Fact]
+    public void A_song_known_by_its_sound_is_still_known_after_the_line_dropped()
+    {
+        var before = new LiveEar(); before.Due(20, 40, T0); before.Placed("LOVEFOXY", "Business First", "x", from: 30, at: 50);   // began at -20
+        var after = new LiveEar(); after.From(before, shift: 60);   // the new line begins 60 s into the old one
+        Assert.Equal(("Business First", -80.0), (after.At(0)!.Title, after.At(0)!.Start)); Assert.NotNull(after.At(70)); Assert.Null(after.At(130));
     }
 
     static string Talk(LiveTimeline.Moment m) => m.Ad ? "ad" : m.Raw.Length == 0 ? "talk" : "";

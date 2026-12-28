@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapNode, tapAt, key, openSongs, onScreen, mediaSession } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, label, tapNode, tapAt, key, openSongs, onScreen, mediaSession, drag } from './adbui.mjs';
 import { signIn, welcomeAway } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -42,7 +42,7 @@ async function heard(press, most) {
   if (++silent === 2) { console.log(`FAIL the app says nothing of a song twice: stopped here  (session ${s.state} "${s.description}"; on screen: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 16).join(' | ').slice(0, 380)}; log: ${tail})`); process.exit(1); }   // (32 waits of 40 s told nothing more, 27 Dec)
   return null;
 }
-let silent = 0;
+let silent = 0; const tapped = new Set();
 const mid = (l) => { const s = l.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 await signIn(`http://10.0.2.2:${PORT}`); await welcomeAway();
 // Library > Songs: on Search, where the app opens, there is no Songs row, and what was tapped there played nothing (27 Dec)
@@ -55,8 +55,12 @@ for (const [name, speed, delay] of LINES) {
     const got = [];
     for (let i = 0; i < TAPS; i++) {
       if (kind === 'tap') {   // other songs each time, never played, so none of them is on the phone already
-        sh('for i in 1 2 3 4 5; do input swipe 540 1700 540 500 120; sleep 0.3; done; sleep 2', { quiet: true });   // far: the next songs of the last one are on the phone
-        const n = (dump() ?? []).find((x) => /^Song \d+$/.test(label(x)) && x.cy > 700 && x.cy < 1700); if (!n) { console.log(`no song on the page: ${onScreen()}`); continue; }
+        // far: the next songs of the last one are on the phone. (`input swipe` in 120 ms came in as taps on a slow emulator: one played a song, the next opened Now Playing on it, and what was
+        // tapped then was the song already playing, of which the app rightly says nothing, 27 Dec: a finger that always moves, and only a song that is not the one playing)
+        for (let k = 0; k < 6; k++) { drag(540, 1700, 540, 500); await sleep(250); } await sleep(1800);
+        let u = dump() ?? []; if (u.some((x) => /^Close Now Playing$/.test(label(x)))) { console.log('Now Playing stood open over the songs: closed'); key('KEYCODE_BACK'); await sleep(1500); u = dump() ?? []; }
+        const on = String(mediaSession().description).split(',')[0], n = u.find((x) => /^Song \d+$/.test(label(x)) && x.cy > 700 && x.cy < 1700 && label(x) !== on && !tapped.has(label(x))); if (!n) { console.log(`no song on the page: ${onScreen()}`); continue; }
+        tapped.add(label(n));
         got.push(await heard(() => tapAt(500, n.cy), 40000));
       } else { await sleep(1500); got.push(await heard(() => key('KEYCODE_MEDIA_NEXT'), 40000)); }
     }

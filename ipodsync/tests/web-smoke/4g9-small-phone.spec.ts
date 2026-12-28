@@ -37,6 +37,7 @@ test('Now Playing: the row of buttons stands evenly round Play, with room betwee
   await expect(page.locator('.ls-names h2')).toBeVisible();
   const row = ['.ls-shuf', '.ls-prev', '.ls-play', '.ls-next', '.ls-rep'].map((s) => `.ls-transport ${s}`);
   for (const [w, h] of [[320, 568], [340, 700], [344, 882], [360, 600], [360, 780], [390, 844], [412, 915], [900, 1200]] as const) await test.step(`${w} x ${h}`, async () => {
+    await page.mouse.move(1, 1);   // (a button lifts a little under the mouse, which stood on Previous once the window was small)
     await sized(page, w, h, row); const b = await Promise.all(row.map((s) => box(page, s))), gaps = b.slice(1).map((x, i) => x.x - b[i].x - b[i].width), at = `${w} x ${h}, gaps ${gaps.map((g) => g.toFixed(1)).join(' ')}: `;
     expect.soft(Math.max(...gaps) - Math.min(...gaps), at + 'uneven').toBeLessThan(2); expect.soft(Math.min(...gaps), at + 'too close').toBeGreaterThan(5);
     expect.soft(Math.abs(b[0].x - (w - b[4].x - b[4].width)), at + 'leans to one side').toBeLessThan(2);

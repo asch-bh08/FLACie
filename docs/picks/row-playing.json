@@ -1,0 +1,39 @@
+{
+ "id": "row-playing",
+ "item": "4u7",
+ "title": "The song that plays, in a list",
+ "question": "How should a list show which song plays? No green row any more: a small moving sign in the colour of the song itself. Press another song to see it move there, press Pause to see it rest.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Bars for the number",
+   "what": "Small moving bars take the place of the number; the name takes the colour.",
+   "mockup": "docs/mockups/row-playing/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Bars on the cover",
+   "what": "The bars move on top of the cover, with a very light tint behind the row.",
+   "mockup": "docs/mockups/row-playing/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Ring round the cover",
+   "what": "The cover becomes round and a ring moves around it.",
+   "mockup": "docs/mockups/row-playing/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Wave under the name",
+   "what": "A thin moving wave stands where the artist was.",
+   "mockup": "docs/mockups/row-playing/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Wide bars at the end",
+   "what": "A wider row of bars before the time, with a light tint fading in.",
+   "mockup": "docs/mockups/row-playing/e.html"
+  }
+ ],
+ "recommend": "A"
+}

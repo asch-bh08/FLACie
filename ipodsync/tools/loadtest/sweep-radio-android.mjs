@@ -217,7 +217,9 @@ async function main() {
     const t = b ? barTitle(u, b) : null;
     log('radio bar', JSON.stringify(b && { h: b.h, title: t?.h, text: t?.text }));
     check('S13: on radio the bar is as tall as for a song', !!b && !!songBar && Math.abs(b.h - songBar.h) <= 6, `${b?.h} vs ${songBar?.h}`);
-    check('S13: ...with the song on air named on one line', !!t && t.text === B.title && t.h <= songBar.title * 1.3 + 2, t ? `"${t.text}" ${t.h} px (a song's ${songBar?.title})` : 'no name'); }
+    check('S13: ...with the song on air named on one line', !!t && t.text === B.title && t.h <= songBar.title * 1.3 + 2, t ? `"${t.text}" ${t.h} px (a song's ${songBar?.title})` : 'no name');
+    const under = b ? u.filter((n) => n.y1 >= b.y1 && n.y2 <= b.y2 && (n.text ?? '').startsWith(B.artist)).length : 0;
+    check('S13: ...and under it the artist and the station, not the song again', under > 0, b ? u.filter((n) => n.y1 >= b.y1 && n.y2 <= b.y2 && n.text).map((n) => n.text).join(' | ') : 'no bar'); }
   // S12 (queue 1x5): Now Playing opens on the song on air, its name there from the first look (not the station's, then the song's)
   { const u = await dumpSure(); const b = barBox(u); if (b) tapAt(420, b.cy);
     const seen = []; const tA = Date.now();

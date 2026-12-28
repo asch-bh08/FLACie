@@ -190,4 +190,13 @@ class LiveRadioTest {
         assertEquals("own-cover", d.artKey); assertEquals(t.path, d.path)
         assertEquals(CoverLookup.key("Madonna", "", "Angel"), LiveRadio.display(t, LiveRadio.OnAir("Madonna", "Angel")) { _, _ -> null }.artKey)
     }
+
+    // 28 Dec: the bar said the song on air twice, "Song 8" over "ON AIR Song 8 · ...", and its artist not at all
+    @Test fun the_bar_names_the_artist_and_the_station_under_the_song_on_air() {
+        val on = LiveRadio.OnAir("Artist 008", "Song 8")
+        assertEquals("Artist 008 · KISS", LiveRadio.underSong("Song 8", on, "KISS"))
+        assertEquals("KISS", LiveRadio.underSong("Song 8", on.copy(artist = ""), "KISS"))
+        assertEquals("the station is the title: the whole song under it, as before", "", LiveRadio.underSong("KISS", on, "KISS"))
+        assertEquals("", LiveRadio.underSong("KISS", null, "KISS"))
+    }
 }

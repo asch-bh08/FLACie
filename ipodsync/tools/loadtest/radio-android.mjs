@@ -181,7 +181,7 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   const heart = (dump() ?? []).find((n) => label(n) === 'Like'); let sheet = [], behind = false, info = [];
   // (a red line says what stood there instead: a run's pictures need a sign-in)
   const noHeart = heart ? '' : `no Like button; ${onScreen()}`;
-  if (heart) { tapNode(heart); await sleep(1800); sheet = lab(); behind = sheet.some((t) => /^DAB radio, /.test(t)); step('like-sheet'); key('KEYCODE_BACK'); await sleep(1200); }
+  if (heart) { tapNode(heart); await sleep(1800); sheet = lab(); behind = sheet.some((t) => /^DAB radio( ·|,) /i.test(t)); step('like-sheet'); key('KEYCODE_BACK'); await sleep(1200); }
   const infoTab = (dump() ?? []).find((n) => label(n) === 'Song info' || label(n) === 'Info');
   if (infoTab) { tapNode(infoTab); await sleep(3500); info = lab(); step('info'); for (let i = 0; i < 9 && !info.some((t) => /^station$/i.test(t)); i++) { sh('input swipe 540 1200 540 450 400'); await sleep(900); info = info.concat(lab()); } step('info-down'); }
   // 1d0: the notification's own buttons on a live station: Save station keeps it, Next station goes to the next of your stations. 1g9: your stations and what you play often

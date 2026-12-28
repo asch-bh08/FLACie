@@ -166,6 +166,9 @@ object LiveRadio {
 
     /** The station's own name, also while [display] shows the song on air. */
     fun stationName(t: Track): String = t.origTitle.ifEmpty { t.title }
+    /** The bar's second line on a station whose bar [title] is the song on air: its artist and the station, as on the web; "" when the title is not that song. (It named the song twice, and its artist had no room.) */
+    fun underSong(title: String, on: OnAir?, station: String): String =
+        if (on == null || on.title.isBlank() || !on.title.equals(title, true)) "" else listOf(on.artist, station).filter { it.isNotBlank() }.joinToString(" · ")
     /** As it is said: "KISS" of "KISS | The Beat Of The UK" ([com.ipodemu.playback.CarText.station]). */
     fun shortName(t: Track): String = com.ipodemu.playback.CarText.station(stationName(t))
 

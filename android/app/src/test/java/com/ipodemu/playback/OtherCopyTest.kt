@@ -29,4 +29,13 @@ class OtherCopyTest {
         assertEquals(hiRes.path, OtherCopy.of(gone, listOf(gone, remix, cover, hiRes))?.path)
         assertNull("a remix or another artist's song is not the same song", OtherCopy.of(gone, listOf(gone, remix, cover)))
     }
+
+    // 4x1: a file swapped for a better one has a new address on Jellyfin before the phone has heard: found by title, artist and length
+    @Test fun theNewAddressIsFoundAmongWhatJellyfinAnswers() {
+        fun jf(c: String, title: String, artist: String, ms: Long) = t("http://jf/Audio/" + c.repeat(32) + "/stream?static=true", title, artist, ms)
+        val gone = jf("a", "Paper Boats", "Mira Vale", 201_000)
+        val now = jf("b", "Paper Boats", "Mira Vale", 201_900); val live = jf("c", "Paper Boats", "Mira Vale", 260_000); val cover = jf("d", "Paper Boats", "Someone Else", 201_000)
+        assertEquals(now.path, OtherCopy.swapped(gone, listOf(gone, live, cover, now))?.path)
+        assertNull("only the dead one, another take and another artist", OtherCopy.swapped(gone, listOf(gone, live, cover)))
+    }
 }

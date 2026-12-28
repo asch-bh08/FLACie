@@ -67,6 +67,18 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
         try { return await GetAsync(a, $"/Users/{a.UserId}/Items/{id}", ct) is { } o ? TrackTitles.CleanAll([ToTrack(a.Server, o)])[0] : null; } catch (Exception) { return null; }
     }
 
+    /// <summary>Where Jellyfin has [old] now, when it says that song is gone: a file swapped for a better one comes back under another id (4x1). Null when it isn't there.</summary>
+    public async Task<Track?> NewCopyAsync(JellyfinAccount a, Track old, CancellationToken ct = default)
+    {
+        try
+        {
+            var o = await GetAsync(a, $"/Users/{a.UserId}/Items?IncludeItemTypes=Audio&Recursive=true&Fields=Path,MediaSources,DateCreated,Genres&EnableTotalRecordCount=false&Limit=50&SearchTerm={Uri.EscapeDataString(old.Title)}", ct);
+            var found = (o?["Items"] as JsonArray ?? []).OfType<JsonObject>().Select(x => ToTrack(a.Server, x)).ToList();
+            return found.Count == 0 ? null : UserSession.SameSong(old, TrackTitles.CleanAll(found));
+        }
+        catch (Exception) { return null; }
+    }
+
     string Auth(string? token) => $"MediaBrowser Client=\"{ClientName}\", Device=\"{deviceName}\", DeviceId=\"{deviceId}\", Version=\"{Version}\"" + (token is null ? "" : $", Token=\"{token}\"");
 
     /// <summary>Raised with the token whenever Jellyfin answers 401 to a request made with it, so whoever remembers who a token belongs to can forget it at once.</summary>

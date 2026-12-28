@@ -2560,7 +2560,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         }
         // (not a compilation's: those play, and Download asks for them, as on the web)
         if (own && value.isNotEmpty() && app.library.downloadsConfigured() && com.ipodemu.library.AlbumAutoFetch.first(d.id))
-            value.take(com.ipodemu.library.AlbumAutoFetch.MAX).forEach { c -> app.library.requestDownload(c.artist, c.title, tracks[0].album, 0) }
+            value.take(com.ipodemu.library.AlbumAutoFetch.MAX).forEach { c -> app.library.requestDownload(c.artist, c.title, tracks[0].album, 0, list = true) }
     }
     val missing = if (userId != null) userSongs.second else emptyList()
     // each missing song before the first song here with a later place on the album (disc, then track), else at the end

@@ -179,6 +179,16 @@ class Library(ctx: Context, val art: ArtCache) {
         if (c.sync && (!c.onlyIfStale || System.currentTimeMillis() - lastJfSyncAt > 2 * 60_000L)) syncJellyfinSoon()
     }
 
+    /** Where Jellyfin has [gone] now, asked there and then: a file swapped for a better one comes back under another id before this phone has heard (4x1). */
+    suspend fun newCopyOf(gone: Track): Track? = withContext(Dispatchers.IO) {
+        val url = prefs.jellyfinUrl; val key = prefs.jellyfinApiKey
+        if (url.isBlank() || key.isBlank()) return@withContext null
+        try {
+            val uid = jellyfinUserId ?: jellyfinUser(url, key) ?: return@withContext null
+            com.ipodemu.playback.OtherCopy.swapped(gone, jellyfin.search(url, key, uid, gone.title))
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+    }
+
     /** A song's file was not there and this phone knows no other copy yet (a new download, a Hi-Res swap): Jellyfin's changes are fetched in a few seconds. */
     fun lookAgain() = syncJellyfinSoon()
 
@@ -479,17 +489,23 @@ class Library(ctx: Context, val art: ArtCache) {
                         /** How many places down the queue the song will play (fetch ahead): 3 or more asks FLACie Web for Hi-Res straight away, fewer for the quickest copy. */
                         placesAhead: Int = 0,
                         /** The cover search showed it with: FLACie Web keeps it as its cover (owner, 6 Nov). */
-                        artUrl: String? = null, then: ((Track) -> Unit)? = null) {
+                        artUrl: String? = null,
+                        /** One of an opened album's missing songs: nobody waits for it, so it waits its turn on the server; pressed on its own, it goes at once (4x1). */
+                        list: Boolean = false, then: ((Track) -> Unit)? = null) {
         @Suppress("NAME_SHADOWING") val title = fixMojibake(title); @Suppress("NAME_SHADOWING") val artist = fixMojibake(artist); @Suppress("NAME_SHADOWING") val album = fixMojibake(album)
         val key = songKey(artist, title)
         // what to do with the song once it is here (the car's "Download and play"), on the main thread
         if (then != null) thenPlay[key] = then
         // asked twice is fetched once: the first status can be seconds away (FLACie Web is asked before anything is reported), so the running
         // download is what counts (3s4, 24 Dec)
-        if (runningDownloads.containsKey(key)) return
+        runningDownloads[key]?.let { r ->
+            // on its way as one of a list, and now somebody wants it: the server is told, and it goes before all the others
+            if (r.listed && !list) { r.listed = false; scope.launch(Dispatchers.IO) { try { if (web.available) web.startDownload(artist, title, album, durationMs, SmartDownload.modeFor(0, false), artUrl) } catch (_: Exception) { } } }
+            return
+        }
         val label = "${title.ifBlank { album }} · $artist${if (hiRes) " (Hi-Res)" else ""}"
         if (title.isNotBlank()) asked[key] = WebCatalog.Song(artist, title, album, artUrl, durationMs, 0, 0)
-        runningDownloads[key] = RunningDownload(java.util.UUID.randomUUID().toString(), label, "Search", CoverLookup.key(artist, album, title))
+        runningDownloads[key] = RunningDownload(java.util.UUID.randomUUID().toString(), label, if (list) "Playlist" else "Search", CoverLookup.key(artist, album, title)).also { it.listed = list }
         // the tag is there at once (before the job's first status): a row asked to download shows "Downloading · Starting..." immediately
         if (title.isNotBlank()) tags.onStatus(matchKey(title, artist), DownloadStatus(DownloadStage.REQUESTED, ""), System.currentTimeMillis())
         scope.launch {
@@ -503,7 +519,9 @@ class Library(ctx: Context, val art: ArtCache) {
                 val serverOk = web.available && serverAllowsDownloads()
                 val tryServer = serverOk && title.isNotBlank() && (!hiRes || fallbackToNormal)
                 val ask = SmartDownload.Ask(artist, title, album, durationMs, SmartDownload.modeFor(placesAhead, hiRes))
-                val handled = tryServer && SmartDownload.run(ask, prefs.fileMoverUrl, { web.startDownload(artist, title, album, durationMs, ask.mode, artUrl) }, { web.downloadStatus(it) }, r)
+                val handled = tryServer && SmartDownload.run(ask, prefs.fileMoverUrl, { web.startDownload(artist, title, album, durationMs, ask.mode, artUrl, list) }, { web.downloadStatus(it) }, r,
+                    // (a whole album follows its songs calmly, and for as long as their turns take)
+                    pollMs = if (list) 5_000 else 1_000, maxMs = if (list) 6 * 60 * 60_000L else 30 * 60_000L)
                 when (SmartDownload.choose(serverOk, handled, prefs.downloadOnPhone)) {
                     DownloadRoute.SERVER -> {}
                     DownloadRoute.OFF -> r(DownloadStatus(DownloadStage.FAILED, SmartDownload.OFF_MESSAGE))

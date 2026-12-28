@@ -1275,11 +1275,27 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 val cur2 = current
                 // with no other copy known yet (a new download Jellyfin has only just taken in), the library looks again, so it plays next time
                 if (gone && cur2 != null && OtherCopy.of(cur2, App.of(ctx).library.songs()) == null) { Diag.add("error", "\"${cur2.title}\" is not there and no other copy is known yet: the library looks again"); App.of(ctx).library.lookAgain() }
+                fun playInstead(from: Track, other: Track) {
+                    val idx = exo.currentMediaItemIndex; val at = exo.currentPosition
+                    queue = queue.map { if (it.path == from.path) other else it }; queueRev++
+                    exo.replaceMediaItem(idx, item(other)); selfSeekTo(idx, at); exo.prepare()
+                    fire()
+                }
                 if (gone && cur2 != null) OtherCopy.of(cur2, App.of(ctx).library.songs())?.let { other ->
                     Diag.add("error", "\"${cur2.title}\" is not there any more: playing the library's other copy")
-                    val idx = exo.currentMediaItemIndex; val at = exo.currentPosition
-                    queue = queue.map { if (it.path == cur2.path) other else it }; queueRev++
-                    exo.replaceMediaItem(idx, item(other)); selfSeekTo(idx, at); exo.prepare()
+                    playInstead(cur2, other); return
+                }
+                // none known here: Jellyfin itself is asked where the song is now, and it plays; only when Jellyfin hasn't got it either is it given up (4x1)
+                val nowMs = android.os.SystemClock.elapsedRealtime()
+                if (gone && cur2 != null && nowMs - (askedNew[cur2.path] ?: -60_000L) >= 60_000L) {
+                    askedNew[cur2.path] = nowMs
+                    val listener = this
+                    newCopyScope.launch {
+                        val other = kotlinx.coroutines.withTimeoutOrNull(6_000L) { App.of(ctx).library.newCopyOf(cur2) }
+                        if (current?.path != cur2.path || exo.playerError == null) return@launch   // (another song was chosen meanwhile)
+                        if (other != null) { Diag.add("error", "\"${cur2.title}\" is under a new address on Jellyfin: playing that"); playInstead(cur2, other) }
+                        else listener.onPlayerError(error)
+                    }
                     fire(); return
                 }
                 val key = exo.currentMediaItemIndex to (current?.path ?: "")
@@ -1304,6 +1320,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         })
         applyEq()
     }
+
+    private val askedNew = HashMap<String, Long>()   // songs that were gone, and when Jellyfin was asked for their new copy
+    private val newCopyScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
 
     /** Covers that weren't downloaded yet when the queue was built (Jellyfin/iTunes keys) left the lock screen and
      * notification on no art or the previous song's: fetch the current and next covers, then swap the metadata in. */

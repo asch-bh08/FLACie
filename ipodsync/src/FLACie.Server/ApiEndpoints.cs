@@ -391,7 +391,9 @@ public static class ApiEndpoints
             // the cover the phone showed it with in search stays its cover once it is here (owner, 6 Nov)
             if (mode == DownloadMode.Quick) DownloadCovers.Current?.Remember(title, artist, Str("artUrl", 1000));
             // asked for by someone (quick) or fetched ahead for the phone's queue (hires): the job's kind says which on the Downloads page
-            var job = downloads.Start(s, mode == DownloadMode.HiRes ? "Autoplay" : "Search", artist, title, Str("album", 200) ?? "", durationMs, mode.Value);
+            // ("list": one of an opened album's missing songs, which waits its turn as it does on the web; asked for on its own, it goes at once: 4x1)
+            var listed = body["list"] is System.Text.Json.Nodes.JsonValue lv && lv.TryGetValue<bool>(out var ls) && ls;
+            var job = downloads.Start(s, listed ? "Playlist" : mode == DownloadMode.HiRes ? "Autoplay" : "Search", artist, title, Str("album", 200) ?? "", durationMs, mode.Value);
             return job is null ? Results.Json(new { error = DownloadManager.OffMessage }, statusCode: 403) : Results.Json(new { id = job.Id });
         }).DisableAntiforgery();
 

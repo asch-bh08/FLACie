@@ -178,6 +178,9 @@ let streamDelay = 0, firstByte = 0;
 // that takes the request and goes quiet (1z-jellyfin-no-reply). Any other /__stream call without hang= clears it.
 let hang = '', hungId = '';
 let itemHang = '';
+// GET /__swapped?ids=s4,s5 (or all): those songs' files were swapped for better ones: their own ids are gone (404) and Jellyfin has them under a new one (new-s4), which its
+// name search finds; no ids clears it (1z-swapped-song, 4x1)
+let swapped = new Set();
 let outageUntil = 0;
 let droppedRevoked = false, droppedSignIns = 0;   // /__revoke
 let prefsDelay = 0;
@@ -436,6 +439,8 @@ http
     }
     if (p === '/__userdata') return json(res, 200, globalThis.__ratings ?? {});
     // GET /__item-hang?id=s1: that song's own record (the Info read) never gets an answer, like a Jellyfin busy rescanning (1z-viz-no-info); no id clears it
+    if (p === '/__swapped') { swapped = new Set(q.get('ids') === 'all' ? songs.map((x) => x.Id).filter((x) => /^s([2-9]|[1-9]\d)$/.test(x)) : (q.get('ids') ?? '').split(',').filter(Boolean)); return json(res, 200, [...swapped]); }
+    if (/^\/Audio\/[^/]+\/stream/.test(p) && swapped.has(p.split('/')[2])) { res.writeHead(404); return res.end(); }
     if (p === '/__item-hang') { itemHang = u.searchParams.get('id') ?? ''; return json(res, 200, { itemHang }); }
     if (itemHang && p === `/Users/u1/Items/${itemHang}`) return;
     if (p === '/Users/Me') counts.usersMe++;
@@ -496,7 +501,8 @@ http
       const tags = /^Brass/.test(x.Album ?? '') ? { PremiereDate: '1997-03-14T00:00:00.0000000Z', People: [{ Name: 'Jo Brass', Type: 'Composer' }, { Name: 'Sam Monk', Type: 'Composer' }, { Name: 'Ray Tone', Type: 'Producer' }], Studios: [{ Name: 'Mock Records' }] } : {};
       return json(res, 200, { ...x, ...tags });
     }
-    if (/^\/Audio\/(h[1-8]|s([2-9]|[1-9]\d|9\d\d)|p\d+)\/stream/.test(p)) {
+    if (p === '/Users/u1/Items' && q.get('SearchTerm') && swapped.size) { const all = [...swapped].map((id) => songs.find((x) => x.Id === id)).filter((x) => x && x.Name.toLowerCase().includes(q.get('SearchTerm').toLowerCase())); return json(res, 200, { Items: all.map((x) => ({ ...x, Id: `new-${x.Id}` })) }); }
+    if (/^\/Audio\/((?:new-)?s(?:[2-9]|[1-9]\d|9\d\d)|h[1-8]|p\d+)\/stream/.test(p)) {
       const mm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
       const id = p.split('/')[2], flac = flacOn && id === 'h1', src = flac ? flacSong() : tunes ? tuneOf(id) : wav; if (tunes && !mm && /static=true/.test(req.url)) staticReads.add(id);   // (whole songs: a player asks for a part)
       const from = mm && mm[1] !== '' ? +mm[1] : 0, to = mm && mm[2] !== '' ? Math.min(+mm[2], src.length - 1) : src.length - 1;

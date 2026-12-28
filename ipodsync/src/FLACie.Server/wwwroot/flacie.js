@@ -71,9 +71,9 @@ window.flacie = (() => {
   const accentPaint = (el, v) => {
     // the page and the bar follow one rule (theme, below); everything else wears the cover it asked for
     if (el === document.documentElement) { theme.song = v; themePaint(true); return; }
-    if (el.matches('.player')) { theme.bar = { el, v }; v = barLook(v); }
+    if (el.matches('.player')) { theme.bar = { el, v }; }
     else if (el.matches(PAGE_HEAD) && el.closest('main.content')) {
-      theme.head = { el, v }; theme.page = v?.leads ? { el, v } : null; if (theme.page) theme.seen = v;
+      theme.head = { el, v }; theme.page = v && (v.leads || !v.s) ? { el, v } : null; if (v?.leads) theme.seen = v;
       themePaint(false); return;
     }
     else if (el.matches('.home-hero')) { theme.home = v; if (!theme.song) themePaint(false); }
@@ -101,23 +101,22 @@ window.flacie = (() => {
     for (let k = 1; k <= 6; k++) if (v.pal) st.setProperty(`--pal-${k}`, v.pal[k - 1]); else st.removeProperty(`--pal-${k}`);
   };
   // The theme colour (3u8, pick B, 22 Dec): a page with a cover of its own wears that cover's colour, menus and all, with a glow of it at the top; Home and
-  // the pages without one wear the song's (nothing playing: what Home shows). The bar and the chip keep the song's, unless the two are nearly the same:
-  // then they are one. A cover with no colour that leads (a grey, a bit of everything) is worn by no page: that page, its buttons too, and the plain ones
-  // wear the first that has one of the song, the cover seen last and what Home shows, else the fixed colour (3u9). Home shows the song as it is. The phone
-  // does the same (ThemeColour.wear).
+  // the pages without one wear the song's (nothing playing: what Home shows). The bar and the chip keep the song's, whatever page is open (4w3, 28 Dec:
+  // they took the page's when the two were close, so one song had other colours on every album). A grey cover's page is grey, as Now Playing is with it (4w3:
+  // it wore the playing song's, so the page did not seem to change). A cover with a bit of everything is worn by no page: that page, its buttons too, and the
+  // plain ones wear the first that leads of the song, the cover seen last and what Home shows, else the fixed colour (3u9). Home shows the song as it is. The
+  // phone does the same (ThemeColour.wear).
   // (the least share of a cover's colour that is of one hue and its neighbours, for it to lead; every hue alike is an eighth)
   const LEAD = .2;
-  const PAGE_HEAD = '.detail-head, .pl-page, .share-page, .radio-station-head', NEAR = 25;
+  const PAGE_HEAD = '.detail-head, .pl-page, .share-page, .radio-station-head';
   const theme = { song: null, page: null, head: null, seen: null, home: null, bar: null, plain: null, atHome: null };
   const atHome = () => location.pathname === '/';
   const themeWorn = () => theme.page?.v || (theme.atHome ? theme.song || theme.home : [theme.song, theme.seen, theme.home].find((v) => v?.leads)) || null;
   // the buttons of a page whose own cover has nothing to wear, when nothing else has either: the fixed colour, as the menu beside them
   const FIXED = { ...ACCENT_DEFAULT, a: 'var(--accent)', fg: 'var(--accent-fg)' };
-  const same = (a, b) => !!a && !!b && a.h !== undefined && b.h !== undefined && (a.s && b.s ? Math.abs((a.h - b.h + 540) % 360 - 180) < NEAR : !a.s && !b.s);
-  const barLook = (v) => theme.page && same(theme.page.v, v) ? theme.page.v : v;
   const themePaint = (slow) => {
     theme.atHome = atHome();
-    const root = document.documentElement, v = themeWorn(), song = barLook(theme.song) || v || ACCENT_DEFAULT;
+    const root = document.documentElement, v = themeWorn(), song = theme.song || v || ACCENT_DEFAULT;
     // the song's colour comes in slowly (design-j-motion.css); a page's comes with the page
     root.style.transition = slow && !theme.page ? '' : 'none';
     // (the colour chosen in Settings, or none: what to go back to when neither a page nor a song has one)
@@ -128,7 +127,7 @@ window.flacie = (() => {
     for (const [k, c] of [['accent', song.a], ['accent-fg', accentFg(song.a)], ['ground', song.ground], ['tone', song.tone], ['tonefg', song.tonefg]]) root.style.setProperty('--song-' + k, c);
     if (v?.glow) { root.style.setProperty('--glow', v.glow); root.style.setProperty('--glow-light', v.glowLight); } else { root.style.removeProperty('--glow'); root.style.removeProperty('--glow-light'); }
     if (theme.head?.el.isConnected) accentWear(theme.head.el, theme.page?.v || v || FIXED);
-    if (theme.bar?.el.isConnected) accentWear(theme.bar.el, barLook(theme.bar.v));
+    if (theme.bar?.el.isConnected) accentWear(theme.bar.el, theme.bar.v);
   };
   // the page with the colour has gone: the next one's own colour takes over as soon as it is read, and a page without one goes back to the song's at once
   {
@@ -2909,7 +2908,7 @@ window.flacie = (() => {
       let t = 0, raf = 0, dead = false;
       const send = () => {
         t = 0; if (dead) return;
-        const keys = [...vis].filter(e => e.isConnected).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(e => e.dataset.aheadKey);
+        const keys = [...vis].filter(e => e.isConnected).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(e => e.dataset.aheadKey).filter(k => k);   // (a song that has landed is a row without a key)
         ref.invokeMethodAsync("Seen", keys).catch(() => stop());
       };
       const soon = () => { if (!t && !dead) t = setTimeout(send, 150); };

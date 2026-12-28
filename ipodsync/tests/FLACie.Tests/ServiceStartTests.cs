@@ -86,4 +86,16 @@ public class ServiceStartTests
         Assert.Equal(["row1", "row2", "row3"], asked.Order());
         Assert.Contains("flacie.aheadReady row1 /api/stream?title=1", js.Told);
     }
+
+    /// <summary>4w3 (28 Dec): a song that landed left its row without a key, the browser sent it as null, and the album's page stopped.</summary>
+    [Fact]
+    public async Task A_row_without_a_key_never_stops_the_page()
+    {
+        await using var ahead = new FLACie.Server.Components.Shared.StreamAhead(new Js(), "test"); var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        void Rows(params string[] keys) => ahead.Rows(keys.Select(k => (k, (Func<CancellationToken, Task>)(_ => { asked.Enqueue(k); return Task.CompletedTask; }))));
+        Rows("a", "b", "c", "d", "e"); ahead.Seen(["a", null, "e"]);
+        for (var i = 0; i < 100 && !asked.Contains("e"); i++) await Task.Delay(20);
+        Assert.Contains("e", asked);
+        Rows("b", "e");   // the next songs land: what was last seen is gone through again
+    }
 }

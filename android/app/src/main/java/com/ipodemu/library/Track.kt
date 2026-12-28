@@ -34,7 +34,8 @@ data class Track(
      * queue item 7). Empty otherwise. */
     val pictureHash: String = "",
 ) {
-    val albumKey: String get() = "$albumArtist|$album"
+    /** The album it is on, however its name and its artist are spelled (4w3), as the web's. */
+    val albumKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) { primaryArtist(albumArtist.ifEmpty { artist }) + "|" + albumGroup(album) }
     // computed once per track: the library merge asks for these several times per track, and each is a handful of regex passes
     internal val matchKeyC: String by lazy(LazyThreadSafetyMode.PUBLICATION) { matchKey(title, artist) }
     internal val fileKeyC: String? by lazy(LazyThreadSafetyMode.PUBLICATION) { computeFileKey(this) }
@@ -86,6 +87,20 @@ fun normTitle(s: String): String = s.replace(featParen, "").replace(featTail, ""
 fun primaryArtist(s: String): String = s.split(artistSplit).firstOrNull { it.isNotBlank() }.orEmpty().lowercase().replace(nonAlnum, " ").trim()
     .replace(spaces, " ").let { if (it.startsWith("the ") && it.length > 4) it.substring(4) else it }
 private val spaces = Regex(" +")
+/** What makes two albums of one artist the same one in the lists (4w3), the web's Matching.AlbumGroup: without brackets, an edition behind a colon or a dash, "- Single" and
+ *  "- EP", and a ripper's "CD" at the end. A name of signs only ("+", "( love, )") is those signs. */
+fun albumGroup(album: String): String {
+    var s = album.lowercase().replace(editionRe, "").trim()
+    repeat(3) { val m = albumTail.find(s)?.takeIf { it.range.first > 0 } ?: return@repeat; s = s.substring(0, m.range.first).trimEnd() }
+    return s.filter { it.isLetterOrDigit() }.ifEmpty { album.lowercase().filterNot { it.isWhitespace() } }
+}
+private val albumTail = Regex("""\s*[-–—:,]\s*(?:the\s+)?(?:\d+(?:st|nd|rd|th)\s+anniversary\s*(?:(?:special|limited|super|deluxe|expanded|collector['’]?s|remastered|anniversary|bonus track)\s*)*|(?:(?:special|limited|super|deluxe|expanded|collector['’]?s|remastered|anniversary|bonus track)\s*)+)(?:edition|version)?$|\s*[-–—]\s*(?:single|ep)$|\s+(?:cds|cdm|cd)$""")
+/** One of each recording of an album whose editions are one (4w3): another version, or a length of its own, stays. The web's AlbumRows.Once. */
+fun onceEach(have: List<Track>): List<Track> {
+    val res = ArrayList<Track>(have.size)
+    for (t in have) if (res.none { it.matchKey == t.matchKey && it.album != t.album && kotlin.math.abs(it.durationMs - t.durationMs) < 3000 }) res += t
+    return res
+}
 /** Same song regardless of which source spelled the credits how. */
 fun matchKey(title: String, artist: String): String = "${normTitle(title)}|${primaryArtist(artist)}"
 val Track.matchKey: String get() = matchKeyC

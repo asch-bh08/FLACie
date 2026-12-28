@@ -2520,7 +2520,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     }
     // (a mix still being worked out fills its page when it is there, not with nothing before)
     if (!page.filled && !(d.kind == DetailKind.MIX && mix == null)) { page.filled = true; when (d.kind) {
-        DetailKind.ALBUM -> lib.albums().firstOrNull { it.tracks.firstOrNull()?.albumKey == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey; subtitle = it.tracks.firstOrNull()?.artist ?: "" }
+        DetailKind.ALBUM -> lib.albums().firstOrNull { it.tracks.firstOrNull()?.albumKey == d.id }?.let { title = it.name; tracks = com.ipodemu.library.onceEach(it.tracks); art = it.artKey; subtitle = it.tracks.firstOrNull()?.artist ?: "" }
         DetailKind.ARTIST -> lib.artists().firstOrNull { it.name == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey }
         DetailKind.GENRE -> lib.genres().firstOrNull { it.name == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey }
         DetailKind.FOLDER -> lib.playlists().firstOrNull { it.name == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey }
@@ -2552,17 +2552,18 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     // 13), and opening it asks for them (as a playlist someone looks at does); the web's Album page
     val albumMissing by androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.WebCatalog.Song>(), d.id, tracks.size) {
         if (d.kind != DetailKind.ALBUM || tracks.isEmpty()) return@produceState
+        var own = true
         value = withContext(Dispatchers.IO) {
             try {
                 val head = tracks[0]; val artist = head.albumArtist.ifEmpty { head.artist }
-                val want = normTitle(com.ipodemu.library.WebCatalog.baseTitle(head.album))
-                val hit = com.ipodemu.library.WebCatalog.albums("$artist ${head.album}", 10).firstOrNull { normTitle(com.ipodemu.library.WebCatalog.baseTitle(it.title)) == want && primaryArtist(it.artist) == primaryArtist(artist) }
-                    ?: return@withContext emptyList()
+                val (songs, its) = com.ipodemu.library.WebCatalog.songsOf(artist, head.album, tracks.map { it.title })
+                own = its
                 val have = tracks.map { normTitle(com.ipodemu.library.WebCatalog.baseTitle(it.title)) }.toHashSet()
-                com.ipodemu.library.WebCatalog.tracks(hit).filter { normTitle(com.ipodemu.library.WebCatalog.baseTitle(it.title)) !in have }
+                songs.filter { normTitle(com.ipodemu.library.WebCatalog.baseTitle(it.title)) !in have }
             } catch (e: Exception) { emptyList() }
         }
-        if (value.isNotEmpty() && app.library.downloadsConfigured() && com.ipodemu.library.AlbumAutoFetch.first(d.id))
+        // (not a compilation's: those play, and Download asks for them, as on the web)
+        if (own && value.isNotEmpty() && app.library.downloadsConfigured() && com.ipodemu.library.AlbumAutoFetch.first(d.id))
             value.take(com.ipodemu.library.AlbumAutoFetch.MAX).forEach { c -> app.library.requestDownload(c.artist, c.title, tracks[0].album, 0) }
     }
     val missing = if (userId != null) userSongs.second else emptyList()

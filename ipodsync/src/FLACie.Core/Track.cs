@@ -15,7 +15,7 @@ public sealed record Track(
     string? PictureHash = null)
 {
     /// <summary>Worked out once per song (Quick picks asks for it of every song in the library, several times).</summary>
-    public string AlbumKey => albumKeys.GetValue(this, t => Matching.PrimaryArtist(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist) + "|" + Matching.AlbumNorm(t.Album));
+    public string AlbumKey => albumKeys.GetValue(this, t => Matching.PrimaryArtist(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist) + "|" + Matching.AlbumGroup(t.Album));
     /// <summary>Whose page this song is on: the album's artist, or its own where the album says "Various Artists" or nothing (nobody's page; 4n1). The same choice as the
     /// library's own list of artists makes, so the page is there.</summary>
     public string PageArtist => DjText.NoName(AlbumArtist) ? Artist : AlbumArtist;
@@ -172,6 +172,17 @@ public static partial class Matching
     public static string SongKey(Track t) => songKeys.GetValue(t, x => SongKey(x.Title, x.Artist));
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Track, string> songKeys = new();
     public static string AlbumNorm(string album) => new(Edition().Replace(Composed(album).ToLowerInvariant(), "").Where(char.IsLetterOrDigit).ToArray());
+    /// <summary>What makes two albums of one artist the same one in the lists (4w3, 28 Dec): <see cref="AlbumNorm"/>, and also without an edition written behind a colon or
+    /// a dash ("Thriller - Special Edition"), "- Single" and "- EP", and a ripper's "CD" at the end. A name of signs only ("+", "( love, )") is those signs: it was nothing,
+    /// so all of an artist's were one album. The phone's albumGroup is the same.</summary>
+    public static string AlbumGroup(string album)
+    {
+        var s = Edition().Replace(Composed(album).ToLowerInvariant(), "").Trim();
+        for (var i = 0; i < 3 && AlbumTail().Match(s) is { Success: true, Index: > 0 } m; i++) s = s[..m.Index].TrimEnd();
+        var norm = new string(s.Where(char.IsLetterOrDigit).ToArray());
+        return norm.Length > 0 ? norm : new(Composed(album).ToLowerInvariant().Where(c => !char.IsWhiteSpace(c)).ToArray());
+    }
+    [GeneratedRegex(@"\s*[-–—:,]\s*(?:the\s+)?(?:\d+(?:st|nd|rd|th)\s+anniversary\s*(?:(?:special|limited|super|deluxe|expanded|collector['’]?s|remastered|anniversary|bonus track)\s*)*|(?:(?:special|limited|super|deluxe|expanded|collector['’]?s|remastered|anniversary|bonus track)\s*)+)(?:edition|version)?$|\s*[-–—]\s*(?:single|ep)$|\s+(?:cds|cdm|cd)$")] private static partial Regex AlbumTail();
     public static string MergeKey(Track t) => MatchKey(t) + "|" + AlbumNorm(t.Album);
 
     public static string? JellyfinIdIn(string path) { var m = JellyfinItem().Match(path); return m.Success ? m.Groups[1].Value : null; }

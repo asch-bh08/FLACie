@@ -20,10 +20,24 @@ public static class AlbumRows
         return (play, wait);
     }
 
+    /// <summary>One of each recording: an album whose editions are one now (4w3) has some songs twice. Another version, or a length of its own, stays.</summary>
+    public static List<Track> Once(IReadOnlyList<Track> have)
+    {
+        var res = new List<Track>(have.Count); var at = new Dictionary<string, List<int>>();
+        foreach (var t in have)
+        {
+            if (!at.TryGetValue(Matching.MatchKey(t), out var same)) at[Matching.MatchKey(t)] = same = [];
+            var i = same.FindIndex(k => res[k].Album != t.Album && Math.Abs(res[k].DurationMs - t.DurationMs) < 3000);
+            if (i < 0) { same.Add(res.Count); res.Add(t); } else if (Matching.Prefer(t, res[same[i]])) res[same[i]] = t;
+        }
+        return res;
+    }
+
     /// <summary>The album whole and in order (4l0): the library's file where it has the song, the rest as songs that play like any other, each with its place, its length and the
     /// album's cover. Songs the catalog doesn't list follow at the end.</summary>
     public static List<Track> Whole(IReadOnlyList<CatalogSong> catalog, IReadOnlyList<Track> have)
     {
+        have = Once(have);
         if (catalog.Count == 0 || have.Count == 0) return have.ToList();
         static string Key(string title) => Matching.NormTitle(WebCatalog.BaseTitle(title));
         var mine = have.GroupBy(t => Key(t.Title)).ToDictionary(g => g.Key, g => g.First());

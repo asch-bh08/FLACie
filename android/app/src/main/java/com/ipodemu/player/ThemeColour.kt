@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cbrt
 import kotlin.math.cos
@@ -40,17 +39,12 @@ import kotlin.math.sin
 /**
  * The theme colour (3u8, pick B, 22 Dec), the web's rules (flacie.js themePaint and evenly): a page with a cover of its own (an album, an artist, a
  * playlist, a radio station) wears that cover's colour, its menus and the tabs too, with a glow of it at the top; Home and the pages without one wear the
- * playing song's (nothing playing: Home the last one played, the others the cover seen last). A cover with no colour that leads (greys, a bit of
- * everything) is passed over, down to one fixed colour. The bar and the chip keep the song's, unless the two are nearly the same: then they are one.
+ * playing song's (nothing playing: Home the last one played, the others the cover seen last). A grey cover's page is grey; a cover with no colour that leads (a bit of
+ * everything) is passed over, down to one fixed colour. The bar and the chip keep the song's whatever page is open.
  */
 object ThemeColour {
-    /** Hues closer than this many degrees count as one colour. */
-    const val NEAR = 25.0
-
-    fun near(a: SleeveColours, b: SleeveColours): Boolean =
-        if (!a.fromCover || !b.fromCover) false
-        else if (a.sat > 0 && b.sat > 0) abs((a.hue - b.hue + 540) % 360 - 180) < NEAR
-        else a.sat == 0.0 && b.sat == 0.0
+    /** A page's own cover is worn when a colour of it leads, or when it is grey: that page is grey then, as Now Playing is (4w3, 28 Dec). */
+    fun wears(own: SleeveColours?): Boolean = own != null && own.fromCover && (own.leads || own.sat == 0.0)
 
     /** A cover and the colours read from it. */
     class Look(val art: String, val cols: SleeveColours)
@@ -60,7 +54,7 @@ object ThemeColour {
      * its own colours whatever they are, a grey too.
      */
     fun wear(own: Look?, asPlayed: Boolean, song: Look?, seen: Look?, last: Look?, pick: Look?): Look? = when {
-        own?.cols?.leads == true -> own
+        wears(own?.cols) -> own
         asPlayed -> song ?: last ?: pick
         else -> sequenceOf(song, seen, last, pick).firstOrNull { it?.cols?.leads == true }
     }
@@ -68,14 +62,11 @@ object ThemeColour {
     /** The fixed colour as a cover's would be, for the buttons of a page that has nothing else to wear. */
     fun fixed(accent: Int): SleeveColours = SleeveColours(accent, Palette.surface3.toArgb(), false, Palette.bg.toArgb(), Palette.surface3.toArgb(), Palette.ink.toArgb())
 
-    /** The colours of a page's own buttons: its cover's when they lead, else what is worn around it, else the fixed colour. */
-    fun buttons(own: SleeveColours?, worn: SleeveColours?, fixed: () -> SleeveColours): SleeveColours = own?.takeIf { it.leads } ?: worn ?: fixed()
+    /** The colours of a page's own buttons: its cover's when it is worn, else what is worn around it, else the fixed colour. */
+    fun buttons(own: SleeveColours?, worn: SleeveColours?, fixed: () -> SleeveColours): SleeveColours = own?.takeIf { wears(it) } ?: worn ?: fixed()
 
     /** The colour for what FLACie shows over other apps (3t0): the first of these covers whose read colours lead, else the fixed one. */
     fun outside(vararg arts: String?): Int = arts.firstNotNullOfOrNull { k -> k?.let { CoverColourMemo.shared[it]?.first }?.takeIf { it.leads }?.main } ?: (Tweaks.accent ?: Palette.pink).toArgb()
-
-    /** What the bar and the chip wear for a [song] on a [page] (null: a page with no colour of its own). */
-    fun bar(page: SleeveColours?, song: SleeveColours): SleeveColours = if (page != null && near(page, song)) page else song
 
     /**
      * A colour's hue at one lightness [l] and at most one strength [cMax], so a yellow and a blue weigh the same and any two sit together (OKLCH). A

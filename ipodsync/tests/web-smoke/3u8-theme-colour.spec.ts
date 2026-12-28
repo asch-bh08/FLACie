@@ -1,7 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 
 // The theme colour (3u8, pick B, 22 Dec): a page with a cover wears that cover's colour with a glow at the top, plain pages wear the song's, the bar
-// keeps the song's, and two colours that are nearly the same are one.
+// keeps the song's.
 
 const art = (h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="60" height="60" fill="hsl(${h},65%,42%)"/></svg>`;
 // a bit of every colour: none of them leads
@@ -49,13 +49,25 @@ test('an album wears its own colour, the bar keeps the song\'s, and Settings goe
   expect((await read(page)).bar).toBe(album.song);
 });
 
-test('two colours that are nearly the same become one', async ({ page }) => {
+test("the bar is the song's on every album, however close the album's colour is (4w3)", async ({ page }) => {
   await go(page, '/artist/Hires%20Lab'); await expect(page.locator('main.content .detail-head')).toBeVisible(); await page.waitForTimeout(1500);
-  await song(page, 210); await head(page, 222);
-  await expect.poll(async () => { const c = await read(page); return c.glow !== '' && c.accent === c.bar; }).toBe(true);
-  const near = await read(page); expect(near.song).toBe(near.accent);
-  await head(page, 262);   // now they are different: each its own
-  await expect.poll(async () => { const c = await read(page); return c.accent !== c.bar; }).toBe(true);
+  const look = () => page.evaluate(() => { const c = getComputedStyle(document.querySelector('.player')!); return ['--np-accent', '--tone', '--ground'].map((v) => c.getPropertyValue(v).trim()).join(); });
+  await song(page, 210); await head(page, 45); await expect.poll(async () => { const c = await read(page); return c.accent !== c.bar; }).toBe(true);
+  const own = await look(), first = await accent(page);
+  for (const h of [222, 205, 262]) { await head(page, h); await expect.poll(() => accent(page)).not.toBe(first); await page.waitForTimeout(300); expect(await look(), `beside an album of hue ${h}`).toBe(own); expect((await read(page)).accent).not.toBe((await read(page)).bar); }
+});
+
+// 4w3 (28 Dec): a song that lands leaves its row without a key; the page was told of it as nothing at all, and stopped
+test('a song that lands is no longer told to the page as a row to look up', async ({ page }) => {
+  const told = await page.evaluate(async () => {
+    const ul = document.createElement('ul'); ul.style.cssText = 'position:fixed;top:80px;left:300px;z-index:99';
+    ul.innerHTML = ['a', 'b', 'c'].map((k) => `<li data-ahead="t-1" data-ahead-key="${k}">${k}</li>`).join(''); document.body.append(ul);
+    const all: (string | null | undefined)[][] = []; (window as any).flacie.aheadWatch('t-1', { invokeMethodAsync: (_: string, keys: any[]) => { all.push(keys); return Promise.resolve(); } });
+    const wait = (n: number) => new Promise((r) => setTimeout(r, n)); await wait(500);
+    const li = ul.children[1]; li.removeAttribute('data-ahead'); li.removeAttribute('data-ahead-key'); await wait(500);
+    (window as any).flacie.aheadStop('t-1'); ul.remove(); return JSON.parse(JSON.stringify(all));
+  });
+  expect(told[0]).toEqual(['a', 'b', 'c']); expect(told.at(-1)).toEqual(['a', 'c']);
 });
 
 test('every colour weighs the same: yellow and blue are equally light', async ({ page }) => {
@@ -70,13 +82,19 @@ const buttons = (page: Page) => page.evaluate(() => { const e = document.querySe
 const artist = async (page: Page) => { await go(page, '/artist/Hires%20Lab'); await expect(page.locator('main.content .detail-head')).toBeVisible(); await page.waitForTimeout(1500); };
 const accent = (page: Page) => read(page).then((c) => c.accent);
 
-for (const [what, cover] of [['grey', 'grey'], ['many-coloured', 'every']])
-  test(`a ${what} cover has no colour to wear: the page and its buttons wear the song's (3u9)`, async ({ page }) => {
-    await artist(page); await song(page, 45); await head(page, 210); await expect.poll(async () => (await read(page)).accent === (await read(page)).song).toBe(false);
-    await head(page, cover);
-    await expect.poll(async () => { const c = await read(page); return c.accent === c.song; }).toBe(true);
-    expect(await buttons(page)).toBe(await accent(page));
-  });
+test("a cover with every colour has none to wear: the page and its buttons wear the song's (3u9)", async ({ page }) => {
+  await artist(page); await song(page, 45); await head(page, 210); await expect.poll(async () => (await read(page)).accent === (await read(page)).song).toBe(false);
+  await head(page, 'every');
+  await expect.poll(async () => { const c = await read(page); return c.accent === c.song; }).toBe(true);
+  expect(await buttons(page)).toBe(await accent(page));
+});
+
+test("a grey cover's page is grey, not the playing song's colour (4w3)", async ({ page }) => {
+  const grey = (c: string) => { const m = c.match(/\d+/g)!.map(Number); return Math.max(...m) - Math.min(...m) < 4; };
+  await artist(page); await song(page, 45); await head(page, 210); await expect.poll(async () => { const c = await read(page); return c.accent !== c.song; }).toBe(true);
+  await head(page, 'grey'); await expect.poll(async () => grey(await accent(page))).toBe(true);
+  expect(grey(await buttons(page))).toBe(true); expect(grey((await read(page)).bar)).toBe(false);
+});
 
 test("a grey song: Home as it is, a plain page the cover seen last, and the bar stays grey (3u9)", async ({ page }) => {
   await artist(page); await song(page, 'grey'); await head(page, 210);

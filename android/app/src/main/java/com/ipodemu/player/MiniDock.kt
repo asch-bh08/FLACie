@@ -95,7 +95,7 @@ private fun DockCoverFace(snap: PlayerSnap, t: com.ipodemu.library.Track, nav: P
     val app = LocalApp.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val cols = ThemeColour.bar(nav.pageLook, rememberCoverColours(t.artKey))
+    val cols = rememberCoverColours(t.artKey)
     val main = Color(cols.main)
     val pos = rememberPosition(app.player, snap.playing)
     val dx = remember { Animatable(0f) }
@@ -227,7 +227,7 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier, bo
     val app = LocalApp.current
     val t = snap.track ?: return
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val cols = ThemeColour.bar(nav?.pageLook, rememberCoverColours(t.artKey))
+    val cols = rememberCoverColours(t.artKey)
     val main = Color(cols.main); val tone = Color(cols.tone)
     // (read only where the ring is drawn, so the chip is not composed again four times a second)
     val pos = rememberPosition(app.player, snap.playing)

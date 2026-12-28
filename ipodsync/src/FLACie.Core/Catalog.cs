@@ -57,6 +57,28 @@ public sealed class WebCatalog(HttpClient http)
         return own is null ? baseList : new[] { own }.Concat(baseList).DistinctBy(a => a.Id).ToList();
     }
 
+    /// <summary>
+    /// The songs of an album of the library (its artist, its name, the titles here), in order; [Own]: the artist's own album, not a compilation. Asked by its name as it is,
+    /// then without what stands behind it ("[24/44]", "(SHM-CD ...)": the catalog matches every word, so such an album had no more songs than the ones here, 4w3, 28 Dec), then,
+    /// for a compilation under one of its artists, by its name alone: only one that has the songs here on it counts.
+    /// </summary>
+    public async Task<(List<CatalogSong> Songs, bool Own)> SongsOfAsync(string artist, string album, IReadOnlyList<string> titles, CancellationToken ct = default)
+    {
+        var bare = BaseTitle(Regex.Replace(album, @"\s*-\s*(Single|EP)$", "", RegexOptions.IgnoreCase)); var name = Matching.NormTitle(bare); var lead = Matching.PrimaryArtist(artist);
+        if (name.Length == 0) return ([], true);
+        bool Named(CatalogAlbum a) => Matching.NormTitle(BaseTitle(a.CleanTitle)) == name;
+        foreach (var q in new[] { artist + " " + album, lead + " " + name }.Distinct(StringComparer.OrdinalIgnoreCase))
+            if ((await AlbumsAsync(q, 10, ct)).Where(a => Named(a) && Matching.PrimaryArtist(a.Artist) == lead).OrderByDescending(a => a.TrackCount).FirstOrDefault() is { } hit)
+                return (await TracksAsync(hit, ct), true);
+        foreach (var a in (await AlbumsAsync(name, 10, ct)).Where(a => Named(a) && a.TrackCount > titles.Count).Take(3))
+        {
+            var songs = await TracksAsync(a, ct);
+            var on = songs.Where(s => Matching.PrimaryArtist(s.Artist) == lead).Select(s => Matching.NormTitle(BaseTitle(s.Title))).ToHashSet();
+            if (titles.Count > 0 && titles.All(t => on.Contains(Matching.NormTitle(BaseTitle(t))))) return (songs, false);
+        }
+        return ([], true);
+    }
+
     /// <summary>An album's songs in disc/track order.</summary>
     public async Task<List<CatalogSong>> TracksAsync(CatalogAlbum album, CancellationToken ct = default)
     {

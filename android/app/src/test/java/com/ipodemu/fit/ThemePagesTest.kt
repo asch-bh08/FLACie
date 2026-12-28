@@ -69,7 +69,7 @@ class ThemePagesTest {
             // nothing playing: the cover seen last
             album(red); assertEquals("an album wears its own", "theme-red", worn())
             open(Screen.Settings); assertEquals("nothing playing: the cover seen last", "theme-red", worn())
-            album(grey); assertEquals("a grey album falls back", "theme-red", worn()); assertNull("and the bar joins nothing", FitHooks.nav!!.pageLook)
+            album(grey); assertEquals("a grey album is grey (4w3)", "theme-grey", worn()); open(Screen.Settings); assertEquals("and is not what a plain page wears", "theme-red", worn())
             album(bare); assertEquals("an album with no cover", "theme-red", worn())
             album(gone); assertEquals("a cover that doesn't come (offline)", "theme-red", worn())
             // a song found online: its cover is an address, and its page wears it like any other

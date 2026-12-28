@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4s8** [DONE: by a1, 475ccd682: the useful part was the list of ways people break an app; tried on web and phone, what broke is repaired] (owner, 27 Dec ~19:33): So: A second TikTok of the evening to look at: say what of it is useful
 - [x] **4t8** [DONE: by a1, c9cba7b96, tested, not released yet] (owner, 27 Dec ~21:22): So: A small tool for the owner's screenshots: take one, click the spot that is meant, and it finds the button, label or cover there by itself and cuts it out large; as many clicks as wanted; one press puts the whole picture and every numbered close-up on the clipboard, a before and an after side by side too, ready to paste into a chat
 - [x] **3r1** [JOINED: joined into 3s1, words and what is left carried over; not finished by this] (owner, 21 Dec ~20:56): So: Full feature sweep: every feature improved (not just checked), researched, faster, more reliable, never breaking; add missing pieces; e.g. 'make a version' (remix) is bad and unclear on mobile.
 - [x] **3r3** [JOINED: joined into 3s1, words and what is left carried over; not finished by this] (owner, 21 Dec ~20:56): So: Professional feel; learn from Spotify without copying it; FLACie's own buttons stay, everything around them improves.

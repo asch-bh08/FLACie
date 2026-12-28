@@ -1,5 +1,6 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
 //   node squad/shots/web-shot.mjs --page /albums|/playlist|/shared --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--light] [--css "<rules>"] [--rects "<css>;;<css>"] [--mark "<css>|Two or three words"]
+// --also "1280x720:b.jpg;;1920x1080:c.jpg": the same page, as it stands, at more window sizes from the one start (only after a window or desktop, not after phone).
 // --at: how far from the top of the screen --to stands (90).
 // --css: more rules on the page (a mockup's "gone"). --rects: prints where these are, for a mockup's labels.
 // It builds again by itself when the code is newer than its last build. --build: always. --full: the whole page, not just the screen. --to: scrolled until this is at the top, the mouse on it.
@@ -68,6 +69,7 @@ await cli(async () => {
   if (wh) SIZES[size] = { viewport: { width: +wh[1], height: +wh[2] }, deviceScaleFactor: 1 };
   if (!SIZES[size]) throw new Refused('--size is phone, desktop or a window like 1366x768');
   if (!arg('out') || !/\.jpe?g$/i.test(out)) throw new Refused('--out must be a .jpg file');
+  const also = (arg('also') || '').split(';;').map((x) => x.trim()).filter(Boolean).map((x) => { const m = /^(\d{3,4})x(\d{3,4}):(.+\.jpe?g)$/i.exec(x); if (!m || size === 'phone') throw new Refused('--also is 1280x720:file.jpg;;1920x1080:other.jpg, after --size desktop or a window'); return { w: +m[1], h: +m[2], to: path.resolve(m[3]) }; });
   if (spawnSync('dotnet', ['--version'], { windowsHide: true }).status !== 0) throw new Refused('No .NET here (dotnet is missing): ask the hub for this picture with a "shot" command, kind web', 3);
   const { chromium } = playwright();
   fs.mkdirSync(run, { recursive: true }); fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -178,13 +180,15 @@ await cli(async () => {
         const l = add(`left:0;top:0;max-width:min(320px,90vw);padding:9px 14px;border-radius:12px;background:#ffd60a;color:#111;font:700 17px/1.25 system-ui,sans-serif;text-align:center;box-shadow:0 4px 18px #0009`, words), w = l.offsetWidth, h = l.offsetHeight;
         l.style.left = `${Math.max(10, Math.min(innerWidth - w - 10, x - w / 2))}px`; l.style.top = `${low ? y - h : y + 34}px`;
       }, words ?? ''); }
-      let buf; for (const quality of [82, 65, 45, 25]) { buf = await p.screenshot({ type: 'jpeg', quality, fullPage: flag('full'), scale: quality < 65 ? 'css' : 'device' }); if (buf.length < 1_000_000) break; }
+      const shoot = async () => { let b; for (const quality of [82, 65, 45, 25]) { b = await p.screenshot({ type: 'jpeg', quality, fullPage: flag('full'), scale: quality < 65 ? 'css' : 'device' }); if (b.length < 1_000_000) break; } return b; };
+      const buf = await shoot();
       if (buf.length >= 1_000_000) throw new Refused('the picture is over 1 MB: leave out --full');
       fs.writeFileSync(out, buf);
       const landed = new URL(p.url()).pathname, asked = new URL(at, base).pathname;
       if (r && !r.ok()) console.log(`note: the page answered HTTP ${r.status()}`);
       if (landed !== asked) console.log(`note: ${asked} went on to ${landed}`);
       console.log(`${out} (${Math.round(buf.length / 1024)} KB)`);
+      for (const x of also) { await p.setViewportSize({ width: x.w, height: x.h }); await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { }); await p.waitForTimeout(1200); const b = await shoot(); if (b.length >= 1_000_000) throw new Refused(`${x.w}x${x.h}: the picture is over 1 MB`); fs.mkdirSync(path.dirname(x.to), { recursive: true }); fs.writeFileSync(x.to, b); console.log(`${x.to} (${Math.round(b.length / 1024)} KB)`); }
     } finally { await browser?.close().catch(() => { }); stop(); await Promise.all(kids.map((k) => k.exitCode !== null || k.signalCode ? 0 : new Promise((d) => { k.once('exit', d); setTimeout(d, 5000); }))); fs.rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   }, 15 * 60_000);
 });

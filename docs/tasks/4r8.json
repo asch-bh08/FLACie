@@ -3,32 +3,32 @@
   {
    "name": "Delete, leave and Sign out are red, web and phone",
    "web": null,
-   "phone": null
+   "phone": "DangerInkTest: delete, leave and Sign out are red and nothing else is, green on the shared branch"
   },
   {
    "name": "An import or download that runs says how much is done",
    "web": null,
-   "phone": null
+   "phone": "Walk 52293577956, picture looked at: an import says 2 of 4 beside its bar, a download Downloading 40%"
   },
   {
    "name": "Links look like links",
-   "web": null,
-   "phone": null
+   "web": "Read through 28 Dec: every link inside a sentence keeps its underline (Playlist, Search, shared page, Library, Admin, Downloads, Error, Settings); names that open a page underline on hover",
+   "phone": "none: the phone has no link inside a sentence, only buttons and rows with an arrow"
   },
   {
    "name": "Long texts and labels stay whole, gaps are even",
-   "web": null,
-   "phone": null
+   "web": "Size check with very long names, 28 Dec: 8 pages at 360x740 without a fault after the song rows were repaired (6ee27a331)",
+   "phone": "PhoneFitTest, 32 of 32 on 28 Dec: no cut words, overlaps or uneven rows on any page"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": null,
-   "phone": null
+   "phone": "PhoneFitTest 32 of 32, 28 Dec: every page at nine sizes, biggest letters too"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": null,
-   "phone": null
+   "phone": "Import, its songs, Settings and Offline looked at, normal and biggest letters (walk 52293577956); now only, no before picture"
   }
  ]
 }

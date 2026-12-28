@@ -1,5 +1,5 @@
 // How smooth the website moves on a PC (4n4): Now Playing opening and closing, page to page, a menu, a long list. Reads the browser's own trace.
-//   node smooth.mjs --after <publish dir> [--before <publish dir>] [--size 1440x900] [--rounds 3] [--only "Now Playing"] [--shots <dir>] [--top] [--out file.json]
+//   node smooth.mjs --after <publish dir> [--before <publish dir>] [--size 1440x900 | 390x844 | 820x1180] [--rounds 3] [--only "Now Playing"] [--shots <dir>] [--top] [--out file.json]
 // The builds take turns, a browser each, never two at once. Local mock server only. About a minute for one build and one round, twice that on a busy PC.
 //   late      frames the screen should have had while something moved and did not get (the compositor's own count, "cc" in the trace)
 //   longest   the longest time between two pictures on the screen while something was to move (0: no frame was late)
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { requireMock } from '../loadtest/require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('after')]].filter(([, d]) => d)), ROUNDS = +arg('rounds', 3), ONLY = arg('only', ''), SHOTS = arg('shots', ''), TOP = process.argv.includes('--top'), OUT = arg('out', ''), ITEMS = +arg('items', 13000);
-const [W, H] = arg('size', '1440x900').split('x').map(Number);
+const [W, H] = arg('size', '1440x900').split('x').map(Number), SMALL = W < 1100;   // (a phone's or tablet's screen: its own dots, and a finger)
 const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
 const kids = [], dirs = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clean = () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } }; process.on('exit', clean);
 const up = async (u) => { for (let i = 0; i < 600; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sleep(100); } throw new Error('not up ' + u); };
@@ -68,7 +68,7 @@ async function build(which, i) {
     // the full Chromium without a window: it draws on the graphics card as the one with a window does (the small headless shell never does)
     const browser = await chromium.launch({ channel: 'chromium', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist'], ignoreDefaultArgs: ['--disable-gpu'] });
     try {
-      const page = await (await browser.newContext({ viewport: { width: W, height: H } })).newPage(), cdp = await browser.newBrowserCDPSession(); page.setDefaultTimeout(15000);
+      const page = await (await browser.newContext({ viewport: { width: W, height: H }, ...(SMALL && { deviceScaleFactor: W < 600 ? 3 : 2, isMobile: true, hasTouch: true }) })).newPage(), cdp = await browser.newBrowserCDPSession(); page.setDefaultTimeout(15000);
       await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
       await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
       if (!round) { const r = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl'); return g ? g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) : 'none'; }); console.log(`${which}: drawn by ${r}`); await page.goto(web + '/songs'); await sleep(9000); }
@@ -85,14 +85,14 @@ async function build(which, i) {
         for (const k in by) (((tops[name] ??= {})[which] ??= {})[k] ??= []).push(...by[k]);
         if (SHOTS && !round) await page.screenshot({ path: path.join(SHOTS, `${which}-${W}-${name.replace(/\W+/g, '-')}.png`), animations: 'disabled' }).catch(() => { });
       };
-      const press = async (l) => { const b = await l.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };   // (a real mouse, without the script's own waiting and looking)
+      const press = async (l) => { const b = await l.boundingBox(); await (SMALL ? page.touchscreen.tap : page.mouse.click).call(SMALL ? page.touchscreen : page.mouse, b.x + b.width / 2, b.y + b.height / 2); };   // (a real mouse, without the script's own waiting and looking)
       if (!ONLY || /Home|Librar|Album/.test(ONLY)) {
       await go('/'); if (!round) { await page.getByRole('button', { name: 'Got it', exact: true }).click({ timeout: 6000 }).catch(() => { }); await sleep(2500); await go('/'); }   // (the welcome comes once, a while after the page)
-      await step('Home to Library', () => press(page.locator('.rail a[href="/library"]').first()));
+      await step('Home to Library', () => press(page.locator('nav a[href="/library"]:visible').first()));
       await step('Library to Albums', () => press(page.locator('main a[href="/albums"]:visible').first()));
       await step('Albums to an album', () => press(page.locator('main a[href^="/album/"]:visible').nth(2)));
       await step('Back to Albums', () => page.evaluate(() => history.back()));
-      await step('Library to Home', () => press(page.locator('.rail a[href="/"]').first()));
+      await step('Library to Home', () => press(page.locator('nav a[href="/"]:visible').first()));
       await step('Scrolling Home', async () => { await page.mouse.move(W / 2, H / 2); for (let i = 0; i < 50; i++) { await page.mouse.wheel(0, i < 25 ? 90 : -90); await sleep(16); } }, 400);
       }
       await go('/songs');

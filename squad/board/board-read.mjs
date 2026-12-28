@@ -37,6 +37,8 @@ export const goalOf = (open, closed, far = new Map()) => {
   return { open: o.length, done: d.length, far: sum(o), app: { open: o.filter(app).length, done: d.filter(app).length, far: sum(o.filter(app)) } };
 };
 const lines = (f) => fs.readFileSync(f, 'utf8').split(/\r?\n/);
+// A benchmark line it cannot read must not hold back the list and the picks (28 Dec: none reached the Hub for two days). Left out: the Hub keeps what it has.
+const progressOf = (repo) => { try { return readProgress(repo); } catch (e) { console.error(`benchmarks not read: ${e.message}`); return undefined; } };
 export function readBoard(repo = REPO) {
   const docs = (f) => path.join(repo, 'docs', f), groups = [], seen = new Set();
   for (const l of lines(docs('BOARD.md'))) {
@@ -55,6 +57,8 @@ export function readBoard(repo = REPO) {
     const id = /^- \[x\] \*\*([0-9a-z]+)\*\*/.exec(l)?.[1], d = /\[DONE: (?:by ([\w-]{1,20}), )?([^\]]*)\]/.exec(l);
     return id && { id, name: short(l.split('So:').at(-1).replace(/\[DONE:[^\]]*\]/, '').trim()), where: d?.[2].slice(0, 200) ?? null, by: d?.[1] ?? null };
   }).filter(Boolean);
-  return { groups, open: open.length, done: closed.length, goal: goalOf(open.map((m) => m[2]), closed, far), recent, picks: readPicks(repo), pages: readPages(repo), progress: readProgress(repo) };
+  // what every finished or joined ask was about: a picture of it can wait on the Hub's Review page long after its line left the list
+  const names = Object.fromEntries(closed.map((l) => [/^- \[x\] \*\*([0-9a-z]+)\*\*/.exec(l)?.[1], short(l.split(' || ')[0].split('So:').at(-1).replace(/\[(DONE|JOINED):[^\]]*\]/, '').trim())]).filter(([id, n]) => id && n));
+  return { names, groups, open: open.length, done: closed.length, goal: goalOf(open.map((m) => m[2]), closed, far), recent, picks: readPicks(repo), pages: readPages(repo), progress: progressOf(repo) };
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) console.log(JSON.stringify(readBoard()));

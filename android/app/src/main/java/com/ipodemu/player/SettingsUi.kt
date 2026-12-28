@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -437,34 +438,39 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             if (web.available) srv = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.settings() } } catch (_: Exception) { null }
                         }
                         val serverDownloads = srv?.downloads != false
+                        val presses = remember { SettingPresses() }
                         // Import is for everyone (owner, 30 Nov), on its own page as on the web: the server decides per song what it may fetch
                         SettingRow("Import music", "Playlist links and files", chevron = true) { ui.importOpen = true }
                         if (!serverDownloads) KitTxt("Downloads are turned off on this server. An administrator can turn them on in FLACie Web's Dashboard.", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 4)
-                        fun change(block: () -> com.ipodemu.library.FlacieWebClient.ServerSettings) {
-                            scope.launch(kotlinx.coroutines.Dispatchers.IO) { try { srv = block() } catch (e: Exception) { msg = e.message ?: "Couldn't reach FLACie Web" } }
+                        // the row shows the press at once; the server is told after, one press at a time in their order, and only its answer to the last one is written over it (28 Dec, 4u1)
+                        fun change(now: com.ipodemu.library.FlacieWebClient.ServerSettings, block: () -> com.ipodemu.library.FlacieWebClient.ServerSettings) {
+                            if (presses.waiting == 0) presses.kept = srv
+                            srv = now; msg = null; presses.waiting++; val mine = ++presses.last
+                            scope.launch {
+                                val r = presses.turn.withLock { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { Result.success(block()) } catch (e: Exception) { Result.failure(e) } } }
+                                presses.waiting--; r.getOrNull()?.let { presses.kept = it }
+                                if (mine == presses.last) srv = presses.kept
+                                r.exceptionOrNull()?.let { msg = it.message ?: "Couldn't reach FLACie Web" }
+                            }
                         }
                         fun chartsSheet(s: com.ipodemu.library.FlacieWebClient.ServerSettings) {
                             nav.sheet = SheetSpec("Charts to follow", "Tap to add or remove", s.available.map { (id, name) ->
                                 val on = id in s.lists
                                 SheetItem(name, if (on) Glyph.CHECK else Glyph.LIST) {
-                                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                        try {
-                                            val n = web.saveSettings(lists = if (on) s.lists - id else s.lists + id); srv = n
-                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { chartsSheet(n) }
-                                        } catch (e: Exception) { msg = e.message }
-                                    }
+                                    val lists = if (on) s.lists - id else s.lists + id; val n = s.copy(lists = lists)
+                                    change(n) { web.saveSettings(lists = lists) }; chartsSheet(n)
                                 }
                             })
                         }
                         fun size(b: Long) = when { b >= 1L shl 40 -> "%.1f TB".format(b / 1099511627776.0); b >= 1L shl 30 -> "%.0f GB".format(b / 1073741824.0); else -> "%.0f MB".format(b / 1048576.0) }
                         srv?.takeIf { it.admin && it.downloads }?.let { s ->
                             val gbs = listOf(5, 10, 25, 50, 100, 200)
-                            SettingRow("Keep free space", "${s.minFreeGb} GB") { val n = gbs.firstOrNull { it > s.minFreeGb } ?: gbs[0]; change { web.saveSettings(minFreeGb = n) } }
-                            SettingRow("Daily charts", if (s.chartsOn) "On" else "Off") { change { web.saveSettings(chartsOn = !s.chartsOn) } }
+                            SettingRow("Keep free space", "${s.minFreeGb} GB") { val n = gbs.firstOrNull { it > s.minFreeGb } ?: gbs[0]; change(s.copy(minFreeGb = n)) { web.saveSettings(minFreeGb = n) } }
+                            SettingRow("Daily charts", if (s.chartsOn) "On" else "Off") { change(s.copy(chartsOn = !s.chartsOn)) { web.saveSettings(chartsOn = !s.chartsOn) } }
                             if (s.chartsOn) {
                                 val per = listOf(5, 10, 15, 25)
                                 SettingRow("Charts to follow", "${s.lists.size} chosen", chevron = true) { chartsSheet(s) }
-                                SettingRow("New songs per chart", "${s.perList} a day") { val n = per.firstOrNull { it > s.perList } ?: per[0]; change { web.saveSettings(perList = n) } }
+                                SettingRow("New songs per chart", "${s.perList} a day") { val n = per.firstOrNull { it > s.perList } ?: per[0]; change(s.copy(perList = n)) { web.saveSettings(perList = n) } }
                                 SettingRow("Get today's chart songs", if (s.lastRun.isNotEmpty()) "Last ${s.lastRun}" else "Not run yet", action = "Run") { scope.launch(kotlinx.coroutines.Dispatchers.IO) { try { web.runCharts(); msg = "Started. New songs are added to your library on the server." } catch (e: Exception) { msg = e.message } } }
                                 KitTxt("About ${"%.1f".format(s.lists.size * s.perList * 30 / 1024.0)} GB a day with these settings, only while there is room. Nothing already stored is deleted." + (if (s.lastNote.isNotEmpty()) " Last run: ${s.lastNote}" else ""), KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 5)
                             }
@@ -738,3 +744,6 @@ private fun alexaSheet(app: com.ipodemu.App, nav: PlayerNav) {
 
 /** What to say to the Echo, the code read out digit by digit. Pure, unit-tested. */
 fun alexaSays(code: String): String = "Say “Alexa, ask FLACie to link”, then answer “my code is ${code.toCharArray().joinToString(" ")}”. The code works once, for ten minutes."
+
+/** Presses on the server's settings that are still on their way: how many, which was the last, and what the server said last (4u1). */
+private class SettingPresses { var waiting = 0; var last = 0; var kept: com.ipodemu.library.FlacieWebClient.ServerSettings? = null; val turn = kotlinx.coroutines.sync.Mutex() }

@@ -35,9 +35,9 @@
         <button type="button" class="car-viz-arrow next" @onclick="NextVisual" aria-label="Next graph" title="Next graph"><Icon Name="chevron-right" Size="26" /></button>
     </div>
     <div class="car-controls">
-        <button type="button" class="car-btn" @onclick="Player.Prev" aria-label="Previous" title="Previous"><Icon Name="prev" Size="40" /></button>
-        <button type="button" class="car-btn car-play" @onclick="Player.Toggle" aria-label="@(Player.Playing ? "Pause" : "Play")" title="@(Player.Playing ? "Pause" : "Play")"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="48" /></button>
-        <button type="button" class="car-btn" @onclick="Player.Next" aria-label="Next" title="Next"><Icon Name="next" Size="40" /></button>
+        <button type="button" class="car-btn" data-key="prev" @onclick="Player.Prev" aria-label="Previous" title="Previous"><Icon Name="prev" Size="40" /></button>
+        <button type="button" class="car-btn car-play" data-key="play" @onclick="Player.Toggle" aria-label="@(Player.Playing ? "Pause" : "Play")" title="@(Player.Playing ? "Pause" : "Play")"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="48" /></button>
+        <button type="button" class="car-btn" data-key="next" @onclick="Player.Next" aria-label="Next" title="Next"><Icon Name="next" Size="40" /></button>
     </div>
     <div class="car-extras">
         <button type="button" class="car-btn small @(Player.Shuffle ? "on" : "")" @onclick="() => { Player.PressShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="28" /></button>

@@ -282,6 +282,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>Repeat-one went round again: the same song from the start, counted as another play (the repeat line counts the rounds; 12 Dec).</summary>
     public event Action<Track>? Looped;
     public IPlayInterceptor? Interceptor { get; set; }
+    /// <summary>What the page may do by itself the moment it is pressed, the server told after (4u1): "all" = play, pause, next and previous; "pause" = only
+    /// pausing; null = nothing (a Jam decides for everyone; the Android app plays by its own player).</summary>
+    public string? Here => audio is not PageOutput ? null : Interceptor is null ? "all" : Interceptor.OwnPause ? "pause" : null;
     public Action? OnAutoAdvance { get; set; }
     /// <summary>A live station is on (StationPlayer): it has its own DJ, and no songs are added after it.</summary>
     public bool OnStation { get; set; }
@@ -776,6 +779,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         }
     }
     [JSInvokable] public Task OnNext() => Next();
+    /// <summary>The page paused by itself: what the DJ was saying ends with it.</summary>
+    [JSInvokable] public Task OnPaused() => DjStopAsync();
+    /// <summary>The page put the song back to its start by itself.</summary>
+    [JSInvokable] public async Task OnRestarted() { Position = 0; Changed?.Invoke(); await DjStopAsync(); }
     [JSInvokable] public Task OnPrev() => Prev();
     [JSInvokable] public Task OnMax() => ToggleMaxAsync();
 

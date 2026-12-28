@@ -59,3 +59,8 @@ test('how big a jump is, in words; nothing is claimed where there is no clear di
   const { jump } = await import('../bench-read.mjs'); const of = (b, a, k = 'open') => jump(b, a, verdict(b, a, k), k);
   for (const [b, a, want] of [['1.50 s (1.47 to 1.67)', '1.41 s (1.37 to 1.45)', '6% quicker'], ['107 ms', '5 ms (it was 296 on 22 Dec)', '21x faster'], ['4.8 MB', '0.2 MB', '24x less'], ['about 380', 'about 90', '4.2x less'], ['200, all the time', "0 (200 only in a song's first 10 seconds)", 'Gone'], ['143 ms', '193 ms: slower', '35% slower'], ['300 to 400 ms', '350 ms', null], [null, '5 ms', null]]) assert.equal(of(b, a), want, `${b} => ${a}`);
 });
+
+test('a table without a Before column whose row says slower is read, and the real benchmarks file too', () => {
+  const [v] = benchFrom('# B\n\n## Phone, 28 Dec\n\n| What | Now |\n|---|---|\n| Scrolling Home | 500 ms: **slower** |\n'); assert.equal(v.rows[0].says, 'worse'); assert.equal(v.rows[0].by, null);
+  assert.ok(readProgress().versions.length > 0);
+});

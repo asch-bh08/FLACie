@@ -30,7 +30,7 @@ export function verdict(before, after, kind) {
 }
 /** How big the difference is, in words (4i2): "3x faster", "26% less", "14% slower". From the first number both sides have; null when it cannot be said. */
 export function jump(before, after, says, kind) {
-  if (!['better', 'worse'].includes(says) || kind === 'tests') return null; const a = numbers(before), b = numbers(after), u = Object.keys(a).find((k) => b[k]); if (u === undefined) return null;
+  if (!before || !after || !['better', 'worse'].includes(says) || kind === 'tests') return null; const a = numbers(before), b = numbers(after), u = Object.keys(a).find((k) => b[k]); if (u === undefined) return null;
   const x = a[u][0], y = b[u][0], time = u === 'ms'; if (!(x > 0) || (says === 'better' ? y >= x : y <= x)) return null; if (y === 0) return 'Gone';
   const f = says === 'better' ? x / y : y / x, t = f >= 9.5 ? Math.round(f) : Math.round(f * 10) / 10, p = Math.round(Math.abs(y - x) / x * 100); if (p < 1) return null;
   return f >= 2 ? `${t}x ${says === 'better' ? (time ? 'faster' : 'less') : time ? 'slower' : 'more'}` : `${p}% ${says === 'better' ? (time ? 'quicker' : 'less') : time ? 'slower' : 'more'}`;

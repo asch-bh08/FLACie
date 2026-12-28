@@ -179,7 +179,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     }
     if (p === '/agent/board' && req.method === 'POST') {
       let b; try { b = JSON.parse((await read(req, 1024 * KB)).toString('utf8')); } catch (e) { throw e instanceof Http ? e : new Http(400, 'Not JSON.'); }
-      squad.setBoard(host, b); picks.set(b.picks); review.setPages(b.pages); progress.set(b.progress); progress.file.flush(); squad.file.flush(); picks.file.flush();
+      squad.setBoard(host, b); picks.set(b.picks); review.setPages(b.pages); review.setNames(b.names); progress.set(b.progress); progress.file.flush(); squad.file.flush(); picks.file.flush();
       return send(res, 200, { ok: true });
     }
     if (p === '/agent/notes' && req.method === 'POST') {

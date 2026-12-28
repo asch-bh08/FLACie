@@ -75,3 +75,10 @@ test('Looked at: only answered ones, the last answer first, nothing moves while 
   assert.deepEqual(lookedAt(l), ['c', 'a']); assert.deepEqual(lookedAt(l, ['a', 'c']), ['a', 'c']); assert.deepEqual(lookedAt(l, [], 'b'), ['c', 'a', 'b']);
   assert.deepEqual(lookedAt([{ id: 'n', waiting: true, answer: { at: 1 } }]), [], 'new pictures bring it back to New');
 });
+test('a change without its own before stands beside the page as last approved, and says what it was about after its ask left the list', () => {
+  const { r, pic } = make(), of = (id) => r.view().find((x) => x.id === id), before = (id) => of(id).pics[0].before ?? null;
+  pic('3b1', 'home-1440'); const was = of('3b1').pics[0].after; r.answer({ id: '3b1', what: 'good' }); pic('3b2', 'home-pc'); assert.equal(before('3b2'), was);
+  pic('3b3', 'home-radio-pc'); assert.equal(before('3b3'), was, 'a new part of Home beside Home, never beside one nobody approved'); pic('3b4', 'album-pc'); assert.equal(before('3b4'), null);
+  pic('3b5', 'home-390'); assert.equal(before('3b5'), null, 'another size is no before'); pic('3b2', 'home-pc', { side: 'before' }); assert.notEqual(before('3b2'), was, 'its own before wins');
+  r.setNames({ '3b2': 'Random picks: even spacing', '9z9': 'no picture here' }); assert.equal(of('3b2').name, 'Random picks: even spacing'); assert.deepEqual(Object.keys(r.d.names), ['3b2']); r.setNames(null); r.setNames({}); assert.equal(of('3b2').name, 'Random picks: even spacing');
+});

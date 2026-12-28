@@ -57,6 +57,18 @@ export class Review {
     const ok = l.slice(0, 400).filter((p) => ['web', 'phone'].includes(p?.kind) && /^[a-z][a-z-]{0,39}$/.test(p.page ?? '') && Number.isInteger(p.at) && p.at > 0).map((p) => ({ kind: p.kind, page: p.page, at: p.at, ids: (Array.isArray(p.ids) ? p.ids : []).filter((i) => typeof i === 'string' && QID.test(i)).slice(0, 8) }));
     if (JSON.stringify(ok) !== JSON.stringify(this.d.pages)) { this.d.pages = ok; this.#changed(); }
   }
+  /** What the finished asks were about, from the PC that keeps the list; only those with a picture here are kept. */
+  setNames(n) {
+    if (!n || typeof n !== 'object' || Array.isArray(n)) return; const next = {};
+    for (const id of new Set(this.report.d.pics.map((p) => p.item))) { const t = Object.hasOwn(n, id) ? n[id] : this.d.names?.[id]; if (typeof t === 'string' && t) next[id] = line(t, 300); }
+    if (JSON.stringify(next) !== JSON.stringify(this.d.names ?? {})) { this.d.names = next; this.#changed(); }
+  }
+  // A change that came without its own before: the same page at the same size as it was last shown for a finished or approved change (28 Dec).
+  #earlier(p, id, ok) {
+    const k = samePage(p), ks = [k, k?.replace(/\|home-[^|]+\|/, '|home|')]; if (p.before || !k) return p; const mine = p.info.after, t = (i) => i.taken ?? i.at;
+    const q = this.report.d.pics.filter((o) => o.side === 'after' && o.item !== id && ok(o.item) && ks.includes(samePage(o)) && t(o) < (mine.taken ?? mine.got) && !(o.v && o.v === mine.v)).sort((a, b) => (samePage(b) === k) - (samePage(a) === k) || t(b) - t(a))[0];
+    return q ? { ...p, before: q.id, info: { ...p.info, before: { taken: q.taken ?? null, got: q.at, v: q.v ?? null } } } : p;
+  }
   // The page was changed after its picture was taken, by something else than this ask. A change that names no ask gets half an hour: it can be this one's own.
   #stale(p, id) {
     const page = `${samePage(p)?.split('|')[1]}-`, at = p.info.after.taken ?? p.info.after.got;
@@ -77,7 +89,7 @@ export class Review {
     const ticked = new Map((b?.recent ?? []).filter((r) => !r.dropped).map((r) => [r.id, r])); // the list's own ticks, also ones the report never saw
     return this.#fresh().map((x) => {
       const m = this.d.mine[x.id], f = done.get(x.id) ?? ticked.get(x.id);
-      return { ...x, pics: x.pics.map((p) => ({ ...p, changed: this.#stale(p, x.id)?.at ?? null, asked: !!this.d.asked?.[p.after] })), name: names.get(x.id) ?? f?.name ?? null, where: f?.where ?? null, done: !!f, waiting: again(x, m, !!f), answer: m ? { what: m.what, why: m.why ?? null, note: m.note, shots: m.shots?.length ?? 0, at: m.at, sent: !this.d.out.some((o) => o.item === x.id) } : null };
+      return { ...x, pics: x.pics.map((p) => ({ ...this.#earlier(p, x.id, (o) => done.has(o) || ticked.has(o) || this.d.mine[o]?.what === 'good'), changed: this.#stale(p, x.id)?.at ?? null, asked: !!this.d.asked?.[p.after] })), name: names.get(x.id) ?? this.d.names?.[x.id] ?? f?.name ?? null, where: f?.where ?? null, done: !!f, waiting: again(x, m, !!f), answer: m ? { what: m.what, why: m.why ?? null, note: m.note, shots: m.shots?.length ?? 0, at: m.at, sent: !this.d.out.some((o) => o.item === x.id) } : null };
     });
   }
   /** The owner asked for a change to these pages (4d1): pictures from before that wait until newer ones come. "album", "phone:home", "web:home". */

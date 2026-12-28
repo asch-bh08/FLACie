@@ -8,13 +8,13 @@ permissions:
 concurrency: { group: "bench-${{ github.ref }}", cancel-in-progress: true }
 env: { BEFORE: "66941a51bbb678ea62dae35e5095f6069acacf6f", OLD_APK: v1.0.0-b149.82, NEW_APK: v1.0.0-b149.110 }
 jobs:
-  # several releases against today's on the same slow line, to find the one that made it slower (4u1): only on bench/line-*
+  # several releases against today's on the same slow line, to find the one that made it slower (4u1): only on bench/line-*; bench/line-draw*: only how the pages draw, with what came last
   line:
     if: startsWith(github.ref_name, 'bench/line-')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy: { fail-fast: false, matrix: { line: [0, 100] } }
-    env: { OLDER: "16dec=66941a51b 111=b10babe97 115=fa3f14602 118=72b9fe73f 121=6ca850a82" }
+    env: { OLDER: "${{ startsWith(github.ref_name, 'bench/line-draw') && '111=b10babe97 115=fa3f14602 121=6ca850a82 before=32c24f4d5' || '16dec=66941a51b 111=b10babe97 115=fa3f14602 118=72b9fe73f 121=6ca850a82' }}" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -28,7 +28,7 @@ jobs:
             (cd /tmp/src-$n && dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/pub-$n --nologo -v q | grep -E "error" || true); L="$L,$n=/tmp/pub-$n"; done
           echo "BUILDS=${L#,}" >> $GITHUB_ENV
       - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
-      - run: node ipodsync/tools/perf/before-after.mjs --builds "$BUILDS" --line ${{ matrix.line }} --rounds 3
+      - run: node ipodsync/tools/perf/before-after.mjs --builds "$BUILDS" --line ${{ matrix.line }} --rounds 3 ${{ startsWith(github.ref_name, 'bench/line-draw') && '--draw --why --visits 6 --pages Library,Songs,Radio,Albums' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "line-${{ matrix.line }}", path: before-after.json, retention-days: 7 }

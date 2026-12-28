@@ -74,7 +74,7 @@
   // entrances of the same things (page-in, j-in, rise, flow-in, m-rise...) are stopped on those elements so the two do not play on top of each other.
   // Home has its own (design-j-motion.css); Retro moves its own parts.
   const COLL = ".grid, .tracks, .row-scroll, .lib-tiles, .dv-list, .pl-grid, .mood-chips, .subnav, .home-plgrid, .imp-dl-list, .pe-list";
-  const ENTER = /^(page-in|j-in|j-row|rise|flow-in|m-rise|m-fade|a-rise|a-slide|fade-in|home-pick-in|m-row-in)$/;
+  const ENTER = /^(page-in|j-in|j-row|rise|flow-in|m-rise|m-fade|a-rise|a-slide|fade-in|home-pick-in|m-row-in|j-rise)$/;
   const quiet = el => { for (const a of el.getAnimations()) if (a.animationName && ENTER.test(a.animationName)) a.cancel(); };
   // the parts: a spring that rises a touch past its place (never grows past its size: a full-width part a touch wider would widen a phone's page)
   const PART = [{ opacity: 0, transform: "translateY(18px) scale(.97)" }, { opacity: 1, transform: "translateY(-2px) scale(1)", offset: .6 }, { opacity: 1, transform: "none" }];
@@ -83,14 +83,16 @@
   let arriveAt = 0;
   M.arrivals = 0; M.units = [];
   // [gone]: how long ago (ms) this same page began to arrive: its new copy goes on from there
-  const choreo = (gone = 0) => {
+  const choreo = (gone = 0, opening = false) => {
     arriveAt = 0;
     if (!on()) return;
     const main = document.querySelector("main.content");
     if (!main || retro(location.pathname) || main.querySelector(":scope > .home-hero, :scope > .home")) return;
     if (gone) for (const a of main.getAnimations({ subtree: true })) if (a.animationName && ENTER.test(a.animationName)) a.cancel();
-    if (gone && landed) return;
+    if (gone && !opening && landed) return;
     if (landed = !!M.land?.(main)) { M.arrivals++; return; }   // (a page with a big cover: moves.js lands its name, buttons and songs)
+    // (a part never goes fainter than the page already was: it only moves the rest of the way in)
+    const as = frames => drawn ? [{ ...frames[0], opacity: drawn }, ...frames.slice(1)] : frames;
     const units = [], walked = [], at1 = [];
     const walk = (el, depth) => {
       const kids = [...el.children].filter(c => !c.matches("script, style, template, link, .m-ghost, .m-pill"));
@@ -113,18 +115,27 @@
     for (const [el, item] of shown) {
       quiet(el);
       const len = ms + Math.min(t, 350); if (gone >= len) { t += item ? 18 : 60; continue; }
-      const a = el.animate(M.dir && item ? [{ transform: `translateX(${M.dir * Math.min(innerWidth * .5, 90 + t * 1.6)}px)` }, { transform: "none" }] : item ? ITEM : PART, { duration: ms, delay: Math.min(t, 350), easing: ease, fill: "backwards" });
+      const a = el.animate(M.dir && item ? [{ transform: `translateX(${M.dir * Math.min(innerWidth * .5, 90 + t * 1.6)}px)` }, { transform: "none" }] : as(item ? ITEM : PART), { duration: ms, delay: Math.min(t, 350), easing: ease, fill: "backwards" });
       a.id = "m-in";
       if (gone) a.currentTime = gone;
       t += item ? 18 : 60;
     }
-    if (!gone) M.arrivals++; M.units = shown.map(([el]) => el);
+    if (!gone || opening) M.arrivals++; M.units = shown.map(([el]) => el);
   };
   // the first page of a visit: it arrives as the server drew it, and when Blazor puts it in afresh a moment later the arrival goes on from where it was
   // (it began again: a page already there went away and came back half a second later, 22 Dec, 3g1). A page that was still empty arrives then.
-  let firstUntil = performance.now() + 15000, firstAt = 0, firstText = 0, landed = false;
+  let firstUntil = performance.now() + 15000, firstAt = 0, firstText = 0, landed = false, drawn = 0;
   const textOf = () => document.querySelector("main.content")?.textContent.trim().length ?? 0;
-  const first = () => { if (!firstUntil || firstAt || !(firstText = textOf())) return; firstAt = performance.now(); choreo(); };
+  // On a slow line this script comes after the page has been drawn: all of it then went away again and came back part by part, up to 0.65 s later (4u1, 28 Dec).
+  // So the arrival counts from when the page was first seen; one that has stood there whole by then is left as it is
+  const first = () => {
+    if (!firstUntil || firstAt || !(firstText = textOf())) return;
+    // (the browser tells of its first drawing a moment late: the page's own fade, which begins with that drawing, says it too)
+    const now = performance.now(), top = document.querySelector("main.content > *"), fade = top?.getAnimations().find(a => ENTER.test(a.animationName || ""))?.currentTime || 0;
+    const gone = Math.max(now - (performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? now), fade);
+    firstAt = now - gone; if (gone >= time("--m-page", 300)) { landed = true; return; }
+    drawn = gone && top ? +getComputedStyle(top).opacity : 0; choreo(gone, true);
+  };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", first); else first();
 
   // ---- pages kept as they were left (4l1, 25 Dec): every tap goes to the server and back before anything new can be drawn, 0.2 to 1.6 s on a phone away
@@ -299,7 +310,7 @@
     if (retro(from) || retro(location.pathname)) { heroFrom = null; drop(); return; }
     lit(); if (vtOK() && !shown) keepSoon(url); else keep(url, high);
     const hero = heroFrom && performance.now() - heroAt < 1500 && visible(heroFrom) ? heroFrom : null;
-    heroFrom = null; firstUntil = 0;
+    heroFrom = null; firstUntil = 0; drawn = 0;
     if (document.querySelector(".np")) { drop(); return; }
     // no view transitions in this browser: the page's parts arrive as soon as the new page is put in (before it is drawn)
     M.slideFrom?.(from);
@@ -780,7 +791,7 @@
 
   // one watcher for all of it; each change list is gone through once, reads before writes
   new MutationObserver(muts => {
-    if (!on()) { snap = null; arriveAt = 0; firstUntil = 0; return; }
+    if (!on()) { snap = null; arriveAt = 0; firstUntil = 0; drawn = 0; return; }
     const pops = [], svgs = new Set(), segs = new Map(), morphs = new Set(), hearts = [];
     let listTouched = false, arrive = false;
     const anyMorph = morphLive.length > 0;
@@ -806,7 +817,7 @@
     }
     if (arrive) {
       const now = performance.now();
-      if (firstUntil && now < firstUntil) { firstUntil = 0; choreo(firstAt && textOf() < firstText * 1.5 ? now - firstAt : 0); }
+      if (firstUntil && now < firstUntil) { firstUntil = 0; const same = firstAt && textOf() < firstText * 1.5; if (!same) drawn = 0; choreo(same ? now - firstAt : 0); drawn = 0; }
       else if (arriveAt && now - arriveAt < 1500) choreo();
     }
     if (firstUntil && performance.now() > firstUntil) firstUntil = 0;

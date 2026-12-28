@@ -167,11 +167,14 @@
     [Inject] IJSRuntime Js { get; set; } = default!;
     [Inject] NavigationManager Nav { get; set; } = default!;
     IReadOnlyList<StationDef>? own; int ownFor = -1;
+    // kept with the account, so they are in the page's first answer: found only once the page was live, they pushed everything under them a third of a screen down (4u1, 28 Dec)
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Tuple<int, IReadOnlyList<StationDef>>> ownKept = new();
     async Task FindOwnAsync()
     {
         if (Session is null || Session.FirstLoad || !AppHost.Server || ownFor == Lib.Songs.Count) return;
         ownFor = Lib.Songs.Count; var (server, lib) = (StationPlayer.ServerOf(Session), Lib);
         own = await Task.Run(() => { var all = StationPlayer.Stations.All(server, lib); return all.OrderByDescending(d => StationPlayer.Stations.Get(server, lib, d.Id, StationPlayer.Clock(), Session.Id)?.Listening(StationPlayer.Clock()) ?? 0).ToList(); });
+        ownKept.AddOrUpdate(Session, new(lib.Songs.Count, own));
         StateHasChanged();
     }
     // ---- the tuner (4i4) ----
@@ -298,6 +301,7 @@
     {
         await base.OnInitializedAsync(); if (Session is null || AppHost.Radio is not { } r) return;
         try { saved = r.SavedFor(Session); frequent = r.FrequentFor(Session, 10); if (r.LastLook(Session) is { } l) { country = lookedIn = l.Country; live = popular = l.Popular; } } catch (Exception) { }
+        if (own is null && !Session.FirstLoad && ownKept.TryGetValue(Session, out var had) && had.Item1 == Lib.Songs.Count) own = had.Item2;
     }
     string? lookedIn;
 

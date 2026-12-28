@@ -10,7 +10,8 @@ class InfinityLayoutTest {
         assertEquals(0f, DialLayout.offset(5, 5f, 22), 1e-4f)
         assertEquals(1f, DialLayout.offset(6, 5f, 22), 1e-4f)
         assertEquals(-1f, DialLayout.offset(21, 0f, 22), 1e-4f)
-        assertEquals(-Math.PI / 2, DialLayout.angle(0f), 1e-9)
+        val a = DialLayout.arc(336f)
+        assertEquals("the pick stands over the middle", a.cx, DialLayout.x(a, 0f), 1e-3f); assertTrue("... and is the highest", DialLayout.y(a, 0f) < DialLayout.y(a, 1f))
         assertEquals(3, DialLayout.index(25f, 22))
         assertEquals(21, DialLayout.index(-1f, 22))
     }
@@ -20,22 +21,20 @@ class InfinityLayoutTest {
         assertEquals(5, out(22)); assertEquals(5, out(5)); assertEquals(3, out(3)); assertEquals(2, out(2)); assertEquals(1, out(1)); assertEquals(4, out(4))
     }
 
-    @Test fun nothingIsCutAndNothingOverlaps() {
+    /** 4v0: grown, so the two upper covers put a corner behind the big one; never more than a fifth of them, and none meets its neighbour. */
+    @Test fun nothingIsCutAndOnlyCornersLieBehind() {
         for (w in listOf(296f, 336f, 388f, 440f)) {
             val a = DialLayout.arc(w)
             val boxes = (-2..2).map { o ->
-                val h = a.cover * DialLayout.scale(o.toFloat()) / 2; val t = DialLayout.angle(o.toFloat())
-                val x = a.cx + a.radius * Math.cos(t).toFloat(); val y = a.cy + a.radius * Math.sin(t).toFloat()
+                val h = a.cover * DialLayout.scale(o.toFloat()) / 2; val x = DialLayout.x(a, o.toFloat()); val y = DialLayout.y(a, o.toFloat())
                 floatArrayOf(x - h, y - h, x + h, y + h)
             }
             for (b in boxes) assertTrue("$w: a cover runs out of the box ${b.toList()}", b[0] >= 0 && b[1] >= 0 && b[2] <= w && b[3] <= a.height)
             val mid = floatArrayOf(a.cx - a.middle / 2, a.middleTop, a.cx + a.middle / 2, a.middleTop + a.middle)
-            assertTrue("$w: the big cover is cut", mid[3] <= a.height)
-            // nothing touches the big cover: clear space to every cover round it, the words under the arc start below it (4b1)
-            for (b in boxes) { val dx = maxOf(b[0] - mid[2], mid[0] - b[2]); val dy = maxOf(b[1] - mid[3], mid[1] - b[3]); assertTrue("$w: only ${maxOf(dx, dy)} dp to the big cover", maxOf(dx, dy) >= 8f) }
-            assertTrue("$w: the words touch it", a.height - mid[3] >= 8f)
-            fun meet(p: FloatArray, q: FloatArray) = minOf(p[2], q[2]) - maxOf(p[0], q[0]) > 4f && minOf(p[3], q[3]) - maxOf(p[1], q[1]) > 4f
-            for (i in boxes.indices) { assertTrue("$w: cover $i under the big one", !meet(boxes[i], mid)); if (i > 0) assertTrue("$w: covers $i meet", !meet(boxes[i], boxes[i - 1])) }
+            assertTrue("$w: the words touch the big cover", a.height - mid[3] >= 8f)
+            assertTrue("$w: the big cover has half the width", a.middle >= w * .5f)
+            fun behind(p: FloatArray, q: FloatArray) = maxOf(0f, minOf(p[2], q[2]) - maxOf(p[0], q[0])) * maxOf(0f, minOf(p[3], q[3]) - maxOf(p[1], q[1])) / ((p[2] - p[0]) * (p[3] - p[1]))
+            for (i in boxes.indices) { assertTrue("$w: ${behind(boxes[i], mid)} of cover $i is behind the big one", behind(boxes[i], mid) <= .2f); if (i > 0) assertEquals("$w: covers $i meet", 0f, behind(boxes[i], boxes[i - 1]), .001f) }
         }
     }
 

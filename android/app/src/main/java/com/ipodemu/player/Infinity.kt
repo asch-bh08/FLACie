@@ -64,35 +64,35 @@ import com.ipodemu.library.Track
 object DialLayout {
     /** Where a spin lands: any cover but the one it starts on, and one with something to play: an empty playlist is no surprise, a tap on it did nothing (24 Dec). */
     fun surprise(n: Int, start: Int, plays: (Int) -> Boolean): Int { val any = (0 until n).filter { it != start }.shuffled(); return any.firstOrNull(plays) ?: any.first() }
-    /** The angle between neighbouring covers: 40 degrees, two a side of the top. */
-    const val STEP = Math.PI * 2 / 9
+    /** The angle between neighbouring covers: 45 degrees, two a side of the top, the outer ones level with the big one's middle. */
+    const val STEP = Math.PI / 4
     /** How many places either side of the top a cover is still out (it fades over the last 0.3). */
     const val VISIBLE = 2.6f
 
     /** Cover [k]'s place from the top when the arc has turned to [pos] (cover pos at the top), in -n/2..n/2: it loops. */
     fun offset(k: Int, pos: Float, n: Int): Float { var o = ((k - pos) % n + n) % n; if (o >= n / 2f) o -= n; return o }
-    /** Its angle: -PI/2 (the top) plus [o] places clockwise. */
-    fun angle(o: Float): Double = -Math.PI / 2 + o * STEP
-    /** Its size: a little bigger at the top, smaller down the sides. */
-    fun scale(o: Float): Float = 1.12f - minOf(3f, kotlin.math.abs(o)) * .16f
+    /** Fuller than a circle: the covers go round the big one's corners. */
+    private fun bend(v: Double): Float = (kotlin.math.sign(v) * Math.pow(kotlin.math.abs(v), .55)).toFloat()
+    /** Where the middle of a cover [o] places from the top stands; past the second place it drops away under the arc. */
+    fun x(a: Arc, o: Float): Float = a.cx + a.rx * bend(kotlin.math.sin(o.coerceIn(-2f, 2f) * STEP).let { if (kotlin.math.abs(it) < 1e-9) 0.0 else it })
+    fun y(a: Arc, o: Float): Float = a.cy - a.ry * bend(kotlin.math.cos(o.coerceIn(-2f, 2f) * STEP).let { if (kotlin.math.abs(it) < 1e-9) 0.0 else it }) + far(o) * a.cover * .7f
+    private fun far(o: Float) = maxOf(0f, kotlin.math.abs(o) - 2f)
+    /** Its size: all the same, smaller only as it turns away past the end. */
+    fun scale(o: Float): Float = 1f - minOf(1f, far(o)) * .3f
     /** How far out a cover shows with [n] of them: with few, one that turns past the end comes in at the other, so it has faded by then. */
     fun visible(n: Int): Float = minOf(VISIBLE, if (n % 2 == 1) n / 2f else n / 2f + .3f)
     fun alpha(o: Float, visible: Float): Float = ((visible - kotlin.math.abs(o)) / .3f).coerceIn(0f, 1f)
     /** The cover at the top. */
     fun index(pos: Float, n: Int): Int = if (n == 0) 0 else ((kotlin.math.round(pos).toInt() % n) + n) % n
 
-    /** The half circle in a box [width] dp wide: a cover, the arc's radius and centre (to the covers' centres), the big cover and its top, the box's
-     *  height. The web's orbitDial lay() is the same. */
-    data class Arc(val cover: Float, val radius: Float, val cx: Float, val cy: Float, val middle: Float, val middleTop: Float, val height: Float)
-    /** The clear space round the big cover: nothing touches it (4b1). */
-    const val CLEAR = 10f
+    /** The half circle in a box [width] dp wide (4v0): the big cover takes half of it, the covers round it .42 of that; [cx], [cy] its middle, [rx], [ry] how far
+     *  out the covers' middles go, [height] the box's. The web's orbitDial lay() is the same. */
+    data class Arc(val cover: Float, val rx: Float, val ry: Float, val cx: Float, val cy: Float, val middle: Float, val middleTop: Float, val height: Float)
+    /** The clear space over the big cover and under it. */
+    const val CLEAR = 8f
     fun arc(width: Float): Arc {
-        val cover = (width * .155f).coerceIn(48f, 96f); val radius = width / 2 - cover * .6f
-        // (the picked cover at the top is 1.12 of a cover, its middle .62 down)
-        val middle = width * .29f; val top = cover * 1.18f + CLEAR
-        // the end covers hang as low as the big one's foot: the words under the arc start below both
-        val ends = radius * (1f - kotlin.math.cos(2 * STEP).toFloat()) + cover * (.62f + scale(2f) / 2)
-        return Arc(cover, radius, width / 2, radius + cover * .62f, middle, top, maxOf(top + middle, ends) + CLEAR)
+        val middle = width * .52f; val cover = middle * .42f; val top = cover + CLEAR + 4f
+        return Arc(cover, minOf(width / 2 - cover / 2 - 3f, middle / 2 + cover * .72f), middle / 2 + cover * .5f + CLEAR, width / 2, top + middle / 2, middle, top, top + middle + CLEAR)
     }
 }
 
@@ -274,8 +274,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                     val shape = RoundedCornerShape((d * .2f).dp)
                     val it = all[k]
                     val place = Modifier.offset {
-                            val a = DialLayout.angle(DialLayout.offset(k, pos.value, n))
-                            val x = arc.cx + arc.radius * Math.cos(a).toFloat(); val y = arc.cy + arc.radius * Math.sin(a).toFloat()
+                            val o = DialLayout.offset(k, pos.value, n); val x = DialLayout.x(arc, o); val y = DialLayout.y(arc, o)
                             androidx.compose.ui.unit.IntOffset((x - d / 2).dp.roundToPx(), (y - d / 2).dp.roundToPx())
                         }.lively().size(d.dp)
                         .graphicsLayer { val o = DialLayout.offset(k, pos.value, n); val s = DialLayout.scale(o); alpha = DialLayout.alpha(o, out); scaleX = s; scaleY = s }
@@ -327,9 +326,10 @@ internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifie
             onFirst = { if (!playing) scope.launch(kotlinx.coroutines.Dispatchers.Default) { try { item.first()?.let { app.player.warmStart(it) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* the tap fetches it as before */ } } },
             onTap = { if (!stops()) item.play() }, onTwice = onSpin?.let { spin -> { app.prefs.spinKnown = true; spin() } }), contentAlignment = Alignment.BottomEnd) {
         if (item.station != null) DialFace(item.station, side.dp, Modifier.clearAndSetSemantics { }, corner = round) else ArtImage(item.artKey, Modifier.fillMaxSize(), corner = round)
-        // quiet, in the cover's corner: the picture stays the thing you see
-        Box(Modifier.padding(8.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x8C000000)), contentAlignment = Alignment.Center) {
-            if (does == "Stop") Box(Modifier.size(11.dp).clip(RoundedCornerShape(2.dp)).background(Color.White)) else GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(14.dp), tint = Color.White)
+        // in the cover's corner, in the app's colour: the picture stays in sight (4v0; the web's .odial-play-mark is the same)
+        val mark = (side * .26f).coerceIn(48f, 64f); val sc = LocalScheme.current
+        Box(Modifier.padding((side * .04f).coerceIn(8f, 14f).dp).size(mark.dp).clip(androidx.compose.foundation.shape.CircleShape).background(sc.accent), contentAlignment = Alignment.Center) {
+            if (does == "Stop") Box(Modifier.size((mark * .3f).dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF111111))) else GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size((mark * .42f).dp), tint = Color(0xFF111111))
         }
     }
 }

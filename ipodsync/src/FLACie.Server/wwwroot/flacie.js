@@ -3969,32 +3969,35 @@ addEventListener("dragstart", (e) => {
 // it keeps up with the pointer; where it stops is told to the page (Settled), which changes the big cover. A drag sideways or round slides them; on a
 // touch screen up and down stay the page's scroll. It settles cover by cover, never moves on its own, and the arrow keys turn it a cover at a time.
 (() => {
-  // 40 degrees between covers: two each side of the top
-  const STEP0 = Math.PI * 2 / 9, VIS0 = 2.6;
+  // 45 degrees between covers: two each side of the top, the outer ones level with the big one's middle
+  const STEP0 = Math.PI / 4, VIS0 = 2.6;
   const wrap = (o, n) => { o = ((o % n) + n) % n; return o >= n / 2 ? o - n : o; };
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dials = new Set();
   function lay(d) {
     const W = d.stage.clientWidth, H = d.stage.clientHeight; if (!W || !H) return;
     const n0 = d.stage.querySelectorAll(".odial-item").length;
-    const cd = Math.max(48, Math.min(96, W * .155)), R = W / 2 - cd * .6;
-    d.cd = cd; d.R = R; d.cx = W / 2; d.cy = R + cd * .62;
-    d.S = W * .37; d.step = STEP0;
+    // the big one takes half the width, or what the height leaves it; the covers round it .42 of that (4v0, 28 Dec: small covers stood in a wide, empty column). The phone's DialLayout.arc is the same
+    const S = n0 ? Math.min(W * .52, (H - 12) / 1.42) : Math.min(W * .52, H - 12), cd = S * .42, y0 = n0 ? Math.max(0, (H - S - cd - 12) / 2) + cd + 12 : 8;
+    d.cd = cd; d.S = S; d.cx = W / 2; d.cy = y0 + S / 2; d.step = STEP0;
+    d.rx = Math.min(W / 2 - cd / 2 - 3, S / 2 + cd * .72); d.ry = S / 2 + cd * .5 + 8;
     // few covers: one that turns past the end comes in at the other, so it is faded out by the time it jumps there
     d.vis = Math.min(VIS0, n0 % 2 ? n0 / 2 : n0 / 2 + .3);
     d.items = [...d.stage.querySelectorAll(".odial-item")]; d.n = d.items.length;
     for (const el of d.items) { el.style.width = d.cd + "px"; el.style.height = d.cd + "px"; }
     d.stage.style.setProperty("--odial-s", d.S + "px");
-    d.stage.style.setProperty("--odial-top", (n0 ? cd * 1.3 : 8) + "px");
+    d.stage.style.setProperty("--odial-top", y0.toFixed(1) + "px");
     d.dirty = true;
   }
+  // (fuller than a circle: the covers go round the big one's corners)
+  const bend = (v) => Math.sign(v) * Math.pow(Math.abs(v) < 1e-9 ? 0 : Math.abs(v), .55);
   function draw(d) {
     const n = d.n; if (!n) return;
     d.items.forEach((el, k) => {
       const STEP = d.step || STEP0, VIS = d.vis || VIS0;
-      const o = wrap(k - d.p, n), a = -Math.PI / 2 + o * STEP, f = Math.min(1, Math.abs(o) / VIS);
+      const o = wrap(k - d.p, n), far = Math.max(0, Math.abs(o) - 2), a = Math.max(-2, Math.min(2, o)) * STEP, f = Math.min(1, Math.abs(o) / VIS);
       const op = Math.max(0, Math.min(1, (VIS - Math.abs(o)) / .3));   // (the ones at the ends fade as they turn away)
-      el.style.transform = `translate(${(d.cx + d.R * Math.cos(a) - d.cd / 2).toFixed(1)}px,${(d.cy + d.R * Math.sin(a) - d.cd / 2).toFixed(1)}px) scale(${(1.12 - Math.min(3, Math.abs(o)) * .16).toFixed(3)})`;
+      el.style.transform = `translate(${(d.cx + d.rx * bend(Math.sin(a)) - d.cd / 2).toFixed(1)}px,${(d.cy - d.ry * bend(Math.cos(a)) + far * d.cd * .7 - d.cd / 2).toFixed(1)}px) scale(${(1 - Math.min(1, far) * .3).toFixed(3)})`;
       el.style.opacity = op.toFixed(3); el.style.zIndex = String(30 - Math.round(f * 10));
       el.style.visibility = op < .03 ? "hidden" : "visible"; el.tabIndex = op < .5 ? -1 : 0;
     });
@@ -4883,7 +4886,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
     // rows that far apart no longer look like one block: over 26 px more than usual, one row more is better (two rows stood 100 px apart at 1440x900, 4m6)
     let best = null; const gap = 14, wider = (d) => d <= 26 ? d : 26 + (d - 26) * 10;
-    for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
+    for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 142)); c++) {   // (a third column only where every cover stays 130 px or more: at 95 px they were small in a big room, 4v0)
       tiles.style.setProperty("--cols", c);
       const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
       for (let r = 1, used = 0; r * c <= all.length; r++) {

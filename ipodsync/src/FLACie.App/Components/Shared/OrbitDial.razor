@@ -15,7 +15,7 @@
             <button type="button" class="odial-item @(at == cur && Centre is null ? "chosen" : "") @(at >= Picks.Count ? "pl" : "")" data-i="@at" @key="item.Key" data-warm="@item.Warm"
                     aria-pressed="@(at == cur ? "true" : "false")" aria-label="@((at >= Picks.Count ? "Playlist " : "") + item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
                     @onclick="() => Pick(at)">
-                @if (item.Station is { } face) { <StationCover Name="@face" Logo="@item.Logo" /> } else { <Cover ArtKey="@item.ArtKey" Size="96" /> }
+                @if (item.Station is { } face) { <StationCover Name="@face" Logo="@item.Logo" /> } else { <Cover ArtKey="@item.ArtKey" Size="168" /> }
             </button>
         }
         @if ((Centre ?? Current) is { } c)

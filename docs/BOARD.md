@@ -2,7 +2,7 @@
 
 Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the working order; [id] is the queue's own id, when the owner said it.
 
-## 0. New, not sorted yet (33)
+## 0. New, not sorted yet (32)
 
 1. Better cover art for every station: DAB radio, live stations and the mixes, one family, web and phone  [4v7, 28 Dec ~00:13]
 2. Night of 27 to 28 Dec, order: finish what is being done, then what was left over from today, the work meant for 6 in the morning too, then the rest in a sensible order  [4v3, 27 Dec ~23:21]
@@ -32,33 +32,32 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 26. DAB radio: adverts are still heard on real stations  [4m4, 26 Dec ~17:41]
 27. Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle  [4l9, 26 Dec ~17:40]
 28. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
-29. BIG, the real speed work, web and phone: as fast as possible, jumps that are felt, not 100 ms (goes on from 4i2, whose web part only won back what had become slower)  [4l1, 25 Dec ~12:36]
-30. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
-31. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
-32. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
-33. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
+29. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
+30. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
+31. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
+32. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
 
 ## 5. Broken things you would notice (1)
 
-34. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
+33. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
 ## 8. Speed, memory and battery (1)
 
-35. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
+34. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-36. Apple CarPlay  [3s0, 21 Dec ~20:57]
-37. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+35. Apple CarPlay  [3s0, 21 Dec ~20:57]
+36. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (1)
 
-38. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+37. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
 
 ## 12. Behind the scenes: checks, tools, private notes (1)
 
-39. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+38. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (1)
 
-40. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+39. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

@@ -1,0 +1,5 @@
+{
+  "about": "Pages whose look was changed on purpose since the last release, each with its item: look-diff.mjs shows them and does not call them red. Emptied when a release is out.",
+  "pages": {},
+  "phone": {}
+}

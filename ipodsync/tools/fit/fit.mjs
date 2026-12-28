@@ -19,6 +19,8 @@
 //            --shots / --no-shots (pictures: on by default, off with --every)   --out C:\wt\fit   --list (print what would run)
 //            --look-save / --look (the look guard: --look-save keeps a picture per page, size and state; a later --look flags pages whose
 //            picture changed by more than 0.5% although none of their files changed)   --serve (start the test servers and wait)
+//            --src <checkout>   the website of another checkout, with this one's walk (look-diff.mjs: the last release beside today's, 4u2)
+//            --look-shots       sharper pictures with every movement put at its start, and the bar and Now Playing while a song has not come yet
 //
 // How (web): publishes FLACie Web into <out>\.pub, starts it and the test Jellyfin stand-in (tests/web-smoke/mock-jellyfin.mjs) on their own
 // ports (WEB_PORT 5391, MOCK_PORT 8291 unless set), signs in once and shares that sign-in with a few browser windows run side by side. Each
@@ -62,7 +64,8 @@ const BASE = `http://127.0.0.1:${WEB}`;
 const EVERY = flag('every'), POPS = flag('pops'), FIX = flag('fix') && !EVERY && !POPS;
 const SIZE_KINDS = new Set(['uneven-gap', 'unequal', 'spread-row', 'small-cover', 'uneven-margin']);
 const repairs = new Map(), sizeOf = { now: new Map(), trial: new Map() }, wrongRow = new Map(); let trial = '';   // --fix: line -> did it help wherever it was tried; the lines being tried on every page
-const SHOTS = flag('shots') || (!EVERY && !POPS && !flag('no-shots') && !flag('gate')) || flag('look') || flag('look-save');
+const SHOTS = flag('shots') || (!EVERY && !POPS && !flag('no-shots') && !flag('gate')) || flag('look') || flag('look-save') || flag('look-shots');
+const PICTURE = flag('look-shots') ? { type: 'png', animations: 'disabled', caret: 'hide' } : { type: 'jpeg', quality: 60 }, EXT = flag('look-shots') ? 'png' : 'jpg';
 let playlistHref = null;
 
 // Playwright from the web specs' own install (this checkout's, else the main checkout's)
@@ -146,7 +149,7 @@ async function webSweep() {
   kids.push(spawn(process.execPath, [path.join(smoke, 'mock-jellyfin.mjs')], { env: { ...process.env, PORT: String(MOCK) }, stdio: 'ignore', windowsHide: true }));
   if (!flag('no-build') || !fs.existsSync(path.join(pub, 'FLACie.Server.dll'))) {
     const tb = Date.now();
-    try { execSync(`dotnet publish "${path.join(repo, 'ipodsync', 'src', 'FLACie.Server')}" -c Release -o "${pub}" --nologo -v q`, { stdio: ['ignore', 'pipe', 'pipe'] }); }
+    try { execSync(`dotnet publish "${path.join(opt('src', repo), 'ipodsync', 'src', 'FLACie.Server')}" -c Release -o "${pub}" --nologo -v q`, { stdio: ['ignore', 'pipe', 'pipe'] }); }
     catch (e) { console.log('FAILED: build\n' + String(e.stdout || '').split('\n').filter((l) => /error/.test(l)).slice(0, 8).join('\n')); process.exit(2); }
     console.log(`web: built in ${Math.round((Date.now() - tb) / 1000)} s`);
   }
@@ -191,7 +194,7 @@ async function webSweep() {
   })); };
   await sweep(found, shots);
   if (FIX) await repairAll(found, sweep);
-  if (SHOTS && !EVERY) await sheets(browser, shots);
+  if (SHOTS && !EVERY && !flag('look-shots')) await sheets(browser, shots);
   const look = flag('look') || flag('look-save') ? await lookGuard(browser, shots) : [];
   await browser.close(); stop();
 
@@ -342,7 +345,7 @@ async function sweepSize(win, [size, w, h], found, shots) {
   const look = async (pg, st, np = false) => {
     say(pg, st, await measure(win, np, w, h));
     if (flag('boxes') && st !== '3-bar-again') fs.writeFileSync(path.join(OUT, `boxes-${pg}-${st}-${size.replace('%', 'pc')}.json`), JSON.stringify(await page.evaluate(collect, { np })));
-    if (SHOTS) { const f = path.join(OUT, 'shots', `${pg}-${st}-${size.replace('%', 'pc')}.jpg`); await page.screenshot({ path: f, type: 'jpeg', quality: 60 }).catch(() => { }); ((shots[pg] ??= {})[st] ??= {})[size] = f; }
+    if (SHOTS) { const f = path.join(OUT, 'shots', `${pg}-${st}-${size.replace('%', 'pc')}.${EXT}`); await page.screenshot({ path: f, ...PICTURE }).catch(() => { }); ((shots[pg] ??= {})[st] ??= {})[size] = f; }
   };
   for (const p of pages) {
     if (p.np) continue;
@@ -367,6 +370,19 @@ async function sweepSize(win, [size, w, h], found, shots) {
     await page.keyboard.press('Escape').catch(() => { });
     await page.evaluate(() => history.state && location.hash === '#now-playing' && history.back()).catch(() => { });
   }
+  if (flag('look-shots')) await waiting(win, look);
+}
+/** What stands there while a song has not come: the loading ring was wrong for days, because every picture was taken at rest (4u2). */
+async function waiting(win, look) {
+  const { page } = win, held = [];
+  const hold = (r) => { held.push(r); };
+  try {
+    await page.route(/\/stream(\?|\/)/, hold);
+    await go(win, win.album); await page.locator('.tracks .track-main').nth(2).click({ timeout: 10000 }); await page.waitForTimeout(2500);
+    await look('song-waits', '6-bar'); await openNp(win); await page.waitForTimeout(600); await look('song-waits', '7-np', true);
+  } catch (e) { console.log('web: the picture of a waiting song: ' + String(e.message || e).split('\n')[0].slice(0, 140)); }
+  for (const r of held) await r.abort().catch(() => { });
+  await page.unroute(/\/stream(\?|\/)/, hold).catch(() => { });
 }
 
 /** --pops: one screen size, every page: each kind of button that opens something is pressed, and what it opened is measured. */

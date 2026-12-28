@@ -50,3 +50,19 @@ test('the song picked gets its VU shape first, not after the next songs\' shapes
   console.log(`shape of the song picked sent after ${ms} ms (${posted.length} shapes sent)`);
   expect(posted[0].p).toBe(picked);
 });
+
+test('a song sent without its length still shows how far it is in the ring (4u3)', async ({ page, request }) => {
+  await page.addInitScript(() => Object.defineProperty(HTMLMediaElement.prototype, 'duration', { get: () => Infinity }));   // as a browser says it for a stream of no stated length
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await request.get(`${MOCK}/__tunes?on=1`);
+  await page.goto('/artist/Cobalt%20Sky');
+  await page.getByRole('link', { name: /Cobalt Album/ }).first().click();
+  await page.locator('.tracks .track-main').first().click();
+  await page.locator('.player [aria-label="Open Now Playing"]').click();
+  // the played bars are drawn solid, the rest see-through
+  const solid = () => page.evaluate(() => { let n = 0; for (const c of document.querySelectorAll<HTMLCanvasElement>('.ls-frame canvas, .ls-ring canvas')) { if (!c.offsetParent || !c.width) continue; const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 230) n++; } return n; });
+  await expect.poll(solid, { timeout: 15_000 }).toBeGreaterThan(30);
+  const early = await solid();
+  await expect.poll(solid, { timeout: 15_000 }).toBeGreaterThan(early + 20);
+});

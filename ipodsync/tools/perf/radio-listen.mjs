@@ -1,6 +1,7 @@
 // A long listen to a real station in a real browser, through a FLACie on this computer (2c9, 1z8, 2a9, 1w7): where the sound stops, how much of it is
 // in hand, how far behind the station's own stream it runs and which songs are shown. The library is the mock's; only the station is real.
 //   node tools/perf/radio-listen.mjs --pub <folder with FLACie.Server.dll> [--station "KISS DANCE"] [--minutes 10] [--shot out.jpg]
+//   --gate  exit 1 when the sound stopped for more than 2 s, or a cover or name that was there stayed away for more than 10 s (the round before a release, 4u2)
 //   --hold 120:5,240:8  freezes this FLACie at 120 s for 5 s and at 240 s for 8 s, as a tunnel does that holds the stream back (not on Windows)
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process';
 import fs from 'node:fs'; import net from 'node:net'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -31,7 +32,9 @@ const play = page.locator('.sr-stations').getByRole('button', { name: new RegExp
 try { await play.waitFor(); } catch { console.log('no such station found; buttons:', (await page.getByRole('button', { name: /^Play / }).evaluateAll((e) => e.map((x) => x.getAttribute('aria-label') ?? x.textContent.trim()))).slice(0, 12).join(' | ')); if (arg('shot')) await page.screenshot({ path: arg('shot'), type: 'jpeg', quality: 70 }); process.exit(1); }
 console.log('station:', await play.getAttribute('aria-label')); await play.click(); t0 = Date.now();
 const look = () => page.evaluate(() => { const a = [...(window.__played ?? [])].find((x) => /\/api\/radio\/live\//.test(x.currentSrc)); const b = document.querySelector('.player .bar-text');
-  return { at: a?.currentTime ?? -1, ahead: a && a.buffered.length ? a.buffered.end(a.buffered.length - 1) - a.currentTime : 0, mute: !!a && (a.muted || a.playbackRate < 0.5), state: a?.readyState, text: b?.innerText.replace(/\s+/g, ' ').trim() ?? '' }; });
+  return { at: a?.currentTime ?? -1, ahead: a && a.buffered.length ? a.buffered.end(a.buffered.length - 1) - a.currentTime : 0, mute: !!a && (a.muted || a.playbackRate < 0.5), state: a?.readyState, text: b?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+    cover: [...document.querySelectorAll('.player img')].some((i) => i.complete && i.naturalWidth > 1 && i.getBoundingClientRect().width > 20) }; });
+const away = { cover: { had: false, at: 0 }, name: { had: false, at: 0 } }, lost = [];
 const holds = arg('hold', '').split(',').filter(Boolean).map((h) => h.split(':').map(Number)), server = kids[1];
 for (const [at, secs] of holds) setTimeout(() => { console.log(`${String(at).padStart(4)} s  the server is frozen for ${secs} s`); server.kill('SIGSTOP'); setTimeout(() => server.kill('SIGCONT'), secs * 1000); }, at * 1000);
 let last = null, since = 0, gaps = [], heard = null, least = 1e9, shown = '', songs = [], sum = 0, n = 0;
@@ -43,6 +46,9 @@ while (Date.now() - t0 < minutes * 60_000) {
     if (!stuck && since) { if (now - since > 400) { gaps.push([sec.trim(), now - since]); console.log(`${sec} s  silent for ${now - since} ms`); } since = 0; }
     if (now - t0 > heard + 5000) { least = Math.min(least, s.ahead); sum += s.ahead; n++; }
   }
+  for (const [k, there] of [['cover', s.cover], ['name', !!s.text]]) {
+    const a = away[k]; if (there) { a.had = true; a.at = 0; } else if (a.had) { if (!a.at) a.at = now; else if (a.at > 0 && now - a.at > 10_000) { a.at = -1; lost.push(`${k} gone at ${sec.trim()} s`); console.log(`${sec} s  the ${k} has been away for 10 s`); } }
+  }
   if (s.text !== shown) { shown = s.text; songs.push(shown); console.log(`${sec} s  shown: ${shown}`); }
   last = s; await sl(200);
 }
@@ -50,4 +56,6 @@ if (since) gaps.push(['end', Date.now() - since]);
 if (arg('shot')) await page.screenshot({ path: arg('shot'), type: 'jpeg', quality: 75 });
 console.log(`\n${minutes} min: first sound ${heard ?? 'never'} ms, ${gaps.length} gaps (${gaps.reduce((x, g) => x + g[1], 0)} ms), sound in hand ${n ? (sum / n).toFixed(1) : '-'} s on average, ${least.toFixed(1)} s at least; played ${last.at.toFixed(0)} s`);
 for (const f of fs.readdirSync(data).filter((x) => /radio-log/.test(x))) console.log(f + ':\n' + fs.readFileSync(path.join(data, f), 'utf8').trim().split('\n').slice(-12).join('\n'));
-await browser.close(); process.exit(0);
+const stops = gaps.filter((g) => g[1] > 2000), bad = [heard === null && 'no sound at all', stops.length && `${stops.length} stops of more than 2 s (${stops.map((g) => `${g[0]} s: ${g[1]} ms`).slice(0, 6).join(', ')})`, ...lost].filter(Boolean);
+console.log(bad.length ? `FAILED: ${station}: ${bad.join('; ')}` : `radio: ${station}: ${minutes} min without a stop, the cover and the name stayed`);
+await browser.close(); process.exit(process.argv.includes('--gate') && bad.length ? 1 : 0);

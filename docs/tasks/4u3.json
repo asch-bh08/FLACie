@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "The ring shows how far the song is, also when its stream states no length",
+   "web": null,
+   "phone": "none: the phone takes the length from the song itself, not from the player (PlayerController.durationMs)"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: no size or place changed, only which bars are lit",
+   "phone": "none: nothing on the phone changed"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": "none: nothing on the phone changed"
+  }
+ ]
+}

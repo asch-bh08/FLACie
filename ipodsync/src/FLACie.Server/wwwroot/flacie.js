@@ -2262,7 +2262,8 @@ window.flacie = (() => {
             const c = flacie.clock();
             if (c[0] !== ctWas || c[2]) { ctWas = c[0]; ctAt = now; }
             const t = c[2] ? c[0] : c[0] + Math.min(.5, (now - ctAt) / 1000);
-            const played = drag ?? (c[1] > 0 ? Math.min(1, t / c[1]) : 0), dpr = devicePixelRatio || 1;
+            const long = c[1] || (input && audio.src && !isLive(audio.src) && Number(input.max) > 1 ? Number(input.max) : 0);   // (a song sent without its length: the page knows it, and the ring stood dark at 4:30 of 5:29; 4u3)
+            const played = drag ?? (long > 0 ? Math.min(1, t / long) : 0), dpr = devicePixelRatio || 1;
             if (key !== lastKey) { lastKey = key; lastPlayed = -1; }
             breathe(now, played);
             if (played === lastPlayed && lastPlayed >= 0) return; lastPlayed = played;

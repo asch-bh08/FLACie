@@ -108,7 +108,7 @@ async function main() {
   check('Library is open', await tapWord(/^Library$/, 1500)); await sleep(2500);
   sh('input swipe 540 1700 540 1000 400'); await sleep(1200);   // (Together's tiles stand below Radio)
   check('the Jam page opens', await tapWord(/^Jams$/)); await sleep(2500); step('s14-2-in-the-jam');
-  { const t = texts(); check("S14: the phone's Jam page shows Dad's Jam with both in it", t.includes("Dad's Jam") && t.includes('IN THE JAM') && t.includes('Dad') && t.includes('tester'), t.slice(0, 30).join(' | ')); }
+  { const t = texts(); check("S14: the phone's page Together shows Dad's Jam as its own", t.includes("Dad's Jam") && t.includes('Your jam'), t.slice(0, 30).join(' | ')); }
   // 3. the phone invites Dad from the Jam page; Dad's open line hears it
   const heard = fetch(`${WEBURL}/api/invites/wait?seen=`, { headers: DAD }).then((x) => x.json());
   check('the Jam page has Invite', await tapWord(/^Invite$/)); await sleep(2500); step('s14-3-list');
@@ -119,6 +119,9 @@ async function main() {
   const got = await Promise.race([heard, sleep(15000).then(() => null)]);
   check("S14: Dad's line hears the Jam invite", got?.invites?.[0]?.from === 'tester' && got.invites[0].kind === 'jam' && got.invites[0].what === g.id, JSON.stringify(got));
   key('KEYCODE_BACK'); await sleep(800);
+  // the Jam's own page, from its tile there: who is in it
+  await tapWord(/^Start a Jam$/); await sleep(2500); step('s14-5-the-jam');
+  { const t = texts(); check("S14: Dad's Jam has both in it", t.includes("Dad's Jam") && t.includes('IN THE JAM') && t.includes('Dad') && t.includes('tester'), t.slice(0, 30).join(' | ')); }
 
   const failed = results.filter((x) => !x).length; console.log(`sweep-jam: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

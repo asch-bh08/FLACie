@@ -87,9 +87,9 @@ test('a song in a list is on its way from the press, not from the click', async 
   const row = page.locator('.tracks .track:not(.coming) .track-main').last(); await row.waitFor();   // (a song the library has: after 1o0-album-whole on the same server this album's last row is one it lacks, and nothing is read ahead for that)
   await page.waitForTimeout(1500);
   await request.get(`${MOCK}/__stream?first=1500`);
-  const asked = page.waitForResponse((r) => r.url().includes('/stream/ahead'));
-  await row.hover(); await page.mouse.down();
-  const r = await asked; expect(r.status()).toBe(204);
+  // (Chromium opens the song itself, so its tap costs one trip along the line; the other browsers have the server read it ahead; 28 Dec, 4u1)
+  await row.hover(); const asked = page.waitForRequest((r) => /\/stream(\/ahead)?\?p=/.test(r.url())); await page.mouse.down();
+  await asked;
   await page.waitForTimeout(1900);
   const t0 = await page.evaluate(() => performance.now()); await page.mouse.up();
   await expect.poll(() => page.evaluate(() => (window as any).__flaciePlayingAt || 0), { timeout: 15000 }).toBeGreaterThan(0);
@@ -109,7 +109,7 @@ test('a finger that rests on a song starts its read, one that scrolls does not',
   await finger([['pointerover', 0, 0], ['pointerdown', 0, 10], ['pointermove', -20, 10], ['pointercancel', -20, 400]]);
   expect(asked).toEqual([]);
   await finger([['pointerover', 0, 0], ['pointerdown', 0, 120], ['pointercancel', 0, 400]]);
-  expect(asked.length).toBe(1); expect(asked[0]).toContain('/stream/ahead?p=');   // and not the megabyte a resting mouse fetches
+  expect(asked.length).toBeGreaterThan(0); for (const u of asked) { expect(u).toMatch(/\/stream\?p=/); expect(u).toBe(asked[0]); }   // the song itself, opened silently for its start; only the very same address is shared with the player
 });
 
 // 4l1 (25 Dec): the start of the next song was sent to the browser, which never played it: 1 to 8 MB of someone's data for every song, and on a slow line

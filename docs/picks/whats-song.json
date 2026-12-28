@@ -1,0 +1,39 @@
+{
+ "id": "whats-song",
+ "item": "4v1",
+ "title": "What's this song?",
+ "question": "Which look for What's this song? On a computer every one lets you choose the microphone or the computer's own sound; the browser then asks which tab or screen. A phone's browser cannot hear itself, so there it is the microphone or humming.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Big pulse",
+   "what": "The whole page: a big circle that beats with the music, the choice of sound above it.",
+   "mockup": "docs/mockups/whats-song/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Under the search field",
+   "what": "A panel opens under the search field where the button is; the page stays behind it.",
+   "mockup": "docs/mockups/whats-song/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Two big cards",
+   "what": "Around me or on this computer: two big cards, the one you press starts to listen.",
+   "mockup": "docs/mockups/whats-song/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Small window",
+   "what": "A small window in the corner; you go on using the app while it listens. A sheet from below on the phone.",
+   "mockup": "docs/mockups/whats-song/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Wave and earlier finds",
+   "what": "A wave over the whole width, and under it the songs you found before.",
+   "mockup": "docs/mockups/whats-song/e.html"
+  }
+ ],
+ "recommend": "A"
+}

@@ -1,0 +1,3 @@
+// The playlist page in line with Library, Home and Now Playing (4n0): five pages, no blurred band, rows that stand still. node docs/mockups/playlist-page-2/make.mjs
+import { make } from '../frame/make.mjs';
+make(import.meta.url, 'Playlist page', { a: ['Cover and its light', { '.a1 .cv': 'One whole cover', '.acts .pl': 'Colour of the song' }], b: ['Half circle like Home', { '.arc': 'Swipe to choose the start' }], c: ['Cover stays in sight', { '.stay .cv': 'Stays while songs scroll' }], d: ['Card like Library', { '.d1': 'One card, start in sight' }], e: ['Songs first', { '.e1 h1': 'One line, no cover' }] });

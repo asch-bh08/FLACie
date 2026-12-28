@@ -1,0 +1,39 @@
+{
+ "id": "simple-np",
+ "item": "4u9",
+ "title": "Now Playing: a simple view",
+ "question": "What should the simple view look like? You switch between Simple and Full at the top, and also in Settings. Full stays the normal one. Full is only sketched here: it does not change.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Cover and five buttons",
+   "what": "Large cover, name, artist and five buttons. Nothing else.",
+   "mockup": "docs/mockups/simple-np/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Cover fills the screen",
+   "what": "The cover is the whole background, name and buttons on top of it.",
+   "mockup": "docs/mockups/simple-np/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Queue in sight",
+   "what": "The next songs always stand beside the cover, on the phone below it.",
+   "mockup": "docs/mockups/simple-np/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Very large buttons",
+   "what": "Small cover, very large buttons that are easy to hit without looking.",
+   "mockup": "docs/mockups/simple-np/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Covers in a row",
+   "what": "The covers of the songs before and after stand beside it; swipe or press to go there.",
+   "mockup": "docs/mockups/simple-np/e.html"
+  }
+ ],
+ "recommend": "A"
+}

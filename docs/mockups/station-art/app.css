@@ -1,0 +1,2 @@
+.gr{display:grid;grid-template-columns:repeat(6,1fr);gap:20px 16px;margin-bottom:26px}.ph .gr{grid-template-columns:repeat(2,1fr);gap:16px 12px}.gr b,.gr small{display:block}.gr b{margin-top:8px}.gr small{color:#c4bdb3;font-size:13px}.hh{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.sa{display:block;width:var(--s,100%);aspect-ratio:1;border-radius:calc(10% + 2px);overflow:hidden;flex:none;background:#111}.sa svg{width:100%;height:100%}.sizes{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:10px}

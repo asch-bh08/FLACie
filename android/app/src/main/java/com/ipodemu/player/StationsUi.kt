@@ -194,9 +194,13 @@ internal fun StationStrip(ink: Color) {
         }
         val a = v.ask?.takeIf { it.mine }
         // invite someone to this station (2c6): only the one everyone shares can be joined
-        if (!v.alone) InviteButton("station", v.id, v.name)
-        if (a == null) SmallButton(if (v.alone) "Join everyone" else "Go private", { st.setPrivate(!v.alone) })
-        else {
+        // (the two beside each other: on a small phone each had a row of its own, and the cover over them was as small as a stamp, 4t1)
+        val small = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360
+        if (!v.alone || a == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!v.alone) InviteButton("station", v.id, v.name)
+            if (a == null) SmallButton(if (v.alone) "Join everyone" else "Go private", { st.setPrivate(!v.alone) }, padX = if (small) 10.dp else KitTokens.chipPadX)
+        }
+        if (a != null) {
             KitTxt((if (a.waiting.isNotEmpty()) "Waiting for " + Stations.names(a.waiting) else "Asked") + " · ${a.yes} of ${a.needed}", KitStyle.SMALL, ipod = 14f, color = ink, weight = FontWeight.SemiBold, maxLines = 3,
                 modifier = Modifier.align(Alignment.CenterVertically).semantics { liveRegion = LiveRegionMode.Polite })
             val left = st.overrideIn

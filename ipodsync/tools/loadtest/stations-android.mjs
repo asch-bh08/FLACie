@@ -137,6 +137,7 @@ async function main() {
   for (const [d, w] of [[480, 360], [540, 320]]) {
     sh(`wm density ${d}`); await sleep(3500); step(`10-np-${w}`);
     check(`${w} dp: the player still says who listens, with all its buttons`, ['Pause', 'Ask to skip'].every((x) => texts().includes(x)) && texts().some((x) => /listening$/.test(x)));
+    { const u = dump() ?? [], i = find(u, /^Invite$/), g = find(u, /^Go private$/); check(`${w} dp: Invite and Go private share a row, so the cover keeps its room (4t1)`, !!i && !!g && Math.abs(i.cy - g.cy) < 30, i && g ? `${i.cy} and ${g.cy}` : 'not both there'); }
   }
   key('KEYCODE_BACK'); await sleep(2000); step('11-wall-320'); sh('wm density reset'); await sleep(2500);
   // a song put on by hand leaves the station, and tells it so

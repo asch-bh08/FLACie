@@ -47,7 +47,7 @@ class SpoiltCopyTest {
     }
     // the clock of a test phone stands still just after its start, so "nobody touched the screen for 3 s" never came: each download waited its longest, 20 s, and only
     // passed when a test before it had moved the clock (25 Dec)
-    init { com.ipodemu.library.JellyfinNet.gate.startOver(); com.ipodemu.library.tags.UserActivity.last = -60_000 }
+    init { com.ipodemu.library.tags.UserActivity.last = -60_000 }
     @After fun close() { server.close(); com.ipodemu.library.tags.UserActivity.last = 0 }
 
     private fun song(id: String, title: String) = Track("$base/Audio/${id.repeat(32)}/stream?static=true", title, "Untagged Lab", "Quiet Album", "Untagged Lab", "", 1, 0, 180_000, 2011, true, null, 0, 0, TrackSource.JELLYFIN)
@@ -68,7 +68,7 @@ class SpoiltCopyTest {
         val good = song("a", "Good One"); val short = song("b", "Short One"); val page = song("c", "Error Page")
         val half = whole.copyOf(30_000)
         saved(good to whole, short to half, page to ("<html>" + "x".repeat(9000)).toByteArray())
-        val p = prefs(); val m = OfflineManager(ctx, p)
+        val p = prefs(); val m = OfflineManager(ctx, p).also { it.door = ownGate() }
         until("the look") { m.checkedLine.isNotEmpty() }
         assertEquals("Checked 3 songs on this phone: 1 fine, 2 fetched again", m.checkedLine)
         val goodFile = m.localFile(good)!!; val stamp = goodFile.lastModified()
@@ -87,7 +87,7 @@ class SpoiltCopyTest {
     /** The cause of the endless downloading: a liked song the server gave a new number is still the copy kept here. */
     @Test fun aLikedSongWithANewNumberIsNotFetchedAgain() {
         val old = song("a", "Good One"); saved(old to whole)
-        val m = OfflineManager(ctx, prefs()); until("the look") { m.checkedLine.isNotEmpty() }
+        val m = OfflineManager(ctx, prefs()).also { it.door = ownGate() }; until("the look") { m.checkedLine.isNotEmpty() }
         val now = song("d", "Good One")
         repeat(2) { m.syncFavorites(listOf(now)); assertEquals(0, m.pendingCount); assertEquals(1, m.doneCount); assertNotNull(m.localFile(now)) }
     }
@@ -95,6 +95,6 @@ class SpoiltCopyTest {
     /** 25 Dec: the look could be over before the app had set its own fields, and what it found was gone: now and then, so asked many times. */
     @Test fun whatTheLookFoundIsAlwaysThere() {
         saved(song("a", "Good One") to whole); val p = prefs()
-        repeat(60) { val m = OfflineManager(ctx, p); until("the look, start $it") { m.checkedLine.isNotEmpty() } }
+        repeat(60) { val m = OfflineManager(ctx, p).also { it.door = ownGate() }; until("the look, start $it") { m.checkedLine.isNotEmpty() } }
     }
 }

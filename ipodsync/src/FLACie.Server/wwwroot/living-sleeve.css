@@ -769,7 +769,7 @@ body.np-open .dj-bar { display: none; }
 @media (max-width: 480px) and (hover: none) {
   .upnext .q-item:has(.q-edit) .q-row { gap: 10px; padding-right: 2px; }
   .upnext .q-item:has(.q-edit) .q-time, .upnext .q-item:has(.q-edit) .q-alb { display: none; }
-  .upnext .q-item:has(.q-edit) .q-len { display: inline; white-space: nowrap; }
+  .upnext .q-item:has(.q-edit) .q-len { display: inline; white-space: nowrap; /* fit: ok, "· 3:45" only */ }
 }
 
 /* the Devices button's word shows only in Now Playing's bar on a PC (the player bar keeps the bare icon) */

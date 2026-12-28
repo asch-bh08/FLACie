@@ -4,7 +4,7 @@ import { signIn, PRESS_PAGES } from './press-everything';
 
 // 4u1 (28 Dec): which buttons wait for the server before anything is seen. The line is 250 ms each way, so whatever shows before 60 ms was done by the browser itself.
 // `held` is when the button only showed that it is pressed (data-wait): that is no answer, so it is counted apart from `ms`, the first thing that really changed.
-// Numbers to work from, not a check: MEASURE_PRESSES=1 (or "phone") writes test-results/press-times.json and one line per button that waits.
+// Numbers to work from, not a check: MEASURE_PRESSES=1 (or "phone"), with MEASURE_BUSY=1 beside a slow PC and a busy server, writes test-results/press-times.json and one line per button that waits.
 const LAG = 250, SKIP = /delete|remove from (library|playlist)|sign out|log ?out|reset|erase|forget|disconnect|revoke|restart|shut ?down|leave jam|end jam|unlink|download|import|full.?screen|upload|choose (a )?file|microphone|scan/i;
 const OWN = ['player', 'now', 'menu'];
 
@@ -21,6 +21,15 @@ test('every button on a slow line: when is the press seen', async ({ page }) => 
   await page.goto('/artist/Hires%20Lab'); await page.waitForTimeout(1500);
   await page.getByRole('link', { name: /Lab Album/ }).first().click(); await page.locator('.tracks .track-main').first().click(); await page.waitForTimeout(1500);
 
+  // MEASURE_BUSY=1: a PC four times slower, whole songs coming down beside it, and others opening pages and searching at the same server (4u2)
+  let busy = !!process.env.MEASURE_BUSY, asked = 0;
+  if (busy) {
+    await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const song = await page.locator('.tracks [data-song]').first().getAttribute('data-song'), get = page.context().request;
+    const loop = async (urls: string[]) => { for (let i = 0; busy; i++) { await get.get(urls[i % urls.length], { timeout: 20_000 }).then((r) => r.body()).then(() => asked++).catch(() => { }); await new Promise((r) => setTimeout(r, 20)); } };
+    for (let i = 0; i < 3; i++) void loop(['/stream?p=' + encodeURIComponent(song ?? '')]);
+    for (let i = 0; i < 3; i++) void loop(['/songs', '/albums', '/search?q=lab', '/artists', '/library']);
+  }
   const all: { route: string; name: string; at: string; ms: number | null; held: number | null; what: string }[] = [], done = new Set<string>();
   for (const route of (process.env.MEASURE_PAGES || [...OWN, ...PRESS_PAGES].join(',')).split(',')) {
     const own = OWN.includes(route);
@@ -45,6 +54,7 @@ test('every button on a slow line: when is the press seen', async ({ page }) => 
     for (const x of late) console.log(`   ${x.ms ?? 'nothing'} (held ${x.held ?? '-'}) | ${x.name} | ${x.at} | ${x.what}`);
     fs.mkdirSync('test-results', { recursive: true }); fs.writeFileSync('test-results/press-times.json', JSON.stringify(all, null, 1));
   }
+  if (busy) { busy = false; console.log(`busy: ${asked} pages and songs were sent beside it`); if (asked < 100) throw new Error('the server was not busy'); }
 });
 
 /** What can be pressed there, three of a kind at most. */

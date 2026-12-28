@@ -78,13 +78,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: look-phone, path: /tmp/look, retention-days: 7 }
-  # every button of every page pressed on the last release and on today's code, on the same slow line
+  # every button of every page pressed on the last release and on today's code, on the same slow line; busy = on a slow PC too, with songs coming down and others at the server
   press:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { which: [old, new], size: ["1", phone] }
+      matrix: { which: [old, new], size: ["1", phone, busy] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -92,7 +92,7 @@ jobs:
         with: { dotnet-version: 9.0.x }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - env: { REF: "${{ github.ref_name }}", MEASURE_PRESSES: "${{ matrix.size }}", SMOKE_PREBUILT: "1" }
+      - env: { REF: "${{ github.ref_name }}", MEASURE_PRESSES: "${{ matrix.size == 'phone' && 'phone' || '1' }}", MEASURE_BUSY: "${{ matrix.size == 'busy' && '1' || '' }}", SMOKE_PREBUILT: "1" }
         run: |
           echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json; SRC="$PWD"
           if [ "${{ matrix.which }}" = old ]; then git worktree add -q --detach /tmp/src "${REF##*/}"; cp global.json /tmp/src/; SRC=/tmp/src; fi
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: /tmp/p, pattern: "press-*" }
       - run: |
-          code=0; for s in 1 phone; do node ipodsync/tools/fit/press-diff.mjs --old /tmp/p/press-old-$s/press-times.json --new /tmp/p/press-new-$s/press-times.json > /tmp/$s.txt || code=1
+          code=0; for s in 1 phone busy; do node ipodsync/tools/fit/press-diff.mjs --$s --old /tmp/p/press-old-$s/press-times.json --new /tmp/p/press-new-$s/press-times.json > /tmp/$s.txt || code=1
             cat /tmp/$s.txt; grep -E 'SLOWER|^FAILED' /tmp/$s.txt | head -9 | cut -c1-200 | sed 's/^/::error title=press::/' || true; echo "::notice title=press::$(tail -1 /tmp/$s.txt)"; done
           exit $code
   # an hour of real radio, two stations side by side: a stop, a lost cover or a lost name is red

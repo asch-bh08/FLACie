@@ -1,6 +1,6 @@
 const N={home:['home','Home'],search:['search','Search'],lib:['playlists','Library','Songs, albums, artists, playlists'],radio:['radio','Radio','DAB radio and your stations'],dev:['devices','Devices','Play on a speaker, TV or another phone'],jam:['jam','Jam','Listen together with friends'],car:['car','Car mode','Big buttons for driving'],imp:['import','Import music','Bring playlists and songs in'],aud:['headphones','Audio test','Check your headphones'],set:['settings','Settings','Look, sound, downloads, account'],adm:['shield','Server admin','The library and who may use it'],more:['more','More']};
 const K=[['Listen',['home','search','lib','radio']],['Play it',['dev','jam','car']],['Set up',['imp','aud','set','adm']]],REST=[...K[1][1],...K[2][1]],TINT=['#ee8a5c','#7fd0c4','#c3a6ff'];
-let on='lib',open=false;
+let on='lib',open=true;   // (on a phone More stands open at first: closed, the five looked alike)
 const ic=(k)=>k==='more'?`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${IC.more}</svg>`:sv(IC[N[k][0]]);
 const it=(k,o={})=>`<button class="it ${on===k?'on':''} ${o.c||''}" data-g="${k}" ${o.s?`style="${o.s}"`:''} aria-label="${N[k][1]}">${ic(k)}${o.bare?'':o.why&&N[k][2]?`<span><b>${N[k][1]}</b><small>${N[k][2]}</small></span>`:`<span>${N[k][1]}</span>`}</button>`;
 const cap=(t)=>`<p class="cap2">${t}</p>`,kinds=(from,f)=>K.slice(from).map(f).join('');

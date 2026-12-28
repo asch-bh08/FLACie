@@ -1,0 +1,39 @@
+{
+ "id": "bar-words",
+ "item": "4w8",
+ "title": "Up next and the talk in one place",
+ "question": "How do Up next and the words change places in the bar? The words show only while you or the DJ speak, then Up next comes back. Talk again replays it, Slow motion shows the movement, PC and Phone switch. In all five the DJ's buttons moved so Up next is wide enough.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Rolls up",
+   "what": "Up next rolls upwards out of the bar and the words roll in below it, like a counter. The DJ's words push yours up the same way.",
+   "mockup": "docs/mockups/bar-words/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Turns over",
+   "what": "The whole box turns over like a card: Up next on the front, the words on the back.",
+   "mockup": "docs/mockups/bar-words/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Cover stays",
+   "what": "The next song's cover never leaves. Its name slides away and sound bars and the words come out beside it.",
+   "mockup": "docs/mockups/bar-words/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Out of the button",
+   "what": "The words spread out from the microphone's side and cover Up next. On a PC the microphone stands right beside it.",
+   "mockup": "docs/mockups/bar-words/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Opens up",
+   "what": "The box grows upwards with both your words and the DJ's. Up next stays readable at its foot the whole time.",
+   "mockup": "docs/mockups/bar-words/e.html"
+  }
+ ],
+ "recommend": "C"
+}

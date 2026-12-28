@@ -74,7 +74,7 @@
   // entrances of the same things (page-in, j-in, rise, flow-in, m-rise...) are stopped on those elements so the two do not play on top of each other.
   // Home has its own (design-j-motion.css); Retro moves its own parts.
   const COLL = ".grid, .tracks, .row-scroll, .lib-tiles, .dv-list, .pl-grid, .mood-chips, .subnav, .home-plgrid, .imp-dl-list, .pe-list";
-  const ENTER = /^(page-in|j-in|j-row|rise|flow-in|m-rise|m-fade|a-rise|a-slide|fade-in|home-pick-in|m-row-in)$/;
+  const ENTER = /^(page-in|j-in|j-row|rise|flow-in|m-rise|m-fade|a-rise|a-slide|fade-in|home-pick-in|m-row-in|j-rise)$/;
   const quiet = el => { for (const a of el.getAnimations()) if (a.animationName && ENTER.test(a.animationName)) a.cancel(); };
   // the parts: a spring that rises a touch past its place (never grows past its size: a full-width part a touch wider would widen a phone's page)
   const PART = [{ opacity: 0, transform: "translateY(18px) scale(.97)" }, { opacity: 1, transform: "translateY(-2px) scale(1)", offset: .6 }, { opacity: 1, transform: "none" }];

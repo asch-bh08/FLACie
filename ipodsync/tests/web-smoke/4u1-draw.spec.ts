@@ -11,20 +11,21 @@ async function signIn(page: Page) {
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
 }
 
-test('the scripts come late: the page drawn before them does not go away to arrive again', async ({ page }) => {
+for (const [url, parts] of [['/library', 'main .lib-tile, main .lib-section'], ['/settings', 'main .sp > .panel']])
+test(`the scripts come late: ${url} drawn before them does not go away to arrive again`, async ({ page }) => {
   await signIn(page);
   await page.route(/\/(page|motion)[^/]*\.js/, async (r) => { await new Promise((ok) => setTimeout(ok, 1200)); await r.continue(); });
   // every frame: how faint the faintest box in sight is
-  await page.addInitScript(() => {
+  await page.addInitScript((parts) => {
     const seen: number[][] = (window as any).__seen = [];
     const look = () => {
-      const all = [...document.querySelectorAll('main .lib-tile, main .lib-section')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight * .6; });
+      const all = [...document.querySelectorAll(parts)].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight * .6; });
       let o = 1; for (const e of all) { let mine = 1; for (let x: Element | null = e; x; x = x.parentElement) mine *= Number(getComputedStyle(x).opacity); o = Math.min(o, mine); }
       if (all.length) seen.push([Math.round(performance.now()), o]);
       if (performance.now() < 8000) requestAnimationFrame(look);
     }; look();
-  });
-  await page.goto('/library');
+  }, parts);
+  await page.goto(url);
   await page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 20_000 });
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => (window as any).__seen as number[][]), there = seen.findIndex(([, o]) => o > .99);

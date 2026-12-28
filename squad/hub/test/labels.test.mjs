@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { squad, tmp } from './helpers.mjs';
 import { Report } from '../lib/report.mjs';
 import { Review } from '../lib/review.mjs';
-import { ago, resets } from '../public/ui.js';
+import { ago, atLimit, resets, weekOut } from '../public/ui.js';
 import { whereWords } from '../public/review.js';
 
 const at = (min) => new Date(Date.now() + min * 60_000).toISOString();
@@ -21,3 +21,13 @@ test('a change says it is finished when the list has ticked it, also one the rep
   const words = Object.fromEntries(r.view().map((x) => [x.id, whereWords(x)])); assert.deepEqual(words, { '3a1': 'live', '3a2': 'Finished', '3a3': 'Not finished yet' });
 });
 test('an answered pick is not said to be in the works', () => { const h = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8'); assert.match(h, /data-head="picked"[^>]*>Answered, not <i>built<\/i>/); assert.doesNotMatch(h, /being <i>built/); });
+test('a used-up week says the day and time it starts again, not when the runner looks next (4t0)', () => {
+  const week = new Date(2030, 0, 4, 9, 5).toISOString(), a = (u, state = 'limit') => ({ state, usage: { fiveHour: 3, weekly: 100, resetsAt: at(10), weekResetsAt: week, ...u } });
+  assert.equal(atLimit(a()), 'Its week is used up and starts again Friday 4 January at 09:05'); assert.match(atLimit(a({ weekly: 60 })), /^At its limit, back in \d+ min$/); assert.match(atLimit(a({ weekResetsAt: null })), /back in/);
+  assert.equal(weekOut(a({}, 'working')), null); assert.equal(weekOut(a({ weekResetsAt: at(-5) })), null);
+});
+test("the managing chat's helpers are shown, on the tailnet only (4t0)", () => {
+  const w = squad(); w.add('a1', 'idle'); w.sync(); const h = Object.keys(w.s.d.hosts)[0], lead = { at: at(0), helpers: [{ id: 'agent-1', name: 'Repair the walks', at: at(0), last: 'Two left', done: false }, { id: 'no good', name: 'x' }] };
+  w.s.sync(h, { host: h, lead }); assert.deepEqual(w.s.view(true).lead.helpers.map((x) => x.name), ['Repair the walks']); assert.equal(w.s.view(false).lead, undefined);
+  w.s.sync(h, { host: h }); assert.ok(w.s.view(true).lead, 'a runner that says nothing about it changes nothing'); w.s.sync(h, { host: h, lead: null }); assert.equal(w.s.view(true).lead, undefined);
+});

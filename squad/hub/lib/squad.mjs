@@ -22,6 +22,7 @@ export const para = (s, n) => (typeof s === 'string' ? s.replace(/\r/g, '').repl
 const time = (s) => { const t = typeof s === 'string' ? Date.parse(s) : NaN; return Number.isFinite(t) ? new Date(t).toISOString() : null; };
 const pct = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null);
 
+const helpersOf = (l) => (Array.isArray(l) ? l : []).filter((h) => h && typeof h.id === 'string' && /^[\w-]{1,80}$/.test(h.id)).slice(-12).map((h) => ({ id: h.id, name: line(h.name, 80) || 'Helper', at: time(h.at), last: line(h.last, 200) || null, done: !!h.done }));
 export class Squad {
   constructor({ dataDir, singleFrom = '2027-01-05', now = Date.now }) {
     this.now = now;
@@ -73,6 +74,7 @@ export class Squad {
     if (h.quiet) { h.quiet = false; this.say('pc', 'A PC is back online.'); }
     if (now - h.seen >= OFFLINE) h.back = now;
     h.seen = now; h.pics = body.pics === true; // its runner can fetch the owner's screenshots
+    if (body.lead !== undefined) h.lead = body.lead && time(body.lead.at) ? { at: time(body.lead.at), helpers: helpersOf(body.lead.helpers) } : null;   // the managing chat and its helpers (4t0)
     h.can = (Array.isArray(body.can) ? body.can : ['claude']).filter((x) => ['claude', 'phone', 'board', 'screens'].includes(x));
     for (const r of (Array.isArray(body.results) ? body.results : []).slice(0, 200)) this.#result(host, r);
     const rejected = [];
@@ -128,11 +130,11 @@ export class Squad {
     a.branch = /^squad\/[\w-]{1,30}$/.test(s.branch ?? '') ? s.branch : `squad/${s.id}`; // runners refuse any other branch
     a.lastActivity = time(s.lastActivity);
     a.lastText = line(s.lastText, 600) || null;
-    a.usage = { fiveHour: pct(s.usage?.fiveHour), weekly: pct(s.usage?.weekly), resetsAt: time(s.usage?.resetsAt) };
+    a.usage = { fiveHour: pct(s.usage?.fiveHour), weekly: pct(s.usage?.weekly), resetsAt: time(s.usage?.resetsAt), weekResetsAt: time(s.usage?.weekResetsAt) };
 
     a.feed = (Array.isArray(s.feed) ? s.feed : []).slice(-12).filter((f) => STEPS.includes(f?.kind)).map((f) => ({ at: time(f.at), kind: f.kind, text: line(f.text, 200) })).filter((f) => f.text);
     a.model = line(s.model, 40) || null;
-    a.helpers = (Array.isArray(s.helpers) ? s.helpers : []).filter((h) => h && typeof h.id === 'string' && /^[\w-]{1,80}$/.test(h.id)).slice(-12).map((h) => ({ id: h.id, name: line(h.name, 80) || 'Helper', at: time(h.at), last: line(h.last, 200) || null, done: !!h.done }));
+    a.helpers = helpersOf(s.helpers);
 
     const running = a.state === 'working' || a.state === 'idle';
     if (running) {
@@ -667,8 +669,9 @@ export class Squad {
   // ---------- what the page sees. No PC names. The live steps can name files and words from the work, so like screenshots they are for Tailscale only.
   view(tailnet = false) {
     const d = this.d;
+    const lead = tailnet && Object.values(d.hosts).filter((h) => h.lead && this.now() - h.seen < OFFLINE).map((h) => h.lead).sort((a, b) => b.at.localeCompare(a.at))[0];
     return {
-      mode: d.mode, active: d.mode === 'one-at-a-time' ? d.active : null, open: d.board?.open ?? null, done: d.board?.done ?? null, goal: d.board?.goal ?? null,
+      ...(lead && { lead }), mode: d.mode, active: d.mode === 'one-at-a-time' ? d.active : null, open: d.board?.open ?? null, done: d.board?.done ?? null, goal: d.board?.goal ?? null,
       accounts: this.list.map((a) => ({
         id: a.id, label: a.label, state: a.state, offline: !this.online(a), task: a.task, item: a.item, branch: a.branch,
         lastActivity: a.lastActivity, lastText: a.lastText, usage: a.usage, ...(tailnet && { shots: a.shots, feed: a.feed ?? [], helpers: a.helpers ?? [], pc: a.host, homes: this.homes(a), moving: a.moving?.to ?? a.leave?.to ?? null, pinned: !!a.pinned, model: a.model ?? null, queue: d.queue.filter((q) => q.account === a.id).map(({ cmd, account, got, ...q }) => q), phone: !!this.phoneHost(a) }),

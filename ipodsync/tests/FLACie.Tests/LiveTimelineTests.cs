@@ -9,6 +9,16 @@ public class LiveTimelineTests
     static string Song(string t, string url = "") => $"StreamTitle='{t}';StreamUrl='{url}';";
     const string Ad = "StreamTitle='';StreamUrl='';adw_ad='true';durationMilliseconds='30000';adId='27359';insertionType='midroll';";
 
+    // the first adverts of a break come without a mark: no name and no address, where a presenter comes with the address for "nothing on" (as sent, 27 Dec; 4m4)
+    [Fact]
+    public void On_the_network_no_name_and_no_address_is_an_advert_already()
+    {
+        const string ev = "https://listenapi.planetradio.co.uk/api9.2/eventdata/";
+        var t = new LiveTimeline(); t.Add(Song("Strangers - Kenya Grace", ev + "440484136"), 0); t.Add(Song("", ev + "-1"), 150); t.Add(Song(""), 200); t.Add(Song("AD 3"), 220);
+        Assert.False(t.Heard(170)!.Ad); Assert.True(t.Heard(205)!.Ad); Assert.True(t.Heard(225)!.Ad);
+        var other = new LiveTimeline(); other.Add(Song("Toto - Africa"), 0); other.Add(Song(""), 100); Assert.False(other.Heard(105)!.Ad);   // a station that never sends one: not known
+    }
+
     [Fact]
     public void The_old_song_stays_until_the_player_reaches_the_new_one()
     {
@@ -75,8 +85,24 @@ public class LiveTimelineTests
         var t = new LiveTimeline();
         t.Add(Song("A - One"), 0); t.Add(Ad, 16); t.Add(Song("AD 6", "https://listenapi.planetradio.co.uk/api9.2/eventdata/437433132"), 148); t.Add(Song("STOP ADBREAK 1"), 230); t.Add(Song("B - Two"), 242);
         Assert.Equal((true, "", 16d), (t.Heard(200)!.Ad, t.Heard(200)!.Raw, t.Heard(200)!.QuietFrom!.Value));
-        Assert.True(t.Heard(235)!.Ad);
+        Assert.Equal((false, "", true), (t.Heard(235)!.Ad, t.Heard(235)!.Raw, t.Heard(235)!.AdsEnd));
         Assert.False(LiveTimeline.IsAd("AD Astra - Song"));
+    }
+
+    // KISSTORY, 27 Dec: the mark stays up for ten minutes, over songs it doesn't name (4m4)
+    [Fact]
+    public void The_word_that_the_adverts_are_over_ends_the_break_and_the_next_advert_begins_another()
+    {
+        var t = new LiveTimeline(); static string Kind(LiveTimeline.Moment m) => m.Ad ? "ad" : m.AdsEnd ? "talk" : "";
+        t.Add(Song("A - One"), 0); t.Add(Song("AD 1"), 100); t.Add(Song("STOP ADBREAK 1"), 220);
+        Assert.False(t.AdNext);
+        Assert.Equal((220d, 220d), t.BackAfter(100, Kind, 245));
+        t.Add(Song("", "https://listenapi.planetradio.co.uk/api9.2/eventdata/-1"), 230);
+        Assert.True(t.Heard(400)!.AdsEnd);
+        t.Add(Song("AD 1"), 800);
+        Assert.Equal((true, false, 800d), (t.Heard(801)!.Ad, t.Heard(801)!.AdsEnd, t.Heard(801)!.QuietFrom!.Value));
+        t.Add(Song("B - Two"), 900);
+        Assert.False(t.Heard(901)!.AdsEnd);
     }
 
     [Fact]
@@ -115,6 +141,19 @@ public class LiveTimelineTests
         var t = new LiveTimeline();
         t.Add("StreamTitle='Toto - Africa';StreamUrl='';inf='MZTHW';track_info='k4Smc3RhdHVzoUihQNJrIqM1pHR5cGWhVKJpZKYxMzg1MDeEpnN0YXR1c6FDoUDSayKky6R0eXBloVSiaWSmMTM3MDg4hKZzdGF0dXOhQ6FA0msipb6kdHlwZaFUomlkpjExNjAzNQ==';UTC='20261216T144435.423';", 0.5);
         Assert.Equal(0.5 - 158.4, t.Heard(1)!.Start!.Value, 1);
+    }
+
+    // Heart Dance, 27 Dec 21:44:39: no name, and its own list has the next song at 21:48:17 (4m4)
+    [Theory]
+    [InlineData("20261227T214439.000", 100, 107, false)]   // the presenter's last words to the song
+    [InlineData("20261227T214439.000", 100, 109, true)]
+    [InlineData("20261227T214732.000", 100, 130, false)]   // three quarters of a minute to the next song: a presenter
+    public void No_song_for_minutes_by_the_stations_own_list_is_an_ad_break(string utc, double from, double pos, bool ads)
+    {
+        var t = new LiveTimeline();
+        t.Add(Song("A - One"), 0);
+        t.Add($"StreamTitle='';StreamUrl='';track_info='k4Kmc3RhdHVzoUihQNJrMYX3gqZzdGF0dXOhQ6FA0msxh6GCpnN0YXR1c6FDoUDSazGIXA==';UTC='{utc}';", from);
+        Assert.Equal(ads, LiveTimeline.LongGap(t.Heard(pos)!, pos));
     }
 
     [Fact]

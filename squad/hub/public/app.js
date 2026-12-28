@@ -1,5 +1,5 @@
 // The Hub page. Everything from accounts, notes or the list is put in as text, never as HTML.
-import { $, EASE, ago, btn, calm, clock, el, icon, iconBtn, left, resets, ring, svg, text, title } from './ui.js';
+import { $, EASE, ago, btn, calm, clock, dayTime, el, icon, iconBtn, left, resets, ring, svg, text, title, weekOut } from './ui.js';
 import { brain } from './brain.js';
 import { jarvis } from './jarvis.js';
 import { mockups, screens, shoot } from './views.js';
@@ -209,7 +209,7 @@ function drawHome() {
   const s = state, g = s.goal ?? s, total = (g.open ?? 0) + (g.done ?? 0), p = total ? g.done / total : 0;
   heroRing.set(p); text(heroPct, `${Math.floor(p * 100)}%`); text(heroNums, 'finished'); text($('#askline'), s.open === null ? 'The list has not arrived yet.' : counted(s)); drawParts();
   title($('#sitrep'), sitrep(s));
-  const next = s.accounts.filter((a) => a.state === 'limit' && a.usage.resetsAt).sort((a, b) => a.usage.resetsAt.localeCompare(b.usage.resetsAt))[0];
+  const next = s.accounts.filter((a) => a.state === 'limit' && a.usage.resetsAt && !weekOut(a)).sort((a, b) => a.usage.resetsAt.localeCompare(b.usage.resetsAt))[0];
   text($('#sitmore'), [next && `${called(next)} is back in ${left(next.usage.resetsAt)}.`].filter(Boolean).join(' '));
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode));
   text($('#modehelp'), s.mode === 'together' ? 'Everyone works at once. If one hits its limit, a free one picks up its task.' : 'One works. When it hits its limit, the next one carries on.');
@@ -224,7 +224,7 @@ function drawHome() {
     c.chip.hidden = !a.item; text(c.chip, a.item ?? ''); text(c.task, a.task ?? (a.item ? '' : 'No task yet'));
     const busy = (a.helpers ?? []).filter((h) => !h.done); c.help.hidden = !busy.length; text(c.help, busy.map((h) => h.code).join(', ')); c.help.title = busy.map((h) => `${h.code}: ${h.name}`).join('\n');
     drawFar(c.far, a); meter(c.five, a.usage.fiveHour); meter(c.week, a.usage.weekly);
-    text(c.reset, resets(a.state, a.usage.resetsAt)); c.reset.hidden = !c.reset.textContent; c.reset.title = a.usage.resetsAt ? clock(a.usage.resetsAt) : '';
+    text(c.reset, weekOut(a) ? `Its week starts again ${dayTime(weekOut(a))}` : resets(a.state, a.usage.resetsAt)); c.reset.hidden = !c.reset.textContent; c.reset.title = a.usage.resetsAt && !weekOut(a) ? clock(a.usage.resetsAt) : '';
     const w = a.waiting.map((x) => WAIT[x]).filter(Boolean); text(c.wait, w.join('. ')); c.wait.hidden = !w.length;
     if (me.control) {
       const up = ['working', 'idle', 'error'].includes(a.state), rests = s.mode !== 'together' && s.active !== a.id;

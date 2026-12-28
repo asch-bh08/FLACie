@@ -19,6 +19,10 @@ export const day = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', 
 export const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : m < 2880 ? '1 day ago' : `${Math.floor(m / 1440)} days ago`; };
 export const left = (t) => { const m = Math.ceil((Date.parse(t) - Date.now()) / 60000); return m <= 0 ? 'any minute' : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`; };
 
+// An account whose week is used up starts again when the week does: `resetsAt` is only when its runner looks again (4t0).
+export const weekOut = (a) => (a.state === 'limit' && a.usage?.weekly === 100 && Date.parse(a.usage.weekResetsAt ?? '') > Date.now() ? a.usage.weekResetsAt : null);
+export const dayTime = (t) => { const d = new Date(t), f = (o) => d.toLocaleString('en-GB', o); return `${f({ weekday: 'long' })} ${f({ day: 'numeric', month: 'long' })} at ${f({ hour: '2-digit', minute: '2-digit' })}`; };
+export const atLimit = (a) => { const w = weekOut(a); return w ? `Its week is used up and starts again ${dayTime(w)}` : a.usage?.resetsAt ? `At its limit, back in ${left(a.usage.resetsAt)}` : 'At its limit'; };
 // An account's next reset in words. A time that has passed says nothing (the numbers are old), unless it is what the account waits for.
 export const resets = (state, at) => (!at || (state !== 'limit' && Date.parse(at) <= Date.now()) ? '' : state === 'limit' ? `Back in ${left(at)}` : `The 5 hours start again in ${left(at)}`);
 

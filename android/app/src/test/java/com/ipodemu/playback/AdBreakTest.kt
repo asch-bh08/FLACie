@@ -74,6 +74,16 @@ class AdBreakTest {
         for (k in listOf("talk", "jingle")) assertEquals(AdBreak.Act.NONE, b.heard(station, LiveRadio.OnAir("", "", on = k, quietAt = 100.0), 130.0))
     }
 
+    // 27 Dec (4m4): stations name nothing for ten minutes after their adverts, and the next ones were heard
+    @Test fun the_radio_without_a_name_ends_the_break_so_the_next_adverts_are_covered() {
+        val b = breaks(); b.heard(station, on("Choice"), 50.0)
+        assertEquals(AdBreak.Act.COVER, b.heard(station, ad, 100.2)); b.covering(); b.tick(185.0, 200.0, true); b.started(station)
+        fun talk(at: Double) = b.heard(station, LiveRadio.OnAir("", "", on = "talk", quietAt = 220.0), at)
+        talk(221.0); assertEquals("a blink between two adverts is the same break", AdBreak.Act.NONE, b.heard(station, ad, 224.0))
+        talk(230.0); talk(234.0); talk(238.0)
+        assertEquals(AdBreak.Act.COVER, b.heard(station, LiveRadio.OnAir("", "", on = "ad", quietAt = 600.0), 600.2))
+    }
+
     @Test fun one_song_a_break_then_another_of_the_artists_next_time() {
         val b = breaks(); b.heard(station, on("Choice"), 50.0)
         assertEquals(AdBreak.Act.COVER, b.heard(station, ad, 100.2)); b.covering()

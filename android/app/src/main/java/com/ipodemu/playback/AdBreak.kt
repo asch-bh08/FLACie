@@ -23,6 +23,7 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
     private val songs = ArrayList<Pair<String, String>>()
     private val used = HashSet<String>()
     private var done = false
+    private var radioFrom: Double? = null
     private var settled = false
     private var more: Track? = null
     /** How long this station's breaks usually are, in seconds (the server's word, once it has one). */
@@ -45,6 +46,8 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
     /** What is heard on [station] now, [pos] seconds into its stream. */
     fun heard(station: Track, on: LiveRadio.OnAir, pos: Double): Act {
         if (on.title.isNotBlank() || on.on == "talk" || advertsOn?.path != station.path) advertsOn = null
+        // the radio again without a song named, for a few seconds: the adverts after it are a new break. Only a song's name ended one, and stations go ten minutes without (4m4, as the web)
+        if (on.title.isBlank() && on.on == "talk") { val from = radioFrom?.takeIf { it <= pos } ?: pos.also { radioFrom = it }; if (pos - from >= RADIO_AGAIN) done = false } else radioFrom = null
         if (on.title.isNotBlank()) {
             done = false
             val s = on.title to on.artist
@@ -140,6 +143,7 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
         /** Less than this in, it just gives way to the station. */
         const val BARELY = 35.0
         private const val LOOK_MS = 4_000L
+        private const val RADIO_AGAIN = 6.0
 
         /** When to ask again what is heard: every few seconds, or just as it changes when the station has said that already. */
         fun lookAgainMs(on: LiveRadio.OnAir?, pos: Double): Long {

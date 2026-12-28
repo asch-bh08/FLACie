@@ -8,6 +8,8 @@ import { ask as knows, match, whereWords } from './know.mjs';
 const MIN = 60_000, HOUR = 60 * MIN, PER_HOUR = 30, WAIT = 2 * MIN, WATCHES = 20;
 const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const count = (n) => NUM[n] ?? String(n);
+/** When a resting account is back: the new week when its week is used up, not its runner's next look (4t0). */
+const backAt = (a) => (a.usage.weekly === 100 && a.usage.weekResetsAt) || a.usage.resetsAt;
 const span = (ms) => { const m = Math.max(1, Math.round(ms / MIN)); return m < 60 ? `${m} minute${m === 1 ? '' : 's'}` : m < 90 ? 'about an hour' : m < 1440 ? `about ${Math.round(m / 60)} hours` : `about ${Math.round(m / 1440)} day${m < 2160 ? '' : 's'}`; };
 const cap = (s) => s.replace(/[a-z]/i, (c) => c.toUpperCase());
 const join = (l, w = 'and') => (l.length > 1 ? `${l.slice(0, -1).join(', ')} ${w} ${l.at(-1)}` : l[0] ?? '');
@@ -84,7 +86,7 @@ export class Jarvis {
     if (x.state === 'done') return { text: [`Yes, ${n} is finished.`, x.by && `${called(s.label(x.by))} did it${x.at ? ` ${span(now - x.at)} ago` : ''}.`, !x.by && x.at && `That was ${span(now - x.at)} ago.`, whereWords(x.where)].filter(Boolean).join(' '), item: x.id };
     const out = [`Not yet.`];
     if (x.pick?.state === 'waiting') out.push(`${cap(n)} waits for you: there is a choice to make on the Picks page.`);
-    else if (a) { const step = (a.feed ?? []).findLast((f) => f.kind !== 'say'), back = a.usage.resetsAt && Date.parse(a.usage.resetsAt) - now; out.push(!s.online(a) ? `${called(a.label)} has ${n}, but its PC is off.` : a.state === 'working' ? `${called(a.label)} is working on ${n} now.${step ? ` Its last step: ${brief(step.text)}.` : ''}` : a.state === 'limit' ? `${called(a.label)} has ${n}, but it is resting at its limit${back > 0 ? ` and is back in ${span(back)}` : ''}.` : `${called(a.label)} has ${n}, but it is not working right now.`); }
+    else if (a) { const step = (a.feed ?? []).findLast((f) => f.kind !== 'say'), back = backAt(a) && Date.parse(backAt(a)) - now; out.push(!s.online(a) ? `${called(a.label)} has ${n}, but its PC is off.` : a.state === 'working' ? `${called(a.label)} is working on ${n} now.${step ? ` Its last step: ${brief(step.text)}.` : ''}` : a.state === 'limit' ? `${called(a.label)} has ${n}, but it is resting at its limit${back > 0 ? ` and is back in ${span(back)}` : ''}.` : `${called(a.label)} has ${n}, but it is not working right now.`); }
     else out.push(x.started ? `${cap(n)} was started, but nobody is on it right now.` : `Nobody has started ${n} yet.`);
     if (watched) out.push('I will tell you when it is done.'); else out.push('Shall I tell you when it is done?');
     return { text: out.join(' '), item: x.id, ...(!watched && { offer: { item: x.id } }) };
@@ -135,7 +137,7 @@ export class Jarvis {
       if (w.item) {
         const x = things.get(w.item); if (!b || x?.state === 'open') return true;
         text = !x ? `${cap(w.words.replace(/ is done$/, ''))} is not on the list any more.` : x.state === 'dropped' ? `"${brief(x.name)}" was dropped.` : [`${x.by ? `${called(s.label(x.by))} finished` : 'Finished:'} "${brief(x.name)}".`, whereWords(x.where)].filter(Boolean).join(' '); more = { item: w.item, ...(x?.by && { about: x.by }) };
-      } else if (w.account) { if (!a) return false; if (!this.#is(a, w.event)) return true; const back = a.usage.resetsAt && Date.parse(a.usage.resetsAt) - this.now(); text = { free: `${called(a.label)} is free now.`, limit: `${called(a.label)} is at its limit${back > 0 ? `. It is back in ${span(back)}` : ''}.`, back: `${called(a.label)} is back.`, stops: `${called(a.label)} has stopped.` }[w.event]; more = { about: w.account }; }
+      } else if (w.account) { if (!a) return false; if (!this.#is(a, w.event)) return true; const back = backAt(a) && Date.parse(backAt(a)) - this.now(); text = { free: `${called(a.label)} is free now.`, limit: `${called(a.label)} is at its limit${back > 0 ? `. It is back in ${span(back)}` : ''}.`, back: `${called(a.label)} is back.`, stops: `${called(a.label)} has stopped.` }[w.event]; more = { about: w.account }; }
       else { const v = this.outs?.(w.at) ?? {}, l = w.event === 'beta' ? v.betas : v.deploys; if (!l?.length) return true; text = w.event === 'beta' ? `Beta ${l.at(-1)} is out.` : `The web app is updated${/\d{1,2}:\d\d/.exec(l.at(-1)) ? `, at ${/\d{1,2}:\d\d/.exec(l.at(-1))[0]}` : ''}. Reload it to see what is new.`; }
       out.push([text, more]); return false;
     });
@@ -146,7 +148,7 @@ export class Jarvis {
   // What one account is doing, from what the Hub already knows: no model, and the account is not disturbed.
   doing(id) {
     const s = this.squad, a = s.acct(id), now = this.now(), on = s.online(a), names = new Map((s.d.board?.groups ?? []).flatMap((g) => g.items).map((i) => [i.id, i.name])), end = (t) => short(t).replace(/[.\s]+$/, ''), job = names.get(a.item) ?? a.task, out = [];
-    const back = a.usage.resetsAt && Date.parse(a.usage.resetsAt) - now;
+    const back = backAt(a) && Date.parse(backAt(a)) - now;
     out.push(!on ? `${called(a.label)}'s PC is offline.` : a.state === 'working' ? (job ? `${called(a.label)} is working on "${end(job)}".` : `${called(a.label)} is working.`) : a.state === 'limit' ? `${called(a.label)} is resting at its limit${back > 0 ? ` and is back in ${span(back)}` : ''}.` : { idle: `${called(a.label)} is free.`, stopped: `${called(a.label)} is stopped.`, 'signed-out': `${called(a.label)} is signed out.`, error: `${called(a.label)} has a problem.` }[a.state]);
     if (job && a.state !== 'working') out.push(`Its item is "${end(job)}".`);
     const busy = (a.helpers ?? []).filter((h) => !h.done), step = (a.feed ?? []).findLast((f) => f.kind !== 'say'); if (on && busy.length) out.push(`${count(busy.length)} helper${busy.length === 1 ? ' is' : 's are'} busy: ${busy.slice(0, 3).map((h) => end(h.name)).join(', ')}.`);
@@ -164,7 +166,7 @@ export class Jarvis {
     else { const last = d.board?.recent?.find((r) => !r.dropped && r.at && now - r.at < 12 * HOUR); if (last) out.push(`The last thing finished was "${brief(last.name)}"${last.by ? `, by ${called(s.label(last.by))}` : ''}.`); }
     const work = at('working'); if (!on.length) out.push(all.length === 1 ? 'The PC is offline.' : 'Every PC is offline.');
     else if (work.length) out.push(`Right now ${join(work.map((a) => { const w = names.get(a.item) ?? a.task; return `${called(a.label)} is working${w ? ` on "${brief(w)}"` : ''}`; }))}.`); else out.push('Nobody is working right now.');
-    for (const a of at('limit')) { const ms = a.usage.resetsAt ? Date.parse(a.usage.resetsAt) - now : null; out.push(`${called(a.label)} is resting at its limit${ms === null ? '' : ms > 0 ? ` and is back in ${span(ms)}` : ' and is back any minute'}.`); }
+    for (const a of at('limit')) { const ms = backAt(a) ? Date.parse(backAt(a)) - now : null; out.push(`${called(a.label)} is resting at its limit${ms === null ? '' : ms > 0 ? ` and is back in ${span(ms)}` : ' and is back any minute'}.`); }
     const rest = [[at('idle'), 'free'], [at('stopped'), 'stopped'], [at('signed-out'), 'signed out'], [on.length ? all.filter((a) => !s.online(a)) : [], 'offline']].filter(([l]) => l.length).map(([l, w]) => `${L(l)} ${are(l)} ${w}`); if (rest.length) out.push(`${join(rest)}.`);
     const picks = (this.picks?.() ?? []).filter((p) => p.state === 'waiting'); if (picks.length) out.push(`${picks.length === 1 ? 'One choice is' : `${count(picks.length)} choices are`} waiting for you: ${join(picks.slice(0, 3).map((p) => brief(p.title)))}${picks.length > 3 ? ', and more' : ''}.`);
     for (const a of at('error')) out.push(`${called(a.label)} has a problem.`); for (const m of this.busy?.() ?? []) out.push(m);
@@ -185,8 +187,8 @@ export class Jarvis {
     return s.list.filter((a) => s.online(a) && a.state in rank && !tried.includes(a.id) && s.d.hosts[a.host].can.includes('claude')).sort((a, b) => rank[a.state] - rank[b.state])[0] ?? null;
   }
   #nobody() {
-    const next = this.squad.list.filter((a) => a.state === 'limit' && Date.parse(a.usage.resetsAt) > this.now()).sort((x, y) => x.usage.resetsAt.localeCompare(y.usage.resetsAt))[0];
-    return `No account can answer right now.${next ? ` ${next.label} is back in ${span(Date.parse(next.usage.resetsAt) - this.now())}.` : ''} Sit reps and plain orders still work.`;
+    const next = this.squad.list.filter((a) => a.state === 'limit' && Date.parse(backAt(a)) > this.now()).sort((x, y) => backAt(x).localeCompare(backAt(y)))[0];
+    return `No account can answer right now.${next ? ` ${next.label} is back in ${span(Date.parse(backAt(next)) - this.now())}.` : ''} Sit reps and plain orders still work.`;
   }
   #think(text) {
     const a = this.#who();

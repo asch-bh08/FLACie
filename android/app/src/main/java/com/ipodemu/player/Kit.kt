@@ -401,9 +401,6 @@ object KitTags {
         StatusTone.PLAIN, StatusTone.OFF -> 0xB3FFFFFF.toInt()
     }
 
-    /** The tone of the Jellyfin mark and of the quality label beside it (4p4, 4p5): gold with Hi-Res, the page's theme colour with any other quality (FLAC too, 4s6) or none. */
-    fun besideMark(hiRes: Boolean): StatusTone = if (hiRes) StatusTone.HIRES else StatusTone.ACCENT
-
     /** The rim is fainter for the quiet tones, so the ones that say something stand out. */
     fun rimAlpha(tone: StatusTone): Float = if (tone == StatusTone.PLAIN || tone == StatusTone.OFF) .35f else .6f
 

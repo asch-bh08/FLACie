@@ -275,23 +275,23 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
                       onRemove: (() -> Unit)? = null, onClick: () -> Unit) {
     val app = LocalApp.current
     val sc = LocalScheme.current
+    val ink = if (current) rememberSongInk(t) else null
     // in a narrow column (the Fold open's 50/50 panel is ~200 dp) the gaps, the cover and More shrink and the time steps aside, so the name keeps
     // its line (sweep 5 Dec: "Song / 102" broken over two lines)
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val narrow = maxWidth < 300.dp
     val roomW = maxWidth.value
     val moves = onRemove != null && !narrow && UpNextFit.rowMoves(roomW, androidx.compose.ui.platform.LocalDensity.current.fontScale)
-    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) sc.accent.copy(alpha = .14f) else Color.Transparent).clickable(onClick = onClick).then(if (current) Modifier.drawBehind { drawRect(sc.accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier).padding(horizontal = if (narrow) 8.dp else 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else if (moves) 10.dp else 16.dp)) {
+    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).nowGlow(ink).clickable(onClick = onClick).padding(horizontal = if (narrow) 8.dp else 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else if (moves) 10.dp else 16.dp)) {
         Box(Modifier.size(if (narrow) 40.dp else 46.dp)) {
             ArtImage(t.artKey, Modifier.fillMaxSize(), thumb = true, corner = 7.dp)
-            if (current) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).background(Color(0x77000000)), contentAlignment = Alignment.Center) { EqualizerBars(Modifier.size(20.dp), LocalApp.current.player.wantsToPlay, Color.White) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Txt(t.title, size = 15f, weight = FontWeight.SemiBold, color = if (current) sc.accent else sc.onBg, maxLines = 2)
+            NowTitle(ink, app.player.wantsToPlay) { Txt(t.title, size = 15f, weight = FontWeight.SemiBold, color = ink ?: sc.onBg, maxLines = 2) }
             // two lines even in the Fold's narrow panel: one line cut the album off mid-word (fit check, 21 Dec; the owner's no-cut rule)
             Txt(queueRowSubtitle(t.artist, t.album), size = KitTokens.SMALL, color = sc.onBgDim, maxLines = 2)
             // the song lists' label (codec, Hi-Res, ✓ kept offline), as on every list (3k9)
-            rememberRowLabel(t)?.let { PlTag(it, if (t.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) }
+            SongTag(t)
             DownloadTagLine(t, compact = RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp))
         }
         DownloadedMark(t.path, 14.dp)

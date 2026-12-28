@@ -30,8 +30,8 @@ object TapToEar {
     /** "Streaming · YouTube · AAC 131k", or plain "Streaming" for a stream we know nothing more about. */
     fun label(t: Track): String = infos[t.path]?.let { i -> listOfNotNull("Streaming", sourceName(i.source), formatOf(i)).joinToString(" · ") } ?: "Streaming"
 
-    /** "Streaming · AAC 131k": a row's label, the format without where it comes from (4l8; the web's StreamLabel.Row). */
-    fun rowLabel(i: Info): String = listOfNotNull("Streaming", formatOf(i)).joinToString(" · ")
+    /** "AAC 131k", or nothing when it is not known (the web's StreamLabel.Quality). */
+    fun quality(i: Info): String = formatOf(i) ?: ""
 
     private fun formatOf(i: Info): String? = listOf(i.format, if (i.kbps > 0) "${i.kbps}k" else "").filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
 

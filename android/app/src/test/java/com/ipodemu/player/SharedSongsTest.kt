@@ -40,7 +40,7 @@ class SharedSongsTest {
     }
 
     @Test fun `a row says the format and not where it comes from`() {
-        assertEquals("Streaming · AAC 131k", TapToEar.rowLabel(TapToEar.Info("youtube", "AAC", 131)))
-        assertEquals("Streaming", TapToEar.rowLabel(TapToEar.Info("", "", 0)))
+        assertEquals("AAC 131k", TapToEar.quality(TapToEar.Info("youtube", "AAC", 131)))
+        assertEquals("", TapToEar.quality(TapToEar.Info("", "", 0)))
     }
 }

@@ -724,13 +724,12 @@ fun TrackRow(
     owned: Boolean = false,
     /** false: no length and no menu button (a playlist's Edit mode puts its own buttons there) */
     showMenu: Boolean = true,
+    /** a list that never says where a song comes from: only the library's own songs have a label (a radio mix, as on the web) */
+    plain: Boolean = false,
 ) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val fav by app.userData.favState(t)   // per-track state: a favourite toggle recomposes only this row
-    val hiRes = remember(t, AudioFacts.version) { t.hiRes }   // not worked out again on every recomposition while scrolling
-    // the web's label: the codec, Hi-Res, and a tick only when kept on this phone (owner, 13 Dec, 1b6/1b9)
-    val fmtLabel = rememberRowLabel(t)
     val isCurrent = snap.track?.path == t.path
     val rCode = app.prefs.swipeRowRight; val lCode = app.prefs.swipeRowLeft
     // built once per (track, favourite, settings): stable objects keep the row's pointer handlers from restarting
@@ -744,9 +743,6 @@ fun TrackRow(
     val showTime = RowRoom.keepsTime(room) && ListFit.showTime(RowRoom.width(room, cfg.screenWidthDp).toFloat(), cfg.fontScale)
     // a download tag (running, recently finished, failed, or "New download" for a Cloud song past the hour) takes a third line under the artist;
     // the "New download" marker is left to the row's own badge where that is shown
-    // the source tag on every song, one source or several (owner, 5 Dec: "…"):
-    // at the right on a wide screen, small before the artist on a phone
-    val badgeShown = Tweaks.badges
     // a playlist's page (PlaylistLookUi.kt): fewer, calmer tags, the download state as a pill, the playing row tinted
     val look = LocalPlaylistLook.current
     // a full page (0z, owner 12 Dec: "…"): the heart, + and ⋯ are 24 dp icons in 48 dp taps, long names wrap
@@ -762,7 +758,13 @@ fun TrackRow(
     val heard = if (coming) rememberHeard(t.title, t.artist, albumHearing, t.path) else null
     // on an album's page a song whose file is in looks like every other one: no Streaming badge, no "Recently downloaded" (4l8); a download that runs still says so
     val quiet = LocalQuietCloud.current
-    val tagged = !coming && isTagged(t, showNew = !quiet && !badgeShown && look == null, showRecent = !quiet)
+    // where it comes from and its quality in one label, or the state of a song that is not in the library (4u6): at the right, as on the web
+    val label = rememberSongLabel(t, album = quiet || coming, plain = plain, heard = heard)
+    val rowWidth = RowRoom.width(room, cfg.screenWidthDp)
+    val under = label != null && TagRoom.under(rowWidth, cfg.fontScale)
+    // (a download that runs is said once, in the label)
+    val tagged = !coming && label?.kind != "dl" && isTagged(t, showNew = false, showRecent = !quiet)
+    val ink = if (isCurrent) rememberSongInk(t) else null
     val offlineDim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(t.path, snap.signal) { app.player.onPhone(t) }
     val right = remember(t, fav, rCode, hw) { if (hw) null else swipeAction(rCode, app, t, fav) }
     val left = remember(t, fav, lCode, hw) { if (hw) null else swipeAction(lCode, app, t, fav) }
@@ -772,9 +774,8 @@ fun TrackRow(
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val tap = { focus.clearFocus(); keyboard?.hide(); if (picked != null && onPick != null) onPick() else if (isCurrent) { if (!snap.playing) app.player.toggle(); nav.openFromCover("row:" + t.path) } else onPlay() }
     IpodRow(onClick = tap, onLong = { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, height = if (tagged) (if (look != null) 80.dp else 74.dp) else if (look != null) 60.dp else 56.dp,
-        // the playing song lit in every list (item 23): a playlist with a look uses its cover's colour, every other list (album, Favourites,
-        // search, Explore) the accent
-        modifier = Modifier.playlistNowRow(look, isCurrent).then(if (look == null && isCurrent) Modifier.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .14f)) else Modifier)
+        // the playing song: small bars, its name in its own colour and a breath of that behind it (4u7)
+        modifier = Modifier.nowGlow(ink)
             // no signal: a song that isn't on the phone is dimmed (as Spotify greys it); a tap still queues it, it plays when the signal is back
             .then(if (offlineDim) Modifier.alpha(KitTokens.DISABLED) else Modifier),
         leading = {
@@ -788,9 +789,6 @@ fun TrackRow(
             } else if (showArt) Box(Modifier.size(42.dp)) {
                 LocalCoversSeen.current?.get(com.ipodemu.library.MixedResults.recordingKey(t.title, t.artist))?.let { RemoteArtImage(it, Modifier.fillMaxSize().sharedCoverFrom("row:" + t.path, nav, 8.dp), corner = 8.dp) } ?:
                 ArtImage(t.artKey, Modifier.fillMaxSize().flungIn().sharedCoverFrom("row:" + t.path, nav, 8.dp), thumb = true, corner = 8.dp)
-                if (isCurrent) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
-                    EqualizerBars(Modifier.size(22.dp), snap.playing, Color.White)
-                }
                 // the tick only for a song kept on this phone, in its format's colour (owner, 13 Dec, 1b6: "…"); the label says the codec
                 val mark = remember(t, AudioFacts.version, app.offline.stateRev, sc.accent) { libraryMarkColour(t, sc.accent)?.takeIf { app.offline.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE } }
                 if (mark != null) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(18.dp).clip(CircleShape).background(sc.bottom).padding(2.dp)
@@ -799,7 +797,7 @@ fun TrackRow(
                 }
             } else if (index != null) {
                 Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) {
-                    if (isCurrent) EqualizerBars(Modifier.size(18.dp), snap.playing, sc.accent) else if (LocalStyle.current.modern) MonoLabel("$index", size = 13f, upper = false) else KitTxt("$index", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
+                    if (ink != null) EqualizerBars(Modifier.size(20.dp, 16.dp), snap.playing, ink) else if (LocalStyle.current.modern) MonoLabel("$index", size = 13f, upper = false) else KitTxt("$index", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
                 }
             }
         },
@@ -813,19 +811,10 @@ fun TrackRow(
                     .clickable(null, RoundShade) { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(iconDp), if (fav) sc.accent else rowDim())
                 } else if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
-                val timed = t.durationMs > 0 && showTime && timeRoom && showMenu
+                val timed = t.durationMs > 0 && showTime && timeRoom && showMenu && TagRoom.time(rowWidth, cfg.fontScale, label != null)
                 // (the tags and the time keep their gap on a full page too, whose taps bring their own room: on a tablet they stood against each other, 23 Dec)
-                if (!narrow || timed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (look != null) {
-                    // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
-                    // search is one catalog (owner, 11 Dec): a row marked "…" has no "Jellyfin" chip
-                    // beside Jellyfin's mark the label and the mark share a colour (4p4, 4p5)
-                    val byMark = KitTags.besideMark(hiRes)
-                    if (!narrow && Tweaks.badges) { fmtLabel?.let { PlTag(it, if (hiRes) TagKind.HIRES else TagKind.PLAIN, tone = byMark.takeIf { !owned && t.source == com.ipodemu.library.TrackSource.JELLYFIN }) }; if (!owned) { if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) else SourceBadge(t.source, mark = byMark) } }
-                } else {
-                    if (hiRes && !narrow) HiResBadge()
-                    if (!narrow && !owned && !(quiet && cloud)) SourceBadge(t.source, mark = KitTags.besideMark(hiRes))
-                }
+                if (label != null && !under || timed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (label != null && !under) SongTag(label, wide = !narrow)
                 // times are DM Mono in design I, so the columns of digits line up
                 if (timed) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 13f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
                 }
@@ -842,31 +831,19 @@ fun TrackRow(
         Column {
             // a long title wraps onto a second line, as the web's rows, rather than rolling sideways: caught mid-roll it read as cut and jumbled
             // (owner, 14 Dec, a shot of Home's Up next: "…"); the artist line drops the album when it won't fit
-            KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else if (isCurrent) sc.accent else sc.onBg, weight = if (isCurrent) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
+            NowTitle(ink.takeIf { showArt }, snap.playing) { KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else ink ?: sc.onBg, weight = if (isCurrent) FontWeight.Bold else FontWeight.Medium, maxLines = 2) }
             // search rows say what they are first ("Song · …"), as on the web (owner, 7 Nov: "…")
             // too long for the row even a little smaller: the album goes whole and the artist stays (owner, 7 Dec: artist names were cut with "…")
             // (asked again when the row gets another width: a phone unfolded or turned kept the album away from the rows it had shown small, 23 Dec)
-            val rowWidth = RowRoom.width(room, cfg.screenWidthDp)
             var dropAlbum by remember(t.path, kind, rowWidth, cfg.fontScale) { mutableStateOf(false) }
             val sub = remember(t.artist, t.album, kind, dropAlbum) { NoCut.songLine(kind, t.artist, t.album, dropAlbum) }
             val tooLong = remember(t.path, kind, rowWidth, cfg.fontScale) { { dropAlbum = true } }
-            val lead = look != null && narrow && Tweaks.badges
-            if (heard != null) { val said = com.ipodemu.library.TapToEar.rowLabel(heard); KitTxt(if (narrow || sub.isEmpty()) said else "$said · $sub", KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else StreamingInk) }
-            else if (owned) { if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong) }
-            else if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                fmtLabel?.let { PlTag(it, if (hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) }
-                // the library's own source (Jellyfin) is the usual case and says nothing on a narrow row: it cut the artist short (owner, 13 Dec)
-                if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD, small = true) else if (t.source != com.ipodemu.library.TrackSource.JELLYFIN) SourceBadge(t.source, compact = true)
-                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
-            } else if (look == null && narrow && Tweaks.badges) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (hiRes) HiResBadge(compact = true)
-                if (t.source != com.ipodemu.library.TrackSource.JELLYFIN && !(quiet && cloud)) SourceBadge(t.source, compact = true)
-                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
-            } else if (look == null && narrow && hiRes) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HiResBadge(compact = true)
-                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
-            } else if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
-            if (tagged) DownloadTagLine(t, hi = hi, showNew = !badgeShown && look == null, pill = look != null)
+            val subInk = if (hi) Color(0xDDFFFFFF) else sc.onBgDim
+            if (label != null && under) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SongTag(label)
+                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = subInk, onTooLong = tooLong)
+            } else if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = subInk, onTooLong = tooLong)
+            if (tagged) DownloadTagLine(t, hi = hi, showNew = false, pill = look != null)
         }
     }
     }
@@ -886,14 +863,13 @@ private fun sourceBack(s: com.ipodemu.library.TrackSource, color: Color): Color 
     if (s == com.ipodemu.library.TrackSource.CLOUD) Color(0xFF12233B) else color.copy(alpha = 0.16f)
 
 @Composable
-private fun SourceBadge(source: com.ipodemu.library.TrackSource, compact: Boolean = false, mark: StatusTone = StatusTone.ACCENT) {
+private fun SourceBadge(source: com.ipodemu.library.TrackSource) {
     if (!Tweaks.badges) return
-    // Jellyfin by its mark alone (4n2), in the colour of the quality beside it (4p5)
-    if (source == com.ipodemu.library.TrackSource.JELLYFIN) { JellyfinTag(mark, compact); return }
+    // Jellyfin by its mark alone (4n2)
+    if (source == com.ipodemu.library.TrackSource.JELLYFIN) { JellyfinTag(StatusTone.ACCENT); return }
     val color = sourceColor(source)
-    Box(Modifier.clip(RoundedCornerShape(50)).background(sourceBack(source, color)).padding(horizontal = if (compact) 5.dp else 7.dp, vertical = if (compact) 2.dp else 4.dp)) {
-        val sp = if (compact) 10f else 11f
-        KitTxt(com.ipodemu.library.SourceLabel.badge(source), KitStyle.SMALL, ipod = sp, color = color, weight = FontWeight.SemiBold, maxLines = 1)
+    Box(Modifier.clip(RoundedCornerShape(50)).background(sourceBack(source, color)).padding(horizontal = 7.dp, vertical = 4.dp)) {
+        KitTxt(com.ipodemu.library.SourceLabel.badge(source), KitStyle.SMALL, ipod = 11f, color = color, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -1753,13 +1729,10 @@ internal fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> U
         ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f).frontInRow().flungIn().pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), thumb = true, corner = 12.dp)
         KitTxt(t.title, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         KitTxt(t.artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
-        // the song lists' label (codec, Hi-Res, ✓ kept offline), small under the name (3k9)
-        val byMark = KitTags.besideMark(t.hiRes)
-        val marked = LocalApp.current.library.mixedSources && Tweaks.badges && t.source == com.ipodemu.library.TrackSource.JELLYFIN
-        rememberRowLabel(t)?.let { Box(Modifier.padding(top = 4.dp)) { PlTag(it, if (t.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true, tone = byMark.takeIf { marked }) } }
+        // the song lists' label, small under the name (3k9, 4u6)
+        SongTag(t, Modifier.padding(top = 4.dp))
         if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New", KitStyle.SMALL, ipod = 11f, color = sc.accent)
-        DownloadTagLine(t, size = 11f, compact = true, showNew = !(Tweaks.badges && LocalApp.current.library.mixedSources))
-        if (LocalApp.current.library.mixedSources) Box(Modifier.padding(top = 4.dp)) { SourceBadge(t.source, compact = true, mark = byMark) }
+        DownloadTagLine(t, size = 11f, compact = true, showNew = false)
     }
 }
 
@@ -1973,14 +1946,10 @@ fun SongList(
             // an album goes on in its own order, its missing songs in their places
             val (queue, at) = if (other == null) emptyList<Track>() to 0 else if (from >= 0) missing.drop(from).mapNotNull(stream) to 0 else albumWhole(tracks, missingBefore, t to a, stream)
             if (queue.isEmpty()) app.library.requestDownload(a, t, "", 0) else app.player.play(queue, at, context = nav.playContext)
-        }, height = 56.dp) {
+        }, height = 56.dp, trailing = { heard?.let { SongTag(com.ipodemu.library.SongLabels.of(com.ipodemu.library.TrackSource.CLOUD, "", stream = true, heard = com.ipodemu.library.TapToEar.quality(it), album = true)!!, wide = !RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)) } }) {
             Column {
                 KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = if (full) 2 else 1)
-                if (heard == null) KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1)
-                else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PlTag(com.ipodemu.library.TapToEar.rowLabel(heard), TagKind.CLOUD, small = true)
-                    KitTxt(a, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = sc.onBgDim, maxLines = 1)
-                }
+                KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1)
             }
         }
     }
@@ -4402,7 +4371,7 @@ internal fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: T
             if (picked == null) when {
                 owned != null -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     // in the library: the song lists' label before Play (3k9)
-                    rememberRowLabel(owned)?.let { PlTag(it, if (owned.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) }
+                    SongTag(owned)
                     if (compact) IconAction(Glyph.PLAY, "Play $title", onPlay, tint = sc.accent) else GlossPill("Play", onPlay, height = 32.dp)
                 }
                 // the one sign a tapped song is still being found: a small ring where Play is (owner, 10 Dec night)
@@ -4466,8 +4435,6 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
     val cols = rememberCoverColours(t.artKey)
     val m = app.offline
     val kept by remember(t.path, m) { derivedStateOf { m.stateRev; m.hasAny && com.ipodemu.library.offline.DownloadMarks.ofSong(m.stateOf(t.path)) == com.ipodemu.library.offline.DownloadMark.DOWNLOADED } }
-    val hiRes = remember(t, AudioFacts.version) { t.hiRes }
-    val fmt = remember(t.path) { trackExt(t).uppercase() }
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     // a stand-out card (owner, 3 Dec: "…"), as Spotify's: a big cover, the title big in the serif, the cover's
     // colours behind it, a big round Play; still well under half the screen (owner, 29 Nov: it once took half)
@@ -4492,7 +4459,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             // the words take what the buttons leave, and wrap: at 320 dp Play was squashed, with big text it was gone (25 Dec)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                if (hiRes) HiResBadge(compact = true) else FormatChip(fmt)
+                SongTag(t, Modifier.align(Alignment.CenterVertically), wide = true)
                 if (kept) Label("Downloaded", Modifier.align(Alignment.CenterVertically), color = sc.onBg.copy(alpha = .75f), maxLines = 2)
                 DownloadedMark(t.path, 15.dp)
             }
@@ -4603,9 +4570,9 @@ private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
                 val cur = i == snap.index
                 val remove = remember(i, t) { SwipeAction("Remove", Glyph.CLOSE, { Color(0xFFD9423F) }) { removeFromQueueWithUndo(app, i) } }
                 SwipeRow(right = remove, left = remove) {
-                val tagged = isTagged(t)
-                IpodRow({ app.player.skipTo(i) }, height = if (tagged) 74.dp else 56.dp, onLong = { openTrackSheet(app, nav, t, queueRowPlace(app, i, snap.index, q.size)) },
-                    leading = { Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) { if (cur) EqualizerBars(Modifier.size(18.dp), snap.playing, sc.accent) else KitTxt("${i + 1}", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim) } },
+                val tagged = isTagged(t); val ink = if (cur) rememberSongInk(t) else null
+                IpodRow({ app.player.skipTo(i) }, height = if (tagged) 74.dp else 56.dp, modifier = Modifier.nowGlow(ink), onLong = { openTrackSheet(app, nav, t, queueRowPlace(app, i, snap.index, q.size)) },
+                    leading = { Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) { if (ink != null) EqualizerBars(Modifier.size(20.dp, 16.dp), snap.playing, ink) else KitTxt("${i + 1}", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim) } },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             DownloadedMark(t.path, 15.dp)
@@ -4614,7 +4581,7 @@ private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
                         }
                     }) { hi ->
                     Column {
-                        KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else if (cur) sc.accent else sc.onBg, weight = if (cur) FontWeight.Bold else FontWeight.Medium)
+                        KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else ink ?: sc.onBg, weight = if (cur) FontWeight.Bold else FontWeight.Medium)
                         KitTxt(t.artist, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim)
                         if (tagged) DownloadTagLine(t, hi = hi, compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 520)
                     }

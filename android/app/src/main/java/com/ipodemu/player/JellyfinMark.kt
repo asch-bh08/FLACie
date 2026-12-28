@@ -66,10 +66,10 @@ fun JellyfinWord(color: Color, size: Dp, modifier: Modifier = Modifier) =
 
 /** The mark as a row tag beside the quality: a [StatusTag] with the mark for its word, so the two have one outline and one height (4p4, 4p5). */
 @Composable
-internal fun JellyfinTag(tone: StatusTone, compact: Boolean = false) {
+internal fun JellyfinTag(tone: StatusTone) {
     val ink = Color(KitTags.statusInk(tone, LocalScheme.current.accent.toArgbInt()))
     val shape = RoundedCornerShape(50)
-    Box(Modifier.clip(shape).border(1.dp, ink.copy(alpha = KitTags.rimAlpha(tone)), shape).padding(horizontal = if (compact) 7.dp else 10.dp, vertical = if (compact) 0.dp else 3.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.clip(shape).border(1.dp, ink.copy(alpha = KitTags.rimAlpha(tone)), shape).padding(horizontal = 10.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
         // an empty word of the tag's own size gives the height
         NoCutText(" ", style = TextStyle(fontSize = 11.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
         JellyfinWord(ink, with(LocalDensity.current) { 13.sp.toDp() })

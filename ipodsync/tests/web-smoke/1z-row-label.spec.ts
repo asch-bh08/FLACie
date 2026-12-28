@@ -8,7 +8,7 @@ test('a song row has one label: the mark in its own part, the quality beside it,
   await page.goto('/songs');
   const labels = page.locator('.tracks .track .s-lb');
   await expect(labels.first()).toBeVisible({ timeout: 20_000 });
-  await expect(labels.first()).toHaveAccessibleName(/library/i);
+  await expect(labels.first()).toHaveAccessibleName(/Jellyfin/);
   for (const t of await labels.allTextContents()) expect(t.trim()).toMatch(/^(Hi-Res|[A-Z0-9]{2,5})$/);   // no tick, no star: the web keeps nothing offline
   expect(await page.locator('.tracks .track .pills').evaluateAll((e) => e.every((p) => p.children.length <= 1)), 'one label a row').toBe(true);
   for (const light of [false, true]) for (const [width, height] of [[390, 844], [820, 1180], [1440, 900]]) {

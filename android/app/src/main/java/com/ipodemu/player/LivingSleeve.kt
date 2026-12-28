@@ -736,16 +736,14 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             else if ((fit.chips && station == null || wide) && !signalShown(snap)) {
                 // its room is kept while the song's facts load, so nothing under it moves; each tag whole or not at all (fit check, 21 Dec)
                 WholeRow(Modifier.heightIn(min = 22.dp), gap = 8.dp) {
-                    // Streaming in blue for a song that isn't in the library yet
-                    if (t.source == com.ipodemu.library.TrackSource.CLOUD) SleeveChip(com.ipodemu.library.TapToEar.label(t), Color(0xCC12233B), Color(0xFF6DB3FF))
+                    // where it plays from and what it is, one label in two parts, as on a song's row (4u6): gold for Hi-Res, blue while it streams, any other in the cover's own tone (4s6)
+                    val away = t.source == com.ipodemu.library.TrackSource.CLOUD
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
-                    // gold for Hi-Res, any other quality in the cover's colours, FLAC too (4s6); Jellyfin's mark is in the cover's accent on the same ground, gold beside Hi-Res (4s6)
-                    val jf = t.source == com.ipodemu.library.TrackSource.JELLYFIN
-                    val ground = if (ai.hiRes) Kit.amber else p.tone.value
-                    val fg = if (ai.hiRes) Kit.onAmber else p.toneFg.value
-                    if (main.isNotEmpty()) QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, ground, fg)
-                    // where it plays from: Jellyfin's own mark, no word (4d2)
-                    if (jf) JellyfinChip(p.main.value, if (main.isEmpty()) p.tone.value else ground, ink = fg.takeIf { ai.hiRes && main.isNotEmpty() })
+                    val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else p.toneFg.value
+                    val ground = if (away) Color(0xFF12233B) else if (ai.hiRes) SleeveGold else p.tone.value
+                    if (away) SleeveLabel("cloud", com.ipodemu.library.TapToEar.label(t), if (com.ipodemu.library.TapToEar.known(t) != null) "" else main, q, ground, Color(0xFF14181A))
+                    else if (main.isNotEmpty() || t.source == com.ipodemu.library.TrackSource.JELLYFIN)
+                        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q, ground, if (ai.hiRes) Color(0xFF14181A) else ground)
                 }
             }
             }
@@ -803,10 +801,23 @@ internal fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.un
 @Composable
 private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg = bg, fg = fg)
 
-/** The quality's chip ("HI-RES 24-BIT / 48 KHZ"): the same look, words only (4j3), as on the web. */
+/** Hi-Res's ground on Now Playing: a dark gold, its words in the gold itself (as the web's). */
+private val SleeveGold = Color(0xFF423A28)
+
+/** Now Playing's one label (4u6): the sign of where it plays from in a part of its own in [q], the quality beside it, then [dim] where there is room for it whole. */
 @Composable
-private fun QualityMark(text: AnnotatedString, bg: Color, fg: Color) =
-    Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(bg) }) { FormatTag(text, bg = Color.Transparent, fg = fg) }
+private fun SleeveLabel(mark: String, main: String, dim: String, q: Color, ground: Color, signInk: Color) {
+    Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(ground) }) {
+        WholeRow(gap = 0.dp) {
+            // (a word of the label's own size gives the part its height)
+            Box(Modifier.drawBehind { drawRect(q) }.semantics { contentDescription = if (mark == "cloud") "Streaming" else "Playing from " + if (mark == "jf") "Jellyfin" else "your server" }, contentAlignment = Alignment.Center) {
+                FormatTag("\u00a0", Modifier.width(24.dp), bg = Color.Transparent); SourceSign(mark, signInk, 15.dp)
+            }
+            if (main.isNotEmpty()) FormatTag(main, bg = Color.Transparent, fg = q)
+            if (dim.isNotEmpty()) FormatTag(dim, bg = Color.Transparent, fg = q.copy(alpha = .8f))
+        }
+    }
+}
 
 // ---- the ring: the song's loudness round the play button -----------------------------------------------------------------
 

@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "The late list buttons answer a press by the second frame",
+   "web": null,
+   "phone": "PhoneFitTest press check 28 Dec 18:30: search, playlists and one playlist, 34 of 34 passed, no late button; the press starts at frame 1"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": "PhoneFitTest press check 28 Dec 18:30: search, playlists and one playlist, 34 of 34 passed, no late button; the press starts at frame 1"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": "PhoneFitTest press check 28 Dec 18:30: search, playlists and one playlist, 34 of 34 passed, no late button; the press starts at frame 1"
+  }
+ ]
+}

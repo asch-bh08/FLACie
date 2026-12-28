@@ -79,7 +79,18 @@ public sealed partial class UserSession
     public event Action? Changed;
     /// <summary>Jellyfin songs another device sent that the loaded library doesn't list; they can still be streamed.</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, Track> Extra { get; } = new();
-    public Track? FindByPath(string path) => Library.ByPath(path) ?? Extra.GetValueOrDefault(path);
+    public Track? FindByPath(string path) => Library.ByPath(path) ?? Extra.GetValueOrDefault(path) ?? NewCopyOf(path);
+
+    // songs that left the library, by path: a file swapped for a better one comes back from Jellyfin under another id, while queues and open pages still
+    // hold the old one (28 Dec, 4w9: a press on such a song found nothing)
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, Track> went = new();
+    Track? NewCopyOf(string path)
+    {
+        if (!went.TryGetValue(path, out var old)) return null;
+        var key = Matching.MatchKey(old);
+        return Library.All.Where(t => t.Source == TrackSource.Jellyfin && Math.Abs(t.DurationMs - old.DurationMs) <= 3000 && Matching.MatchKey(t) == key)
+            .OrderByDescending(t => string.Equals(t.Album, old.Album, StringComparison.OrdinalIgnoreCase)).FirstOrDefault();
+    }
     readonly SemaphoreSlim gate = new(1, 1);
 
     public UserSession(string kind, JellyfinAccount? jellyfin, NasAccount? nas) { Kind = kind; Jellyfin = jellyfin; Nas = nas; }
@@ -406,7 +417,15 @@ public sealed partial class UserSession
     // every change to the library starts from the library as it is (every file of it, the hidden second copies too: Library.All) and ends with the downloads added, one at a time: two downloads landing together (Autoplay
     // fetches several) each rebuild it, and a rebuild that began before the other's finished would otherwise throw that other song away
     readonly object rebuilding = new();
-    void Rebuild(Func<Library, Library> change) { lock (rebuilding) Library = WithDownloads(change(Library)); }
+    void Rebuild(Func<Library, Library> change)
+    {
+        lock (rebuilding)
+        {
+            var before = Library;
+            Library = WithDownloads(change(before));
+            foreach (var t in before.All) if (t.Source == TrackSource.Jellyfin && Library.ByPath(t.Path) is null) went[t.Path] = t;
+        }
+    }
 
     Library WithDownloads(Library l)
     {

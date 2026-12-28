@@ -9,9 +9,6 @@ namespace FLACie.Server;
 /// </summary>
 public sealed class LyricsRetimeService(SessionStore sessions, LyricsService lyrics, LyricsSyncService sync, ILogger<LyricsRetimeService> log) : BackgroundService
 {
-    const int PerDay = 300;
-    static readonly TimeSpan Between = TimeSpan.FromMinutes(2);
-
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         try
@@ -28,15 +25,14 @@ public sealed class LyricsRetimeService(SessionStore sessions, LyricsService lyr
                         foreach (var t in songs)
                         {
                             stop.ThrowIfCancellationRequested();
-                            try { if (await lyrics.GetAsync(t, s.Jellyfin, stop) is { } l) sync.OffsetFor(s, t, l); } catch (Exception e) when (e is not OperationCanceledException) { }
+                            try { if (await lyrics.GetAsync(t, s.Jellyfin, stop) is { } l) sync.OffsetFor(s, t, l, played: false, sweep: true); } catch (Exception e) when (e is not OperationCanceledException) { }
                         }
                         log.LogInformation("Lyrics retime: {Songs} songs with saved lyrics offered to the timing service", songs.Count);
-                        // answers from an older rule are worked out again, one song every few minutes so the server stays free (3z5)
+                        // answers from an older rule are worked out again, all of them one after another while nobody listens, then done (4x0)
                         var again = 0;
-                        foreach (var t in songs.Where(sync.Stale).Take(PerDay))
+                        foreach (var t in songs.Where(sync.Stale))
                         {
                             try { if (await lyrics.GetAsync(t, s.Jellyfin, stop) is { Synced: true } l) { await sync.HearAgain(s, t, l); again++; } } catch (Exception e) when (e is not OperationCanceledException) { }
-                            await Task.Delay(Between, stop);
                         }
                         if (again > 0) log.LogInformation("Lyrics retime: {Songs} songs heard again", again);
                     }

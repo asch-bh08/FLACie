@@ -282,10 +282,14 @@ public class UpgradeWorkerTests : IDisposable
     }
 
     [Fact]
-    public async Task A_song_FLACie_downloaded_does_not_wait_for_quiet()
+    public async Task A_song_FLACie_downloaded_is_not_swapped_while_someone_listens()
     {
-        // songs about to be heard and fresh downloads keep their old pace: only the slow library pass is polite
-        var r = Make(quiet: () => false);
+        // 28 Dec (4w9): opened albums were swapped beside the music, Jellyfin read folders again each time, and play took 10 s
+        var playing = true;
+        var r = Make(quiet: () => !playing);
+        await r.Worker.RunOnceAsync(default);
+        Assert.Empty(r.Fetches);
+        playing = false;
         await r.Worker.RunOnceAsync(default);
         Assert.NotEmpty(r.Fetches);
     }

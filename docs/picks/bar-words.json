@@ -1,0 +1,75 @@
+{
+ "id": "bar-words",
+ "item": "4w8",
+ "title": "Talking in the player bar: even on both sides",
+ "question": "A is chosen; one thing left: do the words come out of the mic (A), or out of the quality label under the artist, as the ad break does (K)? Upright volume and Long song names are switches at the top.",
+ "options": [
+  {
+   "key": "A",
+   "name": "The mic stretches",
+   "what": "The mic button stretches left into the words, the DJ button slides over beside Repeat, and Up next grows just as much on the other side.",
+   "mockup": "docs/mockups/bar-words/a.html"
+  },
+  {
+   "key": "K",
+   "name": "Out of the label",
+   "what": "The quality label under the artist opens into the words and closes again, like the ad break. The bar never moves, so both sides stay even. The same on the phone.",
+   "mockup": "docs/mockups/bar-words/k.html"
+  },
+  {
+   "key": "B",
+   "name": "The mic leads",
+   "what": "The mic slides to Repeat and pulls the words out behind it. DJ stays put, and Up next grows on the other side.",
+   "mockup": "docs/mockups/bar-words/b.html"
+  },
+  {
+   "key": "C",
+   "name": "The mic unfolds up",
+   "what": "The words open upwards out of the mic as a card with several lines. No button moves, so both sides stay as they are.",
+   "mockup": "docs/mockups/bar-words/c.html"
+  },
+  {
+   "key": "D",
+   "name": "A drop leaves the mic",
+   "what": "The mic stays a button; the words are drawn out of it like a drop as a bar of their own, and Up next grows on the other side.",
+   "mockup": "docs/mockups/bar-words/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Four and four",
+   "what": "At rest four squares on each side, Up next only as its cover. While someone talks the mic opens into the words and the cover opens into Up next, as a mirror.",
+   "mockup": "docs/mockups/bar-words/e.html"
+  },
+  {
+   "key": "F",
+   "name": "Buttons step up",
+   "what": "The five buttons step up, the words get the whole right side, and Up next grows to match.",
+   "mockup": "docs/mockups/bar-words/f.html"
+  },
+  {
+   "key": "G",
+   "name": "A line over the bar",
+   "what": "One long line across the full width, just above all the buttons. Nothing moves.",
+   "mockup": "docs/mockups/bar-words/g.html"
+  },
+  {
+   "key": "H",
+   "name": "Speech bubbles",
+   "what": "A bubble over the button of whoever is talking: the mic for you, the headset for the DJ. Nothing moves.",
+   "mockup": "docs/mockups/bar-words/h.html"
+  },
+  {
+   "key": "I",
+   "name": "Above play",
+   "what": "The words rise in the middle from behind the play button and stand over it, as on the phone. Nothing moves.",
+   "mockup": "docs/mockups/bar-words/i.html"
+  },
+  {
+   "key": "J",
+   "name": "Big captions",
+   "what": "No box at all: big words beside the song's name, like captions. Nothing moves.",
+   "mockup": "docs/mockups/bar-words/j.html"
+  }
+ ],
+ "recommend": "K"
+}

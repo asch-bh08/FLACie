@@ -51,6 +51,8 @@ class OfflineHardCasesTest {
                 thread(isDaemon = true) { try { s.use { answer(it) } } catch (_: Exception) { } }
             } catch (_: Exception) { if (server.isClosed) return@thread }
         }
+        // (one gate for the whole program: the refusals of the tests before had closed it for up to a minute, so nothing was asked here and the 90 s ran out; 28 Dec)
+        com.ipodemu.library.JellyfinNet.gate.startOver()
         com.ipodemu.library.tags.UserActivity.last = -60_000   // (the test phone's clock stands still: see SpoiltCopyTest)
     }
 
@@ -181,6 +183,7 @@ class OfflineHardCasesTest {
         m.relocate = { now }
         prefs.offlinePaused = false; m.kick()
         until("the new one given up too") { m.entry(now.path)?.state == OfflineState.FAILED }
+        assertEquals("only the server's own errors count against it, not the songs it no longer has", 3L, com.ipodemu.library.JellyfinNet.gate.stats().failures)
         assertArrayEquals(half, m.localFile(now)!!.readBytes()); assertEquals(listOf(name("d")), files())
     }
 

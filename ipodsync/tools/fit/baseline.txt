@@ -62,6 +62,7 @@ unequal | div.htri-acts.under: button.ocap-act.primary "Play" is #px high, the o
 unequal | section.lib-more: div.lib-section "Radio" is #px high, the others in the row #px | buttons of two sizes: needs a layout choice
 unequal | section.lib-more: div.lib-section "Together" is #px high, the others in the row #px | buttons of two sizes: needs a layout choice
 uneven-margin | the page's margin is #px left (a.mood "Overview") and #px right (button.mood "Electronic") | uneven page margin: needs a layout choice
+uneven-margin | the page's margin is #px left (a.mood "Overview") and #px right (a.mood "Charts") | the chips scroll sideways: the last one in view ends where it happens to
 uneven-margin | the page's margin is #px left (a.stat "#") and #px right (a.stat "#") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (button.ls-icon.ls-glass "Close Now Playing") and #px right (button.ls-plain.ls-rep "Repeat off") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (div.cover) and #px right (div.cover) | uneven page margin: needs a layout choice

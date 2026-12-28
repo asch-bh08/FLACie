@@ -432,8 +432,9 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
             conn.connectTimeout = 10_000; conn.readTimeout = 30_000; conn.instanceFollowRedirects = true
             for ((k, v) in authFor(url)) conn.setRequestProperty(k, v)
             OfflineMath.rangeHeader(have)?.let { conn.setRequestProperty("Range", it) }
+            // (a song the server no longer has is an answer, not a server that is down: six of them closed the gate, and lists and covers failed for 10 s; 28 Dec)
             // a slot at the one gate while the connection is made (background priority: playback and the screen go first, and it holds back while the server is slow)
-            val code = JellyfinNet.gate.withPermitBlocking(Priority.BACKGROUND, "download") { conn.connect(); conn.responseCode.also { c -> if (c >= 400 && c != 416) throw IOException("http $c") } }
+            val code = JellyfinNet.gate.withPermitBlocking(Priority.BACKGROUND, "download", { ex -> OfflineMath.httpCode(ex.message) }) { conn.connect(); conn.responseCode.also { c -> if (c >= 400 && c != 416) throw IOException("http $c") } }
             val range = conn.getHeaderField("Content-Range"); val len = conn.contentLengthLong
             when (val d = OfflineMath.decide(have, code, range, len)) {
                 is ResumeDecision.Fail -> throw IOException("http ${d.code}")

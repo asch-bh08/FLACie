@@ -35,5 +35,9 @@
    "mockup": "docs/mockups/radio-dial/e.html"
   }
  ],
- "recommend": "B"
+ "recommend": "B",
+ "answered": {
+  "choice": "none",
+  "at": "2026-12-28T17:58:33.853Z"
+ }
 }

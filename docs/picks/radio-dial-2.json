@@ -1,0 +1,39 @@
+{
+ "id": "radio-dial-2",
+ "item": "4l9",
+ "title": "Radio, round two: On air, station logos and six keys",
+ "question": "Which radio should FLACie have? All five have your ideas: a red On air sign with a moving meter instead of a seek bar, the show with its times, a ticker, INFO for the tuner's details, the logo first, six keys, station up and down. The buttons on top switch between Radio and Up next, PC and phone.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Shelf radio",
+   "what": "A radio with a dot display, and six keys right under it.",
+   "mockup": "docs/mockups/radio-dial-2/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Six big keys",
+   "what": "Your six stations as large keys that show what each one plays.",
+   "mockup": "docs/mockups/radio-dial-2/b.html"
+  },
+  {
+   "key": "C",
+   "name": "A roll for each region",
+   "what": "Choose a region or a family of stations, then roll through its names.",
+   "mockup": "docs/mockups/radio-dial-2/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Station poster",
+   "what": "The station's logo is the big picture, the song's cover small below it.",
+   "mockup": "docs/mockups/radio-dial-2/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Programme guide",
+   "what": "A guide of every station: what is on now and what comes next.",
+   "mockup": "docs/mockups/radio-dial-2/e.html"
+  }
+ ],
+ "recommend": "A"
+}

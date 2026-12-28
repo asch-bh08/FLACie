@@ -748,7 +748,12 @@ public sealed partial class UserSession
             var arr = Profile["favorites"] as JsonArray ?? new JsonArray();
             var hit = arr.OfType<JsonObject>().FirstOrDefault(f => S(f, "p") == t.Path || Matching.MatchKey(S(f, "t"), S(f, "a")) == Matching.MatchKey(t));
             if (hit is not null) { arr.Remove(hit); Removed(hit); }
-            else { var e = EntryJson(t); e["w"] = Now(); arr.Insert(0, e); }
+            else
+            {
+                // later than its last removal, also when both fell in one thousandth of a second or the other device's clock runs ahead: or the merge takes it away again
+                var goneAt = (Profile["favgone"] as JsonArray ?? []).OfType<JsonObject>().Where(g => S(g, "p") == t.Path || Matching.MatchKey(S(g, "t"), S(g, "a")) == Matching.MatchKey(t)).Select(FavoriteSync.LikedAt).DefaultIfEmpty(0).Max();
+                var e = EntryJson(t); e["w"] = Math.Max(Now(), goneAt + 1); arr.Insert(0, e);
+            }
             Profile["favorites"] = arr; own = null;
         }
         Changed?.Invoke();
@@ -758,7 +763,7 @@ public sealed partial class UserSession
     void Removed(JsonObject fav)
     {
         var gone = Profile["favgone"] as JsonArray ?? new JsonArray();
-        gone.Insert(0, new JsonObject { ["p"] = S(fav, "p"), ["t"] = S(fav, "t"), ["a"] = S(fav, "a"), ["w"] = Now() });
+        gone.Insert(0, new JsonObject { ["p"] = S(fav, "p"), ["t"] = S(fav, "t"), ["a"] = S(fav, "a"), ["w"] = Math.Max(Now(), FavoriteSync.LikedAt(fav) + 1) });
         while (gone.Count > FavoriteSync.KeepRemovals) gone.RemoveAt(gone.Count - 1);
         Profile["favgone"] = gone;
     }

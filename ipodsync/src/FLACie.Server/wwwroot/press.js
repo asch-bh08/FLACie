@@ -99,20 +99,22 @@
   const keyOf = (b) => [...b.classList].filter((c) => !/^(on|open|busy)$/.test(c)).join(".") + "|" + (b.closest(".player, .np, .x-bar, .tracks, .topbar")?.classList[0] || "") + "|" + (innerWidth > 760);
   let ghost = null, timers = [];
   const gone = () => { timers.forEach(clearTimeout); timers = []; ghost?.remove(); ghost = null; };
+  // the button as it stands at rest: pressed, it is drawn a little smaller round its middle
+  const rest = (b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { right: x + b.offsetWidth / 2, top: y - b.offsetHeight / 2, bottom: y + b.offsetHeight / 2 }; };
   // where it opened: beside its button, or (a sheet over the whole width) at its place on the screen
   const learn = (b, key) => {
     const m = [...document.querySelectorAll(MENU)].filter((x) => !x.matches(".m-ghost") && x.getClientRects().length).pop(); if (!m) return;
-    const r = m.getBoundingClientRect(), a = b.getBoundingClientRect(), sheet = r.width > innerWidth * .85;
+    const r = m.getBoundingClientRect(), a = rest(b), sheet = r.width > innerWidth * .85;
     if (r.width > 60 && r.height > 40) seen.set(key, { sheet, w: r.width, h: r.height, x: sheet ? r.left : r.right - a.right, y: sheet ? innerHeight - r.bottom : r.top >= a.top ? r.top - a.bottom : null, up: a.top - r.bottom });
   };
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest(BTN); gone(); if (!b || b.disabled || b.getAttribute("aria-expanded") !== "false") return;
     const key = keyOf(b), t0 = performance.now(), open = () => b.getAttribute("aria-expanded") === "true";
-    const look = () => { if (open()) { gone(); setTimeout(() => { if (b.isConnected && open()) learn(b, key); }, 350); } else if (b.isConnected && performance.now() - t0 < 4000) requestAnimationFrame(look); else gone(); };
+    const look = () => { if (open()) { gone(); setTimeout(() => { if (b.isConnected && open()) learn(b, key); }, 600);   /* (its opening move is over by then) */ } else if (b.isConnected && performance.now() - t0 < 4000) requestAnimationFrame(look); else gone(); };
     requestAnimationFrame(look);
     timers.push(setTimeout(() => {
       const k = seen.get(key); if (!k || open() || !b.isConnected) return;
-      const a = b.getBoundingClientRect(), g = ghost = document.createElement("div"); g.className = "menu-soon" + (k.sheet ? " sheet" : ""); g.setAttribute("aria-hidden", "true");
+      const a = rest(b), g = ghost = document.createElement("div"); g.className = "menu-soon" + (k.sheet ? " sheet" : ""); g.setAttribute("aria-hidden", "true");
       let left = k.sheet ? k.x : a.right + k.x - k.w, top = k.sheet ? innerHeight - k.y - k.h : k.y === null ? a.top - k.up - k.h : a.bottom + k.y;
       if (!k.sheet && top + k.h > innerHeight - 8) top = Math.max(8, innerHeight - 8 - k.h);
       left = Math.max(0, Math.min(left, innerWidth - k.w)); g.style.cssText = `left:${left}px;top:${top}px;width:${k.w}px;height:${k.h}px`;

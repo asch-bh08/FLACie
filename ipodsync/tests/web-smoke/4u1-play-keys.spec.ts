@@ -25,7 +25,8 @@ async function start(page: Page): Promise<Line> {
 }
 /** Presses each key in turn, [ms] apart, and writes down every state of the player and of its button from the first press on. */
 const press = (page: Page, keys: string[], apart = 60, ms = 2200) => page.evaluate(async ([keys, apart, ms]) => {
-  const a = () => (window as any).__song as HTMLAudioElement, t0 = performance.now(), from = a().src, seen: string[] = []; let n = 0, quiet = -1;
+  const a = () => (window as any).__song as HTMLAudioElement, t0 = performance.now(), from = a().src, seen: string[] = []; let n = 0, quiet = -1; a().currentTime = 0;   // (the song is three seconds long)
+ 
   while (performance.now() - t0 < (ms as number)) {
     if (n < keys.length && performance.now() - t0 >= n * (apart as number)) { (document.querySelector(`.player [data-key=${keys[n]}]`) as HTMLElement).click(); n++; }
     await new Promise(requestAnimationFrame);
@@ -53,7 +54,7 @@ test('next is quiet at once and the next song plays; pause pressed meanwhile is 
   const next = await press(page, ['next'], 60, 2600); console.log(JSON.stringify(next));
   expect(next.quiet).toBeLessThan(120); expect(next.seen.at(-1)).toBe('pause sounds new');
   expect(next.seen.some((s) => s.startsWith('play ')), 'the button never says paused in between').toBe(false);
-  const held = await press(page, ['next', 'play'], 120, 2600); console.log(JSON.stringify(held));
+  const held = await press(page, ['next', 'play'], 120, 5000); console.log(JSON.stringify(held));
   expect(held.seen.every((s) => s.startsWith('play quiet')), 'paused, and it stays so').toBe(true); expect(held.seen.at(-1)).toBe('play quiet new'); expect(held.label).toBe('Play');
 });
 

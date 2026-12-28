@@ -1,10 +1,10 @@
-// The player bar (4w8, fourth round). Left: two buttons and Up next, always. Middle: play, pause, skip, always. Right: six buttons, the side as wide as the left one. While the
-// person or the DJ speaks, the words open right beside the play buttons and the six rearrange round them; none goes away. One template, no sound. node docs/mockups/bar-words/make.mjs
+// The player bar with the DJ's words (4w8, fifth round), on the real bar: every button of today in its place, Up next in the empty room on the left, the words in the empty room
+// on the right while someone speaks, the same gap to the play buttons. FLACie's own icons and sizes. No sound. node docs/mockups/bar-words/make.mjs
 import { make } from '../frame/make.mjs';
-make(import.meta.url, 'The talk beside the play buttons', {
-  a: ['Two rows of three', { '.pc .words': 'As wide as Up next', '.pc .b1': 'All six, in a block', '.ph .words': 'Above play, only while talking', '.ph .up': 'Between play and the buttons' }],
-  b: ['All six above', { '.pc .b1': 'All six hop above', '.pc .words': 'The whole right side', '.ph .words': 'Above play, only while talking', '.ph .up': 'Between play and the buttons' }],
-  c: ['Three above, three below', { '.pc .b1': 'Three above', '.pc .b4': 'Three below', '.pc .words': 'The whole right side', '.ph .words': 'Above play, only while talking', '.ph .up': 'Between play and the buttons' }],
-  d: ['Four above, two stay', { '.pc .b1': 'Four hop above', '.pc .words': 'DJ and mic stay beside it', '.ph .words': 'Above play, only while talking', '.ph .up': 'Between play and the buttons' }],
-  e: ['Small, one row', { '.pc .b1': 'All six get smaller', '.pc .words': 'Fits in the same row', '.ph .words': 'Above play, only while talking', '.ph .up': 'Between play and the buttons' }],
+make(import.meta.url, 'The talk in the real player bar', {
+  a: ['Into the gap', { '.pc .words': 'Mirrors Up next', '.pc .tiles': 'Nothing moves', '.ph .words': 'Above play, only while talking' }],
+  b: ['Volume folds', { '.pc .words': 'More room for the words', '.pc .vol': 'Folds to its icon while talking', '.ph .words': 'Above play, only while talking' }],
+  c: ['Two lines', { '.pc .words': 'Two lines of words', '.pc .tiles': 'Nothing moves', '.ph .words': 'Above play, only while talking' }],
+  d: ['Buttons step up', { '.pc .words': 'The whole right side', '.pc .tiles': 'Step up while talking', '.ph .words': 'Above play, only while talking' }],
+  e: ['No box', { '.pc .words': 'Words without a box', '.pc .tiles': 'Nothing moves', '.ph .words': 'Above play, only while talking' }],
 }, '<button data-act="rest">Without the words</button><button data-act="talk">Talk again</button><button data-act="slow">Slow motion</button><i></i>');

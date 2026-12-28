@@ -1,37 +1,37 @@
 {
  "id": "bar-words",
  "item": "4w8",
- "title": "The talk beside the play buttons",
- "question": "PC: the words open beside the play buttons and the six buttons make room. Which way? Phone, same in all five: words, play, Up next, buttons; nothing moves. Without the words shows the spacing at rest.",
+ "title": "The talk in the real player bar",
+ "question": "The bar of today with every button in its place. Up next fills the gap on the left; the words open in the gap on the right while you or the DJ talk. Which way? Phone, the same in all five: words, play, Up next, the row of four.",
  "options": [
   {
    "key": "A",
-   "name": "Two rows of three",
-   "what": "The six buttons gather in a small block at the end, two rows of three. The words get a bar about as wide as Up next, so both sides mirror each other.",
+   "name": "Into the gap",
+   "what": "The words open in the empty room between Repeat and Like and mirror Up next on the other side, with the same gap to the play buttons. No button moves.",
    "mockup": "docs/mockups/bar-words/a.html"
   },
   {
    "key": "B",
-   "name": "All six above",
-   "what": "All six buttons hop up into a row above, and the words get the whole right side.",
+   "name": "Volume folds",
+   "what": "The volume bar folds to its icon while someone talks, so the words get more room; it opens again after.",
    "mockup": "docs/mockups/bar-words/b.html"
   },
   {
    "key": "C",
-   "name": "Three above, three below",
-   "what": "Three buttons go up and three go down, and the words open between them.",
+   "name": "Two lines",
+   "what": "The same place as A, with two lines of words, so more of the sentence shows. No button moves.",
    "mockup": "docs/mockups/bar-words/c.html"
   },
   {
    "key": "D",
-   "name": "Four above, two stay",
-   "what": "Four buttons hop up; the DJ and the microphone stay at the end of the bar.",
+   "name": "Buttons step up",
+   "what": "Like, equaliser and volume step up together while someone talks, and the words get the whole right side.",
    "mockup": "docs/mockups/bar-words/d.html"
   },
   {
    "key": "E",
-   "name": "Small, one row",
-   "what": "All six get smaller and stay in the row, and the words take the space that comes free.",
+   "name": "No box",
+   "what": "The same place as A, the words straight on the page without a box. The lightest look.",
    "mockup": "docs/mockups/bar-words/e.html"
   }
  ],

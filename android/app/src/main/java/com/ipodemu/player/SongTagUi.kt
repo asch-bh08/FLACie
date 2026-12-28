@@ -43,6 +43,8 @@ import com.ipodemu.library.SongLabels
 import com.ipodemu.library.TapToEar
 import com.ipodemu.library.Track
 import com.ipodemu.library.TrackSource
+import com.ipodemu.library.hiRes
+import com.ipodemu.library.matchKey
 
 /** The signs in front of a song's label (4u6), the web's drawings (kit.css .s-lb-i); Jellyfin's own mark is [JellyfinMark]. */
 private val signs by lazy {

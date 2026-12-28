@@ -1527,7 +1527,8 @@ main.content { min-width: 0; }
 .chm-song .cover { border-radius: 7px; overflow: hidden; flex: none; }
 /* the top bar is its own layer (sticky, z 40): while the menu is open it comes above the tab bar so the dim and the menu cover everything */
 /* (its blur would make the fixed dim only as tall as the bar, so it is off while the menu is open: the dim covers the page anyway) */
-body .topbar:has(.chm) { z-index: 9000; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* (a blurred bar is the whole window to what opens in it: "What's this song?" was a strip across the top on Home and on every scrolled page, 4v1) */
+body .topbar:has(.rec-full), body .topbar:has(.chm) { z-index: 9000; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 .chm-song > span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .chm-roll { overflow: hidden; white-space: nowrap; display: block; }
 .chm-roll > span { display: inline-block; }

@@ -18,7 +18,7 @@
   {
    "name": "Scrolling every other page",
    "web": "every-page.mjs run 51899759323, 26 pages, 2 sizes: only Songs has late frames above 16 Dec; Genre 90 to 2 %, Home on a PC 94 to 6 %; table in docs/BENCHMARKS.md (26 Dec)",
-   "phone": null
+   "phone": "Walk 52301950032, 28 Dec: Albums, Artists, a playlist of 1,500, Radio, Settings: own thread 1 ms a frame, middle frame 200 to 229 ms on an emulator without graphics card; docs/BENCHMARKS.md"
   },
   {
    "name": "Memory",

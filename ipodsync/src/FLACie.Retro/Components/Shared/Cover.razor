@@ -7,6 +7,8 @@
         <span class="cover-station" style="--rt-h:@(Math.Abs(Station.GetHashCode()) % 360)" aria-hidden="true"><b style="font-size:@(Size > 0 ? Math.Max(13, Size * 2 / 5) + "px" : "72px")">@Station.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant()</b></span>
     }
     else { <span class="cover-ph" aria-hidden="true"><Icon Name="note" Size="@(Size > 0 ? Math.Max(14, Size / 3) : 40)" /></span> }
+    @* the song on air over its station's logo: a picture that is slow or will not come leaves the logo, never a blank note (a cover was away for 10 s in an hour of radio, 28 Dec) *@
+    @if (Over is not null) { <img @key="Over" class="cover-over" src="@($"/art/{Uri.EscapeDataString(CoverOverrides.Map(Over)!)}?v=3")" alt="" decoding="async" fetchpriority="high" onload="this.style.visibility=''" onerror="this.style.visibility='hidden';var i=this,s=i.src;if(!/&r=1$/.test(s))setTimeout(function(){if(i.isConnected&&i.src===s)i.src=s+'&r=1'},4000)" /> }
     @if (Station is { Length: > 0 }) { if (FLACie.Core.LiveRadio.LogoOf(ArtKey) is { } logo) { <img class="cover-logo" src="@logo" alt="" loading="@(Eager || Full ? "eager" : "lazy")" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> } }
     else if (ArtKey is not null)
     {
@@ -26,6 +28,8 @@
     [Parameter] public string? ArtKey { get; set; }
     /// <summary>The name of a live station whose logo this is.</summary>
     [Parameter] public string? Station { get; set; }
+    /// <summary>The cover of the song a station has on air, over the station's logo.</summary>
+    [Parameter] public string? Over { get; set; }
     [Parameter] public int Size { get; set; }
     /// <summary>The original picture instead of the small row size (only the big Now Playing cover).</summary>
     [Parameter] public bool Full { get; set; }

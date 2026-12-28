@@ -148,7 +148,7 @@
             @foreach (var (id, name) in Themes)
             {
                 var th = id;
-                <button type="button" role="radio" class="@(look.Theme == th ? "sel" : "")" aria-checked="@(look.Theme == th ? "true" : "false")" @onclick="() => SetLook(theme: th)">@name</button>
+                <button type="button" role="radio" class="@(look.Theme == th ? "sel" : "")" aria-checked="@(look.Theme == th ? "true" : "false")" data-look="@("theme:" + th)" @onclick="() => SetLook(theme: th)">@name</button>
             }
         </div>
     </div>
@@ -158,7 +158,7 @@
             @foreach (var (name, hex) in Accents)
             {
                 var h = hex;
-                <button type="button" class="swatch @(look.Accent == h ? "on" : "")" style="--sw:@(h.Length > 0 ? h : "#ff4d73")" role="radio" aria-checked="@((look.Accent == h) ? "true" : "false")" aria-label="@name" title="@name" @onclick="() => SetLook(accent: h)"></button>
+                <button type="button" class="swatch @(look.Accent == h ? "on" : "")" style="--sw:@(h.Length > 0 ? h : "#ff4d73")" role="radio" aria-checked="@((look.Accent == h) ? "true" : "false")" aria-label="@name" title="@name" data-look="@("accent:" + h)" @onclick="() => SetLook(accent: h)"></button>
             }
         </div>
     </div>

@@ -32,7 +32,7 @@ const play = page.locator('.sr-stations').getByRole('button', { name: new RegExp
 try { await play.waitFor(); } catch { console.log('no such station found; buttons:', (await page.getByRole('button', { name: /^Play / }).evaluateAll((e) => e.map((x) => x.getAttribute('aria-label') ?? x.textContent.trim()))).slice(0, 12).join(' | ')); if (arg('shot')) await page.screenshot({ path: arg('shot'), type: 'jpeg', quality: 70 }); process.exit(1); }
 console.log('station:', await play.getAttribute('aria-label')); await play.click(); t0 = Date.now();
 const look = () => page.evaluate(() => { const a = [...(window.__played ?? [])].find((x) => /\/api\/radio\/live\//.test(x.currentSrc)); const b = document.querySelector('.player .bar-text');
-  return { at: a?.currentTime ?? -1, ahead: a && a.buffered.length ? a.buffered.end(a.buffered.length - 1) - a.currentTime : 0, mute: !!a && (a.muted || a.playbackRate < 0.5), state: a?.readyState, text: b?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+  return { own: !!document.querySelector('.player .ad-break'), at: a?.currentTime ?? -1, ahead: a && a.buffered.length ? a.buffered.end(a.buffered.length - 1) - a.currentTime : 0, mute: !!a && (a.muted || a.playbackRate < 0.5), state: a?.readyState, text: b?.innerText.replace(/\s+/g, ' ').trim() ?? '',
     cover: [...document.querySelectorAll('.player img')].some((i) => i.complete && i.naturalWidth > 1 && i.getBoundingClientRect().width > 20) }; });
 const away = { cover: { had: false, at: 0 }, name: { had: false, at: 0 } }, lost = [];
 const holds = arg('hold', '').split(',').filter(Boolean).map((h) => h.split(':').map(Number)), server = kids[1];
@@ -42,12 +42,13 @@ while (Date.now() - t0 < minutes * 60_000) {
   const s = await look(), now = Date.now(), sec = ((now - t0) / 1000).toFixed(0).padStart(4);
   if (last && heard === null && s.at > last.at && s.at > 0 && !s.mute) { heard = now - t0; console.log(`${sec} s  first sound after ${heard} ms`); }
   if (heard !== null) {
-    const stuck = s.at === last.at || s.mute; if (stuck && !since) since = now;
+    const stuck = !s.own && (s.at === last.at || s.mute);   // (own songs in the station's advert break are sound too: the mock's have no covers and last 3 s)
+    if (stuck && !since) since = now;
     if (!stuck && since) { if (now - since > 400) { gaps.push([sec.trim(), now - since]); console.log(`${sec} s  silent for ${now - since} ms`); } since = 0; }
     if (now - t0 > heard + 5000) { least = Math.min(least, s.ahead); sum += s.ahead; n++; }
   }
   for (const [k, there] of [['cover', s.cover], ['name', !!s.text]]) {
-    const a = away[k]; if (there) { a.had = true; a.at = 0; } else if (a.had) { if (!a.at) a.at = now; else if (a.at > 0 && now - a.at > 10_000) { a.at = -1; lost.push(`${k} gone at ${sec.trim()} s`); console.log(`${sec} s  the ${k} has been away for 10 s`); } }
+    const a = away[k]; if (there || s.own) { a.had = true; a.at = 0; } else if (a.had) { if (!a.at) a.at = now; else if (a.at > 0 && now - a.at > 10_000) { a.at = -1; lost.push(`${k} gone at ${sec.trim()} s`); console.log(`${sec} s  the ${k} has been away for 10 s`); } }
   }
   if (s.text !== shown) { shown = s.text; songs.push(shown); console.log(`${sec} s  shown: ${shown}`); }
   last = s; await sl(200);

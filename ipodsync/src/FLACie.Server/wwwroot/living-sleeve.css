@@ -1618,6 +1618,7 @@ body.np-open .dj-bar { display: none; }
 .cover-station { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, hsl(var(--rt-h, 200) 55% 32%), hsl(var(--rt-h, 200) 50% 14%)); color: #fff; }
 .cover-station b { font-family: Archivo, system-ui, sans-serif; font-weight: 800; line-height: 1; }
 .cover img.cover-logo { object-fit: contain; background: #fff; }
+.cover img.cover-over { z-index: 2; }
 
 /* ---- The visualisers' wall (owner, 17 Dec, 2a5: "…"): every graph moving in its own rounded tile,
    four across on a PC, three or two where it is narrow; twelve fill the rows and the bit rate takes the last one whole. ---- */

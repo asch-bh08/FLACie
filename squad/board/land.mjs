@@ -55,6 +55,7 @@ export async function land(argv, cwd = process.cwd()) {
     if (SECRET.test(git(['diff', '--cached']).out)) { git(['reset', '-q', '--', ...names]); throw new Refused('there is a key or token in it: nothing committed'); } git(['commit', '-q', '-m', message, ...(sign ? ['-m', sign] : [])]); } }
   const rebase = () => {   // (an unfinished file that others changed too would come back full of conflict marks)
     const open = git(['diff', '--name-only']).out.split('\n').filter(Boolean), new_ = git(['diff', '--name-only', `HEAD...${up}`]).out.split('\n'), both = open.find((f) => new_.includes(f)); if (both) throw new Refused(`${both} is unfinished here and was changed on the shared branch: commit it or put it aside first. Nothing pushed.`);
+    if (git(['merge-base', '--is-ancestor', up, 'HEAD'], { must: false }).ok) return;   // (nothing new there: work that holds merges would be taken apart for nothing)
     const r = git(['rebase', '-q', '--autostash', up], { must: false }); if (!r.ok) { git(['rebase', '--abort'], { must: false }); throw new Refused(`it does not fit the newest shared branch, solve it by hand (git rebase ${up}): ${(r.err || r.out).trim().slice(0, 300)}`); } };
   rebase();
   const jobs = []; if (plan.node.length) jobs.push(job('node', process.execPath, ['--test', '--test-reporter=tap', ...plan.node], { cwd: top }));

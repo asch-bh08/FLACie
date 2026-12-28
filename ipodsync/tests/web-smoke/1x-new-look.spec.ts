@@ -41,7 +41,11 @@ async function openPlayer(page: Page) {
 }
 
 test.describe('phone (390 x 844)', () => {
-  test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 390, height: 844 }); await signIn(page); await openPlayer(page); });
+  test.beforeEach(async ({ page }) => {
+    // (the sound itself, for the repeat test below)
+    await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { if (!this.src.includes('pre=1')) (window as any).__sound = this; return op.call(this); }; });
+    await page.setViewportSize({ width: 390, height: 844 }); await signIn(page); await openPlayer(page);
+  });
 
   // owner, 12 Dec: "…": repeat-one shows its line with the times round, in place of Up next
   test('repeat one shows the On repeat line with the round, and the Up next peek goes', async ({ page }) => {
@@ -57,7 +61,8 @@ test.describe('phone (390 x 844)', () => {
     await expect(line.locator('.beads i.now')).toHaveText(/^\d+$/);
     const round = Number(await line.locator('.beads i.now').textContent());
     await expect(page.locator('.ls-peek')).toHaveCount(0);
-    // the 3 s test song goes round: the round counts up
+    // the song goes round: the round counts up. Moved to near its end first: a spec before this one can have left the song at 2.5 minutes instead of 3 s (28 Dec)
+    await page.evaluate(() => { const a = (window as any).__sound as HTMLMediaElement; if (a.duration > 10) a.currentTime = a.duration - 3; });
     await expect(line.locator('.beads i.now')).not.toHaveText(String(round), { timeout: 15_000 });
     expect(Number(await line.locator('.beads i.now').textContent())).toBeGreaterThan(round);
   });

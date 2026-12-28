@@ -140,7 +140,7 @@ for (const t of ['Home', 'Search', 'Library', 'Devices']) await accountTaps(t);
   let opens = 0;
   for (let i = 0; i < 5; i++) {
     const acc0 = accAt.Library;
-    tapNav('Library'); await sleep(350);
+    tapNav('Library'); await sleep(900);   // (GitHub's emulator is still changing pages after 350 ms; the real phone opened it 5 of 5 then, 28 Dec)
     if (acc0) tapAt(acc0.cx, acc0.cy); await sleep(1300);
     const v = await dumpSure(); if (has(v, 'Private session')) { opens++; key('KEYCODE_BACK'); await sleep(1300); }
     await go('Home');

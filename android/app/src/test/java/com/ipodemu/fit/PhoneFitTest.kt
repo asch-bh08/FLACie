@@ -210,7 +210,7 @@ class PhoneFitTest {
         val list = app.userData.createPlaylist("Songs for a very long drive home on a Sunday evening")
         songs.take(25).forEach { app.userData.addToPlaylist(list.id, it.path) }
         val found = ArrayList<String>()
-        val offSize = ArrayList<String>()
+        val offSize = ArrayList<String>(); val wrongSize = ArrayList<String>()
         val empty = if (hard) app.userData.createPlaylist("Nothing in this one yet, however long its name is going to be").id else ""
         ActivityScenario.launch(MainActivity::class.java).use { sc ->
             rule.runOnUiThread { app.library.fitShow(songs); app.player.play(songs, 0); app.player.pause() }
@@ -317,11 +317,13 @@ class PhoneFitTest {
                         roots = listOf(PhoneFit.screenOf(it ?: throw AssertionError("$size: $page is not open"), ctx)) }
                     if (page == "other-device" && roots.flatMap { PhoneFit.all(it) }.none { "Listening on" in PhoneFit.name(it) }) throw AssertionError("$size: the strip of the other device is not on the page")
                     found += PhoneFit.check(roots, ctx); shot(size, page)
+                    for (r in roots) for (f in PhoneSizes.faults(PhoneFit.units(r, d.density))) wrongSize += "$page | $f"
                     offSize += offSizes(page, roots)   // every page as drawn, not only its source (3t3, as the web reads its drawn pages)
                 }
             }
         }
         if (offSize.isNotEmpty()) throw AssertionError("$size: text off the shared sizes:\n" + offSize.distinct().joinToString("\n"))
+        File("build/fit-phone").apply { mkdirs() }.let { File(it, "sizes-$size.txt").writeText(wrongSize.distinct().joinToString("\n")) }   // (4t2: listed, not yet a reason to fail)
         if (gate) gate(size, found, found)
         return found
     }

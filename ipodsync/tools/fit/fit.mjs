@@ -1,6 +1,6 @@
 // fit.mjs: does every page fit every screen, in every state of the player? One command, one line per problem, a picture sheet per page.
 //
-//   node ipodsync/tools/fit/fit.mjs                      every page at 11 sizes (S22 and the Fold included), every state; pictures in C:\wt\fit
+//   node ipodsync/tools/fit/fit.mjs                      every page at 12 sizes (S22 and the Fold included), every state; pictures in C:\wt\fit
 //   node ipodsync/tools/fit/fit.mjs --pages home,np      only these pages (names from pages.mjs: home search library songs albums album artist
 //                                                        playlists playlist radio settings devices jam account np np-lyrics np-info np-queue, and the quieter ones)
 //   node ipodsync/tools/fit/fit.mjs --changed [<ref>]    only the pages your change touches (the table in pages.mjs); <ref> defaults to the
@@ -12,6 +12,8 @@
 //   node ipodsync/tools/fit/fit.mjs --quiet              only the quieter pages of pages.mjs, at the usual sizes (GitHub's fit check walks them beside --every)
 //   node ipodsync/tools/fit/fit.mjs --pops               every menu, sheet and pop-up a page's buttons open (aria-haspopup), at the usual sizes: whole inside
 //                                                        the window, nothing in it cut off, squeezed or out of reach (3r5)
+//   node ipodsync/tools/fit/fit.mjs --changed --fix     also repairs wrong sizes and gaps by itself, where that is safe (fix.mjs): a line of CSS that takes the
+//                                                        fault away and spoils nothing on any page, state or size of this run is written; look at it, then commit
 //   options: --web-only | --phone-only   --phone-run (run the emulator part too, at the same time as the web part, through the heavy-job queue)
 //            --sizes 390x844,S22-360x780   --zoom 125,150 (browser zoom on top of each size)   --workers 4   --no-build (reuse the last build)
 //            --shots / --no-shots (pictures: on by default, off with --every)   --out C:\wt\fit   --list (print what would run)
@@ -30,19 +32,23 @@
 //   broken       a button's or link's word broken in two for want of width
 //   small-tap    a button or link under 36 x 36 at phone widths
 //   bar-overlap  two of the player bar's buttons overlap
+//   broke        nothing of the page could be measured (hidden or empty), or it did not open
+//   uneven-gap, unequal, spread-row, small-cover, uneven-margin    buttons, covers, words and gaps of the wrong size (4t2, sizes.mjs says what each means)
 // The same problem on several pages, states and sizes prints once. Last line: "fit: N problems (web Xs)" (with --gate: "N new"). Exit 1 if any.
 //
 // Phone: ipodsync/tools/loadtest/fit-android.mjs walks the main tabs and Now Playing on the emulator at the emulator's own size, an S22
 // (1080x2340 at 480 dpi = 360 x 780 dp), the Fold open (2176x1812 at 420) and bigger text (font scale 1.3), with the same checks on the
 // screen reader's tree; it always puts the size, the density and the font scale back. Its last line: "fit-android: N problems".
 //
-// It never fixes anything: it reports. It only ever talks to the stand-in Jellyfin (it refuses to start if MOCK_PORT doesn't answer /__mock).
+// It only reports, unless you ask for --fix. It only ever talks to the stand-in Jellyfin (it refuses to start if MOCK_PORT doesn't answer /__mock).
 import { spawn, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PAGES, pagesForFiles, changedFiles } from './pages.mjs';
+import { collect, sizeFaults } from './sizes.mjs';
+import { better, moved, tries, unhurt, write } from './fix.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..', '..');
@@ -53,7 +59,9 @@ const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[
 const OUT = opt('out', process.platform === 'win32' ? 'C:\\wt\\fit' : '/tmp/fit');
 const WEB = Number(process.env.WEB_PORT || 5391), MOCK = Number(process.env.MOCK_PORT || 8291);
 const BASE = `http://127.0.0.1:${WEB}`;
-const EVERY = flag('every'), POPS = flag('pops');
+const EVERY = flag('every'), POPS = flag('pops'), FIX = flag('fix') && !EVERY && !POPS;
+const SIZE_KINDS = new Set(['uneven-gap', 'unequal', 'spread-row', 'small-cover', 'uneven-margin']);
+const repairs = new Map(), sizeOf = { now: new Map(), trial: new Map() }, wrongRow = new Map(); let trial = '';   // --fix: line -> did it help wherever it was tried; the lines being tried on every page
 const SHOTS = flag('shots') || (!EVERY && !POPS && !flag('no-shots') && !flag('gate')) || flag('look') || flag('look-save');
 let playlistHref = null;
 
@@ -65,7 +73,7 @@ const { chromium } = createRequire(path.join(pwFrom, 'x.js'))('playwright');
 // [name, width, height, zoom]: S22 = a Galaxy S22's browser (360 x 780), 884x1104 = the Fold open, 844x390 = a phone on its side
 const SIZES = [
   ['320x568', 320, 568], ['360x740', 360, 740], ['S22-360x780', 360, 780], ['390x844', 390, 844], ['430x932', 430, 932], ['844x390', 844, 390], ['884x1104', 884, 1104],
-  ['768x1024', 768, 1024], ['1280x720', 1280, 720], ['1440x900', 1440, 900], ['1920x1080', 1920, 1080],
+  ['768x1024', 768, 1024], ['1024x1366', 1024, 1366], ['1280x720', 1280, 720], ['1440x900', 1440, 900], ['1920x1080', 1920, 1080],
 ];
 // --every: these widths, each at a short and a tall height
 const WIDTHS = Array.from({ length: 86 }, (_, i) => 300 + i * 20), HEIGHTS = [['short', 420], ['tall', 960]];
@@ -88,8 +96,8 @@ if (opt('pages')) {
 }
 if (flag('quiet')) pages = PAGES.filter((p) => p.quiet);
 if (EVERY && !opt('pages')) pages = pages.filter((p) => !p.quiet);
-let sizes = SIZES;
-if (opt('sizes')) { const s = opt('sizes').split(','); sizes = SIZES.filter((x) => s.includes(x[0])); }
+let sizes = SIZES;   // (--fix always looks at all of them: a line that helps on one may spoil another)
+if (opt('sizes') && !FIX) { const s = opt('sizes').split(','); sizes = SIZES.filter((x) => s.includes(x[0])); }
 if (opt('zoom')) for (const z of opt('zoom').split(',').map(Number)) for (const [n, w, h] of [...sizes]) if (!/@/.test(n)) sizes.push([`${n}@${z}%`, Math.round(w * 100 / z), Math.round(h * 100 / z), z / 100]);
 if (flag('list')) { console.log('pages: ' + (pages.map((p) => p.id).join(', ') || 'none')); console.log('sizes: ' + (EVERY ? `${WIDTHS[0]}-${WIDTHS.at(-1)} px x ${HEIGHTS.map((h) => h[1]).join(', ')}` : sizes.map((s) => s[0]).join(', '))); process.exit(0); }
 
@@ -157,15 +165,14 @@ async function webSweep() {
   if (flag('serve')) { console.log(`web: serving ${BASE} (stand-in Jellyfin ${MOCK}, tester / pw) until stopped`); await new Promise(() => { }); }
   const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const state = await signIn(browser);
-  const jobs = EVERY
+  const allJobs = () => EVERY
     ? pages.filter((p) => !p.np).flatMap((p) => HEIGHTS.map((h) => ({ pages: [p], height: h }))).concat(pages.some((p) => p.np) ? HEIGHTS.map((h) => ({ pages: pages.filter((p) => p.np), height: h })) : [])
     : sizes.map((s) => ({ size: s }));
   console.log(`web: ${pages.length} pages x ${EVERY ? `every width ${WIDTHS[0]}-${WIDTHS.at(-1)} px at ${HEIGHTS.length} heights` : sizes.length + ' sizes'}, signed in at ${Math.round((Date.now() - t0) / 1000)} s`);
 
   const found = [];   // { page, state, size, w, h, kind, detail }
   const shots = {};   // page -> state -> size -> file
-  const workers = Math.min(Number(opt('workers', 4)), jobs.length);
-  await Promise.all(Array.from({ length: workers }, async () => {
+  const sweep = async (found, shots) => { const jobs = allJobs(), workers = Math.min(Number(opt('workers', 4)), jobs.length); await Promise.all(Array.from({ length: workers }, async () => {
     let win = null;
     for (let j; (j = jobs.shift());) {
       try {
@@ -181,12 +188,16 @@ async function webSweep() {
       }
     }
     await win?.ctx.close().catch(() => { });
-  }));
+  })); };
+  await sweep(found, shots);
+  if (FIX) await repairAll(found, sweep);
   if (SHOTS && !EVERY) await sheets(browser, shots);
   const look = flag('look') || flag('look-save') ? await lookGuard(browser, shots) : [];
   await browser.close(); stop();
 
-  const lines = report(found).concat(look);
+  // wrong sizes do not hold a release yet: today's Home has them and is about to be replaced (4v0). Then this line goes.
+  const later = flag('gate') ? found.filter((f) => SIZE_KINDS.has(f.kind)) : []; if (later.length) console.log(`sizes: ${report(later).length} wrong sizes or gaps, not counted yet (run without --gate to see them)`);
+  const lines = report(found.filter((f) => !later.includes(f))).concat(look);
   for (const l of lines) console.log((flag('gate') ? 'fit: NEW ' : 'fit: ') + l.line.replace(/^fit: /, ''));
   if (SHOTS && !EVERY) console.log(`web: pictures in ${OUT} (one per page)`);
   console.log(`fit: ${lines.length} ${flag('gate') ? 'new problems' : 'problems'} (web ${Math.round((Date.now() - t0) / 1000)} s)`);
@@ -246,6 +257,9 @@ async function go({ page }, route) {
   if (!ok) await page.goto(route);
   await page.waitForFunction((r) => decodeURI(location.pathname) === decodeURI(r), route, { timeout: 15000 }).catch(() => { });
   await page.waitForTimeout(600);
+  // (a page seen before stands there as its kept copy until the live one is whole: Home was measured while hidden behind it, and an empty page has no faults, 27 Dec)
+  await page.waitForFunction(() => { const m = document.querySelector('main.content:not(.kept-page)'), h = m?.offsetHeight ?? 0, w = window.__fitStill ??= { h: -1, n: 0 }; if (document.documentElement.classList.contains('kept-on') || h !== w.h) { w.h = h; w.n = 0; return false; } return ++w.n >= 4; }, null, { timeout: 8000, polling: 100 }).catch(() => { });
+  await page.evaluate(() => { delete window.__fitStill; });
 }
 function routeOf(win, p) { return p.route === ':album' ? win.album : p.route === ':playlist' ? playlistHref : p.route === ':playlist-edit' ? playlistHref + '/edit' : p.route === ':made' ? win.made : p.route; }
 async function tuck({ page }) { await page.locator('.player .bar-tuck-key').first().focus(); await page.keyboard.press('Enter'); await page.locator('.top-chip').first().waitFor({ timeout: 5000 }); await page.evaluate(() => document.activeElement?.blur()); }
@@ -278,6 +292,7 @@ async function settle({ page }, quick) {
 /** Every check at this window size, plus the "sized to the window" test for columns that scroll by themselves and cross the bar. */
 async function measure(win, np, w, h, quick) {
   const { page } = win;
+  if (trial) await page.evaluate((css) => { if (!document.getElementById('fit-trial')) document.head.append(Object.assign(document.createElement('style'), { id: 'fit-trial', textContent: css })); }, trial);
   await settle(win, quick);
   const r = await page.evaluate(checks, { np, phone: w < 600 });
   if (r.columns.length) {
@@ -288,7 +303,35 @@ async function measure(win, np, w, h, quick) {
     for (const c of r.columns) { const g = grown.find((x) => x[0] === c.id); if (g && g[1] - c.h >= 60) r.out.push(['under-bar', c.detail]); }
     await page.evaluate(() => document.querySelectorAll('[data-fit-col]').forEach((e) => e.removeAttribute('data-fit-col')));
   }
+  const boxes = await page.evaluate(collect, { np });
+  if (boxes.leaves.length < 3) r.out.push(['broke', 'nothing of the page could be measured: it is hidden or empty']);   // (never "no faults")
+  const wrong = sizeFaults(boxes); for (const f of wrong) r.out.push([f.kind, f.detail]);   // wrong sizes and gaps (4t2)
+  if (FIX) {   // what every button measures here, before and with the tried lines; and the rows that had a fault, which may change
+    const at = `${new URL(page.url()).pathname}|${np}|${w}x${h}`;
+    boxes.groups.forEach((g, i) => g.units.forEach((u, k) => { if (!u.other) sizeOf[trial ? 'trial' : 'now'].set(`${at}|${g.sel}|${i}|${k}`, [u.w, u.h]); }));
+    if (!trial) for (const f of wrong) { if (f.fix) { const row = `${at}|${f.fix.group}`; wrongRow.set(row, [...(wrongRow.get(row) ?? []), f.fix]); } await repair(page, np, w, r.out, f); }
+  }
   return r.out;
+}
+
+/** --fix: tries a line for this fault on the open page and measures again; what helps here is tried everywhere afterwards (repairAll). */
+async function repair(page, np, w, before, fault) {
+  const as = (list) => list.map(([kind, detail]) => ({ kind, detail }));
+  for (const line of tries(fault.fix)) {
+    if (repairs.get(line) === false) continue;
+    const tag = await page.addStyleTag({ content: line }); await page.waitForTimeout(250);
+    const now = (await page.evaluate(checks, { np, phone: w < 600 })).out.concat(sizeFaults(await page.evaluate(collect, { np })).map((f) => [f.kind, f.detail]));
+    await tag.evaluate((e) => e.remove()); await page.evaluate(() => document.querySelectorAll('[data-fit-col]').forEach((e) => e.removeAttribute('data-fit-col')));
+    const ok = better(as(before), as(now), fault); repairs.set(line, ok); if (ok) return;
+  }
+}
+/** The lines that helped, on every page, state and size of this run: all together, else one by one. Only what spoils nothing is written. */
+async function repairAll(found, sweep) {
+  const good = [...repairs].filter(([, ok]) => ok).map(([line]) => line); if (!good.length) { console.log('fix: nothing here can safely be repaired by itself'); return; }
+  const holds = async (lines) => { trial = lines.join('\n'); sizeOf.trial.clear(); const now = []; await sweep(now, {}); trial = ''; return unhurt(found, now) && !moved(sizeOf.now, sizeOf.trial, wrongRow); };
+  let keep = await holds(good) ? good : []; if (!keep.length && good.length > 1) for (const line of good) if (await holds([...keep, line])) keep.push(line);   // (each beside the ones kept already: two may contradict each other)
+  for (const line of good.filter((l) => !keep.includes(l))) console.log(`fix: left alone, it spoils another page or size: ${line}`);
+  for (const said of write(path.join(repo, 'ipodsync', 'src', 'FLACie.Server', 'wwwroot'), keep)) console.log(`fix: written, look at it: ${said}`);
 }
 
 /** One screen size: every page in every state, with pictures. */
@@ -297,6 +340,7 @@ async function sweepSize(win, [size, w, h], found, shots) {
   const say = (pg, st, list) => { for (const [kind, detail] of list) found.push({ page: pg, state: st, size, w, h, kind, detail }); };
   const look = async (pg, st, np = false) => {
     say(pg, st, await measure(win, np, w, h));
+    if (flag('boxes') && st !== '3-bar-again') fs.writeFileSync(path.join(OUT, `boxes-${pg}-${st}-${size.replace('%', 'pc')}.json`), JSON.stringify(await page.evaluate(collect, { np })));
     if (SHOTS) { const f = path.join(OUT, 'shots', `${pg}-${st}-${size.replace('%', 'pc')}.jpg`); await page.screenshot({ path: f, type: 'jpeg', quality: 60 }).catch(() => { }); ((shots[pg] ??= {})[st] ??= {})[size] = f; }
   };
   for (const p of pages) {
@@ -530,7 +574,7 @@ function checks({ np, phone }) {
     const chip = document.querySelector('.top-chip'); if (chip && shown(chip)) covers.push({ what: 'the chip', r: chip.getBoundingClientRect() });
     const rail = document.querySelector('nav.rail');
     if (rail && shown(rail) && getComputedStyle(rail).position === 'fixed') { const r = rail.getBoundingClientRect(); if (r.top > vh * 0.6 && r.width > vw * 0.6) covers.push({ what: 'the bottom tabs', r }); }
-    const main = document.querySelector('main.content') || document.body;
+    const main = document.querySelector('main.content:not(.kept-page)') || document.body;
     const fixedInside = (e) => { for (let p = e; p && p !== main; p = p.parentElement) { const pos = getComputedStyle(p).position; if (pos === 'fixed' || pos === 'sticky') return true; } return false; };
     // how far each scroller (and the page) can still go down
     const left = (e) => {

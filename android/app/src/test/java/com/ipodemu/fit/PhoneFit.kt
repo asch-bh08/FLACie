@@ -171,6 +171,12 @@ object PhoneFit {
     private fun closes(n: SemanticsNode) = name(n).let { it == "\"Close\"" || it == "\"Drag to close\"" }
     /** The button whose name begins with [what], the topmost of them. */
     fun button(roots: List<SemanticsNode>, what: String): SemanticsNode? = roots.flatMap { all(it) }.lastOrNull { visible(it) && isClickable(it) && name(it).startsWith("\"$what") }
+    /** The buttons of a page as [PhoneSizes] wants them: boxes in dp as laid out, those of one parent with the same role and the same sort of face together. */
+    fun units(root: SemanticsNode, density: Float): List<PhoneSizes.Unit> = all(root).filter { visible(it) && isClickable(it) && !isField(it) && !floating(it) && !isRailLetter(it) }.map { n ->
+        val p = n.positionInRoot; val words = text(n) != null || n.children.any { text(it) != null }
+        PhoneSizes.Unit(name(n), n.parent?.id ?: -1, "${n.config.getOrNull(SemanticsProperties.Role)} $words",
+            Rect(p.x / density, p.y / density, (p.x + n.size.width) / density, (p.y + n.size.height) / density))
+    }
     fun all(root: SemanticsNode): List<SemanticsNode> { val l = ArrayList<SemanticsNode>(); collect(root, l); return l }
     // a toast (a polite live region) floats over the page on purpose, so only its own fit counts, not what it covers
     private fun floating(n: SemanticsNode) = (sequenceOf(n) + ancestors(n)).any { it.config.getOrNull(SemanticsProperties.LiveRegion) != null }

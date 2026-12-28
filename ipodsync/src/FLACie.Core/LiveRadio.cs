@@ -215,10 +215,16 @@ public static class LiveRadio
     /// <summary>A station's name as a presenter says it: without its slogan, its town or "24/7", and not shouted (owner, 16 Dec: "…"). "…" is "…".</summary>
     public static string SpokenName(string name)
     {
+        var s = ShortName(name);
+        // a word in capitals is said as a word (KISS), but two or three letters are an abbreviation (UK, FM, BBC)
+        return string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w.Length > 3 && w.All(char.IsUpper) ? w[0] + w[1..].ToLowerInvariant() : w));
+    }
+    /// <summary>A station's name as it is shown where room is short: without its slogan, its place and its bit rate, in its own capitals (4t7).</summary>
+    public static string ShortName(string name)
+    {
         var s = System.Text.RegularExpressions.Regex.Split(name.Trim(), @"\s*[:|(\[]|\s+[-\u2013\u2014]\s+").FirstOrDefault(x => x.Trim().Length > 1)?.Trim() ?? name.Trim();
         s = System.Text.RegularExpressions.Regex.Replace(s, @"\s*\b(24/7|24 ?hrs?|(\d+ ?k(bps|b)?)|HQ|HD)\b\s*", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim(' ', ',', '!');
-        // a word in capitals is said as a word (KISS), but two or three letters are an abbreviation (UK, FM, BBC)
-        return s.Length == 0 ? name.Trim() : string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w.Length > 3 && w.All(char.IsUpper) ? w[0] + w[1..].ToLowerInvariant() : w));
+        return s.Length == 0 ? name.Trim() : s;
     }
     /// <summary>What the DJ says over an ad break as it is covered by a song, and as the station comes back.</summary>
     public static string BreakLine(string station, string title, string artist) => $"{SpokenName(station)} is on an ad break, so here's {title} by {artist}. Back to the station after this.";

@@ -11,6 +11,9 @@ object FavoriteSync {
 
     private fun key(f: Fav) = if (f.t.isNotBlank()) matchKey(f.t, f.a) else "p:" + f.p
 
+    /** [added] in the order they came here; two devices' lists put together are in no order of their own, the times say it. */
+    fun newestFirst(added: List<String>, at: Map<String, Long>): List<String> = added.asReversed().sortedByDescending { at[it] ?: 0L }
+
     /** The favourites to keep (in order, local first) and the removals to remember. */
     fun merge(local: List<Fav>, localGone: List<Fav>, remote: List<Fav>, remoteGone: List<Fav>): Pair<List<Fav>, List<Fav>> {
         val gone = HashMap<String, Fav>()

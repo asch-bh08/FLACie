@@ -211,14 +211,18 @@ const RATE = 16000, SECS = 60, tone = Buffer.alloc(44 + RATE * 2 * SECS);
 tone.write('RIFF', 0); tone.writeUInt32LE(36 + RATE * 2 * SECS, 4); tone.write('WAVEfmt ', 8); tone.writeUInt32LE(16, 16); tone.writeUInt16LE(1, 20); tone.writeUInt16LE(1, 22);
 tone.writeUInt32LE(RATE, 24); tone.writeUInt32LE(RATE * 2, 28); tone.writeUInt16LE(2, 32); tone.writeUInt16LE(16, 34); tone.write('data', 36); tone.writeUInt32LE(RATE * 2 * SECS, 40);
 for (let i = 0; i < RATE * SECS; i++) tone.writeInt16LE(Math.round(Math.sin(i * 2 * Math.PI * 440 / RATE) * 12000), 44 + i * 2);
-/** How much of a WAV's loudness is the 440 Hz tone (1 = all of it), and how loud it is. A gap in a busy emulator's sound breaks the wave's step and
- *  costs share (0.78, 26 Dec); the mic hears none of it at all, so over half is the other app. */
+/** How much of a WAV's loudness is the 440 Hz tone (1 = all of it), and how loud it is: the middle one of its pieces of 50 ms. Measured over four seconds in one, each gap in a busy
+ *  emulator's sound put the rest of the wave out of step, and a tone that was plainly there counted as 0.50 or 0.19 at full loudness (27 Dec). The mic hears none of it in any piece. */
 const toneIn = (b) => {
   const at = b ? b.indexOf('RIFF') : -1; if (at < 0) return { share: 0, rms: 0 };
-  const rate = b.readUInt32LE(at + 24), d = at + 44, n = Math.min((b.length - d) >> 1, rate * 4), from = d + Math.max(0, ((b.length - d) >> 1) - n) * 2;
-  let re = 0, im = 0, sq = 0;
-  for (let i = 0; i < n; i++) { const v = b.readInt16LE(from + i * 2), w = i * 2 * Math.PI * 440 / rate; re += v * Math.cos(w); im += v * Math.sin(w); sq += v * v; }
-  return { share: sq ? 2 * (re * re + im * im) / n / sq : 0, rms: Math.round(Math.sqrt(sq / n)) };
+  const rate = b.readUInt32LE(at + 24), d = at + 44, n = Math.min((b.length - d) >> 1, rate * 4), from = d + Math.max(0, ((b.length - d) >> 1) - n) * 2, piece = Math.round(rate / 20), shares = [];
+  let all = 0;
+  for (let p = 0; p + piece <= n; p += piece) {
+    let re = 0, im = 0, sq = 0;
+    for (let i = p; i < p + piece; i++) { const v = b.readInt16LE(from + i * 2), w = i * 2 * Math.PI * 440 / rate; re += v * Math.cos(w); im += v * Math.sin(w); sq += v * v; }
+    shares.push(sq ? 2 * (re * re + im * im) / piece / sq : 0); all += sq;
+  }
+  return { share: shares.sort((x, y) => x - y)[shares.length >> 1] ?? 0, rms: Math.round(Math.sqrt(all / Math.max(1, n))) };
 };
 sh('input keyevent KEYCODE_MEDIA_PAUSE', { quiet: true });
 sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(6000);

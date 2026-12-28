@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -222,14 +223,23 @@ internal fun LiveTag(modifier: Modifier = Modifier) {
 /** What [OnAirTags] says: ON AIR with the station's own quality after it, as "FLAC 16-bit / 44.1 kHz" does; STOPPED while it does not play. */
 internal fun onAirWords(playing: Boolean, quality: String?): Pair<String, String> = airWord(playing, onBreak = false, ending = false) to quality.orEmpty().trim()
 
-/** A station on the air, where a song has its quality label and Jellyfin's mark and looking the same (4s9): ON AIR, and the red live circle beside it. */
+/** A station on the air, where a song has its quality label (4s9, 4t3): ON AIR, always red, with its live circle; the station's quality beside it steps aside first where room is short. */
 @Composable
 internal fun OnAirTags(t: Track, playing: Boolean, ground: Color, ink: Color, modifier: Modifier = Modifier) {
-    val (word, quality) = onAirWords(playing, LiveRadio.stationOf(t)?.quality)
+    val (word, quality) = onAirWords(playing, LiveRadio.stationOf(t)?.quality); val on = if (playing) Color.White else ink
     WholeRow(modifier.semantics(mergeDescendants = true) { contentDescription = if (playing) "On air now" else "Stopped" }, gap = 8.dp) {
-        FormatTag(androidx.compose.ui.text.buildAnnotatedString { append(word); if (quality.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(color = ink.copy(alpha = .8f))); append(" $quality"); pop() } }, bg = ground, fg = ink)
-        Box(Modifier.heightIn(min = 22.dp).clip(RoundedCornerShape(Kit.rFormat)).background(ground).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(11.dp).clip(CircleShape).background(if (playing) LiveRed else ink.copy(alpha = .4f)))
+        Row(Modifier.clip(RoundedCornerShape(Kit.rFormat)).background(if (playing) LiveRed else ground).padding(start = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(on)); FormatTag(word, bg = Color.Transparent, fg = on)
         }
+        if (quality.isNotEmpty()) FormatTag(quality, bg = ground, fg = ink)
     }
+}
+
+/** The top of Now Playing on a station: DAB RADIO and the station's name, red, on one line; it slides between the buttons when it is too long for the room there (4t3). */
+@Composable
+internal fun StationTop(t: Track) {
+    val app = LocalApp.current; LaunchedEffect(Unit) { SavedStations.load(app) }   // (they name the station after a restart, before the Radio page is opened)
+    val name = LiveRadio.stationName(t)
+    SText("DAB RADIO · $name", Modifier.semantics { contentDescription = "DAB radio, $name" }.padding(vertical = 7.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500),
+        family = DesignFonts.mono, size = 11f, weight = FontWeight.SemiBold, color = LiveRed, spacing = .14f, maxLines = 1)
 }

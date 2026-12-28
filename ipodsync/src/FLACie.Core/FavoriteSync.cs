@@ -13,6 +13,8 @@ public static class FavoriteSync
 
     static string Key(JsonObject o) => Matching.MatchKey(S(o, "t"), S(o, "a")) is { Length: > 1 } k ? k : "p:" + S(o, "p");
     static string S(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+    /// <summary>When a song was liked, in ms; 0 when that was never kept.</summary>
+    public static long LikedAt(JsonObject like) => W(like);
     static long W(JsonObject o) => o["w"] is JsonValue v && v.TryGetValue<long>(out var w) ? w : 0;
 
     public static (JsonArray Favorites, JsonArray Removed) Merge(JsonArray localFavs, JsonArray localGone, JsonArray remoteFavs, JsonArray remoteGone)

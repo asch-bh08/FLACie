@@ -503,7 +503,7 @@
         if (Player.Current is { } cur)
         {
             // the bar's colours come from the cover, read once per cover in the browser (flacie.js npAccent)
-            var coverUrl = Art.KeyFor(cur) is { } art ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(art)!) : null;
+            var coverUrl = ((LiveRadio.IsLive(cur) ? liveArt : null) ?? Art.KeyFor(cur)) is { } art ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(art)!) : null;
             // also when the bar itself was drawn anew (it goes while no song is loaded): the new one had none of the colours and showed the default
             // teal and orange beside a Now Playing in the cover's colours (owner, 12 Dec: "…")
             if (coverUrl != accentFor || barEl.Id != accentEl) { accentFor = coverUrl; accentEl = barEl.Id; try { await PageJs.InvokeVoidAsync("flacie.barRing", barEl); await PageJs.InvokeVoidAsync("flacie.npAccent", barEl, coverUrl); await PageJs.InvokeVoidAsync("flacie.appAccent", coverUrl); } catch (Exception) { } }

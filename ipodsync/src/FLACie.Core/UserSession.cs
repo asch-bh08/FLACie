@@ -687,7 +687,8 @@ public sealed partial class UserSession
 
     // ---- favourites and playlists (in the profile) ----
 
-    public IReadOnlyList<PlaylistEntry> Favorites { get { lock (listLock) return (Profile["favorites"] as JsonArray ?? []).OfType<JsonObject>().Select(Entry).ToList(); } }
+    /// <summary>The liked songs, the newest like first (4u4): the lists of two devices put together were in no order. One without a time comes last, as it stood.</summary>
+    public IReadOnlyList<PlaylistEntry> Favorites { get { lock (listLock) return (Profile["favorites"] as JsonArray ?? []).OfType<JsonObject>().OrderByDescending(FavoriteSync.LikedAt).Select(Entry).ToList(); } }
 
     /// <summary>The favourites and stars, found by a song's path or by its title and artist. A search asks about every song it matches and a page about every
     /// row: going through the lists each time, cleaning every title again, took 4.8 s for one search with 500 ratings and 30,000 songs (3y8, 23 Dec).</summary>

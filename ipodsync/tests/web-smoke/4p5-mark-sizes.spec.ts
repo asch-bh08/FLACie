@@ -18,7 +18,10 @@ const marks = (page: Page) => page.evaluate(() => {
     if (r.left < -1 || r.right > innerWidth + 1 || r.right > row.right + 1) wrong.push(`cut: ${Math.round(r.left)}-${Math.round(r.right)} in ${Math.round(row.right)}`);
     const q = [m.nextElementSibling, m.previousElementSibling].find((x) => x?.classList.contains('fmt') && seen(x)); if (!q) continue;
     const a = getComputedStyle(m), b = getComputedStyle(q), k = q.getBoundingClientRect();
-    if (a.backgroundColor !== b.backgroundColor || a.color !== b.color) wrong.push(`${q.textContent!.trim()}: mark ${a.color} on ${a.backgroundColor}, label ${b.color} on ${b.backgroundColor}`);
+    // in Now Playing the mark beside FLAC wears the cover's accent, light enough to read, on the label's own ground, never the label's near-white ink (4s6, 27 Dec evening)
+    let ink = b.color;
+    if (m.classList.contains('ls-from') && !q.classList.contains('hires')) { const p = document.createElement('span'); p.style.color = 'oklch(from var(--np-accent) max(l, .86) c h)'; m.parentElement!.append(p); ink = getComputedStyle(p).color; p.remove(); }
+    if (a.backgroundColor !== b.backgroundColor || a.color !== ink) wrong.push(`${q.textContent!.trim()}: mark ${a.color} on ${a.backgroundColor}, label ${b.color} on ${b.backgroundColor}`);
     if (Math.abs(r.height - k.height) > 1) wrong.push(`${q.textContent!.trim()}: ${r.height} high beside ${k.height}`);
     if (r.left < k.right - 1 && k.left < r.right - 1 && r.top < k.bottom - 1 && k.top < r.bottom - 1) wrong.push(`${q.textContent!.trim()}: the mark lies on the label`);
   }

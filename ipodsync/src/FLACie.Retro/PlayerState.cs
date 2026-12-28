@@ -137,7 +137,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     {
         // no caps on an artist (owner, 5 Dec): the songs keep the engine's order; a new one only steps past the artist just before it (the queue's last)
         var before = Queue.Count > 0 ? Queue[^1].Artist : SeedArtist(cur);
-        return AutoplaySpread.Spread(list, t => t.Artist, before, t => session is { } s && (s.Favorites.Any(f => f.Path == t.Path) || s.Rating(t) >= 4));
+        return AutoplaySpread.Spread(list, t => t.Artist, before, t => session is { } s && (s.IsFavorite(t) || s.Rating(t) >= 4));
     }
 
     // ---- the listening log: how much of each song was really heard (a seek does not count as listening) ----
@@ -1075,7 +1075,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     }
 
     /// <summary>What the player knows for certain: a favourite is loved. (Whether a song was never played is the server's to say, from the whole account's listening.)</summary>
-    static DjBond BondOf(UserSession s, Track t) => s.Favorites.Any(f => f.Path == t.Path) ? DjBond.Loved : DjBond.Unknown;
+    static DjBond BondOf(UserSession s, Track t) => s.IsFavorite(t) ? DjBond.Loved : DjBond.Unknown;
 
     static DjSong SongOf(Track t) => new(t.Title, t.Artist, t.Album, t.AlbumArtist, t.Year, t.Genre, t.DurationMs, t.Path, t.JellyfinId, t.TrackNo, t.DiscNo);
 

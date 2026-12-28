@@ -88,7 +88,7 @@ public sealed class SessionAskUser(UserSession s, SessionAlexaUser alexa, Func<R
         var lines = new List<string>();
         var plays = MostPlayed(500).ToList().FindIndex(x => x.Path == t.Path);
         lines.Add(plays >= 0 ? $"Among their most played songs (number {plays + 1})" : Heard(t) ? "They have played it before" : "They have never played it before");
-        if (s.Favorites.Any(f => f.Path == t.Path)) lines.Add("It is one of their liked songs");
+        if (s.IsFavorite(t)) lines.Add("It is one of their liked songs");
         try
         {
             if (DjFactsOf.Brainz(t, mb?.Peek(t)) is { } x)

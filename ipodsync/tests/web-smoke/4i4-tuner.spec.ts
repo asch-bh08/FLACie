@@ -123,14 +123,16 @@ test('the dial is in Up next and not on the page with the cover', async ({ page 
 test('Now Playing on a station: ON AIR in the label row, a red circle beside it, whole on every size', async ({ page }) => {
   await open(page, 390, 844); await names(page);
   await page.locator('.tuner-stop').filter({ hasText: 'Lab FM London' }).first().click(); await expect(now(page)).toContainText('ON AIR', { timeout: 15_000 });
-  await page.locator('.player .bar-song').click(); const tag = page.locator('.np-onair-chips .fmt'), dot = page.locator('.np-onair-chips .np-air-dot');
+  await page.locator('.player .bar-song').click(); const tag = page.locator('.np-onair-chips .np-air'), dot = tag.locator('i');
   await expect(tag).toContainText(/^on air/i, { timeout: 15_000 }); await expect(page.locator('.np-live-time')).toHaveCount(0); await expect(page.locator('.ls-cover')).not.toContainText(/live|on air/i);   // said once: nothing on the cover
-  expect(await dot.locator('i').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(229, 72, 77)');
-  expect(await dot.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await tag.evaluate((e) => getComputedStyle(e).backgroundColor));
+  expect(await tag.evaluate((e) => getComputedStyle(e).backgroundColor), 'always red (4t3)').toBe('rgb(229, 72, 77)'); await expect(page.locator('.np-live-top')).toContainText('Lab FM London'); await expect(page.locator('.ls-names .np-live-line')).toHaveCount(0);
   for (const [w, h] of [[320, 568], [390, 844], [820, 1180], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600); await page.screenshot({ path: test.info().outputPath(`air-${w}.png`) });
-    const [a, b] = [(await tag.boundingBox())!, (await dot.boundingBox())!]; expect(Math.abs(a.y - b.y), `${w}: on one line`).toBeLessThan(3); expect(b.x).toBeGreaterThan(a.x + a.width); expect(b.x + b.width).toBeLessThanOrEqual(w);
-    expect(Math.abs(a.height - b.height), `${w}: one height`).toBeLessThan(3);
+    await expect(dot).toBeVisible(); const a = (await tag.boundingBox())!, top = (await page.locator('.np-live-top').boundingBox())!; expect(a.x + a.width, `${w}`).toBeLessThanOrEqual(w); expect(top.x).toBeGreaterThanOrEqual(0); expect(top.x + top.width).toBeLessThanOrEqual(w);
+    // between the top buttons, never on a row of its own; too long for the room there, it slides
+    const close = (await page.getByRole('button', { name: 'Close Now Playing' }).boundingBox())!, tools = (await page.locator('.np .ls-tools').boundingBox())!, mid = top.y + top.height / 2;
+    expect(mid, `${w}: in the buttons' row`).toBeGreaterThan(close.y); expect(mid).toBeLessThan(close.y + close.height); expect(top.x).toBeGreaterThanOrEqual(close.x + close.width); expect(top.x + top.width).toBeLessThanOrEqual(tools.x + 1);
+    const slide = page.locator('.np-live-mq .mq-in'); if (w >= 820) await expect(slide).toHaveCount(0); if (w === 320) { const at = () => slide.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41); await expect.poll(at, { timeout: 12_000 }).toBeLessThan(-20); }
   }
 });
 

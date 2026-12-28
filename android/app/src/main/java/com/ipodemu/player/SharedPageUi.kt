@@ -67,8 +67,8 @@ internal fun SharedScreen(d: Screen.Shared, nav: PlayerNav, snap: PlayerSnap) {
     val actions = listOf(
         PageAction("Shuffle", Glyph.SHUFFLE) { if (plays.isNotEmpty()) app.player.play(plays, plays.indices.random(), true, title) },
         PageAction("Share", Glyph.SHARE) { sendText(ctx, title, "$title: ${d.link}") },   // the same link again, not a new one
-        PageAction("Play next", Glyph.NEXT) { plays.asReversed().forEach { app.player.addNext(it) }; app.ui.say(if (plays.size == 1) "1 song plays next" else "${plays.size} songs play next") },
-        PageAction("Add to queue", Glyph.QUEUE) { plays.forEach { app.player.addToQueue(it) }; app.ui.say("Added “$title” to the queue") },
+        PageAction("Play next", Glyph.NEXT) { app.player.addNext(plays); app.ui.say(if (plays.size == 1) "1 song plays next" else "${plays.size} songs play next") },
+        PageAction("Add to queue", Glyph.QUEUE) { app.player.addToQueue(plays); app.ui.say("Added “$title” to the queue") },
     )
     val more = listOfNotNull(plays.firstOrNull()?.let { primaryArtist(it.artist) }?.takeIf { it.isNotBlank() }?.let { from -> SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { startRadio(app, from, title) } })
     val save: @Composable () -> Unit = {
@@ -77,7 +77,7 @@ internal fun SharedScreen(d: Screen.Shared, nav: PlayerNav, snap: PlayerSnap) {
             if (done != null) nav.push(Screen.Detail(DetailKind.USER, done))
             else {
                 val pl = app.userData.createPlaylist(SharedSongs.freeName(title, app.userData.playlists.map { it.name }))
-                songs.here.forEach { app.userData.addToPlaylist(pl.id, it.path) }
+                app.userData.addToPlaylist(pl.id, songs.here.map { it.path })
                 saved = pl.id; app.ui.say("Added “${pl.name}” to your playlists")
             }
         }, icon = if (done != null) Glyph.CHECK else Glyph.PLUS)

@@ -62,9 +62,17 @@ class UserData(dir: File) {
     var rev by mutableIntStateOf(0)
         private set
 
+    /** As [rev], without what only listening changes (play counts, the history): a playlist's or the liked songs' page is worked out again by it, not at every
+     *  song that starts (4l1). */
+    var listsRev by mutableIntStateOf(0)
+        private set
+
     /** Star ratings (see [RatingStore]); [onRated] lets the app write a rating to Jellyfin. Made before load() runs: declared below it, it was
      * still null there, load() gave up at its first line, and nothing saved came back at a restart (13 to 25 Oct). */
     val ratings = RatingStore()
+
+    /** The likes by title and artist ([LikeIndex]); above load(), which may already ask. */
+    private val likes = LikeIndex()
 
     init { load() }
 
@@ -86,7 +94,7 @@ class UserData(dir: File) {
     }
     private val trackKeys = HashMap<String, String>()
     fun isFavorite(t: Track) = storedFavorite(t) != null
-    private fun storedFavorite(t: Track) = FavoriteMatch.storedFor(t.path, t.matchKey, favorites, meta)
+    private fun storedFavorite(t: Track) = likes.storedFor(t.path, t.matchKey, favorites, meta)
     /** A song's heart: takes away the favourite it stands for (whichever device's path it is kept under), else adds this one. */
     /** Says what a heart did (set by the app: the same words as FLACie Web, owner, 26 Nov). */
     var say: ((String, () -> Unit) -> Unit)? = null
@@ -104,7 +112,8 @@ class UserData(dir: File) {
     }
     /** Every heart on screen follows a change, including songs matched to another device's favourite by title and artist. */
     private fun refreshFavStates() {
-        for ((p, s) in favStates) s.value = FavoriteMatch.storedFor(p, trackKeys[p] ?: "", favorites, meta) != null
+        likes.changed()
+        for ((p, s) in favStates) s.value = likes.storedFor(p, trackKeys[p] ?: "", favorites, meta) != null
     }
 
     /** A heart or a playlist change, for the listening log: the kind, the song's path and the playlist's id. */
@@ -143,13 +152,13 @@ class UserData(dir: File) {
         plays[path] = (plays[path] ?: 0) + 1
         recents.remove(path); recents.add(0, path); recentAt[path] = System.currentTimeMillis()
         while (recents.size > 120) recents.removeAt(recents.lastIndex)
-        changed(sync = false)
+        changed(sync = false, heard = true)
     }
 
     /** A play is over: [heard] and [length] in seconds, for PlayCounts. */
     fun recordHeard(key: String, heard: Double, length: Double, at: Long = System.currentTimeMillis()) {
         synchronized(playLog) { playLog.add(PlayRecord(key, heard, length, at)); if (playLog.size > PLAY_LOG_MAX) playLog.subList(0, playLog.size - PLAY_LOG_MAX).clear() }
-        changed(sync = false)
+        changed(sync = false, heard = true)
     }
 
     fun createPlaylist(name: String, first: String? = null): UserPlaylist {
@@ -164,8 +173,11 @@ class UserData(dir: File) {
     /** The playlist [id] when it is this person's to change. Somebody else's is not: a change to it stayed on this account alone, while the shelf says only they can change it (2d1, 25 Dec). */
     private fun own(id: String): UserPlaylist? = playlists.firstOrNull { it.id == id && !it.theirs }
 
-    fun addToPlaylist(id: String, path: String) {
-        own(id)?.let { if (path !in it.paths) { it.paths.add(path); listened(ListenKind.PLAYLIST_ADD, path, it.jfId ?: it.id) }; it.mtime = System.currentTimeMillis(); changed() }
+    fun addToPlaylist(id: String, path: String) = addToPlaylist(id, listOf(path))
+    /** Several songs, as one change: the ones already in it are left where they are (4l1: every song was a change of its own, looked for in the whole list). */
+    fun addToPlaylist(id: String, paths: List<String>) {
+        if (paths.isEmpty()) return
+        own(id)?.let { val have = it.paths.toHashSet(); for (path in paths) if (have.add(path)) { it.paths.add(path); listened(ListenKind.PLAYLIST_ADD, path, it.jfId ?: it.id) }; it.mtime = System.currentTimeMillis(); changed() }
     }
 
     /** A song taken out of a playlist page that is not gone yet: it stays pending for [UNDO_MS] so Undo brings it back untouched, then the removal is applied. */
@@ -179,19 +191,19 @@ class UserData(dir: File) {
         commitPending()
         val path = own(id)?.paths?.getOrNull(index) ?: return null
         val pr = PendingRemoval(id, path, index)
-        pending = pr; rev++
+        pending = pr; rev++; listsRev++
         pendingHandler.postDelayed({ if (pending === pr) commitPending() }, UNDO_MS)
         return path
     }
     /** Undo: the song was never taken out. */
-    fun cancelRemoval() { if (pending != null) { pending = null; rev++ } }
+    fun cancelRemoval() { if (pending != null) { pending = null; rev++; listsRev++ } }
     /** Applies the pending removal now (the time is up, or another edit is about to happen). */
     fun commitPending() {
         val pr = pending ?: return
         pending = null
         playlists.firstOrNull { it.id == pr.playlistId }?.let { p ->
             val i = removalIndex(p.paths, pr.index, pr.path)
-            if (i >= 0) { p.paths.removeAt(i); p.mtime = System.currentTimeMillis(); changed() } else rev++
+            if (i >= 0) { p.paths.removeAt(i); p.mtime = System.currentTimeMillis(); changed() } else { rev++; listsRev++ }
         }
     }
     /** The songs of a playlist as the page shows them: the one with a pending removal is already out of sight. */
@@ -273,7 +285,7 @@ class UserData(dir: File) {
         val was = favorites.toList(); val now = System.currentTimeMillis()
         for (p in was) { val m = meta[p]; favGone.add(0, FavoriteSync.Fav(p, m?.first ?: "", m?.second ?: "", now)); favStates[p]?.value = false }
         while (favGone.size > FavoriteSync.KEEP_REMOVALS) favGone.removeAt(favGone.size - 1)
-        favorites.clear(); favAt.clear()
+        favorites.clear(); favAt.clear(); likes.changed()
         changed(); onFavoritesChanged?.invoke()
         return was
     }
@@ -282,6 +294,7 @@ class UserData(dir: File) {
     fun restoreFavorites(paths: List<String>) {
         val now = System.currentTimeMillis()
         for (p in paths) { favorites.add(p); favAt[p] = now; favStates[p]?.value = true }
+        likes.changed()
         changed(); onFavoritesChanged?.invoke()
     }
 
@@ -340,7 +353,7 @@ class UserData(dir: File) {
         // emptied lists (4k3). What was on its way in or out belongs to the person before ([person]).
         person++; kept.discard()
         favorites.clear(); favAt.clear(); favGone.clear(); playlists.clear(); recents.clear(); recentAt.clear(); downloads.clear(); plays.clear(); synchronized(playLog) { playLog.clear() }; meta.clear()
-        deletedPlaylists.clear(); deletedPlaylistJf.clear(); ratings.load(null); held.clear()
+        likes.forget(); deletedPlaylists.clear(); deletedPlaylistJf.clear(); ratings.load(null); held.clear()
         favStates.values.forEach { it.value = false }
         changed(sync = false)
     }
@@ -358,7 +371,7 @@ class UserData(dir: File) {
         changed(sync = false)
     }
 
-    private fun changed(sync: Boolean = true) { rev++; save(); if (sync) onChanged?.invoke() }
+    private fun changed(sync: Boolean = true, heard: Boolean = false) { rev++; if (!heard) listsRev++; save(); if (sync) onChanged?.invoke() }
 
     private fun load() {
         try {
@@ -419,28 +432,42 @@ class UserData(dir: File) {
         savePending = true
         val write = Runnable {
             savePending = false
-            val o = try {
-                JSONObject().also { o ->
-                    o.put("fav", JSONArray(favorites.toList()))
-                    o.put("favat", JSONObject().also { m -> favAt.toMap().forEach { (k, v) -> m.put(k, v) } })
-                    o.put("favgone", JSONArray().also { a -> favGone.toList().forEach { g -> a.put(JSONObject().put("p", g.p).put("t", g.t).put("a", g.a).put("w", g.w)) } })
-                    o.put("ratings", ratings.toJson())
-                    o.put("recent", JSONArray(recents.toList()))
-                    o.put("recentat", JSONObject().also { m -> recentAt.toMap().forEach { (k, v) -> m.put(k, v) } })
-                    o.put("dl", JSONArray().also { a -> downloads.toList().forEach { d -> a.put(JSONObject().put("a", d.artist).put("t", d.title).put("al", d.album).put("p", d.path).put("w", d.time).put("s", d.source)) } })
-                    o.put("plays", JSONObject().also { p -> plays.toMap().forEach { (k, v) -> p.put(k, v) } })
-                    o.put("playlog", JSONArray().also { a -> synchronized(playLog) { playLog.toList() }.forEach { r -> a.put(JSONArray().put(r.key).put(r.heard).put(r.length).put(r.at)) } })
-                    o.put("lists", JSONArray().also { a -> playlists.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", JSONArray(it.paths.toList())).put("m", it.mtime).put("jf", it.jfId ?: "").put("pub", it.pub).put("with", JSONArray(it.with)).put("theirs", it.theirs).put("tome", it.toMe)) } })
-                    o.put("meta", JSONObject().also { m -> meta.toMap().forEach { (k, v) -> m.put(k, JSONArray().put(v.first).put(v.second)) } })
-                    o.put("deleted", JSONArray(deletedPlaylists.toList()))
-                    o.put("deljf", JSONArray(deletedPlaylistJf.toList()))
-                }
-            } catch (_: Exception) { return@Runnable }
             val whose = person
-            ioThread.execute { try { if (whose == person) kept.write(o.toString()) } catch (_: Exception) {} }
+            val text = try { copied() } catch (_: Exception) { return@Runnable }
+            ioThread.execute { try { val t = text(); if (whose == person) kept.write(t) } catch (_: Exception) {} }
         }
         main?.postDelayed(write, 800) ?: write.run()
     }
+
+    /** Everything here copied now, on the thread that changes it; the text is made of the copies when it is asked for, on the writer's thread (4l1: made on
+     *  the main thread, it held up a frame at every song start and every heart, the longer the bigger the library). */
+    private fun copied(): () -> String {
+        val fav = favorites.toList(); val favatNow = favAt.toMap(); val gone = favGone.toList(); val rated = ratings.copied()
+        val recent = recents.toList(); val recentatNow = recentAt.toMap(); val dl = downloads.toList(); val playsNow = plays.toMap()
+        val log = synchronized(playLog) { playLog.toList() }; val names = meta.toMap()
+        val lists = playlists.map { UserPlaylist(it.id, it.name, it.paths.toMutableList(), it.mtime, it.jfId, it.pub, it.with, it.theirs, it.toMe) }
+        val deleted = deletedPlaylists.toList(); val deljf = synchronized(deletedPlaylistJf) { deletedPlaylistJf.toList() }
+        return {
+            JSONObject().also { o ->
+                o.put("fav", JSONArray(fav))
+                o.put("favat", JSONObject().also { m -> favatNow.forEach { (k, v) -> m.put(k, v) } })
+                o.put("favgone", JSONArray().also { a -> gone.forEach { g -> a.put(JSONObject().put("p", g.p).put("t", g.t).put("a", g.a).put("w", g.w)) } })
+                o.put("ratings", rated.toJson())
+                o.put("recent", JSONArray(recent))
+                o.put("recentat", JSONObject().also { m -> recentatNow.forEach { (k, v) -> m.put(k, v) } })
+                o.put("dl", JSONArray().also { a -> dl.forEach { d -> a.put(JSONObject().put("a", d.artist).put("t", d.title).put("al", d.album).put("p", d.path).put("w", d.time).put("s", d.source)) } })
+                o.put("plays", JSONObject().also { p -> playsNow.forEach { (k, v) -> p.put(k, v) } })
+                o.put("playlog", JSONArray().also { a -> log.forEach { r -> a.put(JSONArray().put(r.key).put(r.heard).put(r.length).put(r.at)) } })
+                o.put("lists", JSONArray().also { a -> lists.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", JSONArray(it.paths)).put("m", it.mtime).put("jf", it.jfId ?: "").put("pub", it.pub).put("with", JSONArray(it.with)).put("theirs", it.theirs).put("tome", it.toMe)) } })
+                o.put("meta", JSONObject().also { m -> names.forEach { (k, v) -> m.put(k, JSONArray().put(v.first).put(v.second)) } })
+                o.put("deleted", JSONArray(deleted))
+                o.put("deljf", JSONArray(deljf))
+            }.toString()
+        }
+    }
+
+    // the likes' keys, worked out before the first list asks for a heart (on the writer's thread: the start waits for this class, not for them)
+    init { val named = favorites.mapNotNull { p -> meta[p]?.let { p to it } }; if (named.isNotEmpty()) ioThread.execute { likes.warm(named) } }
 }
 
 /** One finished download (see UserData.downloads); [path] is empty for a Lidarr grab, which arrives through Jellyfin later. */

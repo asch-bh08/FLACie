@@ -329,7 +329,7 @@ private fun PickedActions(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, 
     Actions {
         Act(Glyph.SHUFFLE, "Shuffle", off = none) { shuffleTile(app, tile) }
         Act(Glyph.NEXT, "Play next", off = none) {
-            HomeTop.playsNext(tile, all).asReversed().forEach { app.player.addNext(it) }; app.ui.say("“${tile.title}” plays next")
+            app.player.addNext(HomeTop.playsNext(tile, all)); app.ui.say("“${tile.title}” plays next")
         }
         Act(Glyph.PLAY, "Play", primary = true, off = none) { playTile(app, tile) }
         (openOf(tile, nav) ?: page)?.let { if (all.size > 1 && HomeTop.playsNext(tile, all).size == 1) Act(Glyph.ALBUM, "Album", onClick = it) else Act(Glyph.CHEVRON, "See all", onClick = it) }

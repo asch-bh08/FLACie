@@ -313,7 +313,9 @@ class JellyfinConnect(private val app: App) {
         val from = (all.indexOf(cur).coerceAtLeast(0) - 5).coerceAtLeast(0)
         val ids = all.drop(from).take(100)
         val pos = withContext(Dispatchers.Main) { p.positionMs }
-        val sent = postNow("/Sessions/${s.id}/Playing?PlayCommand=PlayNow&ItemIds=${ids.joinToString(",")}&StartIndex=${ids.indexOf(cur).coerceAtLeast(0)}&StartPositionTicks=${pos * 10_000}", null)
+        // a press is not left without an answer on a slow line (as [take])
+        val slow = scope.launch { delay(500); withContext(Dispatchers.Main) { app.ui.say("Sending to ${s.device}…", glyph = com.ipodemu.player.Glyph.DEVICES) } }
+        val sent = try { postNow("/Sessions/${s.id}/Playing?PlayCommand=PlayNow&ItemIds=${ids.joinToString(",")}&StartIndex=${ids.indexOf(cur).coerceAtLeast(0)}&StartPositionTicks=${pos * 10_000}", null) } finally { slow.cancel() }
         // it stops here only once the other device has it, as on the web
         withContext(Dispatchers.Main) { if (sent) { p.pause(); app.ui.say("Playing on ${s.device}", glyph = com.ipodemu.player.Glyph.DEVICES) } else app.ui.say("Couldn't reach ${s.device}. It's still playing here.", warn = true) }
         delay(1200); loadSessions()
@@ -399,8 +401,8 @@ class JellyfinConnect(private val app: App) {
         withContext(Dispatchers.Main) {
             val p = app.player
             when (d.optString("PlayCommand")) {
-                "PlayNext" -> tracks.reversed().forEach { p.addNext(it) }
-                "PlayLast" -> tracks.forEach { p.addToQueue(it) }
+                "PlayNext" -> p.addNext(tracks)
+                "PlayLast" -> p.addToQueue(tracks)
                 else -> p.playFrom(tracks, d.optInt("StartIndex").coerceIn(0, tracks.lastIndex), d.optLong("StartPositionTicks") / 10_000)
             }
         }

@@ -1783,7 +1783,7 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
                 var sourceFilter by androidx.compose.runtime.saveable.rememberSaveable(kind) { androidx.compose.runtime.mutableStateOf(OneLibrary.sourceOf(kind)) }
                 val libRev = LocalLibRev.current
                 // (sorted again when the songs change, not at each tick of a download; Most played also when the library reports, as it did)
-                val allSongs = remember(sort, lib.songs(), if (sort == 3) libRev else 0) { sortedSongs(lib, app.userData, sort) }
+                val allSongs = rememberSorted(lib, app.userData, sort, if (sort == 3) libRev else 0)
                 // Offline only: just the songs kept on this phone (they play without a connection)
                 var offlineOnly by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
                 val offlineRev = if (offlineOnly) app.offline.stateRev else 0
@@ -2065,12 +2065,12 @@ private fun SelectBar(songs: List<Track>, nav: PlayerNav, modifier: Modifier, al
                 askQuality(app, nav, songs.size) { k -> val n = app.offline.keep(songs, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k)
                 app.ui.say(if (n > 0) PickSet.summary(n, 0) else "Already on this phone, or not downloadable", warn = n == 0); done() }
             }, icon = Glyph.DOWNLOADED)
-            DesignChip("Play next", false, { if (songs.isNotEmpty()) { songs.asReversed().forEach { app.player.addNext(it) }; app.ui.say("${n(songs.size)} play next"); done() } })
-            DesignChip("Add to queue", false, { if (songs.isNotEmpty()) { songs.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${n(songs.size)} to the queue"); done() } })
+            DesignChip("Play next", false, { if (songs.isNotEmpty()) { app.player.addNext(songs); app.ui.say("${n(songs.size)} play next"); done() } })
+            DesignChip("Add to queue", false, { if (songs.isNotEmpty()) { app.player.addToQueue(songs); app.ui.say("Added ${n(songs.size)} to the queue"); done() } })
             DesignChip("Add to playlist", false, {
                 if (songs.isEmpty()) return@DesignChip
                 nav.sheet = SheetSpec("Add ${n(songs.size)} to", null, com.ipodemu.library.SharedWithYou.editable(shownPlaylists(app)).map { pl ->
-                    SheetItem(pl.name, Glyph.LIST) { songs.forEach { app.userData.addToPlaylist(pl.id, it.path) }; app.ui.say("Added ${n(songs.size)} to ${pl.name}"); done() }
+                    SheetItem(pl.name, Glyph.LIST) { app.userData.addToPlaylist(pl.id, songs.map { it.path }); app.ui.say("Added ${n(songs.size)} to ${pl.name}"); done() }
                 })
             })
             DesignChip("Share", false, { if (songs.isNotEmpty()) { shareSongs(app, if (songs.size == 1) "song" else "songs", if (songs.size == 1) songs[0].title else n(songs.size), songs); done() } })
@@ -2501,7 +2501,9 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     val by = lib.byPath()
     // what the page shows is worked out once per change of the library, the playlists or the downloads, not on every redraw (the page redraws with the
     // player; an album page searched every album each time)
-    val page = remember(d.kind, d.id, libRev, ud.rev) { DetailPage() }
+    // (a song that starts changes the history, which only Recently played shows; an album is the library's alone)
+    val listsRev = if (d.kind == DetailKind.RECENT) ud.rev else ud.listsRev
+    val page = remember(d.kind, d.id, libRev, listsRev) { DetailPage() }
     var title by page::title; var subtitle by page::subtitle; var art by page::art
     // (the mixes Home shows, there at once; opened some other way they are worked out off the main thread. An open mix stays as it is)
     val mix = if (d.kind == DetailKind.MIX) androidx.compose.runtime.produceState(remember(d.id) { com.ipodemu.library.DayMixes.have(app).firstOrNull { it.id == d.id } }, d.id, libRev) {
@@ -2510,7 +2512,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     var tracks by page::tracks
     var userId by page::userId
     // a hand-made playlist's songs, worked out once per change of the library or the playlists (not on every redraw), with the ones this library hasn't got
-    val userSongs = remember(d.kind, d.id, libRev, ud.rev) {
+    val userSongs = remember(d.kind, d.id, libRev, listsRev) {
         val pl = if (d.kind == DetailKind.USER) ud.playlists.firstOrNull { it.id == d.id } else null
         if (pl == null) emptyList<Track>() to emptyList<Pair<String, String>>()
         else ud.visiblePaths(pl.id).mapNotNull { p -> lib.resolve(p, ud.meta[p]) } to
@@ -2655,8 +2657,8 @@ private fun likedActions(app: App, nav: PlayerNav, tracks: List<Track>, title: S
         askQuality(app, nav, tracks.size) { k -> val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline") }
     })
     if (tracks.isEmpty()) return@buildList
-    add(PageAction("Play next", Glyph.NEXT) { tracks.asReversed().forEach { app.player.addNext(it) }; app.ui.say(if (tracks.size == 1) "1 song plays next" else "${tracks.size} songs play next") })
-    add(PageAction("Add to queue", Glyph.QUEUE) { tracks.forEach { app.player.addToQueue(it) }; app.ui.say("Added “$title” to the queue") })
+    add(PageAction("Play next", Glyph.NEXT) { app.player.addNext(tracks); app.ui.say(if (tracks.size == 1) "1 song plays next" else "${tracks.size} songs play next") })
+    add(PageAction("Add to queue", Glyph.QUEUE) { app.player.addToQueue(tracks); app.ui.say("Added “$title” to the queue") })
     // asked first, with Undo, as the web's (1b7)
     add(PageAction("Clear all", Glyph.CLOSE) {
         nav.sheet = SheetSpec("Clear all liked songs?", "${com.ipodemu.library.offline.OfflineMath.songs(tracks.size)}. Every device you're signed in on follows.", listOf(
@@ -2703,8 +2705,8 @@ private fun pageActions(kind: DetailKind, title: String, tracks: List<Track>, na
         importId?.let { id -> add(PageAction("This playlist's downloads", Glyph.IMPORT) { nav.push(Screen.ImportSongs(id)) }) }
         // in More, as the web's card: Play next and Add to queue for the whole page
         if (whole.isNotEmpty()) {
-            add(PageAction("Play next", Glyph.NEXT) { whole.asReversed().forEach { app.player.addNext(it) }; app.ui.say(if (whole.size == 1) "1 song plays next" else "${whole.size} songs play next") })
-            add(PageAction("Add to queue", Glyph.QUEUE) { whole.forEach { app.player.addToQueue(it) }; app.ui.say("Added “$title” to the queue") })
+            add(PageAction("Play next", Glyph.NEXT) { app.player.addNext(whole); app.ui.say(if (whole.size == 1) "1 song plays next" else "${whole.size} songs play next") })
+            add(PageAction("Add to queue", Glyph.QUEUE) { app.player.addToQueue(whole); app.ui.say("Added “$title” to the queue") })
         }
     }
     val radioFrom = if (kind == DetailKind.ARTIST) title else tracks.firstOrNull()?.let { com.ipodemu.library.primaryArtist(it.albumArtist.ifEmpty { it.artist }) }
@@ -4670,10 +4672,26 @@ fun CountChevron(count: Int) {
 
 val SORTS = listOf("A-Z", "Artist", "Recent", "Most played")
 
-fun sortedSongs(lib: com.ipodemu.library.Library, ud: com.ipodemu.library.UserData, sort: Int): List<Track> = when (sort) {
+/** [sortedSongs], sorted off the main thread: the press on Sort shows its new word in the next frame and the songs follow when they are in order, the old ones
+ *  staying till then (4l1: with 14,000 songs the press showed nothing until the sorting was done). Only the page's first look sorts at once. */
+@Composable
+private fun rememberSorted(lib: com.ipodemu.library.Library, ud: com.ipodemu.library.UserData, sort: Int, rev: Int): List<Track> {
+    val songs = lib.songs()
+    var shown by remember { androidx.compose.runtime.mutableStateOf(sortedSongs(lib, ud.plays, sort)) }
+    val first = remember { Triple(sort, songs, rev) }; val sorted = remember { booleanArrayOf(false) }
+    LaunchedEffect(sort, songs, rev) {
+        if (!sorted[0] && first.first == sort && first.second === songs && first.third == rev) return@LaunchedEffect
+        sorted[0] = true
+        val plays = if (sort == 3) ud.plays.toMap() else emptyMap()
+        shown = if (sort == 0) songs else withContext(Dispatchers.Default) { sortedSongs(lib, plays, sort) }
+    }
+    return if (sort == 0) songs else shown
+}
+
+fun sortedSongs(lib: com.ipodemu.library.Library, plays: Map<String, Int>, sort: Int): List<Track> = when (sort) {
     1 -> songsByArtist(lib.songs())
     2 -> lib.recentSongs(Int.MAX_VALUE)
-    3 -> lib.songs().sortedByDescending { ud.plays[it.path] ?: 0 }.filter { (ud.plays[it.path] ?: 0) > 0 }.ifEmpty { lib.songs() }
+    3 -> lib.songs().sortedByDescending { plays[it.path] ?: 0 }.filter { (plays[it.path] ?: 0) > 0 }.ifEmpty { lib.songs() }
     else -> lib.songs()
 }
 
@@ -5249,7 +5267,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
     val libRev = rememberLibRev(lib)
     val pl = ud.playlists.firstOrNull { it.id == id }
     val theirs = pl?.theirs == true
-    val tracks = remember(id, libRev, ud.rev) { ud.visiblePaths(id).mapNotNull { p -> lib.resolve(p, ud.meta[p]) } }
+    val tracks = remember(id, libRev, ud.listsRev) { ud.visiblePaths(id).mapNotNull { p -> lib.resolve(p, ud.meta[p]) } }
     // a copy of the order that follows the finger, keyed by song so the row being dragged keeps its gesture as it changes place
     var order by remember(tracks) { mutableStateOf(tracks.withIndex().map { (k, t) -> "${t.path}#$k" to t }) }
     var dragKey by remember { mutableStateOf<String?>(null) }

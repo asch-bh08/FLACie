@@ -109,10 +109,10 @@
     if (r.width > 60 && r.height > 40) seen.set(key, { sheet, w: r.width, h: r.height, x: sheet ? r.left : r.right - a.right, y: sheet ? innerHeight - r.bottom : r.top >= a.top ? r.top - a.bottom : null, up: a.top - r.bottom });
     try { localStorage.setItem(KEEP, JSON.stringify([...seen].slice(-40))); } catch { }
   };
-  const plain = (b) => innerWidth <= 760 ? { sheet: true, w: innerWidth, h: Math.min(420, innerHeight * .5), x: 0, y: 0 } : { sheet: false, w: Math.max(220, b.offsetWidth), h: 236, x: b.matches("[aria-haspopup=listbox]") ? Math.max(220, b.offsetWidth) - b.offsetWidth : 0, y: 6, up: 6 };
+  const plain = (b) => innerWidth <= 760 ? { sheet: true, w: innerWidth, h: Math.min(420, innerHeight * .5), x: 0, y: 0 } : { sheet: false, w: Math.max(b.matches("[aria-haspopup=dialog]") ? 320 : 220, b.offsetWidth), h: 236, x: b.matches("[aria-haspopup=listbox]") ? Math.max(220, b.offsetWidth) - b.offsetWidth : 0, y: b.getBoundingClientRect().top > innerHeight * .6 ? null : 6, up: 6 };
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest(BTN); gone(); if (!b || b.disabled || b.getAttribute("aria-expanded") !== "false") return;
-    const key = keyOf(b), open = () => b.getAttribute("aria-expanded") === "true", k = seen.get(key) || (b.matches("[aria-haspopup=dialog]") ? null : plain(b));
+    const key = keyOf(b), open = () => b.getAttribute("aria-expanded") === "true", k = seen.get(key) || plain(b);
     // gone in the very frame the real one comes in; learnt once its opening move is over
     mo = new MutationObserver(() => { if (!b.isConnected) return gone(); if (!open()) return; gone(); setTimeout(() => { if (b.isConnected && open()) learn(b, key); }, 600); });
     mo.observe(b, { attributes: true, attributeFilter: ["aria-expanded"] }); end = setTimeout(gone, 6000);
@@ -124,6 +124,21 @@
       for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i"));
       document.body.append(g);
     }
+  }, true);
+  // and a button that does not say so but brought a dialog last time (What's this song?, Share): the dialog's empty shape where it stood
+  addEventListener("click", (e) => {
+    const b = e.target instanceof Element && e.target.closest("button"); if (!b || b.disabled || b.matches("[aria-haspopup], [aria-expanded], [data-np], [data-key], .scrim, .np *, .retro *, .ipod-dock *") || !("live" in document.documentElement.dataset)) return;
+    const key = "dialog|" + (b.getAttribute("aria-label") || b.textContent).trim().slice(0, 40) + "|" + (innerWidth > 760), k = seen.get(key), DLG = "[role=dialog]:not(.np, .dj-pop, .m-ghost, [hidden])", had = new Set(document.querySelectorAll(DLG));
+    if (had.size) return;
+    const there = () => [...document.querySelectorAll(DLG)].find((d) => d.getClientRects().length), save = () => { try { localStorage.setItem(KEEP, JSON.stringify([...seen].slice(-40))); } catch { } };
+    if (k) {
+      const g = ghost = document.createElement("div"), full = k.w >= k.vw * .95 && k.h >= k.vh * .8; g.className = "menu-soon" + (full ? " full" : ""); g.setAttribute("aria-hidden", "true");
+      g.style.cssText = full ? "inset:0" : `left:${Math.max(0, k.x + (innerWidth - k.vw) / 2)}px;top:${Math.max(0, k.y + (innerHeight - k.vh) / 2)}px;width:${Math.min(k.w, innerWidth)}px;height:${Math.min(k.h, innerHeight)}px`;
+      if (!full) for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i")); document.body.append(g);
+    }
+    mo = new MutationObserver(() => { const d = there(); if (!d) return; gone(); setTimeout(() => { if (!d.isConnected) return; const r = d.getBoundingClientRect(); if (r.width > 60 && r.height > 40) { seen.set(key, { x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight }); save(); } }, 600); });
+    // (it did not come this time: not promised again)
+    mo.observe(document.body, { childList: true, subtree: true }); end = setTimeout(() => { gone(); if (seen.delete(key)) save(); }, 3000);
   }, true);
   for (const ev of ["pagehide", "resize"]) addEventListener(ev, gone); addEventListener("keydown", (e) => { if (e.key === "Escape") gone(); });
   addEventListener("pointerdown", (e) => { if (ghost) ghost.remove(); }, true);
@@ -205,12 +220,13 @@ addEventListener("click", (e) => {
   const was = i.value; i.value = ""; setTimeout(() => { if (b.isConnected && !i.value && document.activeElement !== i) i.value = was; }, 6000);
 }, true);
 
-// ---- the menu at the side folds to its icons and back in the press itself (4u1) ----
+// ---- a button that only turns one class of a big part does it in the press itself (4u1): the menu at the side folds to its icons, Now Playing's sides change places ----
 addEventListener("click", (e) => {
-  const app = e.target instanceof Element && e.target.closest(".top-burger") && document.querySelector(".app"); if (!app || !("live" in document.documentElement.dataset)) return;
-  const was = app.className; app.classList.toggle("collapsed"); const now = app.className;
-  const mo = new MutationObserver(() => { mo.disconnect(); clearTimeout(t); }), t = setTimeout(() => { mo.disconnect(); if (app.className === now) app.className = was; }, 6000);
-  mo.observe(app, { attributes: true, attributeFilter: ["class"] }); mo.takeRecords();
+  const FLIPS = [[".top-burger", ".app", "collapsed"], [".np-swap", ".np", "swapped"]];
+  const hit = e.target instanceof Element && FLIPS.find(([b]) => e.target.closest(b)), el = hit && document.querySelector(hit[1]); if (!el || !("live" in document.documentElement.dataset)) return;
+  const was = el.className; el.classList.toggle(hit[2]); const now = el.className;
+  const mo = new MutationObserver(() => { mo.disconnect(); clearTimeout(t); }), t = setTimeout(() => { mo.disconnect(); if (el.className === now) el.className = was; }, 6000);
+  mo.observe(el, { attributes: true, attributeFilter: ["class"] });
 }, true);
 
 // ---- Up next: a song moved or taken out stands at its new place in the same frame (4u1) ----
@@ -228,12 +244,18 @@ addEventListener("click", (e) => {
       const li = all.find((x) => !out.has(x) && x.querySelector(op.act)?.getAttribute("aria-label") === op.label), i = order.indexOf(li); if (i < 0) continue; order.splice(i, 1);
       if (op.act === ".q-remove") out.add(li); else order.splice(op.act === ".q-top" ? 0 : Math.max(0, i + (op.act === ".q-up" ? -1 : 1)), 0, li);
     }
-    const top = all.map((x) => x.offsetTop);
+    const top = all.map((x) => x.offsetTop); st.order = order; st.top = new Map(all.map((x, i) => [x, top[i]]));
     order.forEach((x, i) => { const by = top[i] - top[all.indexOf(x)]; if (by) { x.dataset.moved = ""; x.style.transform = `translateY(${by}px)`; } }); for (const x of out) x.dataset.gone = "";
     setTimeout(() => window.flacieMotion?.still?.());
   };
+  // an answer that comes while the rows still glide: each song goes on from where it is, in the row that is now its own
+  const glide = () => {
+    const now = rows(st.list), from = (st.order || []).map((x) => x.isConnected && x.dataset.moved !== undefined ? st.top.get(x) + new DOMMatrix(getComputedStyle(x).transform).m42 : null);
+    clear(st.list);
+    from.forEach((y, i) => { const by = y === null || !now[i] ? 0 : y - now[i].offsetTop; if (Math.abs(by) > 1) now[i].animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.2, .8, .2, 1)" }); });
+  };
   const said = () => {
-    const now = names(st.list); if (now === st.names) return; st.names = now;
+    const now = names(st.list); if (now === st.names) return; st.names = now; glide();
     st.ops.shift(); clearTimeout(st.t); st.t = setTimeout(end, WAIT);
     while (st.ops.length) {
       const op = st.ops[0], b = [...st.list.querySelectorAll(op.act)].find((x) => x.getAttribute("aria-label") === op.label);

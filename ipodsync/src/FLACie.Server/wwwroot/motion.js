@@ -295,7 +295,7 @@
   let came = false, coming = null;   // something of the new page is in
   const pageMove = (from, url, back) => {
     coming?.disconnect(); came = false; const area = live();
-    if (area) { coming = new MutationObserver(() => { came = true; coming.disconnect(); }); coming.observe(area, { childList: true, subtree: true, characterData: true }); }
+    if (area) { const asked = performance.now(); coming = new MutationObserver(() => { came = true; M.pageMs = performance.now() - asked; coming.disconnect(); }); coming.observe(area, { childList: true, subtree: true, characterData: true }); }
     if (retro(from) || retro(location.pathname)) { heroFrom = null; drop(); return; }
     lit(); if (vtOK() && !shown) keepSoon(url); else keep(url, high);
     const hero = heroFrom && performance.now() - heroAt < 1500 && visible(heroFrom) ? heroFrom : null;
@@ -317,7 +317,7 @@
         const f = !here && !ready && frame(card); if (f && offer(at(), back, f)) { ready = true; M.frames = (M.frames || 0) + 1; tint(f, card); }
       }
       if (!ready && !came) {
-        const here = await new Promise(r => { const t0 = performance.now(), see = () => came ? r(true) : performance.now() - t0 > 160 ? r(false) : setTimeout(see, 8); see(); }), s = !here && shape(at().split("?")[0]);
+        const here = await new Promise(r => { const t0 = performance.now(), see = () => came ? r(true) : performance.now() - t0 > (M.pageMs > 200 ? 0 : 160) ? r(false) : setTimeout(see, 8); see(); }), s = !here && shape(at().split("?")[0]);
         if (s && offer(at(), back, s)) { ready = true; M.shapes = (M.shapes || 0) + 1; }
       }
       if (shown && card && !shown.frame && pages.get(at())?.ahead) tint(shown.copy, card);
@@ -368,8 +368,31 @@
   // Now Playing grows out of what opened it (owner, 10 and 13 Dec, and 17 Dec, 1x3: "…", "…"): the bar itself stretches up to fill the screen, the chip itself spreads out
   // from the top, the cover and the title going from their small places to their big ones inside it. Before, the browser's page picture did the move,
   // so only the small cover was seen to grow, out of the bar's left corner, and the chip had no opening of its own at all. The page behind sinks back
+  // The server brings the player; on a slow line that took most of a second in which only the page sank back. So the growing starts in the press, with the empty
+  // sleeve and the song's cover on it, and the real player takes over where that has come to (4u1)
+  const NP_AT = "flacie.npcover", npKind = () => innerWidth + "x" + innerHeight;
+  let sleeve = null;
+  const sleeveGone = () => { if (!sleeve) return; clearTimeout(sleeve.end); sleeve.box.remove(); sleeve = null; };
+  const npSleeve = (r, cover, img) => {
+    sleeveGone(); if (!("live" in root.dataset)) return;
+    const box = document.createElement("div"); box.className = "np-soon"; box.setAttribute("aria-hidden", "true"); document.body.append(box);
+    const n = box.getBoundingClientRect(), o = { duration: 560, easing: "cubic-bezier(.35, .05, .1, 1)", fill: "backwards" }, px = v => Math.max(0, v).toFixed(1) + "px";
+    let to = null; try { const k = JSON.parse(localStorage.getItem(NP_AT) || "null"); if (k?.kind === npKind()) to = k; } catch { }
+    if (cover && img && to) {
+      const c = img.cloneNode(); c.removeAttribute("id"); c.className = ""; c.alt = ""; c.style.cssText = `left:${to.x - n.left}px;top:${to.y - n.top}px;width:${to.w}px;height:${to.h}px;border-radius:${to.round}`; box.append(c);
+      if (on()) c.animate([{ transformOrigin: "0 0", transform: `translate(${cover.left - to.x}px, ${cover.top - to.y}px) scale(${cover.width / to.w})` }, { transformOrigin: "0 0", transform: "none" }], o);
+    }
+    if (on() && r.width) box.animate([{ clipPath: `inset(${px(r.top - n.top)} ${px(n.right - r.right)} ${px(n.bottom - r.bottom)} ${px(r.left - n.left)} round 20px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], o);
+    sleeve = { box, at: performance.now(), end: setTimeout(sleeveGone, 6000) };
+  };
+  const npLearn = () => setTimeout(() => {
+    const c = npCover(); if (!c || !document.querySelector(".np:not(.closing)")) return; const b = c.getBoundingClientRect();
+    try { localStorage.setItem(NP_AT, JSON.stringify({ kind: npKind(), x: b.left, y: b.top, w: b.width, h: b.height, round: getComputedStyle(c).borderRadius })); } catch { }
+  }, 1200);
+  addEventListener("keydown", e => { if (e.key === "Escape") sleeveGone(); }, true);
   const npOpen = src => {
-    if (document.querySelector(".np") || !on()) return;
+    if (document.querySelector(".np")) return;
+    if (!on()) { npSleeve({ width: 0 }, null, null); until(() => !!document.querySelector(".np"), 6000).then(sleeveGone); return; }
     const player = src.closest(".player"), box = (player && player.querySelector(".bar")) || player || src, r = box.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const rect = el => visible(el) ? el.getBoundingClientRect() : null;
@@ -378,25 +401,29 @@
     root.classList.remove("np-unsink"); root.classList.add("np-sink", "np-growing");
     // never leave the page sunk without a player over it (it closed another way, or never opened): checked until it goes
     clearInterval(M.__sinkWatch);
+    const small = src.querySelector(".cover") || (player ? barCover() : null);
+    npSleeve(r, cover, small && [small, ...small.querySelectorAll("img")].reverse().find(x => x.tagName === "IMG" && visible(x)));
     const t0 = performance.now(); let seen = false;
     M.__sinkWatch = setInterval(() => {
       if (document.querySelector(".np")) { seen = true; return; }
-      if (seen || performance.now() - t0 > 1500) { clearInterval(M.__sinkWatch); root.classList.remove("np-growing"); M.npClosing(); }
+      if (seen || performance.now() - t0 > 6000) { clearInterval(M.__sinkWatch); root.classList.remove("np-growing"); M.npClosing(); }
     }, 300);
-    until(() => !!document.querySelector(".np"), 1500).then(ok => {
-      const np = document.querySelector(".np");
+    until(() => !!document.querySelector(".np"), 6000).then(ok => {
+      const np = document.querySelector(".np"), gone = sleeve ? Math.min(560, performance.now() - sleeve.at) : 0;
+      if (ok && np) { npLearn(); if (sleeve) { clearTimeout(sleeve.end); sleeve.end = setTimeout(sleeveGone, 130); } } else sleeveGone();
       if (!ok || !np) { root.classList.remove("np-growing"); return; }
       np.dataset.pulled = "1";   // (its own slide up stays off, also after this)
       const n = np.getBoundingClientRect(), o = { duration: 560, easing: "cubic-bezier(.35, .05, .1, 1)", fill: "backwards" };
       const px = v => Math.max(0, v).toFixed(1) + "px";
       const grow = np.animate([{ clipPath: `inset(${px(r.top - n.top)} ${px(n.right - r.right)} ${px(n.bottom - r.bottom)} ${px(r.left - n.left)} round 20px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], o);
+      grow.currentTime = gone;
       np.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110, easing: "ease-out", fill: "backwards" });
       M.grown = { from: { x: r.left, y: r.top, w: r.width, h: r.height }, at: performance.now() };   // (the tests read it)
       const fly = (el, from, k) => {
         const b = el.getBoundingClientRect(); if (!b.width) return;
         // (from its own middle, not a middle moved to the corner in the keyframes: that kept the whole flight on the page's own thread, 4n4. The same path)
         const s = k || from.width / b.width, [x, y] = getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
-        el.animate([{ transform: `translate(${from.left - b.left + (s - 1) * x}px, ${from.top - b.top + (s - 1) * y}px) scale(${s})` }, { transform: "none" }], o);
+        el.animate([{ transform: `translate(${from.left - b.left + (s - 1) * x}px, ${from.top - b.top + (s - 1) * y}px) scale(${s})` }, { transform: "none" }], o).currentTime = gone;
       };
       const to = npCover(), big = document.querySelector(".np .ls-title h1, .np .ls-title h2");
       if (cover && to) fly(to.closest(".ls-cover") || to, cover);

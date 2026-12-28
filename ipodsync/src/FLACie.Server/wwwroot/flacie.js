@@ -1542,7 +1542,7 @@ window.flacie = (() => {
   const npStep = (withMenu) => {
     if (history.state && history.state.sheet && window.flacieSheetGone && window.flacieSheetGone(withMenu)) history.go(-2); else history.back();
   };
-  const npClosed = () => { if (npRef) try { window.flacieMotion?.npClosing?.(); } catch { } for (const el of document.querySelectorAll(".np.ls")) { el.style.pointerEvents = "none"; if (npRef) { el.classList.add("closing"); setTimeout(() => { if (el.isConnected && !document.body.classList.contains("np-open")) { el.classList.remove("closing"); el.style.pointerEvents = ""; } }, 6000); } }   /* (it goes in this frame: the server's own word for it comes later, 4u1) */ const r = npRef; npRef = null; npPushed = false; document.body.classList.remove("np-open"); if (r) r.invokeMethodAsync("Closed").catch(() => { }); };
+  const npClosed = () => { if (npRef) try { window.flacieMotion?.npClosing?.(); } catch { } for (const el of document.querySelectorAll(".np.ls")) { el.style.pointerEvents = "none"; if (npRef) { el.classList.add("closing"); setTimeout(() => { if (el.isConnected && !document.body.classList.contains("np-open")) { el.classList.remove("closing"); el.style.pointerEvents = ""; for (const a of el.getAnimations()) a.cancel(); } }, 6000); } }   /* (it goes in this frame: the server's own word for it comes later, 4u1) */ const r = npRef; npRef = null; npPushed = false; document.body.classList.remove("np-open"); if (r) r.invokeMethodAsync("Closed").catch(() => { }); };
   // Back onto a "#now-playing" entry (after following a link out of the full-screen player) brings the player back instead of landing on the bare page
   let barRef = null;
   window.addEventListener("popstate", () => {
@@ -1827,6 +1827,8 @@ window.flacie = (() => {
   document.documentElement.addEventListener("click", e => {
     // closing Now Playing needs nobody's word (an open sheet over it on a phone closes first, by the server)
     const shut = e.target.closest?.('.np .ls-glass[aria-label="Close Now Playing"]'); if (shut && npRef && !(document.querySelector(".np.panel-open") && window.flacie.sheetMode())) { e.stopPropagation(); window.flacie.npBack(true); return; }
+    // a link in Now Playing: the player starts to go in the press, the page comes under it (the history and the rest stay the link's own way)
+    const to = e.target.closest?.('.np a[href^="/"]:not([target], [download])'); if (to && npRef && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.defaultPrevented) { const np = to.closest(".np"); try { window.flacieMotion?.npClosing?.(); } catch { } np.classList.add("closing"); setTimeout(() => { if (np.isConnected) { np.classList.remove("closing"); for (const a of np.getAnimations()) a.cancel(); } }, 6000); return; }
     const from = e.target.closest?.(".player .time-restart"); if (from && restart()) { e.stopPropagation(); if (from.firstChild?.nodeType === 3) from.firstChild.nodeValue = "0:00"; return; }
     if (e.target.closest?.(".player .bar-stop") && here() === "all" && !lineDown()) { audio.pause(); const p = document.querySelector(".player"); p.dataset.gone = ""; setTimeout(() => p.removeAttribute("data-gone"), 6000); return; }
     const b = keyOf(e), h = here(), key = b?.dataset.key; if (!b || b.disabled || !h || !audio.src && !pendingLoad || lineDown()) return;

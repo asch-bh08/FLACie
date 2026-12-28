@@ -73,11 +73,13 @@ const press = (page: Page, name: string, at: string) => page.evaluate(async ([na
     const e = (m.target.nodeType === 1 ? m.target : m.target.parentElement) as Element | null, n = m.addedNodes[0] as Element | undefined;
     return `${e?.tagName.toLowerCase()}.${(e?.getAttribute('class') ?? '').split(' ').slice(0, 2).join('.')}${m.attributeName ? '@' + m.attributeName : n ? '+' + (n.getAttribute?.('class') || n.nodeName) : ''}`.slice(0, 90);
   };
+  // (the page's own word for `another song` or `Now Playing opens`: the root element is noisy, these two change the picture)
+  const big = () => ['song-soon', 'np-sink'].filter((c) => document.documentElement.classList.contains(c)).join(); let wasBig = '';
   const noise = new Set<Node>(); let t0 = 0, first: number | null = null, held: number | null = null, what = '';
-  const mo = new MutationObserver((ms) => { for (const m of ms) { if (!t0) { noise.add(m.target); continue; } if (m.attributeName === 'data-wait') { if (m.target === b && b.hasAttribute('data-wait')) held ??= Math.round(performance.now() - t0); continue; } if (first !== null || noise.has(m.target) || (m.target.nodeType === 1 ? m.target as Element : m.target.parentElement)?.closest('time')) continue; first = Math.round(performance.now() - t0); what = say(m); } });
+  const mo = new MutationObserver((ms) => { for (const m of ms) { if (!t0) { noise.add(m.target); continue; } if (m.attributeName === 'data-wait') { if (m.target === b && b.hasAttribute('data-wait')) held ??= Math.round(performance.now() - t0); continue; } if (first === null && m.target === document.documentElement && big() !== wasBig) { first = Math.round(performance.now() - t0); what = 'html: ' + (big() || 'no ' + wasBig); } if (first !== null || noise.has(m.target) || (m.target.nodeType === 1 ? m.target as Element : m.target.parentElement)?.closest('time')) continue; first = Math.round(performance.now() - t0); what = say(m); } });
   mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   await new Promise((r) => setTimeout(r, 400));
-  t0 = performance.now(); b.click();
+  wasBig = big(); t0 = performance.now(); b.click();
   await new Promise((r) => setTimeout(r, 1600)); mo.disconnect();
   return { ms: first as number | null, held: held as number | null, what, gone: !b.isConnected || b.getBoundingClientRect().width < 4 || !!document.querySelector('button.scrim') };
 }, [name, at]);

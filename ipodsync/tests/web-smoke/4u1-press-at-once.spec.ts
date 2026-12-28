@@ -128,7 +128,10 @@ test('a choice in a list, a menu pressed shut, a song taken out of Up next and N
   await page.goto('/artist/Hires%20Lab'); await page.waitForTimeout(1500);
   await page.getByRole('link', { name: /Lab Album/ }).first().click(); await page.locator('.tracks .track-main').first().click();
   await expect(page.locator('.player [data-key=play]')).toHaveAttribute('aria-label', 'Pause'); await page.locator('.player [data-key=play]').click();
-  await page.getByRole('button', { name: 'Open Now Playing' }).first().click(); await expect(page.locator('.np')).toBeVisible();
+  await page.waitForTimeout(600); lag = 500;
+  const opened = await press('.player .bar-song', `[document.querySelectorAll('.np-soon').length, document.querySelectorAll('.np').length]`, 2500);
+  expect(opened.soon, 'the empty sleeve in the press').toEqual([1, 0]); expect(opened.end, 'then the player, and the sleeve is gone').toEqual([0, 1]);
+  expect(opened.all, 'there is never neither').not.toContain('[0,0]'); lag = 0; await page.waitForTimeout(600);
   if (!await page.locator('.q-remove').first().isVisible()) await page.locator('.np').getByRole('button', { name: /up next|queue/i }).first().click();
   await expect(page.locator('.q-remove').nth(2)).toBeVisible(); await page.waitForTimeout(900);
   const names = `[...document.querySelectorAll('.np .q-item')].filter((e) => e.querySelector('.q-remove') && !('gone' in e.dataset)).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((e) => e.querySelector('.q-row b').textContent)`;
@@ -138,6 +141,8 @@ test('a choice in a list, a menu pressed shut, a song taken out of Up next and N
   await page.waitForTimeout(300); expect(await page.evaluate(names), 'both are gone at once').toEqual(before.slice(2));
   await page.waitForTimeout(3500); expect(await page.evaluate(names), 'and those two songs are gone at the server').toEqual(before.slice(2));
 
+  const turned = await press('.np .np-swap', `document.querySelector('.np').classList.contains('swapped')`, 2500);
+  expect(turned.all, 'the sides change places in the press and stay there').toEqual([String(!turned.was)]);
   const shut = await press('.np .ls-glass[aria-label="Close Now Playing"]', `document.querySelectorAll('.np:not(.closing)').length`, 2500);
   expect(shut.all, 'closing from the press on').toEqual(['0']); await expect(page.locator('.np')).toHaveCount(0);
 });

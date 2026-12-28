@@ -3,7 +3,7 @@
   {
    "name": "No small text above big, no cut-off text, one set of buttons, sizes and motion on every page",
    "web": "3t3-text-drawn (shared text sizes), 1z-page-buttons, 1o6-one-colour, 3r6-motion-set, 1z-no-cut-text",
-   "phone": null
+   "phone": "PhoneFitTest 32 of 32 on 28 Dec (text sizes, cut words, overlaps, finger sizes at nine sizes with the biggest letters); pages walk 52293577956 looked at"
   },
   {
    "name": "Features that were unclear say what they do",
@@ -18,7 +18,8 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Pages looked at one by one at phone and PC size in batch 6 and 7; pictures on the Hub under 3r5, 3g7, 3h9, 4d0, 3t0",
-   "phone": null
+   "phone": "Walk 52293577956, 28 Dec: the pictures of its pages, Now Playing and offline looked at, normal and big text: whole, one set of buttons; now only, no before picture"
   }
- ]
+ ],
+ "done": true
 }

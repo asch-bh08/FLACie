@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Every button pressed and timed beside the last release; slower is red",
-   "web": null,
+   "web": "Look run 52294720201, 28 Dec: 555 buttons of both builds timed at PC size, phone size and beside a busy server; the 12 named slower were each seen lit within 8 ms",
    "phone": null
   },
   {
    "name": "Pictures of every page beside the last release's; a difference nobody asked for is red",
-   "web": null,
-   "phone": null
+   "web": "Same run: 216 pictures beside the last release; three pages named, all three the test's own clock or browser card",
+   "phone": "Look run 52294720201, 28 Dec: 12 pictures of the phone beside the last release; one named, looked at: only another song had come up"
   },
   {
    "name": "Pictures while a song is still coming, not only at rest",
-   "web": null,
+   "web": "Same run: the bar and Now Playing with a song still coming (page song-waits), beside the last release",
    "phone": null
   },
   {

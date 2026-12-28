@@ -168,7 +168,7 @@ export function harden({ state, np }) {
     for (const [e, size, was, how] of all) { e.style.setProperty('font-size', `${size * 1.3}px`, 'important'); undo.push(() => e.style.setProperty('font-size', was, how)); }
   } else {
     const LONG = ['The Exceedingly Long Name of a Remastered Anniversary Edition with Every Bonus Track', 'Donaudampfschifffahrtsgesellschaftskapitaen']; let i = 0;
-    for (const e of root.querySelectorAll('h1, h2, h3, [class*=title], [class*=name], [class*=artist], [class*=album], [class*=sub], [class*=meta]')) for (const n of own(e)) {
+    for (const e of root.querySelectorAll('h1, h2, h3, [class*=title], [class*=name], [class*=artist], [class*=album], [class*=sub], [class*=meta]')) if (!e.matches('button, dt, a.btn')) for (const n of own(e)) {   // (a button's or a line's own label is no name from the library: Rename grew to a song's name, 28 Dec)
       const was = n.nodeValue, num = /^\s*\d{1,6}(\s+\p{L}+)?\s*$/u.exec(was);
       if (!num && was.trim().length < 3) continue;
       n.nodeValue = num ? `1234567${num[1] ?? ''}` : LONG[i++ % 2]; undo.push(() => { n.nodeValue = was; });

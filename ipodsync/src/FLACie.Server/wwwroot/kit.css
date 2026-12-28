@@ -346,7 +346,7 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 @media (max-width: 420px) {
   /* the song's length drops out on the narrowest phones so the title and artist get the room; words never break mid-word */
   .track > .track-time { display: none; }
-  .track-main .track-text, .track-main .track-text * { overflow-wrap: normal; word-break: normal; }
+  .track-main .track-text, .track-main .track-text * { overflow-wrap: break-word; word-break: normal; }   /* (a single word longer than the row still goes on below: it ran out of the window, 28 Dec) */
 }
 
 /* artists and genres are lists on phones and grids on PC (plan D7, as the phone app): a small cover beside the name and the count */

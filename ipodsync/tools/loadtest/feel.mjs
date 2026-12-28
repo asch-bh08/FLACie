@@ -104,8 +104,10 @@ export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = co
   const bar = /\. Open Now Playing/, library = async (low) => { const n = await tab('Library', low); tapNode(n); await sleep(700); tapNode(n); await sleep(900); };   // (the second tap: from a page inside it back to its own first page)
   // --page scroll: scrolling alone, split into the app's own work and the drawing (4l1): with animations on, as a phone has it, and on a quarter of the points. On all of them GitHub's
   // emulator needed 600 to 1000 ms to draw one frame of Home by itself, the readings came back empty and the app was no longer in front (26 Dec): that said nothing about the app
-  if (only === 'scroll') {
-    const pages = [['Home', async () => tapNode(await tab('Home', 1000))], ['Songs', async () => { await library(1000); tapNode(await there(/^Songs$/, 125, 1000, true, .5)); }], ['Library', async () => library(1000)]];
+  if (/^scroll/.test(only ?? '')) {
+    const list = (re) => async () => { await library(1000); tapNode(await there(re, 125, 1000, true, .5)); };
+    // --page scroll-more: the other pages with a list (3y8, 28 Dec)
+    const pages = only === 'scroll-more' ? [['Albums', list(/^Albums$/)], ['Artists', list(/^Artists$/)], ['a playlist of 1,500', list(/^Long\b/)], ['Radio', list(/^Stations from your music$/)], ['Settings', async () => tapNode(await tab('Settings', 1000))]] : [['Home', async () => tapNode(await tab('Home', 1000))], ['Songs', async () => { await library(1000); tapNode(await there(/^Songs$/, 125, 1000, true, .5)); }], ['Library', async () => library(1000)]];
     const motion = (on) => sh(['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'].map((k) => `settings put global ${k} ${on}`).join('; '), { quiet: true });
     const front = () => new RegExp(`mCurrentFocus=.*${pkg.replace(/\./g, '\\.')}/`).test(sh('dumpsys window | grep mCurrentFocus', { quiet: true }));
     try {

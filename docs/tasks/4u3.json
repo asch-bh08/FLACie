@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "The ring shows how far the song is, also when its stream states no length",
-   "web": null,
+   "web": "1z-wave-first.spec: a song sent without its length fills the ring as it plays; green here 28 Dec 12:48",
    "phone": "none: the phone takes the length from the song itself, not from the player (PlayerController.durationMs)"
   },
   {

@@ -66,6 +66,15 @@ public class SongHeadCacheTests
         Assert.NotNull(await asked);
     }
 
+    // 27 Dec, 4u0: the early read stands behind everything else at a busy Jellyfin, and a press waited its whole four seconds for it
+    [Fact]
+    public async Task A_press_is_not_held_up_by_an_early_read_that_hangs()
+    {
+        var c = Cache(); c.Begin("me", "a"); var from = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(await c.GetAsync("me", "a", MediaEndpoints.AheadWait));
+        Assert.True(from.ElapsedMilliseconds < 1000, $"held up {from.ElapsedMilliseconds} ms");
+    }
+
     [Fact]
     public async Task An_early_read_that_fails_does_not_hold_the_song_up()
     {

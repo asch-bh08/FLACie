@@ -41,11 +41,11 @@ public static class MediaEndpoints
             var silent = early && none is "1";
             if (silent && (t.Source != TrackSource.Jellyfin || heads.HasOrReads(s.Id, t.Path))) return Results.NoContent();
             var quiet = wave is "1";   // the seek bar's shape being worked out: the whole file, but not a play and behind any song someone is listening to
-            // the start of this song kept by an early read, waiting (up to 4 s) for one still on its way: before this request counts as a song being served,
+            // the start of this song kept by an early read, waiting a moment for one still on its way (it stands behind everything else at a busy Jellyfin, so a press waited its whole 4 s for it, 27 Dec, 4u0): before this request counts as a song being served,
             // which would hold that early read back
             // (a jump past that start has nothing to wait for)
             var asksFrom = ctx.Request.GetTypedHeaders().Range?.Ranges.FirstOrDefault()?.From ?? 0;
-            var kept = early || quiet || asksFrom >= MaxAheadBytes ? null : await heads.GetAsync(s.Id, t.Path, TimeSpan.FromSeconds(4));
+            var kept = early || quiet || asksFrom >= MaxAheadBytes ? null : await heads.GetAsync(s.Id, t.Path, AheadWait);
             using var busy = early || quiet ? null : activity.BeginStream();   // background jobs wait while a song is being served
             using var prio = JellyfinGate.Use(early || quiet ? GatePriority.Prefetch : GatePriority.Playing);   // and the song being played goes to the front of every queue
             // where this play really comes from, decided here where the stream is resolved: Jellyfin plays are announced by Jellyfin's own watcher, so only
@@ -650,6 +650,8 @@ public static class MediaEndpoints
     /// <summary>F4.2: how much of the next song is read ahead: its first <see cref="AheadSeconds"/> (from its size and length), at least
     /// <see cref="PrefetchBytes"/> and at most <see cref="MaxAheadBytes"/>; 4 MB (about 30 s of CD-quality FLAC) when its size is not known.</summary>
     public const int AheadSeconds = 30, MaxAheadBytes = 8 << 20, UnknownAheadBytes = 4 << 20;
+    /// <summary>How long a press waits for an early read of its song; past it the song is asked for itself, in front of every queue.</summary>
+    public static readonly TimeSpan AheadWait = TimeSpan.FromMilliseconds(250);
     public static int PrefetchBytesFor(Track t) =>
         t.Size > 0 && t.DurationMs > 0 ? (int)Math.Clamp(t.Size * (AheadSeconds * 1000L) / t.DurationMs, PrefetchBytes, MaxAheadBytes) : UnknownAheadBytes;
 

@@ -97,6 +97,8 @@ jobs:
           echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json; SRC="$PWD"
           if [ "${{ matrix.which }}" = old ]; then git worktree add -q --detach /tmp/src "${REF##*/}"; cp global.json /tmp/src/; SRC=/tmp/src; fi
           dotnet publish "$SRC/ipodsync/src/FLACie.Server" -c Release -o ipodsync/tests/web-smoke/.pub-smoke --nologo -v q | grep -E "error" || true
+          # (the specs look whether the server is this checkout's build: for the last release its page files lie here too)
+          [ "$SRC" = "$PWD" ] || { rm -rf ipodsync/src/FLACie.Server/wwwroot; cp -r "$SRC/ipodsync/src/FLACie.Server/wwwroot" ipodsync/src/FLACie.Server/wwwroot; }
           cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
           npx playwright test 4u1-press-times.spec.ts --workers=1 --retries=0 --reporter=list | cut -c1-200 | tail -90; test -s test-results/press-times.json
       - uses: actions/upload-artifact@v4

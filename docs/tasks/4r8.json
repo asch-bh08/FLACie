@@ -1,0 +1,34 @@
+{
+ "parts": [
+  {
+   "name": "Delete, leave and Sign out are red, web and phone",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "An import or download that runs says how much is done",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Links look like links",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Long texts and labels stay whole, gaps are even",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

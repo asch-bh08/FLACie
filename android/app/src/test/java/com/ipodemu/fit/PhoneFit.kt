@@ -103,7 +103,7 @@ object PhoneFit {
                     }
                 }
             }
-            val said = shown.filter { text(it) != null && !floating(it) && !rolls(it) }.map { val b = it.boundsInRoot; PhoneSizes.Unit(name(it), it.parent?.id ?: -1, "text", Rect(b.left / c.density, b.top / c.density, b.right / c.density, b.bottom / c.density)) }
+            val said = shown.filter { text(it) != null && !floating(it) && !rolls(it) && !reaches(it, c.density) }.map { val b = it.boundsInRoot; PhoneSizes.Unit(name(it), it.parent?.id ?: -1, "text", Rect(b.left / c.density, b.top / c.density, b.right / c.density, b.bottom / c.density)) }
             for (o in PhoneSizes.overWords(said)) out += "overlap | ${c.page} | $o"
             for (i in clickable.indices) for (j in i + 1 until clickable.size) {
                 val a = clickable[i]; val b = clickable[j]
@@ -184,6 +184,12 @@ object PhoneFit {
     private fun floating(n: SemanticsNode) = (sequenceOf(n) + ancestors(n)).any { it.config.getOrNull(SemanticsProperties.LiveRegion) != null }
     /** A name too long for its line that rolls by (NoCut): its box is as long as the name, what is drawn stays inside its place. */
     private fun rolls(n: SemanticsNode) = n.layoutInfo.getModifierInfo().any { it.modifier.javaClass.simpleName.contains("Marquee") }
+    /** Words with a tap area taller than they are (fingerTall: the artist's reaches up under the title): the box says nothing of where the letters stand. */
+    private fun reaches(n: SemanticsNode, density: Float): Boolean {
+        if (!isClickable(n)) return false
+        val got = ArrayList<androidx.compose.ui.text.TextLayoutResult>(); n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(got)
+        return n.size.height > (got.firstOrNull()?.size?.height ?: return true) + 8 * density
+    }
     private fun isField(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.EditableText) != null
     /** One letter of an A-Z rail: a column of ten or more one-character buttons side by side in one parent. */
     private fun isRailLetter(n: SemanticsNode): Boolean {

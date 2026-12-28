@@ -36,6 +36,27 @@ jobs:
           grep -E '^(FAILED|web:)|broke' /tmp/fit.txt | cut -c1-240 | head -30; test -n "$(ls /tmp/fit/shots)"
       - uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.which }}-${{ matrix.size }}", path: /tmp/fit/shots, retention-days: 3 }
+  # an hour of real radio, two stations side by side: a stop, a lost cover or a lost name is red
+  radio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix: { station: ["KISS DANCE", "Groove Salad"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
+          dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/pub --nologo -v q | grep -E "error" || true
+          cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
+      - env: { STATION: "${{ matrix.station }}" }
+        run: |
+          code=0; node ipodsync/tools/perf/radio-listen.mjs --pub /tmp/pub --station "$STATION" --minutes 60 --gate > /tmp/radio.txt 2>&1 || code=$?
+          tail -60 /tmp/radio.txt; [ $code = 0 ] || echo "::error title=radio::$(grep -E '^(FAILED|no such)' /tmp/radio.txt | tail -1 | cut -c1-240)"; exit $code
   look:
     needs: walk
     runs-on: ubuntu-latest

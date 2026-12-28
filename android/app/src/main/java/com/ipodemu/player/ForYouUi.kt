@@ -178,7 +178,7 @@ private fun PickRow(t: com.ipodemu.library.Track, idx: Int, nowPath: String?, na
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 KitTxt(t.artist, KitStyle.SMALL, ipod = 12.5f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim, maxLines = 1)
                 // the song lists' label (codec, Hi-Res, ✓ kept offline), as on every list (3k9; it was a word for Hi-Res or lossless only)
-                rememberRowLabel(t)?.let { PlTag(it, if (t.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) }
+                SongTag(t)
             }
             if (tagged) DownloadTagLine(t, size = 11f)
             else if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New · tap to get it", KitStyle.SMALL, ipod = 11f, color = sc.accent, maxLines = 1)

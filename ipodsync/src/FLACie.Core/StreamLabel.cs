@@ -19,6 +19,8 @@ public static class StreamLabel
         var fmt = Format(System.Web.HttpUtility.ParseQueryString(path[Prefix.Length..]));
         return fmt.Length > 0 ? "Streaming · " + fmt : "Streaming";
     }
+    /// <summary>A stream's format and rate alone: "AAC 131k", or nothing when it is not known.</summary>
+    public static string Quality(string path) => path.StartsWith(Prefix, StringComparison.Ordinal) ? Format(System.Web.HttpUtility.ParseQueryString(path[Prefix.Length..])) : "";
     static string Format(System.Collections.Specialized.NameValueCollection q) =>
         string.Join(" ", new[] { q["fmt"] ?? "", int.TryParse(q["kbps"], out var k) && k > 0 ? k + "k" : "" }.Where(x => x.Length > 0));
 

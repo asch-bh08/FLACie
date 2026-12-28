@@ -1,0 +1,39 @@
+@implements IDisposable
+@inject IDownloads Dls
+@* A song row's one label: where it plays from and its quality, or its state when it is not in the library (4u6). What it says: SongLabels. *@
+@if (SongLabels.Of(Song, QuickFormats.Of(Song), shown, Heard, Album, Plain) is { } label) { <SongTagView Label="label" /> }
+@code {
+    [Parameter, EditorRequired] public Track Song { get; set; } = default!;
+    [Parameter, EditorRequired] public UserSession Session { get; set; } = default!;
+    [Parameter] public string? Heard { get; set; }
+    [Parameter] public bool Album { get; set; }
+    [Parameter] public bool Plain { get; set; }
+
+    string key = "", keyFor = "";
+    UserSession? subscribedTo;
+    Action? onChanged;
+    DownloadTagStatus shown;
+
+    // only a song that is not in the library can be on its way: the thousands that are ask nothing and follow nothing
+    bool Follows => !Plain && !LiveRadio.IsLive(Song) && (Song.Source == TrackSource.Cloud || StreamLabel.IsStream(Song));
+
+    protected override void OnParametersSet()
+    {
+        if (!Follows) { Unsubscribe(); key = keyFor = ""; shown = DownloadTagStatus.None; return; }
+        var id = Song.Title + "\n" + Song.Artist;
+        if (id != keyFor) { keyFor = id; key = Song.Title.Length == 0 ? "" : Matching.MatchKey(Song.Title, Song.Artist); }
+        if (!ReferenceEquals(subscribedTo, Session))
+        {
+            Unsubscribe();
+            onChanged = () => { if (Current() != shown) _ = InvokeAsync(() => { shown = Current(); StateHasChanged(); }); };
+            Dls.Subscribe(Session, onChanged);
+            subscribedTo = Session;
+        }
+        shown = Current();
+    }
+
+    DownloadTagStatus Current() => key.Length > 0 && Dls.StatusOfKey(Session, key) is { State: DownloadTagState.Downloading } s ? s : DownloadTagStatus.None;
+
+    void Unsubscribe() { if (subscribedTo is not null && onChanged is not null) Dls.Unsubscribe(subscribedTo, onChanged); subscribedTo = null; }
+    public void Dispose() => Unsubscribe();
+}

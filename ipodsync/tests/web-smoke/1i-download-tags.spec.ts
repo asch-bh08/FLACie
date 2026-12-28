@@ -263,8 +263,8 @@ test.describe.serial('download tags', () => {
     // the song is the search's Top result now (25 Nov redesign), with the same badge and tag as its row had
     const hit = page.locator('.sr-hero.song', { has: page.locator('.sr-hero-title', { hasText: /^P$/ }) }).first();
     await expect(hit).toBeVisible({ timeout: 20_000 });
-    // search is one catalog (owner, 11 Dec, c1f9e099): no source badge (Streaming, Jellyfin) on the Top result; how it came in is the tag below
-    await expect(hit.locator('.badge.cloud, .badge.jellyfin')).toHaveCount(0);
+    // its one label says it plays from elsewhere than the library (4u6), with no Jellyfin mark; how it came in is the tag below
+    await expect(hit.locator('.s-lb')).toHaveCount(1); await expect(hit.locator('.s-lb-i.jf')).toHaveCount(0);
     // the Top result card says how it came in, as its row used to
     await expect(hit.locator('.dl-tag')).toHaveText(RECENT, { timeout: 20_000 });
     // no second "Download" is offered for it in the same results
@@ -284,7 +284,7 @@ test.describe.serial('download tags', () => {
     await openNowPlaying();
     // the top line is the album (or what is playing), never the source: its chip says Streaming (owner, 12 Dec)
     await expect(page.locator('.ls-where')).not.toHaveText(/streaming|playing from/i);
-    await expect(page.locator('.ls-chips .badge.cloud')).toHaveText('Streaming');
+    await expect(page.locator('.ls-chips .badge.cloud .ls-chip-main')).toHaveText('Streaming');
     await expect(page.locator('.ls-chips .badge.cloud')).toHaveCSS('color', 'rgb(109, 179, 255)');
     await expect(page.locator('.ls-names .dl-tag')).toHaveText(RECENT);
     await expect(page.locator('.upnext li.now .dl-tag')).toHaveText(RECENT);

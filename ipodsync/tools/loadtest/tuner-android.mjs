@@ -100,7 +100,7 @@ async function main() {
   const AIR = /^(ON AIR|AD BREAK|MUSIC.S BACK)$/;
   // Home's third choice (4m1): the word over the half circle, the big cover under it, and the stations round it
   const tab = (n) => (n ?? []).find((x) => label(x) === 'Radio' && x.cy < 1500), W = () => Math.max(...(dump() ?? []).map((x) => x.x2 || 0));
-  const big = (n) => (n ?? []).find((x) => /^(Play|Stop|Pause) /.test(x.desc || '') && Math.abs(x.w - x.h) < 12 && x.w > 180 && x.cy < 1700);
+  const big = (n) => (n ?? []).find((x) => /^(Play|Stop|Pause) /.test(x.desc || '') && x.w - x.h > -12 && x.h > x.w * .6 /* (the player bar stands over its foot at 320 dp, 28 Dec) */ && x.w > 180 && x.cy < 1700);
   const ring = (n) => (n ?? []).filter((x) => /^Station /.test(x.desc || ''));
   const top = async () => { let n = dump(); for (let i = 0; i < 5 && !(tab(n)?.cy > 200); i++) { drag(60, 500, 60, 1000); await sleep(900); n = dump(); } return n; };
   const radio = async () => { const t = tab(await top()); if (!t) return null; tapNode(t); await sleep(2500); return dump(); };
@@ -157,7 +157,9 @@ async function main() {
   // Up next: the small dial at its top, and none on the page with the cover (4s2)
   await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); check("the cover's page has no dial", !!ui && !ui.some(dialSeen), JSON.stringify(ui?.find((x) => /^Stations: swipe/.test(label(x))) ?? null));
   const upNext = async () => { const tip = (dump() ?? []).find((x) => /^Swipe sideways/.test(label(x))); if (tip) { tapNode(tip); await sleep(900); } let line = (dump() ?? []).filter((x) => /^UP NEXT/.test(label(x))).pop();
-    if (!line) { const more = find(dump(), 'More'); if (more) { tapNode(more); await sleep(1500); } line = (dump() ?? []).find((x) => /^Up next$/.test(label(x))); } if (line) tapNode(line); await sleep(2500); };
+    if (!line) { const more = find(dump(), 'More'); if (more) { tapNode(more); await sleep(1500); } line = (dump() ?? []).find((x) => /^Up next$/.test(label(x)));
+      // (a station of your own library has no line with what comes, and there Up next is a step further in, under Player options; 28 Dec)
+      if (!line) { const o = (dump() ?? []).find((x) => /^Player options/.test(label(x))); if (o) { tapNode(o); await sleep(1800); line = (dump() ?? []).find((x) => /^Up next/.test(label(x))); } } } if (line) tapNode(line); await sleep(2500); };
   await upNext(); pic('7-upnext'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Up next has the dial', !!dial, (ui ?? []).map(label).filter(Boolean).slice(0, 14).join(' | '));
   if (dial) {
     // (the station's name stands as LIVE, or in the line of its ad break; at the last one there is no next, so the other way)
@@ -173,7 +175,9 @@ async function main() {
   for (const [n, size, dens, font] of [['320', '720x1280', 360, 1.0], ['320-big', '720x1280', 360, 1.3], ['s22-big', '1080x2340', 480, 1.3], ['open', '1812x2176', 400, 1.0]]) {
     sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${font}`); await sleep(5000);
     ui = await waitUi((x) => !!tab(x) || x.some((q) => /^Home$/.test(label(q))), 20000, 900); if (!tab(ui)) { await tapWord(/^Home$/); await sleep(2000); }
-    ui = await radio(); pic(`9-${n}-home`); const s = big(ui), w = W(), open = find(ui, 'Open Radio'); check(`${n}: Radio is on Home, its stations round the cover, none past the edge`, !!s && ring(ui).length > 0 && ring(ui).every((x) => x.x1 >= 0 && x.x2 <= w), `${s?.desc}, ${ring(ui).length}`);
+    ui = await radio(); pic(`9-${n}-home`); const s = big(ui), w = W();
+    const open = find(ui, 'Open Radio') ?? await (async () => { sh(`input swipe ${w >> 1} ${Math.round(w * 1.1)} ${w >> 1} ${Math.round(w * .5)} 500`); await sleep(1500); return find(dump() ?? [], 'Open Radio'); })();   // (under the bar on the smallest screen)
+    check(`${n}: Radio is on Home, its stations round the cover, none past the edge`, !!s && ring(ui).length > 0 && ring(ui).every((x) => x.x1 >= 0 && x.x2 <= w), `${s?.desc}, ${ring(ui).length}`);
     check(`${n}: Open Radio is there`, !!open); if (!open) continue;
     // (found again and pressed again: a song that starts moves the page, and a press where it stood a moment before met nothing; 28 Dec)
     const dialOn = () => waitUi((x) => x.some((q) => /^Stations: swipe/.test(label(q))), 9000, 900);

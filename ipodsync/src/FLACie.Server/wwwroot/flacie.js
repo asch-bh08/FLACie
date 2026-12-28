@@ -4901,7 +4901,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
     // (a smaller cover can wrap its name onto one more line)
     // (where the covers end once they stand still: scrollHeight counts them as they grow in, and left a hole or ran into the row below)
-    for (const x of all.slice(best.n - best.c, best.n)) { const l = x.querySelector(".htri-tile-line"); if (l?.children.length > 1 && l.offsetHeight > 20) x.setAttribute("data-short", ""); }
+    // (the last row; every row where the block has to grow for them: at 1280x720 three rows of two-line names pushed the next heading out of the window, 4v0)
+    for (const x of all.slice(best.over ? 0 : best.n - best.c, best.n)) { const l = x.querySelector(".htri-tile-line"); if (l?.children.length > 1 && l.offsetHeight > 20) x.setAttribute("data-short", ""); }
     const seenTiles = all.slice(0, best.n), first = seenTiles[0].offsetTop, end = Math.max(...seenTiles.map(x => x.offsetTop + x.offsetHeight));
     return Math.max(0, end - first - h);
   };

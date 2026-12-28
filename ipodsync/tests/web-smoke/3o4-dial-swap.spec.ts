@@ -46,7 +46,7 @@ for (const [w, h] of [[320, 640], [390, 844], [1440, 900]] as const) {
     await page.waitForTimeout(1500);
     await stage.scrollIntoViewIfNeeded();
     const box = (await stage.boundingBox())!;
-    const dial = () => stage.evaluate((el: any) => ({ p: el._odial.p as number, cx: el._odial.cx as number, cy: el._odial.cy as number, R: el._odial.R as number, cd: el._odial.cd as number }));
+    const dial = () => stage.evaluate((el: any) => ({ p: el._odial.p as number, cx: el._odial.cx as number, cy: el._odial.cy as number, R: el._odial.rx as number, cd: el._odial.cd as number }));
     const g = await dial(), at = (deg: number): [number, number] => [box.x + g.cx + g.R * Math.cos(deg * Math.PI / 180), box.y + g.cy + g.R * Math.sin(deg * Math.PI / 180)];
     // a straight swipe over the top, and round the right side from the top to under the middle and back up
     const across = Array.from({ length: 40 }, (_, i): [number, number] => [box.x + g.cx - 60 + i * 3, box.y + g.cd * .62]);

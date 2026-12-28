@@ -1416,7 +1416,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 }
 @media (min-width: 1005px) and (max-width: 1045px) and (orientation: landscape) { .home-hero > .home-tri { --play: 12px; } }
 @media (min-width: 1340px) { .home-hero > .home-tri { --between: 28px; } }
-@media (min-width: 1280px) and (max-width: 1599px) { .app:not(.collapsed) .htri-grid-head { flex-wrap: nowrap; gap: 4px; } .app:not(.collapsed) .htri-grid-head :is(h2, .k-btn-sm) { white-space: nowrap; /* fit: ok, two fixed short words, measured at 1280 */ } .app:not(.collapsed) .htri-grid-head h2 { font-size: 21px; } .app:not(.collapsed) .htri-grid-head .k-btn-sm { padding-left: 0; } }
+@media (min-width: 1280px) and (max-width: 1599px) { .app:not(.collapsed) .htri-grid-head { gap: 0 4px; } .app:not(.collapsed) .htri-grid-head h2 { letter-spacing: -.02em; } .app:not(.collapsed) .htri-grid-head .k-btn-sm { padding-left: 0; font-size: var(--k-small); } }
 .htri-acts .ocap-act:disabled { opacity: var(--k-disabled); cursor: default; }
 @media (hover: hover) and (pointer: fine) {
   .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: .6; }

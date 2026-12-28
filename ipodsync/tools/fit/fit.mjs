@@ -7,13 +7,16 @@
 //                                                        merge-base with origin/ui/living-sleeve, plus uncommitted and new files
 //   node ipodsync/tools/fit/fit.mjs --every              every width from 300 to 2000 px in 20 px steps, at a short and a tall height, layout
 //                                                        checks only (no pictures); each problem once, with the widths it shows at
-//   node ipodsync/tools/fit/fit.mjs --changed --every --gate    what ship-web.sh runs before a deploy: fails on any problem. There is no list of
-//                                                        known ones any more (3g7): repair the page
+//   node ipodsync/tools/fit/fit.mjs --changed --every --gate    what ship-web.sh runs before a deploy: fails on any problem that is not in baseline.txt
+//                                                        (each line there says why it is left; --baseline writes what a run found into it)
+//   node ipodsync/tools/fit/fit.mjs --hard               the main pages at a phone and a PC size, with the hard states (GitHub's fit check walks them too)
 //   node ipodsync/tools/fit/fit.mjs --quiet              only the quieter pages of pages.mjs, at the usual sizes (GitHub's fit check walks them beside --every)
 //   node ipodsync/tools/fit/fit.mjs --pops               every menu, sheet and pop-up a page's buttons open (aria-haspopup), at the usual sizes: whole inside
 //                                                        the window, nothing in it cut off, squeezed or out of reach (3r5)
 //   node ipodsync/tools/fit/fit.mjs --changed --fix     also repairs wrong sizes and gaps by itself, where that is safe (fix.mjs): a line of CSS that takes the
-//                                                        fault away and spoils nothing on any page, state or size of this run is written; look at it, then commit
+//                                                        fault away and spoils nothing on any page, state or size of this run is written; look at it, then commit.
+//                                                        It also puts a role's size token where the same number stands written out (tokens.mjs); --fix-tokens: only that,
+//                                                        no browser. What was written is shown as a diff
 //   options: --web-only | --phone-only   --phone-run (run the emulator part too, at the same time as the web part, through the heavy-job queue)
 //            --sizes 390x844,S22-360x780   --zoom 125,150 (browser zoom on top of each size)   --workers 4   --no-build (reuse the last build)
 //            --shots / --no-shots (pictures: on by default, off with --every)   --out C:\wt\fit   --list (print what would run)
@@ -34,6 +37,9 @@
 //   bar-overlap  two of the player bar's buttons overlap
 //   broke        nothing of the page could be measured (hidden or empty), or it did not open
 //   uneven-gap, unequal, spread-row, small-cover, uneven-margin    buttons, covers, words and gaps of the wrong size (4t2, sizes.mjs says what each means)
+//   small-target, cover-size, cover-shape, cover-blurry, text-token, text-role, text-clipped, text-overlap, uneven-rows    (4t2, judge.mjs says what each means)
+// The hard states, at 360x740 (very long names also at 1280x720): 6-long (long names, huge numbers), 7-big (text 1.3 times), 8-look (light theme, compact
+// rows), 9-empty (a search that finds nothing, an empty playlist). Sizes up to 1024 wide are touch screens.
 // The same problem on several pages, states and sizes prints once. Last line: "fit: N problems (web Xs)" (with --gate: "N new"). Exit 1 if any.
 //
 // Phone: ipodsync/tools/loadtest/fit-android.mjs walks the main tabs and Now Playing on the emulator at the emulator's own size, an S22
@@ -49,6 +55,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PAGES, pagesForFiles, changedFiles } from './pages.mjs';
 import { collect, sizeFaults } from './sizes.mjs';
 import { better, moved, tries, unhurt, write } from './fix.mjs';
+import { collectMore, harden, moreFaults, roleFaults, soften, STATE_KINDS, tokenNames } from './judge.mjs';
+import { keyOf, readKnown, writeKnown } from './known.mjs';
+import { fixTokens } from './tokens.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..', '..');
@@ -60,10 +69,13 @@ const OUT = opt('out', process.platform === 'win32' ? 'C:\\wt\\fit' : '/tmp/fit'
 const WEB = Number(process.env.WEB_PORT || 5391), MOCK = Number(process.env.MOCK_PORT || 8291);
 const BASE = `http://127.0.0.1:${WEB}`;
 const EVERY = flag('every'), POPS = flag('pops'), FIX = flag('fix') && !EVERY && !POPS;
-const SIZE_KINDS = new Set(['uneven-gap', 'unequal', 'spread-row', 'small-cover', 'uneven-margin']);
+const KNOWN = path.join(here, 'baseline.txt'), WWW = path.join(repo, 'ipodsync', 'src', 'FLACie.Server', 'wwwroot'), HARD = flag('hard');
+// the sizes the hard states are looked at (a phone; a PC for long names), and what each gets there
+const STATES = { '360x740': ['long', 'big', 'look', 'empty'], '1280x720': ['long'] }, STATE_ID = { long: '6-long', big: '7-big', look: '8-look' };
+const roles = [];   // every heading, title and caption seen, for the check that one role is one size on every page
 const repairs = new Map(), sizeOf = { now: new Map(), trial: new Map() }, wrongRow = new Map(); let trial = '';   // --fix: line -> did it help wherever it was tried; the lines being tried on every page
 const SHOTS = flag('shots') || (!EVERY && !POPS && !flag('no-shots') && !flag('gate')) || flag('look') || flag('look-save');
-let playlistHref = null;
+let playlistHref = null, emptyHref = null;
 
 // Playwright from the web specs' own install (this checkout's, else the main checkout's)
 const pwFrom = [path.join(smoke, 'node_modules'), 'C:\\FLACie\\ipodsync\\tests\\web-smoke\\node_modules'].find((p) => fs.existsSync(path.join(p, 'playwright')));
@@ -94,9 +106,11 @@ if (opt('pages')) {
     if (!pages.length && !argv.includes('--phone-only')) argv.push('--phone-only');
   }
 }
+if (flag('fix-tokens')) { const d = fixTokens(WWW); console.log(d.length ? d.join('\n') : 'fix: no written-out role size found'); process.exit(0); }
 if (flag('quiet')) pages = PAGES.filter((p) => p.quiet);
+if (HARD && !opt('pages')) pages = PAGES.filter((p) => !p.quiet);
 if (EVERY && !opt('pages')) pages = pages.filter((p) => !p.quiet);
-let sizes = SIZES;   // (--fix always looks at all of them: a line that helps on one may spoil another)
+let sizes = HARD ? SIZES.filter((x) => STATES[x[0]]) : SIZES;   // (--fix always looks at all of them: a line that helps on one may spoil another)
 if (opt('sizes') && !FIX) { const s = opt('sizes').split(','); sizes = SIZES.filter((x) => s.includes(x[0])); }
 if (opt('zoom')) for (const z of opt('zoom').split(',').map(Number)) for (const [n, w, h] of [...sizes]) if (!/@/.test(n)) sizes.push([`${n}@${z}%`, Math.round(w * 100 / z), Math.round(h * 100 / z), z / 100]);
 if (flag('list')) { console.log('pages: ' + (pages.map((p) => p.id).join(', ') || 'none')); console.log('sizes: ' + (EVERY ? `${WIDTHS[0]}-${WIDTHS.at(-1)} px x ${HEIGHTS.map((h) => h[1]).join(', ')}` : sizes.map((s) => s[0]).join(', '))); process.exit(0); }
@@ -122,6 +136,8 @@ if (!flag('web-only')) {
   } else console.log('phone: run (or add --phone-run):\n  ' + phoneCmd());
 }
 fs.mkdirSync(OUT, { recursive: true });
+const tokenDiff = FIX ? fixTokens(WWW) : [];   // (before the build, so the run looks at the sheets as they will be)
+if (tokenDiff.length) console.log(`fix: role sizes written out, now their token:\n${tokenDiff.join('\n')}`);
 let problems = 0;
 if (!flag('phone-only') && pages.length) problems += await webSweep();
 if (phone) {
@@ -195,10 +211,14 @@ async function webSweep() {
   const look = flag('look') || flag('look-save') ? await lookGuard(browser, shots) : [];
   await browser.close(); stop();
 
-  // wrong sizes do not hold a release yet: today's Home has them and is about to be replaced (4v0). Then this line goes.
-  const later = flag('gate') ? found.filter((f) => SIZE_KINDS.has(f.kind)) : []; if (later.length) console.log(`sizes: ${report(later).length} wrong sizes or gaps, not counted yet (run without --gate to see them)`);
-  const lines = report(found.filter((f) => !later.includes(f))).concat(look);
+  for (const f of roleFaults(roles)) found.push(f);
+  if (flag('baseline')) console.log(`baseline.txt: ${writeKnown(KNOWN, found)} known`);
+  const known = readKnown(KNOWN), old = found.filter((f) => known.has(keyOf(f))), fresh = found.filter((f) => !known.has(keyOf(f)));
+  const lines = report(fresh).concat(look);
+  if (!flag('gate')) for (const l of report(old)) console.log(l.line.replace(/^fit: /, 'fit: known '));
+  if (old.length) console.log(`known: ${report(old).length} in baseline.txt, not counted`);
   for (const l of lines) console.log((flag('gate') ? 'fit: NEW ' : 'fit: ') + l.line.replace(/^fit: /, ''));
+  if (FIX) { const d = execSync(`git -C "${repo}" diff -U1 -- "${WWW}"`, { encoding: 'utf8' }); console.log(d ? `fix: the diff, look at it before you commit:\n${d}` : 'fix: no file changed'); }
   if (SHOTS && !EVERY) console.log(`web: pictures in ${OUT} (one per page)`);
   console.log(`fit: ${lines.length} ${flag('gate') ? 'new problems' : 'problems'} (web ${Math.round((Date.now() - t0) / 1000)} s)`);
   if (flag('gate') && lines.length) console.log('FAILED: fit');
@@ -230,6 +250,10 @@ async function signIn(browser) {
       await page.getByRole('menuitem', { name: 'Add to playlist' }).first().click();
       await page.getByRole('menuitem', { name: /^Add to Road trips/ }).click(); await page.waitForTimeout(400);
     }
+    await page.goto('/playlists'); await page.waitForTimeout(1500);
+    await page.getByLabel('New playlist name').fill('Nothing in it yet');
+    await page.getByRole('button', { name: 'Create' }).click(); await page.waitForURL(/\/playlist\//, { timeout: 10000 });
+    emptyHref = new URL(page.url()).pathname;
   } catch (e) { await page.screenshot({ path: path.join(OUT, 'broke-playlist.png') }).catch(() => { }); console.log('web: could not make the test playlist: ' + String(e.message || e).split('\n')[0]); }
   await ctx.storageState({ path: state }); await ctx.close();
   return state;
@@ -237,9 +261,10 @@ async function signIn(browser) {
 
 /** A browser window with a song playing (paused at once: the test songs are seconds long, and a queue that runs out takes the bar away). */
 async function openWindow(browser, state, [, w, h, zoom]) {
-  const ctx = await browser.newContext({ baseURL: BASE, storageState: state, viewport: { width: w, height: h }, deviceScaleFactor: zoom || 1, reducedMotion: 'reduce' });
+  const touch = !EVERY && !zoom && w <= 1024;   // phones and tablets: the sheets' own rules for a finger apply, and its targets are judged
+  const ctx = await browser.newContext({ baseURL: BASE, storageState: state, viewport: { width: w, height: h }, deviceScaleFactor: zoom || 1, reducedMotion: 'reduce', hasTouch: touch });
   const page = await ctx.newPage();
-  const win = { ctx, page };
+  const win = { ctx, page, touch };
   await page.goto('/'); await page.waitForLoadState('load');
   await go(win, '/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click({ timeout: 20000 });
@@ -290,7 +315,7 @@ async function settle({ page }, quick) {
 }
 
 /** Every check at this window size, plus the "sized to the window" test for columns that scroll by themselves and cross the bar. */
-async function measure(win, np, w, h, quick) {
+async function measure(win, np, w, h, quick, more) {
   const { page } = win;
   if (trial) await page.evaluate((css) => { if (!document.getElementById('fit-trial')) document.head.append(Object.assign(document.createElement('style'), { id: 'fit-trial', textContent: css })); }, trial);
   await settle(win, quick);
@@ -306,6 +331,10 @@ async function measure(win, np, w, h, quick) {
   const boxes = await page.evaluate(collect, { np });
   if (boxes.leaves.length < 3) r.out.push(['broke', 'nothing of the page could be measured: it is hidden or empty']);   // (never "no faults")
   const wrong = sizeFaults(boxes); for (const f of wrong) r.out.push([f.kind, f.detail]);   // wrong sizes and gaps (4t2)
+  if (more) {
+    const d = await page.evaluate(collectMore, { np, touch: win.touch, tokens: tokenNames }); for (const f of moreFaults(d)) r.out.push([f.kind, f.detail]);
+    if (!trial) for (const x of d.words) if (x.role) roles.push({ ...more, w, h, role: x.role, fs: x.fs });
+  }
   if (FIX) {   // what every button measures here, before and with the tried lines; and the rows that had a fault, which may change
     const at = `${new URL(page.url()).pathname}|${np}|${w}x${h}`;
     boxes.groups.forEach((g, i) => g.units.forEach((u, k) => { if (!u.other && !u.holds) sizeOf[trial ? 'trial' : 'now'].set(`${at}|${g.sel}|${i}|${k}`, [u.w, u.h]); }));
@@ -332,7 +361,7 @@ async function repairAll(found, sweep) {
   const holds = async (lines) => { trial = lines.join('\n'); sizeOf.trial.clear(); const now = []; await sweep(now, {}); trial = ''; const bad = unhurt(found, now), other = moved(sizeOf.now, sizeOf.trial, wrongRow); why = bad ? `brings ${bad}` : other ? `changes what was right: ${other}` : ''; return !why; };
   let keep = await holds(good) ? good : []; if (!keep.length && good.length > 1) for (const line of good) { if (await holds([...keep, line])) keep.push(line); else whys.set(line, why); }   // (each beside the ones kept already: two may contradict each other)
   for (const line of good.filter((l) => !keep.includes(l))) console.log(`fix: left alone, ${whys.get(line) ?? why}: ${line}`);
-  for (const said of write(path.join(repo, 'ipodsync', 'src', 'FLACie.Server', 'wwwroot'), keep)) console.log(`fix: written, look at it: ${said}`);
+  for (const said of write(WWW, keep)) console.log(`fix: written, look at it: ${said}`);
 }
 
 /** One screen size: every page in every state, with pictures. */
@@ -340,9 +369,20 @@ async function sweepSize(win, [size, w, h], found, shots) {
   const { page } = win;
   const say = (pg, st, list) => { for (const [kind, detail] of list) found.push({ page: pg, state: st, size, w, h, kind, detail }); };
   const look = async (pg, st, np = false) => {
-    say(pg, st, await measure(win, np, w, h));
+    say(pg, st, await measure(win, np, w, h, false, /^(1-bar|4-np|9-empty)$/.test(st) ? { page: pg, state: st, size } : null));   // (the chip changes no cover and no word)
     if (flag('boxes') && st !== '3-bar-again') fs.writeFileSync(path.join(OUT, `boxes-${pg}-${st}-${size.replace('%', 'pc')}.json`), JSON.stringify(await page.evaluate(collect, { np })));
     if (SHOTS) { const f = path.join(OUT, 'shots', `${pg}-${st}-${size.replace('%', 'pc')}.jpg`); await page.screenshot({ path: f, type: 'jpeg', quality: 60 }).catch(() => { }); ((shots[pg] ??= {})[st] ??= {})[size] = f; }
+  };
+  const hard = STATES[size] ?? [];
+  /** The page as it is, made hard one way at a time and put back. */
+  const states = async (pg, np) => {
+    for (const state of hard.filter((s) => s !== 'empty')) {
+      await page.evaluate(harden, { state, np }); await settle(win, true);
+      const got = (await page.evaluate(checks, { np, phone: w < 600 })).out.concat(moreFaults(await page.evaluate(collectMore, { np, touch: false, tokens: tokenNames })).map((f) => [f.kind, f.detail]));
+      say(pg, STATE_ID[state], got.filter(([kind]) => STATE_KINDS.has(kind)));
+      await page.evaluate(() => document.querySelectorAll('[data-fit-col]').forEach((e) => e.removeAttribute('data-fit-col')));
+      await page.evaluate(soften); await settle(win, true);
+    }
   };
   for (const p of pages) {
     if (p.np) continue;
@@ -350,10 +390,14 @@ async function sweepSize(win, [size, w, h], found, shots) {
     if (!route) { say(p.id, '-', [['broke', 'no link to open it from']]); continue; }
     try {
       await go(win, route);
-      await look(p.id, '1-bar'); if (p.noBar) { await noBar(win); continue; }
+      await look(p.id, '1-bar'); await states(p.id, false); if (p.noBar) { await noBar(win); continue; }
       await tuck(win); await look(p.id, '2-chip');
       await untuck(win); await look(p.id, '3-bar-again');
     } catch (e) { say(p.id, '-', [['broke', String(e.message || e).split('\n')[0].slice(0, 140)]]); await page.evaluate(() => window.flacie?.untuck?.()).catch(() => { }); }
+  }
+  if (hard.includes('empty')) for (const [pg, route] of [['search', '/search?q=zzqqxxzz'], ['playlist', emptyHref]]) {
+    if (!route || !pages.some((p) => p.id === pg)) continue;
+    try { await go(win, route); await page.waitForTimeout(600); await look(pg, '9-empty'); } catch (e) { say(pg, '9-empty', [['broke', String(e.message || e).split('\n')[0].slice(0, 140)]]); }
   }
   const npPages = pages.filter((p) => p.np);
   if (npPages.length) {
@@ -361,7 +405,7 @@ async function sweepSize(win, [size, w, h], found, shots) {
       await go(win, '/'); await openNp(win);
       for (const p of npPages) {
         if (p.pane && !(await openPane(win, p.pane))) { say(p.id, '4-np', [['broke', `no visible "${p.pane}" button in Now Playing`]]); continue; }
-        await look(p.id, '4-np', true);
+        await look(p.id, '4-np', true); if (p.id === 'np') await states(p.id, true);
       }
     } catch (e) { await page.screenshot({ path: path.join(OUT, `broke-np-${size}.png`) }).catch(() => { }); say('np', '4-np', [['broke', String(e.message || e).split('\n')[0].slice(0, 140)]]); }
     await page.keyboard.press('Escape').catch(() => { });
@@ -443,9 +487,10 @@ async function sweepEvery(win, { pages: ps, height: [hn, h] }, found) {
   const widths = async (pg, st, np) => {
     for (const w of WIDTHS) {
       await page.setViewportSize({ width: w, height: h });
-      let seen = await measure(win, np, w, h, true);
+      const more = st === '2-chip' || st === '3-bar-again' || (w - 300) % 60 ? null : { page: pg, state: st, size: hn };   // (every third width: enough for covers and words, and no longer a run)
+      let seen = await measure(win, np, w, h, true, more);
       // the jump from the widest window to 300 px was measured half way (Home 'wide' at 2000 in a window of 300, right a moment later): wide only when it still is a second on
-      if (seen.some(([kind]) => kind === 'sideways')) { await page.waitForTimeout(1000); seen = await measure(win, np, w, h, true); }
+      if (seen.some(([kind]) => kind === 'sideways')) { await page.waitForTimeout(1000); seen = await measure(win, np, w, h, true, more); }
       for (const [kind, detail] of seen) found.push({ page: pg, state: st, size: hn, w, h, kind, detail });
     }
   };

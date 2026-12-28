@@ -3,7 +3,7 @@
   {
    "name": "Now Playing's background behind the cover",
    "web": "3h3a-calm-ground, 9 passed 23 Dec: the cover's own colour behind Now Playing at 390, 1366 and 1920, a white cover readable",
-   "phone": null
+   "phone": "now-playing-android.mjs, run 52293577956: the ground takes the cover's colour behind it, seen at phone size and with big text"
   },
   {
    "name": "The six phone proofs still owed (1u4, 1o6, 1o0, 1n6, 1n7, 1s6)",
@@ -18,7 +18,7 @@
   {
    "name": "Offline test of the 20 Dec beta repaired",
    "web": "none: this part is about the phone app",
-   "phone": null
+   "phone": "offline-android.mjs, run 52293577956: 17 of 17, saved songs play with the server gone; OfflineHardCasesTest 10 without a failure"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -28,7 +28,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "27 Dec: Home, Library, Songs, Albums, Playlists, Radio, Search and Settings looked at, phone and PC size: whole, nothing cut or lying over another; now only, no before picture",
-   "phone": null
+   "phone": "Now Playing, Songs, Library, Settings and Offline looked at in that run's pictures, normal and big text"
   }
  ]
 }

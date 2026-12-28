@@ -3,12 +3,12 @@
   {
    "name": "Open, album, song, Next and half a minute of listening measured on Wi-Fi, 5G, 4G and a weak line",
    "web": "4q2-mobile-lines.spec, green in run 52249287854 (28 Dec)",
-   "phone": null
+   "phone": "line-change-android.mjs at GitHub, run 52293577956: on Wi-Fi, 5G, 4G and a weak line a song starts, Next plays in 95 to 440 ms, with what each step fetched"
   },
   {
    "name": "A change between Wi-Fi and mobile, a cut and 20 seconds without signal: the song goes on by itself",
    "web": "4q2-mobile-lines.spec, green in run 52249287854 (28 Dec)",
-   "phone": null
+   "phone": "Run 52293577956: another network, Wi-Fi to mobile, mobile to Wi-Fi 0 ms of silence, the next song in 306 to 1333 ms; 15 s without signal in a song: heard to the end"
   },
   {
    "name": "Data: a page or a start with nothing new fetches little",

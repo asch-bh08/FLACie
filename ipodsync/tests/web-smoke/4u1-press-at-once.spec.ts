@@ -142,7 +142,7 @@ test('a choice in a list, a menu pressed shut, a song taken out of Up next and N
   await page.waitForTimeout(3500); expect(await page.evaluate(names), 'and those two songs are gone at the server').toEqual(before.slice(2));
 
   // (28 Dec, 4u2: a side chosen in Now Playing stayed dim for five seconds, for its answer stands outside the page)
-  lag = 0; const side = page.locator('.np').getByRole('button', { name: 'Info', exact: true }).locator('visible=true').first(); await side.click(); await page.waitForTimeout(700);
+  lag = 0; const side = page.locator('.np [role=tab][aria-label="Info"]'); await side.click(); await page.waitForTimeout(700);
   expect(await page.locator('.np [data-wait]').count(), 'a press that was answered is let go').toBe(0); lag = 500;
   const turned = await press('.np .np-swap', `document.querySelector('.np').classList.contains('swapped')`, 2500);
   expect(turned.all, 'the sides change places in the press and stay there').toEqual([String(!turned.was)]);

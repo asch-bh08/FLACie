@@ -35,7 +35,7 @@ export async function slowLine(to, { name = '4g', port = 0 } = {}) {
     };
     from.on('data', (data) => {
       if (pair.dead) return;
-      if (dir === 'up') for (const m of data.toString('latin1').matchAll(/(?:^|\n)(GET|POST|PUT|DELETE) (\S+) HTTP\/1\.1\r/g)) paths.push(`${m[1]} ${m[2]}`);
+      if (dir === 'up') for (const m of data.toString('latin1').matchAll(/(?:^|\n)(GET|POST|PUT|DELETE) (\S+) HTTP\/1\.1\r/g)) { paths.push(`${m[1]} ${m[2]}`); pair.asked = m[2]; }
       for (let i = 0; i < data.length; i += PIECE) {
         const b = data.subarray(i, i + PIECE), now = Date.now(), kbit = line[dir];
         let start = now; if (now - last > REST) start += line.rest; last = now;
@@ -67,6 +67,8 @@ export async function slowLine(to, { name = '4g', port = 0 } = {}) {
     use(n) { if (!LINES[n]) throw new Error('no such line: ' + n); line = LINES[n]; free.down = free.up = 0; },
     /** Another network: what was open hears nothing any more and is not told so; what is opened from now on works. */
     move(n) { for (const p of pairs) { p.dead = true; p.b.destroy(); } if (n) api.use(n); },
+    /** Only the connections that carry a song (or whatever `what` names) hear nothing any more; all others go on. */
+    lose(what = /^\/stream\?/) { let n = 0; for (const p of pairs) if (!p.dead && what.test(p.asked ?? '')) { p.dead = true; p.b.destroy(); n++; } return n; },
     cut() { for (const p of [...pairs]) { pairs.delete(p); p.a.destroy(); p.b.destroy(); } },
     /** No signal: nothing moves, nothing is told; what was on its way goes on when it is back. */
     signal(on) { gone = !on; if (on) kick(); },

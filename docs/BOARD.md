@@ -2,7 +2,7 @@
 
 Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the working order; [id] is the queue's own id, when the owner said it.
 
-## 0. New, not sorted yet (41)
+## 0. New, not sorted yet (40)
 
 1. Better cover art for every station: DAB radio, live stations and the mixes, one family, web and phone  [4v7, 28 Dec ~00:13]
 2. Radio, web and phone: the song's name, cover and lyrics are there straight away when a station is pressed, not only kept when the line drops  [4v5, 28 Dec ~00:13]
@@ -31,47 +31,46 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 25. Home servers, not the app  [4p7, 26 Dec ~23:01]
 26. Hub, Review: go through all that waits and take out what is gone or about to be replaced  [4o7, 26 Dec ~18:56]
 27. Hub, Review: whatever the owner talks about with the managing chat or an account leaves Review by itself  [4o5, 26 Dec ~18:49]
-28. Hub: an open tab loads the new version by itself after an update, never while something is being typed or a picture is being added  [4o3, 26 Dec ~18:48]
-29. Changes 4o0: idle = no game has run for 10 minutes  [4o1, 26 Dec ~18:33]
-30. The gaming PC works by itself when it is on and nobody has used it for more than 10 minutes, day or night: the local model's jobs or the emulator tests  [4o0, 26 Dec ~18:30]
-31. OK given, home server: the machine that runs the apps gets the whole fast disk: its own disk larger, and a separate one for unfinished downloads and video converting, so a large download can never fill the one the apps run on  [4n9, 26 Dec ~18:28]
-32. The playlist page looks unlike the rest of FLACie: a wide band of blurred covers, its own pink, rows that fly in from the right  [4n0, 26 Dec ~17:59]
-33. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
-34. DAB radio: adverts are still heard on real stations  [4m4, 26 Dec ~17:41]
-35. Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle  [4l9, 26 Dec ~17:40]
-36. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
-37. BIG, the real speed work, web and phone: as fast as possible, jumps that are felt, not 100 ms (goes on from 4i2, whose web part only won back what had become slower)  [4l1, 25 Dec ~12:36]
-38. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
-39. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
-40. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
-41. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
+28. Changes 4o0: idle = no game has run for 10 minutes  [4o1, 26 Dec ~18:33]
+29. The gaming PC works by itself when it is on and nobody has used it for more than 10 minutes, day or night: the local model's jobs or the emulator tests  [4o0, 26 Dec ~18:30]
+30. OK given, home server: the machine that runs the apps gets the whole fast disk: its own disk larger, and a separate one for unfinished downloads and video converting, so a large download can never fill the one the apps run on  [4n9, 26 Dec ~18:28]
+31. The playlist page looks unlike the rest of FLACie: a wide band of blurred covers, its own pink, rows that fly in from the right  [4n0, 26 Dec ~17:59]
+32. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
+33. DAB radio: adverts are still heard on real stations  [4m4, 26 Dec ~17:41]
+34. Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle  [4l9, 26 Dec ~17:40]
+35. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
+36. BIG, the real speed work, web and phone: as fast as possible, jumps that are felt, not 100 ms (goes on from 4i2, whose web part only won back what had become slower)  [4l1, 25 Dec ~12:36]
+37. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
+38. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
+39. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
+40. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
 
 ## 5. Broken things you would notice (1)
 
-42. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
+41. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
 ## 6. Features and the back end (1)
 
-43. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
+42. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
 
 ## 8. Speed, memory and battery (1)
 
-44. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
+43. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-45. Apple CarPlay  [3s0, 21 Dec ~20:57]
-46. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+44. Apple CarPlay  [3s0, 21 Dec ~20:57]
+45. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (1)
 
-47. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+46. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
 
 ## 12. Behind the scenes: checks, tools, private notes (2)
 
-48. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-49. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+47. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+48. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (1)
 
-50. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+49. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

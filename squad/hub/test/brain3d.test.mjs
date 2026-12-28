@@ -58,7 +58,7 @@ test('3D brain', { skip: !chromium && 'no Playwright here', timeout: 180000 }, a
   await t.test('new steps arrive, nothing breaks when everyone leaves, and it frees the canvas', async () => {
     const { p, errors } = await open(PC); const n = () => p.evaluate(() => window.brain.look().nodes.length), was = await n();
     await p.evaluate(() => { window.state.accounts[1].feed.push({ at: new Date().toISOString(), kind: 'run', text: 'One more' }); window.brain.update(); }); assert.equal(await n(), was + 1);
-    await p.evaluate(() => { window.state.accounts = []; window.brain.update(); }); await p.waitForTimeout(500); assert.equal(await n(), 0);
+    await p.evaluate(() => { window.state.accounts = []; window.state.lead = null; window.brain.update(); }); await p.waitForTimeout(500); assert.equal(await n(), 0);
     const lost = await p.evaluate(async () => { const c = document.querySelector('.b3-canvas'), g = c.getContext('webgl2'); window.brain.unmount(); window.brain.unmount(); await new Promise((r) => setTimeout(r, 300)); return [g.isContextLost(), document.querySelectorAll('canvas,.b3').length]; }); assert.deepEqual(lost, [true, 0]); assert.deepEqual(errors, []);
   });
 

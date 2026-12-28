@@ -29,7 +29,7 @@ export class Station {
     for (let a = l.at; a < to;) {
       const n = Math.min(to - a, PER - l.since); o.push(this.piece(a, a + n)); a += n; l.since += n;
       if (l.since < PER) continue;
-      l.since = 0; const now = this.show(a / PER), t = Buffer.from(now === null ? "StreamTitle='';adw_ad='true';" : `StreamTitle='${now}';`), k = Math.ceil(t.length / 16), m = Buffer.alloc(1 + k * 16); m[0] = k; t.copy(m, 1); o.push(m);
+      l.since = 0; const now = this.show ? this.show(a / PER) : '', t = Buffer.from(now === null ? "StreamTitle='';adw_ad='true';" : `StreamTitle='${now}';`), k = Math.ceil(t.length / 16), m = Buffer.alloc(1 + k * 16); m[0] = k; t.copy(m, 1); o.push(m);
     }
     return Buffer.concat(o);
   }

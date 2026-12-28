@@ -8,7 +8,7 @@ permissions:
 concurrency: { group: "bench-${{ github.ref }}", cancel-in-progress: true }
 env: { BEFORE: "66941a51bbb678ea62dae35e5095f6069acacf6f", OLD_APK: v1.0.0-b149.82, NEW_APK: v1.0.0-b149.110 }
 jobs:
-  # several releases against today's on the same slow line, to find the one that made it slower (4u1): only on bench/line-*
+  # several releases against today's on the same slow line, to find the one that made it slower (4u1): only on bench/line-*; bench/line-draw*: only how the pages draw, with what came last
   line:
     if: startsWith(github.ref_name, 'bench/line-')
     runs-on: ubuntu-latest
@@ -28,7 +28,7 @@ jobs:
             (cd /tmp/src-$n && dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/pub-$n --nologo -v q | grep -E "error" || true); L="$L,$n=/tmp/pub-$n"; done
           echo "BUILDS=${L#,}" >> $GITHUB_ENV
       - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
-      - run: node ipodsync/tools/perf/before-after.mjs --builds "$BUILDS" --line ${{ matrix.line }} --rounds 3
+      - run: node ipodsync/tools/perf/before-after.mjs --builds "$BUILDS" --line ${{ matrix.line }} --rounds 3 ${{ startsWith(github.ref_name, 'bench/line-draw') && '--draw --why --visits 6' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "line-${{ matrix.line }}", path: before-after.json, retention-days: 7 }

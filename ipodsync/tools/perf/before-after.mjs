@@ -3,27 +3,71 @@
 // The builds take turns (before, after, after, before, ...), each round on an empty data folder and a new mock and browser. Medians are printed;
 // lo/hi are the lowest and highest round. Only things both builds have are timed, by the same script.
 // More than two: --builds "115=<dir>,121=<dir>,now=<dir>". A slow line: --line 100 (ms each way, for the page's files and for its live connection) (4u1).
+//   --draw   only the pages opened afresh, with more about each: the first thing seen, every cover of the first screen in, every part of it readable, the page live,
+//            the page moved under the eye, and --why what each "largest thing drawn" was. Works on Windows too. --pages Library,Songs   --visits 7
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from '../loadtest/require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const LINE = Number(arg('line', 0)), DIRS = arg('builds') ? Object.fromEntries(arg('builds').split(',').map((x) => x.split('='))) : { before: arg('before'), after: arg('after') }, NAMES = Object.keys(DIRS), ROUNDS = Number(arg('rounds', 4)), ITEMS = Number(arg('items', 13000)), OUT = arg('out', 'before-after.json'), START = process.argv.includes('--starts');   // --starts: only the library, tap and skip times
+const DRAW = process.argv.includes('--draw'), WHY = process.argv.includes('--why'), VISITS = Number(arg('visits', 4)), ONLY = arg('pages')?.split(',');
 const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
-const MP = 8296, WP = 5390, MOCK = `http://127.0.0.1:${MP}`, WEB = `http://127.0.0.1:${WP}`, HZ = 100;
+const MP = 8296, WP = 5390, MOCK = `http://127.0.0.1:${MP}`, WEB = `http://127.0.0.1:${WP}`, HZ = 100, LINUX = process.platform === 'linux';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
 const got = Object.fromEntries(NAMES.map((n) => [n, {}]));
 const up = async (u) => { for (let i = 0; i < 600; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sleep(50); } throw new Error('not up ' + u); };
-const cpu = (pid) => { const p = fs.readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /, '').split(' '); return (Number(p[11]) + Number(p[12])) / HZ; };
-const rss = (pid) => Number(/VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${pid}/status`, 'utf8'))[1]) / 1024;
+const cpu = (pid) => { if (!LINUX) return NaN; const p = fs.readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /, '').split(' '); return (Number(p[11]) + Number(p[12])) / HZ; };
+const rss = (pid) => !LINUX ? NaN : Number(/VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${pid}/status`, 'utf8'))[1]) / 1024;
+
+const PAGES = { Home: '/', Library: '/library', Songs: '/songs', Albums: '/albums', Artists: '/artists', Radio: '/radio', Settings: '/settings', Search: '/search?q=song%205' };
+// in the page: every "largest thing drawn" with what it was, when the page went live, what moved
+const watchDrawing = () => {
+  const d = window.__d = { big: [], moved: 0, moves: [], held: 0 };
+  const name = (e) => e ? `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : ''} in ${e.parentElement?.className || e.parentElement?.tagName}` : 'gone';
+  const see = (type, f) => { try { new PerformanceObserver((l) => l.getEntries().forEach(f)).observe({ type, buffered: true }); } catch { } };
+  see('largest-contentful-paint', (e) => d.big.push({ at: e.startTime, in: e.loadTime, size: e.size, what: name(e.element), url: e.url ? new URL(e.url).pathname + new URL(e.url).search : '', text: e.url ? '' : (e.element?.textContent ?? '').trim().slice(0, 60) }));
+  see('layout-shift', (e) => { if (e.hadRecentInput) return; d.moved += e.value; d.moves.push({ at: e.startTime, value: e.value, what: e.sources?.map((x) => `${name(x.node)} ${Math.round(x.previousRect.y)}>${Math.round(x.currentRect.y)}`).slice(0, 4) }); });
+  see('longtask', (e) => { d.held += e.duration; });
+  const look = () => { if (document.documentElement?.hasAttribute('data-live')) d.live = performance.now(); else requestAnimationFrame(look); }; look();
+  // what the eye can read: until when a part of the first screen was still (nearly) see-through because it was moving in, or a grey stand-in. The browser's own
+  // "largest thing drawn" does not count a part that fades in until something draws it anew, often only when the live page takes over
+  d.unread = 0; d.back = 0; let there = false; const inSight = (e) => { const b = e.getBoundingClientRect(); return b.width && b.height && b.top < innerHeight && b.bottom > 0 && b.left < innerWidth && b.right > 0; };
+  const eye = () => {
+    const main = document.querySelector('main.content'), now = performance.now(); if (now < 6000) requestAnimationFrame(eye); if (!main) return;
+    let grey = false, faint = false; for (const e of main.querySelectorAll('.skel')) if (inSight(e)) { grey = true; break; }
+    for (const m of document.getAnimations()) { const e = m.effect?.target; if (e && !m.effect.pseudoElement && (main.contains(e) || e.contains(main)) && (e.textContent.trim() || e.querySelector('img')) && inSight(e) && +getComputedStyle(e).opacity < .9) { faint = true; break; } }
+    if (grey) d.grey = now; if (grey || faint) { if (there) d.back += now - d.was; else d.unread = now; } else there = true; d.was = now;
+  }; eye();
+};
+async function drawn(page, which, n, put, attempt) {
+  for (const [name, url] of Object.entries(PAGES)) if (!ONLY || ONLY.includes(name)) await attempt(name, async () => {
+    const all = {};
+    for (let i = 0; i < VISITS; i++) {
+      await page.goto(WEB + url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__d.live, null, { timeout: 15000 }); await sleep(900);
+      const r = await page.evaluate(() => {
+        const sight = [...document.images].filter((i) => { const b = i.getBoundingClientRect(); return b.width && b.top < innerHeight && b.bottom > 0 && b.left < innerWidth && b.right > 0; }), urls = new Set(sight.map((i) => i.currentSrc));
+        const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime, res = performance.getEntriesByType('resource'), last = Math.max(fcp ?? 0, ...res.filter((e) => /\.woff2/.test(e.name) || urls.has(e.name)).map((e) => e.responseEnd)), nav = performance.getEntriesByType('navigation')[0];
+        return { ...window.__d, ttfb: nav.responseStart, html: nav.responseEnd, fcp, last, covers: sight.map((i) => [Math.round(i.getBoundingClientRect().width), i.naturalWidth, i.currentSrc.replace(location.origin, '')]), res: res.map((e) => [Math.round(e.startTime), Math.round(e.requestStart), Math.round(e.responseEnd), e.transferSize, e.name.replace(location.origin, '').slice(0, 90)]) };
+      });
+      if (!i) continue;   // the first is a warm-up
+      const sizes = { 'server answers (ms)': r.ttfb, 'page read (ms)': r.html, 'first thing seen (ms)': r.fcp, 'first screen complete (ms)': r.last, 'readable (ms)': Math.max(r.fcp ?? 0, r.unread), 'grey until (ms)': r.grey, 'faint again (ms)': r.back, 'drawn (ms)': r.big.at(-1)?.at, 'live (ms)': r.live, 'moved under the eye': r.moved * 1000, 'held up (ms)': r.held };
+      for (const k in sizes) (all[k] ??= []).push(sizes[k]);
+      if (WHY) console.log(`WHY ${which} ${n} ${name}: seen ${Math.round(r.fcp)} complete ${Math.round(r.last)} live ${Math.round(r.live)} readable ${Math.round(r.unread)} grey until ${Math.round(r.grey ?? 0)} faint again for ${Math.round(r.back)}\n${r.big.map((b) => `  big ${Math.round(b.at)} (in ${Math.round(b.in)}) size ${b.size} ${b.what} ${b.url || JSON.stringify(b.text)}`).join('\n')}${r.moves.map((m) => `\n  moved ${Math.round(m.at)} ${m.value.toFixed(4)} ${m.what.join(' ; ')}`).join('')}`);
+      if (WHY && i === VISITS - 1 && n === 1) console.log(`  covers in sight (shown, own size): ${r.covers.map((c) => c.join(' ')).join(' | ')}\n  asked (start, sent, in, bytes): ${r.res.map((c) => c.join(' ')).join(' | ')}`);
+    }
+    for (const k in all) put(`${name}: ${k}`, median(all[k]));
+  });
+}
 
 async function round(which, n) {
   const put = (k, v) => { if (v != null && !Number.isNaN(v)) (got[which][k] ??= []).push(v); };
   const attempt = async (k, f) => { try { await f(); } catch (e) { console.log(`  ${which} ${n}: ${k}: ${String(e.message).split('\n')[0].slice(0, 140)}`); } };
-  const data = fs.mkdtempSync('/tmp/flacie-');
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-'));
   const mock = spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180'].map(String), { stdio: 'ignore' });
   await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
   const env = { ...process.env, ASPNETCORE_URLS: WEB, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
@@ -35,6 +79,7 @@ async function round(which, n) {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }), cdp = await page.context().newCDPSession(page);
     await page.addInitScript(() => { const A = window.Audio; window.Audio = function (...a) { const el = new A(...a); (window.__audios ||= []).push(el); return el; }; window.__lcp = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch { } });
+    if (DRAW) await page.addInitScript(watchDrawing);
     await cdp.send('Performance.enable');
     if (LINE) {
       await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: LINE * 2, downloadThroughput: 4e6 / 8, uploadThroughput: 2e6 / 8 });
@@ -51,11 +96,11 @@ async function round(which, n) {
       put('whole library in after sign-in (ms)', Date.now() - t0); put('server CPU for that first sync (s)', cpu(web.pid) - c0);
     });
     for (const w of ['Done', 'Got it']) { const b = page.getByRole('button', { name: w, exact: true }); if (await b.count()) await b.first().click({ timeout: 2000 }).catch(() => { }); }
-    await sleep(START ? 5000 : 12000);
+    await sleep(START || DRAW ? 5000 : 12000);
+    if (DRAW) { await drawn(page, which, n, put, attempt); return; }
     const idleA = cpu(web.pid); await sleep(8000); put('server CPU, idle (% of a core)', (cpu(web.pid) - idleA) / 8 * 100); put('server memory after first sync (MB)', rss(web.pid));
     // pages, opened afresh: when the server's first byte came and when the biggest thing on the page was drawn
-    const pages = { Home: '/', Library: '/library', Songs: '/songs', Albums: '/albums', Artists: '/artists', Radio: '/radio', Settings: '/settings', Search: '/search?q=song%205' };
-    for (const [name, url] of Object.entries(START ? {} : pages)) await attempt(name, async () => {
+    for (const [name, url] of Object.entries(START ? {} : PAGES)) await attempt(name, async () => {
       const a = [], b = [], el = [];
       for (let i = 0; i < 4; i++) {
         await page.goto(WEB + url, { waitUntil: 'load' }); await sleep(900);

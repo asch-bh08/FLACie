@@ -36,7 +36,7 @@ const go = {
   liked: () => lib(/^(Liked songs|Favou?rites)$/),
   search: () => tap(/^Search$/, 1800),
   library: () => tap(/^(Library|Explore)$/, 1800), settings: () => tap(/^Settings$/, 1800),
-  songs: () => lib(/^Songs$/), albums: () => lib(/^Albums$/), playlists: async () => { await tap(/^Account/, 0, 500); await tap(/^Playlists$/, 0, 1e9, true); }, radio: () => lib(/^Radio$/), import: () => lib(/^Import music/),
+  songs: () => lib(/^Songs$/), albums: () => lib(/^Albums$/), playlists: async () => { await tap(/^(Library|Explore)$/, 1800); await tap(/^Account/, 0, 500); await tap(/^Playlists$/, 0, 1e9, true); }, radio: () => lib(/^Radio$/), import: () => lib(/^Import music/),
   // (What's this song? is there only with FLACie Web behind the app: recognise-android.mjs has that and photographs it)
   playing: async () => { await lib(/^Songs$/); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); },
 };

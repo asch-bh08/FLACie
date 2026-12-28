@@ -19,7 +19,8 @@ export const WHY = {
   'small-cover': 'small main picture: needs a layout choice',
   'uneven-margin': 'uneven page margin: needs a layout choice',
 };
-export const keyOf = (f) => `${f.kind} | ${f.detail.replace(/\d+(\.\d+)?/g, '#').replace(/\|/g, '/')}`;
+// (a text size is known by its selector and size, not by its words: the same heading style on a new page is no new fault, another size is)
+export const keyOf = (f) => `${f.kind} | ${(/^text-(token|role)$/.test(f.kind) ? f.detail.replace(/ "[^"]*"/, '') : f.detail.replace(/\d+(\.\d+)?/g, '#')).replace(/\|/g, '/')}`;
 
 /** baseline.txt -> Map(key -> why) */
 export function readKnown(file) {

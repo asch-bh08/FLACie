@@ -281,7 +281,7 @@ async function go({ page }, route) {
   const ok = await page.evaluate((r) => { if (window.Blazor?.navigateTo) { window.Blazor.navigateTo(r); return true; } return false; }, route).catch(() => false);
   if (!ok) await page.goto(route);
   await page.waitForFunction((r) => decodeURI(location.pathname) === decodeURI(r), route, { timeout: 15000 }).catch(() => { });
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(350);
   // (a page seen before stands there as its kept copy until the live one is whole: Home was measured while hidden behind it, and an empty page has no faults, 27 Dec)
   await page.waitForFunction(() => { const m = document.querySelector('main.content:not(.kept-page)'), h = m?.offsetHeight ?? 0, w = window.__fitStill ??= { h: -1, n: 0 }; if (document.documentElement.classList.contains('kept-on') || h !== w.h) { w.h = h; w.n = 0; return false; } return ++w.n >= 4; }, null, { timeout: 8000, polling: 100 }).catch(() => { });
   await page.evaluate(() => { delete window.__fitStill; });
@@ -309,7 +309,7 @@ async function openPane({ page }, pane) {
   await b.evaluate((e) => e.click()); await page.waitForTimeout(400); return true;
 }
 async function settle({ page }, quick) {
-  await page.waitForTimeout(quick ? 60 : 350);
+  await page.waitForTimeout(quick ? 60 : 150);   // (the animations are waited for below)
   if (!quick) await page.waitForFunction(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming?.().iterations !== Infinity).length === 0, null, { timeout: 2500 }).catch(() => { });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }

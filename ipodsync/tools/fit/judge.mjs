@@ -40,7 +40,7 @@ export function collectMore({ np, touch, tokens }) {
   }
 
   // ---- covers: which stand in one row or grid ----
-  const COVER = '.cover, img[src*="/art/"]', found = all.filter((e) => e.matches(COVER) && !e.parentElement.closest('.cover'));
+  const COVER = '.cover, img[src*="/art/"]', found = all.filter((e) => e.matches(COVER) && !e.parentElement.closest('.cover') && !e.closest('[aria-hidden=true]') && !/absolute|fixed/.test(css(e).position));   // (a picture laid behind the page is a backdrop: any shape, soft on purpose)
   const lists = new Map(), covers = found.map((e) => {
     let cell = e, list = null;
     for (let p = e.parentElement; p && p !== root.parentElement; cell = p, p = p.parentElement) {
@@ -57,7 +57,10 @@ export function collectMore({ np, touch, tokens }) {
     const nodes = [...e.childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim()); if (!nodes.length || e.matches('option')) continue;
     const rects = nodes.flatMap((n) => { const g = document.createRange(); g.selectNodeContents(n); return [...g.getClientRects()]; }).filter((r) => r.width > 2 && r.height > 2); if (!rects.length) continue;
     const s = css(e), role = e.matches('h1, h2, h3') || classes(e).some((c) => /(^|-)(title|sub|meta|kicker)$/.test(c)) ? sel(e) : '';
-    words.push({ n: name(e), el: e, role, head: e.matches('h1, h2') && !np, fs: parseFloat(s.fontSize), free: !floats(e), rects: rects.map((r) => [r.left, r.top, r.right, r.bottom]) });
+    // where it is seen: each line no higher than its line height (a tight heading's letters have more room in the sum than on the screen), and only what no box hides
+    const lh = parseFloat(s.lineHeight), seenAt = rects.map((r) => { const t = lh > 0 && r.height > lh ? (r.height - lh) / 2 : 0; return [r.left, r.top + t, r.right, r.bottom - t]; });
+    for (let p = e; p && p !== document.body; p = p.parentElement) { const c = css(p); if (c.display === 'inline' || c.overflowX === 'visible' && c.overflowY === 'visible') continue; const b = p.getBoundingClientRect(); for (const q of seenAt) { q[0] = Math.max(q[0], b.left); q[1] = Math.max(q[1], b.top); q[2] = Math.min(q[2], b.right); q[3] = Math.min(q[3], b.bottom); } }
+    words.push({ n: name(e), el: e, role, head: e.matches('h1, h2') && !np, fs: parseFloat(s.fontSize), free: !floats(e), rects: seenAt });
     // cut: a box round the words hides what reaches past it (not one that scrolls, rolls or ends in an ellipsis: cut-off says that one)
     let x = true, y = true;
     for (let p = e; p && p !== document.body && (x || y); p = p.parentElement) {
@@ -144,8 +147,8 @@ export function roleFaults(seen, L = MORE) {
 export const tokenNames = TOKENS;
 
 // ---- the hard states ----
-/** What a state is judged by: what breaks when a page is filled or grown; sizes that may rightly change with it are left out. */
-export const STATE_KINDS = new Set(['sideways', 'pokes-out', 'cut-off', 'broken', 'bar-overlap', 'text-clipped', 'text-overlap', 'cover-shape']);
+/** What a state is judged by: what breaks when a page is filled or grown; what may rightly change with it is left out (sizes; a 40-letter word on two lines). */
+export const STATE_KINDS = new Set(['sideways', 'pokes-out', 'cut-off', 'bar-overlap', 'text-clipped', 'text-overlap', 'cover-shape']);
 
 /** Runs in the page: puts it into a hard state and remembers how to get back. 'long': very long names and huge numbers. 'big': all text 1.3 times. 'look': light and compact. */
 export function harden({ state, np }) {

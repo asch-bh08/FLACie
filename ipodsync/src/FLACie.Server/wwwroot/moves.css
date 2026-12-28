@@ -158,11 +158,21 @@ button[data-now="off"]:is([aria-label$="liked songs"], .tuner-btn) > svg.ic { fi
 /* a Play button shows what the player does at once: the page's own icon over the server's, until that one is there (flacie.js, 4u1) */
 [data-key="play"][data-now] > svg > :not(.now) { display: none; }
 /* pressed, and the answer is still on its way (press.js, 4u1) */
-[data-wait] { animation: press-wait .7s ease-in-out infinite alternate; }
-@keyframes press-wait { to { opacity: .55; } }
+[data-wait] { opacity: .8; animation: press-wait .7s ease-in-out .13s infinite alternate; }
+@keyframes press-wait { from { opacity: .8; } to { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { [data-wait] { animation: none; opacity: .7; } }
 /* a menu still on its way: its shape with empty lines (press.js, 4u1) */
 .menu-soon { position: fixed; z-index: 400; box-sizing: border-box; padding: 6px; overflow: hidden; pointer-events: none; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px #000a; }
 .menu-soon.sheet { border-radius: 20px 20px 0 0; }
 .menu-soon i { display: block; height: 12px; width: 62%; margin: 16px 12px; border-radius: 6px; background: var(--surface-3); }
+/* closed by the press itself: the server takes it out in a moment (press.js, 4u1) */
+[data-gone] { opacity: 0 !important; pointer-events: none !important; animation: none !important; transition: none !important; }
+[data-shut] { display: none !important; }
+.q-item[data-moved] { transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+/* a song asked for: its row wears the playing song's colour, and the song being left dims, until the new one is there */
+[data-soon] :is(.track-title, .card-title, b) { color: var(--accent-text, var(--accent)) !important; }
+html.song-soon :is(.player .bar-song .cover, .np .ls-cover, .np .ls-title) { opacity: .45; }
+/* the room of a part of the page that is on its way */
+.part-soon { box-sizing: border-box; overflow: hidden; pointer-events: none; }
+.part-soon i { display: block; height: 12px; width: 46%; margin: 14px 0 26px; border-radius: 6px; background: var(--surface-3); }
 .menu-soon i:nth-child(3n + 2) { width: 78%; } .menu-soon i:nth-child(3n) { width: 48%; }

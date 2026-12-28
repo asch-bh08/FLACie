@@ -10,26 +10,26 @@
     {
     @* the three done most, big and side by side, as the menu before this one had them (4h8, 4i1) *@
     <div class="nps-tiles sm-two" role="none">
-    <button role="menuitem" class="nps-tile" disabled="@NotHere" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="24" /><span>Play next</span></button>
-    <button role="menuitem" class="nps-tile" disabled="@NotHere" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="24" /><span>Add to queue</span></button>
+    <button role="menuitem" data-closes class="nps-tile" disabled="@NotHere" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="24" /><span>Play next</span></button>
+    <button role="menuitem" data-closes class="nps-tile" disabled="@NotHere" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="24" /><span>Add to queue</span></button>
     <button role="menuitem" class="nps-tile @(sub == "pl" ? "open" : "")" aria-expanded="@(sub == "pl" ? "true" : "false")" @onclick='() => Sub("pl")' aria-label="Add to playlist" title="Add to playlist"><Icon Name="plus" Size="24" /><span>Add to playlist</span></button>
     </div>
     var liked = Session.IsFavorite(Song);
-    <button role="menuitem" class="sm-r @(liked ? "on" : "")" @onclick="() => { Toast.Hearted(Session, Song, SaveProfile); Close(); }" aria-label="@(liked ? "Remove from liked songs" : "Add to liked songs")" title="@(liked ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(liked ? "heart-fill" : "heart")" Size="20" /><span>@(liked ? "Liked" : "Like")</span></button>
+    <button role="menuitem" data-closes class="sm-r @(liked ? "on" : "")" @onclick="() => { Toast.Hearted(Session, Song, SaveProfile); Close(); }" aria-label="@(liked ? "Remove from liked songs" : "Add to liked songs")" title="@(liked ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(liked ? "heart-fill" : "heart")" Size="20" /><span>@(liked ? "Liked" : "Like")</span></button>
     <a role="menuitem" class="sm-r" href="/artist/@Uri.EscapeDataString(ArtistKey)" @onclick="() => GoTo(true)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@ArtistKey</small></a>
     @if (Song.Album.Length > 0) { <a role="menuitem" class="sm-r" href="/album/@Uri.EscapeDataString(Song.AlbumKey)" @onclick="() => GoTo(false)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@Song.Album</small></a> }
-    <button role="menuitem" class="sm-r" disabled="@NotHere" @onclick='async () => { Close(); await Sharing.ShareAsync(Session, "song", Song.Title, [Song]); }'><Icon Name="share" Size="20" />Share</button>
+    <button role="menuitem" data-closes class="sm-r" disabled="@NotHere" @onclick='async () => { Close(); await Sharing.ShareAsync(Session, "song", Song.Title, [Song]); }'><Icon Name="share" Size="20" />Share</button>
     @if (OnMove is not null || OnRemove is not null)
     {
         @* in a list of your own: where it stands and out of it, always in sight *@
         <div class="sm-bar" role="group" aria-label="In this playlist">
             @if (OnMove is not null)
             {
-                @if (OnMoveTop is not null) { <button role="menuitem" aria-label="Move to top" title="Move to top" disabled="@(!CanMoveUp)" @onclick="() => { OnMoveTop(); Close(); }"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M6 14l6-6 6 6M12 8v12" /></svg><span>To top</span></button> }
-                <button role="menuitem" aria-label="Move up" title="Move up" disabled="@(!CanMoveUp)" @onclick="() => { OnMove(-1); Close(); }"><Icon Name="chevron-up" Size="20" /><span>Up</span></button>
-                <button role="menuitem" aria-label="Move down" title="Move down" disabled="@(!CanMoveDown)" @onclick="() => { OnMove(1); Close(); }"><Icon Name="chevron-down" Size="20" /><span>Down</span></button>
+                @if (OnMoveTop is not null) { <button role="menuitem" data-closes aria-label="Move to top" title="Move to top" disabled="@(!CanMoveUp)" @onclick="() => { OnMoveTop(); Close(); }"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M6 14l6-6 6 6M12 8v12" /></svg><span>To top</span></button> }
+                <button role="menuitem" data-closes aria-label="Move up" title="Move up" disabled="@(!CanMoveUp)" @onclick="() => { OnMove(-1); Close(); }"><Icon Name="chevron-up" Size="20" /><span>Up</span></button>
+                <button role="menuitem" data-closes aria-label="Move down" title="Move down" disabled="@(!CanMoveDown)" @onclick="() => { OnMove(1); Close(); }"><Icon Name="chevron-down" Size="20" /><span>Down</span></button>
             }
-            @if (OnRemove is not null) { <button role="menuitem" class="danger" aria-label="Remove from playlist" title="Remove from playlist" @onclick="() => { OnRemove(); Close(); }"><Icon Name="x" Size="20" /><span>Remove</span></button> }
+            @if (OnRemove is not null) { <button role="menuitem" data-closes class="danger" aria-label="Remove from playlist" title="Remove from playlist" @onclick="() => { OnRemove(); Close(); }"><Icon Name="x" Size="20" /><span>Remove</span></button> }
         </div>
     }
     @if (Place is not null) { <button role="menuitem" class="sm-r sm-place @(sub == "np" ? "open" : "")" aria-expanded="@(sub == "np" ? "true" : "false")" aria-label="@PlaceName" @onclick='() => Sub("np")'><Icon Name="sliders" Size="20" /><span>@PlaceName<small>@PlaceWords</small></span><i class="sm-ch" aria-hidden="true"><Icon Name="chevron-right" Size="18" /></i></button> }
@@ -46,7 +46,7 @@
     @* the remix studio: FLACie's own versions of the song (bass boosted, slowed, sped up), heard at once on the song itself (3r1) *@
     @if (Remixer is { } rx && rx.CanMake(Session, Song))
     {
-        <button role="menuitem" class="sm-r" @onclick="async () => { await Close(); Versions.Open(Song); }"><Icon Name="sliders" Size="20" />Make a version</button>
+        <button role="menuitem" data-closes class="sm-r" @onclick="async () => { await Close(); Versions.Open(Song); }"><Icon Name="sliders" Size="20" />Make a version</button>
     }
     @{ var stars = Session.Rating(Song); }
     <div class="sm-r sm-rate" role="group" aria-label="Rate this song"><Icon Name="@(stars > 0 ? "star-fill" : "star")" Size="20" /><span>Rate</span>
@@ -56,7 +56,7 @@
     <button role="menuitem" class="sm-r @(sub == "info" ? "open" : "")" aria-expanded="@(sub == "info" ? "true" : "false")" @onclick='() => Sub("info")'><Icon Name="info" Size="20" /><span>Song info</span><i class="sm-ch" aria-hidden="true"><Icon Name="chevron-right" Size="18" /></i></button>
     <button role="menuitem" class="sm-r @(sub == "mb" ? "open" : "")" aria-expanded="@(sub == "mb" ? "true" : "false")" @onclick='() => Sub("mb")'><Icon Name="search" Size="20" /><span>Fix the match</span><i class="sm-ch" aria-hidden="true"><Icon Name="chevron-right" Size="18" /></i></button>
     @if (HiResAllowed) { <button role="menuitem" class="sm-r @(sub == "hi" ? "open" : "")" aria-expanded="@(sub == "hi" ? "true" : "false")" @onclick='() => Sub("hi")'><Icon Name="wave" Size="20" /><span>✦ Hi-Res version</span><i class="sm-ch" aria-hidden="true"><Icon Name="chevron-right" Size="18" /></i></button> }
-    @if (OnSelect is not null) { <button role="menuitem" class="sm-r" @onclick="() => { OnSelect(); Close(); }"><Icon Name="check" Size="20" /><span>Select songs</span></button> }
+    @if (OnSelect is not null) { <button role="menuitem" data-closes class="sm-r" @onclick="() => { OnSelect(); Close(); }"><Icon Name="check" Size="20" /><span>Select songs</span></button> }
 </div>
 }
 @if (sub.Length > 0)
@@ -70,7 +70,7 @@
         @foreach (var p in Session.Playlists)
         {
             @* each playlist with its cover (owner, 3 Dec: "…") *@
-            <button role="menuitem" class="sub pl-pick" aria-label="Add to @p.Name" title="@(p.Has(Song) ? "The song is in this one" : null)" @onclick="() => { Toast.Added(Session, p, Song, SaveProfile); Close(); }"><Cover ArtKey="@(Session.Resolve(p.Entries.Take(8)).Select(x => x.ArtKey).FirstOrDefault(k => k is not null))" Size="36" Class="pl-thumb" /><span>@p.Name</span>@if (p.Has(Song)) { <Icon Name="check" Size="18" /> }<small class="menu-val">@p.Entries.Count</small></button>
+            <button role="menuitem" data-closes class="sub pl-pick" aria-label="Add to @p.Name" title="@(p.Has(Song) ? "The song is in this one" : null)" @onclick="() => { Toast.Added(Session, p, Song, SaveProfile); Close(); }"><Cover ArtKey="@(Session.Resolve(p.Entries.Take(8)).Select(x => x.ArtKey).FirstOrDefault(k => k is not null))" Size="36" Class="pl-thumb" /><span>@p.Name</span>@if (p.Has(Song)) { <Icon Name="check" Size="18" /> }<small class="menu-val">@p.Entries.Count</small></button>
         }
     }
     else if (sub == "info")
@@ -85,7 +85,7 @@
     }
     else if (sub == "nope")
     {
-        <button role="menuitem" class="sm-r" @onclick='() => { Feedback.LessLikeThis(Session, Song); Toast.Show($"Fewer songs like “{Song.Title}”"); Close(); }'>Less like this</button>
+        <button role="menuitem" data-closes class="sm-r" @onclick='() => { Feedback.LessLikeThis(Session, Song); Toast.Show($"Fewer songs like “{Song.Title}”"); Close(); }'>Less like this</button>
         <button role="menuitem" class="sm-r" @onclick="Never">Never pick this song</button>
     }
     else if (sub == "np") { @Place }

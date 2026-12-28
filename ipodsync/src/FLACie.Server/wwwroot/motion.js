@@ -269,7 +269,21 @@
     const b = document.elementFromPoint(e.clientX, e.clientY)?.closest("a[href], button, [role=button], input, label"); if (b) { e.stopPropagation(); b.click(); b.matches("input") && b.focus(); }
   }, true);
   // the tab pressed is lit at once
-  const lit = () => { const to = document.querySelector(`.rail-main a[href="${CSS.escape(location.pathname)}"]`); if (!to || to.classList.contains("active")) return; for (const a of document.querySelectorAll(".rail-main a")) a.classList.toggle("active", a === to); };
+  const lit = (p = location.pathname) => { const to = document.querySelector(`.rail-main a[href="${CSS.escape(p)}"]`); if (!to || to.classList.contains("active")) return; for (const a of document.querySelectorAll(".rail-main a")) a.classList.toggle("active", a === to); };
+
+  document.addEventListener("click", e => {
+    const a = e.target instanceof Element && e.target.closest(".rail-main a[href]"); if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.pathname === location.pathname) return;
+    const was = document.querySelector(".rail-main a.active"), from = location.pathname; lit(a.pathname);
+    setTimeout(() => { if (location.pathname === from && was?.isConnected) { a.classList.remove("active"); was.classList.add("active"); } }, 6000);
+  }, true);
+  // a page never seen here, and still not in after a sixth of a second: its empty shape, covers or rows, so that something new stands there
+  const COVERS = /^\/(albums|artists|playlists|genres|genre|stations|artist|library|radio|explore|made)\b/;
+  const shape = p => {
+    if (retro(p) || p === "/") return null;
+    const c = document.createElement("main"), covers = COVERS.test(p), line = "<i class='skel-line'></i><i class='skel-line short'></i>"; c.className = "content kept-page page-frame page-shape"; c.setAttribute("aria-hidden", "true");
+    c.innerHTML = `<div class="skel ${covers ? "skel-cards" : "skel-rows"}"><div class="skel-shapes">${(covers ? `<div class="skel-card"><i class="skel-cover"></i>${line}</div>` : `<div class="skel-row"><i class="skel-cover"></i><span>${line}</span></div>`).repeat(8)}</div></div>`;
+    return c;
+  };
 
   // ---- page changes: around every change of address (a link, NavigationManager, Back / Forward), not the #now-playing that only opens the player ----
   let path = location.pathname, heroFrom = null, heroAt = 0;
@@ -301,6 +315,10 @@
         const here = await new Promise(r => { const t0 = performance.now(), see = () => came ? r(true) : pages.has(at()) || performance.now() - t0 > 70 ? r(false) : setTimeout(see, 8); see(); });
         if (!here) ready = offer(at(), back);
         const f = !here && !ready && frame(card); if (f && offer(at(), back, f)) { ready = true; M.frames = (M.frames || 0) + 1; tint(f, card); }
+      }
+      if (!ready && !came) {
+        const here = await new Promise(r => { const t0 = performance.now(), see = () => came ? r(true) : performance.now() - t0 > 160 ? r(false) : setTimeout(see, 8); see(); }), s = !here && shape(at().split("?")[0]);
+        if (s && offer(at(), back, s)) { ready = true; M.shapes = (M.shapes || 0) + 1; }
       }
       if (shown && card && !shown.frame && pages.get(at())?.ahead) tint(shown.copy, card);
       // (it waited up to 0.7 s for the new page to settle, holding the old one still meanwhile, so the slide seemed not to happen: 19 Dec audit, 3b1)
@@ -619,7 +637,7 @@
   };
   // a pop-up taken out of the page: a copy stays a moment in its place and fades (inert, hidden from screen readers, no ids or test ids)
   const popOut = (node, parent, next) => {
-    if (!parent.isConnected) return;
+    if (!parent.isConnected || node.hasAttribute("data-gone")) return;   // (closed by the press itself already: press.js)
     const g = node.cloneNode(true);
     for (const el of [g, ...g.querySelectorAll("[id], [data-testid]")]) { el.removeAttribute("id"); el.removeAttribute("data-testid"); }
     // closed while it still grows, it turns back from where it is: it jumped to its full size and folded up from there (3f7, 23 Dec)
@@ -641,6 +659,10 @@
     g.addEventListener("animationend", e => { if (e.target === g) done(); });
     setTimeout(done, 260);
   };
+
+  // press.js closes one in the press's own frame: the same copy folds away then, and nothing plays when the server takes the real one out
+  M.still = () => { snap = null; };   // (rows the press moved itself do not glide again when the server says so)
+  M.popOut = n => { if (on() && n.matches(POP) && n.parentElement) popOut(n, n.parentElement, n.nextSibling); };
 
   // ---- rows glide (FLIP: where each row was, where it is now, a transform from the old place to the new) ----
   const flip = () => {

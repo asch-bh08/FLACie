@@ -56,49 +56,50 @@
     for (const [el, was] of w.was) if (!keep?.has(el)) for (const a in was) if (was[a] === null) el.removeAttribute(a); else if (el.getAttribute(a) !== was[a]) el.setAttribute(a, was[a]);
   };
   addEventListener("click", (e) => {
-    const b = e.target instanceof Element && e.target.closest("button"); if (!b || b.disabled || b.matches(NOT) || !b.parentElement) return;
+    const b = e.target instanceof Element && e.target.closest("button, a.mood, a.k-btn-sm, .subnav a, .tabs a"); if (!b || b.disabled || b.matches(NOT) || !b.parentElement || b.tagName === "A" && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
     end();
-    const group = [...b.parentElement.children].filter((x) => x.tagName === "BUTTON"), on = group.filter(chosen), pick = group.length > 1 && on.length === 1 && on[0] !== b && !group.some((x) => x.matches("[aria-haspopup]"));
+    const group = [...b.parentElement.children].filter((x) => x.tagName === b.tagName), on = group.filter(chosen), pick = group.length > 1 && on.length === 1 && on[0] !== b && !group.some((x) => x.matches("[aria-haspopup]"));
     // by itself: only what says that it is a switch
     const alone = !pick && group.filter((x) => x.hasAttribute("aria-pressed")).length === 1 && b.hasAttribute("aria-pressed");
-    if (!pick && !alone) return;
+    const tick = !pick && !alone && b.getAttribute("role") === "menuitemcheckbox", knob = tick && b.querySelector(".switch");   // (the account menu's switches)
+    if (!pick && !alone && !tick) return;
     const w = last = { was: new Map(), timer: setTimeout(() => end(), WAIT), mo: null };
     const set = (el, state, mark) => {
       const was = {}; for (const a of ["class", ...ARIA]) if (a === "class" || el.hasAttribute(a)) was[a] = el.getAttribute(a); w.was.set(el, was);
       if (mark) el.classList.toggle(mark, state); for (const a of ARIA) if (el.hasAttribute(a)) el.setAttribute(a, String(state));
     };
-    if (pick) { const m = markOf(on[0]); set(on[0], false, m); set(b, true, m); } else set(b, !chosen(b), markOf(b) || (b.classList.contains("chip") ? "on" : null));
+    if (tick) { const to = !chosen(b); set(b, to, null); if (knob) set(knob, to, "on"); }
+    else if (pick) { const m = markOf(on[0]); set(on[0], false, m); set(b, true, m); } else set(b, !chosen(b), markOf(b) || (b.classList.contains("chip") ? "on" : null));
     // the answer: what the server wrote itself stays as it wrote it, the rest is as it was before the press
     w.mo = new MutationObserver((ms) => { if (last === w) end(new Set(ms.map((m) => m.target))); });
     for (const el of w.was.keys()) w.mo.observe(el, { attributes: true, attributeFilter: ["class", ...ARIA] });
   }, true);
 })();
 
-// ---- anything else that is still on its way after an eighth of a second breathes until something comes (4u1) ----
+// ---- anything pressed stays pressed until something comes, and breathes when that takes longer (4u1) ----
 (() => {
-  const PRESS = "button, [role=button], a.card, a.radio-tile, .card-open", NOT = ".player [data-key], [data-now], .retro *, .ipod-dock *, .ls-lyrics *, .scrim, [data-pip-toggle], input";
-  let on = null, timer = 0, stop = 0, mo = null;
-  const over = () => { clearTimeout(timer); clearTimeout(stop); mo?.disconnect(); mo = null; if (on) delete on.dataset.wait; on = null; };
+  const PRESS = "button, [role=button], a[href^='/'], .card-open", NOT = ".player [data-key], [data-now], .retro *, .ipod-dock *, .ls-lyrics *, .scrim, [data-pip-toggle], input";
+  let on = null, stop = 0, mo = null;
+  const over = () => { clearTimeout(stop); mo?.disconnect(); mo = null; if (on) delete on.dataset.wait; on = null; };
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest(PRESS); if (!b || b.disabled || b.matches(NOT) || !("live" in document.documentElement.dataset)) return;
     over(); on = b; const player = document.querySelector(".player");
     // anything drawn outside the player's bar (its clock ticks by itself) is an answer, and so is the song's name in the tab
     mo = new MutationObserver((ms) => { if (ms.some((m) => m.target !== b && !player?.contains(m.target) && !(m.type === "attributes" && m.attributeName === "style") || m.target === b && m.attributeName !== "data-wait" && m.attributeName !== "style")) over(); });
-    timer = setTimeout(() => {
-      if (on !== b || !b.isConnected) return over();
-      b.dataset.wait = ""; stop = setTimeout(over, 5000);
-    }, 130);
+    b.dataset.wait = ""; stop = setTimeout(over, 5000);
     // (what the press itself changes in this frame is not the answer)
     requestAnimationFrame(() => { if (on !== b) return; mo?.observe(document.head, { childList: true, subtree: true, characterData: true }); mo?.observe(document.querySelector("main") || document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "aria-expanded", "aria-pressed", "disabled"] }); });
   }, true);
 })();
 
-// ---- a menu that is still on its way: its empty shape stands where that menu opened last time, until the real one is there (4u1) ----
+// ---- a menu that is still on its way: its empty shape stands where that menu opened last time, from the press on until the real one is there (4u1) ----
+// The shapes are kept in this browser; a menu never opened here before gets a plain one at its button's edge.
 (() => {
-  const BTN = "button[aria-haspopup=menu], button[aria-haspopup=listbox]", MENU = ".menu, .dd-menu, .dl-menu, .account-menu, .pb-menu, .np-menu, .song-sheet", seen = new Map();
+  const BTN = "button[aria-haspopup=menu], button[aria-haspopup=listbox], button[aria-haspopup=dialog]", MENU = ".menu, .dd-menu, .dl-menu, .account-menu, .pb-menu, .np-menu, .song-sheet, .dj-pop, .devpop, .inv-pop, .ls-volpill-pop", KEEP = "flacie.menus";
+  let seen; try { seen = new Map(JSON.parse(localStorage.getItem(KEEP) || "[]")); } catch { seen = new Map(); }
   const keyOf = (b) => [...b.classList].filter((c) => !/^(on|open|busy)$/.test(c)).join(".") + "|" + (b.closest(".player, .np, .x-bar, .tracks, .topbar")?.classList[0] || "") + "|" + (innerWidth > 760);
-  let ghost = null, timers = [];
-  const gone = () => { timers.forEach(clearTimeout); timers = []; ghost?.remove(); ghost = null; };
+  let ghost = null, mo = null, end = 0;
+  const gone = () => { mo?.disconnect(); mo = null; clearTimeout(end); ghost?.remove(); ghost = null; };
   // the button as it stands at rest: pressed, it is drawn a little smaller round its middle
   const rest = (b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { right: x + b.offsetWidth / 2, top: y - b.offsetHeight / 2, bottom: y + b.offsetHeight / 2 }; };
   // where it opened: beside its button, or (a sheet over the whole width) at its place on the screen
@@ -106,33 +107,146 @@
     const m = [...document.querySelectorAll(MENU)].filter((x) => !x.matches(".m-ghost") && x.getClientRects().length).pop(); if (!m) return;
     const r = m.getBoundingClientRect(), a = rest(b), sheet = r.width > innerWidth * .85;
     if (r.width > 60 && r.height > 40) seen.set(key, { sheet, w: r.width, h: r.height, x: sheet ? r.left : r.right - a.right, y: sheet ? innerHeight - r.bottom : r.top >= a.top ? r.top - a.bottom : null, up: a.top - r.bottom });
+    try { localStorage.setItem(KEEP, JSON.stringify([...seen].slice(-40))); } catch { }
   };
+  const plain = (b) => innerWidth <= 760 ? { sheet: true, w: innerWidth, h: Math.min(420, innerHeight * .5), x: 0, y: 0 } : { sheet: false, w: Math.max(220, b.offsetWidth), h: 236, x: b.matches("[aria-haspopup=listbox]") ? Math.max(220, b.offsetWidth) - b.offsetWidth : 0, y: 6, up: 6 };
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest(BTN); gone(); if (!b || b.disabled || b.getAttribute("aria-expanded") !== "false") return;
-    const key = keyOf(b), t0 = performance.now(), open = () => b.getAttribute("aria-expanded") === "true";
-    const look = () => { if (open()) { gone(); setTimeout(() => { if (b.isConnected && open()) learn(b, key); }, 600);   /* (its opening move is over by then) */ } else if (b.isConnected && performance.now() - t0 < 4000) requestAnimationFrame(look); else gone(); };
-    requestAnimationFrame(look);
-    timers.push(setTimeout(() => {
-      const k = seen.get(key); if (!k || open() || !b.isConnected) return;
+    const key = keyOf(b), open = () => b.getAttribute("aria-expanded") === "true", k = seen.get(key) || (b.matches("[aria-haspopup=dialog]") ? null : plain(b));
+    // gone in the very frame the real one comes in; learnt once its opening move is over
+    mo = new MutationObserver(() => { if (!b.isConnected) return gone(); if (!open()) return; gone(); setTimeout(() => { if (b.isConnected && open()) learn(b, key); }, 600); });
+    mo.observe(b, { attributes: true, attributeFilter: ["aria-expanded"] }); end = setTimeout(gone, 6000);
+    if (k) {
       const a = rest(b), g = ghost = document.createElement("div"); g.className = "menu-soon" + (k.sheet ? " sheet" : ""); g.setAttribute("aria-hidden", "true");
       let left = k.sheet ? k.x : a.right + k.x - k.w, top = k.sheet ? innerHeight - k.y - k.h : k.y === null ? a.top - k.up - k.h : a.bottom + k.y;
       if (!k.sheet && top + k.h > innerHeight - 8) top = Math.max(8, innerHeight - 8 - k.h);
       left = Math.max(0, Math.min(left, innerWidth - k.w)); g.style.cssText = `left:${left}px;top:${top}px;width:${k.w}px;height:${k.h}px`;
       for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i"));
       document.body.append(g);
-    }, 110));
+    }
   }, true);
   for (const ev of ["pagehide", "resize"]) addEventListener(ev, gone); addEventListener("keydown", (e) => { if (e.key === "Escape") gone(); });
+  addEventListener("pointerdown", (e) => { if (ghost) ghost.remove(); }, true);
 })();
 
 // ---- a song asked for: the ring runs round the play button from the press on, not from when the server has answered (4u1) ----
 (() => {
-  const PLAY = ".track-main, .sr-go, .pb-play, .shelf-play"; let t = 0;
+  const PLAY = ".track-main, .sr-go, .pb-play, .shelf-play, .song-card, .k-play, .sc-play, .sc-go, .detail-play, .dv-moment, .q-row, .pb-sq[aria-label=Shuffle], [data-plays]"; let t = 0, row = null, rowEnd = 0;
+  const calm = () => { clearTimeout(rowEnd); if (row) delete row.dataset.soon; row = null; };
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest(PLAY); if (!b || b.disabled || b.closest(".select, .selecting") || !("live" in document.documentElement.dataset)) return;
-    const html = document.documentElement, audio = document.querySelector("audio"), src = audio?.src; if (html.classList.contains("buffering")) return;
+    const html = document.documentElement, audio = document.querySelector("audio"), src = audio?.src;
+    // its own row or card says it too, until the song is there
+    calm(); row = b.closest(".track, .q-item") || b; row.dataset.soon = ""; rowEnd = setTimeout(calm, 4000); for (const ev of ["loadstart", "playing"]) audio?.addEventListener(ev, calm, { once: true });
+    if (html.classList.contains("buffering")) return;
     html.classList.add("buffering"); clearInterval(t); const t0 = performance.now();
     // the player takes it off when the song has its data; when no other song came, it goes by itself
     t = setInterval(() => { const a = document.querySelector("audio"); if (!html.classList.contains("buffering") || a?.src !== src) return clearInterval(t); if (performance.now() - t0 > 3000) { clearInterval(t); if (!a || a.paused || a.readyState > 2) html.classList.remove("buffering"); } }, 250);
+  }, true);
+})();
+
+// ---- what a press closes is closed in the same frame (4u1): a menu by its own button, by a press beside it, by its cross or by a choice that ends it ----
+// The server takes it out when it hears of it. Never heard, it is there again.
+(() => {
+  const WAIT = 6000, POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop, .pb-menu, .chm, .inv-pop, .np-menu";
+  const is = (e) => e && !e.matches(".m-ghost, [data-gone]");
+  const away = (e) => { if (!is(e)) return; if (e.matches(POP)) window.flacieMotion?.popOut?.(e); e.dataset.gone = ""; setTimeout(() => e.removeAttribute("data-gone"), WAIT); };
+  const inside = (e) => e.matches(POP) ? e : [...e.querySelectorAll(POP)].find(is);
+  // (flacie.js: a press outside, or Escape, for the ones it watches)
+  window.flaciePress = { close(selector) { for (const e of document.querySelectorAll(selector)) { const p = inside(e); if (p) return away(p); } } };
+  addEventListener("click", (e) => {
+    const b = e.target instanceof Element && e.target.closest("button, a[role=menuitem]"); if (!b || b.disabled || !("live" in document.documentElement.dataset) || b.closest(".retro, .ipod-dock")) return;
+    if (b.matches(".scrim:not(.sbox-scrim)")) { const p = [...b.parentElement.children].map((x) => x !== b && inside(x)).find(Boolean); if (p) { away(p); away(b); } return; }
+    if (b.matches("[aria-haspopup][aria-expanded=true]")) { const p = inside(b.parentElement) || b.matches(".bar-dj, .ls-dj") && document.querySelector(".dj-pop"); if (p) { away(p); const s = p.parentElement.querySelector(":scope > .scrim"); if (s) away(s); } return; }
+    const p = b.closest(POP); if (!p) return;
+    if (b.matches("[role=option]")) {
+      // the choice stands in the closed list at once
+      const val = p.parentElement?.querySelector(".dd-val"), said = b.querySelector("span")?.textContent, was = val?.firstChild?.nodeValue, node = val?.firstChild;
+      if (node?.nodeType === 3 && said) { node.nodeValue = said; setTimeout(() => { if (p.isConnected && node.nodeValue === said) node.nodeValue = was; }, WAIT); }
+      away(p);
+    } else if (b.matches("[data-closes], .am-close, .k-close, a.k-slot, a.am-toggle")) { away(p); const s = p.parentElement?.querySelector(":scope > .scrim"); if (s) away(s); }
+  }, true);
+})();
+
+// ---- a part of the page that opens under its button, and the filters that are taken off (4u1): the room it took last time is there at once, and shut it is gone at once ----
+(() => {
+  const WAIT = 6000, KEEP = "flacie.parts", BTN = "button[aria-expanded]:not([aria-haspopup], [role=menuitem], .top-burger, .retro *, .ipod-dock *)";
+  let seen; try { seen = new Map(JSON.parse(localStorage.getItem(KEEP) || "[]")); } catch { seen = new Map(); }
+  const isOpen = (b) => /^true$/i.test(b.getAttribute("aria-expanded")), keyOf = (b) => [...b.classList].filter((c) => !/^(on|open|sel)$/.test(c)).join(".") + "|" + location.pathname.split("/")[1] + "|" + (innerWidth > 760), opened = new WeakMap();
+  // from the button: so many steps up, then so many elements on
+  const place = (b, up, on) => { let e = b; while (e && up--) e = e.parentElement; while (e && on--) e = e.nextElementSibling; return e; };
+  const find = (b, el) => { let up = 0; for (let e = b; e && up < 5; e = e.parentElement, up++) if (e.parentElement === el.parentElement) { let on = 0; for (let n = e; n && on < 6; n = n.nextElementSibling, on++) if (n === el) return { up, on }; } return null; };
+  const shut = (e) => { e.dataset.shut = ""; setTimeout(() => e.removeAttribute("data-shut"), WAIT); };
+  addEventListener("click", (e) => {
+    if (!(e.target instanceof Element) || !("live" in document.documentElement.dataset)) return;
+    const off = e.target.closest(".x-chip, .x-reset"); if (off) { for (const c of off.matches(".x-reset") ? off.parentElement.children : [off]) shut(c); return; }
+    const b = e.target.closest(BTN); if (!b || b.disabled) return;
+    if (isOpen(b)) { const p = opened.get(b) || document.getElementById(b.getAttribute("aria-controls") || " "); if (p?.isConnected) shut(p); return; }
+    const key = keyOf(b), k = seen.get(key); let soon = null; const added = [];
+    if (k) {
+      const at = place(b, k.up, k.on - 1); soon = document.createElement("div"); soon.className = "part-soon"; soon.setAttribute("aria-hidden", "true"); soon.style.height = k.h + "px";
+      for (let i = 0, n = Math.min(4, Math.floor(k.h / 40)); i < n; i++) soon.append(document.createElement("i"));
+      if (at) at.after(soon);
+    }
+    const root = b.closest("main, .np, body"), end = () => { mo.disconnect(); clearTimeout(t); soon?.remove(); }, t = setTimeout(end, WAIT);
+    const mo = new MutationObserver((ms) => {
+      for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n !== soon && !soon?.contains(n) && !n.matches(".m-ghost, .m-pill")) added.push(n);
+      if (!b.isConnected) return end(); if (!isOpen(b)) return; end();
+      const el = added.find((n) => n.isConnected && find(b, n)); if (!el) return; opened.set(b, el);
+      setTimeout(() => { const w = el.isConnected && find(b, el); if (!w || !w.on || !el.offsetHeight || getComputedStyle(el).position === "absolute") return; seen.set(key, { ...w, h: el.offsetHeight }); try { localStorage.setItem(KEEP, JSON.stringify([...seen].slice(-30))); } catch { } }, 500);
+    });
+    mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-expanded"] });
+  }, true);
+})();
+
+// ---- the cross in a search box empties it at once (4u1); the server's own empty word comes after ----
+addEventListener("click", (e) => {
+  const b = e.target instanceof Element && e.target.closest('button[aria-label="Clear search"]'), i = b && b.closest("label, form, .searchbox, .top-search")?.querySelector("input"); if (!i?.value || !("live" in document.documentElement.dataset)) return;
+  const was = i.value; i.value = ""; setTimeout(() => { if (b.isConnected && !i.value && document.activeElement !== i) i.value = was; }, 6000);
+}, true);
+
+// ---- the menu at the side folds to its icons and back in the press itself (4u1) ----
+addEventListener("click", (e) => {
+  const app = e.target instanceof Element && e.target.closest(".top-burger") && document.querySelector(".app"); if (!app || !("live" in document.documentElement.dataset)) return;
+  const was = app.className; app.classList.toggle("collapsed"); const now = app.className;
+  const mo = new MutationObserver(() => { mo.disconnect(); clearTimeout(t); }), t = setTimeout(() => { mo.disconnect(); if (app.className === now) app.className = was; }, 6000);
+  mo.observe(app, { attributes: true, attributeFilter: ["class"] }); mo.takeRecords();
+}, true);
+
+// ---- Up next: a song moved or taken out stands at its new place in the same frame (4u1) ----
+// The rows are the server's and have no name of their own: it writes the songs into them anew. So they are only pushed about here, and stand as they were the moment it has
+// written. A press made before that waits for it and is then given to the row its song has come to: sent at once it would have meant the song that stood there.
+(() => {
+  const ACT = ".q-edit > button", WAIT = 6000; let st = null, mine = false;
+  const rows = (l) => [...l.querySelectorAll(":scope > .q-item")].filter((x) => x.querySelector(".q-remove"));
+  const clear = (l) => { for (const x of l.querySelectorAll(":scope > .q-item")) { x.style.transform = ""; delete x.dataset.moved; delete x.dataset.gone; } };
+  const end = () => { if (!st) return; clearTimeout(st.t); st.mo.disconnect(); clear(st.list); st = null; };
+  const names = (l) => rows(l).map((x) => x.querySelector(".q-remove").getAttribute("aria-label")).join("\n");   // (a row's download line changes by itself: that is no answer)
+  const paint = () => {
+    clear(st.list); const all = rows(st.list), order = [...all], out = new Set();
+    for (const op of st.ops) {
+      const li = all.find((x) => !out.has(x) && x.querySelector(op.act)?.getAttribute("aria-label") === op.label), i = order.indexOf(li); if (i < 0) continue; order.splice(i, 1);
+      if (op.act === ".q-remove") out.add(li); else order.splice(op.act === ".q-top" ? 0 : Math.max(0, i + (op.act === ".q-up" ? -1 : 1)), 0, li);
+    }
+    const top = all.map((x) => x.offsetTop);
+    order.forEach((x, i) => { const by = top[i] - top[all.indexOf(x)]; if (by) { x.dataset.moved = ""; x.style.transform = `translateY(${by}px)`; } }); for (const x of out) x.dataset.gone = "";
+    setTimeout(() => window.flacieMotion?.still?.());
+  };
+  const said = () => {
+    const now = names(st.list); if (now === st.names) return; st.names = now;
+    st.ops.shift(); clearTimeout(st.t); st.t = setTimeout(end, WAIT);
+    while (st.ops.length) {
+      const op = st.ops[0], b = [...st.list.querySelectorAll(op.act)].find((x) => x.getAttribute("aria-label") === op.label);
+      if (b && !b.disabled) { paint(); st.mo.takeRecords(); mine = true; b.click(); mine = false; return; }
+      st.ops.shift();
+    }
+    end();
+  };
+  addEventListener("click", (e) => {
+    const b = !mine && e.target instanceof Element && e.target.closest(ACT); if (!b || b.disabled || !b.closest(".q-item")?.querySelector(".q-remove") || !("live" in document.documentElement.dataset)) return;
+    const list = b.closest(".q-item").parentElement; if (st && st.list !== list) end();
+    const op = { act: "." + ["q-up", "q-down", "q-top", "q-remove"].find((c) => b.classList.contains(c)), label: b.getAttribute("aria-label") };
+    if (st) { e.stopPropagation(); st.ops.push(op); paint(); return; }
+    st = { list, ops: [op], names: names(list), t: setTimeout(end, WAIT), mo: new MutationObserver(() => said()) }; paint(); st.mo.observe(list, { childList: true, subtree: true, characterData: true });
   }, true);
 })();

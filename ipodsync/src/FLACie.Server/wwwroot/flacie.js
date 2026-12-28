@@ -1542,7 +1542,7 @@ window.flacie = (() => {
   const npStep = (withMenu) => {
     if (history.state && history.state.sheet && window.flacieSheetGone && window.flacieSheetGone(withMenu)) history.go(-2); else history.back();
   };
-  const npClosed = () => { if (npRef) try { window.flacieMotion?.npClosing?.(); } catch { } for (const el of document.querySelectorAll(".np.ls")) el.style.pointerEvents = "none"; const r = npRef; npRef = null; npPushed = false; document.body.classList.remove("np-open"); if (r) r.invokeMethodAsync("Closed").catch(() => { }); };
+  const npClosed = () => { if (npRef) try { window.flacieMotion?.npClosing?.(); } catch { } for (const el of document.querySelectorAll(".np.ls")) { el.style.pointerEvents = "none"; if (npRef) { el.classList.add("closing"); setTimeout(() => { if (el.isConnected && !document.body.classList.contains("np-open")) { el.classList.remove("closing"); el.style.pointerEvents = ""; } }, 6000); } }   /* (it goes in this frame: the server's own word for it comes later, 4u1) */ const r = npRef; npRef = null; npPushed = false; document.body.classList.remove("np-open"); if (r) r.invokeMethodAsync("Closed").catch(() => { }); };
   // Back onto a "#now-playing" entry (after following a link out of the full-screen player) brings the player back instead of landing on the bare page
   let barRef = null;
   window.addEventListener("popstate", () => {
@@ -1784,7 +1784,18 @@ window.flacie = (() => {
   const here = () => document.querySelector(".player[data-here]")?.dataset.here || "", keyOf = (e) => e.target.closest?.("[data-key]");
   // the song is being left: silent from the press on, until the next one comes. Nothing within three seconds (the line went): it plays on
   let leaving = false, leaveTimer = 0, passed = null, leftAt = -9999;
-  const left = () => { leaving = false; clearTimeout(leaveTimer); };
+  const left = () => { document.querySelector(".player[data-gone]")?.removeAttribute("data-gone"); leaving = false; clearTimeout(leaveTimer); songSoon(null); };
+  // Next and Previous show it as they are pressed: the old song's cover and name dim, and the bar has the next one's name when it is known (its button is drawn anew with the song)
+  let soonBack = null, soonTimer = 0;
+  const songSoon = (way) => {
+    clearTimeout(soonTimer); soonBack?.(); soonBack = null; document.documentElement.classList.toggle("song-soon", !!way); if (!way) return;
+    soonTimer = setTimeout(() => songSoon(null), 4000);
+    const bar = document.querySelector(".player[data-here=all]"), said = way > 0 && bar?.dataset.pipNext, cut = said ? said.lastIndexOf(" · ") : -1, b = bar?.querySelector(".bar-song .bar-text b"), by = bar?.querySelector(".bar-song .bar-text small"); if (cut < 1 || !b || !by) return;
+    // (only the words are changed, not the nodes: they are Blazor's)
+    const put = (el, to) => { const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), was = []; for (let n = walk.nextNode(); n; n = walk.nextNode()) { was.push([n, n.nodeValue]); n.nodeValue = was.length === 1 ? to : ""; } return was; };
+    const was = [...put(b, said.slice(0, cut)), ...put(by, said.slice(cut + 3))], now = was.map(([n]) => n.nodeValue);
+    soonBack = () => was.forEach(([n, v], i) => { if (n.nodeValue === now[i]) n.nodeValue = v; });
+  };
   const leave = (next) => {
     if (leaving || pendingLoad || here() !== "all" || audio.paused || !audio.src || lineDown() || (next && !nextFor)) return;   // (nothing comes after it: the server says what happens)
     leaving = true; djHalt(true); audio.pause(); passed?.(); passed = next && !isLive(nextFor) && performance.now() - leftAt > 1500 ? startRead(nextFor) : null; leftAt = performance.now();   // (a song passed over is read no further, and in a row of quick skips none is read ahead)
@@ -1795,7 +1806,7 @@ window.flacie = (() => {
     if (here() !== "all" || leaving || pendingLoad || lineDown() || isLive(audio.src) || !(audio.currentTime > 3)) return false;
     djHalt(true); send("OnRestarted"); window.flacie.seek(0); return true;
   };
-  const askSkip = (way) => { if (way < 0 && restart()) return; skipAsked(); leave(way > 0); send(way > 0 ? "OnNext" : "OnPrev"); };
+  const askSkip = (way) => { if (way < 0 && restart()) return; skipAsked(); leave(way > 0); songSoon(way); send(way > 0 ? "OnNext" : "OnPrev"); };
   // Every Play button wears what the player really does, in the same frame; the server's own icon takes over when it comes (its label says which one it is)
   const showPlay = () => {
     const on = leaving ? !skipStop : pendingLoad ? pendingPlay : !audio.paused;
@@ -1814,9 +1825,13 @@ window.flacie = (() => {
   }, true);
   // before Blazor, which listens on the document: what is done here does not go there as well
   document.documentElement.addEventListener("click", e => {
+    // closing Now Playing needs nobody's word (an open sheet over it on a phone closes first, by the server)
+    const shut = e.target.closest?.('.np .ls-glass[aria-label="Close Now Playing"]'); if (shut && npRef && !(document.querySelector(".np.panel-open") && window.flacie.sheetMode())) { e.stopPropagation(); window.flacie.npBack(true); return; }
+    const from = e.target.closest?.(".player .time-restart"); if (from && restart()) { e.stopPropagation(); if (from.firstChild?.nodeType === 3) from.firstChild.nodeValue = "0:00"; return; }
+    if (e.target.closest?.(".player .bar-stop") && here() === "all" && !lineDown()) { audio.pause(); const p = document.querySelector(".player"); p.dataset.gone = ""; setTimeout(() => p.removeAttribute("data-gone"), 6000); return; }
     const b = keyOf(e), h = here(), key = b?.dataset.key; if (!b || b.disabled || !h || !audio.src && !pendingLoad || lineDown()) return;
-    if (key === "next") leave(true);
-    else if (key === "prev") { if (restart()) { skips = 0; e.stopPropagation(); } else leave(false); }
+    if (key === "next") { songSoon(1); leave(true); }
+    else if (key === "prev") { if (restart()) { skips = 0; e.stopPropagation(); } else { songSoon(-1); leave(false); } }
     else if (key === "play") {
       const on = leaving ? skipStop : pendingLoad ? !pendingPlay : audio.paused; if (on && h !== "all") return;   // (a station is joined again by the server)
       e.stopPropagation(); if (!on) { send("OnPaused"); djHalt(true); }
@@ -3017,8 +3032,8 @@ window.flacie = (() => {
     dismissOutside(at) { if (outside && !at.closest(outside.selector)) outside.down({ target: at }); },
     watchOutside(selector, ref) {
       window.flacie.unwatchOutside();
-      const down = e => { if (!e.target.closest(selector)) ref.invokeMethodAsync("Dismiss").catch(() => { }); };
-      const key = e => { if (e.key === "Escape") ref.invokeMethodAsync("Dismiss").catch(() => { }); };
+      const down = e => { if (!e.target.closest(selector)) window.flaciePress?.close(selector), ref.invokeMethodAsync("Dismiss").catch(() => { }); };
+      const key = e => { if (e.key === "Escape") window.flaciePress?.close(selector), ref.invokeMethodAsync("Dismiss").catch(() => { }); };
       outside = { down, key, selector };
       // after the click that opened it has finished, or it would close at once
       setTimeout(() => { if (outside && outside.down === down) { document.addEventListener("pointerdown", down, true); document.addEventListener("keydown", key); } }, 0);

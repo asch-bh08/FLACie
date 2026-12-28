@@ -44,7 +44,7 @@ else
             {
                 <div class="sr-link-head">
                     <span><b>@pl.Name</b><small>@pl.Tracks.Count @(pl.Tracks.Count == 1 ? "song" : "songs")</small></span>
-                    <button class="k-btn primary" @onclick="PlayLinkList"><Icon Name="play" Size="16" /> Play</button>
+                    <button class="k-btn primary" data-plays @onclick="PlayLinkList"><Icon Name="play" Size="16" /> Play</button>
                     <a class="k-btn" href="@("/import?link=" + Uri.EscapeDataString(q))">Import</a>
                 </div>
                 @* the songs the library has show as its own rows, with their covers; the rest as catalog rows *@

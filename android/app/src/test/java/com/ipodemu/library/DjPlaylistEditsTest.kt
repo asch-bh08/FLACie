@@ -20,6 +20,14 @@ class DjPlaylistEditsTest {
         assertTrue(synced > 0)
     }
 
+    /** 4l1: a hundred songs added are one change to save and send, not a hundred. */
+    @Test fun manySongsAreOneChange() {
+        val u = ud(); val id = u.createPlaylist("Pop", "s5").id; var synced = 0; u.onChanged = { synced++ }; val heard = ArrayList<String>(); u.onListen = { _, p, _ -> heard += p }
+        u.addToPlaylist(id, List(100) { "s$it" } + "s1")
+        assertEquals(1, synced); assertEquals(listOf("s5") + List(100) { "s$it" }.filter { it != "s5" }, u.playlists[0].paths); assertEquals(99, heard.size)
+        u.addToPlaylist(id, emptyList()); assertEquals(1, synced)
+    }
+
     @Test fun removingTakesOnlyThoseSongsAndIgnoresAMissingPlaylist() {
         val u = ud(); val e = DjPlaylistEdits(u)
         e.add("Pop", listOf("a", "b", "c"))

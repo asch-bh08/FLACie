@@ -1,38 +1,68 @@
 {
  "id": "bar-words",
  "item": "4w8",
- "title": "The talk in the real player bar",
- "question": "The bar of today with every button in its place. Up next fills the gap on the left; the words open in the gap on the right while you or the DJ talk. Which way? Phone, the same in all five: words, play, Up next, the row of four.",
+ "title": "Talking in the player bar: ten ways",
+ "question": "Ten ways to show the words while you or the DJ talk. In A to D the mic sits beside the words and they come out of it. Upright volume switches between the slider on hover and the bar of today, in every one. Which way?",
  "options": [
   {
    "key": "A",
-   "name": "Into the gap",
-   "what": "The words open in the empty room between Repeat and Like and mirror Up next on the other side, with the same gap to the play buttons. No button moves.",
+   "name": "The mic stretches",
+   "what": "The mic sits on the right; when you talk, the button itself stretches into the words, right up to Repeat.",
    "mockup": "docs/mockups/bar-words/a.html"
   },
   {
    "key": "B",
-   "name": "Volume folds",
-   "what": "The volume bar folds to its icon while someone talks, so the words get more room; it opens again after.",
+   "name": "Out of the play row",
+   "what": "The mic sits straight after Repeat and stretches the other way, towards Like.",
    "mockup": "docs/mockups/bar-words/b.html"
   },
   {
    "key": "C",
-   "name": "Two lines",
-   "what": "The same place as A, with two lines of words, so more of the sentence shows. No button moves.",
+   "name": "The mic unfolds up",
+   "what": "The mic button opens upwards into a small card with several lines, so nearly the whole sentence shows. Nothing in the bar moves.",
    "mockup": "docs/mockups/bar-words/c.html"
   },
   {
    "key": "D",
-   "name": "Buttons step up",
-   "what": "Like, equaliser and volume step up together while someone talks, and the words get the whole right side.",
+   "name": "A drop leaves the mic",
+   "what": "The mic stays a button; the words are drawn out of it like a drop and settle beside it as their own bar.",
    "mockup": "docs/mockups/bar-words/d.html"
   },
   {
    "key": "E",
-   "name": "No box",
-   "what": "The same place as A, the words straight on the page without a box. The lightest look.",
+   "name": "The bar of today",
+   "what": "Every button exactly where it is now, the mic on the left. The words open in the empty room before Like.",
    "mockup": "docs/mockups/bar-words/e.html"
+  },
+  {
+   "key": "F",
+   "name": "Buttons step up",
+   "what": "Like, equaliser and volume step up while someone talks, and the words get the whole right side.",
+   "mockup": "docs/mockups/bar-words/f.html"
+  },
+  {
+   "key": "G",
+   "name": "A line over the bar",
+   "what": "One long line across the full width, just above all the buttons. The longest sentences fit.",
+   "mockup": "docs/mockups/bar-words/g.html"
+  },
+  {
+   "key": "H",
+   "name": "Speech bubbles",
+   "what": "A bubble pops up over the button of whoever is talking: the mic for you, the headset for the DJ.",
+   "mockup": "docs/mockups/bar-words/h.html"
+  },
+  {
+   "key": "I",
+   "name": "Above play",
+   "what": "The words rise in the middle from behind the play button and stand over it, as on the phone.",
+   "mockup": "docs/mockups/bar-words/i.html"
+  },
+  {
+   "key": "J",
+   "name": "Big captions",
+   "what": "No box at all: big words beside the song's name, like captions. The bar never changes.",
+   "mockup": "docs/mockups/bar-words/j.html"
   }
  ],
  "recommend": "A"

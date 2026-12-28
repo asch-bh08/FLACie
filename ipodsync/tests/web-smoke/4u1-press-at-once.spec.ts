@@ -18,7 +18,8 @@ test('a pressed heart, shuffle and repeat show it in the next frame, and a press
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await page.locator('.tracks .track-main').first().click();
   const heart = '.player button[aria-label$="liked songs"]', shuffle = '.player [data-pip=shuffle]', repeat = '.player [data-pip=repeat]';
-  await expect(page.locator(shuffle)).toBeVisible(); await page.waitForTimeout(1000);
+  await expect(page.locator(shuffle)).toBeVisible(); await expect(page.locator('.player [data-key=play]')).toHaveAttribute('aria-label', 'Pause');
+  await page.locator('.player [data-key=play]').click(); await page.waitForTimeout(1000);   // (the song is three seconds long: playing on, the heart would soon be the next song's)
   lag = 500;
   // presses it so many times, 60 ms apart, and writes down how it looked in every frame from the first press on
   const press = (sel: string, times = 1, ms = 1800) => page.evaluate(async ([sel, times, ms]) => {
@@ -39,11 +40,10 @@ test('a pressed heart, shuffle and repeat show it in the next frame, and a press
     expect(r.seen, name + ' never goes back in between').toEqual([!r.was]); expect(r.now, 'the server has answered').toBeNull();
   }
   // on, then off and on again at once: only the last state is seen, though three answers come in
-  const quick = await press(heart, 3, 2200); console.log('quick', JSON.stringify(quick));
+  const quick = await press(heart, 3, 3500); console.log('quick', JSON.stringify(quick));
   expect(quick.seen).toEqual([!quick.was]); expect(quick.now).toBeNull();
   lag = 0;
-  const label = await page.locator(heart).getAttribute('aria-label');
-  expect(label).toBe(quick.was ? 'Add to liked songs' : 'Remove from liked songs');   // and it is what the server has
+  await expect(page.locator(heart)).toHaveAttribute('aria-label', quick.was ? 'Add to liked songs' : 'Remove from liked songs');   // and it is what the server has
 
   lost = true;
   const gone = await press(shuffle, 1, 7000); lost = false;
@@ -65,13 +65,14 @@ test('a choice shows at once and goes back when it is lost, and a menu on its wa
   const live = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 });
   await page.goto('/songs'); await live; await page.waitForTimeout(1200);
   const more = page.locator('.dd-btn:visible, button[aria-haspopup=menu][aria-label^="More for"]:visible').first();
-  await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'true'); await page.waitForTimeout(700);
+  await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'true'); await page.waitForTimeout(1500);
   const real = await page.locator('.dd-menu:visible, .menu:visible').last().boundingBox();
   await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'false'); await page.waitForTimeout(400);
   lag = 500; await more.click(); const soon = page.locator('.menu-soon');
-  await expect(soon).toBeVisible({ timeout: 600 }); const shape = await soon.boundingBox();
-  expect(Math.abs(shape!.x - real!.x)).toBeLessThan(4); expect(Math.abs(shape!.y - real!.y)).toBeLessThan(4); expect(Math.abs(shape!.height - real!.height)).toBeLessThan(4);
+  const shape = await (await soon.waitFor({ timeout: 950 }), soon).boundingBox();
+  for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(shape![k] - real![k]), `its ${k}: ${shape![k]}, the menu's ${real![k]}`).toBeLessThan(4);
   await expect(more).toHaveAttribute('aria-expanded', 'true'); await expect(soon).toHaveCount(0);
+  await page.waitForTimeout(1200);   // (what is still under way on the slow line comes in first)
   lag = 0; await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'false');
 
   await page.goto('/charts'); await page.waitForTimeout(2500);

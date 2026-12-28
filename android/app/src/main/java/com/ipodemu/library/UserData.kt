@@ -115,13 +115,16 @@ class UserData(dir: File) {
     var onFavoritesChanged: (() -> Unit)? = null
 
     fun toggleFavorite(path: String) {
-        val now = System.currentTimeMillis()
+        // a like is later than its last removal and the other way round, also when another device's clock runs ahead: or the merge takes the press back (as on the web, 28 Dec)
+        val clock = System.currentTimeMillis(); val m = meta[path]
         if (favorites.remove(path)) {
-            favAt.remove(path)
-            val m = meta[path]
+            val now = maxOf(clock, (favAt.remove(path) ?: 0L) + 1)
             favGone.add(0, FavoriteSync.Fav(path, m?.first ?: "", m?.second ?: "", now))
             while (favGone.size > FavoriteSync.KEEP_REMOVALS) favGone.removeAt(favGone.size - 1)
-        } else { favorites.add(path); favAt[path] = now }
+        } else {
+            val gone = favGone.filter { it.p == path || m != null && m.first.isNotEmpty() && it.t == m.first && it.a == m.second }.maxOfOrNull { it.w } ?: 0L
+            favorites.add(path); favAt[path] = maxOf(clock, gone + 1)
+        }
         listened(if (path in favorites) ListenKind.HEART else ListenKind.UNHEART, path, null)
         refreshFavStates()
         changed()

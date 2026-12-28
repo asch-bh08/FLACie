@@ -50,12 +50,26 @@ public class FavoriteSyncTests
         var (favs, _) = FavoriteSync.Merge(A(("One", 10)), [], other, []);
         Assert.Single(favs);
     }
+
+    [Fact]
+    public void A_like_after_a_removal_by_a_device_whose_clock_runs_ahead_stays()
+    {
+        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "tester", "tok"), null);
+        var ahead = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
+        s.Profile["favgone"] = A(("One", ahead));
+        var t = FavoriteClearTests.T("One");
+        JsonArray Of(string k) => (JsonArray)(s.Profile[k] ?? new JsonArray()).DeepClone();
+        s.ToggleFavorite(t);
+        Assert.Equal(["One"], Titles(FavoriteSync.Merge(Of("favorites"), Of("favgone"), [], A(("One", ahead))).Favorites));
+        s.ToggleFavorite(t);
+        Assert.Empty(FavoriteSync.Merge(Of("favorites"), Of("favgone"), A(("One", ahead + 1)), []).Favorites);
+    }
 }
 
 /// <summary>The session's own favourites: removing records the removal; Clear takes them all away and Undo brings them back.</summary>
 public class FavoriteClearTests
 {
-    static Track T(string title) => new("/m/" + title + ".flac", title, "Artist", "Album", "Artist", 1, 1, 1000, 2020, null, 0, TrackSource.Local, null, null, "", 0);
+    internal static Track T(string title) => new("/m/" + title + ".flac", title, "Artist", "Album", "Artist", 1, 1, 1000, 2020, null, 0, TrackSource.Local, null, null, "", 0);
 
     [Fact]
     public void Clear_takes_them_all_away_and_Undo_brings_them_back()

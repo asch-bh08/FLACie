@@ -16,4 +16,15 @@ class FavouriteNotYetHereTest {
         assertTrue(ud.isFavorite(t("https://jf/Audio/abc/stream?static=true")))
         dir.deleteRecursively()
     }
+
+    /** Another device, its clock an hour ahead, took the heart away: hearted here after that, it stays (28 Dec). */
+    @Test fun aHeartAfterARemovalByAClockThatRunsAheadStays() {
+        val dir = File(System.getProperty("java.io.tmpdir"), "fav-" + System.nanoTime()).apply { mkdirs() }
+        val ud = UserData(dir); val song = t("/m/one.flac"); val ahead = FavoriteSync.Fav("/m/one.flac", song.title, song.artist, System.currentTimeMillis() + 3_600_000)
+        ud.favGone.add(ahead)
+        ud.toggleFavorite(song)
+        val (keep, _) = FavoriteSync.merge(ud.favorites.map { FavoriteSync.Fav(it, song.title, song.artist, ud.favAt[it] ?: 0L) }, ud.favGone.toList(), emptyList(), listOf(ahead))
+        assertTrue(keep.any { it.p == "/m/one.flac" })
+        dir.deleteRecursively()
+    }
 }

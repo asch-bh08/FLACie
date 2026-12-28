@@ -2,7 +2,7 @@
 
 Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the working order; [id] is the queue's own id, when the owner said it.
 
-## 0. New, not sorted yet (69)
+## 0. New, not sorted yet (68)
 
 1. Better cover art for every station: DAB radio, live stations and the mixes, one family, web and phone  [4v7, 28 Dec ~00:13]
 2. Radio, web and phone: while choosing a station one sees what is playing on it now: song, artist and cover, on the dial and in the lists  [4v6, 28 Dec ~00:13]
@@ -30,109 +30,108 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 24. Now Playing on the web, seen on a station: on some sizes the cover and the buttons are the wrong size (a tiny cover under large buttons on a small phone  [4t1, 27 Dec ~20:07]
 25. A second TikTok of the evening to look at: say what of it is useful  [4s8, 27 Dec ~19:33]
 26. The DAB dial belongs in the Up next place, not on Now Playing's cover page, web and phone  [4s2, 27 Dec ~17:23]
-27. Radio lyrics were timed and right, then turned to plain ones during the song: find why, keep them timed, web and phone  [4s1, 27 Dec ~17:23]
-28. Twenty more rules of page design from a set of slides: check FLACie against them, web and phone, and repair what falls short (with 4r8)  [4s0, 27 Dec ~16:59]
-29. Ten rules of page design from a set of slides: check FLACie against them, web and phone, and repair what falls short  [4r8, 27 Dec ~16:48]
-30. The two speed goals from tap to sound, on a real phone and on the web: a song of the library is instant (no wait to be noticed)  [4r7, 27 Dec ~14:09]
-31. OK given to tune the server that runs the app and Jellyfin, for speed and against spikes: measured first (night of 26 to 27 December, every 30 s), one change at a time, a copy of each setting kept, taken back when it does not help  [4r2, 27 Dec ~00:40]
-32. Goes first on 27 December at 06:00, managing chat, and it is built, not written down: every part of how the work is done on hs-1 and the NUC is measured, its largest waste removed, measured again  [4r1, 27 Dec ~00:39]
-33. Compiling, saving, testing and merging eat over half of the limits and time: measure it, then cut it, without losing the tests that find real faults  [4q9, 27 Dec ~00:31]
-34. The DJ overhaul proper, web and phone (4i7 repaired 22 faults of the old design and is not this): a DJ that understands free speech with full context and can use every feature of the app, not a list of fixed phrases  [4q8, 27 Dec ~00:29]
-35. 4q2 on a real phone without a SIM: the phone on Wi-Fi, the line between it and the test server slowed as mobile data is (delay, its swings, speed, loss, the first request after a rest slower, gaps, a connection that breaks and comes back)  [4q4, 27 Dec ~00:12]
-36. With 4p8 to 4q2: decide by numbers from a real phone whether a part gets rebuilt another way  [4q3, 26 Dec ~23:51]
-37. Every speed target of 4p8 to 4q1 is measured and repaired on mobile data too, as a main case: good 5G, ordinary 4G, weak signal, and moving between Wi-Fi and mobile  [4q2, 26 Dec ~23:51]
-38. Home servers, not the app  [4p7, 26 Dec ~23:01]
-39. Web, Home on a PC: the half circle stands in the true middle, on one line with the Play button of the bar below, at every width and with the side menu open or closed  [4p0, 26 Dec ~21:37]
-40. Hub, Review: every change to something that existed has a before picture, so the slider is there  [4o8, 26 Dec ~21:36]
-41. Hub, Review: go through all that waits and take out what is gone or about to be replaced  [4o7, 26 Dec ~18:56]
-42. Widens 4o5 to every place where the owner can say something: this chat, Hub Chat, Jarvis, Review, Picks, Mockups, Screens, Tasks  [4o6, 26 Dec ~18:49]
-43. Hub, Review: whatever the owner talks about with the managing chat or an account leaves Review by itself  [4o5, 26 Dec ~18:49]
-44. Hub, Review: a Remove button that takes an item out without calling it good or asking for a change, with undo  [4o4, 26 Dec ~18:49]
-45. Hub: an open tab loads the new version by itself after an update, never while something is being typed or a picture is being added  [4o3, 26 Dec ~18:48]
-46. Hub, Review: a page that has a new look waiting in the list (now the playlist page, 4n0) leaves Review by itself and comes back with the pictures of the new look  [4o2, 26 Dec ~18:48]
-47. Changes 4o0: idle = no game has run for 10 minutes  [4o1, 26 Dec ~18:33]
-48. The gaming PC works by itself when it is on and nobody has used it for more than 10 minutes, day or night: the local model's jobs or the emulator tests  [4o0, 26 Dec ~18:30]
-49. OK given, home server: the machine that runs the apps gets the whole fast disk: its own disk larger, and a separate one for unfinished downloads and video converting, so a large download can never fill the one the apps run on  [4n9, 26 Dec ~18:28]
-50. Library, the large playlist card: no four covers stretched and cut  [4n5, 26 Dec ~18:09]
-51. Web on the owner's own PC: animations and page changes are still slow and not smooth  [4n4, 26 Dec ~18:04]
-52. The playlist page looks unlike the rest of FLACie: a wide band of blurred covers, its own pink, rows that fly in from the right  [4n0, 26 Dec ~17:59]
-53. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
-54. Home, Random picks: uneven spacing  [4m6, 26 Dec ~17:44]
-55. With 4l9: the FM scale with the needle on the Radio page is replaced too, for DAB radio, Live stations and Mixes  [4m5, 26 Dec ~17:44]
-56. DAB radio: adverts are still heard on real stations  [4m4, 26 Dec ~17:41]
-57. Home, the buttons under the half circle (Shuffle, Play next, Play, Spin, Album, Playing now): the new style of the playlist, album and artist pages: Play on the cover, the others quiet icons  [4m3, 26 Dec ~17:41]
-58. Home: no radio strip at the top by default  [4m1, 26 Dec ~17:40]
-59. Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle  [4l9, 26 Dec ~17:40]
-60. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
-61. BIG, the real speed work, web and phone: as fast as possible, jumps that are felt, not 100 ms (goes on from 4i2, whose web part only won back what had become slower)  [4l1, 25 Dec ~12:36]
-62. BIG: the squad finishes more with less: (1) phone tests run by themselves at GitHub for every landed phone change, only the screens it touched, all of them once a night, and only red ones are reported  [4k4, 24 Dec ~23:12]
-63. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
-64. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
-65. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
-66. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
-67. The website and the phone app as fast as possible, no fixed targets: opening, pages, song start, scrolling, memory  [4i2, 24 Dec ~11:50]
-68. Tick off finished asks with proof  [4g9, 24 Dec ~01:07]
-69. Hs-1 keeps its own disk space free, every hour  [4f9, 24 Dec ~00:59]
+27. Twenty more rules of page design from a set of slides: check FLACie against them, web and phone, and repair what falls short (with 4r8)  [4s0, 27 Dec ~16:59]
+28. Ten rules of page design from a set of slides: check FLACie against them, web and phone, and repair what falls short  [4r8, 27 Dec ~16:48]
+29. The two speed goals from tap to sound, on a real phone and on the web: a song of the library is instant (no wait to be noticed)  [4r7, 27 Dec ~14:09]
+30. OK given to tune the server that runs the app and Jellyfin, for speed and against spikes: measured first (night of 26 to 27 December, every 30 s), one change at a time, a copy of each setting kept, taken back when it does not help  [4r2, 27 Dec ~00:40]
+31. Goes first on 27 December at 06:00, managing chat, and it is built, not written down: every part of how the work is done on hs-1 and the NUC is measured, its largest waste removed, measured again  [4r1, 27 Dec ~00:39]
+32. Compiling, saving, testing and merging eat over half of the limits and time: measure it, then cut it, without losing the tests that find real faults  [4q9, 27 Dec ~00:31]
+33. The DJ overhaul proper, web and phone (4i7 repaired 22 faults of the old design and is not this): a DJ that understands free speech with full context and can use every feature of the app, not a list of fixed phrases  [4q8, 27 Dec ~00:29]
+34. 4q2 on a real phone without a SIM: the phone on Wi-Fi, the line between it and the test server slowed as mobile data is (delay, its swings, speed, loss, the first request after a rest slower, gaps, a connection that breaks and comes back)  [4q4, 27 Dec ~00:12]
+35. With 4p8 to 4q2: decide by numbers from a real phone whether a part gets rebuilt another way  [4q3, 26 Dec ~23:51]
+36. Every speed target of 4p8 to 4q1 is measured and repaired on mobile data too, as a main case: good 5G, ordinary 4G, weak signal, and moving between Wi-Fi and mobile  [4q2, 26 Dec ~23:51]
+37. Home servers, not the app  [4p7, 26 Dec ~23:01]
+38. Web, Home on a PC: the half circle stands in the true middle, on one line with the Play button of the bar below, at every width and with the side menu open or closed  [4p0, 26 Dec ~21:37]
+39. Hub, Review: every change to something that existed has a before picture, so the slider is there  [4o8, 26 Dec ~21:36]
+40. Hub, Review: go through all that waits and take out what is gone or about to be replaced  [4o7, 26 Dec ~18:56]
+41. Widens 4o5 to every place where the owner can say something: this chat, Hub Chat, Jarvis, Review, Picks, Mockups, Screens, Tasks  [4o6, 26 Dec ~18:49]
+42. Hub, Review: whatever the owner talks about with the managing chat or an account leaves Review by itself  [4o5, 26 Dec ~18:49]
+43. Hub, Review: a Remove button that takes an item out without calling it good or asking for a change, with undo  [4o4, 26 Dec ~18:49]
+44. Hub: an open tab loads the new version by itself after an update, never while something is being typed or a picture is being added  [4o3, 26 Dec ~18:48]
+45. Hub, Review: a page that has a new look waiting in the list (now the playlist page, 4n0) leaves Review by itself and comes back with the pictures of the new look  [4o2, 26 Dec ~18:48]
+46. Changes 4o0: idle = no game has run for 10 minutes  [4o1, 26 Dec ~18:33]
+47. The gaming PC works by itself when it is on and nobody has used it for more than 10 minutes, day or night: the local model's jobs or the emulator tests  [4o0, 26 Dec ~18:30]
+48. OK given, home server: the machine that runs the apps gets the whole fast disk: its own disk larger, and a separate one for unfinished downloads and video converting, so a large download can never fill the one the apps run on  [4n9, 26 Dec ~18:28]
+49. Library, the large playlist card: no four covers stretched and cut  [4n5, 26 Dec ~18:09]
+50. Web on the owner's own PC: animations and page changes are still slow and not smooth  [4n4, 26 Dec ~18:04]
+51. The playlist page looks unlike the rest of FLACie: a wide band of blurred covers, its own pink, rows that fly in from the right  [4n0, 26 Dec ~17:59]
+52. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
+53. Home, Random picks: uneven spacing  [4m6, 26 Dec ~17:44]
+54. With 4l9: the FM scale with the needle on the Radio page is replaced too, for DAB radio, Live stations and Mixes  [4m5, 26 Dec ~17:44]
+55. DAB radio: adverts are still heard on real stations  [4m4, 26 Dec ~17:41]
+56. Home, the buttons under the half circle (Shuffle, Play next, Play, Spin, Album, Playing now): the new style of the playlist, album and artist pages: Play on the cover, the others quiet icons  [4m3, 26 Dec ~17:41]
+57. Home: no radio strip at the top by default  [4m1, 26 Dec ~17:40]
+58. Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle  [4l9, 26 Dec ~17:40]
+59. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
+60. BIG, the real speed work, web and phone: as fast as possible, jumps that are felt, not 100 ms (goes on from 4i2, whose web part only won back what had become slower)  [4l1, 25 Dec ~12:36]
+61. BIG: the squad finishes more with less: (1) phone tests run by themselves at GitHub for every landed phone change, only the screens it touched, all of them once a night, and only red ones are reported  [4k4, 24 Dec ~23:12]
+62. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
+63. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
+64. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
+65. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
+66. The website and the phone app as fast as possible, no fixed targets: opening, pages, song start, scrolling, memory  [4i2, 24 Dec ~11:50]
+67. Tick off finished asks with proof  [4g9, 24 Dec ~01:07]
+68. Hs-1 keeps its own disk space free, every hour  [4f9, 24 Dec ~00:59]
 
 ## 1. Your newest asks: first of all (1)
 
-70. Lyrics timing: right without nudging, buttons in reach, finer steps  [3z5, 22 Dec ~20:34]
+69. Lyrics timing: right without nudging, buttons in reach, finer steps  [3z5, 22 Dec ~20:34]
 
 ## 2. Nearly done: finish, land, into the next beta (2)
 
-71. Theme colour follows the page (cover/station); one motion language, same web and phone  [3u9, 21 Dec ~21:12]
-72. Buttons and text: one way everywhere  [3t3, 21 Dec ~21:06]
+70. Theme colour follows the page (cover/station); one motion language, same web and phone  [3u9, 21 Dec ~21:12]
+71. Buttons and text: one way everywhere  [3t3, 21 Dec ~21:06]
 
 ## 3. What you see: the look, page by page (4)
 
-73. Mobile first: every Android page better, Settings from the mockup  [3r7, 21 Dec ~20:56]
-74. Every page: spacing, grouping, long rows, the See-all/play/arrows row  [3u2, 21 Dec ~21:09]
-75. Remove the full-screen button by Stop (web); declutter; one quick motion set  [3r6, 21 Dec ~20:56]
-76. Professional feel: learn from Spotify, keep FLACie's buttons  [3r3, 21 Dec ~20:56]
+72. Mobile first: every Android page better, Settings from the mockup  [3r7, 21 Dec ~20:56]
+73. Every page: spacing, grouping, long rows, the See-all/play/arrows row  [3u2, 21 Dec ~21:09]
+74. Remove the full-screen button by Stop (web); declutter; one quick motion set  [3r6, 21 Dec ~20:56]
+75. Professional feel: learn from Spotify, keep FLACie's buttons  [3r3, 21 Dec ~20:56]
 
 ## 5. Broken things you would notice (2)
 
-77. Live radio wouldn't play; Lyrics tab bug  [1u4, 2d0]
-78. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
+76. Live radio wouldn't play; Lyrics tab bug  [1u4, 2d0]
+77. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
 ## 6. Features and the back end (5)
 
-79. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
-80. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
-81. Sweep EVERYTHING, even forgotten bits (Listen glow, Import page, Spotify links)  [3t0, 21 Dec ~21:02]
-82. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
-83. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
+78. Full feature sweep: improve, research, test every feature  [3r1, 21 Dec ~20:56]
+79. Every user action checked and improved (play, skip, DJ, radio, jam, car mode, admin...)  [3v2, 21 Dec ~21:18]
+80. Sweep EVERYTHING, even forgotten bits (Listen glow, Import page, Spotify links)  [3t0, 21 Dec ~21:02]
+81. Consistency: every problem you named, checked everywhere  [3s1, 21 Dec ~20:57]
+82. Web, Android, iPhone look and work the same  [3t6, 21 Dec ~21:06]
 
 ## 8. Speed, memory and battery (3)
 
-84. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
-85. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
-86. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
+83. Phone Home: smoother scrolling (draw the top first)  [3g0, 20 Dec ~14:52]
+84. Every page smooth on web and phone, not just Home  [3g1, 20 Dec ~14:52]
+85. Everything faster and lighter, on every platform, with before and after numbers  [3y8, 22 Dec ~15:23]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-87. Apple CarPlay  [3s0, 21 Dec ~20:57]
-88. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+86. Apple CarPlay  [3s0, 21 Dec ~20:57]
+87. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (10)
 
-89. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
-90. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
-91. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
-92. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
-93. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
-94. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
-95. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
-96. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
-97. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
-98. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
+88. Move an account to another PC, set PCs up with one click  [3z3, 22 Dec ~20:26]
+89. Hub: Jarvis with context, chat with every account, 3D Brain  [3y5, 22 Dec ~00:25]
+90. Hub: Brain like Obsidian, tasks tick off live  [3x6, 21 Dec ~23:11]
+91. Hub shows what each PC uses  [3y4, 21 Dec ~23:55]
+92. Jarvis: talks back, sit reps by voice and visuals  [3s2, 21 Dec ~20:57]
+93. Squad control app on frank (3 accounts, live view)  [3p5, 21 Dec ~20:36]
+94. Quick prompts, the live sit-rep room, home page, phone friendly  [3p7, 21 Dec ~20:38]
+95. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+96. Right skills and plugins on all 3 accounts  [3q2, 21 Dec ~20:43]
+97. 2 accounts on this PC, 1 on the NUC; slim both PCs  [3p8, 21 Dec ~20:40]
 
 ## 12. Behind the scenes: checks, tools, private notes (2)
 
-99. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
-100. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+98. Open bits of the 18 Dec list  [3j4, 20 Dec ~21:46]
+99. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
 
 ## 13. Waits for you, or guides the work (2)
 
-101. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
-102. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]
+100. Walk every page and button with you (Keep/Change)  [3p0, 21 Dec ~19:01]
+101. FLACie 1.5 out in about 2 weeks (~4 Jan)  [3q4, 21 Dec ~20:44]

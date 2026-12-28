@@ -2,7 +2,7 @@
  "id": "bar-words",
  "item": "4w8",
  "title": "The talk beside the play buttons",
- "question": "Left: two buttons and Up next. Right: six buttons, just as wide. While you or the DJ speak, the words open right beside the play buttons and the six buttons rearrange around them; every button stays and works. Which way? Talk again replays it, Slow motion shows the movement, PC and Phone switch.",
+ "question": "PC: the words open beside the play buttons and the six buttons make room. Which way? Phone, same in all five: words, play, Up next, buttons; nothing moves. Without the words shows the spacing at rest.",
  "options": [
   {
    "key": "A",
@@ -31,7 +31,7 @@
   {
    "key": "E",
    "name": "Small, one row",
-   "what": "All six get smaller and stay in the row, and the words take the space that comes free. On a phone the words get a line above them.",
+   "what": "All six get smaller and stay in the row, and the words take the space that comes free.",
    "mockup": "docs/mockups/bar-words/e.html"
   }
  ],

@@ -73,7 +73,7 @@ class Jam(private val app: App) {
     fun start() { if (!starting) { starting = true; startOnce().invokeOnCompletion { main.post { starting = false } } } }
 
     private fun startOnce() = scope.launch {
-        setStatus(null)   // (an old word about something else: the web clears it too)
+        leaving = false; setStatus(null)   // (an old word about something else: the web clears it too)
         try { post("/SyncPlay/New", JSONObject().put("GroupName", "${prefs.accountUserName.ifBlank { "FLACie" }}'s Jam")) } catch (e: Exception) { setStatus(problem(e)); return@launch }
         delay(800)
         val (ids, idx, pos) = withContext(Dispatchers.Main) {
@@ -87,17 +87,26 @@ class Jam(private val app: App) {
         } catch (_: Exception) {}
     }
 
-    fun join(g: Group) = scope.launch { setStatus(null); try { post("/SyncPlay/Join", JSONObject().put("GroupId", g.id)) } catch (e: Exception) { setStatus(problem(e)) } }
+    fun join(g: Group) = scope.launch { leaving = false; setStatus(null); try { post("/SyncPlay/Join", JSONObject().put("GroupId", g.id)) } catch (e: Exception) { setStatus(problem(e)) } }
 
     /** The line to Jellyfin broke and is back: what the group did meanwhile (a pause, another song) was not heard. Joining the group this phone is already in makes
      *  Jellyfin tell its queue and place again (22 Dec, 3h2; the web's Jam.BackInJam). */
     private fun backInJam() { groupId?.let { join(Group(it, groupName, people)) } }
 
-    fun leave() = scope.launch { try { post("/SyncPlay/Leave", null) } catch (_: Exception) {}; withContext(Dispatchers.Main) { left() } }
+    /** Out of it at the press; the server is told behind it, and again when it can't be reached (4u1: on a slow line the page stood still until it answered,
+     *  and a station put on instead was cut loose by the answer). What the group still sends meanwhile is not for this phone any more. */
+    fun leave() {
+        leaving = true
+        if (Looper.myLooper() == Looper.getMainLooper()) left() else main.post { left() }
+        scope.launch { for (wait in longArrayOf(2_000, 8_000, 0)) { if (!leaving) break; try { post("/SyncPlay/Leave", null); break } catch (_: Exception) { delay(wait) } } }
+    }
+    /** Left here, whatever the group still sends; until this phone joins one again. */
+    @Volatile private var leaving = false
 
     private fun left() {
         groupId = null; groupName = ""; people = emptyList(); playlist = emptyList()
-        app.player.interceptor = null; app.player.onAutoAdvance = null
+        // (only its own hold on the player: a station put on since has one too)
+        if (app.player.interceptor === interceptor) { app.player.interceptor = null; app.player.onAutoAdvance = null }
         clockJob?.cancel(); commandJob?.cancel()
     }
 
@@ -106,6 +115,7 @@ class Jam(private val app: App) {
     private fun onGroupUpdate(d: JSONObject?) {
         d ?: return
         val type = d.optString("Type")
+        if (type == "GroupJoined") leaving = false else if (leaving) return
         main.post {
             when (type) {
                 "GroupJoined" -> {
@@ -139,7 +149,7 @@ class Jam(private val app: App) {
             val tracks = entries.map { e -> app.library.jellyfinTrack(e.itemId) ?: app.connect.streamTrack(e.itemId) }
             if (tracks.any { it == null }) { setStatus("A song in the Jam isn't on this server."); return@launch }
             withContext(Dispatchers.Main) {
-                if (!sameSong || q.optString("Reason") == "NewPlaylist") app.player.playFrom(tracks.filterNotNull(), idx, start, paused = true)
+                if (!leaving && (!sameSong || q.optString("Reason") == "NewPlaylist")) app.player.playFrom(tracks.filterNotNull(), idx, start, paused = true)
             }
             reportReady(start)
         }
@@ -158,6 +168,7 @@ class Jam(private val app: App) {
     /** Play, pause, seek at the server instant [When], corrected for this device's clock. */
     private fun onCommand(d: JSONObject?) {
         d ?: return
+        if (leaving) return
         val whenMs = try { Instant.parse(d.optString("When")).toEpochMilli() } catch (_: Exception) { serverNow() }
         val posMs = d.optLong("PositionTicks") / 10_000
         val cmd = d.optString("Command")

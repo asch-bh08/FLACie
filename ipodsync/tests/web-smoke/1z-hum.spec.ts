@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 
-// Hum to search (queue 1b5): on "What's this song?", "Hum or sing it instead" records a tune and shows the songs whose tune is closest. The
+// Hum to search (queue 1b5): on "What's this song?", "Hum it" records a tune and shows the songs whose tune is closest. The
 // recording is stood in for (flacie.hum), with a real library path; nothing reaches the helper.
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -34,7 +34,7 @@ test('humming shows the closest songs; none is said plainly', async ({ page }) =
     };
   }, path!);
   await page.getByRole('button', { name: "What's this song?" }).first().click();
-  await page.getByRole('button', { name: /Hum or sing it instead/ }).click();
+  await page.getByRole('button', { name: 'Hum it', exact: true }).click();
   // the recording for the song stops as soon as the hum begins (it went on, with the mic, till its 30 s were over)
   await expect.poll(() => page.evaluate(() => (window as any).__stopped), { timeout: 3_000 }).toBe(true);
   const row = page.locator('.rec-full .rec-guess');

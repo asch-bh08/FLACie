@@ -873,18 +873,24 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 .home-hero:has(> :is(.odial, .odial-host)) :is(h1, .home-greet, .hero-now-by) { text-shadow: 0 2px 18px #000b; }
 
 /* "What's this song?" on the web (Recognise.razor, 6 Dec): full screen in the cover's colours (R3) */
-.rec-full { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; gap: 14px; overflow-y: auto;
-  padding: calc(env(safe-area-inset-top, 0px) + 20px) max(20px, env(safe-area-inset-right, 0px)) 40px max(20px, env(safe-area-inset-left, 0px));
-  background: radial-gradient(120% 460px at 50% 0, var(--glow, transparent), transparent) var(--bg); color: var(--ink); }
-.rec-top { width: min(100%, 560px); display: flex; align-items: center; justify-content: space-between; }
-.rec-head { margin: 0; font: 400 30px/1.1 var(--k-serif, Georgia, serif); }   /* (its name, as on the phone; what it is doing is said under the bars, once: 3t0) */
-.rec-bars { width: min(100%, 520px); height: 160px; display: flex; align-items: center; gap: 4px; margin-top: 40px; }
+/* a panel under the search field (4v1, pick B); on a phone it is as wide as the page */
+.rec-scrim { position: fixed; inset: 0; z-index: 88; background: #0006; border: 0; padding: 0; cursor: default; }
+.top-search:has(.rec-full) { position: relative; }
+.rec-full { position: absolute; z-index: 200; left: 0; right: 0; min-width: 480px; box-sizing: border-box; top: calc(100% + 8px); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 16px 20px; border-radius: 24px;
+  max-height: min(76dvh, calc(100dvh - 120px)); overflow-y: auto; background: color-mix(in srgb, var(--accent) 7%, var(--bg)); border: 1px solid var(--k-rim, var(--line)); box-shadow: 0 18px 50px #00000080; color: var(--ink); transform-origin: 90% 0; outline: 0; }
+@media (max-width: 760px) { .rec-full { min-width: 0; } .topbar .rec-full { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 68px); } }
+.rec-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.rec-from { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.rec-from button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--dim); font: 600 14px/1.1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.rec-from button[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 16%, transparent); color: var(--ink); }
+@media (hover: none) { .rec-pc { display: none !important; } }   /* (a phone's browser cannot hand over a tab's sound) */
+@media (max-width: 380px) { .rec-from button { gap: 6px; padding: 0 9px; } }
+.rec-bars { width: min(100%, 420px); height: 72px; display: flex; align-items: center; gap: 4px; margin-top: 6px; }
 .rec-bars i { flex: 1; height: 100%; border-radius: 4px; background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 40%, var(--ink))); transition: transform .1s linear; }
-.rec-big { font: 400 32px/1.1 var(--k-serif, Georgia, serif); margin: 8px 0 0; text-align: center; }
+.rec-big { font: 400 28px/1.1 var(--k-serif, Georgia, serif); margin: 8px 0 0; text-align: center; }
 .rec-sub { margin: 0; color: var(--dim); text-align: center; }
-.rec-link { border: 0; background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; min-height: 44px; cursor: pointer; font: inherit; }
-.rec-cover, .rec-cover img { width: min(72vw, 320px) !important; height: min(72vw, 320px) !important; border-radius: 16px; box-shadow: 0 20px 50px #0009; margin-top: 12px; }
-.rec-title { font: 400 38px/1.05 var(--k-serif, Georgia, serif); margin: 6px 0 0; text-align: center; }
+.rec-cover, .rec-cover img { width: min(50vw, 200px) !important; height: min(50vw, 200px) !important; border-radius: 16px; box-shadow: 0 20px 50px #0009; margin-top: 12px; }
+.rec-title { font: 400 30px/1.05 var(--k-serif, Georgia, serif); margin: 6px 0 0; text-align: center; }
 .rec-chip { margin: 0; padding: 6px 12px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 12%, transparent); font-size: var(--k-type-body); }
 .rec-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .rec-guess { width: min(100%, 520px); display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 8%, transparent); color: inherit; text-align: left; cursor: pointer; font: inherit; }
@@ -893,10 +899,9 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 .rec-bar { height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 12%, transparent); margin-top: 6px; overflow: hidden; }
 .rec-bar i { display: block; height: 100%; background: var(--accent); }
 .rec-pct { font: 500 var(--k-type-meta) var(--k-mono, ui-monospace, monospace); }
-.rec-none { width: min(100%, 520px); margin-top: 60px; padding: 28px 20px; border-radius: 22px; background: color-mix(in srgb, var(--ink) 8%, transparent); border: 2px solid color-mix(in srgb, var(--ink) 40%, transparent); text-align: center; display: flex; flex-direction: column; gap: 8px; }
-.rec-none b { font: 400 40px/1.05 var(--k-serif, Georgia, serif); }
+.rec-none { width: min(100%, 520px); margin-top: 6px; padding: 22px 18px; border-radius: 22px; background: color-mix(in srgb, var(--ink) 8%, transparent); border: 2px solid color-mix(in srgb, var(--ink) 40%, transparent); text-align: center; display: flex; flex-direction: column; gap: 8px; }
+.rec-none b { font: 400 30px/1.05 var(--k-serif, Georgia, serif); }
 .rec-none span { color: var(--dim); font-size: var(--k-type-meta); }
-:root[data-theme="light"] .rec-full { background: radial-gradient(120% 460px at 50% 0, var(--glow-light, transparent), transparent) var(--bg); }
 @media (prefers-reduced-motion: reduce) { .rec-bars i { transition: none; } }
 
 /* Home's circle selector, adaptive (owner, 6 Dec), by the hero's own width: both sets are on the page and the room shows one.

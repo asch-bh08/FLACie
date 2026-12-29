@@ -128,10 +128,10 @@ fun LikedBand(covers: List<String>, songs: Int, modifier: Modifier = Modifier, o
 fun LeadShelf(nav: PlayerNav, lists: List<UserPlaylist>, since: Long) {
     val fs = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val w = maxWidth.value; val shown = lists.take(13); val s = LibLook.small(w); val cell = LibLook.cell(s, fs); val narrow = w < 600f
+        val w = maxWidth.value; val shown = lists.take(13); val s = LibLook.small(w); val cell = LibLook.cell(s, fs); val narrow = w < 1000f
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // a phone: the first one across the page, the others under it
-        if (narrow) LeadCard(nav, shown[0], Modifier.entranceRise(since, 6).padding(horizontal = 16.dp).fillMaxWidth(), next = false)
+        // a phone or an upright tablet: the first one across the page, the others under it
+        if (narrow) LeadCard(nav, shown[0], Modifier.entranceRise(since, 6).padding(horizontal = 16.dp).fillMaxWidth(), next = w >= 600f)
         if (!narrow || shown.size > 1) SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(LibLook.GAP.dp)) {
             if (!narrow) item(key = "lead-${shown[0].id}") { LeadCard(nav, shown[0], Modifier.entranceRise(since, 6).size(LibLook.leadWidth(w, shown.size).dp, LibLook.leadHeight(s, fs).dp), next = LibLook.leadWidth(w, shown.size) >= 560f) }
             val pairs = shown.drop(1).chunked(2)
@@ -169,7 +169,7 @@ private fun LeadCard(nav: PlayerNav, pl: UserPlaylist, modifier: Modifier, next:
     val start: (Int) -> Unit = { i -> app.player.play(songs.drop(i) + songs.take(i), 0, false, pl.name, contextId = key) }
     PlaylistPress(nav, pl, first?.artKey ?: four.firstOrNull(), if (first == null) four else emptyList(), modifier) { cover, src ->
         Row(Modifier.fillMaxWidth().pressLift(src).clip(RoundedCornerShape(22.dp)).background(sc.onBg.copy(alpha = .07f)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            BoxWithConstraints(if (next) Modifier.weight(1.1f) else Modifier.weight(.62f)) {
+            BoxWithConstraints(Modifier.weight(if (next) .7f else .62f)) {
                 val side = maxWidth
                 if (first == null) ListCover(four, four.firstOrNull(), Modifier.size(side).then(cover), corner = 14.dp, thumb = false) else ArtImage(first.artKey, Modifier.size(side).then(cover), thumb = false, corner = 14.dp)
             }

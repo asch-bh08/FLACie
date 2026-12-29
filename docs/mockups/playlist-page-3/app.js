@@ -26,6 +26,8 @@ const VIEW={
  a:()=>({top:ph?`<div class="a-top">${bk}<div class="txt">${h1()}<p>${facts()}</p></div>${cover(48,'mini')}${more()}</div>`:null,
    main:ph?songs():`<div class="a-top stick">${cover(84,'mini')}<div class="txt">${h1()}<p>${facts()}</p></div>${trio()}</div>${songs()}`}),
  b:()=>({top:ph?bk:null,main:`<div class="space"></div>${songs()}`,over:`<div class="fold">${cover(100)}<div class="nm">${h1()}<p>${facts()}</p></div>${trio()}</div>`}),
+ j:()=>({top:ph?bk:null,main:`<div class="space"></div>${songs()}`,over:`<div class="fold big">${cover(100)}<div class="nm">${h1()}<p>${facts()}</p></div>${trio()}</div>`}),
+ k:()=>({top:ph?'':null,main:`<div class="space"></div>${songs()}`,over:`<div class="fold big bgf"><div class="bgc">${art(100)}</div>${ph?bk:''}<div class="nm">${h1()}<p>${facts()}</p></div><button class="disc kp" data-act="play" aria-label="Play">${ic()}</button>${trio()}</div>`}),
  c:()=>({top:null,main:`<div class="c-row rw">${cover(ph?46:56,'mini')}<span class="t">${h1()}<small>${facts()}</small></span>${trio()}</div>${songs()}`}),
  d:()=>({top:ph?`${bk}<div class="txt">${h1()}<p>${facts()}</p></div>`:null,main:`${ph?'':`<div class="d-title">${h1()}<p>${facts()}</p></div>`}${songs()}`,over:`<div class="dock"><button class="cvb" data-act="big" aria-label="Show the cover">${art(52)}</button>${play('pill')}${trio()}</div>${S.open?`<button class="scrim" data-act="big" aria-label="Close"></button><div class="peek">${art('100%')}${h1()}<p>${facts()}</p></div>`:''}`}),
  e:()=>({top:ph?`${bk}<span class="grow"></span><span class="me">T</span>`:null,main:`<div class="pull ${S.open?'open':''}"><div class="head"><button class="cvb" data-act="big" aria-expanded="${S.open}" aria-label="Show the cover">${art('var(--z)')}</button><button class="txt" data-act="big">${h1()}<p>${facts()}</p></button>${play()}</div><div class="extra"><div>${trio()}</div></div><button class="grip" data-act="big" aria-label="${S.open?'Close':'Open'} the cover"><i></i></button></div>${songs()}`}),
@@ -41,12 +43,26 @@ const fold=()=>{const f=$('.fold'),m=$('main');if(!f||!m)return;const w=app.clie
  const nx=L(x0+z0+18,x1+z1+10),right=ph?L(12,100):L(34,200);n.style.cssText=`left:${nx}px;width:${w-nx-right}px;top:${L(y0+(ph?4:36),ph?5:y1-2)}px;height:${L(ph?80:96,52)}px;--fs:${L(ph?(w<=340?24:28):52,ph?17:24)}px`;$('p',n).style.opacity=Math.max(0,1-k*3);
  t.style.cssText=ph?`left:${L(x0+z0+8,w-100)}px;top:${L(y0+z0-46,9)}px`:`left:${L(x0+z0+8,w-190)}px;top:${L(y0+136,y1+2)}px`;$$('button',t).forEach((b,i)=>{if(ph&&i<2){b.style.opacity=1-k;b.style.width=44*(1-k)+'px';b.style.minWidth='0';b.style.overflow='hidden';b.style.visibility=k>.95?'hidden':''}});
  f.style.setProperty('--fh',(ph?top+L(H,0):top+L(H,end))+'px');f.classList.toggle('done',k>.98);$('.space').style.height=(ph?H:H)+'px'};
+// J and K: B's motion with more cover. J = the big cover as it is now, K = the cover behind the whole top.
+const big=()=>{const f=$('.fold'),m=$('main');if(!f||!m)return;const w=app.clientWidth,s=w<=340,K=V==='k',x=ph?0:200,W=w-x,top=62,end=ph?0:76,z=ph?(s?196:248):300,H=K?(ph?(s?210:258):320):(ph?z+92:z+40),k=Math.min(1,Math.max(0,m.scrollTop/(H-end))),L=(a,b)=>a+(b-a)*k,all=top+L(H,end),n=$('.fold .nm'),t=$('.fold .trio');
+ $('.space').style.height=H+'px';f.style.setProperty('--fh',all+'px');f.style.setProperty('--k',k);f.classList.toggle('done',k>.98);
+ const put=(e,l,tp,wd,h)=>{e.style.left=l+'px';e.style.top=tp+'px';if(wd)e.style.width=wd+'px';if(h)e.style.height=h+'px'},bar=ph?9:top+12;
+ let fs=ph?(s?24:29):60,nx,ny,nw,nh=ph?62:110,tx,ty;
+ if(K){const y0=ph?0:top,bg=$('.bgc'),a=$('.art',bg);put(bg,x,y0,W,all-y0);const ah=ph?W:S.four?H+20:W;a.style.width=W+'px';a.style.height=ah+'px';a.style.top=(ah>all-y0?-(ah-(all-y0))*.4:0)+'px';if(!ph&&S.four)a.style.grid='1fr/repeat(4,1fr)';
+  const p=$('.kp'),pz=L(ph?56:64,ph?42:48);put(p,L(ph?w-16-56:x+34,ph?w-104:x+34),L(top+H-(ph?72:86),bar+(ph?1:2)),pz,pz);
+  nx=L(ph?16:x+34,ph?60:x+96);ny=L(top+H-(ph?(s?142:138):210),ph?5:bar);nw=L(ph?w-32:W-68,ph?w-60-108:W-240);tx=L(ph?8:x+110,ph?w-56:w-76);ty=L(top+H-(ph?66:76),ph?9:bar+4)}
+ else{const c=$('.fold .cvp'),cz=L(z,ph?44:52);put(c,L(ph?(w-z)/2:x+34,ph?60:x+18),L(top+(ph?2:16),bar));c.style.setProperty('--s',cz+'px');$('.art',c).style.setProperty('--s',cz+'px');
+  nx=L(ph?16:x+34+z+34,ph?116:x+84);ny=L(ph?top+z+16:top+76,ph?5:bar);nw=L(ph?w-16-146:W-z-140,ph?w-116-58:W-320);tx=L(ph?w-140:x+34+z+26,ph?w-56:w-190);ty=L(ph?top+z+24:top+204,ph?9:bar+4)}
+ let see=1;if(!K&&ph){const c=$('.fold .cvp'),up=k>.8;see=Math.min(1,Math.abs(k-.8)/.12);nx=up?116:16;nw=up?w-116-58:w-16-146;ny=up?5:c.offsetTop+c.offsetHeight+L(16,4);tx=up?w-56:w-140;ty=up?9:ny+8}
+ put(n,nx,ny,nw,L(nh,52));n.style.opacity=t.style.opacity=see;n.style.setProperty('--fs',L(fs,ph?17:24)+'px');$('p',n).style.opacity=Math.max(0,1-k*3);put(t,tx,ty);
+ if(ph&&!K)$$('button',t).forEach((b,i)=>{if(i<2)b.style.display=k>.8?'none':''});else if(K)$$('button',t).forEach((b,i)=>{if(i<2){b.style.opacity=1-k;b.style.width=44*(1-k)+'px';b.style.minWidth='0';b.style.padding='0';b.style.overflow='hidden';b.style.visibility=k>.95?'hidden':''}})};
+const foldNow=()=>V==='b'?fold():V==='j'||V==='k'?big():0;
 const paint=()=>{const sx=$('.strip')?.scrollLeft??0,v=VIEW[V]();app.style.setProperty('--ac',S.four?'#f2a07b':'#9fd67a');
  app.innerHTML=shell(`<div class="v${V} in">${v.main}</div>`,'Library',barS());
  if(ph&&v.top!==null&&v.top!==undefined)$('.top').innerHTML=v.top;else if(ph)$('.top').innerHTML=`${bk}<span class="grow"></span><span class="me">T</span>`;
  $('.shell').insertAdjacentHTML('beforeend',(v.over||'')+menu()+(S.said?`<div class="toast" role="status">${S.said}</div>`:''));
  if($('.strip'))$('.strip').scrollLeft=sx};
-addEventListener('scroll',()=>{if(V==='b')fold()},true);
+addEventListener('scroll',foldNow,true);
 let tid;const say=(w)=>{S.said=w;clearTimeout(tid);tid=setTimeout(()=>{S.said='';$('.toast')?.remove()},1600)};
 const act=(b,a)=>{const k=+(b.dataset.k??b.dataset.i);
  if(a==='play'){if(S.now<0)S.now=list()[0],S.on=true;else S.on=!S.on}
@@ -68,6 +84,6 @@ const act=(b,a)=>{const k=+(b.dataset.k??b.dataset.i);
  else if(b.dataset.i!==undefined){S.on=S.now===k?!S.on:true;S.now=k}
  else return;draw()};
 const tools=()=>{const h=$('#tools').offsetHeight;app.style.top=(app.classList.contains('framed')?h+8:h)+'px'};
-start(()=>{paint();tools();fold()},act);
+start(()=>{paint();tools();foldNow()},act);
 /* pull the cover down with a finger (E) */
 let y0=null;addEventListener('pointerdown',(e)=>y0=V==='e'&&e.target.closest('.pull')?e.clientY:null);addEventListener('pointerup',(e)=>{if(y0===null)return;const d=e.clientY-y0;y0=null;if(Math.abs(d)>28&&(d>0)!==S.open){S.open=d>0;$('.pull').classList.toggle('open',S.open)}});addEventListener('dragstart',(e)=>e.preventDefault());

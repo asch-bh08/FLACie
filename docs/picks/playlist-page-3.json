@@ -57,6 +57,18 @@
    "name": "Five squares",
    "what": "Name, then cover, Play, Shuffle, Share and More as five squares of one size.",
    "mockup": "docs/mockups/playlist-page-3/i.html"
+  },
+  {
+   "key": "J",
+   "name": "Big cover, folds into the bar",
+   "what": "B with a big cover, as the page has now; while you scroll, the cover, name and buttons shrink into the top bar.",
+   "mockup": "docs/mockups/playlist-page-3/j.html"
+  },
+  {
+   "key": "K",
+   "name": "The cover behind the top",
+   "what": "B with the cover filling the whole top and the name in white over it; while you scroll it folds into a thin bar that keeps the cover behind it.",
+   "mockup": "docs/mockups/playlist-page-3/k.html"
   }
  ],
  "recommend": "B"

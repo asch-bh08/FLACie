@@ -58,11 +58,25 @@ class AccountSync(private val app: App) {
     /** The account's copy on Jellyfin as this phone last read or wrote it, and the looks it had turned back then: a copy that differs was saved by another device. */
     @Volatile private var seenProfile: String? = null
     @Volatile private var seenLooks: Set<String>? = null
-    private fun forgetAccountCopy() { lastRemote = null; seenProfile = null; seenLooks = null; readDto = null; there.clear() }
+    private fun forgetAccountCopy() { agreed = null; heartless.clear(); lastRemote = null; seenProfile = null; seenLooks = null; readDto = null; there.clear() }
     /** The settings record the account's copy came in, as last read: a save goes back in it, instead of the whole of it being read once more for that (4q2). */
     @Volatile private var readDto: JSONObject? = null
     /** Each Jellyfin playlist as Jellyfin last said it is, or took it from here: nothing is asked or sent about one that is the same here (4q2). Read afresh by every full sync. */
     private val there = java.util.concurrent.ConcurrentHashMap<String, PlaylistMerge.Copy>()
+
+    /** Goes up whenever somebody signs out: what a sync asked for before that is the account's before, and is put nowhere (4u4). */
+    private val turn = java.util.concurrent.atomic.AtomicInteger()
+    /** The [turn] of the sync that runs now ([lock]). */
+    @Volatile private var mine = 0
+    private fun stillMine() { if (turn.get() != mine) throw IOException("Signed out") }
+    /** Whose the likes on this device are, also on one from before that was kept: then whoever was signed in last. */
+    private fun ownerNow() = prefs.dataOwner.ifBlank { if (prefs.accountKind == "nas" && prefs.hasNasAccount) nasOwner(prefs.nasHost, prefs.nasUsername) else prefs.accountUserId }
+    private fun nasOwner(host: String, user: String) = "nas:" + host.trim().lowercase() + "/" + user.trim().lowercase()
+    /** [who] signs in: another account's favourites and playlists still on this device are never merged into this one's. */
+    private fun nowOf(who: String, before: String) {
+        if (before.isNotBlank() && before != who) { app.userData.clearPersonal(); app.forgetListens(); forgetAccountCopy() }
+        prefs.dataOwner = who
+    }
 
     // ---- sign in / out ------------------------------------------------------------------------------------------
 
@@ -126,6 +140,9 @@ class AccountSync(private val app: App) {
         // a station, a Jam and the open line are this account's: left now, without a restart (3s4)
         app.stations.leave(); if (app.jam.inJam) app.jam.leave()
         lineJob?.cancel(); lineJob = null; lineRev = ""
+        // a sync still under way brings nothing of this account back, and no late save goes out under the next one
+        turn.incrementAndGet(); pushJob?.cancel(); retryJob?.cancel()
+        val owner = ownerNow()
         val base = prefs.accountServer; val token = prefs.accountToken
         if (base.isNotBlank()) scope.launch { try { http("POST", "$base/Sessions/Logout", token, null) } catch (_: Exception) {} }
         // a Jellyfin connection that was only borrowing the account's token goes with it
@@ -135,7 +152,7 @@ class AccountSync(private val app: App) {
         // the services came with the account; the next person on this device starts clean
         app.library.forgetAllServices()
         // and so do the favourites, playlists and history: they are in the account, and must not be merged into the next person's
-        app.userData.clearPersonal(); app.forgetListens(); prefs.dataOwner = ""
+        app.userData.clearPersonal(); app.forgetListens(); prefs.dataOwner = owner
         // the last profile pulled was this person's: its history must not go up with the next person's first push
         forgetAccountCopy()
         app.invites.signedOut()
@@ -148,13 +165,12 @@ class AccountSync(private val app: App) {
 
     private suspend fun finishSignIn(base: String, auth: JSONObject) {
         val user = auth.getJSONObject("User")
+        val before = ownerNow()
         prefs.accountServer = base
         prefs.accountToken = auth.getString("AccessToken")
         prefs.accountUserId = user.getString("Id")
         prefs.accountUserName = user.optString("Name")
-        // another account's favourites and playlists still on this device (signed in before the sign-out cleared them): never merged into this one
-        if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != prefs.accountUserId) { app.userData.clearPersonal(); app.forgetListens(); forgetAccountCopy() }
-        prefs.dataOwner = prefs.accountUserId
+        nowOf(prefs.accountUserId, before)
         if (!prefs.hasNasAccount || prefs.accountKind != "nas") prefs.accountKind = "jellyfin"
         signedIn = true; refused = false
         // (after the first sync: that brings FLACie Web's address)
@@ -267,21 +283,25 @@ class AccountSync(private val app: App) {
      * The newest copy is merged in, then both are rewritten, so signing in with either later brings everything back
      * (a NAS sign-in restores the Jellyfin account and vice versa). */
     private suspend fun syncNow() {
+        mine = turn.get()
         val own = if (prefs.hasJellyfinAccount) pull() else null
         val nas = if (prefs.hasNasAccount) try { pullNas() } catch (_: Exception) { null } else null
         // the NAS copy is shared by everyone with the same NAS login: another account's copy is never merged in (ProfileOwner)
         val remote = ProfileOwner.choose(own, nas, if (prefs.hasJellyfinAccount) prefs.accountUserId else null)
+        stillMine()
         if (remote != null) lastRemote = remote
         val restored = if (remote != null) apply(remote) else 0
         if (own != null && remote === own) { seenProfile = own.toString(); seenLooks = looksOf(own) }
         // the server unreachable is a failed sync (tried again); anything else about its playlists is not worth failing the sync for
         if (prefs.hasJellyfinAccount) try { pullJellyfinPlaylists() } catch (e: IOException) { throw e } catch (_: Exception) {}
+        tryHearts()
         // nothing to tell the account (most starts of the app): nothing is written, and it is not read a second time to be merged (4q2: the whole copy went over the
         // line three times down and once up at every start, on mobile data too, and the web was told to read it all again)
         if (own != null && remote === own && !prefs.hasNasAccount && listsSettled() && AccountCopy.same(buildProfile(), own)) {
             mirrorPlaylists()   // (says how each playlist stands; none of them has anything to send)
             prefs.accountSyncedAt = System.currentTimeMillis()
-        } else push()
+        } else save(heartsDone = true)
+        moreHearts()
         status = "Synced" + if (restored > 0) ", restored $restored service connection${if (restored == 1) "" else "s"}" else ""
         // a sign-in (or a Jellyfin account restored from the NAS copy) brings Connect up
         kotlinx.coroutines.withContext(Dispatchers.Main) { app.connect.refresh(); if (onScreen) startWatching() }
@@ -309,12 +329,11 @@ class AccountSync(private val app: App) {
     fun signInWithNas(host: String, share: String, folder: String, user: String, password: String, domain: String) = run("Connecting to $host…") {
         val (ok, info) = NasDirectClient().testConnection(host.trim(), share.trim(), folder.trim(), user.trim(), password, domain.trim())
         if (!ok) { status = "Could not sign in: ${info ?: "the NAS didn't accept that login"}"; return@run }
+        val before = ownerNow()
         prefs.nasHost = host.trim(); prefs.nasShare = share.trim(); prefs.nasFolder = folder.trim()
         prefs.nasUsername = user.trim(); prefs.nasPassword = password; prefs.nasDomain = domain.trim()
         prefs.accountKind = "nas"
-        val who = "nas:" + host.trim().lowercase() + "/" + user.trim().lowercase()
-        if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != who) { app.userData.clearPersonal(); app.forgetListens(); forgetAccountCopy() }
-        prefs.dataOwner = who
+        nowOf(nasOwner(host, user), before)
         signedIn = prefs.signedIn
         try { syncNow() } finally { watchFromNow() }
         app.library.reconnectAll()
@@ -345,6 +364,7 @@ class AccountSync(private val app: App) {
      */
     private suspend fun foldIn() {
         val now = pull() ?: return
+        stillMine()
         val text = now.toString()
         if (text == seenProfile) return
         lastRemote = now
@@ -363,12 +383,16 @@ class AccountSync(private val app: App) {
         kotlinx.coroutines.withContext(Dispatchers.Main) { com.ipodemu.player.Looks.off = theirs }
     }
 
-    private suspend fun push() {
+    private suspend fun push() { mine = turn.get(); save(); moreHearts() }
+
+    private suspend fun save(heartsDone: Boolean = false) {
         var failure: Exception? = null; var jfFailed = false
         // (the account could not be read: it is not written over either, and the next try does both)
         readDto = null
         if (prefs.hasJellyfinAccount) try { foldIn() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e; jfFailed = true; listsNotTried() }
+        if (!heartsDone && !jfFailed) tryHearts()
         val profile = buildProfile()
+        stillMine()
         if (prefs.hasNasAccount) try { pushNas(profile) } catch (e: Exception) { failure = e }
         if (prefs.hasJellyfinAccount && !jfFailed) try { pushJellyfin(profile); seenProfile = profile.toString(); seenLooks = looksOf(profile) } catch (e: Exception) { failure = e }
         failure?.let { throw it }
@@ -458,7 +482,8 @@ class AccountSync(private val app: App) {
                 HistorySync.merge(ud.history(), remote).forEach { e -> a.put(JSONObject().put("p", e.p).put("t", e.t).put("a", e.a).put("w", e.w)) }
             })
         // anything else in the shared profile (FLACie Web keeps the play history there) goes back as it was
-        lastRemote?.let { r -> r.keys().forEach { k -> if (!built.has(k)) built.put(k, r.get(k)) } }
+        HeartSync.later(agreed, lastRemote?.optJSONObject(HeartSync.KEY), p.accountUserId)?.let { built.put(HeartSync.KEY, it) }
+        lastRemote?.let { r -> r.keys().forEach { k -> if (k != HeartSync.KEY && !built.has(k)) built.put(k, r.get(k)) } }
         return built
     }
 
@@ -522,6 +547,7 @@ class AccountSync(private val app: App) {
         val hist = r.optJSONArray("history") ?: JSONArray()
         val incomingHistory = List(hist.length()) { hist.optJSONObject(it) }.filterNotNull().map { HistorySync.Entry(it.optString("p"), it.optString("t"), it.optString("a"), it.optLong("w")) }.filter { it.p.isNotEmpty() }
         kotlinx.coroutines.withContext(Dispatchers.Main) {
+            stillMine()
             app.userData.mergeRemote(incomingFavs, incomingGone, incoming, deleted); app.userData.mergeRatings(incomingRatings)
             app.userData.setHistory(HistorySync.merge(app.userData.history(), incomingHistory))
         }
@@ -581,6 +607,116 @@ class AccountSync(private val app: App) {
     }
 
 
+    // ---- the account's hearts in Jellyfin (4u8) --------------------------------------------------------------------
+
+    /** What the hearts and the liked songs agreed on last, as this phone last worked it out; the profile carries it. */
+    @Volatile private var agreed: JSONObject? = null
+    @Volatile private var heartsLeft = false
+    /** Songs Jellyfin took no heart for: not sent again before the next start. */
+    private val heartless: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    @Volatile private var heartTries = 0
+
+    /** A UserDataChanged message: every play sends one, so only a heart that is not as agreed counts. */
+    fun heardHearts(data: JSONObject?) {
+        if (data == null || !prefs.hasJellyfinAccount || FlacieWebClient(prefs).available) return
+        val uid = prefs.accountUserId
+        if (data.optString("UserId").isNotBlank() && HeartSync.norm(data.optString("UserId")) != HeartSync.norm(uid)) return
+        val was = HeartSync.agreedOf(HeartSync.later(agreed, lastRemote?.optJSONObject(HeartSync.KEY), uid), uid) ?: return
+        val list = data.optJSONArray("UserDataList") ?: return
+        if ((0 until list.length()).mapNotNull { list.optJSONObject(it) }.any { it.has("IsFavorite") && app.library.jellyfinTrack(HeartSync.norm(it.optString("ItemId"))) != null &&
+                (HeartSync.norm(it.optString("ItemId")) in was.ids) != it.optBoolean("IsFavorite") }) schedulePush()
+    }
+
+    /** The hearts after the first [HeartSync.AT_ONCE]; the account is saved in between, so nothing is worked out twice when the app is closed meanwhile. */
+    private suspend fun moreHearts() { var rounds = 0; while (heartsLeft && rounds++ < 100) save() }
+
+    /** Hearts that did not get through fail nothing else of the sync; they are tried again in a minute, three times at most, and at every later sync. */
+    private suspend fun tryHearts() {
+        heartsLeft = false
+        // with a FLACie Web the server does it, for every device
+        if (!prefs.hasJellyfinAccount || FlacieWebClient(prefs).available) return
+        try { hearts(); heartTries = 0 } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+            stillMine()
+            if (heartTries++ < 3) { val whose = mine; scope.launch { delay(60_000); if (turn.get() == whose) schedulePush() } }
+        }
+    }
+
+    private suspend fun hearts() {
+        val base = prefs.accountServer; val token = prefs.accountToken; val uid = prefs.accountUserId; val ud = app.userData
+        val was = HeartSync.agreedOf(HeartSync.later(agreed, lastRemote?.optJSONObject(HeartSync.KEY), uid), uid)
+        val streamBase = prefs.jellyfinUrl.ifBlank { base }.trimEnd('/')
+        fun heart(o: JSONObject): HeartSync.Heart {
+            val id = HeartSync.norm(o.getString("Id")); val t = app.library.jellyfinTrack(id)
+            return HeartSync.Heart(id, t?.path ?: "$streamBase/Audio/$id/stream?static=true", t?.title ?: o.optString("Name"),
+                t?.artist ?: o.optJSONArray("Artists")?.optString(0)?.ifBlank { null } ?: o.optString("AlbumArtist"))
+        }
+        val there = LinkedHashMap<String, HeartSync.Heart>(); var start = 0
+        while (true) {
+            val (c, t) = http("GET", "$base/Users/$uid/Items?IncludeItemTypes=Audio&Recursive=true&Filters=IsFavorite&SortBy=SortName&EnableImages=false&StartIndex=$start&Limit=1000", token, null)
+            if (c !in 200..299) throw IOException("HTTP $c")
+            val page = JSONObject(t); val items = page.optJSONArray("Items")
+            // (a list that is not one, or only part of one, says nothing of what is hearted)
+            if (items == null || !page.has("TotalRecordCount")) throw IOException("Jellyfin gave no list of favourites.")
+            for (i in 0 until items.length()) heart(items.getJSONObject(i)).let { there[it.id] = it }
+            start += items.length()
+            if (start >= page.getInt("TotalRecordCount")) break
+            if (items.length() == 0) throw IOException("Jellyfin gave only part of the favourites.")
+        }
+        // the list alone takes nothing away: each missing song is asked for itself (a song Jellyfin no longer has is no un-like either)
+        val unhearted = ArrayList<HeartSync.Heart>()
+        if (was != null && there.isNotEmpty()) for (some in was.ids.filter { it !in there }.chunked(50)) {
+            val (c, t) = http("GET", "$base/Users/$uid/Items?Ids=${some.joinToString(",")}&EnableUserData=true&EnableImages=false", token, null)
+            if (c !in 200..299) throw IOException("HTTP $c")
+            val items = JSONObject(t).optJSONArray("Items") ?: continue
+            for (i in 0 until items.length()) { val o = items.getJSONObject(i); val d = o.optJSONObject("UserData") ?: continue
+                if (d.has("IsFavorite")) heart(o).let { if (d.getBoolean("IsFavorite")) there[it.id] = it else unhearted += it } }
+        }
+        val hearts = there.values.toList(); val now = System.currentTimeMillis()
+        val by = app.library.byPath()
+        fun info(p: String) = by[p]?.let { it.title to it.artist } ?: ud.meta[p] ?: ("" to "")
+        val plan = kotlinx.coroutines.withContext(Dispatchers.Main) {
+            stillMine()
+            val likes = ud.favorites.toList().map { p -> val (t, a) = info(p); FavoriteSync.Fav(p, t, a, ud.favAt[p] ?: 0L) }
+            val gone = ud.favGone.map { g -> if (g.t.isBlank()) info(g.p).let { (t, a) -> g.copy(t = t, a = a) } else g }
+            if (was == null) keepLikesBefore(uid, likes, gone, hearts)
+            HeartSync.plan(likes, gone, was, hearts, unhearted, now) { jellyfinIdFor(it.p) }.also {
+                if (it.added.isNotEmpty() || it.gone.isNotEmpty()) ud.mergeRemote(it.added, it.gone, emptyList(), emptyList(), ::info)
+            }
+        }
+        val put = ArrayList<String>(); val took = ArrayList<String>(); var failed: Exception? = null
+        val toPut = plan.put.filter { it !in heartless }; val wantPut = toPut.take(HeartSync.AT_ONCE); val wantTake = plan.take.take(HeartSync.AT_ONCE)
+        try {
+            for (id in wantPut) { stillMine(); if (setHeart(base, token, uid, id, true)) put += id else heartless += id }
+            for (id in wantTake) { stillMine(); if (setHeart(base, token, uid, id, false)) took += id }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed = e }
+        stillMine()
+        val after = HeartSync.after(plan, was, hearts, put, took, now)
+        if (was == null || after.ids != was.ids || plan.added.isNotEmpty() || plan.gone.isNotEmpty()) agreed = HeartSync.toJson(uid, after)
+        failed?.let { throw it }
+        heartsLeft = toPut.size > wantPut.size || took.isNotEmpty() && plan.take.size > wantTake.size
+    }
+
+    /** The newer endpoint first; false when Jellyfin does not have the song. */
+    private suspend fun setHeart(base: String, token: String, uid: String, id: String, on: Boolean): Boolean {
+        for (path in listOf("/UserFavoriteItems/$id?userId=$uid", "/Users/$uid/FavoriteItems/$id")) {
+            val (c, _) = http(if (on) "POST" else "DELETE", base + path, token, null)
+            if (c in 200..299) return true
+            if (c != 404 && c != 400 && c != 405) throw IOException("HTTP $c")
+        }
+        return false
+    }
+
+    /** Both lists as they were before they were first joined, kept once on this phone. When that cannot be written, nothing is joined. */
+    private fun keepLikesBefore(uid: String, likes: List<FavoriteSync.Fav>, gone: List<FavoriteSync.Fav>, hearts: List<HeartSync.Heart>) {
+        val file = java.io.File(app.filesDir, "likes-before-${HeartSync.norm(uid).filter { it.isLetterOrDigit() }}.json")
+        if (file.exists()) return
+        fun list(l: List<FavoriteSync.Fav>) = JSONArray().also { a -> l.forEach { a.put(JSONObject().put("p", it.p).put("t", it.t).put("a", it.a).put("w", it.w)) } }
+        val text = JSONObject().put("at", System.currentTimeMillis()).put("favorites", list(likes)).put("favgone", list(gone))
+            .put("hearts", JSONArray().also { a -> hearts.forEach { a.put(JSONObject().put("id", it.id).put("t", it.title).put("a", it.artist)) } }).toString()
+        val part = java.io.File(file.path + ".part"); part.writeText(text)
+        if (!part.renameTo(file)) throw IOException("The liked songs could not be kept aside.")
+    }
+
     /** How many of its songs Jellyfin does not have, so the people it is shared with do not get them; 0 while the songs are not read yet. */
     fun notOnJellyfin(pl: UserPlaylist): Int = if (app.library.jellyfinTracks.isEmpty()) 0 else pl.paths.toList().count { jellyfinIdFor(it) == null }
 
@@ -621,7 +757,7 @@ class AccountSync(private val app: App) {
             out += Triple(id, pl.optString("Name").ifBlank { "Playlist" }, tracks)
         }
         val since = prefs.accountSyncedAt
-        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe, sharing, unread) }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { stillMine(); app.userData.mergeJellyfin(out, since, theirs, toMe, sharing, unread) }
         // who made the ones others share (4k5): only asked when there are any, and never worth failing the sync for
         if (theirs.isNotEmpty() && FlacieWebClient(prefs).available) try { val said = FlacieWebClient(prefs).listMakers(); kotlinx.coroutines.withContext(Dispatchers.Main) { app.listMakers.take(uid, said) } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }

@@ -173,6 +173,7 @@ class Library(ctx: Context, val art: ArtCache) {
      * touch the song list, so they start nothing. "SocketOpen" is JellyfinConnect's own: after a gap the phone catches up with one delta.
      */
     fun onServerMessage(type: String, data: JSONObject?) {
+        if (type == "UserDataChanged") { onHearts?.invoke(data); return }
         val c = serverChange(type, data) ?: return
         if (c.removed.isNotEmpty()) jfSync.removed(c.removed)
         if (c.wantCount) jfSync.wantCount()
@@ -281,6 +282,8 @@ class Library(ctx: Context, val art: ArtCache) {
      * own naming), so that path still relies on the scheduled re-merges noticing it via Jellyfin. */
     /** Called after a service connection is saved from its Settings screen, so the account copy gets updated. */
     var onServicesChanged: (() -> Unit)? = null
+    /** Jellyfin says something of this account's plays or hearts changed (AccountSync looks whether it is a heart). */
+    var onHearts: ((JSONObject?) -> Unit)? = null
 
     /** Re-tries every configured service in the background (after the account restored connections). */
     fun reconnectAll() { jellyfinUserId = null; mergeJellyfin(); mergePlex(); mergeNas(); checkLidarr(); checkSlskd(); checkFileMover() }

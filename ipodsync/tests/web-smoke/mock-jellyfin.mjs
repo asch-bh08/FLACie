@@ -197,6 +197,7 @@ const me = { Id: 'u1', Name: 'tester', Policy: { IsAdministrator: true } };
 const listener = { Id: 'u2', Name: 'listener', Policy: { IsAdministrator: false } };
 // newcomer / pw: an account nothing has ever been played on, for what a page says then (4e2-devices-hard; no test may play a song as this one)
 const newcomer = { Id: 'u4', Name: 'newcomer', Policy: { IsAdministrator: false } };
+let hearts = null;   // /__hearts
 let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} };
 // "sharer" (u5) and "guest" (u6), for the playlists people share (2d1): the tester's library, a profile of their own each, and playlists as Jellyfin 10.9 keeps them:
 // one owner, whom it never names, open or not, shared by name; nobody else may change one. GET /__lists says what is there and who wrote it.
@@ -418,6 +419,13 @@ http
       if (q.get('name')) x.Name = q.get('name');
       x.DateLastSaved = new Date().toISOString();
       return json(res, 200, { id: x.Id, saved: x.DateLastSaved });
+    }
+    // The account's hearts (4u8-hearts.spec.ts): GET /__hearts?ids=s3,s5 sets them and says from then on what FLACie made of them; unasked, no song has one and none is kept
+    if (p === '/__hearts') { if (q.has('ids')) hearts = new Set(q.get('ids').split(',').filter(Boolean)); return json(res, 200, [...(hearts ?? [])].sort()); }
+    if (hearts && (m === 'POST' || m === 'DELETE') && /^\/UserFavoriteItems\/[^/]+$/.test(p)) { if (m === 'POST') hearts.add(p.split('/')[2]); else hearts.delete(p.split('/')[2]); await readBody(req); return json(res, 200, {}); }
+    if (hearts && p === '/Users/u1/Items' && (q.get('Filters') === 'IsFavorite' || q.has('Ids'))) {
+      const ids = q.has('Ids') ? q.get('Ids').split(',') : [...hearts], is = songs.filter((x) => ids.includes(x.Id)).map((x) => ({ ...x, UserData: { IsFavorite: hearts.has(x.Id) } }));
+      return json(res, 200, { Items: is, TotalRecordCount: is.length });
     }
     // the ratings (UserData.Rating) the app wrote: /__userdata lists them
     if (m === 'POST' && (/^\/UserItems\/[^/]+\/UserData$/.test(p) || /^\/Users\/u1\/Items\/[^/]+\/UserData$/.test(p))) {

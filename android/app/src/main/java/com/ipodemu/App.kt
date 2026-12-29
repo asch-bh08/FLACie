@@ -134,6 +134,7 @@ open class App : Application() {
         invites = com.ipodemu.ui.InviteLine(this); invites.start()
         userData.onChanged = { account.schedulePush(); offlineSyncSoon() }
         library.onServicesChanged = { account.schedulePush() }
+        library.onHearts = { account.heardHearts(it) }
         autoplay = com.ipodemu.library.Autoplay(this)
         plays = com.ipodemu.library.PlaysReporter(prefs, player, bg)
         com.ipodemu.library.WhereReporter(this, bg)   // Devices, "Where you were": where this phone is, for the server's day of states (owner, 25 Nov)

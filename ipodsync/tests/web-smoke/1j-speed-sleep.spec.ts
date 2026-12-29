@@ -143,7 +143,7 @@ test.describe.serial('speed and sleep', () => {
     await playLab(page);
     const vol = () => page.evaluate(() => (window as any).flacie.loud() as number);
     const base = await page.evaluate(() => (window as any).flacie.volume() as number);
-    await expect.poll(vol).toBeCloseTo(base * 0.794, 2);   // on by default: Jellyfin's -6 dB, and 4 up to the streaming level (4w5)
+    const even = Math.min(1, base * 1.122); await expect.poll(vol).toBeCloseTo(even, 2);   // on by default: Jellyfin's -6 dB, and 7 up to Spotify's "Loud" (4x9)
     await says(page, 'Sound', 'even out');
     await open(page, 'Sound');
     await menu(page).locator('.switch-row').click();
@@ -151,8 +151,16 @@ test.describe.serial('speed and sleep', () => {
     await says(page, 'Sound', 'default');
     await open(page, 'Sound');
     await menu(page).locator('.switch-row').click();
-    await expect.poll(vol).toBeCloseTo(base * 0.794, 2);
+    await expect.poll(vol).toBeCloseTo(even, 2);
     await says(page, 'Sound', 'even out');
+  });
+
+  // 4x9: what a quiet song needs past full volume comes from a lift with a limiter, goes with the next loud one, and the sound comes through it
+  test('a quiet song is lifted past full volume, a loud one is not', async ({ page }) => {
+    test.setTimeout(120_000); await signIn(page); await playLab(page);
+    const at = (gain: number, volume: number) => page.evaluate(([g, v]) => { const f = (window as any).flacie; f.userVolume(v); f.loud(g); return { lifted: f.lifted(), volume: f.loud() }; }, [gain, volume]);
+    const lab = await at(1.6, 1); expect(lab.lifted).toBeCloseTo(1.6, 3); expect(lab.volume).toBe(1);
+    expect((await at(1.6, 0.5)).lifted, 'room enough under full volume').toBe(1); expect((await at(0.6, 1)).lifted).toBe(1); expect((await at(1.6, 1)).lifted).toBeCloseTo(1.6, 3);
   });
 
   test('fade between songs fades the start of the first track of an album and is off by default', async ({ page }) => {

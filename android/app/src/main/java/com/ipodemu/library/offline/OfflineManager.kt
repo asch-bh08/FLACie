@@ -46,6 +46,8 @@ import java.net.URL
  */
 /** [savedIndex]: the list of offline songs as it was saved, read in beside the main thread when the app opens (App.onCreate). */
 class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIndex: () -> OfflineIndex = { readIndex(ctx.filesDir) }) {
+    /** The one gate to the server; a test gives its own, so what others still ask for does not count in it. */
+    internal var door = JellyfinNet.gate
     private val dir: File = (ctx.getExternalFilesDir(null)?.let { File(it, "offline") } ?: File(ctx.filesDir, "offline")).also { it.mkdirs() }
     // songs the server moved (a better copy got a new id): the old key -> the new path. Favourites and playlists still name the old path, so without this
     // each sync took the new copy off and put the dead one back, for ever (owner, 14 Dec: "…", the same songs 404 daily)
@@ -434,7 +436,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs, savedIn
             OfflineMath.rangeHeader(have)?.let { conn.setRequestProperty("Range", it) }
             // (a song the server no longer has is an answer, not a server that is down: six of them closed the gate, and lists and covers failed for 10 s; 28 Dec)
             // a slot at the one gate while the connection is made (background priority: playback and the screen go first, and it holds back while the server is slow)
-            val code = JellyfinNet.gate.withPermitBlocking(Priority.BACKGROUND, "download", { ex -> OfflineMath.httpCode(ex.message) }) { conn.connect(); conn.responseCode.also { c -> if (c >= 400 && c != 416) throw IOException("http $c") } }
+            val code = door.withPermitBlocking(Priority.BACKGROUND, "download", { ex -> OfflineMath.httpCode(ex.message) }) { conn.connect(); conn.responseCode.also { c -> if (c >= 400 && c != 416) throw IOException("http $c") } }
             val range = conn.getHeaderField("Content-Range"); val len = conn.contentLengthLong
             when (val d = OfflineMath.decide(have, code, range, len)) {
                 is ResumeDecision.Fail -> throw IOException("http ${d.code}")

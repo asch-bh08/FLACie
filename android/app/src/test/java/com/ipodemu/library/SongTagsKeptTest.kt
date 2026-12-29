@@ -29,7 +29,7 @@ class SongTagsKeptTest {
     }
 
     @Test fun theWebsWordsForLoudnessAndAdded() {
-        assertEquals("+2.5 dB to match your other songs", InfoLines.loudness(-1.5f)); assertEquals("-7.0 dB to match your other songs", InfoLines.loudness(-11f))
+        assertEquals("+5.5 dB to match your other songs", InfoLines.loudness(-1.5f)); assertEquals("-4.0 dB to match your other songs", InfoLines.loudness(-11f))
         assertNull(InfoLines.loudness(Float.NaN)); assertNull(InfoLines.loudness(null))
         assertEquals("16 Dec 2026", InfoLines.added(1_797_422_400_000L, java.time.ZoneOffset.UTC)); assertNull(InfoLines.added(0L, java.time.ZoneOffset.UTC))
     }

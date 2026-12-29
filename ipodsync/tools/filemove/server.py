@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import socketserver
+import tempfile
 import urllib.parse
 import urllib.request
 import urllib.error
@@ -195,7 +196,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _fetch(self):
         """POST /fetch {"url": "https://...", "to": "relative/path.ext"}: downloads a public https file straight into the library.
         Used for the open sources (Internet Archive, Jamendo, Audius). Refuses private/loopback addresses (also after redirects),
-        non-https URLs and files over MAX_FETCH; written as .part and renamed only when complete."""
+        non-https URLs and files over MAX_FETCH; it comes in on the fast disk (the temp folder) and is put in the library only when complete (4x3)."""
         length = int(self.headers.get("Content-Length", 0))
         tmp = None
         try:
@@ -206,7 +207,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._reply(200, {"ok": True, "existing": True})
                 return
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            tmp = dst + ".part"
+            fd, tmp = tempfile.mkstemp(prefix="fetch-")
+            os.close(fd)
             opener = urllib.request.build_opener(SafeRedirect)
             check_public(url)
             req = urllib.request.Request(url, headers={"User-Agent": "FLACie/1.0 (personal music player)"})
@@ -222,7 +224,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     out.write(chunk)
             if total < 10_000:
                 raise ValueError("file too small to be a song")
-            os.replace(tmp, dst)
+            os.chmod(tmp, 0o644)   # (a temp file is private to its maker; Jellyfin has to read the song)
+            put(tmp, dst)
             self._reply(200, {"ok": True, "bytes": total})
         except Exception as e:
             if tmp and os.path.exists(tmp):

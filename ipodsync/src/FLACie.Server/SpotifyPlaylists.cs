@@ -79,7 +79,7 @@ public sealed class SpotifyPlaylists(HttpClient http, WebPlaylistStore store, We
         store.Use(list.Source, list.Id);
         var lib = Lib(s);
         foreach (var t in PlaylistFetchPolicy.Plan(trigger, list.Tracks, t => lib.Find(t.Title, t.Artist) is not null, freeBytes(s), from).Where(t => MusicCheck.LooksLikeSong(t.Title, t.Artist)))
-            downloads.Song(s, new CatalogSong(t.Artist, t.Title, "", null, t.DurationMs, 0, 0), kind: "Playlist");
+            downloads.Song(s, new CatalogSong(t.Artist, t.Title, "", null, t.DurationMs, 0, 0), kind: trigger is FetchTrigger.Opened or FetchTrigger.Played ? DownloadManager.OpenList : "Playlist");
     }
 
     /// <summary>Anyone's SoundCloud playlists by name (flacie-ytdl /find-sets; owner, 12 Nov: "…"): asked once a day per search, kept in the store like the others, so they show at once from then on (and to everyone); their songs
@@ -178,7 +178,7 @@ public sealed class SpotifyPlaylists(HttpClient http, WebPlaylistStore store, We
             var (url, service) = list.Source == "youtube" ? ("https://www.youtube.com/playlist?list=" + list.Id, PlaylistLinks.Service.YouTube) : ("https://soundcloud.com/" + list.Id, PlaylistLinks.Service.SoundCloud);
             var answer = await MoverAsync(s, "/playlist", new System.Text.Json.Nodes.JsonObject { ["url"] = url }, ct);
             if (answer is null || PlaylistLinks.FromYtdl(answer, service) is not { } read) return list;
-            var full = list with { Tracks = read.Tracks.Select(t => new WebTrack(SpotifyEmbed.Clean(t.Title), SpotifyEmbed.Clean(t.Artist))).Take(WebPlaylist.MaxTracks).ToList() };
+            var full = list with { Tracks = read.Tracks.Select(t => WebTrack.FromUpload(SpotifyEmbed.Clean(t.Title), SpotifyEmbed.Clean(t.Artist))).Take(WebPlaylist.MaxTracks).ToList() };
             store.Put(full); store.Save();
             return full;
         }

@@ -39,6 +39,14 @@ class MadeListsTest {
         assertEquals(listOf("Firestarter" to "The Prodigy"), MadeLists.missing(f) { it.path != null })
     }
 
+    /** 4x8: whole and in its order, the songs the phone lacks in their own places and not at the end. */
+    @Test fun anOutsideListIsWholeAndInItsOrder() {
+        fun t(path: String, title: String) = Track(path, title, "A", "", "A", "", 0, 0, 1000, 0, true, null, 0, 0)
+        val f = MadeLists.parseOne("""{"id":"web:deezer:9","name":"90s Rave","tracks":[{"path":null,"title":"One","artist":"A"},{"path":"jf:2","title":"Two","artist":"A"},{"path":null,"title":"Three","artist":"A"}]}""")
+        assertEquals(listOf("web:One", "jf:2", "web:Three"), MadeLists.whole(f.tracks, { p -> p.path?.let { t(it, p.title) } }, { t("web:" + it.title, it.title) }).map { it.path })
+        assertEquals(listOf("jf:2"), MadeLists.whole(f.tracks, { p -> p.path?.let { t(it, p.title) } }, { null }).map { it.path })   // offline: only what is here
+    }
+
     @Test fun anEmptyAnswerIsNoLists() {
         assertTrue(MadeLists.parseSearch("""{"lists":[]}""").isEmpty())
         assertTrue(MadeLists.parseSearch("{}").isEmpty())

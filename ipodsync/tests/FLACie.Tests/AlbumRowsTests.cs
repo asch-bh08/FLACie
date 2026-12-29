@@ -88,4 +88,64 @@ public class AlbumRowsTests
         Assert.False(mixed.Own); Assert.Equal(["Footloose", "Maniac"], mixed.Songs.Select(s => s.Title));
         Assert.Empty((await cat.SongsOfAsync("Kenny", "80s Pop Hits", ["Danger Zone"])).Songs);   // not on it: another album of that name
     }
+
+    /// <summary>The three catalogs stood in: an answer by a part of the address asked, else nothing found.</summary>
+    sealed class Catalogs(params (string Ask, string Body)[] answers) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var u = Uri.UnescapeDataString(r.RequestUri!.ToString()).Replace('+', ' ');
+            var body = answers.FirstOrDefault(a => u.Contains(a.Ask)).Body ?? "{\"data\":[],\"results\":[]}";
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+    static WebCatalog Web(params (string, string)[] answers) => new(new HttpClient(new Catalogs(answers))) { Retry = new RetryPolicy { Delay = (_, _) => Task.CompletedTask } };
+    static string Data(params string[] items) => "{\"data\":[" + string.Join(",", items) + "]}";
+    static string Song(string title, string artist, int album, string albumTitle) => $$$"""{"title":"{{{title}}}","artist":{"name":"{{{artist}}}"},"album":{"id":{{{album}}},"title":"{{{albumTitle}}}"},"duration":200}""";
+    static string It(string title, string artist, long album, string albumTitle, int no) =>
+        $$"""{"wrapperType":"track","trackName":"{{title}}","artistName":"{{artist}}","collectionId":{{album}},"collectionName":"{{albumTitle}}","trackNumber":{{no}},"discNumber":1}""";
+
+    [Fact]
+    public async Task Found_by_its_song_under_a_longer_album_name()
+    {
+        var web = Web(("search?q=mira vale Glass", Data(Song("Glass", "Mira Vale", 7, "Lanterns (Night Edition)"))), ("album/7/tracks", Data(Tr("Glass", "Mira Vale", 1), Tr("Tide", "Mira Vale", 2))));
+        var (songs, own) = await web.SongsOfAsync("Mira Vale", "Lanterns", ["Glass"]);
+        Assert.True(own); Assert.Equal(["Glass", "Tide"], songs.Select(s => s.Title));
+    }
+
+    [Fact]
+    public async Task Found_in_iTunes()
+    {
+        var web = Web(("search?term=mira vale Glass&media=music&entity=song", "{\"results\":[" + It("Glass", "Mira Vale", 9, "Lanterns", 1) + "]}"),
+            ("lookup?id=9&", "{\"results\":[" + It("Glass", "Mira Vale", 9, "Lanterns", 1) + "," + It("Tide", "Mira Vale", 9, "Lanterns", 2) + "]}"));
+        Assert.Equal(["Glass", "Tide"], (await web.SongsOfAsync("Mira Vale", "Lanterns", ["Glass"])).Songs.Select(s => s.Title));
+    }
+
+    [Fact]
+    public async Task Found_in_MusicBrainz_and_not_taken_without_the_songs_here()
+    {
+        var web = Web(("ws/2/release?query", """{"releases":[{"id":"abc","title":"Lanterns"}]}"""),
+            ("ws/2/release/abc", """{"media":[{"position":1,"tracks":[{"title":"Glass","position":1,"length":200000,"artist-credit":[{"name":"Mira Vale"}]},{"title":"Tide","position":2}]}]}"""));
+        var (songs, own) = await web.SongsOfAsync("Mira Vale", "Lanterns", ["Glass"]);
+        Assert.True(own); Assert.Equal(["Glass", "Tide"], songs.Select(s => s.Title)); Assert.Equal(200_000, songs[0].DurationMs);
+        Assert.Empty((await web.SongsOfAsync("Mira Vale", "Lanterns", ["Harbour", "Kite", "Glass"])).Songs);   // one of three: not this album
+    }
+
+    [Theory]
+    [InlineData("mira vale x the band", "mira vale", true)] [InlineData("mira vale", "mira vale x the band", true)] [InlineData("now 10", "now 102", false)]
+    [InlineData("now", "now 10", false)] [InlineData("", "", false)] [InlineData("abc", "abc", true)]
+    public void A_name_holds_another_word_for_word(string a, string b, bool yes) => Assert.Equal(yes, WebCatalog.Holds(a, b));
+
+    sealed class Away : HttpMessageHandler { protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)); }
+    /// <summary>4w7: a catalog that turns the question away is counted, so a song is not moved because of it.</summary>
+    [Fact]
+    public async Task A_catalog_that_does_not_answer_is_not_the_same_as_an_unknown_album()
+    {
+        var cat = new WebCatalog(new HttpClient(new Away()));
+        Assert.Empty((await cat.SongsOfAsync("Anna", "Harbour", ["One"])).Songs);
+        Assert.True(cat.Unanswered > 0);
+        var here = new WebCatalog(new HttpClient(new Deezer([], [])));
+        Assert.Empty((await here.SongsOfAsync("Anna", "Harbour", ["One"])).Songs);
+        Assert.Equal(0, here.Unanswered);
+    }
 }

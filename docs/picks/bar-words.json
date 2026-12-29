@@ -71,5 +71,9 @@
    "mockup": "docs/mockups/bar-words/j.html"
   }
  ],
- "recommend": "K"
+ "recommend": "K",
+ "answered": {
+  "choice": "mix",
+  "at": "2026-12-29T00:10:44.884Z"
+ }
 }

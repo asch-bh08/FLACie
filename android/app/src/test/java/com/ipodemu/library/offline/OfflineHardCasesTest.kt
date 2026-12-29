@@ -51,8 +51,6 @@ class OfflineHardCasesTest {
                 thread(isDaemon = true) { try { s.use { answer(it) } } catch (_: Exception) { } }
             } catch (_: Exception) { if (server.isClosed) return@thread }
         }
-        // (one gate for the whole program: the refusals of the tests before had closed it for up to a minute, so nothing was asked here and the 90 s ran out; 28 Dec)
-        com.ipodemu.library.JellyfinNet.gate.startOver()
         com.ipodemu.library.tags.UserActivity.last = -60_000   // (the test phone's clock stands still: see SpoiltCopyTest)
     }
 
@@ -94,10 +92,12 @@ class OfflineHardCasesTest {
         File(ctx.filesDir, "offline.json").writeText(ix.encode())
     }
 
+    // its own gate (28 Dec): the program has one, and what tests before this still asked for closed it (nothing was fetched here for 90 s) or counted in it (13 failures for 3)
+    private val gate = ownGate()
     private fun start(): OfflineManager {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, ShadowNetworkCapabilities.newInstance().also { shadowOf(it).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) })
-        return OfflineManager(ctx, prefs).also { manager = it }
+        return OfflineManager(ctx, prefs).also { it.door = gate; manager = it }
     }
 
     private fun until(what: String, ok: () -> Boolean) {
@@ -183,7 +183,7 @@ class OfflineHardCasesTest {
         m.relocate = { now }
         prefs.offlinePaused = false; m.kick()
         until("the new one given up too") { m.entry(now.path)?.state == OfflineState.FAILED }
-        assertEquals("only the server's own errors count against it, not the songs it no longer has", 3L, com.ipodemu.library.JellyfinNet.gate.stats().failures)
+        assertEquals("only the server's own errors count against it, not the songs it no longer has", 3L, gate.stats().failures)
         assertArrayEquals(half, m.localFile(now)!!.readBytes()); assertEquals(listOf(name("d")), files())
     }
 
@@ -221,3 +221,7 @@ class OfflineHardCasesTest {
         assertEquals("asked once", 1, asked.size)
     }
 }
+
+/** A gate to the server for one test alone. */
+internal fun ownGate() = com.ipodemu.library.JellyfinGate(transport = { throw java.io.IOException("downloads connect themselves") },
+    scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))

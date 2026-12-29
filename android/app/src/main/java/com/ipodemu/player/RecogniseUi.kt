@@ -297,7 +297,7 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
         }
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SerifTitle(big, Modifier.fillMaxWidth(), size = 28f, maxLines = 2, align = TextAlign.Center)
-            if (small.isNotEmpty()) Label(small, Modifier.fillMaxWidth(), maxLines = 3, align = TextAlign.Center)
+            if (small.isNotEmpty()) KitTxt(small, KitStyle.BODY, ipod = 15f, modifier = Modifier.fillMaxWidth(), color = sc.onBgDim, maxLines = 4, align = TextAlign.Center)
         }
         if (phase == Phase.LISTEN || phase == Phase.CHECK) ProgressLine(if (phase == Phase.CHECK) 1f else elapsed / (if (hum) Hum.HUM_MS else Recognise.MAX_LISTEN_MS).toFloat(), "Listening")
         if (phase == Phase.PROBLEM) Note(Glyph.INFO, problem)

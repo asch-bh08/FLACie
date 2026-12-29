@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4z3** (owner, 29 Dec ~20:21): So: Phone Now Playing: what the DJ says shows in the new talk area while it speaks, without the delay (measure it); while words are shown, the like button moves into the same row or turns into that area, so nothing is pushed up.
 - [ ] **4z2** (owner, 29 Dec ~20:21): So: Phone Home, Radio: the same station stands there once, not twice; the row under the selector gets its missing buttons and no longer pushes the page down; a station's picture is only its own logo, without the name written in it (squad/a1 has part: 4v0). Station names and kinds in English, short. Pictures: docs/private/asks-2026-12-29/90
 - [ ] **4z1** (owner, 29 Dec ~20:21): So: Phone Home: the quality label and the source mark stand on one line on the song cards. squad/a1's one label (4u6, 4u7) may do it already: check after its merge. Pictures: docs/private/asks-2026-12-29/89
 - [ ] **4z0** (owner, 29 Dec ~20:21): So: Phone bug: the lyrics of Paper Planes are not in time and no line is marked as the one being sung: find out why (untimed words, or a different version of the song), time them, and check how many other songs have it. Pictures: docs/private/asks-2026-12-29/88

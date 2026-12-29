@@ -111,6 +111,9 @@
     // the recogniser stopped with nothing heard: silence ends the conversation
     [JSInvokable] public Task Ended() => InvokeAsync(async () => { listening = false; if (Player.DjState == DjBarState.Listening) Player.SetDjState(DjBarState.None); if (!busy) await EndAsync(DjTurn.End); StateHasChanged(); });
 
+    // the words so far, for the player's talk bar (4w8); the search box's mic keeps its words to itself
+    [JSInvokable] public Task Hearing(string text) => InvokeAsync(() => { if (listening && !OnHeard.HasDelegate) Player.DjHearing((text ?? "").Trim()); });
+
     [JSInvokable] public Task Heard(string text) => InvokeAsync(async () =>
     {
         listening = false;
@@ -136,7 +139,8 @@
             if (a?.AllSteps.Any(x => x.Do is DjAskDo.AddToPlaylist or DjAskDo.RemoveFromPlaylist or DjAskDo.CreatePlaylist or DjAskDo.RenamePlaylist or DjAskDo.Favourite or DjAskDo.Unfavourite or DjAskDo.Control) == true) SaveProfile();
             // said in the DJ's voice when it could be; otherwise the answer is shown
             // shown as words whenever there is no voice clip (the device's own voice may be silent or missing), the clip's words show in the DJ bar
-            if (a is { Say.Length: > 0, Clip: null }) Toast.Show(a.Say);
+            // (not where the full player is up: it shows the answer itself, 4w8)
+            if (a is { Say.Length: > 0, Clip: null } && !await TalkShownAsync()) Toast.Show(a.Say);
             if (a is not null) { asked = DjConversation.AskedBack(a); how = DjConversation.After(a, ++turn); }
             if (goodbye) how = DjTurn.End;
         }
@@ -153,6 +157,8 @@
         }
         if (conversing) await ListenAsync(DjConversation.ListenWindowMs(asked));
     });
+
+    async Task<bool> TalkShownAsync() { try { return await MicJs.InvokeAsync<bool>("flacie.talkShown"); } catch (Exception) { return false; } }
 
     public async ValueTask DisposeAsync()
     {

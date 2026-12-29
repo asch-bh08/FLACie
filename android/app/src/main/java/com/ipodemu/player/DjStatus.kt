@@ -37,7 +37,21 @@ class DjStatus {
     /** The voice level, 0 to 1 (the recogniser's dB: about 0 is quiet, 8 is loud). */
     var level by mutableFloatStateOf(0f); private set
 
-    fun listening() { stage = Stage.LISTENING; heard = ""; level = 0f }
+    fun listening() { stage = Stage.LISTENING; heard = ""; level = 0f; reply = "" }
+
+    // the talk bar (4w8, docs/mockups/bar-words/k.html): the player's quality label opens into the words, yours and then the DJ's
+    /** The DJ's answer while the player shows it; [replyUntil] on the elapsed clock is when it has been up long enough. */
+    var reply by mutableStateOf(""); private set
+    var replyUntil = 0L; private set
+    /** How many talk boxes are on screen: with none, an answer is shown as a message as before. */
+    var places = 0
+    /** The words so far, while the person is still talking. */
+    fun hearing(text: String) { if (stage == Stage.LISTENING && text.isNotBlank()) heard = text }
+    fun reply(text: String, now: Long) { reply = text.trim(); replyUntil = now + replyMs(reply) }
+    fun replyDone() { reply = "" }
+    /** Whose words the player shows: "you", "dj" or "" (nobody is talking). */
+    val talkWho: String get() = if (reply.isNotEmpty()) "dj" else if (stage == Stage.LISTENING || stage == Stage.THINKING) "you" else ""
+    val talkText: String get() = if (reply.isNotEmpty()) reply else if (talkWho == "you") heard else ""
     fun level(rmsDb: Float) { level = (rmsDb / 8f).coerceIn(0f, 1f) }
     fun heard(text: String) { stage = Stage.THINKING; heard = text; level = 0f }
     /** The turn is over: the listening and working lines go; a result line stays until [clearResult] (it is shown for [MicTurn.RESULT_SHOW_MS]). */
@@ -56,6 +70,10 @@ class DjStatus {
     }
 
     companion object {
+        /** How long an answer is up: about the time it takes to say, and a moment more. */
+        fun replyMs(text: String): Long = text.split(' ').count { it.isNotBlank() } * 380L + 2500L
+        /** The wait between two of the DJ's words as they appear. */
+        fun wordMs(words: Int, total: Long): Long = (total / words.coerceAtLeast(1)).coerceIn(60L, 320L)
         /** The one the phone's mic buttons report to. */
         val now = DjStatus()
     }

@@ -9,6 +9,8 @@ const E = { top: 0, bottom: 21, left: 59, right: 59 };
 const covered = (page: Page) => page.evaluate((e) => [...document.querySelectorAll('button, a[href], input, [role="slider"], [role="menuitem"]')].flatMap((el) => {
   const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
   if (r.width < 2 || r.height < 2 || x < 0 || y < 0 || x > innerWidth || y > innerHeight || (x >= e.left && x <= innerWidth - e.right)) return [];
+  // (a tile at the end of a row that slides sideways comes out from there with a push)
+  for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollWidth > p.clientWidth + 8 && /auto|scroll/.test(getComputedStyle(p).overflowX)) return [];
   const hit = document.elementFromPoint(x, y); if (!hit || !(el.contains(hit) || hit.contains(el))) return [];
   return [`${el.getAttribute('aria-label') || el.textContent?.trim().slice(0, 30) || el.className} at ${Math.round(x)},${Math.round(y)}`];
 }), E);
@@ -48,7 +50,7 @@ test('menus and pop-ups', async ({ page }) => {
   await page.goto('/songs'); await expect(page.locator('html')).toHaveAttribute('data-live', ''); await page.evaluate(() => (window as any).flacie.djHold.ask()); await expect(page.locator('.djh-card')).toBeVisible(); await look('DJ helper');
   await page.goto('/songs'); await page.locator('.track button.track-main').first().click(); await page.locator('.player .bar-song').click();
   await expect(page.locator('.ls')).toBeVisible(); await page.waitForTimeout(700);
-  await page.locator('.ls-dock .ls-volpill-more').click(); await expect(page.locator('.ls-volpill-pop')).toBeVisible(); await look('Sound');
+  await page.locator('.ls-dock .ls-volpill .snd-speaker').click(); await expect(page.locator('.ls-volpill-pop')).toBeVisible(); await look('Sound');
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await page.locator('.ls-dock .ls-more-btn').click(); await look('More');
   expect(wrong.join('\n')).toBe('');

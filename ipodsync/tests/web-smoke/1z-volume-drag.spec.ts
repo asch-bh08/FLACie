@@ -33,12 +33,13 @@ test('on a slow line the sound follows the volume slider while it moves, and the
   await expect(page.locator('.ls-names h2')).toBeVisible();
   lag = 300;
   const bar = page.locator('.ls-volpill .vol input');
+  await page.locator('.ls-volpill .snd-speaker').hover(); await expect(bar).toHaveCSS('opacity', '1');   // upright, under the pointer (4w8)
   const tb = (await bar.boundingBox())!;
-  const y = tb.y + tb.height / 2;
+  const x = tb.x + tb.width / 2;
   const sound = () => page.evaluate(() => (window as any).flacie.volume() as number);
-  await page.mouse.move(tb.x + tb.width * .1, y); await page.mouse.down();
+  await page.mouse.move(x, tb.y + tb.height * .9); await page.mouse.down();
   for (let i = 1; i <= 8; i++) {
-    await page.mouse.move(tb.x + tb.width * (.1 + i * .1), y);
+    await page.mouse.move(x, tb.y + tb.height * (.9 - i * .1));
     await page.waitForTimeout(40);
     const want = Number(await bar.inputValue()) / 100;
     expect(Math.abs((await sound()) - want), `sound at step ${i}`).toBeLessThan(0.02);

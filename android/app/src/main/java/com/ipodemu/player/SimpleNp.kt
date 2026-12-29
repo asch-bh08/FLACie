@@ -143,7 +143,7 @@ private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePale
         Box(Modifier.size(cover).clip(RoundedCornerShape(20.dp)).drawBehind { drawRect(p.tone.value) }
             .semantics { contentDescription = if (snap.playing) "Pause" else "Play"; role = Role.Button; onClick { app.player.toggle(); true } }
             .pointerInput(t.path) { detectTapGestures(onTap = { app.player.toggle() }, onDoubleTap = { at -> app.player.skipBy(CoverDoubleTap.skipMs(at.x, size.width.toFloat())) }) }) {
-            ArtImage(t.artKey, Modifier.fillMaxSize(), corner = 20.dp)
+            ArtImage(t.artKey, Modifier.fillMaxSize(), corner = 20.dp, full = true)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val station = if (live) LiveRadio.stationOf(t) else null

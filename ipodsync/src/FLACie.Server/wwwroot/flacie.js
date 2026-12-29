@@ -5169,3 +5169,76 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   window.flacie.dab = (el, net) => { if (!el || !el.isConnected) return; if (!el._dab) bind(el); el._dab.net = net; words(el); };
   window.flacie.dabGone = (el) => { if (el && el._dab) { el._dab.size.disconnect(); el._dab = null; } };
 })();
+
+// 4x6/4n0, the folding header of a playlist, a made list and an album (fold.css): <flacie-fold> in the header moves the name, Play and More into the header's foot
+// as the header goes up (it is sticky, the browser moves it). Measured once when the page or its words change; a scroll writes transform and opacity only.
+customElements.define("flacie-fold", class extends HTMLElement {
+  connectedCallback() { if (this.parentElement) this._stop = flacieFold(this.parentElement); }
+  disconnectedCallback() { this._stop?.(); this._stop = null; }
+});
+function flacieFold(head) {
+  const root = document.documentElement, q = (s) => head.querySelector(s);
+  let m = null, raf = 0, asked = 0;
+  const still = () => root.classList.contains("pref-calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // where an element stands in the header, whatever transforms are on the way
+  const at = (e) => { let x = 0, y = 0, n = e; while (n && n !== head) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return { x, y, w: e.offsetWidth, h: e.offsetHeight }; };
+  const parts = () => ({ h1: q("h1"), play: q(".pb-play"), more: q(".pb-more > .pb-sq"), gone: [...head.querySelectorAll(".page-buttons > .pb-sq")], words: [...head.querySelectorAll(".detail-artist, .pl-facts, .detail-facts, .k-slots")], shade: q(".fold-shade"), fade: q(".fold-fade") });
+  const clear = (p) => { for (const e of [p.h1, p.play, p.more, p.shade, p.fade, ...p.gone, ...p.words]) if (e) { e.style.transform = ""; e.style.opacity = ""; e.style.visibility = ""; } };
+  const measure = () => {
+    asked = 0;
+    const p = parts(); clear(p); m = null;
+    head.style.removeProperty("--fh-now");
+    const cs = getComputedStyle(head);
+    if (cs.position !== "sticky" || !head.offsetHeight) return;   // the old playlist look
+    head.style.setProperty("--fh-now", head.offsetHeight + "px");
+    const H = head.offsetHeight, fb = H + parseFloat(getComputedStyle(head).top), phone = matchMedia("(max-width: 760px)").matches;
+    const bar = document.querySelector(".topbar"), barTop = phone ? 0 : bar?.offsetHeight ?? 0, barH = fb - barTop, mid = H - barH / 2;
+    const pad = parseFloat(cs.paddingLeft), left = head.getBoundingClientRect().left;
+    const back = phone ? bar?.querySelector(".frame-back") : null, chip = phone ? bar?.querySelector(".top-chip") : null;
+    const x0 = back ? back.getBoundingClientRect().right - left + 6 : pad;
+    const right = chip ? chip.getBoundingClientRect().left - left - 6 : head.clientWidth - (phone ? 8 : pad);
+    m = { p, H, barH, pad, dist: H - barH, barTop };
+    let end = right;
+    if (p.more) { const o = at(p.more); m.more = { o, x: right - o.w - o.x, y: mid - o.h / 2 - o.y }; end = right - o.w - 6; }
+    if (p.h1) {
+      // how wide the words of the name are (the widest of its lines), and the size at which name and Play both fit before More: never cut
+      const r = document.createRange(); r.selectNodeContents(p.h1);
+      const box = p.h1.getBoundingClientRect(), zoom = box.width / p.h1.offsetWidth || 1;
+      const words = Math.max(0, ...[...r.getClientRects()].map((c) => (c.right - box.left) / zoom)) || p.h1.offsetWidth;
+      const o = at(p.h1), size = parseFloat(getComputedStyle(p.h1).fontSize), ps = p.play ? Math.min(phone ? 42 : 48, barH - 6) : 0;
+      const s = Math.min(1, (phone ? 20 : 28) / size, (end - x0 - ps - 10) / words, (barH - 4) / o.h);
+      m.h1 = { s, x: x0 - o.x, y: mid - (o.h * s) / 2 - o.y };
+      if (p.play) { const b = at(p.play); m.play = { s: ps / b.w, x: x0 + words * s + 10 - b.x, y: mid - ps / 2 - b.y }; }
+    }
+    paint();
+  };
+  const paint = () => {
+    raf = 0;
+    if (!m || !head.isConnected) return;
+    const { p, H, barH, dist, barTop } = m;
+    let k = Math.min(1, Math.max(0, (barTop - head.getBoundingClientRect().top) / dist));
+    if (still()) k = k > .75 ? 1 : 0;
+    const move = (e, t, s) => { if (e && t) e.style.transform = k ? `translate(${t.x * k}px, ${t.y * k}px)${s ? ` scale(${1 + (t.s - 1) * k})` : ""}` : ""; };
+    move(p.h1, m.h1, true); move(p.play, m.play, true); move(p.more, m.more);
+    const fade = (list, by) => { const o = Math.max(0, 1 - k * by); for (const e of list) { e.style.opacity = k ? o : ""; e.style.visibility = o < .05 ? "hidden" : ""; } };
+    fade(p.gone, 1.8); fade(p.words, 2.6);
+    if (p.shade) p.shade.style.opacity = k * .72;
+    if (p.fade) p.fade.style.opacity = k ? 1 - k : "";   // (in the bar the cover shows faintly behind the name, as drawn)
+    head.classList.toggle("folded", k > .98);
+    root.classList.toggle("fold-done", k > .98);
+    // the More card hangs under the button wherever that is by now
+    const menu = q(".pb-menu");
+    if (menu && m.more) {
+      const { o, x, y } = m.more, bx = o.x + x * k, by = o.y + y * k;
+      menu.style.left = Math.max(8, Math.min(bx, head.clientWidth - menu.offsetWidth - 8)) + "px"; menu.style.right = "auto"; menu.style.top = by + o.h + 4 + "px";
+    }
+  };
+  const scrolled = () => { raf ||= requestAnimationFrame(paint); }, again = () => { asked ||= requestAnimationFrame(measure); };
+  addEventListener("scroll", scrolled, { capture: true, passive: true }); addEventListener("resize", again);
+  const size = new ResizeObserver(again); size.observe(head); if (q("h1")) size.observe(q("h1"));
+  const words = new MutationObserver(again); words.observe(head, { childList: true, characterData: true, subtree: true });
+  const account = document.querySelector(".topbar .top-account"); if (account) words.observe(account, { childList: true });
+  document.fonts?.ready.then(again);
+  again();
+  return () => { removeEventListener("scroll", scrolled, { capture: true }); removeEventListener("resize", again); size.disconnect(); words.disconnect(); cancelAnimationFrame(raf); cancelAnimationFrame(asked); raf = asked = 0; m = null; root.classList.remove("fold-done"); };
+}

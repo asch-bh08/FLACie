@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
-// 4e9 (23 Dec, mockup A): the cover of a playlist, an album and an artist is Play. A press anywhere on it starts the songs, the next pauses, the next goes on;
+// 4e9 (23 Dec, mockup A): the cover of an artist and of Liked songs is Play (a playlist's, made list's and album's header is 4x6's, drawing K: its own spec). A press anywhere on it starts the songs, the next pauses, the next goes on;
 // the round button on its corner says which. Shuffle, Share and More are three icons under the name. Every size, very long names, an empty list, a phone on its side.
 test.use({ locale: 'en-GB' });
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
@@ -39,7 +39,7 @@ const look = (page: Page) => page.evaluate((sel) => {
 
 test('the cover is Play: a press on its far corner starts the songs, the next pauses, the next goes on', async ({ page }) => {
   test.setTimeout(120_000); await seed(); await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
-  for (const url of ['/playlist/p1', '/artist/Hires%20Lab', '/favorites', '/playlist/p2']) {
+  for (const url of ['/artist/Hires%20Lab', '/favorites']) {
     await open(page, url);
     const play = page.locator('.page-c .pb-play'), c = (await look(page)).cover, press = () => page.mouse.click(c.l + c.w * .5, c.t + 12);
     await expect(play).toHaveAccessibleName(/^Play ./);
@@ -56,8 +56,7 @@ test('the cover is Play: a press on its far corner starts the songs, the next pa
 
 test('it fits: every size, long names, one song, none, a phone on its side, big text', async ({ page }) => {
   test.setTimeout(170_000); await seed(); await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
-  await page.goto('/albums'); const album = (await page.locator('main a[href^="/album/"]').first().getAttribute('href'))!;
-  for (const url of ['/playlist/p1', '/playlist/p2', '/playlist/p3', '/playlist/p4', album, '/artist/Hires%20Lab', '/favorites']) {
+  for (const url of ['/artist/Hires%20Lab', '/favorites']) {
     await page.setViewportSize({ width: 390, height: 844 }); await open(page, url);
     for (const [w, h, big] of [[1920, 950], [1440, 900], [1024, 768], [844, 390], [390, 844], [320, 640], [390, 844, 1]] as const) {
       await page.setViewportSize({ width: w, height: h }); await page.evaluate((b) => { document.documentElement.style.fontSize = b ? '130%' : ''; scrollTo(0, 0); }, big); await page.waitForTimeout(300);

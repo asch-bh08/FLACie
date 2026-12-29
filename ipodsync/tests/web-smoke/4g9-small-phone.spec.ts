@@ -21,13 +21,12 @@ async function signIn(page: Page) {
 test('a mix: Play and the cover lie clear of its own button, and the button of the songs', async ({ page }) => {
   await signIn(page); await page.goto('/all/mixes'); await page.locator('a[href^="/made/"]').first().click(); await page.waitForURL(/\/made\//);
   await expect(page.locator('.made-save')).toBeVisible();
-  const parts = ['.page-c .pb-play', '.page-c .detail-cover', '.made-save', '.page-c .page-buttons', '.tracks'];
+  const parts = ['.page-c .pb-play', '.made-save', '.page-c .page-buttons', '.tracks'];
   for (const [w, h] of [[320, 568], [360, 780], [412, 915], [900, 1000]] as const) await test.step(`${w} x ${h}`, async () => {
-    await sized(page, w, h, parts); const [play, cover, save, icons, songs] = await Promise.all(parts.map((s) => box(page, s))), at = `${w} x ${h}: `;
-    expect.soft(apart(play, save), at + 'Play over the button').toBe(true); expect.soft(apart(cover, save), at + 'cover over the button').toBe(true); expect.soft(apart(icons, save), at + 'icons over the button').toBe(true);
+    await sized(page, w, h, parts); const [play, save, icons, songs] = await Promise.all(parts.map((s) => box(page, s))), at = `${w} x ${h}: `;
+    expect.soft(apart(play, save), at + 'Play over the button').toBe(true); expect.soft(apart(icons, save), at + 'icons over the button').toBe(true);
     expect.soft(save.y + save.height, at + 'button over the songs').toBeLessThanOrEqual(songs.y);
-    // Play stays on the cover's corner
-    expect.soft(Math.abs(play.x + play.width - (cover.x + cover.width) - 8), at + 'Play off the corner, sideways').toBeLessThan(2); expect.soft(Math.abs(play.y + play.height - (cover.y + cover.height) - 8), at + 'Play off the corner, up or down').toBeLessThan(2);
+    // (the cover lies behind the whole header now, 4x6: nothing stands on its corner)
   });
 });
 

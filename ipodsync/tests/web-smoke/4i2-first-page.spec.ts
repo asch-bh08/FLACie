@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
 // 4i2 (24 Dec): a page opened by its address. The Top result of a search has its cover's colours from the server's drawing on, and the copy Blazor puts in goes
-// on from there (it was hidden until then, and rose in afterwards); an album's one soft cover is a small picture made once, not a blur as wide as the window.
+// on from there (it was hidden until then, and rose in afterwards).
 async function signIn(page: Page) {
   await page.goto('/login'); await page.locator('#jf-form summary').click();
   await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw'); await page.locator('#jf-form button[type="submit"]').click();
@@ -32,12 +32,3 @@ test('4i2: the Top result is in its colours before the page is live, and does no
   expect(next.from, 'the new copy goes on from where the first one was').toBeGreaterThanOrEqual(first.top - .05);
 });
 
-test("4i2: an album's soft cover is one small picture, made again for another width", async ({ page }) => {
-  test.setTimeout(90_000); await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
-  await page.goto('/albums'); await page.goto((await page.locator('main a[href^="/album/"]').first().getAttribute('href'))!);
-  const soft = () => page.evaluate(() => { const b = document.querySelector('.pg-band') as HTMLElement, i = b.querySelector('.cover img')!; return { pic: b.style.getPropertyValue('--soft'), drawn: getComputedStyle(b).backgroundImage.startsWith('url("data:image/png'), filter: getComputedStyle(i).filter, seen: getComputedStyle(i).visibility, imgs: b.querySelectorAll('img').length }; });
-  await expect.poll(async () => (await soft()).drawn).toBe(true);
-  const a = await soft(); expect([a.filter, a.seen, a.imgs]).toEqual(['none', 'hidden', 1]);
-  await page.setViewportSize({ width: 1920, height: 950 });
-  await expect.poll(async () => (await soft()).pic, { message: 'another width, another picture' }).not.toBe(a.pic);
-});

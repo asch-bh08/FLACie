@@ -162,19 +162,10 @@
     Task Close() => OnClose.InvokeAsync();
     static string FileName(Track t) => string.Concat($"{t.Artist} - {t.Title}".Split(Path.GetInvalidFileNameChars())) + (MediaInfo.FromExtension(t.FilePath ?? "") is { Length: > 0 } e ? "." + e : "");
     bool radioBusy;
-    // the first station made from this song's artist, library songs only, as an album or artist page's Radio button (PageButtons)
     async Task RadioFromSong()
     {
-        if (AppHost.Radio is not { } r) { Toast.Show("Radio isn't set up here", warn: true); return; }
         radioBusy = true;
-        try
-        {
-            var st = (await r.Themed(Session, Lib, ArtistKey, CancellationToken.None)).FirstOrDefault();
-            var q = st is null ? [] : RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a));
-            if (q.Count > 0) { await Player.Play(q, 0, st!.Name); Toast.Show($"Radio from “{Song.Title}”"); await Close(); }
-            else Toast.Show($"No radio for “{ArtistKey}” yet", warn: true);
-        }
-        catch (Exception) { Toast.Show("Radio isn't answering", warn: true); }
+        try { if (await SongRadio.Play(AppHost.Radio, Session, Lib, Player, Toast, Song)) await Close(); }
         finally { radioBusy = false; }
     }
     void GoTo(bool artist)

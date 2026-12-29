@@ -1,0 +1,113 @@
+import { test, expect, Page } from '@playwright/test';
+
+// 4u9 (29 Dec): Now Playing's Simple view (docs/mockups/simple-np-2, A): a Simple / Full switch, the cover and five buttons, Up next, then everything else by scrolling.
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester');
+  await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1500);
+}
+async function openPlayer(page: Page) {
+  const ws = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 });
+  await page.goto('/artist/Hires%20Lab');
+  await ws; await page.waitForTimeout(600);
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  await page.locator('.tracks .track-main').first().click();
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  await expect(page.locator('.np .ls-names h2').first()).toBeVisible();
+  await page.waitForTimeout(900);
+}
+const view = (page: Page, name: 'Simple' | 'Full') => page.getByTestId('np-view').getByRole('button', { name, exact: true });
+/** Words and controls of the player that stick out of the window or out of their own box. */
+const cut = (page: Page) => page.evaluate(() => {
+  const bad: string[] = [];
+  for (const e of document.querySelectorAll<HTMLElement>('.np-s h2, .np-s h3, .np-s p, .np-s b, .np-s small, .np-s button, .np-s a, .np-s span, .np-view button, .ls-top button')) {
+    const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).visibility === 'hidden' || e.closest('.sr-only, .np-s-viz, .eq-inline')) continue;
+    const s = getComputedStyle(e);
+    const off = r.left < -1 || r.right > innerWidth + 1, clipped = s.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1;
+    if (off || clipped) bad.push(`${e.tagName} ${e.className} "${(e.textContent || '').trim().slice(0, 40)}"`);
+  }
+  return bad;
+});
+
+for (const [w, h] of [[1440, 900], [390, 844], [320, 640]] as const) {
+  test(`Simple at ${w}: the switch works and stays, the drawing's parts are there, nothing is cut, Full is as before`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: w, height: h });
+    await signIn(page); await openPlayer(page);
+    // Full is the default
+    await expect(view(page, 'Full')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.ls-body')).toBeVisible();
+    await expect(page.getByTestId('np-simple')).toHaveCount(0);
+    const stage = (await page.locator('.ls-stage').boundingBox())!;
+    await page.screenshot({ path: `test-results/4u9-${w}-full.png` });
+    const oneRow = async () => expect((await page.locator('.ls-top').boundingBox())!.height, 'the top of the player stays one row').toBeLessThan(90);
+    await oneRow();
+    expect(await cut(page)).toEqual([]);
+
+    await view(page, 'Simple').click();
+    const s = page.getByTestId('np-simple');
+    await expect(s).toBeVisible();
+    await expect(page.locator('.ls-body, .ls-dock')).toHaveCount(0);
+    await oneRow();
+    for (const sel of ['.np-s-cover', '.np-s-name h2', '.np-s-name .ls-artist', '.np-s-heart', '.np-s-name .ls-more-btn', '.np-s-seek input', '.np-s-qhead h3']) await expect(s.locator(sel)).toBeVisible();
+    await expect(s.locator('.np-s-tr button')).toHaveCount(5);
+    for (const name of [/Autoplay when the queue ends/, 'Save the queue as a playlist', "Save these songs' files to this computer"]) await expect(s.locator('.np-s-qhead').getByRole('button', { name })).toBeVisible();
+    expect(await s.locator('.np-s-rest > section').evaluateAll((a) => a.map((x) => (x as HTMLElement).dataset.sec))).toEqual(['queue', 'lyrics', 'viz', 'sound', 'play', 'song', 'more']);
+    await expect(s.locator('.np-s-viz .ls-viz')).toBeAttached();
+    // beside the song on a PC, under it on a phone
+    const face = (await s.locator('.np-s-face').boundingBox())!, rest = (await s.locator('.np-s-rest').boundingBox())!;
+    if (w > 760) expect(rest.x).toBeGreaterThanOrEqual(face.x + face.width - 1); else expect(rest.y).toBeGreaterThanOrEqual(face.y + face.height - 1);
+    const playBox = (await s.locator('.np-s-play').boundingBox())!;
+    expect(playBox.y + playBox.height, 'play is on screen without scrolling').toBeLessThanOrEqual(h);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `test-results/4u9-${w}-simple.png` });
+    expect(await cut(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    for (const sec of ['sound', 'more']) {
+      await s.locator(`[data-sec="${sec}"]`).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+      await page.screenshot({ path: `test-results/4u9-${w}-simple-${sec}.png` });
+      expect(await cut(page)).toEqual([]);
+    }
+    await s.getByRole('button', { name: 'Info', exact: true }).click();
+    await expect(s.locator('[data-sec="song"] .ls-info')).toBeVisible();
+
+    // it stays over a reload
+    await page.reload(); await page.waitForLoadState('load'); await page.waitForTimeout(1500);
+    if (!(await page.getByTestId('np-view').isVisible())) await page.getByRole('button', { name: 'Open Now Playing' }).click();
+    await expect(page.getByTestId('np-simple')).toBeVisible({ timeout: 15_000 });
+
+    // and Full is as it was
+    await view(page, 'Full').click();
+    await expect(page.getByTestId('np-simple')).toHaveCount(0);
+    await expect(page.locator('.ls-body')).toBeVisible();
+    await page.waitForTimeout(700);
+    const back = (await page.locator('.ls-stage').boundingBox())!;
+    expect(Math.abs(back.width - stage.width)).toBeLessThan(2);
+    expect(Math.abs(back.y - stage.y)).toBeLessThan(2);
+  });
+}
+
+test('Settings has the same choice, and the player follows it', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/settings'); await page.waitForTimeout(1500);
+  const group = page.getByRole('group', { name: 'Now Playing view' });
+  await group.getByRole('button', { name: 'Simple' }).click();
+  await expect(group.getByRole('button', { name: 'Simple' })).toHaveAttribute('aria-pressed', 'true');
+  await openPlayerAny(page);
+  await expect(page.getByTestId('np-simple')).toBeVisible();
+  await view(page, 'Full').click();
+  await expect(page.locator('.ls-body')).toBeVisible();
+});
+async function openPlayerAny(page: Page) {
+  await page.goto('/artist/Hires%20Lab'); await page.waitForTimeout(1500);
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  await page.locator('.tracks .track-main').first().click();
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+}

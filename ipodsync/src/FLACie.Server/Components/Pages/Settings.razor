@@ -152,6 +152,14 @@
             }
         </div>
     </div>
+    @* 4u9 (29 Dec): the same choice as the switch at the top of Now Playing *@
+    <div class="set-row sound-fade">
+        <span><b>Now Playing view</b><small>Simple is the cover and five buttons, with everything else by scrolling down. The same switch is at the top of Now Playing.</small></span>
+        <div class="seg words" role="group" aria-label="Now Playing view">
+            <button type="button" class="@(npSimple ? "sel" : "")" aria-pressed="@(npSimple ? "true" : "false")" @onclick="() => SetNpView(true)">Simple</button>
+            <button type="button" class="@(npSimple ? "" : "sel")" aria-pressed="@(npSimple ? "false" : "true")" @onclick="() => SetNpView(false)">Full</button>
+        </div>
+    </div>
     <div class="form">
         <label>Accent colour</label>
         <div class="swatches" role="radiogroup" aria-label="Accent colour">
@@ -290,6 +298,12 @@
     sealed record Look(string Accent, bool Compact, bool Badges, bool Motion, bool ArtBg, string Theme = "dark", bool Curve = false, int SwipeRight = 0, int SwipeLeft = 0);
     static readonly string[] Swipes = ["Off", "Play next", "Add to liked songs", "Add to queue"];
     Look look = new("", false, true, true, true);
+    bool npSimple;
+    void SetNpView(bool simple)
+    {
+        npSimple = simple; NpView.Set(Session.Id, simple);
+        _ = Js.InvokeVoidAsync("flacie.stash", NpView.Key, simple ? "simple" : "full");
+    }
     static readonly (string Id, string Name)[] Themes = [("dark", "Dark"), ("light", "Light"), ("system", "System")];
     static readonly (string Name, string Hex)[] Accents = [("Pink", ""), ("Red", "#ff4d4d"), ("Orange", "#ff8a3d"), ("Yellow", "#ffd23d"), ("Green", "#3ddc84"), ("Teal", "#2dd4bf"), ("Blue", "#4d9bff"), ("Purple", "#a566ff")];
 
@@ -298,6 +312,7 @@
         if (!firstRender) return;
         // Even out volume and the fade are read from this browser when a song starts: read them now so a fresh page shows what was chosen
         await Player.LoadSoundAsync();
+        try { npSimple = await Js.InvokeAsync<string?>("flacie.unstash", NpView.Key) == "simple"; } catch (Exception) { }
         try { volLimit = await Js.InvokeAsync<int>("flacie.volumeLimit"); } catch (Exception) { }
         StateHasChanged();
         try
@@ -317,7 +332,7 @@
         _ = Js.InvokeVoidAsync("flacieUi.set", System.Text.Json.JsonSerializer.Serialize(new { accent = look.Accent, compact = look.Compact, badges = look.Badges, motion = look.Motion, artbg = look.ArtBg, theme = look.Theme, curve = look.Curve, swipeR = look.SwipeRight, swipeL = look.SwipeLeft }));
     }
 
-    void ResetLook() { look = new("", false, true, true, true); _ = Js.InvokeVoidAsync("flacieUi.set", "{}"); }
+    void ResetLook() { look = new("", false, true, true, true); _ = Js.InvokeVoidAsync("flacieUi.set", "{}"); SetNpView(false); }
 
     void Persist() => States.Save(Session);
 

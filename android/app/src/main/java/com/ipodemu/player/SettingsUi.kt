@@ -326,6 +326,9 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                 }
                 item(key = spots.add("look")) {
                     SetPanel("Appearance", "Personal tweaks, saved on this phone only (the web has its own in its Settings).") {
+                        // 4u9 (29 Dec): the same choice as the switch at the top of Now Playing
+                        SettingRow("Now Playing view", desc = "Simple is the cover and five buttons, with everything else by scrolling down. The same switch is at the top of Now Playing.",
+                            choices = listOf("Simple", "Full"), picked = if (NpView.simple(prefs)) 0 else 1, onPick = { i -> NpView.set(prefs, i == 0) })
                         val accName = Tweaks.ACCENTS.firstOrNull { it.second == prefs.accentColor }?.first ?: "Custom"
                         SettingRow("Accent colour", accName, chevron = true) {
                             nav.sheet = SheetSpec("Accent colour", "Over the theme's own colour", Tweaks.ACCENTS.map { (n, c) ->

@@ -273,7 +273,7 @@ fun PendingDrawerRow(r: UpNextMerge.PendingRow) {
 }
 
 @Composable
-private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, onUp: (() -> Unit)? = null, onDown: (() -> Unit)? = null,
+internal fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, onUp: (() -> Unit)? = null, onDown: (() -> Unit)? = null,
                       onRemove: (() -> Unit)? = null, onClick: () -> Unit) {
     val app = LocalApp.current
     val sc = LocalScheme.current

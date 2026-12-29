@@ -163,7 +163,7 @@ internal val Ink = Color(0xFFF4EFE6)
 internal val InkDim = Color(0xB8F4EFE6)
 internal val InkFaint = Color(0x70F4EFE6)
 private val OnMain = Color(0xFF1A120C)
-private val Glass = Color(0x47000000)
+internal val Glass = Color(0x47000000)
 internal val Line = Color(0x40F4EFE6)
 
 /** The cover's colours, as States: read inside draw blocks they repaint without recomposing anything. */
@@ -172,11 +172,11 @@ internal class SleevePalette(val main: State<Color>, val second: State<Color>, v
     val pal: List<State<Color>> = emptyList())
 
 /** The three faces of design I, now shared with the rest of the app (DesignI.kt). */
-private val SleeveFonts = DesignFonts
+internal val SleeveFonts = DesignFonts
 
 /** Text in one of the design's faces (the app's own Txt always uses the app font). */
 @Composable
-private fun SText(
+internal fun SText(
     text: AnnotatedString, modifier: Modifier = Modifier, family: FontFamily = SleeveFonts.sans, size: Float = 13f, weight: FontWeight = FontWeight.Medium,
     color: Color = Ink, maxLines: Int = 1, spacing: Float = 0f, lineHeight: Float = 0f, align: TextAlign = TextAlign.Start, glow: Boolean = false,
 ) {
@@ -250,7 +250,10 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         // unfolded or folded with a page open: that page is still the one open (25 Dec: song info became the queue)
         var wasWide by rememberSaveable { mutableStateOf(wide) }
         LaunchedEffect(wide) { if (wide != wasWide) { if (wide) tab = PaneCarry.unfolded(pane, tab) else pane = PaneCarry.folded(tab); wasWide = wide } }
-        if (wide) {
+        if (NpView.simple(app.prefs)) {
+            // 4u9 (29 Dec): the simple view, one page that scrolls
+            SimpleNowPlaying(snap, nav, t, palette, coloured, Modifier.calmGround(palette, coloured))
+        } else if (wide) {
             // the 50/50 view (owner, 4 Dec: "…"): the top bar across the whole
             // width above both halves (inside the left half it squeezed the song's place to "IB" and crowded the switch), the stage on the left
             // and the panel on the right
@@ -601,7 +604,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
 
 /** A dark-glass icon button for the top bar over the cover: the kit's one button shape (owner, 26 Nov: no circles). */
 @Composable
-private fun GlassButton(label: String, onClick: () -> Unit, size: Dp = 44.dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun GlassButton(label: String, onClick: () -> Unit, size: Dp = 44.dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     Box(
         modifier.lively().size(size).clip(shape).background(Glass).focusRing(shape)
@@ -642,22 +645,31 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
         val fallback = app.player.contextName ?: ""
         // the pill takes what it needs from the space left (up to all of it), and the buttons stay against the right edge
         // soft ends, so a name scrolling through the narrow gap between the buttons reads as moving, not cut off (owner, 2 Dec: "QUICK P")
+        val live = com.ipodemu.library.LiveRadio.isLive(t)
+        val wideTop = this@BoxWithConstraints.maxWidth >= 600.dp
+        // (the switch alone takes no soft ends: on a narrow phone they would dim its edges)
         Box(Modifier.weight(1f).padding(end = 8.dp)
-            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .then(if (!live && !wideTop) Modifier else Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
                 val f = minOf(14.dp.toPx(), size.width / 4)
                 drawRect(Brush.horizontalGradient(0f to Color.Transparent, f / size.width to Color.Black, 1f - f / size.width to Color.Black, 1f to Color.Transparent),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-            }, contentAlignment = Alignment.Center) {
+            }), contentAlignment = Alignment.Center) {
             // a station's name stands here in red, so the cover has the room it took above the title (4t3, 27 Dec)
-            if (com.ipodemu.library.LiveRadio.isLive(t)) StationTop(t) else
+            if (live) Column(horizontalAlignment = Alignment.CenterHorizontally) { StationTop(t); NpViewSwitch() } else
+            // 4u9 (29 Dec): the Simple / Full switch; on a wide screen the album's line stands beside it
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (wideTop) Box(Modifier.weight(1f, fill = false)) {
             SText(
                 SleeveText.where(t.album, t.trackNo, fallback),
                 // plain centred text as on the web ("THE ALBUM · TRACK 1"), no pill (owner, 26 Nov); a name too long for the room scrolls slowly (12 Nov)
                 Modifier.padding(vertical = 7.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500),
                 family = SleeveFonts.mono, size = 11f, color = Color.White, spacing = .14f, maxLines = 1,
             )
+            }
+            NpViewSwitch()
+            }
         }
         // a running sleep timer stays in sight: Options alone would hide it
         if (sleepLeft != null) SleepChip(sleepLeft) { nav.sheet = sleepSheet(app) }
@@ -827,7 +839,7 @@ private fun rememberWaveShape(t: Track): State<IntArray?> {
 }
 
 @Composable
-private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifier, big: Boolean, grow: Float = 1f, tall: Float = 1f) {
+internal fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifier, big: Boolean, grow: Float = 1f, tall: Float = 1f) {
     val app = LocalApp.current
     // shuffle | previous | play | next | repeat, big (owner, 26 Nov: car mode's feel), play the biggest.
     // NowPlayingFit says big or a step down; only a very narrow screen shrinks them further, gaps too, so the three always fit
@@ -915,7 +927,7 @@ private fun SleeveToggleFill(g: Glyph, label: String, on: Boolean, p: SleevePale
 /** The DJ button at the left of the controls: the icon in the cover's colour while the DJ is on for this queue, dim when off; a long press opens its settings. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun DjPlainButton(on: Boolean, onClick: () -> Unit, onLong: () -> Unit, accent: Color, size: Dp, glass: Boolean = false) {
+internal fun DjPlainButton(on: Boolean, onClick: () -> Unit, onLong: () -> Unit, accent: Color, size: Dp, glass: Boolean = false) {
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     Box(
         Modifier.lively().size(size).clip(shape).background(if (glass) Glass else Color.Transparent).focusRing(shape)
@@ -1519,7 +1531,7 @@ private sealed interface LyricsState {
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
+internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
     val app = LocalApp.current
     // live radio: the on-air song's lyrics, timed by the second of this phone's stream it began at; plain when that isn't known (joined part way through and the
     // station doesn't say; owner, 16 Dec: "…"); none until the station names the song
@@ -2064,7 +2076,7 @@ private fun RemotePlayHere(p: SleevePalette, onClick: () -> Unit) {
 /** Repeat one's line where Up next goes: "On repeat", the time round it is on now as a row of numbered beads (1 2 3 4…, the current one lit, the
  *  last eight shown), and how many times the song has been played in all on this phone, with when it was first counted when known. */
 @Composable
-private fun SleeveRepeatLine(t: Track) {
+internal fun SleeveRepeatLine(t: Track) {
     val app = LocalApp.current
     val ud = app.userData
     ud.rev   // follows the play count

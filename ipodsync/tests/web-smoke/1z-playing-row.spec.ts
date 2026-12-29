@@ -24,4 +24,12 @@ test('the playing song is lit in the list', async ({ page }) => {
     return { ground: s.backgroundColor, glow: s.backgroundImage, shadow: s.boxShadow, border: s.borderTopWidth, own, name: getComputedStyle(e.querySelector('.track-title')!).color, bars: getComputedStyle(e.querySelector('.s-eq')!).color }; });
   expect(look).toMatchObject({ ground: 'rgba(0, 0, 0, 0)', shadow: 'none', border: '0px' }); expect(look.glow).toContain('radial-gradient');
   expect([look.name, look.bars]).toEqual([look.own, look.own]);
+  // Home's song rows are drawn the same: the bars before the name, that breath of colour, the one label at the right (they kept a lit row of their own, 28 Dec)
+  const again = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 });
+  await page.goto('/'); await again; await page.waitForTimeout(800);
+  await page.locator('.pick').first().click();
+  const pick = page.locator('.pick.now').first();
+  await expect(pick.locator('b .s-eq i')).toHaveCount(4, { timeout: 15_000 }); await expect(pick.locator('> .s-lb')).toBeVisible();
+  const home = await pick.evaluate((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(), l = e.querySelector('.s-lb')!.getBoundingClientRect(); return { ground: s.backgroundColor, glow: s.backgroundImage.includes('radial-gradient'), inside: l.right <= r.right + 1, row: getComputedStyle(e.querySelector('.s-lb')!).flexDirection }; });
+  expect(home).toEqual({ ground: 'rgba(0, 0, 0, 0)', glow: true, inside: true, row: 'row' });
 });

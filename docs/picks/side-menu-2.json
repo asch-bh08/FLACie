@@ -35,5 +35,9 @@
    "mockup": "docs/mockups/side-menu-2/e.html"
   }
  ],
- "recommend": "A"
+ "recommend": "A",
+ "answered": {
+  "choice": "mix",
+  "at": "2026-12-29T00:16:00.984Z"
+ }
 }

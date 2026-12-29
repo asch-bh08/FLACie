@@ -187,4 +187,32 @@ public class LyricsWordsTests
         }
         finally { Directory.Delete(root, true); }
     }
+
+    /// 4x0, 4w9: the pass over saved lyrics stays out of the way while someone listens; the song that plays is timed at once.
+    [Fact]
+    public async Task A_song_of_the_pass_over_saved_lyrics_waits_while_someone_listens()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "flacie-words-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(Path.Combine(root, "lyrics"));
+        try
+        {
+            var conf = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["FLACIE_WHISPER_URL"] = "http://127.0.0.1:9" }).Build();
+            var svc = new LyricsSyncService(new JellyfinClient(new HttpClient(), "test"), new NeverAnswers(), new DataPaths(root), conf, NullLogger<LyricsSyncService>.Instance) { ReadLimit = TimeSpan.FromMilliseconds(100) };
+            var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "tester", "T"), null);
+            var later = TimeSpan.Zero;
+            var activity = new PlaybackActivity { Clock = () => DateTime.UtcNow + later };
+            var listening = activity.BeginStream();
+            Track Of(string n) => Song with { Title = n, Path = "jf:" + n, Source = TrackSource.Jellyfin, JellyfinId = n };
+            string Done(string n) => Path.Combine(root, "lyrics", LyricsSyncService.Key(Of(n)) + ".sync");
+            svc.Request(s, Of("swept"), Shown(0), sweep: true);
+            svc.Request(s, Of("playing"), Shown(0));
+            for (var i = 0; i < 100 && !File.Exists(Done("playing")); i++) await Task.Delay(50);
+            Assert.True(File.Exists(Done("playing")), "the song that plays was not timed");
+            await Task.Delay(500);
+            Assert.False(File.Exists(Done("swept")), "worked on while someone listened");
+            listening.Dispose(); later = TimeSpan.FromMinutes(1);   // the music has been over for a while
+            for (var i = 0; i < 400 && !File.Exists(Done("swept")); i++) await Task.Delay(50);   // it looks again every 15 s
+            Assert.True(File.Exists(Done("swept")), "never worked on after the music stopped");
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }

@@ -45,6 +45,8 @@ public static class MediaEndpoints
             // which would hold that early read back
             // (a jump past that start has nothing to wait for)
             var asksFrom = ctx.Request.GetTypedHeaders().Range?.Ranges.FirstOrDefault()?.From ?? 0;
+            // a press (a song asked from its start, to be heard) is written down with what it waited for and how long the first byte took (4w9)
+            var pressed = System.Diagnostics.Stopwatch.StartNew(); var waitedFor = "Jellyfin";
             var kept = early || quiet || asksFrom >= MaxAheadBytes ? null : await heads.GetAsync(s.Id, t.Path, AheadWait);
             using var busy = early || quiet ? null : activity.BeginStream();   // background jobs wait while a song is being served
             if (busy is not null && !AdminAccess.Is(s, app.Configuration)) activity.GuestPlays(TimeSpan.FromMilliseconds(t.DurationMs));
@@ -60,6 +62,11 @@ public static class MediaEndpoints
                 return await JellyfinFirstReply.SendSongAsync(hf.CreateClient("media"), () => jf.Authorized(s.Jellyfin!, jf.StreamUrl(s.Jellyfin!, t.JellyfinId!)), JellyfinFirstReply.Limit, stop);
             });
             if (!early && !quiet) Heard[s.Id] = t.Path;
+            if (!early && !quiet && asksFrom == 0) ctx.Response.OnStarting(() =>
+            {
+                app.Logger.LogInformation("Press {Title} ({Artist}): {Status} in {Ms} ms, from {From}", t.Title, t.Artist, ctx.Response.StatusCode, pressed.ElapsedMilliseconds, t.Source == TrackSource.Jellyfin ? waitedFor : t.Source.ToString());
+                return Task.CompletedTask;
+            });
             // (whether this answer is still being sent says nothing: on a fast line all of it is there in a second)
             async Task CopyBehind(string? type, long? total)
             {
@@ -98,6 +105,7 @@ public static class MediaEndpoints
                         && await jf.NewCopyAsync(at, t, upstream) is { } now)
                     {
                         said.Dispose();
+                        waitedFor = "Jellyfin, its new entry looked up";
                         s.Moved(p, now); s.Moved(t.Path, now); t = now; copyKey = $"whole|{at.Server}|{now.JellyfinId}";
                         if (!early && !quiet) Heard[s.Id] = now.Path;
                         said = await Ask();
@@ -150,6 +158,7 @@ public static class MediaEndpoints
             async Task<IResult> FromHead(SongHeadCache.Head head, SongHeadCache.Served plan, Func<HttpRequestMessage> rest)
             {
                 _ = CopyBehind(head.ContentType, head.Total);
+                waitedFor = "its start kept here";
                 ctx.Response.StatusCode = plan.Partial ? 206 : 200;
                 ctx.Response.ContentType = head.ContentType;
                 ctx.Response.ContentLength = plan.To - plan.From + 1;

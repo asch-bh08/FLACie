@@ -658,7 +658,7 @@ else
         <div class="htri-radio-rows">
             @{ var all = RadioAll(); var picked = RadioPicked(); }
             @if (all.Count == 0) { <p class="htri-none">Finding stations</p> }
-            @foreach (var s in all.Take(16))
+            @foreach (var s in all.Take(12))
             {
                 var here = s; var line = RadioLine(s); var on = s.Id == RadioOnId() && Player.Playing;
                 <button type="button" class="htri-station @(picked?.Key == s.Key ? "on" : "")" @key="s.Key" aria-pressed="@(on ? "true" : "false")" aria-label="@("Play " + s.Name)" @onclick="() => RadioRow(here)">

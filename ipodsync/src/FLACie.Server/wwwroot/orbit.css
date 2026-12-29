@@ -1450,7 +1450,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-radio-acts .ocap-act { flex: 0 0 48px; min-width: 0; min-height: 48px; padding: 0; justify-content: center; border-radius: 14px; background: none; text-decoration: none; }   /* (quiet icons, as the songs' own; 4m3) */
 @media (hover: hover) { .htri-radio-acts .ocap-act:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
 /* a station's name stands under the half circle: on the pictures it lay under the Play button and the big cover */
-.odial .station-pic text { display: none; } .odial .station-pic > svg > g { transform: translateY(6px); }
+.odial .cover-station text { display: none; } .odial .cover-station > svg > g { transform: translateY(6px); }
 .htri-radio-acts .ocap-act.on { color: var(--accent); }
 .htri-radio { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .htri-all-radio { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--accent); font-weight: 650; text-decoration: none; }

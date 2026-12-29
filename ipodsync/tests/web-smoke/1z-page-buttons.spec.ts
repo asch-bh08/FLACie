@@ -82,6 +82,9 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
       const cb = await card.boundingBox();
       expect(cb!.x, `${name} card on screen`).toBeGreaterThanOrEqual(0);
       expect(cb!.x + cb!.width, `${name} card on screen`).toBeLessThanOrEqual(w + 1);
+      // it opens from its button, never from somewhere else on the page (29 Dec: it flew in from off the left edge)
+      const far = async () => { const c = (await card.boundingBox({ timeout: 5_000 }))!, b = (await row.getByRole('button', { name: 'More' }).boundingBox())!; return Math.max(c.x - (b.x + b.width), b.x - (c.x + c.width)); };
+      expect(await far(), `${name} card beside its button`).toBeLessThanOrEqual(24);
       await row.getByRole('button', { name: 'More' }).click();
       await expect(card, name).toBeHidden();
     }

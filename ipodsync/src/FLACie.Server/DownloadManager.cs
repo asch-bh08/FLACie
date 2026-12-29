@@ -334,7 +334,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     // ---- trying a failed download again ----
 
     // a list or Retry all can start dozens at once; slskd and the file mover time out when asked for that much together, so they go through three at a time,
-    // and one at a time while someone listens or Jellyfin is slow, the best known and best fitting first (4x1)
+    // and two at a time while someone listens or Jellyfin is slow, a list on someone's screen from its top, then the best known and best fitting first (4x1)
     readonly ListTurns listTurn = new(3, () => activity?.Busy == true || jf.Gate.Metrics() is { } g && (g.Breaker != BreakerState.Closed || g.LatencyMs > jf.Gate.Options.SlowMs));
 
     /// <summary>How much [title] is worth to [s] among the songs waiting: how well known it is, looked up while it waits, and how much they play its artist.</summary>
@@ -359,7 +359,9 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     }
     public const string WaitingTurn = "Waiting for its turn…";
     /// <summary>A whole list's songs, fetched for later. Anything else is one song somebody wants, or paced by whoever asks (an import, the charts).</summary>
-    static bool OfAList(string kind) => kind is "Playlist" or "Shared";
+    static bool OfAList(string kind) => kind is "Playlist" or "Shared" or OpenList;
+    /// <summary>The kind of a song asked for by the list or album somebody has open: from the top, before other waiting songs (4x8).</summary>
+    public const string OpenList = "Open list";
 
     /// <summary>True when this failed record can be asked for again (a song: a whole album can't be rebuilt from the log).</summary>
     public static bool CanRetry(DownloadRecord r) => !r.Done && !r.IsAlbum && r.Kind != RemixKind && r.Title.Length > 0 && r.Artist.Length > 0;
@@ -424,7 +426,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         if (!Allowed) return (Task.FromResult(new DownloadResult(false, [], OffMessage)), null);
         // FLACie never fetches something that isn't music by itself (a list someone opened, Autoplay): nine clips of a film did (owner, 13 Nov).
         // Asked for by hand, it is fetched
-        if (!byHand && kind is "Playlist" or "Autoplay" && !MusicCheck.LooksLikeSong(title, artist))
+        if (!byHand && kind is "Playlist" or OpenList or "Autoplay" && !MusicCheck.LooksLikeSong(title, artist))
             return (Task.FromResult(new DownloadResult(false, [], "Not fetched by itself: it doesn't look like music")), null);
         var j = For(s); var key = Key(artist, title);
         lock (j.InFlight)
@@ -461,7 +463,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
                 if (st.NewTracks is { Count: > 0 } t) { got.AddRange(t); s.AddDownloaded(t); NoteDone(jobs, t); }
                 jobs.Raise();
             }
-            if (inTurn) { job.Apply(new(DownloadStage.Requested, WaitingTurn)); jobs.Raise(); turn = await listTurn.WaitAsync(WorthOf(s, artist, title), hurry, ct); }
+            if (inTurn) { job.Apply(new(DownloadStage.Requested, WaitingTurn)); jobs.Raise(); turn = await listTurn.WaitAsync(job.Kind == OpenList ? () => ListTurns.OnScreen : WorthOf(s, artist, title), hurry, ct); }
             if (mode == DownloadMode.HiRes) await coordinator.DownloadHiResAsync(artist, title, album, artUrl, durationMs, On, ct);
             else await coordinator.DownloadAsync(artist, title, album, artUrl, durationMs, On, ct);
         }

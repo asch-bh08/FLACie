@@ -54,7 +54,7 @@ object CarText {
     /** A mix's name, as the phone's Radio page names it ("blur" is "Blur Radio"). */
     fun mixName(query: String): String = cap(query) + " Radio"
 
-    /** The line under live radio: the artist on air and the station ("Blur · Capital"), or "Live radio · Capital" while the station hasn't said. */
+    /** The line under live radio: the artist on air and the station ("Blur · Capital"), or "DAB radio · Capital" while the station hasn't said. */
     fun liveLine(artist: String?, station: String): String =
         if (artist.isNullOrBlank()) "DAB radio · $station" else "${artist.trim()} · $station"
 }

@@ -107,7 +107,7 @@ else
     void Fetch(WaitingSong w) => Fetch(w, quiet: false);
     void Fetch(WaitingSong w, bool quiet)
     {
-        Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, Lib.AlbumOf(Uri.UnescapeDataString(Key))?.Name ?? "", null, 0, 0, 0), kind: quiet ? "Playlist" : "Search");
+        Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, Lib.AlbumOf(Uri.UnescapeDataString(Key))?.Name ?? "", null, 0, 0, 0), kind: quiet ? "Open list" : "Search");
         if (!quiet) StateHasChanged();
     }
     void FetchAll(IEnumerable<WaitingSong> waiting) { foreach (var w in waiting.Where(w => !w.Failed && w.Status == "Not downloaded yet")) Fetch(w, quiet: true); StateHasChanged(); }

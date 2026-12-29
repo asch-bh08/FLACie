@@ -1,5 +1,6 @@
 package com.ipodemu.library
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,9 +29,34 @@ class AlbumGroupTest {
         fun s(title: String, artist: String, no: Int) = WebCatalog.Song(artist, title, "", null, 200_000, no, 1)
         val shelves = mapOf("anna sings the warriors" to listOf(al(1, "Sings: The Warriors", "Anna", 2)), "80s pop hits" to listOf(al(3, "80s Pop Hits", "Someone Else", 3), al(2, "80s Pop Hits", "Various Artists", 3)))
         val songs = mapOf(1L to listOf(s("One", "Anna", 1), s("Two", "Anna", 2)), 3L to listOf(s("X", "Someone Else", 1)), 2L to listOf(s("Footloose", "Kenny", 1), s("Maniac", "Michael", 2)))
-        fun of(artist: String, album: String, title: String) = WebCatalog.songsOf(artist, album, listOf(title), { shelves[it].orEmpty() }, { songs.getValue(it.id) })
+        fun of(artist: String, album: String, title: String) = WebCatalog.songsOf(artist, album, listOf(title), { shelves[it].orEmpty() }, { songs.getValue(it.id) },
+            { emptyList() }, { emptyList() }, { emptyList() }, { null }, {})
         val own = of("Anna / The Band", "Sings: The Warriors (Anna's Version) [24/44]", "One"); assertTrue(own.second); assertEquals(listOf("One", "Two"), own.first.map { it.title })
         val mixed = of("Kenny", "80s Pop Hits", "Footloose"); assertEquals(false, mixed.second); assertEquals(listOf("Footloose", "Maniac"), mixed.first.map { it.title })
         assertTrue("not on it: another album of that name", of("Kenny", "80s Pop Hits", "Danger Zone").first.isEmpty())
+    }
+
+    private fun song(title: String, album: String = "", id: Long = 0) = WebCatalog.Song("Mira Vale", title, album, null, 200_000, 1, 1, albumId = id)
+    private fun of(vararg titles: String, deezer: List<WebCatalog.Song> = emptyList(), itunes: List<WebCatalog.Song> = emptyList(), brainz: (String) -> JSONObject? = { null }) =
+        WebCatalog.songsOf("Mira Vale", "Lanterns", titles.toList(), { emptyList() }, { listOf(song("Glass"), song("Tide")) }, { emptyList() }, { deezer }, { itunes }, brainz, {})
+
+    @Test fun found_by_its_song_under_a_longer_album_name() {
+        val found = of("Glass", deezer = listOf(song("Glass", "Lanterns (Night Edition)", 7)))
+        assertTrue(found.second); assertEquals(listOf("Glass", "Tide"), found.first.map { it.title })
+    }
+
+    @Test fun found_in_itunes() = assertEquals(listOf("Glass", "Tide"), of("Glass", itunes = listOf(song("Glass", "Lanterns", 9))).first.map { it.title })
+
+    @Test fun found_in_musicbrainz_and_not_taken_without_the_songs_here() {
+        val brainz = { url: String ->
+            JSONObject(if ("?query" in url) """{"releases":[{"id":"abc","title":"Lanterns"}]}"""
+            else """{"media":[{"position":1,"tracks":[{"title":"Glass","position":1,"length":200000,"artist-credit":[{"name":"Mira Vale"}]},{"title":"Tide","position":2}]}]}""")
+        }
+        assertEquals(listOf("Glass", "Tide"), of("Glass", brainz = brainz).first.map { it.title })
+        assertTrue("one of three: not this album", of("Harbour", "Kite", "Glass", brainz = brainz).first.isEmpty())
+    }
+
+    @Test fun a_name_holds_another_word_for_word() {
+        assertTrue(WebCatalog.holds("mira vale x the band", "mira vale")); assertEquals(false, WebCatalog.holds("now 10", "now 102")); assertEquals(false, WebCatalog.holds("now", "now 10"))
     }
 }

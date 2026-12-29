@@ -162,12 +162,13 @@ public static class TimeSpeech
 }
 
 /// <summary>"Even out volume" (the same rule as the Android app's Loudness.kt): Jellyfin's measured gain in dB as a volume multiplier, clamped.
-/// Jellyfin's gain aims at -18 LUFS; songs play at -14, as loud as the streaming services (4w5).</summary>
+/// Jellyfin's gain aims at -18 LUFS; songs play at -11, Spotify's "Loud" (4x9; its "Normal", -14, was still heard as quieter). What a quiet song needs past full volume
+/// is added before a limiter: flacie.js, quietLift; the phone's QuietLift.</summary>
 public static class Loudness
 {
     public const double MaxCutDb = 15, MaxBoostDb = 6;
-    /// <summary>From Jellyfin's -18 LUFS up to -14.</summary>
-    public const double LiftDb = 4;
+    /// <summary>From Jellyfin's -18 LUFS up to -11.</summary>
+    public const double LiftDb = 7;
     /// <summary>The gain taken for a song nobody has measured yet (just landed, streamed): the middle of a library of 15,600 songs. Played untouched it stood out by up to 12 dB.</summary>
     public const double TypicalGainDb = -8.3;
 

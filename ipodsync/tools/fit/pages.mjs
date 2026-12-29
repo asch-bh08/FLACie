@@ -78,10 +78,10 @@ export function pagesForFiles(files) {
   return { web: webAll ? 'all' : [...web], phone: phoneAll ? 'all' : [...phone], words: [...words] };
 }
 
-/** Files changed since <ref> (default: where this branch left origin/ui/living-sleeve), plus uncommitted and new files. */
+/** Files changed since <ref> (default: where this branch left origin/ui/living-sleeve), plus uncommitted and new files of the app (pictures and test leftovers lying about made every update check every page: 28 Dec). */
 export function changedFiles(repo, ref) {
   const git = (c) => { try { return execSync('git ' + c, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
   const base = ref || git('merge-base HEAD origin/ui/living-sleeve') || 'HEAD';
-  const list = [git(`diff --name-only ${base}`), git('ls-files --others --exclude-standard')].join('\n');
+  const list = [git(`diff --name-only ${base}`), git('ls-files --others --exclude-standard -- ipodsync/src android/app/src')].join('\n');
   return [...new Set(list.split(/\r?\n/).filter(Boolean))];
 }

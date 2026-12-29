@@ -1,0 +1,43 @@
+{
+ "id": "simple-np-2",
+ "item": "4u9",
+ "title": "Now Playing: a simple view",
+ "question": "One page with everything, the queue first. Which stays calm yet easy? Try the options and switch Simple and Full at the top. Full stays the normal one and is only sketched.",
+ "options": [
+  {
+   "key": "A",
+   "name": "One page, scroll for more",
+   "what": "Cover, buttons and Up next first; scroll on for lyrics, graphs, sound, speakers and the rest in calm groups.",
+   "mockup": "docs/mockups/simple-np-2/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Four tabs",
+   "what": "Under the buttons four tabs: Up next, Lyrics, Sound, More. Up next is the one you see first.",
+   "mockup": "docs/mockups/simple-np-2/b.html"
+  },
+  {
+   "key": "C",
+   "name": "The cover turns over",
+   "what": "Only cover, buttons and Up next; tap the cover and all options are on its back.",
+   "mockup": "docs/mockups/simple-np-2/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Next to what it changes",
+   "what": "Quality opens sound, the phone name opens speakers, lyrics and graphs take the cover place.",
+   "mockup": "docs/mockups/simple-np-2/d.html"
+  },
+  {
+   "key": "E",
+   "name": "One strip of options",
+   "what": "A row of every option to swipe under the buttons, and the queue pulls up over everything.",
+   "mockup": "docs/mockups/simple-np-2/e.html"
+  }
+ ],
+ "recommend": "B",
+ "answered": {
+  "choice": "A",
+  "at": "2026-12-29T00:16:00.872Z"
+ }
+}

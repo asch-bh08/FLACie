@@ -5,7 +5,23 @@ using System.Text.RegularExpressions;
 namespace FLACie.Core;
 
 /// <summary>One song of a playlist from outside (title, lead artist, length in ms; 0 when not known).</summary>
-public sealed record WebTrack(string Title, string Artist, long DurationMs = 0);
+public sealed record WebTrack(string Title, string Artist, long DurationMs = 0)
+{
+    /// <summary>
+    /// A song under an upload's name ("Artist - Song feat Guest") as every other song is written: the artist is not repeated before the title and a guest stands
+    /// in brackets (4x8, 29 Dec). As it was, a list found online said "not downloaded" of songs the library has. Only the artist's own name is taken off:
+    /// "Song - Live" and "Someone else - Song" stay whole.
+    /// </summary>
+    public static WebTrack FromUpload(string title, string artist, long durationMs = 0)
+    {
+        var t = title.Trim();
+        while (t.IndexOf(" - ", StringComparison.Ordinal) is > 0 and var at && t[(at + 3)..].Trim() is { Length: > 0 } rest && Same(t[..at], artist)) t = rest;
+        var guest = System.Text.RegularExpressions.Regex.Match(t, @"^(?<song>[^(\[]*\S)\s+(?:feat|ft|featuring)\.?\s+(?<who>[^()\[\]]+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return new(guest.Success ? $"{guest.Groups["song"].Value} (feat. {guest.Groups["who"].Value.Trim()})" : t, artist, durationMs);
+    }
+    static bool Same(string a, string b) => Letters(a) is { Length: > 0 } x && x == Letters(b);
+    static string Letters(string s) => string.Concat(s.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+}
 
 /// <summary>What a playlist is for: an artist's best-of, a decade, a genre, a chart, or anything else (a mix, a remix set).</summary>
 public enum WebPlaylistKind { Artist, Decade, Genre, Chart, Other }
@@ -140,7 +156,9 @@ public sealed class WebPlaylistStore(string? file, Func<DateTime> now)
     sealed record Entry(WebPlaylist List, DateTime Fetched, DateTime Used);
     readonly KeptFile<List<Entry>> kept = new(file, copy: false);   // lists read from the web, read again when they are opened
     Dictionary<string, Entry>? read;
-    Dictionary<string, Entry> lists => LazyInitializer.EnsureInitialized(ref read, () => ByKey(kept.Load() ?? []));
+    Dictionary<string, Entry> lists => LazyInitializer.EnsureInitialized(ref read, () => ByKey((kept.Load() ?? []).Select(Named).ToList()));
+    // (lists kept from before 29 Dec have their songs under the uploads' names, 4x8)
+    static Entry Named(Entry e) => e.List.Source is "soundcloud" or "youtube" && e.List.Tracks is { Count: > 0 } ts ? e with { List = e.List with { Tracks = ts.Select(t => WebTrack.FromUpload(t.Title, t.Artist, t.DurationMs)).ToList() } } : e;
 
     static string Key(string source, string id) => source + ":" + id;
     public int Count { get { lock (lists) return lists.Count; } }

@@ -35,6 +35,32 @@ public static partial class AlbumFixes
         }).ToList();
     }
 
+    /// <summary>Songs that may be under an album that isn't one (4w7, 28 Dec): alone on it, or up to three by different artists. They only move when no catalog knows the album.
+    /// An artist's own album with several songs here is never among them, nor a remix, live take or other version.</summary>
+    public static List<Track> Lone(IEnumerable<Track> songs)
+    {
+        var list = songs.ToList();
+        return list.Where(t => t.Album.Length > 0).GroupBy(t => t.AlbumKey)
+            .Where(g => g.Count() == 1 || g.Count() <= 3 && g.Select(x => Matching.PrimaryArtist(x.Artist)).Distinct().Count() > 1)
+            .SelectMany(g => g).Where(t => Matching.NormTitle(t.Album).Length > 0 /* ("+": no catalog can be asked for it) */ && Matching.Recording(t.Title).Length == 0 && Matching.Recording(t.Album).Length == 0).ToList();
+    }
+
+    /// <summary>The song's own album among its [releases]: the same song by the same artist within 4 s, on no best-of or compilation; null when there is none, or it is the one it has.</summary>
+    public static AlbumFix? Own(Track t, IEnumerable<CatalogSong> releases)
+    {
+        var core = Matching.NormTitle(WebCatalog.BaseTitle(t.Title)); var lead = Matching.PrimaryArtist(t.Artist);
+        var hit = releases.FirstOrDefault(c => Matching.PrimaryArtist(c.Artist) == lead && Matching.NormTitle(WebCatalog.BaseTitle(c.Title)) == core && Matching.Recording(c.Title).Length == 0
+            && c.Album.Length > 0 && !Matching.IsCompilationName(c.Album) && (t.DurationMs <= 0 || c.DurationMs <= 0 || Math.Abs(c.DurationMs - t.DurationMs) <= 4000));
+        return hit is null || Matching.AlbumNorm(hit.Album) == Matching.AlbumNorm(t.Album) ? null : new AlbumFix(hit.Album, hit.Artist, hit.ArtUrl, 0);
+    }
+
+    /// <summary>Which remembered answers still stand: a song shown with its fix keeps it (its album looks right only because of the fix), and one that still qualifies.</summary>
+    public static HashSet<string> Standing(IEnumerable<Track> shown, Func<string, AlbumFix?> fix)
+    {
+        var list = shown.ToList(); static string K(Track t) => t.FilePath ?? t.Path;
+        return [.. Candidates(list).Concat(Lone(list)).Select(K), .. list.Where(t => fix(K(t)) is { } f && f.Album == t.Album).Select(K)];
+    }
+
     /// <summary>The songs with their fixes over them (the same list when there are none).</summary>
     public static IReadOnlyList<Track> Apply(IReadOnlyList<Track> tracks)
     {

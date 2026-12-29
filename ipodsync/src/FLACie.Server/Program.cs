@@ -456,6 +456,10 @@ app.MapGet("/api/admin/load", (HttpContext ctx, SessionStore store, JellyfinClie
         rateLimitKeys = limits.KeyCounts() })).RequireAuthorization();   // (addresses and accounts each limit is counting right now: bounded, see RateLimits)
 LibraryFixesApi.Map(app);   // version names, album fixes and hidden copies for the phone
 app.MapGet("/healthz", () => Results.Ok("ok")).RateLimited("public");
+// for a website update on this machine only (4r1): does a guest listen right now? Nothing that came through the proxy gets an answer.
+app.MapGet("/healthz/guests", (HttpContext ctx, PlaybackActivity act) =>
+    ctx.Connection.RemoteIpAddress is { } ip && System.Net.IPAddress.IsLoopback(ip) && !ctx.Request.Headers.Keys.Any(k => k.StartsWith("X-Forwarded", StringComparison.OrdinalIgnoreCase) || k.StartsWith("X-Original", StringComparison.OrdinalIgnoreCase) || k.StartsWith("Tailscale", StringComparison.OrdinalIgnoreCase))
+        ? Results.Text(act.GuestListening ? "listening" : "none") : Results.NotFound());
 // for the watcher on another machine (squad/watch, 4i9): a real small write, at most one per ten seconds, and only a word and a time as the answer
 app.MapGet("/healthz/disk", async (DiskHealth disk) => { var a = await disk.AskAsync(); return Results.Json(new { state = a.State, ms = a.Ms }, statusCode: a.Fine ? 200 : 503); }).RateLimited("public");
 // the same for what people hear and keep: "radio" when stations drop again and again, "playlists" when some are gone that nobody deleted (4m7)

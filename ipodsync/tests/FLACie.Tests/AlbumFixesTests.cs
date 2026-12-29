@@ -46,4 +46,36 @@ public class AlbumFixesTests
         }
         finally { AlbumFixes.Lookup = null; }
     }
+
+    [Fact]
+    public void Lone_is_the_songs_that_may_be_under_an_album_that_isnt_one()
+    {
+        var songs = new[]
+        {
+            T("Glass", "Mira Vale", "Road Tape", "/m/1.flac"),
+            T("Kite", "Oro", "Box", "/m/2.flac", "Various Artists"), T("Tide", "Pell", "Box", "/m/3.flac", "Various Artists"),
+            T("One", "Sable", "Lanterns", "/m/4.flac"), T("Two", "Sable", "Lanterns", "/m/5.flac"),
+            T("Dune (Live)", "Juno Park", "Nights", "/m/6.flac"), T("Dune (Remix)", "Kestrel", "Edits", "/m/7.flac"), T("Sum", "Ilo", "+", "/m/8.flac"),
+        };
+        Assert.Equal(["Glass", "Kite", "Tide"], AlbumFixes.Lone(songs).Select(t => t.Title));
+    }
+
+    [Fact]
+    public void Own_is_the_songs_album_and_never_a_best_of()
+    {
+        var t = T("Glass", "Mira Vale", "Road Tape", "/m/1.flac");
+        static CatalogSong C(string album, string title = "Glass", long ms = 221_000) => new("Mira Vale", title, album, null, ms, 0, 0);
+        Assert.Equal("Lanterns", AlbumFixes.Own(t, [C("Greatest Hits"), C("Elsewhere", "Glass (Live)"), C("Elsewhere", ms: 260_000), C("Lanterns")])?.Album);
+        Assert.Null(AlbumFixes.Own(t, [C("Greatest Hits")]));
+        Assert.Null(AlbumFixes.Own(t, [C("Road Tape"), C("Lanterns")]));
+    }
+
+    [Fact]
+    public void A_fix_already_applied_still_stands()
+    {
+        var moved = T("Glass", "Mira Vale", "Lanterns", "/m/1.flac"); var mate = T("Tide", "Mira Vale", "Lanterns", "/m/2.flac");
+        var fix = new AlbumFix("Lanterns", "Mira Vale", null, 0);
+        var still = AlbumFixes.Standing([moved, mate], k => k == "/m/1.flac" ? fix : null);
+        Assert.Equal(["/m/1.flac"], still);
+    }
 }

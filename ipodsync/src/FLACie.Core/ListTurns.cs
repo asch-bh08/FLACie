@@ -2,7 +2,8 @@ namespace FLACie.Core;
 
 /// <summary>
 /// 4x1 (28 Dec): whose turn it is among the songs a whole list or album asked for. While the server is calm [calm] go at once, in the order they were asked;
-/// while it is busy (someone plays, Jellyfin answers slowly) one at a time, the one with the highest worth first (<see cref="Worth"/>). A song somebody
+/// while it is busy (someone plays, Jellyfin answers slowly) two at a time, the one with the highest worth first (<see cref="Worth"/>); the songs
+/// of a list somebody has open are worth more than all others and equal among themselves, so it fills from the top (4x8, 29 Dec). A song somebody
 /// presses never waits here at all: its [hurry] ends the wait.
 /// </summary>
 public sealed class ListTurns(int calm, Func<bool> busy)
@@ -38,12 +39,15 @@ public sealed class ListTurns(int calm, Func<bool> busy)
     {
         var held = busy();
         lock (line)
-            while (line.Count > 0 && running < (held ? 1 : calm))
+            while (line.Count > 0 && running < (held ? Math.Min(2, calm) : calm))
             {
                 var w = held ? line.MaxBy(x => x.Worth())! : line.First!.Value;   // (equal ones: the first asked)
                 line.Remove(w); running++; w.Go.TrySetResult();
             }
     }
+
+    /// <summary>A song of a list that is open on somebody's screen.</summary>
+    public const double OnScreen = 10;
 
     /// <summary>0 to 2: how well known the song is (Deezer's rank, up to a million) and how much of this account's listening is its artist
     /// ([artistPlays] of [mostPlays], the artist played most), a little more for an artist with a favourite.</summary>

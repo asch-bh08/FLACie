@@ -15,7 +15,8 @@ const cover=(z,cls='')=>`<button class="cvp ${cls}" data-act="play" aria-label="
 const play=(cls='')=>`<button class="disc ${cls}" data-act="play" aria-label="${S.on?'Pause':'Play'}">${ic()}</button>`;
 const shuf=()=>`<button class="q ${S.sh?'on':''}" data-act="sh" aria-label="Shuffle" aria-pressed="${S.sh}">${I.shuf}</button>`,share=()=>`<button class="q" data-act="share" aria-label="Share">${sh2}</button>`,more=()=>`<button class="q" data-act="more" aria-label="More">${I.more}</button>`;
 const trio=()=>`<div class="trio">${shuf()}${share()}${more()}</div>`;
-const row=(k,i,o={})=>{const s=tx(k),on=k===S.now;return `<div class="rw ${on?'now':''}" data-i="${k}">${o.num?`<span class="no">${on&&S.on?eq:i+1}</span>`:`<span class="thumb">${cv(s.c,46)}${on&&S.on?eq:''}</span>`}<span class="t"><b>${s.t}</b><small>${s.a}</small></span><time>${s.len}</time><button class="q h ${S.like.has(k)?'liked':''}" data-act="heart" data-k="${k}" aria-label="Like">${I.heart}</button><button class="q m" data-act="song" data-k="${k}" aria-label="More for ${s.t}">${I.more}</button></div>`};
+const ALB=['Tide Tables','Copper & Salt','Letters Home','After the Ferry','Low Season','Tide Tables','Glasshouse','Letters Home'];
+const row=(k,i,o={})=>{const s=tx(k),on=k===S.now;return `<div class="rw ${on?'now':''}" data-i="${k}">${o.num?`<span class="no">${on&&S.on?eq:i+1}</span>`:`<span class="thumb">${cv(s.c,46)}${on&&S.on?eq:''}</span>`}<span class="t"><b>${s.t}</b><small>${s.a}</small></span>${V==='k'&&!ph?`<span class="alb">${ALB[i%ALB.length]}</span>`:''}<time>${s.len}</time><button class="q h ${S.like.has(k)?'liked':''}" data-act="heart" data-k="${k}" aria-label="Like">${I.heart}</button><button class="q m" data-act="song" data-k="${k}" aria-label="More for ${s.t}">${I.more}</button></div>`};
 const eq='<span class="eq"><i></i><i></i><i></i></span>';
 const recs=(o)=>`<h2 class="recs">Recommended songs</h2>${[91,93,95].map((k)=>{const s=song(k);return `<div class="rw">${o.num?'<span class="no">+</span>':`<span class="thumb">${cv(s.c,46)}</span>`}<span class="t"><b>${s.t}</b><small>${s.a}</small></span><button class="q" data-act="add" aria-label="Add">${plus}</button></div>`}).join('')}`;
 const songs=(o={})=>`<div class="ls ${o.num?'nums':''}">${list().map((k,i)=>row(k,i,o)).join('')}${recs(o)}</div>`;
@@ -49,8 +50,10 @@ const big=()=>{const f=$('.fold'),m=$('main');if(!f||!m)return;const w=app.clien
  const put=(e,l,tp,wd,h)=>{e.style.left=l+'px';e.style.top=tp+'px';if(wd)e.style.width=wd+'px';if(h)e.style.height=h+'px'},bar=ph?9:top+12;
  let fs=ph?(s?24:29):60,nx,ny,nw,nh=ph?62:110,tx,ty;
  if(K){const y0=ph?0:top,bg=$('.bgc'),a=$('.art',bg);put(bg,x,y0,W,all-y0);const ah=ph?W:S.four?H+20:W;a.style.width=W+'px';a.style.height=ah+'px';a.style.top=(ah>all-y0?-(ah-(all-y0))*.4:0)+'px';if(!ph&&S.four)a.style.grid='1fr/repeat(4,1fr)';
-  const p=$('.kp'),pz=L(ph?56:64,ph?42:48);put(p,L(ph?w-16-56:x+34,ph?w-104:x+34),L(top+H-(ph?72:86),bar+(ph?1:2)),pz,pz);
-  nx=L(ph?16:x+34,ph?60:x+96);ny=L(top+H-(ph?(s?142:138):210),ph?5:bar);nw=L(ph?w-32:W-68,ph?w-60-108:W-240);tx=L(ph?8:x+110,ph?w-56:w-76);ty=L(top+H-(ph?66:76),ph?9:bar+4)}
+  const h=$('h1',n),R=document.createRange();R.selectNodeContents(h);const one=R.getClientRects(),wide=Math.max(...[...one].map((r)=>r.right),0)-h.getBoundingClientRect().left,lines=h.offsetHeight>parseFloat(getComputedStyle(h).fontSize)*1.7,most=ph?w-60-108:W-240,
+   end1=Math.min(most,lines&&ph?most:wide*(ph?17:24)/(parseFloat(n.style.getPropertyValue('--fs'))||fs)),afterName=(ph?60:x+34)+end1+12;   // Play stands right after the name in the bar
+  const p=$('.kp'),pz=L(ph?56:64,ph?42:48);put(p,L(ph?w-16-56:x+34,Math.min(afterName,ph?w-104:w-140)),L(top+H-(ph?72:86),bar+(ph?1:2)),pz,pz);
+  nx=L(ph?16:x+34,ph?60:x+34);ny=L(top+H-(ph?(s?142:138):210),ph?5:bar);nw=L(ph?w-32:W-68,ph?w-60-108:W-240);tx=L(ph?8:x+110,ph?w-56:w-76);ty=L(top+H-(ph?66:76),ph?9:bar+4)}
  else{const c=$('.fold .cvp'),cz=L(z,ph?44:52);put(c,L(ph?(w-z)/2:x+34,ph?60:x+18),L(top+(ph?2:16),bar));c.style.setProperty('--s',cz+'px');$('.art',c).style.setProperty('--s',cz+'px');
   nx=L(ph?16:x+34+z+34,ph?116:x+84);ny=L(ph?top+z+16:top+76,ph?5:bar);nw=L(ph?w-16-146:W-z-140,ph?w-116-58:W-320);tx=L(ph?w-140:x+34+z+26,ph?w-56:w-190);ty=L(ph?top+z+24:top+204,ph?9:bar+4)}
  let see=1;if(!K&&ph){const c=$('.fold .cvp'),up=k>.8;see=Math.min(1,Math.abs(k-.8)/.12);nx=up?116:16;nw=up?w-116-58:w-16-146;ny=up?5:c.offsetTop+c.offsetHeight+L(16,4);tx=up?w-56:w-140;ty=up?9:ny+8}

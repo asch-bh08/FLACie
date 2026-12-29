@@ -2084,6 +2084,8 @@ window.flacie = (() => {
       const os = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" + (model && model !== "K" ? " (" + model.trim() + ")" : "") : /iPhone|iPad/.test(ua) ? "iOS" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "";
       return { ip: who.ip || "", ua, browser, os, screen: `${screen.width}×${screen.height}`, language: navigator.language || "" };
     },
+    // the Simple view is one page: a part asked for by name (by the DJ) is scrolled to
+    npSection(id) { document.querySelector(`.np-s [data-sec="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm") ? "auto" : "smooth" }); },
     // a tab in the full-screen player starts at its top, not wherever the last tab was scrolled to
     panelTop() {
       const p = document.querySelector(".ls-panel, .np-panel"); if (!p) return;

@@ -1960,3 +1960,105 @@ body.np-open .dj-bar { display: none; }
   .tw, .tw-lanes, .tw-lane, .tw-tx, .tw-ico > span, .ls-dock-next, .ls-dock-mic, .ls-art, .ls-title *, .ls-times { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
   .tw-w { animation: none !important; }
 }
+
+/* ==== 4u9 (29 Dec): the Simple / Full switch at the top of Now Playing, and the Simple view (docs/mockups/simple-np-2, A): the cover, the name and five buttons; Up next and
+   everything else by scrolling, beside it on a PC and under it on a phone ==== */
+.np-view { display: flex; flex: none; gap: 2px; padding: 4px; border-radius: 16px; background: #00000047; }
+.np-view button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 12px; background: none; color: #ffffffb8; font: inherit; font-size: var(--k-type-meta); font-weight: 700; cursor: pointer; }
+.np-view button.on { background: #ffffff2e; color: #fff; }
+
+.np-s { position: relative; z-index: 1; flex: 1; min-height: 0; animation: np-s-in .18s ease-out; }
+@keyframes np-s-in { from { opacity: 0; } }
+.ls .np-s h3 { margin: 0; font-size: var(--k-type-meta); font-weight: 700; color: var(--ink-2); }
+.np-s-face { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.np-s-face > * { flex: none; width: 100%; max-width: var(--np-s-w); }
+.np-s-art { position: relative; aspect-ratio: 1; container-type: inline-size; }
+.ls .np-s .np-s-cover { position: relative; display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 20px; overflow: hidden; background: var(--tone); cursor: pointer; }
+.ls .np-s .np-s-cover .np-cover { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 20px; }
+.np-s-name { display: flex; align-items: center; gap: 8px; }
+.np-s-name .ls-names { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ls .np-s .np-s-name h2, .ls .np-s .np-s-name h2.long { font-size: 34px; }
+.ls .np-s .np-s-name h2.long { font-size: 26px; }
+.np-s-name .ls-artist { white-space: normal; font-weight: 500; }
+.ls .np-s .ls-heart.np-s-heart, .ls .np-s .np-more .ls-more-btn { width: 44px; height: 44px; border-radius: 12px; background: none; color: var(--ink); }
+.ls .np-s .ls-heart.np-s-heart.on { color: var(--np-accent); }
+.ls .np-s .np-more.s { display: block; position: relative; }
+.ls .np-s .np-more.s .menu { top: calc(100% + 8px); bottom: auto; }
+.np-s-seek, .np-s-line { display: flex; align-items: center; gap: 10px; }
+.np-s-seek { font-family: var(--mono); font-size: var(--k-type-meta); color: var(--ink-2); }
+.np-s input[type=range] { flex: 1; min-width: 0; height: 24px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.np-s input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--np-accent) var(--fill, 0%), var(--glass-2) var(--fill, 0%)); }
+.np-s input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--np-accent) var(--fill, 0%), var(--glass-2) var(--fill, 0%)); }
+.np-s input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -3px; border-radius: 6px; background: var(--np-accent); }
+.np-s input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 6px; background: var(--np-accent); }
+.np-s-tr { display: flex; align-items: center; justify-content: space-between; }
+.ls .np-s .np-s-tr .ls-pillbtn { background: none; color: var(--ink); }
+.ls .np-s .np-s-tr .np-s-play { flex: none; position: static; width: 68px; height: 60px; margin: 0; display: grid; place-items: center; border: 0; border-radius: 20px; background: var(--np-accent); color: #1a120c; cursor: pointer; }
+.np-s-play svg { fill: currentColor; }
+.np-s-rest { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.np-s-qhead { display: flex; align-items: center; gap: 4px; }
+.ls .np-s .np-s-qhead h3 { flex: 1; font-family: var(--serif); font-size: 26px; font-weight: 400; color: var(--ink); }
+.np-s-qhead h3 i { font-style: italic; }
+.ls .np-s .np-s-qhead .ls-plain { border-radius: 12px; }
+.np-s-qhead .ls-plain.on { background: color-mix(in srgb, var(--np-accent) 22%, transparent); }
+.np-s-queue .upnext .q-now-head, .np-s-queue .upnext:not(.radio-q) li.now, .np-s-queue .q-next-head { display: none; }
+.np-s-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 12px; border-radius: 18px; background: var(--glass); }
+.np-s-says { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: -10px; padding-top: 10px; }
+.ls:not([data-talk]) .np-s-says .tw { display: none; }
+.np-s-says:not(:has(> :not(:empty))) { display: none; }
+.ls .np-s .eq-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; border: 0; background: none; }
+.ls .np-s .eq-presets button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); cursor: pointer; }
+.ls .np-s .eq-presets button.sel { background: var(--np-accent); color: #1a120c; font-weight: 700; }
+.ls .np-s .np-s-ly { flex: none; max-height: 300px; padding: 4px 0; -webkit-mask-image: none; mask-image: none; }
+.ls .np-s .ls-lyrics { padding: 12px 0; gap: 12px; font-size: 22px; }
+.ls .np-s .ls-src { margin-top: 8px; }
+.np-s-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.ls .np-s .np-s-b { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 66px; height: auto; padding: 8px 6px; border: 0; border-radius: 12px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; }
+.ls .np-s .np-s-b:disabled { color: var(--k-disabled); cursor: default; }
+.ls .np-s .np-s-b.ls-dj.on { color: var(--np-accent); }
+.ls .np-s .np-s-card > .np-s-b { flex-direction: row; min-height: 44px; width: auto; align-self: flex-start; padding: 0 14px; }
+.np-s-line > span, .np-s-eq > span { flex: none; width: 92px; font-size: var(--k-type-meta); color: var(--ink-2); }
+.np-s-line small { display: block; color: var(--np-accent); }
+.np-s-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.np-s-chips button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); cursor: pointer; }
+.np-s-chips button.on { background: var(--np-accent); color: #1a120c; font-weight: 700; }
+.ls .np-s .np-s-sound .switch-row { margin: 0; }
+.np-s-eq { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+/* a PC: the song stands on the left, the rest scrolls on the right */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .np-s { --np-s-w: max(220px, min(100%, 432px, calc(100dvh - 380px))); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 48px; padding: 0 56px; }
+  .np-s > * { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .np-s-face { justify-content: safe center; padding: 12px 0 24px; }
+  .np-s-rest { max-width: 560px; width: 100%; padding: 4px 0 32px; }
+  .np-s-rest > * { flex: none; }
+  .np-s.swapped .np-s-face { order: 2; }
+  .np-s-face .ls-onrepeat { justify-content: center; }
+  /* the switch in the middle of the top, the same place in both views */
+  .ls-top .np-view { position: absolute; left: 50%; transform: translateX(-50%); }
+  .ls-top .ls-where { margin-right: auto; max-width: calc(50% - 150px); white-space: normal; line-height: 1.2; }
+  .ls.simple .ls-where:not(.np-live-top) { display: none; }
+  .ls.simple .ls-tools { visibility: hidden; }
+  .ls.simple .ls-top > .ls-icon { margin-right: auto; }
+}
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .np-s { --np-s-w: min(100%, 440px); display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 40px); }
+  .np-s > * { flex: none; width: 100%; max-width: 520px; margin-inline: auto; }
+  .np-s-art { width: min(100%, 40dvh) !important; }
+  .np-s-swap { display: none !important; }
+  .ls-top { flex-wrap: nowrap; gap: 6px; }
+  .ls-top:has(.np-live-top) { flex-wrap: wrap; }
+  /* the switch needs the room: Retro stays in More (as on the phone app); on the Simple view the mic is under More too */
+  .ls-top .np-retro, .ls.simple .ls-top .ls-top-mic { display: none; }
+  /* no room for the album's line beside the switch (the artist's line under the cover names it); a station's name has a line of its own */
+  .ls-top .ls-where:not(.np-live-top) { display: none; }
+  .ls-top .np-live-top { order: 5; flex-basis: 100%; text-align: center; }
+}
+@media (max-width: 360px) {
+  .np-view button { padding: 0 10px; }
+  .ls-top { padding-inline: 10px; }
+  .ls-top .ls-icon { width: 44px; height: 44px; }
+  .np-s-line { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .np-s { animation: none; } }
+.pref-calm .np-s { animation: none; }

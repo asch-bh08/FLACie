@@ -100,7 +100,9 @@ data class InfinityItem(val key: String, val artKey: String?, val title: String,
     /** Shuffle play: the playlist, or for a Quick pick all the picks, in a random order (owner, 8 Dec: "…") */
     val shuffle: () -> Unit = play,
     /** the song a tap on the big cover starts, so its first bytes are fetched on the first tap; null: nothing to fetch (it is in the player already) */
-    val first: () -> Track? = { rows().firstOrNull() })
+    val first: () -> Track? = { rows().firstOrNull() },
+    /** a radio station's name: its drawn picture (or its own, [artKey]) stands in for a cover (4v0) */
+    val station: String? = null)
 
 /**
  * Home's half circle (3r4, 22 Dec, mockup E): the covers in an arc over one big cover, five out at a time, the rest waiting off its ends. It holds ONE
@@ -118,9 +120,14 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                  sign: Boolean = true,
                  /** the person picked one: a tap, a slide, a Spin or a tab switch (not where it starts) */
                  onPick: (InfinityItem) -> Unit = {},
+                 /** the radio's stations, the third tab (4v0); null: no such tab. [radioOn]: it is the one held */
+                 radio: List<InfinityItem>? = null, radioOn: Boolean = false, onRadio: (Boolean) -> Unit = {},
+                 /** bring this one to the middle (a press on its row under the half circle) */
+                 turnTo: String? = null,
                  /** the name, buttons and songs under it; [spins]: there is more than one cover, so two taps on the big one spin it */
                  below: @Composable (cur: InfinityItem, spins: Boolean) -> Unit) {
     if (picks.isEmpty() && lists.isEmpty()) return
+    val onRadio2 = radioOn && !radio.isNullOrEmpty()
     val sc = LocalScheme.current
     val view = androidx.compose.ui.platform.LocalView.current
     fun tick() { view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
@@ -130,16 +137,17 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     var onList by rememberSaveable { mutableStateOf(lists.isNotEmpty()) }
     if (onList && lists.isEmpty()) onList = false
     if (!onList && picks.isEmpty()) onList = true
-    val all = if (onList) lists else picks
+    val all = if (onRadio2) radio!! else if (onList) lists else picks
     val n = all.size
     val nowAt = all.indexOfFirst { it.now }.coerceAtLeast(0)
     // the pick in each set, by key, so it survives the lists being rebuilt (a new song played, the hour moving on)
     var pickKeyQ by rememberSaveable { mutableStateOf(picks.getOrNull(picks.indexOfFirst { it.now }.coerceAtLeast(0))?.key) }
     var pickKeyL by rememberSaveable { mutableStateOf(lists.firstOrNull()?.key) }
-    val pickKey = if (onList) pickKeyL else pickKeyQ
+    var pickKeyR by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickKey = if (onRadio2) pickKeyR else if (onList) pickKeyL else pickKeyQ
     val pick = all.indexOfFirst { it.key == pickKey }.let { if (it < 0) nowAt else it }
     // where the ring has turned to, in covers: cover pos is at the top; unbounded, wrapped by the count so it loops
-    val pos = remember(onList, n) { androidx.compose.animation.core.Animatable(pick.toFloat()) }
+    val pos = remember(onList, onRadio2, n) { androidx.compose.animation.core.Animatable(pick.toFloat()) }
     // the ring fading round as the set changes
     val swap = remember { androidx.compose.animation.core.Animatable(1f) }
     val cur = all[pick]
@@ -149,14 +157,17 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     // the newest lists: the ring's touch handler lives across recompositions, and Quick picks are rebuilt when the song changes (same count, other songs)
     val allNow = androidx.compose.runtime.rememberUpdatedState(all)
     val onPickNow = androidx.compose.runtime.rememberUpdatedState(onPick)
-    fun setPick(k: Int) { val l = allNow.value; if (k !in l.indices) return; if (onList) pickKeyL = l[k].key else pickKeyQ = l[k].key; onPickNow.value(l[k]) }
+    fun setPick(k: Int) { val l = allNow.value; if (k !in l.indices) return; if (onRadio2) pickKeyR = l[k].key else if (onList) pickKeyL = l[k].key else pickKeyQ = l[k].key; onPickNow.value(l[k]) }
     fun bring(k: Int) = scope.launch {
         val d = DialLayout.offset(k, pos.value, n)
         pos.animateTo(kotlin.math.round(pos.value + d), spring)
     }
     fun choose(k: Int) { setPick(k); tick(); bring(k) }
+    // the three tabs in order: Playlists, Quick picks, Radio
+    fun toRadio() { if (!onRadio2 && !radio.isNullOrEmpty()) { firm(); onRadio(true); scope.launch { if (Tweaks.motion) { swap.snapTo(0f); swap.animateTo(1f, androidx.compose.animation.core.tween(600, easing = OutEase)) } else swap.snapTo(1f) } } }
     fun switchTo(list: Boolean) {
-        if (list == onList || (list && lists.isEmpty()) || (!list && picks.isEmpty())) return
+        if ((list && lists.isEmpty()) || (!list && picks.isEmpty())) return
+        if (onRadio2) onRadio(false) else if (list == onList) return
         firm()
         // the other set turns in from a little to its side; none with animations off
         scope.launch { if (Tweaks.motion) { swap.snapTo(0f); swap.animateTo(1f, androidx.compose.animation.core.tween(600, easing = OutEase)) } else swap.snapTo(1f) }
@@ -165,6 +176,10 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
         val l = if (list) lists else picks
         val key = if (list) pickKeyL else pickKeyQ
         (l.firstOrNull { it.key == key } ?: l.firstOrNull { it.now } ?: l.firstOrNull())?.let { onPickNow.value(it) }
+    }
+    LaunchedEffect(turnTo) {
+        val k = all.indexOfFirst { it.key == turnTo }
+        if (k >= 0 && turnTo != pickKeyR) { pickKeyR = turnTo; pos.animateTo(kotlin.math.round(pos.value + DialLayout.offset(k, pos.value, n)), spring) }
     }
     // Spin (owner, 8 Dec: "…"): the ring whirls round two to three
     // times, slowing, and lands on a cover chosen at random (never the one it started on), ticking past each one
@@ -188,24 +203,25 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
             } finally { spinning = false }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = if (onList) "Your playlists" else "Quick picks" }) {
+    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = if (onRadio2) "Radio stations" else if (onList) "Your playlists" else "Quick picks" }) {
         val side = minOf(maxWidth.value, 440f)
         val arc = remember(side) { DialLayout.arc(side) }
         val out = DialLayout.visible(n)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             // the switch: one set or the other; a sideways swipe on it swaps too
-            Row(Modifier.pointerInput(onList) {
+            Row(Modifier.pointerInput(onList, onRadio2) {
                 var dx = 0f
-                detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (kotlin.math.abs(dx) > 40.dp.toPx()) switchTo(!onList) }) { ch, d -> ch.consume(); dx += d }
+                detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (kotlin.math.abs(dx) > 40.dp.toPx()) { if (dx < 0) { if (onList && picks.isNotEmpty()) switchTo(false) else toRadio() } else { if (onRadio2) switchTo(picks.isEmpty()) else switchTo(true) } } }) { ch, d -> ch.consume(); dx += d }
             }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (lists.isNotEmpty()) DialChip("Playlists", onList) { switchTo(true) }
-                if (picks.isNotEmpty()) DialChip("Quick picks", !onList) { switchTo(false) }
+                if (lists.isNotEmpty()) DialChip("Playlists", onList && !onRadio2) { switchTo(true) }
+                if (picks.isNotEmpty()) DialChip("Quick picks", !onList && !onRadio2) { switchTo(false) }
+                if (radio != null) DialChip("Radio", onRadio2) { toRadio() }
             }
             Box(contentAlignment = Alignment.TopCenter) {
             Box((if (!LocalPageBack.current) Modifier.dialOpens() else Modifier).padding(top = 8.dp).size(side.dp, arc.height.dp).graphicsLayer {
                 alpha = .5f + .5f * swap.value
                 rotationZ = (1f - swap.value) * (if (onList) -30f else 30f); val k = .8f + .2f * swap.value; scaleX = k; scaleY = k
-            }.pointerInput(onList, n, side) {
+            }.pointerInput(onList, onRadio2, n, side) {
                 val per = arc.cover * 1.15f * density
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -263,7 +279,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     val on = k == pick && centre == null
                     val shape = RoundedCornerShape((d * .2f).dp)
                     val it = all[k]
-                    ArtImage(it.artKey, Modifier.offset {
+                    DialCover(it, Modifier.offset {
                             val a = DialLayout.angle(DialLayout.offset(k, pos.value, n))
                             val x = arc.cx + arc.radius * Math.cos(a).toFloat(); val y = arc.cy + arc.radius * Math.sin(a).toFloat()
                             androidx.compose.ui.unit.IntOffset((x - d / 2).dp.roundToPx(), (y - d / 2).dp.roundToPx())
@@ -271,8 +287,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         .graphicsLayer { val o = DialLayout.offset(k, pos.value, n); val s = DialLayout.scale(o); alpha = DialLayout.alpha(o, out); scaleX = s; scaleY = s }
                         .border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                         .clickable { choose(k) }
-                        .semantics { contentDescription = (if (onList) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },
-                        thumb = true, corner = (d * .2f).dp)
+                        .semantics { contentDescription = (if (onList && !onRadio2) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },
+                        corner = (d * .2f).dp, thumb = true)
                 }
                 // the chosen one, big in the middle, a rounded square; one tap plays it, two spin (its name is under it, never cut on the cover)
                 BigCover(mid, playing, arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp), sign = sign,
@@ -313,12 +329,19 @@ internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifie
         .coverTaps(if (playing) "Pause" else "Play", "Spin to a random one",
             onFirst = { if (!playing) scope.launch(kotlinx.coroutines.Dispatchers.Default) { try { item.first()?.let { app.player.warmStart(it) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* the tap fetches it as before */ } } },
             onTap = { if (!stops()) item.play() }, onTwice = onSpin?.let { spin -> { app.prefs.spinKnown = true; spin() } }), contentAlignment = Alignment.BottomEnd) {
-        ArtImage(item.artKey, Modifier.fillMaxSize(), corner = round)
+        DialCover(item, Modifier.fillMaxSize(), round)
         // quiet, in the cover's corner: the picture stays the thing you see
         if (sign) Box(Modifier.padding(8.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x8C000000)), contentAlignment = Alignment.Center) {
             GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(14.dp), tint = Color.White)
         }
     }
+}
+
+/** A cover of the half circle: the song's or playlist's own, or a radio station's picture. */
+@Composable
+private fun DialCover(item: InfinityItem, modifier: Modifier, corner: androidx.compose.ui.unit.Dp, thumb: Boolean = false) {
+    if (item.station != null) StationPictureBox(item.station, modifier, logo = item.artKey.orEmpty(), corner = corner)
+    else ArtImage(item.artKey, modifier, thumb = thumb, corner = corner)
 }
 
 /** A new account has no playlists and no Quick picks yet: only the big cover, with what is playing (or was last) or a first idea from the library. */

@@ -21,8 +21,12 @@ class RadioTunerTest {
             listOf(airWord(true, false, false), airWord(true, true, false), airWord(true, true, true), airWord(false, true, false), airWord(false, false, false, still = "DAB RADIO")))
     }
 
-    @Test fun homesStripMakesWayOnAShortScreenOnly() {
-        for ((height, under) in listOf(568 to true, 616 to true, 699 to true, 700 to false, 756 to false, 891 to false)) assertEquals("$height dp", under, Dial.stripUnder(height))
+    /** 4v0: yours, then FLACie's, then the popular ones, each once, and the one on air always there. */
+    @Test fun homesHalfCircleHoldsEachStationOnce() {
+        val l = HomeRadio.stations(listOf(st("a")), listOf("o" to "Own"), listOf(st("a"), st("b")), null)
+        assertEquals(listOf("radio:dab:a", "radio:own:o", "radio:dab:b"), l.map { it.key })
+        assertEquals("z", HomeRadio.stations(emptyList(), emptyList(), listOf(st("b")), HomeStation("z", false, "Z", null)).first().id)
+        assertEquals(24, HomeRadio.stations((1..40).map { st("s$it") }, emptyList(), emptyList(), null).size)
     }
 
     /** 4l9: a swipe changes only once it is long enough, left is up, and the stations go round. */

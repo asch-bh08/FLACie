@@ -102,6 +102,15 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
     }
     // a song starting, or Home opened while one plays: it's the one in the middle (owner, 15 Dec: "…"); a swipe or a tap on the dial picks something else until the next song
     LaunchedEffect(snap.track?.path) { if (snap.track != null) picked = null }
+    // the radio tab (4v0): its stations in the half circle, the picked one's name under it, the list where the songs would be
+    var radioTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var stationKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val stations = rememberHomeStations(snap); val onAir = homeStationOn(snap)
+    val rItems = stations.map { s -> InfinityItem(s.key, s.dab?.favicon?.takeIf { it.isNotEmpty() }, s.name, s.kind, play = { homeStationPlay(app, stations, s, onAir) },
+        rows = { emptyList() }, open = {}, now = s.id == onAir, first = { null }, station = s.name) }
+    val radio = radioTab && rItems.isNotEmpty()
+    // (its pick: the one pressed, else the one on air, else the first; the half circle keeps its own by the same key)
+    val rPicked = stations.firstOrNull { it.key == stationKey } ?: stations.firstOrNull { it.id == onAir } ?: stations.firstOrNull()
     // the words, buttons and songs for what's in the middle
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val beside = wide && !bare
@@ -127,25 +136,37 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         var held by remember { mutableStateOf<Pair<InfinityItem, Boolean>?>(null) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f).onSizeChanged { HomeTopState.leftHigh.intValue = it.height }) {
-                InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
-                    centre = centre, playing = m is HomeTop.Middle.Now && snap.playing, sign = false,
-                    onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
-                    below = { cur, spins -> SideEffect { if (held?.first?.key != cur.key || held?.second != spins) held = cur to spins }; under(cur, spins) })
+                InfinityPair(picks, lists, onChosen = { art -> if (!radio) app.ui.homePickArt = art },
+                    centre = if (radio) null else centre, playing = if (radio) rPicked?.id == onAir && snap.playing else m is HomeTop.Middle.Now && snap.playing, sign = radio, turnTo = if (radio) stationKey else null,
+                    onPick = { i -> if (i.station != null) stationKey = i.key else { val t = tileOf(i, lists); dialTile = t; picked = t } },
+                    radio = rItems, radioOn = radio, onRadio = { radioTab = it },
+                    below = { cur, spins ->
+                        if (cur.station != null) stations.firstOrNull { it.key == cur.key }?.let { HomeRadioName(it, snap, nav) }
+                        else { SideEffect { if (held?.first?.key != cur.key || held?.second != spins) held = cur to spins }; under(cur, spins) }
+                    })
             }
             // its rows know the column is half the screen (2e0: on an unfolded Fold a song name was drawn one letter wide)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).padding(top = WIDE_TOP.dp)) {
                 val w = maxWidth.value.toInt()
                 androidx.compose.runtime.CompositionLocalProvider(LocalRowRoom provides w) {
-                    LevelColumn { Hello(snap.track?.path); held?.let { (cur, spins) -> words(cur, spins) } }
+                    if (radio) Column { Hello(snap.track?.path); HomeRadioList(stations, rPicked?.key, snap, nav, 7) { stationKey = it.key } }
+                    else LevelColumn { Hello(snap.track?.path); held?.let { (cur, spins) -> words(cur, spins) } }
                 }
             }
         }
         return
     }
-    InfinityPair(picks, lists, onChosen = { art -> app.ui.homePickArt = art },
-        centre = centre, playing = m is HomeTop.Middle.Now && snap.playing,
-        onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
-        below = { cur, spins -> Column { words(cur, spins) } })
+    // the ring keeps its own pick: a press on a row is told to it by a new key for the radio's set
+    InfinityPair(picks, lists, onChosen = { art -> if (!radio) app.ui.homePickArt = art },
+        centre = if (radio) null else centre, playing = if (radio) rPicked?.id == onAir && snap.playing else m is HomeTop.Middle.Now && snap.playing,
+        onPick = { i -> if (i.station != null) stationKey = i.key else { val t = tileOf(i, lists); dialTile = t; picked = t } },
+        radio = rItems, radioOn = radio, onRadio = { radioTab = it }, turnTo = if (radio) stationKey else null,
+        below = { cur, spins ->
+            Column {
+                if (cur.station == null) words(cur, spins)
+                else { stations.firstOrNull { it.key == cur.key }?.let { HomeRadioName(it, snap, nav) }; HomeRadioList(stations, cur.key, snap, nav, 4) { stationKey = it.key } }
+            }
+        })
 }
 
 private fun tileOf(i: InfinityItem, lists: List<InfinityItem>): HomeTop.Tile {

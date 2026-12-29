@@ -75,8 +75,6 @@ internal enum class DialKind(val words: String, val say: String) {
 
 /** The dial's rules, apart from its drawing (RadioTunerTest). */
 internal object Dial {
-    /** On a short screen Home's strip stands under the half circle: over it, it pushed the song list and Shuffle beside the name under the player (320 x 640, 25 Dec). */
-    fun stripUnder(screenHeight: Int): Boolean = screenHeight < 700
 
     /** What a station is called on its round face: its first letters, or the number it goes by (Capital FM: CF; Radio 1: R1). The web's RadioTuner.Short. */
     fun short(name: String): String {
@@ -96,9 +94,6 @@ internal object Dial {
     }
 }
 
-/** A station's small picture, on Home's strip. */
-@Composable
-internal fun DialFace(st: DialStop, side: Dp, modifier: Modifier = Modifier) = StationPictureBox(st.name, modifier.size(side), logo = st.logo, corner = side * .22f)
 
 /** The dial's glass: the page's colour comes through it (4k7). */
 private fun Modifier.dialGlass() = background(Color(0x8C0B0D0F)).background(Brush.verticalGradient(listOf(Color(0x17FFFFFF), Color(0x08FFFFFF)))).border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(24.dp))
@@ -246,46 +241,4 @@ internal fun PlayerTuner(snap: PlayerSnap, modifier: Modifier = Modifier) {
     val song = if (snap.breakOn != null) snap.track?.let { songLine(it.title, it.artist) }.orEmpty() else airLine(app)
     DabDial(all, cur.path, null, snap.playing, airWord(snap.playing, snap.breakOn != null, snap.breakEnding), if (song.isNotEmpty()) "On air now: $song" else "DAB radio",
         DabKnown.pills(st), DabKnown.facts(st), null, modifier, mini = true) { id -> app.player.queue.indexOfFirst { it.path == id }.takeIf { it >= 0 }?.let(app.player::skipTo) }
-}
-
-/** The radio at the top of Home: the station on air, else the one you'd go back to. Play or stop it, the next station; a tap on it opens Radio. */
-@Composable
-internal fun OnAirStrip(nav: PlayerNav, snap: PlayerSnap, modifier: Modifier = Modifier) {
-    val app = LocalApp.current; val sc = LocalScheme.current
-    LaunchedEffect(Unit) { SavedStations.load(app); FrequentStations.load(app) }
-    val dab = remember(FrequentStations.list, SavedStations.list) { (FrequentStations.list + SavedStations.list).distinctBy { it.id }.take(30) }
-    val own = rememberStations(everyMs = 60_000).orEmpty()
-    var at by remember { mutableStateOf<String?>(null) }
-    val station = stationOn(app.player.current, snap.breakOn); val dabId = dabOn(station); val view = app.stations.view; val on = dabId ?: view?.id
-    val all = buildList {
-        station?.takeIf { dabId != null && dab.none { it.id == dabId } }?.let { add(DialStop(dabId!!, LiveRadio.stationName(it), DialKind.DAB, LiveRadio.stationOf(it)?.favicon.orEmpty())) }
-        view?.takeIf { v -> own.none { it.id == v.id } }?.let { add(DialStop(it.id, it.name, DialKind.OWN)) }
-        dab.mapTo(this) { DialStop(it.id, it.name, DialKind.DAB, it.favicon) }; own.mapTo(this) { DialStop(it.id, it.name, DialKind.OWN) }
-    }
-    val st = all.firstOrNull { it.id == (on ?: at) } ?: all.firstOrNull(); val here = st != null && st.id == on; val playing = here && snap.playing
-    fun play(s: DialStop) { at = s.id; if (s.kind == DialKind.OWN) app.stations.join(s.id) else dab.firstOrNull { it.id == s.id }?.let { playDab(app, dab, it) } }
-    val line = when {
-        st == null -> "DAB radio, live stations and mixes"
-        st.kind == DialKind.OWN -> (if (here) view?.song?.let { songLine(it.title, it.artist) } else own.firstOrNull { it.id == st.id }?.let { songLine(it.title, it.artist) }).orEmpty().ifEmpty { "Your library, always on" }
-        else -> (if (!here) "" else if (snap.breakOn != null) snap.track?.let { songLine(it.title, it.artist) }.orEmpty() else airLine(app)).ifEmpty { dab.firstOrNull { it.id == st.id }?.let { d -> listOf(d.tags.firstOrNull()?.replaceFirstChar(Char::uppercase).orEmpty(), d.quality).filter { it.isNotEmpty() }.joinToString(" · ") }.orEmpty().ifEmpty { "DAB radio" } }
-    }
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(18.dp)).padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.lively().weight(1f).semantics(mergeDescendants = true) { contentDescription = "Radio. ${st?.name ?: "Pick a station"}. $line"; role = Role.Button }.clickable { nav.push(Screen.Radio) },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (st != null) DialFace(st, 46.dp) else Box(Modifier.size(46.dp).clip(CircleShape).background(KitTokens.glassFill), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.RADIO, Modifier.size(22.dp), sc.onBg) }
-            Column(Modifier.weight(1f)) {
-                AirWord(if (st == null) "RADIO" else if (st.kind == DialKind.OWN) (if (playing) "LIVE" else "LIVE STATION") else airWord(playing, snap.breakOn != null, snap.breakEnding, still = "DAB RADIO"), dot = playing && (st?.kind != DialKind.DAB || snap.breakOn == null), size = 11f)
-                KitTxt(st?.name ?: "Pick a station", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold)
-                KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
-            }
-        }
-        if (st != null) {
-            // on the air the next one plays; else it is only shown, and Play starts it
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (all.size > 1) IconAction(Glyph.NEXT, "Next station", { val n = all[(all.indexOfFirst { it.id == st.id } + 1) % all.size]; if (on != null) play(n) else at = n.id }, size = 44.dp, iconScale = .5f)
-                RadioPlay(playing, st.name, 46.dp) { if (here) app.player.toggle() else play(st) }
-            }
-        }
-    }
 }

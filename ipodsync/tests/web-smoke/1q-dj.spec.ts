@@ -176,12 +176,12 @@ test.describe.serial('the DJ', () => {
         await expect(tr.locator('.dj-mic')).toBeHidden();
       } else {
         // owner, 12 Nov: on a PC the DJ is in the bar under the controls, last on the left beside the transport ("…")
-        const dock = page.locator('.ls-dock-l');
+        const dock = page.locator('.ls-tiles');
         await expect(dock.getByRole('button', { name: 'DJ', exact: true })).toBeVisible({ timeout: 20_000 });
         await expect(page.locator('.ls-top').getByRole('button', { name: 'DJ', exact: true })).toHaveCount(0);
-        // owner, 28 Nov: the mic sits by the DJ, so both halves of the bar are four slots wide: the DJ, then the mic, last on the left
-        await expect(dock.locator(':scope > :last-child')).toHaveClass(/ls-dock-mic/);
-        await expect(dock.locator(':scope > :nth-last-child(2)')).toHaveClass(/ls-dj/);
+        // 4w8 (mockup A): the DJ, then the mic, first on the right, before Like
+        await expect(dock.locator(':scope > :first-child')).toHaveClass(/ls-dj/);
+        await expect(dock.locator(':scope > :nth-child(2)')).toHaveClass(/ls-dock-mic/);
         await expect(tr.getByRole('button', { name: 'DJ', exact: true })).toHaveCount(0);
       }
       const all = await tr.evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width, t: r.top + r.height / 2 }; }).filter((b) => b.w > 0));

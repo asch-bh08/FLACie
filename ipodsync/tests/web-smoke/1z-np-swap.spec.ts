@@ -55,8 +55,7 @@ test('a PC: More is first in the dock and the DJ, then the mic, last on that sid
   await signIn(page); await openPlayer(page);
   const left = page.locator('.ls-dock-l');
   await expect(left.locator('> *').first()).toHaveClass(/np-more/);
-  const dj = left.locator('.ls-dj');
-  if (await dj.count()) { await expect(left.locator('> *').last()).toHaveClass(/ls-dock-mic/); await expect(left.locator('> *').nth(-2)).toHaveClass(/ls-dj/); }
+  if (await page.locator('.ls-tiles .ls-dj').count()) { await expect(page.locator('.ls-tiles > *').first()).toHaveClass(/ls-dj/); await expect(page.locator('.ls-tiles > *').nth(1)).toHaveClass(/ls-dock-mic/); }   // (4w8: first on the right)
   await left.getByRole('button', { name: 'More options' }).click();
   await expect(page.getByRole('menu').first()).toBeVisible();
   await page.screenshot({ path: 'test-results/np-dock-more.png' });

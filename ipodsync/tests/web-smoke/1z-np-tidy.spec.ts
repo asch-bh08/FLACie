@@ -51,7 +51,7 @@ for (const [w, h] of sizes) {
       const pb = p.getBoundingClientRect(); const out: string[] = [];
       for (const e of p.querySelectorAll('button, input')) {
         const b = (e as HTMLElement).getBoundingClientRect();
-        if (b.width < 1) continue;
+        if (b.width < 1 || getComputedStyle(e).opacity === '0') continue;   // (the upright slider stands above it, unseen until the pointer is on it: 4w8)
         if (b.left < pb.left - 0.5 || b.right > pb.right + 0.5 || b.top < pb.top - 0.5 || b.bottom > pb.bottom + 0.5)
           out.push(`${e.getAttribute('aria-label') || e.tagName} ${Math.round(b.left)}..${Math.round(b.right)} outside the pill ${Math.round(pb.left)}..${Math.round(pb.right)}`);
       }

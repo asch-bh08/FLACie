@@ -3376,7 +3376,13 @@ window.flacie = (() => {
     micAbort() { const r = micRec; micRec = null; micLevelNow = null; if (r) { r._gone = true; try { r.abort(); } catch { } } },
     // ---- the talk bar (4w8, docs/mockups/bar-words): the words in the player while the mic is talked to, then the DJ's. [who]: "you", "dj" or "".
     // Yours come as they are heard; the DJ's appear one by one in the time it takes to say them; a line too long for its box glides along.
-    talkShown() { return !!document.querySelector(".np .tw"); },
+    // is the player's talk box in sight (the DJ's answer shows there then, not as a message too)?
+    talkShown() {
+      return [...document.querySelectorAll(".np .ls-dock-mic, .np .ls-chips")].some(e => {
+        const r = e.getBoundingClientRect(), hit = r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && e.contains(hit);
+      });
+    },
     talk(np, who, text, ms) {
       if (!np) return;
       clearTimeout(np._twT); clearInterval(np._twI);

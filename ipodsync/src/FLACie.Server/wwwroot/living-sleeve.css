@@ -1942,6 +1942,8 @@ body.np-open .dj-bar { display: none; }
   .ls-dock .ls-volpill:not(.open):is(:hover, :has(:focus-visible), :has(input:active)) .vol input { opacity: 1; pointer-events: auto; }
 }
 @media (min-width: 1200px) { .ls-dock { --dk-w: 56px; --dk-h: 56px; } }
+/* a small window (a zoomed laptop): the five on the right still fit beside the play row */
+@media (min-width: 901px) and (max-width: 999px) and (orientation: landscape) { .ls-dock { --dk-gap: 6px; --dk-w: min(48px, calc(10vw - 48px)); } }
 @media (min-width: 1300px) { .ls-dock { --tg: 24px; } }
 /* too narrow for the words in the row: they stand above it, the mic with them, and the row closes up on both sides */
 @media (min-width: 761px) and (orientation: landscape) and (max-width: 1187px), (min-width: 1101px) and (max-width: 1187px), (min-width: 1200px) and (max-width: 1251px) {
@@ -1949,7 +1951,14 @@ body.np-open .dj-bar { display: none; }
   .np[data-talk] .ls-dock-next { width: calc((1 + var(--cdj) + var(--cmic) - var(--cdev)) * (var(--dk-w) + var(--dk-gap)) - var(--dk-gap)); }
   @keyframes tw-up { from { opacity: 0; transform: translateY(16px) scale(.96); } }
 }
-@media (min-width: 761px) and (orientation: landscape) and (max-width: 900px) { .ls-dock .ls-tiles .ls-dj, .ls-dock-mic .dj-mic { display: none !important; } }
+/* a narrow window, or a phone on its side: the DJ and the mic are in the top bar; the words still stand above the dock */
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 900px), (min-width: 761px) and (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+  .ls-phone-top { display: grid; }
+  .ls-transport .ls-dj, .ls-transport .dj-mic { display: none; }
+  .ls-dock .ls-tiles .ls-dj, .ls-dock-mic .dj-mic { display: none !important; }
+  .np:not([data-talk]) .ls-dock .ls-dock-mic { display: none !important; }
+  .np .ls-dock.ls-dock.ls-dock { --cdj: 0; --cmic: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .tw, .tw-lanes, .tw-lane, .tw-tx, .tw-ico > span, .ls-dock-next, .ls-dock-mic, .ls-art, .ls-title *, .ls-times { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
   .tw-w { animation: none !important; }

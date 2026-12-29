@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4x5** (owner, 29 Dec ~00:04): So: Playlist page (goes with 4n0): B is liked; two more versions of it with a big cover as now (J) and with the cover as the background of the top (K), both folding into the bar on scroll
 - [ ] **4x4** (owner, 28 Dec ~23:27): So: Goal for 1.5, without a date: another person can install FLACie by themselves, link it to their own Jellyfin, and set up their own version of the extras (fast disk as cache, DJ, file mover, downloads, lyrics timing); what they leave out is simply off. Proven by a clean install on a machine that never had it
 - [ ] **4x3** (owner, 28 Dec ~23:23): So: OK given, widens 4n8/4n9: the fast disk is the landing place for everything unfinished, new or moved (music, films, settings); it goes to the large drive in quiet times, or stays while there is room and the large drive is busy; every app still sees one media folder
 - [ ] **4x2** (owner, 28 Dec ~19:48): So: Now Playing on the web: this song's lyrics showed as plain lines, not following the song; find why and make them follow

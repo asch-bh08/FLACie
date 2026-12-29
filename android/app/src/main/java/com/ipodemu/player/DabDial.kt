@@ -208,7 +208,7 @@ internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing
                 val to = if (isUp) up else down
                 Box(m.lively().heightIn(min = if (narrow) 48.dp else 58.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF))
                     .semantics { contentDescription = (if (isUp) "Station up: " else "Station down: ") + to.name; role = Role.Button }.clickable(enabled = stops.size > 1) { tune(to.id) }, contentAlignment = Alignment.Center) {
-                    KitTxt(if (isUp) "›" else "‹", KitStyle.BODY, ipod = 28f, color = Color.White)
+                    GlyphIcon(if (isUp) Glyph.CHEVRON else Glyph.BACK, Modifier.size(24.dp), Color.White)
                 }
             }
             val keys: @Composable (Modifier) -> Unit = { m ->

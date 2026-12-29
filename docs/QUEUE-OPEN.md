@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4z0** (owner, 29 Dec ~20:21): So: Phone bug: the lyrics of Paper Planes are not in time and no line is marked as the one being sung: find out why (untimed words, or a different version of the song), time them, and check how many other songs have it. Pictures: docs/private/asks-2026-12-29/88
 - [ ] **4y9** (owner, 29 Dec ~20:21): So: Web Library: the first playlist's card uses its empty room (more of the next songs, or a smaller card). Playlists say they are from another account although nobody shared them: find out why, and show only what is true. Pictures: docs/private/asks-2026-12-29/86, 87
 - [ ] **4y8** (owner, 29 Dec ~20:21): So: Web and phone Home: Show all never makes the circle selector go away. What is picked in it is clear: picking a playlist shows that playlist's name and songs (not the song that plays), the same for Quick picks and Radio. A mockup first. Pictures: docs/private/asks-2026-12-29/76, 85
 - [ ] **4y7** (owner, 29 Dec ~20:21): So: Liked songs gets the same page as a playlist (the big cover that folds), web and phone alike, not a square of four on a cover background. Then go over every list on the phone, against the web's, and make them match. Pictures: docs/private/asks-2026-12-29/84, 91

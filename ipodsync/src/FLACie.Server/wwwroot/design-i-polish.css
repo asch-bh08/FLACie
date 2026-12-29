@@ -9,16 +9,10 @@
 .chart-row .btn { border-radius: 12px; }
 .chart-list + .hint, .hint { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; }
 
-/* ---- the source badge is repeated beside the artist on a phone, so it can leave the pills ---- */
-.track-src { display: none; }
-
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   /* artist page: the text block was given a 280px basis that became a height in the column layout */
   .detail-head > div.detail-text { flex: 0 0 auto; }
 
-  .track .pills .badge:not(.fmt) { display: none; }
-  .track-src { display: inline-block; margin-right: 6px; vertical-align: 1px;   /* before the artist (5 Dec): at the end the line's "…" cut it off */
-    font-family: var(--mono); font-weight: 500; font-size: var(--k-type-label); letter-spacing: .06em; border-radius: 6px; padding: 2px 6px; background: var(--surface-3); color: var(--dim); }
 
   /* the bar: the device picker comes back beside Stop */
   .player .bar-right > .devpick { display: block; }

@@ -14,9 +14,6 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 .track-title { font-weight: 600; }
 .track-time { font-family: var(--mono); font-size: var(--k-type-meta); }
 .track .badge, .sr-hero .badge { font-family: var(--mono); font-weight: 500; font-size: var(--k-type-label); letter-spacing: .06em; border-radius: 6px; padding: 3px 7px; }
-.track .badge.fmt, .sr-hero .badge.fmt { background: var(--tone, var(--surface-3)); color: var(--tonefg, var(--dim)); }
-.track .badge.fmt.hires, .sr-hero .badge.fmt.hires { background: linear-gradient(135deg, #ffd57d, #ffb12e); color: #2a1d00; }
-.track .badge.fmt.lossless, .sr-hero .badge.fmt.lossless { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text, var(--accent)); }
 
 /* ---- the top result: a rounded card, serif title ---- */
 .sr-hero { border-radius: 22px; }
@@ -97,20 +94,31 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 .lib-mosaic { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; overflow: hidden; border-radius: 16px; }
 .lib-mosaic .cover.square, .lib-mosaic .cover.square img { width: 100%; border-radius: 0 !important; box-shadow: none; }
 .lib-cover-text { display: block; } .lib-cover-text > * { display: block; }
-.lib-covers.lead { --s: 86px; --big: calc(2 * var(--s) + 100px); --lead: 204px; grid-template: auto auto / minmax(var(--lead), 1fr); grid-auto-columns: var(--s); gap: 12px; align-items: start; }   /* (as high as two of the small ones with their words; with few playlists it takes the room they leave, so the row ends where the page does) */
+/* the first playlist (4n5, pick A): a card with its first song's whole cover; the others stand beside it, two rows as high as the card, on a phone under it */
+.lib-shelf { --s: 86px; --big: calc(2 * var(--s) + 100px); display: grid; gap: 14px; }
+.lib-covers.lead { grid-template-rows: auto auto; grid-auto-columns: var(--s); gap: 12px; align-items: start; }
+.lib-lead { position: relative; display: grid; grid-template-columns: minmax(0, 132px) minmax(0, 1fr); align-items: center; gap: 12px 16px; padding: 12px; border-radius: 22px; container-type: normal; }
+.lib-lead-open { position: absolute; inset: 0; border-radius: inherit; }
+.lib-lead-cover { display: block; pointer-events: none; } .lib-lead-cover :is(.cover, .lib-mosaic) { width: 100%; height: auto; aspect-ratio: 1; border-radius: 14px; }
+.lib-lead-text { min-width: 0; display: grid; gap: 4px; pointer-events: none; }
+.lib-lead-name { font: 400 24px/1.1 var(--serif); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }
+.lib-lead-sub { color: var(--dim); font-size: var(--k-type-small, 13px); overflow-wrap: anywhere; }
+.lib-lead-buttons { display: flex; gap: 10px; margin-top: 8px; pointer-events: auto; width: max-content; position: relative; }
+.lib-lead-buttons button { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 15px; cursor: pointer; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
+.lib-lead-buttons .lib-lead-play { background: var(--accent); color: var(--accent-fg, #1a120c); } .lib-lead-buttons .on { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.lib-lead-buttons button:disabled { opacity: .4; cursor: default; }
+.lib-lead-next { display: none; position: relative; min-width: 0; } .lib-lead-next > small { padding: 0 8px; color: var(--dim); }
+.lib-lead-next button { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 5px 8px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.lib-lead-next button:hover { background: var(--surface); } .lib-lead-next .cover { width: 46px; height: 46px; border-radius: 9px; }
+.lib-lead-next span:not(.cover) > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .lib-lead-next b { font-size: 14px; font-weight: 600; } .lib-lead-next span small { color: var(--dim); }
 .lib-covers .lib-cover .card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }   /* (three lines: at 86 px "Best of Aurora Vale 2" lost its last one, 24 Dec; a very long name took six and pushed the page down; its page says it whole) */
-.lib-covers.lead > :first-child { grid-row: 1 / 3; box-sizing: border-box; width: 100%; min-height: var(--big); align-self: stretch; margin: 0; padding: 0; position: relative; border-radius: 18px; overflow: hidden; }
-.lib-covers.lead > :first-child .lib-cover-pic { height: 100%; } .lib-covers.lead > :first-child :is(.lib-mosaic, .lib-cover-pic > .cover) { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 18px; }
-.lib-covers.lead > :first-child .lib-mosaic { grid-template-rows: 1fr 1fr; } .lib-covers.lead > :first-child .cover { height: 100%; aspect-ratio: auto; min-height: 0; } .lib-covers.lead > :first-child .cover img { height: 100%; object-fit: cover; }
-.lib-covers.lead > :first-child .lib-cover-text { position: absolute; z-index: 1; inset: auto 0 0; padding: 46px 14px 12px; background: linear-gradient(to top, #0b0d0ee0, #0b0d0e99 55%, transparent); color: #f6f1ea; }
-.lib-covers.lead > :first-child .card-title { font: 400 24px/1.1 var(--serif); color: inherit; margin: 0 0 calc(2px - .16em); } .lib-covers.lead > :first-child .card-sub { color: #e9e2d8; }
 .lib-more { display: grid; gap: 22px; }
 .lib-sources { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 @media (hover: hover) { .lib-liked:hover .cover img { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .lib-liked-covers .cover img { transition: none; } .lib-liked:hover .cover img { transform: none; } }
 @media (min-width: 761px) {
-  .lib-covers.lead { --s: 108px; --lead: var(--big); gap: 14px; } .lib-covers .lib-cover .card-title { -webkit-line-clamp: 2; }   /* (at 108 px two lines hold it; a third made the big one taller than wide) */
-  .lib-covers.lead > :first-child .card-title { font-size: 28px; }
+  .lib-shelf { --s: 108px; grid-template-columns: minmax(0, 1fr) fit-content(50%); align-items: stretch; } .lib-shelf:not(:has(.lib-covers)) { grid-template-columns: minmax(0, 1fr); } .lib-covers.lead { gap: 14px; }
+  .lib-lead { grid-template-columns: minmax(0, calc(var(--big) - 32px)) minmax(0, 1fr); padding: 16px; gap: 20px; } .lib-lead-name { font-size: 28px; } .lib-covers .lib-cover .card-title { -webkit-line-clamp: 2; }
   .lib-tiles.lib-yours { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lib-tiles.lib-yours.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .lib-yours.five > * { grid-column: span 2; } .lib-tiles.lib-yours.five > :nth-last-child(-n+2) { grid-column: span 3; }
 }
@@ -119,4 +127,6 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
   .lib-top { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .lib-liked { min-height: 0; } .lib-home .lib-liked .lib-tile-text b { font-size: 32px; }
   .lib-tiles.lib-yours { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 1600px) and (min-height: 900px) { .lib-pic { width: 60px; height: 60px; } .lib-covers.lead { --s: 140px; } }
+@media (min-width: 1600px) and (min-height: 900px) { .lib-pic { width: 60px; height: 60px; } .lib-shelf { --s: 140px; } }
+@media (min-width: 761px) and (max-width: 1099px) { .lib-lead { grid-template-columns: minmax(0, 44%) minmax(0, 1fr); } }
+@media (min-width: 1360px) { .lib-lead:has(.lib-lead-next) { grid-template-columns: minmax(0, calc(var(--big) - 32px)) minmax(150px, 1fr) minmax(150px, 1fr); } .lib-lead-next { display: block; } .lib-shelf { grid-template-columns: minmax(0, 1fr) fit-content(40%); } }

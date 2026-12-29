@@ -1,0 +1,44 @@
+@inherits UserComponent
+@* The Library's first playlist (4n5, pick A): the cover of the song it starts with, whole and square, Play and Shuffle, and where there is room the songs after it.
+   With Shuffle on, the cover, the songs named here and what Play starts are one and the same order. *@
+@{ var on = Mine && Player.Playing; var first = songs.FirstOrDefault(); }
+<article class="lib-lead k-card">
+    <a class="lib-lead-open" href="/playlist/@Uri.EscapeDataString(Of.Id)" title="@Of.Name" aria-label="@Of.Name"></a>
+    <span class="lib-lead-cover">@if (first is null) { <ListCover Of="Of" Session="Session" /> } else { <Cover @key="first.ArtKey" ArtKey="@first.ArtKey" Class="square" Full="true" Eager="true" /> }</span>
+    <div class="lib-lead-text">
+        <span class="lib-lead-name">@Of.Name</span>
+        <span class="lib-lead-sub">@(first is null ? "Nothing in it yet" : $"Starts with {first.Title}")</span>
+        <div class="lib-lead-buttons">
+            <button type="button" class="lib-lead-play" disabled="@(first is null)" aria-label="@((on ? "Pause " : "Play ") + Of.Name)" @onclick="PlayOrPause"><Icon Name="@(on ? "pause" : "play")" Size="24" /></button>
+            <button type="button" class="lib-lead-shuffle @(Mixed ? "on" : "")" disabled="@(songs.Count < 2)" aria-pressed="@(Mixed ? "true" : "false")" aria-label="Shuffle @Of.Name" @onclick="Mix"><Icon Name="shuffle" Size="20" /></button>
+        </div>
+    </div>
+    @if (songs.Count > 1)
+    {
+        <div class="lib-lead-next"><small>Next</small>
+            @foreach (var (t, i) in songs.Skip(1).Take(3).Select((t, i) => (t, i + 1))) { <button type="button" @key="t.Path" @onclick="() => Start(i)" aria-label="Play @t.Title from here"><Cover ArtKey="@t.ArtKey" Class="square" /><span><b>@t.Title</b><small>@t.Artist</small></span></button> }
+        </div>
+    }
+</article>
+@code {
+    [Parameter, EditorRequired] public FLACie.Core.Playlist Of { get; set; } = null!;
+    // the shuffled order is kept with the account, so coming back to the page finds the same cover
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, int>> mixes = new();
+    IReadOnlyList<Track> songs = []; (string?, int, long, int, object?) madeFor;
+    Dictionary<string, int> Mixes => mixes.GetOrCreateValue(Session);
+    bool Mine => Player.PlaysFrom(songs, Of.Name, DjSwitches.KeyOf(Of));
+    bool Mixed => Mixes.ContainsKey(Of.Id);
+
+    protected override void OnParametersSet() => Order();
+    void Order()
+    {
+        var seed = Mixes.GetValueOrDefault(Of.Id); var now = (Of.Id, Of.Entries.Count, Of.Modified, seed, (object?)Session.Library);
+        if (now == madeFor) return;
+        madeFor = now; var list = Session.Resolve(Of.Entries).ToArray();
+        if (Mixed) new Random(seed).Shuffle(list);
+        songs = list;
+    }
+    void Mix() { if (!Mixes.Remove(Of.Id)) Mixes[Of.Id] = Random.Shared.Next(1, int.MaxValue); Order(); }
+    Task PlayOrPause() => Mine ? Player.Toggle() : Start(0);
+    Task Start(int at) => at == 0 ? Player.PlayInOrder(songs, Of.Name, DjSwitches.KeyOf(Of)) : Player.PlayInOrder([.. songs.Skip(at), .. songs.Take(at)], Of.Name, DjSwitches.KeyOf(Of));
+}

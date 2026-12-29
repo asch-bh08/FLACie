@@ -246,7 +246,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
         {
             @* the song itself, big, in Now Playing's look: its cover's colours, the serif title with the last word in italics, the format chip, what it is
                to you, Play and the song's menu (owner, 25 Nov) *@
-            var hs = heroSong; var fmt = QuickFormats.Of(hs); var facts = FormatIndex.Current?.Get(hs);
+            var hs = heroSong; var facts = FormatIndex.Current?.Get(hs);
             var hsArtist = hs.PageArtist;
             <div class="sr-hero song sr-best sr-tint" data-tint="@HeroArt" @ref="heroEl" @onclick="() => PlayFull([hs], context)">
                 <button class="sr-art sr-cover" aria-label="Play @hs.Title and open the player" @onclick='() => PlayFull([hs], context)' @onclick:stopPropagation><Cover ArtKey="@(Art.KeyFor(hs))" Size="232" Class="square" Eager="true" /></button>
@@ -254,7 +254,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
                     <span class="sr-hero-title">@Lead(hs.Title)<i>@Last(hs.Title)</i></span>
                     <span class="sr-hero-sub"><a href="/artist/@Uri.EscapeDataString(hsArtist)" @onclick="Noop" @onclick:stopPropagation>@hs.Artist</a>@(FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is { } orig ? " · " + orig : hs.Album.Length > 0 ? " · " + hs.Album : "")@(hs.Year > 0 && FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is null ? " · " + hs.Year : "")</span>
                     <span class="pills">
-                        @if (fmt.Length > 0) { <span class="badge fmt @(fmt == "HI-RES" ? "hires" : FLACie.Core.MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "")">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)</span> }
+                        <SongTag Song="hs" Session="Session" />
                         @if (facts is { Depth: > 0, Rate: > 0 }) { <span class="badge plain">@facts.Depth-bit / @((facts.Rate / 1000.0).ToString("0.#")) kHz</span> }
                     </span>
                     @* how it came in ("Downloaded 5 min ago"), as on its song row: the Top result is the only place it shows now *@

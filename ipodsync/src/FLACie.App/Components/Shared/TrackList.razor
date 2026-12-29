@@ -8,8 +8,7 @@
         @if (Waiting is { Count: > 0 }) { foreach (var w in Waiting.Where(w => w.Before == idx)) { @LoudRow(w) } }
         if (gone.Contains(t.Path)) continue;
         var now = Player.Current?.Path == t.Path;
-        var fmt = QuickFormats.Of(t);
-        var other = t.Path.StartsWith(StreamLabel.Prefix); var plain = Plain || other; var heard = other ? StreamOf?.Invoke(t) : null;   // a song that is no file here says nothing about that (4l0)
+        var other = t.Path.StartsWith(StreamLabel.Prefix); var heard = other ? StreamOf?.Invoke(t) : null;   // a song that is no file here says nothing about that (4l0)
         var picked = selected.Contains(idx);
         @* the song whose menu is open stays lit with a ring, so it is plain which song the menu is for (owner, 20 Dec, 3k5) *@
         <li class="track @(now ? "now" : "") @(other && QuietWaiting ? "coming" : "") @(picked ? "picked" : "") @(Owned ? "owned" : "")" data-song="@(selecting ? null : t.Path)" data-testid="@(other && QuietWaiting ? "coming-song" : null)" data-ahead="@(other ? AheadGroup : null)" data-ahead-key="@(other && AheadGroup is not null ? StreamAhead.Key(t.Artist, t.Title) : null)">
@@ -18,25 +17,16 @@
                 <button class="track-pick" aria-pressed="@(picked ? "true" : "false")" aria-label="Select @t.Title" @onclick="() => Pick(idx)" title="Select @t.Title"><Icon Name="@(picked ? "check" : "plus")" Size="18" /></button>
             }
             <button class="track-main" data-np="@(now && Player.Playing)" @onclick="e => Main(e, idx)" aria-label="@(selecting ? "Tick " + t.Title : "Play " + t.Title + " by " + t.Artist)">
-                @if (Numbered) { <span class="track-no">@(t.TrackNo > 0 && !whole ? t.TrackNo : idx + 1)</span> }
+                @if (Numbered) { <span class="track-no">@if (now) { <PlayingBars On="Player.Playing" /> } else { @(t.TrackNo > 0 && !whole ? t.TrackNo : idx + 1) }</span> }
                 else { <Cover ArtKey="@(ArtFor?.Invoke(t) ?? Art.KeyFor(t))" Size="@ThumbSize" /> }
                 <span class="track-text">
-                    <span class="track-title">@Lib.DisplayTitle(t)</span>
-                    @* the meaningful tags again, before the artist: a playlist on a phone shows them here instead of beside the time (design-i-playlists.css), as the phone app does *@
-                    <span class="track-sub">@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud && !plain && !QuietWaiting) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud && !Owned && !Plain) { <span class="track-src" aria-hidden="true"><SourceName Name="@SourceLabel.Short(t.Source)" /></span> }@if (heard is not null) { <span class="track-hear" title="@SourceLabel.StreamingHint">@StreamLabel.Row(heard)</span> }@t.Artist@if (ShowAlbum && t.Album.Length > 0) { <span class="ts-album"> · @t.Album</span> }@if (t.Year > 0) { <span class="ts-year"> · @t.Year</span> }</span>
+                    <span class="track-title">@if (now && !Numbered) { <PlayingBars On="Player.Playing" /> }@Lib.DisplayTitle(t)</span>
+                    <span class="track-sub">@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@t.Artist@if (ShowAlbum && t.Album.Length > 0) { <span class="ts-album"> · @t.Album</span> }@if (t.Year > 0) { <span class="ts-year"> · @t.Year</span> }</span>
                     @if (!(other && QuietWaiting)) { <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" NoRecent="QuietWaiting" /> }
                 </span>
             </button>
-            <span class="pills">
-                @* search is one catalog (owner, 11 Dec): no "Jellyfin" chip on its rows, only "…" *@
-                @* a streamed song says so; a library song's mark is its format with a tick, ONE pill in the format's colour (owner, 12 Dec: "…", "…", the same colour on every page, platform and theme: --k-fmt-*). Search has no "Jellyfin" chip (11 Dec). *@
-                @if (!Owned && !plain && !(QuietWaiting && t.Source == TrackSource.Cloud)) { <span class="badge @t.Source.ToString().ToLowerInvariant()" title="@(t.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : t.Source == TrackSource.Jellyfin ? "Jellyfin" : "Where this song is played from")"><SourceName Name="@SourceLabel.Short(t.Source)" /></span> }
-                @if (fmt.Length > 0)
-                {
-                    var fk = fmt == "HI-RES" ? "hires" : MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "lossy";
-                    <span class="badge fmt k-own @fk" title="@(fmt == "HI-RES" ? "Hi-Res: lossless at more than CD quality" : fmt)">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)</span>@* just the codec: the tick means "kept on this device", which the web never does (owner, 13 Dec, 1b6) *@
-                }
-            </span>
+                @* where it comes from and its quality in one label, or the state of a song that is not in the library (4u6) *@
+            <span class="pills"><SongTag Song="t" Session="Session" Heard="@heard" Album="QuietWaiting" Plain="Plain" /></span>
             @if (ShowVersions && Lib.OtherVersions(t) is { Count: > 0 } vers && Lib.Find(t.Title, t.Artist)?.Path == t.Path)
             {
                 @* the song's other versions folded under it, as SoundCloud and Spotify do (owner, 13 Nov) *@
@@ -128,7 +118,8 @@
     [Parameter] public string? AheadGroup { get; set; }
     RenderFragment LoudRow(WaitingSong w) => @<li class="track pending @(w.Failed ? "failed" : "")" data-testid="pending-song" aria-disabled="true">
         <span class="track-main"><Cover Size="@ThumbSize" /><span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span>
-            <span class="pending-state" data-testid="pending-state">@w.Status@if (w.Percent is { } pc) {<span class="pending-bar" aria-hidden="true"><i style="width:@(pc)%"></i></span>}</span></span></span>
+            <span class="pending-state" data-testid="pending-state">@w.Status</span></span></span>
+        @if (w.Percent is { } pc) { <span class="pills"><SongTagView Label="@(new SongLabel("dl", "dl", pc + " %", "", w.Status))" /></span> }
         @if (w.Failed && OnRetry is not null) { <button class="btn" @onclick="() => OnRetry(w)">Try again</button> }
         @if (!w.Failed && w.Status == "Not downloaded yet" && OnFetch is not null) { <button class="btn" @onclick="() => OnFetch(w)" aria-label="@("Download " + w.Title)">Download</button> }
     </li>;

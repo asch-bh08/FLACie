@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "Every song row, card and queue row has one label",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "A song not in the library says its state, no Jellyfin logo",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Now Playing: the same one label",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

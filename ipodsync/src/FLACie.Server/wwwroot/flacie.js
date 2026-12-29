@@ -3364,6 +3364,7 @@ window.flacie = (() => {
         let t = "";
         for (let i = 0; i < e.results.length; i++) t += (i ? " " : "") + e.results[i][0].transcript;
         text = t;
+        ref.invokeMethodAsync("Hearing", t).catch(() => { });
         clearTimeout(quietT); quietT = setTimeout(deliver, quietMs > 0 ? quietMs : 1200);
       };
       rec.onspeechstart = () => clearTimeout(waitT);
@@ -3391,6 +3392,47 @@ window.flacie = (() => {
     micStop() { if (micRec) { try { micRec.stop(); } catch { } } },
     // lets go without sending what was heard (the music came back, or the page gave up waiting): nothing more comes from that session
     micAbort() { const r = micRec; micRec = null; micLevelNow = null; if (r) { r._gone = true; try { r.abort(); } catch { } } },
+    // ---- the talk bar (4w8, docs/mockups/bar-words): the words in the player while the mic is talked to, then the DJ's. [who]: "you", "dj" or "".
+    // Yours come as they are heard; the DJ's appear one by one in the time it takes to say them; a line too long for its box glides along.
+    // is the player's talk box in sight (the DJ's answer shows there then, not as a message too)?
+    talkShown() {
+      return [...document.querySelectorAll(".np .ls-dock-mic, .np .ls-chips")].some(e => {
+        const r = e.getBoundingClientRect(), hit = r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && e.contains(hit);
+      });
+    },
+    talk(np, who, text, ms) {
+      if (!np) return;
+      clearTimeout(np._twT); clearInterval(np._twI);
+      if (!who) {
+        delete np.dataset.talk;
+        np._twT = setTimeout(() => np.querySelectorAll(".tw-tx").forEach(x => { x.textContent = ""; x.style.transform = ""; }), 500);
+        return;
+      }
+      // a phone: the label opens to the names' width, and the cover gives up just the words' height where it has to
+      const names = np.querySelector(".ls-names"), art = np.querySelector(".ls-art"), frame = np.querySelector(".ls-frame");
+      if (names) np.style.setProperty("--tw-w", names.clientWidth + "px");
+      if (art && frame && frame.offsetHeight) np.style.setProperty("--talk-s", Math.min(1, (art.clientHeight - 22) / frame.offsetHeight).toFixed(4));
+      np.dataset.talk = who;
+      const words = (text || "").split(/\s+/).filter(Boolean);
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
+      np.querySelectorAll(".tw").forEach(box => {
+        const x = box.querySelector(".tw-lane." + who + " .tw-tx"), gl = x.parentElement, said = box.querySelector(".sr-only");
+        const glide = () => { const d = Math.max(0, x.scrollWidth - gl.clientWidth); x.style.transform = `translateX(${-d}px)`; gl.classList.toggle("far", d > 0); };
+        let keep = 0;
+        while (keep < words.length && x.children[keep] && x.children[keep].textContent === words[keep]) keep++;
+        while (x.children.length > keep) { x.lastChild.remove(); x.lastChild.remove(); }   // each word is its span and a space
+        const add = w => { const s = document.createElement("span"); s.className = "tw-w"; s.textContent = w; x.append(s, " "); glide(); };
+        if (!words.length) glide();
+        if (said) said.textContent = (who === "you" ? "You: " : "DJ: ") + text;
+        box._add = { from: keep, add };
+      });
+      const boxes = [...np.querySelectorAll(".tw")];
+      let n = boxes.length ? boxes[0]._add.from : 0;
+      const step = () => { if (n >= words.length) { clearInterval(np._twI); return; } boxes.forEach(b => b._add.add(words[n])); n++; };
+      if (who === "you" || calm) while (n < words.length) step();
+      else { step(); np._twI = setInterval(step, Math.max(60, Math.min(320, (ms || 4000) / Math.max(1, words.length)))); }
+    },
     // the DJ is saying something (a clip or the device's voice): the conversation waits for it before listening again
     djTalking() { return !!djAudio || djSpeaking; },
   };
@@ -3873,14 +3915,16 @@ addEventListener("dragstart", (e) => {
     if (!r || e.button > 0 || r.disabled) return;
     e.preventDefault();
     const box = r.getBoundingClientRect();
-    let level = clamp((e.clientX - box.left) / box.width), lx = e.clientX, lt = e.timeStamp;
+    // an upright one (Now Playing's on a PC, 4w8) goes up as the pointer does
+    const up_ = box.height > box.width, len = up_ ? box.height : box.width, at = (ev) => up_ ? box.bottom - ev.clientY : ev.clientX - box.left;
+    let level = clamp(at(e) / len), lx = at(e), lt = e.timeStamp;
     const set = () => { r.value = String(Math.round(level * 100)); fire(r, "input"); };
     set();
     try { r.setPointerCapture(e.pointerId); } catch { }
     r.focus({ preventScroll: true });
     const move = (ev) => {
-      const dx = ev.clientX - lx, dt = Math.max(1, ev.timeStamp - lt);
-      level = clamp(level + (dx / box.width) * gain(dx / dt)); lx = ev.clientX; lt = ev.timeStamp; set();
+      const dx = at(ev) - lx, dt = Math.max(1, ev.timeStamp - lt);
+      level = clamp(level + (dx / len) * gain(dx / dt)); lx = at(ev); lt = ev.timeStamp; set();
     };
     const up = () => { r.removeEventListener("pointermove", move); r.removeEventListener("pointerup", up); r.removeEventListener("pointercancel", up); fire(r, "change"); };
     r.addEventListener("pointermove", move); r.addEventListener("pointerup", up); r.addEventListener("pointercancel", up);
@@ -4473,7 +4517,7 @@ window.flacie.recogniseLive = async (net, tab) => {
 (() => {
   const ROLL = [".bar-text b", ".bar-text small", ".rn-text b", ".dd-val", ".graph-song b", ".graph-song small", ".dl-activity span", ".home-hero-actions .carry-title",
     ".home-now-text b", ".home-now-text > span", ".car-artist", ".frame-title", ".ls-where", ".ls-artist", ".dj-bar-dj span",
-    ".ls-peek b", ".ls-side-song b", ".ls-side-song small", ".orbit-title", ".orbit-sub", ".opair-title", ".opair-sub",
+    ".ls-stage .ls-peek b", ".ls-side .ls-peek b", ".ls-side-song b", ".ls-side-song small", ".orbit-title", ".orbit-sub", ".opair-title", ".opair-sub",
     ".vdial-stats dd", ".pl-stats dd", ".odial-label-text b", ".odial-label-text small", ".ocap-text small"].join(",");
   const SPEED = 28, WAIT = 1600;   // px a second; ms still at each end
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");

@@ -86,10 +86,10 @@ test.describe.serial('talk to the DJ', () => {
     await expect(page.locator('.player [data-testid="dj-mic"]')).toBeVisible();
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await expect(page.locator('.ls-transport')).toBeVisible({ timeout: 20_000 });
-    // on a PC the mic is in the bar under the controls, beside the DJ on the left (owner, 28 Nov: both halves four slots)
-    const mic = page.locator('.ls-dock-l [data-testid="dj-mic"]');
+    // on a PC the mic is in the bar under the controls, beside the DJ on the right (4w8)
+    const mic = page.locator('.ls-tiles [data-testid="dj-mic"]');
     await expect(mic).toBeVisible();
-    await expect(page.locator('.ls-dock-l').getByRole('button', { name: 'DJ', exact: true })).toBeVisible();
+    await expect(page.locator('.ls-tiles').getByRole('button', { name: 'DJ', exact: true })).toBeVisible();
 
     // nothing heard: listening until pressed again
     await mic.click();
@@ -128,11 +128,11 @@ test.describe.serial('talk to the DJ', () => {
     await newQueue(page);
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await expect(page.locator('.ls-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 20_000 });
-    const mic = page.locator('.ls-dock-l [data-testid="dj-mic"]')   // (on a PC the mic is in the bar under the controls, beside the DJ);
+    const mic = page.locator('.ls-tiles [data-testid="dj-mic"]')   // (on a PC the mic is in the bar under the controls, beside the DJ)
     await page.evaluate(() => { (window as any).__turns = ["what's this song", '']; (window as any).__starts = 0; });
     await mic.click();
     await expect(page.locator('.ls-play')).toHaveAttribute('aria-label', 'Play', { timeout: 5_000 });   // paused while it listens
-    await expect(page.locator('.toast').first()).toBeVisible({ timeout: 15_000 });                      // the answer
+    await expect(page.locator('.ls-dock-mic .tw-lane.dj .tw-tx')).not.toBeEmpty({ timeout: 15_000 });     // the answer, in the player (4w8)
     await expect(page.locator('.ls-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 10_000 });  // the song carries on
     await expect(mic).toHaveAttribute('aria-pressed', 'false');
     await page.waitForTimeout(1500);

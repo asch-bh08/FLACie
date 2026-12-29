@@ -743,29 +743,31 @@ fun RemoteArtImage(url: String?, modifier: Modifier = Modifier, corner: Dp = 8.d
 
 // ---- misc ---------------------------------------------------------------------------------------------------------
 
+/** The song that plays, in a list (4u7, pick A): four small bars in its colour, moving while it plays, low when it is paused; the web's PlayingBars. */
 @Composable
 fun EqualizerBars(modifier: Modifier = Modifier, playing: Boolean, color: Color) {
-    // the bars only tick while the song plays: paused, they are drawn once and ask for no frames
-    if (!playing) {
-        Canvas(modifier) {
-            val bw = size.width / 5f
-            for (i in 0 until 3) { val bh = size.height * .3f; drawRoundRect(color, Offset(i * bw * 2f, size.height - bh), Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(bw / 2)) }
-        }
-        return
-    }
+    // the bars only tick while the song plays: paused (or with motion off) they are drawn once and ask for no frames
+    val moves = playing && Tweaks.motion
     // 12 steps a second by a timer (an infinite transition asked for 60 frames a second while playing: owner, 16 Dec, "heavy cpu")
     var ph by remember { mutableStateOf(0f) }
-    SeenEffect(Unit) { val t0 = System.nanoTime(); while (true) { ph = (System.nanoTime() - t0) / 1e9f; kotlinx.coroutines.delay(83) } }
+    if (moves) SeenEffect(Unit) { val t0 = System.nanoTime(); while (true) { ph = (System.nanoTime() - t0) / 1e9f; kotlinx.coroutines.delay(83) } }
     fun tri(p: Float, ms: Float) = (p * 1000f / ms % 2f).let { if (it > 1f) 2f - it else it }
-    Canvas(modifier) {
+    Canvas(modifier.semantics { contentDescription = if (playing) "Playing" else "Paused" }) {
         // (the time is read here, where it is drawn: read above, the bars were composed again at every step, also while their list scrolled)
-        val p = ph
-        val bw = size.width / 5f
-        for (i in 0 until 3) {
-            val bh = size.height * when (i) { 0 -> .25f + .75f * tri(p, 520f); 1 -> 1f - .7f * tri(p, 430f); else -> .4f + .55f * tri(p, 610f) }
-            drawRoundRect(color, Offset(i * bw * 2f, size.height - bh), Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(bw / 2))
+        val p = if (moves) ph else 0f
+        val bw = size.width / 6.5f
+        for (i in 0 until 4) {
+            val bh = size.height * when { !playing -> .2f; !moves -> if (i % 2 == 0) .6f else 1f; i == 0 -> .25f + .75f * tri(p, 740f); i == 1 -> 1f - .75f * tri(p, 520f); i == 2 -> .3f + .65f * tri(p, 900f); else -> .9f - .65f * tri(p, 630f) }
+            drawRoundRect(color, Offset(i * bw * 1.83f, size.height - bh), Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(bw / 2))
         }
     }
+}
+
+/** A row's name with the bars before it while its song plays ([ink] is that song's colour; null: just the name). */
+@Composable
+internal fun NowTitle(ink: Color?, playing: Boolean, title: @Composable () -> Unit) {
+    if (ink == null) { title(); return }
+    Row(verticalAlignment = Alignment.CenterVertically) { EqualizerBars(Modifier.size(20.dp, 14.dp), playing, ink); Box(Modifier.padding(start = 8.dp)) { title() } }
 }
 
 /**
@@ -962,15 +964,6 @@ fun SetupTextField(
 
 /** White or near-black, whichever reads better on this colour (WCAG relative luminance). */
 fun Color.readableInk(): Color = if (luminance() > 0.4f) Color(0xFF111114) else Color.White
-
-/** The badge for a Hi-Res file: filled amber, so it stands out from the quiet source badges. */
-@Composable
-fun HiResBadge(compact: Boolean = false) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFFFC857)).padding(horizontal = if (compact) 6.dp else 8.dp, vertical = if (compact) 1.dp else 3.dp)) {
-        KitTxt("✦ Hi-Res", KitStyle.LABEL, ipod = 11f, weight = FontWeight.ExtraBold, color = Color(0xFF2A1D00))
-    }
-}
-
 
 /** Opens Retro (the iPods, the desk and the listening scenes, as on the web): ui/RetroActivity.kt. Back comes back here. */
 fun openRetro(ctx: android.content.Context) {

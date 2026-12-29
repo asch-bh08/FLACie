@@ -147,8 +147,6 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 }
 
 /* the song playing now is lit wherever Home lists it, its bars moving (owner, 12 Nov: "alive") */
-.pick.now { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.pick.now b { color: var(--accent-text, var(--accent)); }
 /* pointing at a song (owner, 12 Nov: "…"): on a card the cover darkens a little from the bottom and a play
    button in the song's accent rises into its corner, with a soft glow; on a list row the small cover itself turns into a play mark. The whole card or
    row still plays on a click, the button only says so */
@@ -174,7 +172,6 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 }
 :root.pref-calm :is(.song-card .cover::after, .song-card .cover::before, .pick .cover::after) { transition: none; }
 :root.pref-calm .song-card .cover img { transition: none; }
-.pick .eq { display: inline-flex !important; flex-direction: row !important; vertical-align: -1px; margin-right: 6px; }
 
 /* ==== Home's picture and glow run on under the side menu (owner, 12 Nov: "…"): on Home the menu is see-through over a soft dark wash, with no edge line, and the hero's cover and the
    glow reach to the window's left edge. Other pages keep the solid menu. ==== */

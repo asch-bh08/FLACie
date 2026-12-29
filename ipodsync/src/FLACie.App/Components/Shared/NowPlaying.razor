@@ -54,7 +54,7 @@
                         }
                         else { <Cover @key="@(Art.KeyFor(t) is { } ck ? CoverOverrides.Map(ck) : null)" ArtKey="@(Art.KeyFor(t))" Class="np-cover" Full="true" /> }
                     </button>
-                    <DjCaption Text="@Player.DjCaption" Class="np-dj-caption" />
+                    <DjCaption Text="@(Player.TalkWho == "dj" ? null : Player.DjCaption)" Class="np-dj-caption" />
                 </div>
                 <div class="ls-title">
                     <div class="ls-names">
@@ -81,7 +81,7 @@
                             }
                             @* back on the station by your own choice while its adverts are still on: the chip says so, and a tap puts the song back *@
                             @* ON AIR stands where a song has its quality, the red circle where Jellyfin's mark is (4s9) *@
-                            <span class="ls-chips np-onair-chips" data-says><Says Chip="true">@if (Player.AdvertsOn is not null) { <button type="button" class="badge ls-chip says stays" @onclick="Player.AskCover" title="Play a song instead"><Icon Name="radio" Size="16" Weight="2.2" /><span>Ad break</span><b>Play a song</b></button> } else { <span class="badge fmt ls-chip np-air @(Player.Playing ? "" : "off")"><i aria-hidden="true"></i><span class="ls-chip-main">@(Player.Playing ? "On air" : "Stopped")</span></span>@if (AppHost.Radio?.Known(Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..]))?.Quality is { Length: > 0 } lq) { <span class="badge fmt ls-chip np-air-q"><span class="ls-chip-dim">@lq</span></span> } }</Says></span>
+                            <span class="ls-chips np-onair-chips" data-says><TalkWords /><Says Chip="true">@if (Player.AdvertsOn is not null) { <button type="button" class="badge ls-chip says stays" @onclick="Player.AskCover" title="Play a song instead"><Icon Name="radio" Size="16" Weight="2.2" /><span>Ad break</span><b>Play a song</b></button> } else { <span class="badge fmt ls-chip np-air @(Player.Playing ? "" : "off")"><i aria-hidden="true"></i><span class="ls-chip-main">@(Player.Playing ? "On air" : "Stopped")</span></span>@if (AppHost.Radio?.Known(Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..]))?.Quality is { Length: > 0 } lq) { <span class="badge fmt ls-chip np-air-q"><span class="ls-chip-dim">@lq</span></span> } }</Says></span>
                         }
                         else {
                         @if (Player.BreakOn is { } bo) { <p class="sr-only" role="status">@LiveRadio.BreakWords(bo.Title, Player.BreakEnding) This is your own song until its music is back.</p> }
@@ -92,16 +92,17 @@
                             @* the artist has its line to itself; under it one chip for the file: what it is (or Hi-Res) and its sampling, nothing
                                until this song's own facts are in, and no source word (3t2): Jellyfin's own mark says where it plays from (4d2) *@
                             <span class="ls-chips" data-says>
+                                <TalkWords />
                                 <Says Chip="true">
                                 @* your song over a station's adverts: the chip says so while they last, and a tap on it is the way back (Up next has it as a button too) *@
                                 @if (Player.BreakOn is { } bc) { <button type="button" class="badge ls-chip says stays" @onclick="() => BackToStation(bc)" title="Back to the radio"><Icon Name="radio" Size="16" Weight="2.2" /><span>@(Player.BreakEnding ? "Music’s back" : "Ad break") · @LiveRadio.SpokenName(bc.Title)</span><b>Back</b></button> }
                                 else {
-                                @if (t.Source == TrackSource.Cloud) { <span class="badge cloud ls-chip">@StreamLabel.Of(t)</span> }
-                                @if (shownInfo is { Format.Length: > 0 } fi)
+                                @* where it plays from and what it is, one label in two parts as on a song's row (4u6) *@
+                                var fi = shownInfo is { Format.Length: > 0 } ? shownInfo : null; var away = t.Source == TrackSource.Cloud; var from = away ? "Streaming" : "Playing from " + SourceLabel.Short(t.Source);
+                                if (away || fi is not null || t.Source == TrackSource.Jellyfin)
                                 {
-                                    <span class="badge fmt ls-chip @(fi.HiRes ? "hires" : fi.Lossless ? "lossless" : "")"><span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span>@if (shownInfo is { Sampling.Length: > 0 } si) { <span class="ls-chip-dim">@si.Sampling</span> }</span>
+                                    <span class="badge ls-chip two @(away ? "cloud" : "fmt") @(away ? "" : fi is { HiRes: true } ? "hires" : fi is { Lossless: true } ? "lossless" : "")"><i class="s-lb-i ls-from @(away ? "cloud" : t.Source == TrackSource.Jellyfin ? "jf" : "nas")" role="img" aria-label="@from" title="@from"></i>@if (away) { <span class="ls-chip-main">@StreamLabel.Of(t)</span> }@if (fi is not null && !StreamLabel.IsStream(t)) { @if (!away) { <span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span> } @if (fi.Sampling.Length > 0 || away) { <span class="ls-chip-dim">@(away ? (fi.HiRes ? "Hi-Res" : fi.Format) : fi.Sampling)</span> } }</span>
                                 }
-                                @if (t.Source == TrackSource.Jellyfin) { <span class="badge ls-chip ls-from" role="img" aria-label="Playing from Jellyfin" title="Playing from Jellyfin"><JellyfinMark /></span> }
                                 }
                                 </Says>
                             </span>
@@ -265,7 +266,7 @@
                         {
                         <ol class="upnext">
                             <li class="q-divider q-now-head">Now playing</li>
-                            <li class="now"><div class="q-row"><Cover ArtKey="@(Art.KeyFor(t))" Size="44" /><span><b>@Lib.DisplayTitle(t)</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span><em class="eq @(Player.Playing ? "on" : "")" role="img" aria-label="Now playing"><i></i><i></i><i></i></em></div></li>
+                            <li class="now"><div class="q-row"><Cover ArtKey="@(Art.KeyFor(t))" Size="44" /><span><b><PlayingBars On="Player.Playing" />@Lib.DisplayTitle(t)</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></div></li>
                             @{ var shownAuto = false; var fetching = Player.AutoplayFetching; var upNext = Player.UpNext(queueAll ? int.MaxValue : queueShown).ToList(); var upTotal = Player.UpNextCount; var canEdit = Player.CanEdit; var moreComing = !queueAll && upTotal > upNext.Count && queueShown < QueueRows; queueMarked = moreComing; }
                             @if (upTotal > 0 && !(Player.AutoplayFrom >= 0 && upNext.Count > 0 && upNext[0].Item1 >= Player.AutoplayFrom)) { <li class="q-divider q-next-head">Up next · @upTotal @(upTotal == 1 ? "song" : "songs")</li> }
                             @for (var k = 0; k < upNext.Count; k++)
@@ -415,25 +416,26 @@
                 @* More first and the DJ last, beside the transport (owner, 12 Nov: "…") *@
                 @MoreMenu("d", t)
                 @if (AppHost.DevicePicker is { } picker) { <span class="ls-dbtn-wrap"><DynamicComponent Type="picker" /></span> }
-                @if (Player.Dj is not null)
-                {
-                    var djDock = Player.DjOn;
-                    <button class="ls-dbtn ls-dj @(djDock ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djDock ? "true" : "false")" title="@(djDock ? "DJ is on: open its panel" : "DJ is off: open its panel"). Right-click for Settings → DJ."><Icon Name="dj" Size="22" /><span>DJ</span></button>
-                }
-                <span class="ls-dbtn-wrap ls-dock-mic"><DjMic Class="ls-dbtn" Size="22" Word="Mic" /></span>
                 @* on a PC the times round sit in the bar, between the mic and shuffle (owner, 12 Dec: "…") *@
                 @if (Player.Repeat == 2) { @OnRepeat(t, "in-dock") }
             </div>
             @* a PC: the next song between the mic and Shuffle, as the phone's line at its foot; a tap opens Up next (4n3) *@
             @if ((Player.Repeat != 2 || station is not null) && AfterThis is { } nd)
             {
-                <div class="ls-dock-next"><button type="button" class="ls-peek" @onclick='() => Show("queue")' aria-label="Up next: @nd.Title" title="Up next: @nd.Title">@PeekOf(nd)<Icon Name="queue" Size="22" /></button></div>
+                <div class="ls-dock-next"><button type="button" class="ls-peek" @onclick='() => Show("queue")' aria-label="Up next: @nd.Title" title="Up next: @nd.Title">@DockPeek(nd)<Icon Name="queue" Size="22" /></button></div>
             }
             </div>
             <div class="ls-dock-c" aria-hidden="true"></div>
             <div class="ls-dock-r">
                 @* the phone's Options pop-up (on a PC these sit in More and the tiles) *@
                 <div class="ls-tiles">
+                @* 4w8 (docs/mockups/bar-words/a.html): the DJ and the mic before Like; the mic grows left into the words, the DJ slides to Repeat's side *@
+                @if (Player.Dj is not null)
+                {
+                    var djDock = Player.DjOn;
+                    <button class="ls-dbtn ls-dj @(djDock ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djDock ? "true" : "false")" title="@(djDock ? "DJ is on: open its panel" : "DJ is off: open its panel"). Right-click for Settings → DJ."><Icon Name="dj" Size="22" /><span>DJ</span></button>
+                }
+                <span class="ls-dbtn-wrap ls-dock-mic"><TalkWords /><DjMic Class="ls-dbtn" Size="22" Word="Mic" /></span>
                 @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="onAir" Class="ls-dbtn ls-dock-heart" Size="22" Word="true" /> }
                 else { <button class="ls-dbtn ls-dock-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "In your liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Like</span></button> }
                 <div class="ls-tile-eq ls-dbtn-wrap"><EqMenu /></div>
@@ -660,6 +662,9 @@
     RenderFragment PeekOf(Track n) => LiveRadio.IsLive(n)
         ? @<text><span class="radio-q-logo ls-peek-logo">@StationLogo(n)</span><span><small>@(Player.BreakOn?.Path == n.Path ? "Back to" : "Next station")</small><b>@LiveRadio.SpokenName(n.Title)</b></span></text>
         : @<text><Cover ArtKey="@(Art.KeyFor(n))" Size="36" /><span><small>Up next</small><b>@n.Title · @n.Artist</b></span></text>;
+    // the dock's: the title over the artist, both wrapping (4w8, docs/mockups/bar-words)
+    RenderFragment DockPeek(Track n) => LiveRadio.IsLive(n) ? PeekOf(n)
+        : @<text><Cover ArtKey="@(Art.KeyFor(n))" Size="42" /><span><b>@n.Title</b><small>@n.Artist</small></span></text>;
     async Task BackToStation(Track st) { Player.PlayNext(st); await Player.Next(); }
     // the live song's lines on the player's clock: the second of its own stream the song began at. Not known (joined part way through, and the station
     // doesn't say): no timing, so the words are shown plain rather than from the start (owner, 16 Dec); each station's own lag is the nudge
@@ -801,8 +806,15 @@
     void Show(string t) { tab = t; panelOpen = true; if (t == "lyrics") _ = LoadLyrics(); }
     void Open(string t) { if (tab == t && panelOpen) { panelOpen = false; return; } tab = t; panelOpen = true; if (t == "lyrics") _ = LoadLyrics(); }
 
+    (string Who, string Text) talked = ("", "");
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // 4w8: the player shows what is being said (flacie.talk fills the words in)
+        if (talked != (Player.TalkWho, Player.TalkText))
+        {
+            talked = (Player.TalkWho, Player.TalkText);
+            try { await Js.InvokeVoidAsync("flacie.talk", npEl, talked.Who, talked.Text, DjTiming.EstimateMs(talked.Text)); } catch (Exception) { }
+        }
         if (firstRender)
         {
             self = DotNetObjectReference.Create(this); try { await Js.InvokeVoidAsync("flacie.npOpen", self); } catch (Exception) { }

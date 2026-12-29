@@ -25,11 +25,11 @@ const look = (page: Page) => page.evaluate(() => {
   // each row of boxes in a group ends where the group ends
   const holes = all('.lib-tiles').flatMap((g) => { const w = box(g), rows = new Map<number, number>(); for (const t of g.children) { const b = box(t); rows.set(Math.round(b.top), Math.max(rows.get(Math.round(b.top)) ?? 0, b.right)); } return [...rows.values()].filter((r) => w.right - r > 3).map((r) => `${g.getAttribute('aria-label') ?? g.className}: ${Math.round(w.right - r)}`); });
   const cut = all('.lib-tile b, .lib-tile small, .lib-cover .card-title').filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
-  const liked = box(document.querySelector('.lib-liked')!), yours = box(document.querySelector('.lib-yours')!), lead = document.querySelector('.lib-covers.lead');
-  const small = lead ? [...lead.children].slice(1).map((c) => box(c.querySelector('.lib-cover-pic')!)) : [];
+  const liked = box(document.querySelector('.lib-liked')!), yours = box(document.querySelector('.lib-yours')!), lead = document.querySelector('.lib-covers.lead'), card = document.querySelector('.lib-lead')!;
+  const small = lead ? [...lead.children].map((c) => box(c.querySelector('.lib-cover-pic')!)) : [];
   return { holes, cut, side: document.documentElement.scrollWidth - innerWidth, liked: Math.round(liked.height), beside: liked.right <= yours.left, level: Math.round(liked.bottom - yours.bottom),
-    pics: all('.lib-pic').length, icons: all('.lib-tile .lib-glyph').length, big: lead ? Math.round(box(lead.children[0]).width) : 0, bigH: lead ? Math.round(box(lead.children[0]).height) : 0, small: small.map((b) => Math.round(b.width)), rows: new Set(small.map((b) => Math.round(b.top))).size,
-    gap: lead ? Math.round(box(lead).right - Math.max(...[...lead.children].map((c) => box(c).right))) : 0, foot: lead ? Math.round(Math.max(...[...lead.children].slice(1).map((c) => box(c).bottom)) - box(lead.children[0]).bottom) : 0,
+    pics: all('.lib-pic').length, icons: all('.lib-tile .lib-glyph').length, big: lead ? Math.round(box(card).width) : 0, bigH: lead ? Math.round(box(card).height) : 0, small: small.map((b) => Math.round(b.width)), rows: new Set(small.map((b) => Math.round(b.top))).size,
+    gap: lead ? Math.round(box(lead).right - Math.max(...[...lead.children].map((c) => box(c).right))) : 0, foot: lead && innerWidth > 760 ? Math.round(Math.max(...[...lead.children].map((c) => box(c).bottom)) - box(card).bottom) : 0,
     square: small.every((b) => Math.abs(b.width - b.height) < 2), ends: Math.round(box(document.querySelector('.lib-section')!).bottom - box(document.querySelector('.lib-top')!).top) };
 });
 
@@ -42,7 +42,7 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
     // the name of Liked songs is read on any cover: the dark shade lies over the covers, not under them
     if (!await page.evaluate(() => { const c = document.querySelector('.lib-liked-covers')!, z = getComputedStyle(c, '::after').zIndex; return z !== 'auto' && Number(z) > 0; })) bad.push(at + 'the shade is under the covers');
     if (a.pics !== 7) bad.push(at + a.pics + ' covers'); if (a.rows !== 2 || !a.square) bad.push(at + 'the small ones ' + a.rows); if (a.gap > 2) bad.push(at + `${a.gap} px empty beside the playlists`); if (Math.abs(a.foot) > 24) bad.push(at + `the big one ends ${a.foot} px from the small ones`);
-    if (a.big < a.small[0] * 1.9 || (w > 760 ? a.big < a.bigH - 64 : a.bigH < a.big || a.big > w * .66)) bad.push(at + `the big one ${a.big}x${a.bigH}`);
+    if (a.big < a.small[0] * 1.9 || a.big < a.bigH) bad.push(at + `the big one ${a.big}x${a.bigH}`);
     if (w >= 1280 ? !a.beside || Math.abs(a.level) > 1 || a.liked > (w > 1600 ? 215 : 190) : a.beside || a.liked > 150) bad.push(at + `Liked songs ${a.liked} high, ${a.level}`);
   }
   expect(bad.join('\n')).toBe('');
@@ -50,7 +50,18 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
   for (const w of [1440, 390, 360, 320]) { await page.setViewportSize({ width: w, height: 900 }); expect(await page.evaluate(() => [...document.querySelectorAll('.lib-cover .card-title')].filter((e) => e.scrollHeight > e.clientHeight + 1 && !/Very Long/.test(e.textContent!)).map((e) => `${e.textContent} ${e.scrollHeight - e.clientHeight}`))).toEqual([]); }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('.lib-liked').click(); await expect(page).toHaveURL(/\/favorites$/); await page.goBack();
-  await page.locator('main:not(.kept-page) .lib-covers.lead > :first-child').click(); await expect(page).toHaveURL(/\/playlist\/li/);
+  await page.locator('main:not(.kept-page) .lib-lead-open').click({ position: { x: 20, y: 20 } }); await expect(page).toHaveURL(/\/playlist\/li/);
+});
+
+// 4n5 (29 Dec, pick A): the card's cover is the first song's, whole; Shuffle changes it and Play starts exactly the order shown
+test('4n5: the first playlist plays what its card shows, in order and shuffled', async ({ page }) => {
+  test.setTimeout(90_000); await seed(true); await page.setViewportSize({ width: 1440, height: 900 }); await open(page);
+  const card = page.locator('main:not(.kept-page) .lib-lead'), sub = card.locator('.lib-lead-sub'), next = card.locator('.lib-lead-next b'), playing = () => page.evaluate(() => navigator.mediaSession.metadata?.title ?? '');
+  const c = (await card.locator('.lib-lead-cover .cover').boundingBox())!; expect(Math.abs(c.width - c.height)).toBeLessThan(2); await expect(next).toHaveCount(3);
+  await card.getByRole('button', { name: /^Play Late/ }).click(); const first = (await sub.innerText()).replace('Starts with ', ''); await expect.poll(playing).toBe(first);
+  await card.getByRole('button', { name: /^Pause Late/ }).click(); await expect(card.getByRole('button', { name: /^Play Late/ })).toBeVisible();
+  const before = await next.allInnerTexts(); await card.getByRole('button', { name: /^Shuffle/ }).click(); await expect(card.getByRole('button', { name: /^Shuffle/ })).toHaveAttribute('aria-pressed', 'true'); await expect.poll(() => next.allInnerTexts()).not.toEqual(before);
+  const second = await next.first().innerText(); await next.first().click(); await expect.poll(playing).toBe(second);
 });
 
 test('4a3: an account with nothing yet: words and icons, no empty covers', async ({ page }) => {

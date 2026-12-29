@@ -140,11 +140,6 @@ fun Modifier.playlistCardRow(index: Int, count: Int, look: PlaylistLook? = null)
         .padding(start = 4.dp, end = 4.dp, top = if (index == 0) 4.dp else 0.dp, bottom = if (index == count - 1) 4.dp else 0.dp)
 }
 
-/** The playing row: tinted in the cover's colour, as Now Playing's queue marks it. */
-fun Modifier.playlistNowRow(look: PlaylistLook?, now: Boolean): Modifier =
-    // the new look: no fill, only the row's own live bars on its cover and its name in the accent (owner, 4 Dec: "…"); the old look tints the row
-    if (look != null && now && !Looks.on("playlist")) this.clip(RoundedCornerShape(16.dp)).background(look.accent.copy(alpha = .20f)) else this
-
 /** The rim of the playlist's one card, drawn a piece at a time: [top] the head (round top corners and the sides), else a row (the sides, and the
  *  round foot when [last]). [r] the corner radius. */
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.rimPath(color: Color, r: Float, top: Boolean, last: Boolean = false) {

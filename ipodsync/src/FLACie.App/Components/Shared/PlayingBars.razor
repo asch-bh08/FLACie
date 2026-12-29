@@ -1,0 +1,3 @@
+@* The song that plays, in a list (4u7, pick A): four small bars in the song's own colour, moving while it plays, low when it is paused. *@
+<span class="s-eq @(On ? "on" : "")" role="img" aria-label="@(On ? "Playing" : "Paused")"><i></i><i></i><i></i><i></i></span>
+@code { [Parameter] public bool On { get; set; } }

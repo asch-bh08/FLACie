@@ -397,6 +397,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         try { (ctx.getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(shakeListener) } catch (_: Exception) {}
     }
 
+    // (stands before init: the volume set there asks which song is on; made further down it was still null and the app stopped at its start, 29 Dec)
+    private val burst = SkipBurst(BURST_MS)
     val current: Track? get() = ((if (burstTarget in 0 until exo.mediaItemCount) exo.getMediaItemAt(burstTarget) else exo.currentMediaItem)?.localConfiguration?.tag as? Track)?.let(::fresh)
     private var coverNoted: String? = null
     private fun coverNote(t: Track, inLib: Track?) { if (coverNoted != t.path) { coverNoted = t.path; android.util.Log.i("FLACieCover", "queued \"${t.title}\" key=${t.artKey?.take(48)} library=${if (inLib == null) "not found" else inLib.artKey?.take(48)}") } }
@@ -2031,7 +2033,6 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     // Presses of Next/Previous that follow each other within BURST_MS are not each sent to the player (every one made it open a stream that the
     // next press abandoned: 45 presses took 25 s to settle). The first press acts at once; the rest only move a target, shown in the UI
     // straight away, and the player jumps there once, SETTLE_MS after the last press. The decision itself is [SkipBurst] (unit-tested).
-    private val burst = SkipBurst(BURST_MS)
     private val burstTarget: Int get() = burst.target
     private val commitBurst = Runnable {
         val t = burst.settle()

@@ -156,10 +156,6 @@
 .guide-steps .k-btn-sm { grid-column: 3; grid-row: 1 / 3; }
 @media (max-width: 760px) { .guide-steps li { grid-template-columns: 36px 1fr; } .guide-steps .k-btn-sm { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 6px; } }
 
-/* The song that is playing stands out in every list (owner, 30 Nov, item 23): the row lit in the accent, a bar at its edge, the title in the accent */
-.tracks .track.now { position: relative; border-radius: var(--k-r-row, 16px); background: color-mix(in srgb, var(--accent) 14%, transparent) !important; }
-.tracks .track.now::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); }
-.tracks .track.now .track-main b, .tracks .track.now .track-title { color: var(--accent-text, var(--accent)) !important; }
 .pl-tools .fav-clear { margin-left: 8px; align-self: center; }
 
 /* Max beside the volume slider (owner, 30 Nov: "vibe moments"): a small mono word, lit in the accent while the volume is at max */
@@ -721,7 +717,6 @@ html:not(.old-playlist) .pl-page .menu.pl-menu { background: color-mix(in srgb, 
 html:not(.old-playlist) .pl-page .pl-main > ol.tracks:has(> li) { padding: 6px; }
 html:not(.old-playlist) .pl-page .track { border-radius: 14px; }
 html:not(.old-playlist) .pl-page .track:hover { background: color-mix(in srgb, var(--ink, #fff) 7%, transparent); }
-html:not(.old-playlist) .pl-page .track.now { background: color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent)) 45%, transparent); }
 html:not(.old-playlist) .pl-page .track .track-title { font-weight: 700; }
 /* mockup 14, "Cover and Play" (owner, 4 Dec: "14"): the cover beside the name, Play across the rest of the width under the name and the other
    buttons under Play; the four numbers under them across the card; then the songs straight away. The same on a PC, bigger. */
@@ -1291,7 +1286,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-col .track-main { padding: 3px 4px 3px 0; }
 .htri-col .track-title { font-size: 14px; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
 .htri-col .track-sub { line-height: 1.25; white-space: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), #0000); mask-image: linear-gradient(90deg, #000 calc(100% - 16px), #0000); padding-right: 16px; }
-.htri-col .track-sub :is(.ts-album, .ts-year, .track-src) { display: none; }
+.htri-col .track-sub :is(.ts-album, .ts-year) { display: none; }
 /* a download on its way takes the artist's line, one that is done says nothing here */
 .htri-col .track .dl-tag.ok, .htri-col .track .dl-tag :is(.dl-dot, .dl-age), .htri-col .track-text:has(.dl-tag:not(.ok)) .track-sub { display: none; }
 .htri-col .track .dl-tag { margin-top: 0; white-space: nowrap; overflow: hidden; }

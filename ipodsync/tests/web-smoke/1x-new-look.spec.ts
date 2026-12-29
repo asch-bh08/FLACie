@@ -336,7 +336,7 @@ test.describe('the shape is ready instantly', () => {
 
 test.describe('the full-screen player bar on a PC', () => {
   // owner, 12 Dec: "…": on a PC the times round sit in the bar, not under the title
-  test('repeat one puts the On repeat line in the bar, between the mic and shuffle', async ({ page }) => {
+  test('repeat one puts the On repeat line in the bar, between devices and shuffle', async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page); await openPlayer(page);
@@ -346,8 +346,8 @@ test.describe('the full-screen player bar on a PC', () => {
     const line = page.locator('.ls-dock-l .ls-onrepeat.in-dock');
     await expect(line).toBeVisible();
     await expect(page.locator('.ls-onrepeat:not(.in-dock)')).toBeHidden();
-    const l = (await line.boundingBox())!, mic = (await page.locator('.ls-dock-l .ls-dock-mic button').first().boundingBox())!, shuf = (await page.locator('.ls-transport .ls-shuf').boundingBox())!;
-    expect(l.x).toBeGreaterThanOrEqual(mic.x + mic.width); expect(l.x + l.width).toBeLessThanOrEqual(shuf.x);
+    const l = (await line.boundingBox())!, more = (await page.locator('.ls-dock-l .np-more button').first().boundingBox())!, shuf = (await page.locator('.ls-transport .ls-shuf').boundingBox())!;
+    expect(l.x).toBeGreaterThanOrEqual(more.x + more.width); expect(l.x + l.width).toBeLessThanOrEqual(shuf.x);
     // one line, the bar's own height: never words stacked in a narrow column (12 Dec: it squeezed to one word a line)
     expect(l.height).toBeLessThanOrEqual(56);
     await expect(line.locator('.beads i.now')).toHaveText(/\d+/);
@@ -362,45 +362,31 @@ test.describe('the full-screen player bar on a PC', () => {
     // owner, 28 Nov ("…"): More, Devices, the DJ and the mic on the left; Favourite, EQ and the volume on the right; Add and
     // Share are in More, not in the bar
     await expect(page.locator('.ls-dock button[aria-label="Add to playlist"], .ls-dock button[aria-label="Share"]')).toHaveCount(0);
-    for (const sel of ['.ls-transport', '.ls-dock-l .ls-dock-mic button', '.ls-dock .np-more', '.ls-tiles .ls-dock-heart', '.ls-tiles .eq-menu .chipbtn', '.ls-tiles .ls-volpill']) {
+    for (const sel of ['.ls-transport', '.ls-tiles .ls-dock-mic button', '.ls-dock .np-more', '.ls-tiles .ls-dock-heart', '.ls-tiles .eq-menu .chipbtn', '.ls-tiles .ls-volpill']) {
       const b = (await page.locator(sel).first().boundingBox())!;
       expect(b.y, sel).toBeGreaterThanOrEqual(bar.y - 1); expect(b.y + b.height, sel).toBeLessThanOrEqual(bar.y + bar.height + 1);
     }
-    // like the player bar on Home (owner, 12 Nov), the buttons on both sides one size, the DJ on the left and the mic on the right so they balance;
-    // no seek bar in the bar ("…": the frame round the cover is the seek bar)
+    // 4w8 (docs/mockups/bar-words/a.html): More, Devices and Up next on the left; the DJ, the mic, Like, EQ and one Volume button on the right
     await expect(page.locator('.ls-dock input[type=range][aria-label="Seek"]')).toHaveCount(0);
-    await expect(page.locator('.ls-dock-l .ls-dj')).toBeVisible(); await expect(page.locator('.ls-dock-l .ls-dock-mic button')).toBeVisible();
+    await expect(page.locator('.ls-tiles .ls-dj')).toBeVisible(); await expect(page.locator('.ls-tiles .ls-dock-mic button')).toBeVisible();
     // and only there: the play row's own DJ and mic stay hidden on a PC (owner, 30 Nov: both showed twice)
     expect(await page.locator('.ls-transport .ls-dj, .ls-transport .dj-mic').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent).length)).toBe(0);
-    // the even dock (owner, 27 Nov: "…"): the left (4 slots) and the right (2 slots and the volume, two slots wide) are the same width
-    // (measured over the buttons themselves: the groups' boxes can be a few px wider than what is drawn in them)
+    // both sides are the same width (measured over the buttons themselves)
     await page.mouse.move(2, 2); await page.waitForTimeout(600);   // (a button under the mouse steps forward a little: 17 Dec, 1y4 11B)
     const extent = (sel: string) => page.evaluate((s) => { const rs = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
       return { l: Math.min(...rs.map((r) => r.left)), r: Math.max(...rs.map((r) => r.right)) }; }, sel);
-    const lg = await extent('.ls-dock-l > *, .ls-dock-l .devpick, .ls-dock-l .ls-dock-mic button'), rg = await extent('.ls-tiles > *, .ls-tiles .eq-menu');
+    const lg = await extent('.ls-dock .np-more.d .ls-more-btn, .ls-dock-l .devpick button, .ls-dock-next .ls-peek'), rg = await extent('.ls-tiles > button, .ls-tiles .ls-dock-mic, .ls-tiles .eq-menu .chipbtn, .ls-tiles .ls-volpill');
     expect(Math.abs((lg.r - lg.l) - (rg.r - rg.l))).toBeLessThanOrEqual(2);
-    // every dock button is the same square slot with the kit's corner (18) and no word (owner, 28 Nov: "…"; the name stays in its
-    // label); the transport cascades "oO0Oo": shuffle and repeat the smallest, previous / next bigger, play the biggest
-    const slots = await page.locator('.ls-dock-l > button, .ls-dock-l .devpick button, .ls-dock-mic button, .ls-dock .np-more.d .ls-more-btn, .ls-tiles > button, .ls-tiles .eq-menu .chipbtn').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent).map((e) => {
-      const r = e.getBoundingClientRect(), ic = e.querySelector('svg')!.getBoundingClientRect(), word = [...e.querySelectorAll('span')].find((s) => (s as HTMLElement).offsetParent && s.textContent!.trim());
-      return { n: e.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), r: getComputedStyle(e).borderTopLeftRadius, x: r.left, right: r.right, word: word ? word.getBoundingClientRect().top >= ic.bottom - 1 : false };
+    // every button is the same 56 px rounded square with no word
+    const slots = await page.locator('.ls-dock-l .devpick button, .ls-dock-mic button, .ls-dock .np-more.d .ls-more-btn, .ls-tiles > button, .ls-tiles .eq-menu .chipbtn, .ls-tiles .snd-speaker').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent).map((e) => {
+      const r = e.getBoundingClientRect(), word = [...e.querySelectorAll('span')].find((s) => (s as HTMLElement).offsetParent && s.textContent!.trim());
+      return { n: e.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), r: getComputedStyle(e).borderTopLeftRadius, word: !!word };
     }));
-    expect(slots.length).toBe(6);
-    for (const s of slots) { expect(s.w, s.n!).toBe(slots[0].w); expect(s.h, s.n!).toBe(s.w); expect(s.r, s.n!).toBe('18px'); expect(s.word, `${s.n} shows no word`).toBe(false); }
-    const vol = (await page.locator('.ls-tiles .ls-volpill').boundingBox())!;
-    expect(Math.round(vol.height)).toBe(slots[0].h);
-    // the Volume slot's slider has the slot's width (owner, 28 Nov: it was squeezed between the mute and options buttons, under a word)
-    expect((await page.locator('.ls-tiles .ls-volpill .vol input').boundingBox())!.width).toBeGreaterThan(60);
-    // and no text in the slot (owner, 28 Nov: "…")
-    expect(await page.locator('.ls-tiles .ls-volpill').evaluate((e) => [...e.querySelectorAll('*')].filter((x) => x.childNodes.length && [...x.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && getComputedStyle(x).display !== 'none' && (x as HTMLElement).offsetParent !== null).length)).toBe(0);
-    // the gaps are all the same, on both sides
-    const lefts = slots.filter((s) => s.right <= vol.x).sort((a, b) => a.x - b.x);
-    const gaps = lefts.slice(1).map((s, i) => Math.round(s.x - lefts[i].right));
-    gaps.push(Math.round(vol.x - lefts[lefts.length - 1].right));
-    const inGroups = gaps.filter((g) => g < 100);   // (not the one across the transport)
-    expect(inGroups).toHaveLength(gaps.length - 1);
-    for (const g of inGroups) expect(Math.abs(g - gaps[0])).toBeLessThanOrEqual(1);
-    expect(Math.abs(vol.width - (2 * slots[0].w + gaps[0]))).toBeLessThanOrEqual(1);
+    expect(slots.length).toBe(7);
+    for (const s of slots) { expect(s.w, s.n!).toBe(56); expect(s.h, s.n!).toBe(56); expect(s.r, s.n!).toBe('16px'); expect(s.word, `${s.n} shows no word`).toBe(false); }
+    // ten apart
+    const right = (await page.locator('.ls-tiles > *, .ls-tiles .eq-menu .chipbtn').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ x: r.left, r: r.right })))).sort((a, b) => a.x - b.x);
+    for (let i = 1; i < right.length; i++) expect(Math.abs(right[i].x - right[i - 1].r - 10)).toBeLessThanOrEqual(1);
     // balanced round the transport: as far from its left as the right group is from its right
     const tr = (await page.locator('.ls-transport').boundingBox())!;
     expect(Math.abs((tr.x - lg.r) - (rg.l - (tr.x + tr.width)))).toBeLessThanOrEqual(3);
@@ -431,23 +417,23 @@ test.describe('the full-screen player bar on a PC', () => {
     const tr = (await page.locator('.ls-transport').boundingBox())!;
     const left = (await page.locator('.ls-dock-l').boundingBox())!, right = (await page.locator('.ls-tiles').boundingBox())!;
     expect(left.x + left.width).toBeLessThan(tr.x); expect(right.x).toBeGreaterThan(tr.x + tr.width);
-    // the left tiles line up with the title above them; the right ones are as far in from the right edge
-    const title = (await page.locator('.ls-names h2').boundingBox())!;
-    expect(Math.abs(left.x - title.x)).toBeLessThanOrEqual(3);
+    // as the mockup: 28 px in from each edge
+    expect(Math.abs(left.x - 28)).toBeLessThanOrEqual(3);
     expect(Math.abs((1440 - (right.x + right.width)) - left.x)).toBeLessThanOrEqual(3);
     await page.screenshot({ path: 'test-results/web-a-bar.png' });
     // the volume is in the bar itself (owner, 11 Nov: "…"): no pop-up to open first. Set, clicked, dragged, nudged with the keys and the wheel
     const bar = page.locator('.ls-volpill .vol input');
-    await expect(bar).toBeVisible();
+    const up = async () => { await page.locator('.ls-volpill .snd-speaker').hover(); await expect(bar).toHaveCSS('opacity', '1'); };
+    await up();
     const vol = () => page.evaluate(() => Math.round((window as any).flacie.volume() * 100));
     await bar.fill('40');
     await expect.poll(vol).toBe(40);
     await expect(page.locator('.ls-volpill .vol input')).toHaveAttribute('aria-valuetext', '40%');
     const tb = (await bar.boundingBox())!;
-    await page.mouse.click(tb.x + tb.width * .9, tb.y + tb.height / 2);
+    await page.mouse.click(tb.x + tb.width / 2, tb.y + tb.height * .1);
     await expect.poll(vol).toBeGreaterThan(80);
-    await page.mouse.move(tb.x + tb.width * .85, tb.y + tb.height / 2); await page.mouse.down();
-    await page.mouse.move(tb.x + tb.width * .2, tb.y + tb.height / 2, { steps: 6 }); await page.mouse.up();
+    await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height * .15); await page.mouse.down();
+    await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height * .8, { steps: 6 }); await page.mouse.up();
     await expect.poll(vol).toBeLessThan(35);
     const set = Number(await bar.inputValue());
     await bar.focus(); await page.keyboard.press('ArrowUp');

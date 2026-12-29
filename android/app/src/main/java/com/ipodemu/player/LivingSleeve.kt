@@ -325,7 +325,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         }
         CoverFlightLayer(CoverFlights.PLAYER)   // the small cover growing back into the big one (3t4)
         // the DJ's words while it talks, over the top of the cover (faded in and out)
-        DjCaptionCard(snap.djCaption, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 72.dp, start = 24.dp, end = 24.dp))
+        DjCaptionCard(snap.djCaption.takeIf { DjStatus.now.talkWho != "dj" }, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 72.dp, start = 24.dp, end = 24.dp))
         // every menu the player opens (rating, speed, sleep timer, sound, playlists, MusicBrainz, a queue row) in the same design I sheet
         DesignSheet(nav.sheet, palette) { nav.sheet = null }
     }
@@ -542,7 +542,8 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 // (less the room the plan keeps for the one-line Up next on a short phone: an S22 with Samsung's buttons, 3g5 / 3k8)
                 val side = minOf(maxWidth - 16.dp, maxHeight - fit.upNextRoom.dp, NowPlayingFit.COVER_MAX.dp)
                 if (!cramped) SideEffect { spare = maxHeight - side; measured = true }
-                if (card == null) SleeveFrame(snap, t, p, side, pos, dur, scrub, fit.compactBand)
+                // (the cover gives up only the height the talk box needs, 4w8)
+                if (card == null) Box(Modifier.talkShrunk(maxHeight, side)) { SleeveFrame(snap, t, p, side, pos, dur, scrub, fit.compactBand) }
                 // Lyrics and Info take all the room above the controls, not just the cover's square: on an S22 the graph and the lyrics were below the fold (owner, 1 Nov)
                 else SleeveCard(card, snap, t, p, Modifier.width(minOf(maxWidth - 16.dp, NowPlayingFit.COVER_MAX.dp)).fillMaxHeight(), nav, onTab = { onOpen(it) }) { onOpen(card) }
             }
@@ -559,7 +560,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 } else Modifier), thumb = true, corner = if (big) 12.dp else 8.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) { Body(t.title, color = Ink, weight = FontWeight.SemiBold); Small(t.artist, color = InkDim) }
             }
-            SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) { if (card != null) OnAirTags(t, snap.playing, p.tone.value, p.toneFg.value, Modifier.padding(vertical = 8.dp)) } else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
+            SleeveTimeRow(snap, p, Modifier.talkLifted(card == null).padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) { if (card != null) OnAirTags(t, snap.playing, p.tone.value, p.toneFg.value, Modifier.padding(vertical = 8.dp)) } else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
             Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp))
             // the card's header names the song, so the big title steps aside for it
             if (card == null) {
@@ -703,12 +704,12 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             // live radio: the red LIVE RADIO line with the station's name, the song on air as the title under it (owner, 13 Dec)
             // one of FLACie's own live stations: the song as ever, LIVE and the station over it, who is listening under it (owner, 1w2)
             val station = app.stations.view
-            if (station != null) StationLine(station.name)
+            if (station != null) Box(Modifier.talkLifted()) { StationLine(station.name) }
             val (lead, last) = remember(t.title) { SleeveText.split(t.title) }
             val title = remember(lead, last) { buildAnnotatedString { append(lead); withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(last) } } }
             // on a short screen the title is smaller, then one line (NowPlayingFit), so the controls below stay on screen
             val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-            SText(title, family = SleeveFonts.serif, size = minOf(SleeveText.titleSize(fit.layout == NowPlayingFit.Layout.WIDE, screenH, t.title), fit.titleSp, if (fit.layout == NowPlayingFit.Layout.WIDE) 52f else 34f), weight = FontWeight.Normal, maxLines = if (t.title.length > SleeveText.LONG_TITLE) maxOf(fit.titleLines, 3) else fit.titleLines, spacing = -.01f, lineHeight = .98f)
+            Box(Modifier.talkLifted()) { SText(title, family = SleeveFonts.serif, size = minOf(SleeveText.titleSize(fit.layout == NowPlayingFit.Layout.WIDE, screenH, t.title), fit.titleSp, if (fit.layout == NowPlayingFit.Layout.WIDE) 52f else 34f), weight = FontWeight.Normal, maxLines = if (t.title.length > SleeveText.LONG_TITLE) maxOf(fit.titleLines, 3) else fit.titleLines, spacing = -.01f, lineHeight = .98f) }
             // what is going on: a short message, or a station's ad break while it lasts, said by the chip under the artist; on a short screen with no
             // chips the break takes the artist's line, as the way back to the station must be there (3s5 A)
             val wide = fit.layout == NowPlayingFit.Layout.WIDE; val chips = fit.chips || wide
@@ -719,10 +720,12 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                     ?: SaysChip("Ad break", Glyph.RADIO, p.main.value, onMain, "Play a song", "Play a song instead") { app.player.askCover() }
             }
             SayingSpot(chips)
+            TalkSlot(p.main.value, artist = {
             // the artist has this line to itself (owner, 21 Dec, 3t2)
-            if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().fingerTall().clickable(enabled = t.artist.isNotEmpty()) {
+            Box(Modifier.talkLifted()) { if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().fingerTall().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
-            }.wrapContentHeight(Alignment.Bottom).padding(bottom = 8.dp), size = 15f, weight = FontWeight.Bold)
+            }.wrapContentHeight(Alignment.Bottom).padding(bottom = 8.dp), size = 15f, weight = FontWeight.Bold) }
+            }) {
             // the quality under it, one chip; no source word (Song info has it), only Jellyfin's mark (4d2). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.
@@ -733,17 +736,16 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             else if ((fit.chips && station == null || wide) && !signalShown(snap)) {
                 // its room is kept while the song's facts load, so nothing under it moves; each tag whole or not at all (fit check, 21 Dec)
                 WholeRow(Modifier.heightIn(min = 22.dp), gap = 8.dp) {
-                    // Streaming in blue for a song that isn't in the library yet
-                    if (t.source == com.ipodemu.library.TrackSource.CLOUD) SleeveChip(com.ipodemu.library.TapToEar.label(t), Color(0xCC12233B), Color(0xFF6DB3FF))
+                    // where it plays from and what it is, one label in two parts, as on a song's row (4u6): gold for Hi-Res, blue while it streams, any other in the cover's own tone (4s6)
+                    val away = t.source == com.ipodemu.library.TrackSource.CLOUD
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
-                    // gold for Hi-Res, any other quality in the cover's colours, FLAC too (4s6); Jellyfin's mark is in the cover's accent on the same ground, gold beside Hi-Res (4s6)
-                    val jf = t.source == com.ipodemu.library.TrackSource.JELLYFIN
-                    val ground = if (ai.hiRes) Kit.amber else p.tone.value
-                    val fg = if (ai.hiRes) Kit.onAmber else p.toneFg.value
-                    if (main.isNotEmpty()) QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, ground, fg)
-                    // where it plays from: Jellyfin's own mark, no word (4d2)
-                    if (jf) JellyfinChip(p.main.value, if (main.isEmpty()) p.tone.value else ground, ink = fg.takeIf { ai.hiRes && main.isNotEmpty() })
+                    val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else p.toneFg.value
+                    val ground = if (away) Color(0xFF12233B) else if (ai.hiRes) SleeveGold else p.tone.value
+                    if (away) SleeveLabel("cloud", com.ipodemu.library.TapToEar.label(t), if (com.ipodemu.library.TapToEar.known(t) != null) "" else main, q, ground, Color(0xFF14181A))
+                    else if (main.isNotEmpty() || t.source == com.ipodemu.library.TrackSource.JELLYFIN)
+                        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q, ground, if (ai.hiRes) Color(0xFF14181A) else ground)
                 }
+            }
             }
             if (station != null) StationStrip(Ink)
             if (fit.chips && !live && station == null) DownloadTagLine(t, size = 13f, showNew = false)
@@ -752,6 +754,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             SignalWithSource(snap, mark, p.tone.value, size = 13f)
         }
         val heartShape = RoundedCornerShape(Kit.rButtonSmall)
+        Box(Modifier.talkLifted()) {
         // live: the heart opens a little sheet, the song on air or the station (owner, 14 Dec), as on the web
         val liveStation = if (live) com.ipodemu.library.LiveRadio.stationOf(t) else null
         if (liveStation != null) LiveHeart(liveStation, app.player.onAir?.takeIf { app.player.onAirPath == t.path }, p.toneFg.value, p.main.value,
@@ -761,6 +764,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                 .semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs"; role = Role.Button }.clickable { app.userData.toggleFavorite(t) },
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp), if (fav) p.main.value else p.toneFg.value) }
+        }
         // the shortest screens have no row of slots: More sits here, beside the heart, at no extra height
         if (onMore != null) GlassButton("More options", onMore, Kit.sizes(false).icon, Modifier.helpSpot("more")) { GlyphIcon(Glyph.MORE, Modifier.size(24.dp), Color.White) }
     }
@@ -797,10 +801,23 @@ internal fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.un
 @Composable
 private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg = bg, fg = fg)
 
-/** The quality's chip ("HI-RES 24-BIT / 48 KHZ"): the same look, words only (4j3), as on the web. */
+/** Hi-Res's ground on Now Playing: a dark gold, its words in the gold itself (as the web's). */
+private val SleeveGold = Color(0xFF423A28)
+
+/** Now Playing's one label (4u6): the sign of where it plays from in a part of its own in [q], the quality beside it, then [dim] where there is room for it whole. */
 @Composable
-private fun QualityMark(text: AnnotatedString, bg: Color, fg: Color) =
-    Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(bg) }) { FormatTag(text, bg = Color.Transparent, fg = fg) }
+private fun SleeveLabel(mark: String, main: String, dim: String, q: Color, ground: Color, signInk: Color) {
+    Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(ground) }) {
+        WholeRow(gap = 0.dp) {
+            // (a word of the label's own size gives the part its height)
+            Box(Modifier.drawBehind { drawRect(q) }.semantics { contentDescription = if (mark == "cloud") "Streaming" else "Playing from " + if (mark == "jf") "Jellyfin" else "your server" }, contentAlignment = Alignment.Center) {
+                FormatTag("\u00a0", Modifier.width(24.dp), bg = Color.Transparent); SourceSign(mark, signInk, 15.dp)
+            }
+            if (main.isNotEmpty()) FormatTag(main, bg = Color.Transparent, fg = q)
+            if (dim.isNotEmpty()) FormatTag(dim, bg = Color.Transparent, fg = q.copy(alpha = .8f))
+        }
+    }
+}
 
 // ---- the ring: the song's loudness round the play button -----------------------------------------------------------------
 

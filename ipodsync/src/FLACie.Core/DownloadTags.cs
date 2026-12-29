@@ -60,6 +60,10 @@ public static class DownloadTags
         return msg.StartsWith(DownloadingWord, StringComparison.Ordinal) ? msg : DownloadingWord + " · " + msg;
     }
 
+    /// <summary>How far a running download is, out of its stage message ("Downloading 55%..."); null while it says no number.</summary>
+    public static int? Percent(string? message) =>
+        System.Text.RegularExpressions.Regex.Match(message ?? "", @"(\d{1,3})(?:[.,]\d+)?\s?%") is { Success: true } m && int.Parse(m.Groups[1].Value) is <= 100 and var p ? p : null;
+
     /// <summary>True while a download that finished at <paramref name="finishedMs"/> counts as recent.</summary>
     public static bool IsRecent(long nowMs, long finishedMs) => AgeLabel(nowMs, finishedMs) is not null;
 

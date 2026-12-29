@@ -26,7 +26,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\IpodSync.Core\IpodSync.Core.csproj" />
-    <PackageReference Include="BouncyCastle.Cryptography" Version="2.4.0" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <TrimmerRootAssembly Include="IpodSync.Core" />
     <!-- these find their own parts by name, so they stay whole; everything else is cut to what is used -->
     <TrimmerRootAssembly Include="TagLibSharp" />

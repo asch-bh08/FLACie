@@ -1,0 +1,72 @@
+/* 4x6/4n0, the picked drawing K: a playlist's, made list's and album's cover lies behind the top of the page with the name on it, and as the page scrolls the
+   header goes up under itself until its foot is the bar: Back, the name, Play right after it, More at the far end. The header is sticky (the browser moves it);
+   flacie.js (flacie-fold) only moves the name, Play and More into the foot, by transform and opacity. Everything here is off in the old playlist look. */
+flacie-fold, .fold-shade { display: none; }
+html:not(.old-playlist) body main.content:has(header.fold-head) { --fpad: clamp(16px, 4vw, 44px); padding-top: 0 !important; padding-left: var(--fpad) !important; padding-right: var(--fpad) !important; }
+html:not(.old-playlist) body main.content .pl-page:has(> header.fold-head) { max-width: none; margin: 0; padding: 0; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fh: 320px; --fb: calc(var(--top) + 6px); --edge: max(0px, (100vw - var(--rail, 0px) - 1800px) / 2);
+  display: grid !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr repeat(5, auto); align-content: stretch !important; align-items: center !important; column-gap: 8px !important; row-gap: 0 !important;
+  position: sticky !important; top: calc(var(--fb) - var(--fh-now, var(--fh))) !important; z-index: 30; box-sizing: border-box !important; min-height: var(--fh) !important;
+  margin: 0 calc(-1 * var(--fpad)) 10px !important; padding: calc(var(--top) + 8px) var(--fpad) 8px !important; background: var(--bg) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important; isolation: isolate; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head:has(.pb-menu) { z-index: 310; }
+
+/* the cover, behind it all; it is no button (the round Play is) */
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head > :is(.pl-mosaic, .pl-cover, .cover.detail-cover) { position: absolute !important; grid-area: auto !important; z-index: -3; pointer-events: none;
+  top: 0 !important; left: calc(-1 * var(--edge)) !important; width: calc(100% + 2 * var(--edge)) !important; height: 100% !important; max-width: none !important; max-height: none !important; aspect-ratio: auto !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: hidden; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head > .pl-mosaic ~ .pl-cover { display: none !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head > .pl-mosaic { display: grid !important; grid-template: minmax(0, 1fr) minmax(0, 1fr) / 1fr 1fr; gap: 0 !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head > .pl-mosaic .cover { min-height: 0; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head > :is(.pl-mosaic, .pl-cover, .cover.detail-cover) img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 40%; border-radius: 0 !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head > .fold-shade { display: block; position: absolute; inset: 0 calc(-1 * var(--edge)); z-index: -2; background: var(--bg); opacity: 0; pointer-events: none; margin: 0 !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head::before { display: none !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head::after { content: ""; display: block !important; position: absolute; inset: 0 calc(-1 * var(--edge)); z-index: -1; pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--bg) 46%, transparent), transparent 28%, color-mix(in srgb, var(--bg) 70%, transparent) 54%, color-mix(in srgb, var(--bg) 93%, transparent) 80%, var(--bg)); }
+
+/* what stands on it, from the foot up: the name, the lines under it, then the buttons */
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head :is(h1, .pl-rename, .detail-artist, .pl-facts, .detail-facts, .k-slots) { grid-column: 1 / -1 !important; justify-self: start; min-width: 0; max-width: 100%; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head :is(h1, .pl-rename) { grid-row: 2 !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head .detail-artist { grid-row: 3 !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head :is(.pl-facts, .detail-facts) { grid-row: 4 !important; color: color-mix(in srgb, var(--ink) 88%, var(--bg)) !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head .k-slots { grid-row: 6 !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head h1 { font-size: 30px !important; line-height: 1.06 !important; margin: 0 !important; padding: 0 0 2px !important; display: block !important; overflow: visible !important; -webkit-line-clamp: none !important; transform-origin: 0 0; text-shadow: 0 1px 10px color-mix(in srgb, var(--bg) 80%, transparent) !important; justify-self: start; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head.name-l h1 { font-size: 26px !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head.name-xl h1 { font-size: 22px !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head .page-buttons { grid-row: 5 !important; grid-column: 1 !important; justify-self: start; padding: 4px 0 0 !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head .pb-play.pb-play.pb-play.pb-play { position: relative !important; left: auto !important; top: auto !important; grid-row: 5 !important; grid-column: 2 !important; justify-self: end; width: 64px !important; height: 64px !important; margin: 4px 0 0 !important; box-shadow: 0 2px 14px #0006 !important; z-index: 2; transform-origin: 0 0; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head .pb-play::before { display: none !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons .pb-sq { transform-origin: 0 0; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons .pb-more { position: static !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons .pb-menu { left: auto; right: var(--fpad); top: calc(100% + 4px); }
+
+/* a phone: the header runs up behind the top bar, which keeps only Back (and the song's chip), and the folded bar is where the top bar was */
+@media (max-width: 760px) {
+  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fb: var(--top); margin-top: calc(-1 * var(--top)) !important; }
+  html:not(.old-playlist) body:has(main header.fold-head) .topbar.topbar { background: transparent !important; border-color: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; pointer-events: none; }
+  html:not(.old-playlist) body:has(main header.fold-head) .topbar :is(button, a, .top-account > *, .chm) { pointer-events: auto; }
+  html:not(.old-playlist) body:has(main header.fold-head) .topbar .top-search { display: none !important; }
+  html:not(.old-playlist).fold-done body:has(main header.fold-head) .topbar .avatar-btn:not([aria-expanded="true"]) { visibility: hidden; }
+}
+@media (max-width: 340px) { html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fh: 288px; }
+  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head h1 { font-size: 26px !important; }
+  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head.name-xl h1 { font-size: 20px !important; }
+}
+/* a PC and a tablet: under the top bar, the name large, Play first and the three icons beside it; the four covers side by side */
+@media (min-width: 761px) {
+  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fh: 340px; --fb: calc(var(--top) + 76px); grid-template-columns: auto minmax(0, 1fr); column-gap: 24px !important; padding-bottom: 20px !important; }
+  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head > .pl-mosaic { grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); }
+  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head h1 { font-size: 60px !important; line-height: 1 !important; }
+  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head.name-l h1 { font-size: 48px !important; }
+  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head.name-xl h1 { font-size: 38px !important; }
+  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head .page-buttons { grid-column: 2 !important; padding: 8px 0 0 !important; }
+  html:not(.old-playlist) body main.content header.fold-head.fold-head .pb-play.pb-play.pb-play.pb-play { grid-column: 1 !important; justify-self: start; margin-top: 8px !important; }
+}
+html body main.content header.fold-head.fold-head .page-buttons:has(.pb-menu) { position: static !important; }
+/* the name and the small cover-and-Play of the top bar are the folded header's now */
+html:not(.old-playlist) body:has(main header.fold-head) .topbar :is(.frame-title, .pc-bar) { display: none !important; }
+/* (the older header's own moves and places stay off here: moves.css shrinks a page's cover and Play on scroll, and puts a made list's Add under everything) */
+html body main.content header.fold-head.fold-head.fold-head > :is(.pl-mosaic, .pl-cover, .cover.detail-cover), html body main.content header.fold-head.fold-head.fold-head .pb-play.pb-play.pb-play { animation: none !important; transition: none !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head:has(.detail-slots) { padding-bottom: 8px !important; min-height: var(--fh) !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head .detail-text > .detail-slots { position: static !important; margin: 6px 0 0 !important; }
+/* (in the bar Play stands over the icons' row: the row's empty room takes no press, its buttons and More's card do) */
+html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons { pointer-events: none; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons > * { pointer-events: auto; }

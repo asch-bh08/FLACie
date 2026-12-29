@@ -17,8 +17,9 @@ else
 {
     <PageTitle>@m.Name · FLACie</PageTitle>
     <Frame Title="@m.Name" Hero="true"><Actions><PageCBar Songs="songs" Context="@m.Name" ArtKey="@m.ArtKey" /></Actions></Frame>
-    <header class="detail-head page-c page-album @PageBand.Of(0, m.Name)" @ref="headEl">
-        <Cover ArtKey="@m.ArtKey" Class="detail-cover" />
+    <header class="detail-head page-c page-album fold-head @PageBand.Of(0, m.Name)" @ref="headEl">
+        <span class="fold-shade" aria-hidden="true"></span><flacie-fold hidden></flacie-fold>
+        <Cover ArtKey="@m.ArtKey" Class="detail-cover" Full="true" Eager="true" />
         <div class="detail-text">
             <h1 class="k-title">@Title(m.Name)</h1>
             @if (m.Id.StartsWith("foryou:") && m.Subtitle.Length > 0) { <p class="detail-artist made-sub">@m.Subtitle</p> }

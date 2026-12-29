@@ -1,4 +1,4 @@
-@inherits UserComponent
+﻿@inherits UserComponent
 @implements IDisposable
 @*
     The full-screen player, "Living Sleeve". The cover sets the colours of the whole screen (flacie.npAccent); it stands still on
@@ -48,7 +48,7 @@
                         @if (LiveRadio.IsLive(t))
                         {
                             @* the station's logo on its colour, its first letter under it when there is none or it won't load (owner, 13 Dec: "no cover") *@
-                            <span class="np-cover np-station" style="--rt-h:@(Math.Abs(t.Title.GetHashCode()) % 360)"><span class="np-station-initial" aria-hidden="true">@(t.Title.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span>@if (LiveRadio.Logo(t) is { } logo) { <img src="@logo" alt="" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }</span>
+                            <span class="np-cover np-station"><StationPictureView Name="@t.Title" Genre="@t.Genre" Logo="@LiveRadio.Logo(t)" /></span>
                             @* the song's own cover over the logo; a picture that won't load leaves the logo showing, not a blank note (1a5) *@
                             @if (OnAirArt(t) is { } oa) { <Cover @key="oa" ArtKey="@oa" Class="np-cover np-onair" Full="true" /> }
                         }
@@ -653,8 +653,7 @@
     // a station's own logo (the browser fetches it), else its first letter on its colour (owner, 13 Dec: "…")
     RenderFragment StationLogo(Track st) => __builder =>
     {
-        <span class="radio-q-initial" style="--rt-h:@(Math.Abs(st.Title.GetHashCode()) % 360)" aria-hidden="true">@(st.Title.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span>
-        @if (LiveRadio.Logo(st) is { } lg) { <img src="@lg" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }
+        <StationPictureView Name="@st.Title" Genre="@st.Genre" Logo="@LiveRadio.Logo(st)" />
     };
     /// <summary>Up next's line at the foot: a station is its logo and its short name, never a blank cover and a cut-off "Live radio · United K".</summary>
     RenderFragment PeekOf(Track n) => LiveRadio.IsLive(n)

@@ -1,0 +1,13 @@
+@using FLACie.Core
+@* A station's picture, the same everywhere (4v7): the drawn one, and over it a DAB station's own picture when that is roughly square and large
+   enough (measured as it loads: StationPicture.OwnFits). The phone's is player/StationPicture.kt. *@
+<span class="station-pic @Class" data-station-art>
+    @((MarkupString)StationPicture.Svg(Name, Genre))
+    @if (Logo is { Length: > 0 }) { <img @key="Logo" class="station-own" src="@Logo" alt="" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth>=96&&this.naturalHeight>=96&&Math.abs(this.naturalWidth/this.naturalHeight-1)<=.1)this.classList.add('ok')" /> }
+</span>
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public string Genre { get; set; } = "";
+    [Parameter] public string? Logo { get; set; }
+    [Parameter] public string Class { get; set; } = "";
+}

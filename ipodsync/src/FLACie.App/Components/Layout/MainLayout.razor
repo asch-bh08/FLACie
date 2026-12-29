@@ -21,8 +21,11 @@
             @if (AppHost.Server) { <a href="/devices" data-help="devices" class="rail-tab @On("Devices")"><Icon Name="devices" />Devices</a> }
             <a href="/settings" data-help="settings" class="@On("Settings")"><Icon Name="settings" />Settings</a>
         </div>
+        @* on a PC one menu of three cards, each kind in its own: Listen, Play it, Set up, with Settings among its own kind (4w2, picks A and B; design-i.css puts each in its place) *@
         <div class="rail-group rail-extra">
-            <p class="rail-label">More</p>
+            <p class="rail-label rl-listen">Listen</p>
+            <p class="rail-label rl-play">Play it</p>
+            <p class="rail-label rl-setup">Set up</p>
             <NavLink href="/radio" data-help="radio"><Icon Name="radio" />Radio</NavLink>
             @* Connect and Jams need the server; the phone app leaves them out *@
             @if (AppHost.Server) { <NavLink href="/jam" data-help="jam"><Icon Name="jam" />Jam</NavLink> }

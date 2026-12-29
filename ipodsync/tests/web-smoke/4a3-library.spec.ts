@@ -29,7 +29,7 @@ const look = (page: Page) => page.evaluate(() => {
   const small = lead ? [...lead.children].map((c) => box(c.querySelector('.lib-cover-pic')!)) : [];
   return { holes, cut, side: document.documentElement.scrollWidth - innerWidth, liked: Math.round(liked.height), beside: liked.right <= yours.left, level: Math.round(liked.bottom - yours.bottom),
     pics: all('.lib-pic').length, icons: all('.lib-tile .lib-glyph').length, big: lead ? Math.round(box(card).width) : 0, bigH: lead ? Math.round(box(card).height) : 0, small: small.map((b) => Math.round(b.width)), rows: new Set(small.map((b) => Math.round(b.top))).size,
-    gap: lead ? Math.round(box(lead).right - Math.max(...[...lead.children].map((c) => box(c).right))) : 0, foot: lead && innerWidth > 760 ? Math.round(Math.max(...[...lead.children].map((c) => box(c).bottom)) - box(card).bottom) : 0,
+    gap: lead ? Math.round(box(lead).right - Math.max(...[...lead.children].map((c) => box(c).right))) : 0, foot: lead && innerWidth >= 1280 ? Math.round(Math.max(...[...lead.children].map((c) => box(c).bottom)) - box(card).bottom) : 0,
     square: small.every((b) => Math.abs(b.width - b.height) < 2), ends: Math.round(box(document.querySelector('.lib-section')!).bottom - box(document.querySelector('.lib-top')!).top) };
 });
 
@@ -47,7 +47,7 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
   }
   expect(bad.join('\n')).toBe('');
   // a name is never shaved at its foot: the big one's g and y went 2 px past their box; an everyday name of three lines lost its last one on a phone (24 Dec)
-  for (const w of [1440, 390, 360, 320]) { await page.setViewportSize({ width: w, height: 900 }); expect(await page.evaluate(() => [...document.querySelectorAll('.lib-cover .card-title')].filter((e) => e.scrollHeight > e.clientHeight + 1 && !/Very Long/.test(e.textContent!)).map((e) => `${e.textContent} ${e.scrollHeight - e.clientHeight}`))).toEqual([]); }
+  for (const w of [1440, 390, 360, 320]) { await page.setViewportSize({ width: w, height: 900 }); expect(await page.evaluate(() => [...document.querySelectorAll('.lib-cover .card-title, .lib-lead-name, .lib-lead-sub')].filter((e) => e.scrollHeight > e.clientHeight + 1 && !/Very Long/.test(e.textContent!)).map((e) => `${e.textContent} ${e.scrollHeight - e.clientHeight}`))).toEqual([]); }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('.lib-liked').click(); await expect(page).toHaveURL(/\/favorites$/); await page.goBack();
   await page.locator('main:not(.kept-page) .lib-lead-open').click({ position: { x: 20, y: 20 } }); await expect(page).toHaveURL(/\/playlist\/li/);
@@ -55,11 +55,11 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
 
 // 4n5 (29 Dec, pick A): the card's cover is the first song's, whole; Shuffle changes it and Play starts exactly the order shown
 test('4n5: the first playlist plays what its card shows, in order and shuffled', async ({ page }) => {
-  test.setTimeout(90_000); await seed(true); await page.setViewportSize({ width: 1440, height: 900 }); await open(page);
+  test.setTimeout(90_000); await seed(true); await page.setViewportSize({ width: 1680, height: 900 }); await open(page);
   const card = page.locator('main:not(.kept-page) .lib-lead'), sub = card.locator('.lib-lead-sub'), next = card.locator('.lib-lead-next b'), playing = () => page.evaluate(() => navigator.mediaSession.metadata?.title ?? '');
-  const c = (await card.locator('.lib-lead-cover .cover').boundingBox())!; expect(Math.abs(c.width - c.height)).toBeLessThan(2); await expect(next).toHaveCount(3);
-  await card.getByRole('button', { name: /^Play Late/ }).click(); const first = (await sub.innerText()).replace('Starts with ', ''); await expect.poll(playing).toBe(first);
-  await card.getByRole('button', { name: /^Pause Late/ }).click(); await expect(card.getByRole('button', { name: /^Play Late/ })).toBeVisible();
+  await expect(card.locator('.lib-lead-cover .cover')).toBeVisible({ timeout: 20_000 }); await expect.poll(async () => { const c = await card.locator('.lib-lead-cover .cover').boundingBox(); return c ? Math.abs(c.width - c.height) < 2 && c.width > 200 : null; }).toBe(true); await expect(next).toHaveCount(3);
+  await card.getByRole('button', { name: /^Play Best/ }).click(); const first = (await sub.innerText()).replace('Starts with ', ''); await expect.poll(playing).toBe(first);
+  await card.getByRole('button', { name: /^Pause Best/ }).click(); await expect(card.getByRole('button', { name: /^Play Best/ })).toBeVisible();
   const before = await next.allInnerTexts(); await card.getByRole('button', { name: /^Shuffle/ }).click(); await expect(card.getByRole('button', { name: /^Shuffle/ })).toHaveAttribute('aria-pressed', 'true'); await expect.poll(() => next.allInnerTexts()).not.toEqual(before);
   const second = await next.first().innerText(); await next.first().click(); await expect.poll(playing).toBe(second);
 });
@@ -73,8 +73,8 @@ test('4a3: an account with nothing yet: words and icons, no empty covers', async
 
 // 24 Dec: an everyday name lost its last line on a phone when the account had only a few playlists (another spec's playlist showed it now and then)
 for (const n of [1, 2, 3, 4]) test(`4a3: with ${n} playlists every name is whole, a phone and a PC`, async ({ page }) => {
-  await seed(true, Array.from({ length: n }, (_, i) => `Best of Aurora Vale ${i + 2}`)); await page.setViewportSize({ width: 360, height: 780 }); await open(page); await expect(page.locator('.lib-cover')).toHaveCount(n, { timeout: 20_000 });
+  await seed(true, Array.from({ length: n }, (_, i) => `Best of Aurora Vale ${i + 2}`)); await page.setViewportSize({ width: 360, height: 780 }); await open(page); await expect(page.locator('.lib-lead')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.lib-cover')).toHaveCount(n - 1);
   const bad: string[] = [];
-  for (const w of [1440, 820, 390, 360, 320]) { await page.setViewportSize({ width: w, height: 780 }); await page.waitForTimeout(500); bad.push(...await page.evaluate((w) => [...document.querySelectorAll<HTMLElement>('.lib-cover .card-title')].filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => `${w}: ${e.textContent} ${e.clientWidth} wide, ${e.scrollHeight} of ${e.clientHeight}, ${getComputedStyle(e).fontSize}/${getComputedStyle(e).lineHeight}`), w)); }
+  for (const w of [1440, 820, 390, 360, 320]) { await page.setViewportSize({ width: w, height: 780 }); await page.waitForTimeout(500); bad.push(...await page.evaluate((w) => [...document.querySelectorAll<HTMLElement>('.lib-cover .card-title, .lib-lead-name, .lib-lead-sub')].filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => `${w}: ${e.textContent} ${e.clientWidth} wide, ${e.scrollHeight} of ${e.clientHeight}, ${getComputedStyle(e).fontSize}/${getComputedStyle(e).lineHeight}`), w)); }
   expect(bad).toEqual([]);
 });

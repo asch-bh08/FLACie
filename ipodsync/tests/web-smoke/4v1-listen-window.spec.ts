@@ -5,7 +5,7 @@ import { signIn } from './sharp-helpers';
 test.use({ locale: 'en-GB' });
 
 for (const [w, h] of [[1440, 900], [1024, 768], [390, 844], [320, 640]] as const)
-  test(`the listening window fills the screen on Home and on a scrolled page (${w}x${h})`, async ({ page }) => {
+  test(`the listening panel opens under Search, whole, on Home and on a scrolled page (${w}x${h})`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -21,7 +21,10 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844], [320, 640]] as const
       await expect(box).toBeVisible(); await page.waitForTimeout(500);
       const b = (await box.boundingBox())!; console.log(`4v1 ${w}x${h} ${at}: ${JSON.stringify(b)}`);
       if (!down) await page.screenshot({ path: `test-results/shots/4v1-${w}.png` });
-      expect(b.height, at).toBeGreaterThanOrEqual(h - 1); expect(b.width, at).toBeGreaterThanOrEqual(w - 20);
-      await box.getByRole('button', { name: 'Close' }).click(); await expect(box).toHaveCount(0);
+      const f = (await page.locator('.topbar .top-search').boundingBox())!;
+      expect(b.y, at).toBeGreaterThanOrEqual(f.y + f.height); expect(b.y - f.y - f.height, at).toBeLessThan(24); expect(b.x, at).toBeGreaterThanOrEqual(0); expect(b.x + b.width, at).toBeLessThanOrEqual(w); expect(b.y + b.height, at).toBeLessThan(h);
+      expect(await box.evaluate((e) => [...e.querySelectorAll('button, p')].filter((x) => (x as HTMLElement).offsetWidth && x.scrollWidth > (x as HTMLElement).clientWidth + 1).map((x) => x.textContent)), at).toEqual([]);
+      await expect(box.getByRole('button', { name: 'Microphone' })).toHaveAttribute('aria-pressed', 'true'); await expect(box.getByRole('button', { name: 'Stop' })).toBeInViewport();
+      await box.getByRole('button', { name: 'Close', exact: true }).click(); await expect(box).toHaveCount(0);
     }
   });

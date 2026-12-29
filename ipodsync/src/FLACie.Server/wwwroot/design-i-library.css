@@ -120,8 +120,8 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 @media (hover: hover) { .lib-liked:hover .cover img { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .lib-liked-covers .cover img { transition: none; } .lib-liked:hover .cover img { transform: none; } }
 @media (min-width: 761px) {
-  .lib-shelf { --s: 108px; grid-template-columns: minmax(0, 1fr) fit-content(50%); align-items: stretch; } .lib-shelf:not(:has(.lib-covers)) { grid-template-columns: minmax(0, 1fr); } .lib-covers.lead { gap: 14px; }
-  .lib-lead { grid-template-columns: minmax(0, calc(var(--big) - 32px)) minmax(0, 1fr); padding: 16px; gap: 20px; } .lib-lead-name { font-size: 28px; } .lib-covers .lib-cover .card-title { -webkit-line-clamp: 2; }
+  .lib-shelf { --s: 108px; } .lib-covers.lead { gap: 14px; grid-auto-columns: minmax(var(--s), 184px); }
+  .lib-lead:has(.lib-lead-next) { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); } .lib-lead { grid-template-columns: 200px minmax(0, 1fr); padding: 16px; gap: 20px; } .lib-lead-name { font-size: 28px; } .lib-lead-next { display: block; } .lib-covers .lib-cover .card-title { -webkit-line-clamp: 2; }
   .lib-tiles.lib-yours { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lib-tiles.lib-yours.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .lib-yours.five > * { grid-column: span 2; } .lib-tiles.lib-yours.five > :nth-last-child(-n+2) { grid-column: span 3; }
 }
@@ -131,5 +131,13 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
   .lib-tiles.lib-yours { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1600px) and (min-height: 900px) { .lib-pic { width: 60px; height: 60px; } .lib-shelf { --s: 140px; } }
-@media (min-width: 761px) and (max-width: 1099px) { .lib-lead { grid-template-columns: minmax(0, 44%) minmax(0, 1fr); } }
-@media (min-width: 1360px) { .lib-lead:has(.lib-lead-next) { grid-template-columns: minmax(0, calc(var(--big) - 32px)) minmax(150px, 1fr) minmax(150px, 1fr); } .lib-lead-next { display: block; } .lib-shelf { grid-template-columns: minmax(0, 1fr) fit-content(40%); } }
+/* a wide page: the card beside the others, as high as their two rows */
+@media (min-width: 1280px) {
+  .lib-covers.lead { grid-auto-columns: var(--s); } .lib-shelf:has(.lib-covers) { grid-template-columns: minmax(0, 1fr) fit-content(50%); align-items: stretch; }
+  .lib-shelf:has(.lib-covers) .lib-lead, .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) { grid-template-columns: minmax(0, calc(var(--big) - 32px)) minmax(170px, 1fr); }
+  .lib-shelf:has(.lib-covers) .lib-lead-next { display: none; }
+}
+@media (min-width: 1400px) { .lib-shelf:has(.lib-covers) { grid-template-columns: minmax(0, 1fr) fit-content(40%); } }
+@media (min-width: 1600px) {
+  .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) { grid-template-columns: minmax(0, calc(var(--big) - 32px)) minmax(0, 1fr) minmax(0, 1fr); } .lib-shelf:has(.lib-covers) .lib-lead-next { display: block; }
+}

@@ -5,18 +5,24 @@
 @inherits UserComponent
 @inject IJSRuntime Js
 @inject Toasts Toast
-<button type="button" class="@Class" data-help="listen" aria-label="What's this song?" title="What's this song?" @onclick="() => Open(false)"><Icon Name="wave" Size="@Size" /></button>
+<button type="button" class="@Class" data-help="listen" aria-label="What's this song?" title="What's this song?" aria-expanded="@(open ? "true" : "false")" @onclick="Press"><Icon Name="wave" Size="@Size" /></button>
 @if (open)
 {
+    @* a panel under the search field (4v1, 29 Dec, pick B): what to listen to at its top, then what was heard, in the same place *@
+    <button type="button" class="scrim rec-scrim" aria-label="Close What's this song?" @onclick="Close"></button>
     <div class="rec-full" role="dialog" aria-modal="true" aria-label="What's this song?" tabindex="-1" @ref="box" @onkeydown="Key" style="@(Found is { } f && f.ArtKey is { } ak ? "--rec-art:url('/art/" + Uri.EscapeDataString(CoverOverrides.Map(ak)!) + "')" : "")">
         <div class="rec-top">
-            <h1 class="rec-head">What's this <i>song?</i></h1>
+            <div class="rec-from" role="group" aria-label="What to listen to">
+                <button type="button" aria-pressed="@(!humming && !tab ? "true" : "false")" @onclick="() => Open(false)"><Icon Name="mic" Size="18" />Microphone</button>
+                <button type="button" class="rec-pc" aria-pressed="@(!humming && tab ? "true" : "false")" title="Listen to what a browser tab plays, with headphones in too" @onclick="() => Open(true)"><Icon Name="devices" Size="18" />This computer</button>
+                <button type="button" aria-pressed="@(humming ? "true" : "false")" @onclick="Hum"><Icon Name="note" Size="18" />Hum it</button>
+            </div>
             <button type="button" class="icon-btn" aria-label="Close" @onclick="Close"><Icon Name="x" Size="22" /></button>
         </div>
         @if (state == "hum")
         {
             @* hum to search (queue 1b5): the tune, in any key and at any speed, matched against the tune of every song *@
-            <div class="rec-bars" aria-hidden="true">@foreach (var l in levels) { <i style="transform:scaleY(@((0.06 + l * 0.94).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))"></i> }</div>
+            <div class="rec-bars" aria-hidden="true">@foreach (var l in Bars) { <i style="transform:scaleY(@((0.06 + l * 0.94).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))"></i> }</div>
             <p class="rec-big">@(humTicks >= 120 ? "Finding the tune…" : "Hum or sing the tune…")</p>
             <p class="rec-sub">About 12 seconds. The key and the speed don't matter.</p>
             <div class="rec-actions"><button type="button" class="k-btn" @onclick="Close">Stop</button></div>
@@ -37,12 +43,10 @@
         }
         else if (state is "listen" or "check")
         {
-            <div class="rec-bars" aria-hidden="true">@foreach (var l in levels) { <i style="transform:scaleY(@((0.06 + l * 0.94).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))"></i> }</div>
+            <div class="rec-bars" aria-hidden="true">@foreach (var l in Bars) { <i style="transform:scaleY(@((0.06 + l * 0.94).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))"></i> }</div>
             <p class="rec-big">@(state != "listen" ? "Checking your library…" : round <= 1 ? "Listening…" : "Not sure yet, still listening…")</p>
-            <p class="rec-sub">@(round <= 1 ? "Hold it near the music. It stops by itself as soon as it's sure, often in a few seconds." : "It stops as soon as it's sure, at most 30 seconds.")</p>
-            <div class="rec-actions"><button type="button" class="k-btn" @onclick="Close">Stop listening</button></div>
-            @if (state == "listen" && !tab) { <button type="button" class="rec-link" @onclick="() => Open(true)">Headphones in? Listen to a browser tab's sound instead</button> }
-            @if (state == "listen") { <button type="button" class="rec-link" @onclick="Hum">No music playing? Hum or sing it instead</button> }
+            <p class="rec-sub">@(round <= 1 ? "Hold it near the music. It stops by itself." : "It stops as soon as it's sure, at most 30 seconds.")</p>
+            <div class="rec-actions"><button type="button" class="k-btn" @onclick="Close">Stop</button></div>
         }
         else if (error is { } e) { <p class="rec-big">@e</p>@if (e.Contains("microphone")) { <p class="rec-sub">Allow it for this site in your browser, then try again.</p> }<button type="button" class="k-btn primary" @onclick="() => Open(tab)">Try again</button> }
         else if (!ready) { <p class="rec-big">Still learning your library</p><p class="rec-sub">@done of @total songs so far. It does this once, in the background.</p> }
@@ -81,7 +85,10 @@
 @code {
     [Parameter] public string Class { get; set; } = "icon-btn";
     [Parameter] public int Size { get; set; } = 18;
-    bool open, tab, ready = true;
+    bool open, tab, humming, ready = true;
+    // the row of bars is there from the first moment, low until something is heard; the newest at the right
+    IEnumerable<double> Bars => Enumerable.Repeat(0.0, Math.Max(0, 40 - levels.Count)).Concat(levels);
+    Task Press() { if (!open) return Open(false); Close(); return Task.CompletedTask; }
     string state = "";
     string? error;
     readonly List<double> levels = [];
@@ -106,7 +113,7 @@
     async Task Open(bool fromTab)
     {
         var mine = ++turn;
-        open = true; focusBox = true; tab = fromTab; state = "listen"; hummed = null; humError = null; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); ready = true; round = 1; heardFrom = null; goes.Clear();
+        open = true; focusBox = true; humming = false; tab = fromTab; state = "listen"; hummed = null; humError = null; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); ready = true; round = 1; heardFrom = null; goes.Clear();
         StateHasChanged();
         using var ear = DotNetObjectReference.Create(new Ear(this, mine));
         // quick checks (owner, 7 Dec: "…"): the browser keeps recording and asks every 2.5 s with what it has heard so far; each answer
@@ -153,7 +160,7 @@
     async Task Hum()
     {
         var mine = ++turn;
-        open = true; state = "hum"; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); hummed = null; humError = null; humTicks = 0;
+        open = true; humming = true; state = "hum"; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); hummed = null; humError = null; humTicks = 0;
         StateHasChanged();
         using var ear = DotNetObjectReference.Create(new Ear(this, mine));
         string? json = null;

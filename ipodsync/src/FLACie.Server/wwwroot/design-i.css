@@ -254,7 +254,7 @@ section.set[hidden] { display: none !important; }
   .rail .rl-play { order: 10; } .rail a[href="/devices"] { order: 11; } .rail a[href="/jam"] { order: 12; } .rail a[href="/car"] { order: 13; }
   .rail .rl-setup { order: 20; } .rail a[href="/import"] { order: 21; } .rail a[href="/headphones"] { order: 22; } .rail a[href="/settings"] { order: 23; } .rail a[href="/dashboard"] { order: 24; }
   .app:not(.full):not(.collapsed) .rail { --card: color-mix(in srgb, var(--ink) 5%, transparent); padding-right: 12px; }
-  .app:not(.full):not(.collapsed) .rail-label { margin: 10px 0 0; padding: 10px 14px 4px; background: var(--card); border-radius: 16px 16px 0 0; font: 600 var(--k-type-small, 12.5px)/1.3 var(--sans); letter-spacing: 0; text-transform: none; flex: none; }
+  .app:not(.full):not(.collapsed) .rail-label { margin: 10px 0 0; padding: 10px 14px 4px; background: var(--card); border-radius: 16px 16px 0 0; font: 600 13px/1.3 var(--sans); letter-spacing: 0; text-transform: none; flex: none; }
   .app:not(.full):not(.collapsed) .rail .rl-listen { margin-top: 0; }
   .app:not(.full):not(.collapsed) .rail a { position: relative; z-index: 0; flex: none; padding: 8px 20px; border-radius: 0; background: var(--card); }
   .app:not(.full):not(.collapsed) .rail a::before { content: ""; position: absolute; inset: 0 6px; z-index: -1; border-radius: 12px; }

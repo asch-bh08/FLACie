@@ -27,7 +27,7 @@ test('the playing song is lit in the list', async ({ page }) => {
   // Home's song rows are drawn the same: the bars before the name, that breath of colour, the one label at the right (they kept a lit row of their own, 28 Dec)
   const again = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 });
   await page.goto('/'); await again; await page.waitForTimeout(800);
-  await page.locator('.pick').first().click();
+  await page.locator('.mood-tile').first().click(); await page.locator('section.shelf .pick').first().click();   // (a mood's songs: the rows Home always has)
   const pick = page.locator('.pick.now').first();
   await expect(pick.locator('b .s-eq i')).toHaveCount(4, { timeout: 15_000 }); await expect(pick.locator('> .s-lb')).toBeVisible();
   const home = await pick.evaluate((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(), l = e.querySelector('.s-lb')!.getBoundingClientRect(); return { ground: s.backgroundColor, glow: s.backgroundImage.includes('radial-gradient'), inside: l.right <= r.right + 1, row: getComputedStyle(e.querySelector('.s-lb')!).flexDirection }; });

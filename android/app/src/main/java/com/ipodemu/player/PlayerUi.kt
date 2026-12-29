@@ -2980,10 +2980,15 @@ private fun MadeScreen(d: Screen.Made, nav: PlayerNav, snap: PlayerSnap) {
         try { full = withContext(Dispatchers.IO) { web.made(d.id) }.also { com.ipodemu.library.MadeLists.opened[d.id] = it }; failed = false }
         catch (e: Exception) { android.util.Log.w("FLACie", "made list failed: ${e.message}"); failed = full == null }
     }
-    val tracks = remember(full, libRev) { full?.tracks.orEmpty().mapNotNull { p -> lib.resolve(p.path ?: "", p.title to p.artist) }.distinctBy { it.path } }
-    // a list from outside (Spotify's, Deezer's...): the songs the phone lacks, greyed with Download, as an imported playlist shows them
-    val missing = remember(full, libRev) { full?.let { f -> com.ipodemu.library.MadeLists.missing(f) { p -> lib.resolve(p.path ?: "", p.title to p.artist) != null } } ?: emptyList() }
     val outside = com.ipodemu.library.MadeLists.isOutside(d.id)
+    val online = rememberOnline()
+    // a list from outside (Spotify's, Deezer's...) whole and in its order, as the web's (4x8): a song that is no file here plays like the rest; with no way to reach
+    // it, it keeps its row at the list's end
+    val tracks = remember(full, libRev, online) {
+        val other = if (outside) otherSongs(app) else null
+        com.ipodemu.library.MadeLists.whole(full?.tracks.orEmpty(), { p -> lib.resolve(p.path ?: "", p.title to p.artist) }, { p -> other?.invoke(com.ipodemu.library.RadioStations.Song(p.title, p.artist, p.durationMs)) })
+    }
+    val missing = remember(full, libRev, online) { if (outside && otherSongs(app) != null) emptyList() else full?.let { f -> com.ipodemu.library.MadeLists.missing(f) { p -> lib.resolve(p.path ?: "", p.title to p.artist) != null } } ?: emptyList() }
     val art = tracks.firstNotNullOfOrNull { it.artKey }
     BackdropArt(nav, art)
     val title = full?.name ?: d.name
@@ -2997,7 +3002,7 @@ private fun MadeScreen(d: Screen.Made, nav: PlayerNav, snap: PlayerSnap) {
         }
         SongList(tracks, nav, snap, showArt = false, numbered = true, missing = missing, header = {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                DetailHeader(art, title, full?.subtitle.orEmpty(), info, tracks, nav, null, if (outside) "Playlist · ${com.ipodemu.library.MadeLists.source(d.id)}" else "Made for you", null)
+                DetailHeader(art, title, full?.subtitle.orEmpty(), info, tracks, nav, null, if (outside) "Playlist" else "Made for you", null)
                 DesignChip(if (added) "Added to my playlists" else if (saving) "Adding…" else "Add to my playlists", added, {
                     if (!added && !saving) {
                         saving = true
@@ -4202,7 +4207,7 @@ private fun ListRow(lists: List<com.ipodemu.library.MadeLists.Summary>, nav: Pla
 @Composable
 private fun ListCard(m: com.ipodemu.library.MadeLists.Summary, app: com.ipodemu.App, nav: PlayerNav, unfocus: () -> Unit) {
     val cover = m.first?.let { f -> app.library.resolve(f.path ?: "", f.title to f.artist)?.artKey }
-    val what = if (com.ipodemu.library.MadeLists.isOutside(m.id)) "playlist from ${com.ipodemu.library.MadeLists.source(m.id)}" else "playlist for you"
+    val what = if (com.ipodemu.library.MadeLists.isOutside(m.id)) "playlist" else "playlist for you"
     SearchCover(cover, m.name, m.subtitle, "${m.name}, $what. ${m.subtitle}", picture = m.picture, shape = ResultShape.LIST) { unfocus(); nav.push(Screen.Made(m.id, m.name)) }
 }
 

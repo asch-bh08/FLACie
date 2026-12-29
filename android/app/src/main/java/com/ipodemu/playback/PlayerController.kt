@@ -436,7 +436,20 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private var swapFade = 1f
     private var swapGain = 1f
     private var swappedPath: String? = null
-    private fun applyOutputVolume() { exo.volume = Loudness.output(volume, fade * xfade * duck * micHold * swapFade * swapGain, loud) }
+    private fun applyOutputVolume() { exo.volume = Loudness.output(volume, fade * xfade * duck * micHold * swapFade * swapGain, loud); quietLift() }
+    /** A quiet song near full volume gets the rest from the phone's loudness effect (4x9): made the first time one needs it, off again for the others. */
+    private var lift: android.media.audiofx.LoudnessEnhancer? = null
+    private var liftOf = 0
+    private var liftMb = 0
+    private fun quietLift() {
+        val session = exo.audioSessionId; val mb = if (current?.let(LiveRadio::isLive) == true) 0 else Loudness.liftMb(volume, loud)
+        if (mb == liftMb && (session == liftOf || mb == 0) || session <= 0) return
+        try {
+            if (session != liftOf) { lift?.release(); lift = null; liftOf = session }
+            if (mb > 0) (lift ?: android.media.audiofx.LoudnessEnhancer(session).also { lift = it }).let { it.setTargetGain(mb); it.enabled = true } else lift?.enabled = false
+        } catch (_: Exception) { lift = null }
+        liftMb = mb
+    }
     /** 0 while the mic listens and the DJ works on a request (owner, 25 Nov: "…"): the music is
      *  paused then too, and this keeps it silent even if something starts it (a car's play, a stream retry). Let go by itself after a minute. */
     private var micHold = 1f
@@ -1240,7 +1253,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             }
             // a call or another app's sound holds the music back (focus lost for a while): the DJ, which has no focus of its own, stops too
             override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) { if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) djVoice?.stop() }
-            override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEq() }
+            override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEq(); quietLift() }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 android.util.Log.w("FLACie", "playback error at ${exo.currentPosition}ms: ${error.errorCodeName}", error)
                 // a network error (2000s: IO): the line is weak or gone, and what is shown and streamed next follows that

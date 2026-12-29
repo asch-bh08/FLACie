@@ -32,6 +32,9 @@ object MadeLists {
     fun isOutside(id: String) = id.startsWith("web:")
     fun source(id: String) = when (id.split(':').getOrNull(1)) { "spotify" -> "Spotify"; "deezer" -> "Deezer"; "soundcloud" -> "SoundCloud"; "youtube" -> "YouTube"; else -> "FLACie" }
 
+    /** A list whole and in its order: the phone's own song where it has one ([mine]), else the song as it is heard from outside ([other], null: left out). */
+    fun whole(songs: List<RecPick>, mine: (RecPick) -> Track?, other: (RecPick) -> Track?): List<Track> = songs.mapNotNull { mine(it) ?: other(it) }.distinctBy { it.path }
+
     /** The songs of an opened list the phone doesn't have, in the list's order, as (title, artist): shown greyed with Download. */
     fun missing(f: Full, have: (RecPick) -> Boolean): List<Pair<String, String>> = f.tracks.filterNot(have).map { it.title to it.artist }
 

@@ -5,13 +5,9 @@
 @* a ready-made playlist found by Search ("2010s", "Rock", "Best of ..."), owner 2 Nov: play it as it is, or keep a copy among your own playlists *@
 @{
     var m = List(); var songs = m is null ? [] : m.Paths.Select(Lib.ByPath).OfType<Track>().ToList();
-    // a list from outside: every song in its order, the ones the library lacks greyed in their place, "Not downloaded yet" until fetched (owner, 12 Nov)
-    IReadOnlyList<FLACie.Server.WaitingSong>? waiting = null;
-    if (m is not null && web is { Tracks.Count: > 0 })
-    {
-        var (inOrder, wait) = FLACie.Server.ImportRows.BuildWeb(web.Tracks, (a, t) => Lib.Find(t, a) ?? Lib.FindLoose(t, a), (a, t) => Downloads.JobFor(Session, a, t));
-        songs = inOrder; waiting = wait;
-    }
+    // a list from outside: every song in its order, each just a song that plays, like an album's (4l0); the ones the library lacks come down behind it (4x8)
+    if (m is not null && web is not null) songs = Whole(web);
+    var reading = web is { Tracks.Count: 0 } && !read;   // its songs are still being read: shapes, never "0 songs"
 }
 @if (m is null || (songs.Count == 0 && web is null))
 {
@@ -26,18 +22,9 @@ else
         <div class="detail-text">
             <h1 class="k-title">@Title(m.Name)</h1>
             @if (m.Id.StartsWith("foryou:") && m.Subtitle.Length > 0) { <p class="detail-artist made-sub">@m.Subtitle</p> }
-            <p class="detail-facts"><KindMark Kind="@(web is not null ? "Playlist" : m.Id.StartsWith("foryou:") ? "Mix" : "Made for you")" Mark="@(web is not null ? "playlists" : "note")" />@KindMark.Whole(Facts(songs))@(web is not null ? " · " + From(web.Source) : "")</p>
-            @if (web is not null && web.Tracks.Count > songs.Count)
-            {
-                @* F23: the songs the library lacks are fetched as you go (opening the list asks for them, in play order) *@
-                <p class="detail-facts made-missing" role="status">@(web.Tracks.Count - songs.Count) more @(web.Tracks.Count - songs.Count == 1 ? "song is" : "songs are") @(Downloads.Ready(Session) ? "being fetched; they join the list as they arrive" : "not here yet")</p>
-            }
+            <p class="detail-facts"><KindMark Kind="@(web is not null ? "Playlist" : m.Id.StartsWith("foryou:") ? "Mix" : "Made for you")" Mark="@(web is not null ? "playlists" : "note")" />@(reading ? "" : KindMark.Whole(Facts(songs, web is null)))</p>
             <PageButtons Changed="StateHasChanged" OnPlay="Played" SaveWord="@(web is not null ? "Save whole playlist" : "Save this mix")" Songs="songs" Context="@m.Name" RadioFrom="@(songs.FirstOrDefault()?.Artist ?? "")" Have="songs.Count" Of="songs.Count" />
             <div class="k-slots detail-slots">
-                @if (waiting?.Count(w => !w.Failed && w.Status == "Not downloaded yet") is > 0 and var toFetch && Downloads.Ready(Session))
-                {
-                    <button class="k-slot" @onclick="() => FetchAll(waiting!)" data-testid="fetch-all"><Icon Name="download" Size="22" /><span>Fetch all @toFetch</span></button>
-                }
                 @if (savedId is { } sid)
                 {
                     <a class="k-slot on made-added" href="/playlist/@sid" role="status"><Icon Name="check" Size="22" /><span>Added</span></a>
@@ -49,7 +36,9 @@ else
             </div>
         </div>
     </header>
-    <TrackList Tracks="songs" Waiting="waiting" OnFetch="@(Downloads.Ready(Session) ? Fetch : null)" PlayContext="@m.Name" Found="true" />
+    @if (reading) { <Skeleton Label="Loading the songs…" /> }
+    else if (web is not null) { <TrackList Tracks="songs" QuietWaiting="true" ArtFor="@(t => t.ArtKey ?? Art.KeyFor(t) ?? m.ArtKey)" StreamOf="@(t => heard.GetValueOrDefault(StreamAhead.Key(t.Artist, t.Title)))" AheadGroup="@Ahead.Group" PlayContext="@m.Name" /> }
+    else { <TrackList Tracks="songs" PlayContext="@m.Name" Found="true" /> }
 }
 @code {
     [Parameter] public string Id { get; set; } = "";
@@ -68,23 +57,51 @@ else
         // F23: a list from outside: the songs the library has, in the list's order
         if (web is null && id.Split(':', 3) is [_, var source, var lid]) web = AppHost.WebPlaylists?.Find(source, lid);
         if (web is null) return null;
-        var have = web.Tracks.Select(t => Lib.Find(t.Title, t.Artist)).OfType<Track>().ToList();
-        return new MadePlaylist(id, web.Name, "", have.Select(t => t.ArtKey).FirstOrDefault(k => k is not null), have.Select(t => t.Path).ToList());
+        var have = web.Tracks.Select(t => Mine(t.Title, t.Artist)).OfType<Track>().ToList();
+        return new MadePlaylist(id, web.Name, "", have.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) ?? (web.Picture is { Length: > 0 } pic ? Art.ExternalKey(pic) : null), have.Select(t => t.Path).ToList());
     }
 
     WebPlaylist? web; string? openedFor;
-    static string From(string source) => source switch { "spotify" => "Spotify", "deezer" => "Deezer", "soundcloud" => "SoundCloud", "youtube" => "YouTube", _ => "FLACie" };
+    bool read;   // its songs were asked for and an answer came, also an empty one
+    Track? Mine(string title, string artist) => Lib.Find(title, artist) ?? Lib.FindLoose(title, artist);
+    List<Track> Whole(WebPlaylist l) => RadioStations.Queue(l.Tracks, Mine).DistinctBy(t => t.Path).ToList();
+
+    // the songs that are no file here can be heard: looked up while their rows are on screen, as an album's are (4l8)
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> heard = new();
+    StreamAhead? ahead; StreamAhead Ahead => ahead ??= new StreamAhead(Js, "made"); bool watching; string askedAhead = "";
+    [Inject] IServiceProvider Provider { get; set; } = default!;
+    ITapToEar? Tap => Downloads.Allowed && Session.Services.Any ? Provider.GetService(typeof(ITapToEar)) as ITapToEar : null;
+    async Task LookAhead()
+    {
+        var wait = web is { Tracks.Count: > 0 } l && Tap is not null ? Whole(l).Where(t => t.Path.StartsWith(StreamLabel.Prefix)).ToList() : [];
+        var asked = string.Join('\n', wait.Select(w => StreamAhead.Key(w.Artist, w.Title)));
+        if (asked == askedAhead) return;
+        askedAhead = asked;
+        if (!watching) { watching = true; await Ahead.Watch(); }
+        Ahead.Rows(wait.Select(w => (StreamAhead.Key(w.Artist, w.Title), (Func<CancellationToken, Task>)(ct => Find(w, ct)))));
+    }
+    async Task Find(Track w, CancellationToken ct)
+    {
+        for (var i = 0; i < 3 && !ct.IsCancellationRequested; i++)
+        {
+            if (i > 0) await Task.Delay(1500, ct);
+            if (Tap is not { } tap || await tap.StreamUrl(Session, w.Artist, w.Title, w.DurationMs, "", ct) is not { } url) continue;
+            heard[StreamAhead.Key(w.Artist, w.Title)] = url;
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+    }
+    public override void Dispose() { _ = ahead?.DisposeAsync().AsTask(); base.Dispose(); }
+
     /// <summary>Playing it: its missing songs are fetched in play order (F23.2).</summary>
-    void Fetch(FLACie.Server.WaitingSong w) { Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, 0, 0, 0), kind: "Search"); StateHasChanged(); }
-    void FetchAll(IEnumerable<FLACie.Server.WaitingSong> ws) { foreach (var w in ws.Where(w => !w.Failed && w.Status == "Not downloaded yet")) Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, 0, 0, 0), kind: "Playlist"); StateHasChanged(); }
     void Played() { if (web is not null) AppHost.WebPlaylists?.Interest(Session, web, FetchTrigger.Played); }
 
     protected override async Task OnParametersSetAsync()
     {
-        if (savedFor != Id) { savedFor = Id; savedId = null; web = null; }
+        if (savedFor != Id) { savedFor = Id; savedId = null; web = null; read = false; }
         if (!RendererInfo.IsInteractive) return;   // the page as the server draws it does not wait for what is asked online here: the live one asks (4i2, 24 Dec)
         // a SoundCloud set is known by name until it is opened: its songs are read now (F25.3)
-        if (List() is not null && web is { Tracks.Count: 0 } && AppHost.WebPlaylists is { } w) web = await w.FillAsync(Session, web, CancellationToken.None);
+        if (List() is not null && web is { Tracks.Count: 0 } && AppHost.WebPlaylists is { } w) { web = await w.FillAsync(Session, web, CancellationToken.None); read = true; }
         // opening a list from outside asks for its missing songs, once per visit
         if (List() is not null && web is not null && openedFor != Id) { openedFor = Id; AppHost.WebPlaylists?.Interest(Session, web, FetchTrigger.Opened); }
     }
@@ -100,6 +117,7 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         var k = List()?.ArtKey;
+        await LookAhead();
         var art = k is not null ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k) ?? k) : null;
         if (art == headFor) return;
         headFor = art;
@@ -110,10 +128,10 @@ else
         var e = System.Net.WebUtility.HtmlEncode(s.Trim()); var i = e.LastIndexOf(' ');
         return new MarkupString(i < 0 ? $"<i>{e}</i>" : $"{e[..(i + 1)]}<i>{e[(i + 1)..]}</i>");
     }
-    static string Facts(IReadOnlyList<Track> ts)
+    static string Facts(IReadOnlyList<Track> ts, bool made)
     {
         var min = (int)Math.Round(ts.Sum(t => t.DurationMs) / 60000.0);
         var len = min <= 0 ? "" : min >= 60 ? $"{min / 60} h {min % 60:00} min" : $"{min} min";
-        return string.Join(" · ", new[] { $"{ts.Count} {(ts.Count == 1 ? "song" : "songs")}", len, "made for you" }.Where(x => x.Length > 0));
+        return string.Join(" · ", new[] { $"{ts.Count} {(ts.Count == 1 ? "song" : "songs")}", len, made ? "made for you" : "" }.Where(x => x.Length > 0));
     }
 }

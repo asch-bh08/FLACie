@@ -20,6 +20,16 @@ public sealed class PlaybackActivity
     /// <summary>A player tab says it is playing (called with every time update it reports).</summary>
     public void Heartbeat() => Interlocked.Exchange(ref lastBeat, Clock().Ticks);
 
+    long guestUntil;
+    /// <summary>Somebody who does not run this server started a song this long. A browser takes a whole song in seconds, so it counts as listened to for its length.</summary>
+    public void GuestPlays(TimeSpan length)
+    {
+        var until = (Clock() + (length > TimeSpan.FromMinutes(20) ? TimeSpan.FromMinutes(20) : length)).Ticks; long was;
+        while ((was = Interlocked.Read(ref guestUntil)) < until && Interlocked.CompareExchange(ref guestUntil, until, was) != was) { }
+    }
+    /// <summary>Would a restart now cut somebody other than the administrators off? Website updates wait for them (4r1).</summary>
+    public bool GuestListening => Clock().Ticks < Interlocked.Read(ref guestUntil);
+
     /// <summary>An audio request has started; dispose the result when it ends (or is abandoned).</summary>
     public IDisposable BeginStream()
     {

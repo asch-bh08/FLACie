@@ -47,6 +47,7 @@ public static class MediaEndpoints
             var asksFrom = ctx.Request.GetTypedHeaders().Range?.Ranges.FirstOrDefault()?.From ?? 0;
             var kept = early || quiet || asksFrom >= MaxAheadBytes ? null : await heads.GetAsync(s.Id, t.Path, AheadWait);
             using var busy = early || quiet ? null : activity.BeginStream();   // background jobs wait while a song is being served
+            if (busy is not null && !AdminAccess.Is(s, app.Configuration)) activity.GuestPlays(TimeSpan.FromMilliseconds(t.DurationMs));
             using var prio = JellyfinGate.Use(early || quiet ? GatePriority.Prefetch : GatePriority.Playing);   // and the song being played goes to the front of every queue
             // where this play really comes from, decided here where the stream is resolved: Jellyfin plays are announced by Jellyfin's own watcher, so only
             // NAS files and the file mover's direct fallback (a song Jellyfin has not scanned yet) are ever reported as "music played"

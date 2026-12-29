@@ -156,7 +156,9 @@ public sealed class WebPlaylistStore(string? file, Func<DateTime> now)
     sealed record Entry(WebPlaylist List, DateTime Fetched, DateTime Used);
     readonly KeptFile<List<Entry>> kept = new(file, copy: false);   // lists read from the web, read again when they are opened
     Dictionary<string, Entry>? read;
-    Dictionary<string, Entry> lists => LazyInitializer.EnsureInitialized(ref read, () => ByKey(kept.Load() ?? []));
+    Dictionary<string, Entry> lists => LazyInitializer.EnsureInitialized(ref read, () => ByKey((kept.Load() ?? []).Select(Named).ToList()));
+    // (lists kept from before 29 Dec have their songs under the uploads' names, 4x8)
+    static Entry Named(Entry e) => e.List.Source is "soundcloud" or "youtube" && e.List.Tracks is { Count: > 0 } ts ? e with { List = e.List with { Tracks = ts.Select(t => WebTrack.FromUpload(t.Title, t.Artist, t.DurationMs)).ToList() } } : e;
 
     static string Key(string source, string id) => source + ":" + id;
     public int Count { get { lock (lists) return lists.Count; } }

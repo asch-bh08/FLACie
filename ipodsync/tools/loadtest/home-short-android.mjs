@@ -27,6 +27,9 @@ const ring = (u, m) => u.filter((x) => /^Playlist .*, /.test(x.desc || '') && x.
 const by = (u, w) => u.find((x) => label(x) === w);
 const playing = () => mediaSession().state === 3;
 const gap = (m, x) => Math.max(Math.abs(x.cx - m.cx) - (x.w + m.w) / 2, Math.abs(x.cy - m.cy) - (x.h + m.h) / 2);
+// 4v0: the half circle grew, and the two upper covers put a corner behind the big one, never more than a fifth of them; everything else keeps [room] px clear
+const behind = (m, x) => Math.max(0, (x.w + m.w) / 2 - Math.abs(x.cx - m.cx)) * Math.max(0, (x.h + m.h) / 2 - Math.abs(x.cy - m.cy)) / (x.w * x.h);
+const clear = (m, x, room) => !!x && (/^Playlist .*, /.test(x.desc || '') ? behind(m, x) <= .2 : gap(m, x) >= room);
 const twice = (m) => sh(`input tap ${m.cx} ${m.cy} & sleep 0.14; input tap ${m.cx} ${m.cy}; wait`);
 
 /** 4f0: beside the half circle whole rows of songs end level with its icons, for a pick of many songs, of two, of none, and for a song with nothing after it. */
@@ -92,9 +95,10 @@ async function hello(name, d, week = false, turn = 0) {
 u = await hello('phone', dp); m = big(u); if (!m) process.exit(1);
 check('no DJ button floats over Home (4k8)', !u.some((x) => /^Ask the DJ how$/.test(label(x))));
 check('no Play and no Spin button', !u.some((x) => /^(Play|Spin|Spinning)$/.test(label(x)) && x.cy < 1500));
-check('nothing touches the big cover', ring(u, m).length >= 3 && [...ring(u, m), by(u, 'Its songs'), by(u, 'Shuffle')].every((x) => x && gap(m, x) >= 7 * dp), `${ring(u, m).map((x) => Math.round(gap(m, x) / dp)).join(', ')} dp`);
+check('nothing covers the big cover but the corners of the upper two', ring(u, m).length >= 3 && [...ring(u, m), by(u, 'Its songs'), by(u, 'Shuffle')].every((x) => clear(m, x, 7 * dp)), `${ring(u, m).map((x) => `${Math.round(gap(m, x) / dp)} dp ${Math.round(behind(m, x) * 100)}%`).join(', ')}`);
 { const l = by(u, 'Its songs'), s = by(u, 'Shuffle'); check('the list at the left, Shuffle at the right, one line', !!l && !!s && l.cx < m.cx && s.cx > m.cx && Math.abs(l.cy - s.cy) < 8); }
-check('the row of picks is on the first screen', !!by(u, 'Random picks') && by(u, 'Random picks').cy < 1750, `at ${by(u, 'Random picks')?.cy}`);
+// (on the first screen: whole above the tabs at the foot; the grown half circle put it lower, 4v0)
+{ const r = by(u, 'Random picks'), foot = Math.min(...u.filter((x) => /^(Home|Library|Devices|Settings)$/.test(label(x)) && x.cy > 1900).map((x) => x.y1)); check('the row of picks is on the first screen', !!r && Number.isFinite(foot) && r.y2 <= foot, `to ${r?.y2}, tabs from ${foot}`); }
 
 // two taps: another list, and nothing plays
 check('nothing plays before they are given', !playing());
@@ -121,7 +125,7 @@ if (m) { tapNode(m); await sleep(1500); check('a tap pauses', !playing()); tapNo
 for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720x1280', 360, 1, '320-wide'], ['1080x2400', 420, 1.5, 'big-text'], ['1812x2176', 420, 1, 'unfolded']]) {
   sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(5000); for (let i = 0; i < 3; i++) drag(300, 500, 300, 1100); await sleep(1500);
   const v = await look(), b = big(v), W = Number(size.split('x')[0]), d = dens / 160; pic(name); const l = by(v, 'Its songs'), s = by(v, 'Shuffle');
-  check(`${name}: whole, nothing touching`, !!b && !!l && !!s && [l, s, ...ring(v, b)].every((x) => gap(b, x) >= 7 * d && x.cx - x.w / 2 >= 0 && x.cx + x.w / 2 <= W), b ? `${[l, s, ...ring(v, b)].map((x) => x ? Math.round(gap(b, x) / d) : '?').join(', ')} dp` : 'no big cover');
+  check(`${name}: whole, nothing touching`, !!b && !!l && !!s && [l, s, ...ring(v, b)].every((x) => clear(b, x, 7 * d) && x.cx - x.w / 2 >= 0 && x.cx + x.w / 2 <= W), b ? `${[l, s, ...ring(v, b)].map((x) => x ? Math.round(gap(b, x) / d) : '?').join(', ')} dp` : 'no big cover');
   // 4e8: an unfolded phone or a tablet, as the web: the icons in one row under the half circle (Play is on the big cover, 4m3), and the name with more songs beside it
   if (name === 'unfolded') { const w = ['Shuffle', 'Previous', 'Next', 'Play next', 'Album', 'See all', 'Playing now', 'Open player'].map((t) => v.find((x) => label(x) === t && b && x.cy > b.cy && x.cx < W / 2 + 20 && x.cy < b.cy + 900)).filter(Boolean);
     check('unfolded: a row of buttons under the half circle', w.length >= 3 && Math.max(...w.map((x) => x.cy + x.h / 2)) - Math.min(...w.map((x) => x.cy + x.h / 2)) < 60 && !v.some((x) => /^(Play|Pause)$/.test(label(x)) && x.cy > b.cy && x.cx < W / 2 + 20 && x.cy < b.cy + 900 * d / 2.6), w.map((x) => `${label(x)} ${Math.round(x.cx)},${Math.round(x.cy)}`).join(' | '));

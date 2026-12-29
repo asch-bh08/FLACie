@@ -3,7 +3,7 @@
 @{ var on = Player.Current?.Path == LiveRadio.AsTrack(Station).Path; }
 <button class="radio-pop-card @(on ? "on" : "")" @onclick="Play" aria-label="Play @Station.Name">
     <span class="radio-pop-art" style="--rt-h:@Hue(Station.Name)">
-        <StationPictureView Name="@Station.Name" Genre="@(Station.Tags.FirstOrDefault() ?? "")" Logo="@Station.Favicon" />
+        <StationPictureView Name="@Station.Name" Logo="@Station.Favicon" />
         @if (on) { <span class="radio-pop-live">● ON AIR</span> }
     </span>
     <span class="radio-pop-name">@Station.Name</span>

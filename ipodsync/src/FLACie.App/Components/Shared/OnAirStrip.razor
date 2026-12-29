@@ -12,7 +12,7 @@
                 @if (s is null) { <Icon Name="radio" Size="22" /> }
                 else
                 {
-                    <b>@RadioTuner.Short(s.Name)</b>
+                    <b>@Short(s.Name)</b>
                     @if (s.Logo.Length > 0) { <img @key="s.Logo" src="@s.Logo" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }
                 }
             </span>
@@ -33,6 +33,13 @@
 }
 @code {
     StationPlayer St => StationPlayer.For(Player);
+    static string Short(string name)
+    {
+        var w = name.Split([' ', '-', '_', '.', '/', '(', ')', '&', ','], StringSplitOptions.RemoveEmptyEntries).Where(x => char.IsLetterOrDigit(x[0])).ToList();
+        if (w.Count == 0) return "FM";
+        if (w.Count == 1) return (w[0].Length > 2 ? w[0][..2] : w[0]).ToUpperInvariant();
+        return $"{w[0][0]}{(char.IsDigit(w[1][0]) ? new string(w[1].TakeWhile(char.IsDigit).Take(2).ToArray()) : w[1][0].ToString())}".ToUpperInvariant();
+    }
     IReadOnlyList<LiveRadio.Station> dab = []; IReadOnlyList<StationDef> own = []; int ownFor = -1;
     /// <summary>The one looked at with Next while nothing on the radio plays.</summary>
     string? at;
@@ -52,9 +59,9 @@
     }
 
     /// <summary>The stations Next goes through: the ones you play and saved, then FLACie's own. One that is on and not among them comes first.</summary>
-    List<RadioTuner.Stop> All()
+    List<DabDial.Stop> All()
     {
-        var l = dab.Select(x => new RadioTuner.Stop(x.Id, x.Name, "dab", x.Favicon)).Concat(own.Select(x => new RadioTuner.Stop(x.Id, x.Name, "own"))).ToList();
+        var l = dab.Select(x => new DabDial.Stop(x.Id, x.Name, "dab", x.Favicon)).Concat(own.Select(x => new DabDial.Stop(x.Id, x.Name, "own"))).ToList();
         if (DabOn() is { } d && l.All(x => x.Id != d)) l.Insert(0, new(d, Station()!.Title, "dab", LiveRadio.Logo(Station()!) ?? ""));
         if (St.Now is { } n && l.All(x => x.Id != n.Id)) l.Insert(0, new(n.Id, n.Name, "own"));
         return l;
@@ -63,10 +70,10 @@
     Track? Station() => Player.Current is { } t && LiveRadio.IsLive(t) ? t : Player.BreakOn;
     string? DabOn() => Station() is { } t ? Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..]) : null;
     string? OnId() => DabOn() ?? St.Now?.Id;
-    RadioTuner.Stop? Shown() { var l = All(); var id = OnId() ?? at; return l.FirstOrDefault(x => x.Id == id) ?? l.FirstOrDefault(); }
+    DabDial.Stop? Shown() { var l = All(); var id = OnId() ?? at; return l.FirstOrDefault(x => x.Id == id) ?? l.FirstOrDefault(); }
 
     static string Song(Track? t) => t is null ? "" : t.Artist.Length > 0 ? $"{t.Title} · {t.Artist}" : t.Title;
-    string Line(RadioTuner.Stop s, bool on)
+    string Line(DabDial.Stop s, bool on)
     {
         if (s.Kind == "own")
         {
@@ -78,7 +85,7 @@
         return string.Join(" · ", new[] { st?.Tags.FirstOrDefault() is { Length: > 0 } tag ? char.ToUpperInvariant(tag[0]) + tag[1..] : "", st?.Quality ?? "" }.Where(x => x.Length > 0)) is { Length: > 0 } q ? q : "DAB radio";
     }
 
-    async Task Play(RadioTuner.Stop s)
+    async Task Play(DabDial.Stop s)
     {
         at = s.Id;
         if (s.Kind == "own") { await St.JoinAsync(Session, s.Id); return; }

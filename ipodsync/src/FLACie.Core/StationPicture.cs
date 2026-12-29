@@ -42,17 +42,15 @@ public static class StationPicture
         return h;
     }
 
-    /// <summary>The shape for a station: the first word of its name (then of its kind of music) that says one, else one by its name.</summary>
-    public static int Shape(string name, string genre = "")
+    /// <summary>The shape for a station: the first word of its name that says one, else one by its name. By the name alone, so a station has one
+    /// picture everywhere (the player bar knows nothing else of it).</summary>
+    public static int Shape(string name)
     {
-        foreach (var text in new[] { name, genre })
-        {
-            var words = text.ToLowerInvariant().Split([' ', '-', '_', '.', '/', '(', ')', '&', ',', '!', '\''], StringSplitOptions.RemoveEmptyEntries);
-            // "radio", "fm" and "one" are on nearly every station: they decide nothing
-            foreach (var w in words.Where(w => w is not ("radio" or "fm" or "mix" or "one")))
-                for (var i = 0; i < Shapes.Length; i++)
-                    if (Shapes[i].Words.Contains(w)) return i;
-        }
+        var words = name.ToLowerInvariant().Split([' ', '-', '_', '.', '/', '(', ')', '&', ',', '!', '\''], StringSplitOptions.RemoveEmptyEntries);
+        // "radio", "fm" and "one" are on nearly every station: they decide nothing
+        foreach (var w in words.Where(w => w is not ("radio" or "fm" or "mix" or "one")))
+            for (var i = 0; i < Shapes.Length; i++)
+                if (Shapes[i].Words.Contains(w)) return i;
         return Seed(name) % Shapes.Length;
     }
 
@@ -73,7 +71,7 @@ public static class StationPicture
     static string N(double d) => d.ToString("0.##", CultureInfo.InvariantCulture);
     static string Esc(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
 
-    public static string Svg(string name, string genre = "")
+    public static string Svg(string name)
     {
         var seed = Seed(name);
         var (a, b) = Colours[seed % Colours.Length];
@@ -85,6 +83,6 @@ public static class StationPicture
             $"<text x=\"50\" y=\"{N(two ? 82 + i * 12 : 92)}\" font-family=\"Archivo,Arial,sans-serif\" font-weight=\"750\" font-size=\"{N(size)}\" fill=\"#fff\" text-anchor=\"middle\">{Esc(l)}</text>"));
         var move = two ? " transform=\"translate(10 0) scale(.8)\"" : "";
         return $"<svg viewBox=\"0 0 100 100\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><defs><linearGradient id=\"{g}\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"{a}\"/><stop offset=\"1\" stop-color=\"{b}\"/></linearGradient></defs>"
-            + $"<rect width=\"100\" height=\"100\" fill=\"url(#{g})\"/><g{move}><circle cx=\"50\" cy=\"44\" r=\"37\" fill=\"#fff\" opacity=\".1\"/><path d=\"{Shapes[Shape(name, genre)].Path}\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>{text}</svg>";
+            + $"<rect width=\"100\" height=\"100\" fill=\"url(#{g})\"/><g{move}><circle cx=\"50\" cy=\"44\" r=\"37\" fill=\"#fff\" opacity=\".1\"/><path d=\"{Shapes[Shape(name)].Path}\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>{text}</svg>";
     }
 }

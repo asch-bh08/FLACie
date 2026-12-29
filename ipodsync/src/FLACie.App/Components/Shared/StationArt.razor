@@ -1,7 +1,7 @@
 @* A themed station's (mix's) cover: the stations' drawn picture (4v7; the four covers of 13 Dec before it). Its name and "Mix" are in the
    page for a screen reader; the name is also drawn in the picture. *@
 <span class="radio-cover @(Big ? "big" : "")">
-    <StationPictureView Name="@Name" Genre="@Query" />
+    <StationPictureView Name="@Name" />
     <span class="radio-tag radio-sr">@Tag</span><span class="radio-cover-name radio-sr">@Name</span>
 </span>
 @code {

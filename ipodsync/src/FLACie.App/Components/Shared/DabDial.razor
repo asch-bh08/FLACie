@@ -1,0 +1,110 @@
+@* The station dial (4l9, 4w1, mockup radio-dial-2 A): a radio with a display and six keys, the same on the Radio page and in Now Playing's Up next
+   (it replaces the scale with a needle). A key, an arrow or a row changes station at once, and the display says which it is changing to. A swipe
+   over the display says which one it would be while it is held and changes on release only (flacie.js dab). The phone's is player/DabDial.kt. *@
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+@using FLACie.Core
+@if (Shown is { } s)
+{
+    var i = Index; var prev = At(i - 1); var next = At(i + 1);
+    <div class="dab @(Mini ? "mini" : "") @(Playing ? "" : "off")" data-testid="dab" data-station="@s.Id">
+        <div class="dab-screen" @ref="screen" tabindex="0" role="group" aria-label="DAB radio display: swipe or use the arrow keys to change station" data-prev="@prev.Name" data-next="@next.Name">
+            <div class="dab-move">
+                <div class="dab-top">
+                    <StationPictureView @key="s.Id" Name="@s.Name" Logo="@s.Logo" />
+                    <div class="dab-name"><canvas class="dab-big" aria-hidden="true" data-text="@LiveRadio.ShortName(s.Name)"></canvas><b class="dab-words">@s.Name</b></div>
+                </div>
+                @if (info && Facts.Count > 0)
+                {
+                    <dl class="dab-facts">@foreach (var (k, v) in Facts) { <dt>@k</dt><dd>@v</dd> }</dl>
+                }
+                else
+                {
+                    <div class="dab-ticker" data-text="@Words"><canvas aria-hidden="true"></canvas><span>@Words</span></div>
+                }
+            </div>
+            <div class="dab-line">
+                <span class="dab-air" data-testid="dab-air"><i aria-hidden="true"></i>@Air</span>
+                <span class="dab-meter" aria-hidden="true">@for (var k = 0; k < 24; k++) { var n = k; <i style="--t:@Level(n);--d:@Beat(n)"></i> }</span>
+            </div>
+            @if (Pills.Count > 0 || Facts.Count > 0)
+            {
+                <div class="dab-tags">
+                    @foreach (var p in Pills) { <span class="dab-pill">@p</span> }
+                    @if (Facts.Count > 0) { <button type="button" class="dab-info @(info ? "on" : "")" aria-pressed="@(info ? "true" : "false")" @onclick="() => info = !info">INFO</button> }
+                </div>
+            }
+            <div class="dab-say" role="status">@if (Busy is { Length: > 0 } && !(Busy == s.Name && Playing)) { <span>Changing to @Busy</span> }</div>
+        </div>
+        <div class="dab-keys">
+            <button type="button" class="dab-step dab-down" aria-label="Station down: @prev.Name" title="Station down" disabled="@(Stops.Count < 2)" @onclick="() => Tune(prev.Id)"><Icon Name="chevron-left" Size="24" /></button>
+            <div class="dab-pre">
+                @for (var k = 0; k < Math.Min(6, Stops.Count); k++)
+                {
+                    var p = Stops[k]; var n = k + 1;
+                    <button type="button" class="dab-key @(p.Id == On ? "on" : "")" data-key-stop="@p.Id" aria-label="Preset @n: @p.Name" aria-pressed="@(p.Id == On ? "true" : "false")" @onclick="() => Tune(p.Id)">
+                        <StationPictureView Name="@p.Name" Logo="@p.Logo" /><span>@n</span>
+                    </button>
+                }
+            </div>
+            <button type="button" class="dab-step dab-up" aria-label="Station up: @next.Name" title="Station up" disabled="@(Stops.Count < 2)" @onclick="() => Tune(next.Id)"><Icon Name="chevron-right" Size="24" /></button>
+        </div>
+    </div>
+}
+@code {
+    /// <summary>One station on the dial. [Kind]: dab, own or mix.</summary>
+    public sealed record Stop(string Id, string Name, string Kind, string Logo = "");
+    [Parameter, EditorRequired] public IReadOnlyList<Stop> Stops { get; set; } = [];
+    /// <summary>The station on, if it is one of these.</summary>
+    [Parameter] public string? On { get; set; }
+    /// <summary>With nothing on, the one the display shows; the first when not said.</summary>
+    [Parameter] public string? Start { get; set; }
+    [Parameter] public bool Playing { get; set; }
+    /// <summary>"ON AIR", "STOPPED", "AD BREAK"...</summary>
+    [Parameter] public string Air { get; set; } = "STOPPED";
+    /// <summary>The line that runs along the display.</summary>
+    [Parameter] public string Words { get; set; } = "";
+    /// <summary>Only what is truly known of the station: a heading and its value.</summary>
+    [Parameter] public IReadOnlyList<(string, string)> Facts { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> Pills { get; set; } = [];
+    /// <summary>The station being changed to.</summary>
+    [Parameter] public string? Busy { get; set; }
+    [Parameter] public bool Mini { get; set; }
+    [Parameter] public EventCallback<string> OnTuned { get; set; }
+
+    bool info;
+    ElementReference screen;
+    DotNetObjectReference<DabDial>? me;
+
+    int Index { get { for (var k = 0; k < Stops.Count; k++) if (Stops[k].Id == (On ?? Start)) return k; return 0; } }
+    Stop? Shown => Stops.Count == 0 ? null : Stops[Index];
+    Stop At(int i) => Stops[((i % Stops.Count) + Stops.Count) % Stops.Count];
+    static string Level(int n) => (.3 + .7 * Math.Abs(Math.Sin(n * 1.7 + 1))).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    static string Beat(int n) => (.28 + .09 * (n * 7 % 6)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "s";
+    Task Tune(string id) => id == On ? Task.CompletedTask : OnTuned.InvokeAsync(id);
+
+    /// <summary>The arrow keys and a swipe let go: one station down (-1) or up (1).</summary>
+    [JSInvokable] public async Task Step(int by) { if (Stops.Count > 1) await Tune(At(Index + by).Id); await InvokeAsync(StateHasChanged); }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (Stops.Count == 0) return;
+        me ??= DotNetObjectReference.Create(this);
+        try { await Js.InvokeVoidAsync("flacie.dab", screen, me); } catch (Exception) { }
+    }
+    public async ValueTask DisposeAsync() { try { await Js.InvokeVoidAsync("flacie.dabGone", screen); } catch (Exception) { } me?.Dispose(); }
+
+    /// <summary>The pills and facts of a DAB station as the directory lists it: never a multiplex or a frequency (it does not know them).</summary>
+    public static (List<string> Pills, List<(string, string)> Facts) Known(LiveRadio.Station? st)
+    {
+        var pills = new List<string>(); var facts = new List<(string, string)>();
+        if (st is null) return (pills, facts);
+        if (st.Codec.Length > 0) pills.Add(st.Codec.ToUpperInvariant());
+        if (st.Bitrate > 0) pills.Add(st.Bitrate + " kbps");
+        if (st.Tags.FirstOrDefault() is { Length: > 0 } t) facts.Add(("Kind", char.ToUpperInvariant(t[0]) + t[1..]));
+        if (st.Country.Length > 0) facts.Add(("Country", st.Country));
+        if (st.Language.Length > 0) facts.Add(("Language", string.Join(", ", st.Language.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(l => char.ToUpperInvariant(l[0]) + l[1..]))));
+        if (st.Quality.Length > 0) facts.Add(("You hear", "Internet stream, " + st.Quality));
+        return (pills, facts);
+    }
+}

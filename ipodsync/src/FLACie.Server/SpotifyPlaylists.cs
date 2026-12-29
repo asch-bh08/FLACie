@@ -178,7 +178,7 @@ public sealed class SpotifyPlaylists(HttpClient http, WebPlaylistStore store, We
             var (url, service) = list.Source == "youtube" ? ("https://www.youtube.com/playlist?list=" + list.Id, PlaylistLinks.Service.YouTube) : ("https://soundcloud.com/" + list.Id, PlaylistLinks.Service.SoundCloud);
             var answer = await MoverAsync(s, "/playlist", new System.Text.Json.Nodes.JsonObject { ["url"] = url }, ct);
             if (answer is null || PlaylistLinks.FromYtdl(answer, service) is not { } read) return list;
-            var full = list with { Tracks = read.Tracks.Select(t => new WebTrack(SpotifyEmbed.Clean(t.Title), SpotifyEmbed.Clean(t.Artist))).Take(WebPlaylist.MaxTracks).ToList() };
+            var full = list with { Tracks = read.Tracks.Select(t => WebTrack.FromUpload(SpotifyEmbed.Clean(t.Title), SpotifyEmbed.Clean(t.Artist))).Take(WebPlaylist.MaxTracks).ToList() };
             store.Put(full); store.Save();
             return full;
         }

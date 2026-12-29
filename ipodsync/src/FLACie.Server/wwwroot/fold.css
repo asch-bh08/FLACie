@@ -38,7 +38,7 @@ html:not(.old-playlist) body main.content header.fold-head.fold-head .pb-play.pb
 html:not(.old-playlist) body main.content header.fold-head.fold-head .pb-play::before { display: none !important; }
 html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons .pb-sq { transform-origin: 0 0; }
 html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons .pb-more { position: static !important; }
-html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons .pb-menu { left: auto; right: var(--fpad); top: calc(100% + 4px); }
+html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons .pb-menu { left: max(8px, min(var(--more-x, 100%), 100% - min(236px, 100vw - 24px) - 8px)); right: auto; top: var(--more-y, calc(100% + 4px)); }
 
 /* a phone: the header runs up behind the top bar, which keeps only Back (and the song's chip), and the folded bar is where the top bar was */
 @media (max-width: 760px) {

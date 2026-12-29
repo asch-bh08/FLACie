@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "Every song row, card and queue row has one label",
-   "web": null,
+   "web": "1z-row-label.spec.ts at PC and phone width; song rows, cards and queue rows seen",
    "phone": null
   },
   {
    "name": "A song not in the library says its state, no Jellyfin logo",
-   "web": null,
+   "web": "SongLabelsTests (12 pass): a song not in the library has no library mark but its state",
    "phone": null
   },
   {

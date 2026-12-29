@@ -63,6 +63,7 @@ for (const [eq, words] of [[false, true], [false, false], [true, true]]) test(`n
       return r.fulfill({ status: m ? 206 : 200, headers: { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', ...(m ? { 'content-range': `bytes ${from}-${to}/${tone.length}` } : {}) }, body: tone.subarray(from, to + 1) });
     });
     await page.addInitScript((on) => {
+      localStorage.setItem('flacie.volume', '0.5');   // (at full volume a quiet song already goes through the sound graph, 4x9: nothing left to hear breaking, and no silent copy)
       if (on) localStorage.setItem('flacie.eq', '0,0,0,0,0.01');
       const w = window as any; w.did = [];
       // the graphs drawn ten times a second: at full speed, without a graphics card, they leave the recorder too little time and it breaks the tone itself
@@ -125,6 +126,7 @@ test('on a slow line Lyrics opens no second copy of the song until enough of the
     return r.fulfill({ status: m ? 206 : 200, headers: { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', ...(m ? { 'content-range': `bytes ${from}-${to}/${tone.length}` } : {}) }, body: tone.subarray(from, to + 1) });
   });
   await page.addInitScript(() => {
+    localStorage.setItem('flacie.volume', '0.5');   // (at full volume a quiet song already goes through the sound graph, 4x9: nothing left to hear breaking, and no silent copy)
     const w = window as any; w.slow = true; w.players = new Set();
     const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'buffered')!.get!;
     Object.defineProperty(HTMLMediaElement.prototype, 'buffered', { configurable: true, get(this: HTMLMediaElement) { const t = this.currentTime; return w.slow ? { length: 1, start: () => 0, end: () => t + 2 } : real.call(this); } });

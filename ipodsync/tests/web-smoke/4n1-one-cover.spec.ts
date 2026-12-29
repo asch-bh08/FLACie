@@ -27,11 +27,12 @@ for (const [name, size] of [['pc', { width: 1440, height: 900 }], ['phone', { wi
     for (const [url, pic] of [['/library', '.lib-cover-pic'], ['/playlists', ':is(.lib-mosaic, .cover)']] as const) {
       // (read once the page is live: the copy the server draws first is replaced then)
       const ws = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 }); await page.goto(url); await ws; await page.waitForTimeout(800);
+      // (the first playlist has the Library's big card since 4n5)
       for (const id in seen) {
-        const card = `main a.card[href="/playlist/${id}"]`; await expect(page.locator(`${card} img`).first()).toBeVisible({ timeout: 20_000 });
-        seen[id].push(await covers(page, `${card} ${pic}`));
+        const big = url === '/library' && id === 'b1', card = big ? 'main .lib-lead:has(a[href="/playlist/b1"])' : `main a.card[href="/playlist/${id}"]`; await expect(page.locator(`${card} img`).first()).toBeVisible({ timeout: 20_000 });
+        seen[id].push(await covers(page, `${card} ${big ? '.lib-lead-cover' : pic}`));
       }
-      type.push(await page.locator('main a.card[href="/playlist/b1"] .card-sub').first().evaluate((e) => { const c = getComputedStyle(e); return [c.fontFamily, c.textTransform, c.letterSpacing].join(' / '); }));
+      type.push(await page.locator('main a.card[href="/playlist/b2"] .card-sub').first().evaluate((e) => { const c = getComputedStyle(e); return [c.fontFamily, c.textTransform, c.letterSpacing].join(' / '); }));
       await page.screenshot({ path: `test-results/shots/4n1-${name}${url.replace('/', '-')}.png` });
     }
     for (const id in seen) {

@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -191,7 +194,7 @@ fun RecogniseScreen(onClose: () -> Unit) {
         return
     }
     val snap = rememberSnap(app.player, app.prefs)
-    CoverGround(snap.track?.artKey) {
+    CoverGround(snap.track?.artKey, { close() }) {
         ListenPanel(phase, hum, levels, elapsed, round, problem,
             onHum = { on ->
                 hum = on
@@ -246,13 +249,16 @@ internal fun stopRecorder(r: MediaRecorder): Boolean {
 
 /** The ground of every other page (3t0): the plain dark with the glow at its top, in the found song's colours, else what the page behind it wears. */
 @Composable
-private fun CoverGround(artKey: String?, content: @Composable () -> Unit) {
+private fun CoverGround(artKey: String?, onClose: () -> Unit, content: @Composable () -> Unit) {
     val cols = rememberPageColours(artKey)
     val main = Color(cols.main)
     val scheme = remember(cols) { Scheme(Color(cols.ground), Palette.bg, main, Kit.ink, Kit.dim, Kit.surface, Kit.line, true) }
     CompositionLocalProvider(LocalScheme provides scheme) {
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(Palette.bg); drawPageGlow(Color(cols.glow).copy(alpha = .75f), Offset.Zero, size.width) }) {
-            Box(Modifier.fillMaxSize().safeArea()) { content() }
+        // a panel under the search field (4v1, 29 Dec, pick B), the page dimmed behind it; a press beside it closes
+        Box(Modifier.fillMaxSize().background(Color(0x80000000)).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClickLabel = "Close", onClick = onClose).safeArea(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 64.dp, bottom = 12.dp).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .drawBehind { drawRect(Palette.bg); drawRect(Kit.surface); drawPageGlow(Color(cols.glow).copy(alpha = .75f), Offset.Zero, size.width) }
+                .border(1.dp, Kit.line, RoundedCornerShape(24.dp)).pointerInput(Unit) { detectTapGestures { } }) { content() }
         }
     }
 }
@@ -263,21 +269,20 @@ private fun CoverGround(artKey: String?, content: @Composable () -> Unit) {
 private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed: Long, round: Int, problem: String,
                         onHum: (Boolean) -> Unit, onListen: () -> Unit, onClose: () -> Unit, onBackground: () -> Unit = {}) {
     val sc = LocalScheme.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SerifTitle("What's this song?", Modifier.weight(1f).semantics { heading() }, size = 30f, maxLines = 2)
-            IconAction(Glyph.CLOSE, "Close", onClose, tint = sc.onBg)
-        }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         // the switch at the top (L2): a song playing nearby, or a tune hummed or sung
         // under each other where the letters are too big for two on a row: their words were cut (26 Dec)
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
             val pair: @Composable (Modifier) -> Unit = { m ->
-                SmallButton("Song playing", { if (hum) onHum(false) }, m, selected = !hum, icon = Glyph.WAVE)
-                SmallButton("Hum or sing it", { if (!hum) onHum(true) }, m, selected = hum, icon = Glyph.NOTE)
+                SmallButton("Microphone", { if (hum) onHum(false) }, m, selected = !hum, icon = Glyph.MIC)
+                SmallButton("Hum it", { if (!hum) onHum(true) }, m, selected = hum, icon = Glyph.NOTE)
             }
             val each = (96 * androidx.compose.ui.platform.LocalDensity.current.fontScale + 48).dp
             if (maxWidth >= each * 2 + 8.dp) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair(Modifier.weight(1f)) }
             else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { pair(Modifier.fillMaxWidth()) }
+        }
+        IconAction(Glyph.CLOSE, "Close", onClose, tint = sc.onBg)
         }
         if (hum && phase != Phase.LISTEN && phase != Phase.CHECK) HumStage() else WaveStage(levels, live = phase == Phase.LISTEN)
         val (big, small) = when {
@@ -291,16 +296,11 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
             else -> "Ready" to "Hold it near the music. It stops by itself as soon as it's sure, often in a few seconds."
         }
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SerifTitle(big, size = 34f, maxLines = 2)
-            if (small.isNotEmpty()) Label(small, maxLines = 3)
+            SerifTitle(big, Modifier.fillMaxWidth(), size = 28f, maxLines = 2, align = TextAlign.Center)
+            if (small.isNotEmpty()) Label(small, Modifier.fillMaxWidth(), maxLines = 3, align = TextAlign.Center)
         }
         if (phase == Phase.LISTEN || phase == Phase.CHECK) ProgressLine(if (phase == Phase.CHECK) 1f else elapsed / (if (hum) Hum.HUM_MS else Recognise.MAX_LISTEN_MS).toFloat(), "Listening")
-        when {
-            hum && phase != Phase.PROBLEM -> Note(Glyph.NOTE, "Your hum goes to your FLACie Web, which matches it against the tune of every song in your library. FLACie's own music pauses meanwhile.")
-            phase == Phase.PROBLEM -> Note(Glyph.INFO, problem)
-            phase == Phase.LISTEN || phase == Phase.CHECK -> Note(Glyph.INFO, "It stops by itself as soon as it's sure, often in a few seconds, at most ${Recognise.MAX_LISTEN_MS / 1000}. FLACie's own music is paused meanwhile. Go back to another app and it keeps listening there, the answer comes as a notification.")
-            else -> Note(Glyph.INFO, "FLACie's own music pauses while it listens. If headphones are in, the mic may hear nothing: play the song out loud.")
-        }
+        if (phase == Phase.PROBLEM) Note(Glyph.INFO, problem)
         when {
             hum && (phase == Phase.LISTEN || phase == Phase.CHECK) -> SmallButton("Stop", onClose, Modifier.fillMaxWidth(), icon = Glyph.CLOSE)
             hum -> MainButton(if (phase == Phase.PROBLEM) "Try again" else "Hum", onListen, Modifier.fillMaxWidth(), icon = Glyph.NOTE)
@@ -322,7 +322,7 @@ private fun WaveStage(levels: List<Float>, live: Boolean) {
     val accent = sc.accent
     val hears = Recognise.hears(levels)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = if (!live) "Sound level" else if (hears) "Sound level: the mic hears it" else "Sound level: the mic hears nothing" }) {
+        Canvas(Modifier.fillMaxWidth().height(72.dp).semantics { contentDescription = if (!live) "Sound level" else if (hears) "Sound level: the mic hears it" else "Sound level: the mic hears nothing" }) {
             val gap = 3.dp.toPx()
             val w = (size.width - gap * (REC_BARS - 1)) / REC_BARS
             val brush = Brush.verticalGradient(listOf(accent, accent.mix(Kit.ink, .55f)))
@@ -350,7 +350,7 @@ private fun WaveStage(levels: List<Float>, live: Boolean) {
 @Composable
 private fun HumStage() {
     val accent = LocalScheme.current.accent
-    Canvas(Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = "A hummed tune drawn as a line" }) {
+    Canvas(Modifier.fillMaxWidth().height(72.dp).semantics { contentDescription = "A hummed tune drawn as a line" }) {
         val guide = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx()))
         for (y in listOf(.23f, .5f, .77f)) drawLine(Color(0x1CFFFFFF), Offset(0f, size.height * y), Offset(size.width, size.height * y), 2.dp.toPx(), pathEffect = guide)
         val pts = listOf(.02f to .73f, .18f to .47f, .32f to .6f, .48f to .27f, .62f to .4f, .77f to .67f, .98f to .3f)
@@ -419,8 +419,8 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
     }
     val guesses = remember(r) { r.guesses.mapNotNull { h -> track(h)?.let { h to it } } }
     val art = when (view) { Recognise.View.FOUND -> found?.second?.artKey; Recognise.View.GUESSES -> guesses.firstOrNull()?.second?.artKey; else -> null }
-    CoverGround(art) {
-        Column(Modifier.fillMaxSize()) {
+    CoverGround(art, { onClose(false) }) {
+        Column(Modifier.fillMaxWidth()) {
             val top = when (view) {
                 Recognise.View.FOUND -> Recognise.foundLine(r.found?.sure ?: 0)
                 Recognise.View.GUESSES -> "Not sure which"
@@ -432,7 +432,7 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
                 Label(top, Modifier.weight(1f), maxLines = 2, align = TextAlign.Center, color = LocalScheme.current.onBg.copy(alpha = .8f))
                 IconAction(Glyph.CLOSE, "Close", { onClose(false) })
             }
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 when (view) {
                     Recognise.View.FOUND -> found?.let { (h, t) -> Found(h, t, now - clipStart, { carryOn(h, t) }, onClose) }
@@ -512,14 +512,14 @@ private fun HumResult(hits: List<Hum.Hit>, why: String?, onAgain: () -> Unit, on
     val app = LocalApp.current
     val byPath = remember(hits) { app.library.byPath() }
     val rows = remember(hits) { hits.mapNotNull { h -> (byPath[h.path] ?: h.title.takeIf { it.isNotBlank() }?.let { app.library.findSong(it, h.artist) })?.let { h.sure to it } } }
-    CoverGround(rows.firstOrNull()?.second?.artKey) {
-        Column(Modifier.fillMaxSize()) {
+    CoverGround(rows.firstOrNull()?.second?.artKey, { onClose(false) }) {
+        Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Hum again", onAgain)
                 Label("Hum or sing it", Modifier.weight(1f), align = TextAlign.Center, color = LocalScheme.current.onBg.copy(alpha = .8f))
                 IconAction(Glyph.CLOSE, "Close", { onClose(false) })
             }
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (rows.isNotEmpty()) Guesses(rows, { i -> app.player.play(listOf(rows[i].second), 0); app.ui.requestNowPlaying(); onClose(true) }, onAgain,
                     title = "That tune", sub = "The songs in your library whose tune is closest.", again = "Hum again")

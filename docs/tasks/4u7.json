@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "The playing song: small moving bars and a breath of its own colour",
-   "web": null,
+   "web": "1z-playing-row.spec.ts; the rows seen at PC and phone width",
    "phone": null
   },
   {

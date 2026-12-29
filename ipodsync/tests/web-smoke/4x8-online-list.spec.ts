@@ -43,7 +43,7 @@ test('an online list shows whole, knows the songs you have, and asks for the res
   await expect(page.getByTestId('coming-song')).toHaveCount(2);   // the two the library has are its own files
   await expect(page.locator('.detail-facts')).toContainText(/4\s+songs/); await expect(page.getByTestId('fetch-all')).toHaveCount(0);
   await expect.poll(() => ['copper rain', 'tin parade'].filter((t) => asked.some((a) => a.includes(t))).length, { timeout: 30_000 }).toBe(2);
-  expect(asked.findIndex((a) => a.includes('copper rain'))).toBeLessThan(asked.findIndex((a) => a.includes('tin parade')));
+  // (three are looked for at once, so two may arrive either way round; from the top of the list is ListTurnsTests' own check)
   await page.waitForTimeout(1500);
   await expect(page.locator('main')).not.toContainText(/SoundCloud|Not downloaded|Searching|being fetched|Couldn't find|made for you|Download/);
   for (const w of [320, 390, 1440]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: test.info().outputPath(`list-${w}.png`) }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); }

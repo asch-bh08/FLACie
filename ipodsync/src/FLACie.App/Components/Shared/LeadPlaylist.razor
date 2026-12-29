@@ -1,5 +1,5 @@
 @inherits UserComponent
-@* The Library's first playlist (4n5, pick A): the cover of the song it starts with, whole and square, Play and Shuffle, and the songs after it: a list where there is room, small covers under it on a middle-sized screen.
+@* The Library's first playlist (4n5, pick A): the cover of the song it starts with, whole and square, Play and Shuffle, and where there is room the songs after it.
    With Shuffle on, the cover, the songs named here and what Play starts are one and the same order. *@
 @{ var on = Mine && Player.Playing; var first = songs.FirstOrDefault(); }
 <article class="lib-lead k-card">
@@ -16,7 +16,7 @@
     @if (songs.Count > 1)
     {
         <div class="lib-lead-next"><small>Next</small>
-            @foreach (var (t, i) in songs.Skip(1).Take(3).Select((t, i) => (t, i + 1))) { <button type="button" @key="t.Path" @onclick="() => Start(i)" title="@t.Title" aria-label="Play @t.Title from here"><Cover ArtKey="@t.ArtKey" Class="square" /><span><b>@t.Title</b><small>@t.Artist</small></span></button> }
+            @foreach (var (t, i) in songs.Skip(1).Take(3).Select((t, i) => (t, i + 1))) { <button type="button" @key="t.Path" @onclick="() => Start(i)" aria-label="Play @t.Title from here"><Cover ArtKey="@t.ArtKey" Class="square" /><span><b>@t.Title</b><small>@t.Artist</small></span></button> }
         </div>
     }
 </article>

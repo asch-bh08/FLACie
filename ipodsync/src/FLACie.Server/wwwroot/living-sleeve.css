@@ -2022,12 +2022,12 @@ body.np-open .dj-bar { display: none; }
   .np-s-art { width: min(100%, 40dvh) !important; }
   .np-s-swap { display: none !important; }
   .ls-top { flex-wrap: nowrap; gap: 6px; }
-  .ls-top:has(.np-live-top) { flex-wrap: wrap; }
+  .ls .ls-top:has(> .np-live-top) { flex-wrap: wrap; row-gap: 0; }
   /* the switch needs the room: Retro stays in More (as on the phone app); on the Simple view the mic is under More too */
   .ls-top .np-retro, .ls.simple .ls-top .ls-top-mic { display: none; }
   /* no room for the album's line beside the switch (the artist's line under the cover names it); a station's name has a line of its own */
   .ls-top .ls-where:not(.np-live-top) { display: none; }
-  .ls-top .np-live-top { order: 5; flex-basis: 100%; text-align: center; }
+  .ls .ls-top .np-live-top { order: 5; flex: 1 0 100%; text-align: center; }
 }
 @media (max-width: 360px) {
   .np-view button { padding: 0 10px; }

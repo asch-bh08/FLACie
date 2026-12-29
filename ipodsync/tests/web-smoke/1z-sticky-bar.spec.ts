@@ -13,6 +13,8 @@ for (const size of [{ name: 'phone', width: 390, height: 640 }, { name: 'pc', wi
     const bar = page.locator('.topbar .pc-bar-play');
     await expect(big).toBeVisible({ timeout: 20_000 });
     await expect(bar).toBeHidden();
+    // (an artist's page is short here: made longer, so its Play can scroll away)
+    await page.waitForTimeout(800); await page.evaluate(() => { const st = document.createElement('style'); st.textContent = 'main { padding-bottom: 1500px !important; }'; document.head.append(st); });
     // scroll until the big Play is under the top bar
     for (let i = 0; i < 12 && await big.evaluate((e) => e.getBoundingClientRect().top > 40); i++) { await page.mouse.move(size.width / 2, size.height / 2); await page.mouse.wheel(0, 400); await page.waitForTimeout(150); }
     await expect(bar).toBeVisible({ timeout: 3000 });

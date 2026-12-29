@@ -91,7 +91,7 @@ internal fun FoldPage(
                         for (r in 0..1) Row(Modifier.weight(1f)) { for (c in 0..1) ArtImage(mosaic[r * 2 + c], Modifier.weight(1f).fillMaxHeight(), corner = 0.dp) }
                     } else ArtImage(art, Modifier.fillMaxSize().then(coverMod), corner = 0.dp, full = true)
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = FoldMath.shade(k()) }.background(sc.bottom))
-                    Box(Modifier.fillMaxSize().background(remember(sc.bottom) { Brush.verticalGradient(0f to sc.bottom.copy(alpha = .46f), .28f to Color.Transparent,
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - k() }.background(remember(sc.bottom) { Brush.verticalGradient(0f to sc.bottom.copy(alpha = .46f), .28f to Color.Transparent,
                         .54f to sc.bottom.copy(alpha = .70f), .80f to sc.bottom.copy(alpha = .93f), 1f to sc.bottom) }))
                 }
                 Box(Modifier.layoutId("title").landsName(since)) { SerifTitle(title, size = size, maxLines = 4) }

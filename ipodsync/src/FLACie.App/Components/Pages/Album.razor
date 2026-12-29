@@ -18,7 +18,7 @@ else
 <Frame Title="@g.Name" Hero="true"><Actions><PageCBar Songs="whole" Context="@g.Name" ArtKey="@g.ArtKey" /></Actions></Frame>
 @* option C (queue 1b1, as the phone's FullPageUi; page-c.css) *@
 <header class="detail-head page-c page-album fold-head @PageBand.Of(0, g.Name)" @ref="headEl">
-        <span class="fold-shade" aria-hidden="true"></span><flacie-fold hidden></flacie-fold>
+        <span class="fold-shade" aria-hidden="true"></span><span class="fold-fade" aria-hidden="true"></span><flacie-fold hidden></flacie-fold>
         <Cover ArtKey="@(g.ArtKey)" Class="detail-cover" Full="true" Eager="true" />
         <div class="detail-text">
             @* each kind of page says what it is, with its own icon (owner, 21 Dec, 3m0: "…") *@

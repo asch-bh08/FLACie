@@ -69,8 +69,8 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       const words = (await t.innerText()).trim().split(/\s+/);
       expect((await t.locator('i').innerText()).trim()).toBe(words[words.length - 1]);
       expect(await font(hero.locator('.pl-facts'))).not.toContain('DM Mono');   // plain words since 3j9
-      // a small rounded cover beside the name at every size (3j9)
-      expect(await radius(hero.locator('.cover').first())).toBeGreaterThanOrEqual(14);
+      // the cover lies behind the whole header (4x6)
+      expect((await hero.locator(':scope > :is(.pl-mosaic, .pl-cover)').first().boundingBox())!.width).toBeGreaterThanOrEqual((await hero.boundingBox())!.width - 1);
       const play = hero.locator('.pb-play');
       expect(await radius(play)).toBeGreaterThanOrEqual(14);
       expect((await play.boundingBox())!.height).toBeGreaterThanOrEqual(48);

@@ -1,7 +1,7 @@
 /* 4x6/4n0, the picked drawing K: a playlist's, made list's and album's cover lies behind the top of the page with the name on it, and as the page scrolls the
    header goes up under itself until its foot is the bar: Back, the name, Play right after it, More at the far end. The header is sticky (the browser moves it);
    flacie.js (flacie-fold) only moves the name, Play and More into the foot, by transform and opacity. Everything here is off in the old playlist look. */
-flacie-fold, .fold-shade { display: none; }
+flacie-fold, .fold-shade, .fold-fade { display: none; }
 html:not(.old-playlist) body main.content:has(header.fold-head) { --fpad: clamp(16px, 4vw, 44px); padding-top: 0 !important; padding-left: var(--fpad) !important; padding-right: var(--fpad) !important; }
 html:not(.old-playlist) body main.content .pl-page:has(> header.fold-head) { max-width: none; margin: 0; padding: 0; }
 html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fh: 320px; --fb: calc(var(--top) + 6px); --edge: max(0px, (100vw - var(--rail, 0px) - 1800px) / 2);
@@ -18,8 +18,8 @@ html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head >
 html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head > .pl-mosaic .cover { min-height: 0; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; }
 html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head > :is(.pl-mosaic, .pl-cover, .cover.detail-cover) img { width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 40%; border-radius: 0 !important; }
 html:not(.old-playlist) body main.content header.fold-head.fold-head > .fold-shade { display: block; position: absolute; inset: 0 calc(-1 * var(--edge)); z-index: -2; background: var(--bg); opacity: 0; pointer-events: none; margin: 0 !important; }
-html:not(.old-playlist) body main.content header.fold-head.fold-head::before { display: none !important; }
-html:not(.old-playlist) body main.content header.fold-head.fold-head::after { content: ""; display: block !important; position: absolute; inset: 0 calc(-1 * var(--edge)); z-index: -1; pointer-events: none;
+html:not(.old-playlist) body main.content header.fold-head.fold-head::before, html:not(.old-playlist) body main.content header.fold-head.fold-head::after { display: none !important; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head > .fold-fade { display: block; position: absolute; inset: 0 calc(-1 * var(--edge)); z-index: -1; pointer-events: none; margin: 0 !important;
   background: linear-gradient(color-mix(in srgb, var(--bg) 46%, transparent), transparent 28%, color-mix(in srgb, var(--bg) 70%, transparent) 54%, color-mix(in srgb, var(--bg) 93%, transparent) 80%, var(--bg)); }
 
 /* what stands on it, from the foot up: the name, the lines under it, then the buttons */

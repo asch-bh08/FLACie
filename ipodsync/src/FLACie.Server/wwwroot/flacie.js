@@ -5141,8 +5141,8 @@ function flacieFold(head) {
   const still = () => root.classList.contains("pref-calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   // where an element stands in the header, whatever transforms are on the way
   const at = (e) => { let x = 0, y = 0, n = e; while (n && n !== head) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return { x, y, w: e.offsetWidth, h: e.offsetHeight }; };
-  const parts = () => ({ h1: q("h1"), play: q(".pb-play"), more: q(".pb-more > .pb-sq"), gone: [...head.querySelectorAll(".page-buttons > .pb-sq")], words: [...head.querySelectorAll(".detail-artist, .pl-facts, .detail-facts, .k-slots")], shade: q(".fold-shade") });
-  const clear = (p) => { for (const e of [p.h1, p.play, p.more, p.shade, ...p.gone, ...p.words]) if (e) { e.style.transform = ""; e.style.opacity = ""; e.style.visibility = ""; } };
+  const parts = () => ({ h1: q("h1"), play: q(".pb-play"), more: q(".pb-more > .pb-sq"), gone: [...head.querySelectorAll(".page-buttons > .pb-sq")], words: [...head.querySelectorAll(".detail-artist, .pl-facts, .detail-facts, .k-slots")], shade: q(".fold-shade"), fade: q(".fold-fade") });
+  const clear = (p) => { for (const e of [p.h1, p.play, p.more, p.shade, p.fade, ...p.gone, ...p.words]) if (e) { e.style.transform = ""; e.style.opacity = ""; e.style.visibility = ""; } };
   const measure = () => {
     asked = 0;
     const p = parts(); clear(p); m = null;
@@ -5182,6 +5182,7 @@ function flacieFold(head) {
     const fade = (list, by) => { const o = Math.max(0, 1 - k * by); for (const e of list) { e.style.opacity = k ? o : ""; e.style.visibility = o < .05 ? "hidden" : ""; } };
     fade(p.gone, 1.8); fade(p.words, 2.6);
     if (p.shade) p.shade.style.opacity = k * .72;
+    if (p.fade) p.fade.style.opacity = k ? 1 - k : "";   // (in the bar the cover shows faintly behind the name, as drawn)
     head.classList.toggle("folded", k > .98);
     root.classList.toggle("fold-done", k > .98);
     // the More card hangs under the button wherever that is by now

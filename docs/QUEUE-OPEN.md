@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4x7** (owner, 29 Dec ~00:15): So: Overnight 29 Dec, unattended: first the clean-up and a faster, cheaper workflow (4r1), then what was left from tonight, then the list. Moving the apps over to the fast disk as landing place for finished files too (4x3) may be done tonight
 - [ ] **4x6** (owner, 29 Dec ~00:12): So: Playlist page: K is picked (the cover behind the top, folding into the bar). In the folded bar Play stands right after the name, and on a PC the page uses its whole width instead of leaving a third empty. To build on web and phone, albums the same way
 - [ ] **4x5** (owner, 29 Dec ~00:04): So: Playlist page (goes with 4n0): B is liked; two more versions of it with a big cover as now (J) and with the cover as the background of the top (K), both folding into the bar on scroll
 - [ ] **4x4** (owner, 28 Dec ~23:27): So: Goal for 1.5, without a date: another person can install FLACie by themselves, link it to their own Jellyfin, and set up their own version of the extras (fast disk as cache, DJ, file mover, downloads, lyrics timing); what they leave out is simply off. Proven by a clean install on a machine that never had it

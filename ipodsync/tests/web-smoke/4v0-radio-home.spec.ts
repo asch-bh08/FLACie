@@ -30,7 +30,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 700]] as const) {
     await expect(tri.locator('.odial-item .station-pic, .odial-item svg').first()).toBeAttached();
     await expect(tri.locator('.htri-sel-text.radio .htri-title')).not.toBeEmpty();
     // a press on a row turns the half circle to it and it goes on air
-    const second = tri.getByRole('button', { name: await rows.filter({ hasText: 'Lab' }).filter({ visible: true }).last().getAttribute('aria-label') ?? '', exact: true });   /* (a phone shows the first six) */ const name = (await second.locator('b').textContent())!;
+    const label = await rows.filter({ hasText: 'Lab' }).filter({ visible: true }).last().getAttribute('aria-label') ?? '', second = tri.locator(`.htri-station[aria-label="${label}"]`);   /* (a phone shows the first six) */ const name = (await second.locator('b').textContent())!;
     await second.click();
     await expect(tri.locator('.htri-sel-text.radio .htri-title')).toHaveText(name, { timeout: 15_000 });
     await expect(second.locator('.htri-onair')).toContainText('ON AIR', { timeout: 20_000 });

@@ -658,17 +658,18 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
             }), contentAlignment = Alignment.Center) {
             // a station's name stands here in red, so the cover has the room it took above the title (4t3, 27 Dec)
             if (live) Column(horizontalAlignment = Alignment.CenterHorizontally) { StationTop(t); NpViewSwitch() } else
-            // 4u9 (29 Dec): the Simple / Full switch; on a wide screen the album's line stands beside it
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (wideTop) Box(Modifier.weight(1f, fill = false)) {
-            SText(
-                SleeveText.where(t.album, t.trackNo, fallback),
-                // plain centred text as on the web ("THE ALBUM · TRACK 1"), no pill (owner, 26 Nov); a name too long for the room scrolls slowly (12 Nov)
-                Modifier.padding(vertical = 7.dp).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500),
-                family = SleeveFonts.mono, size = 11f, color = Color.White, spacing = .14f, maxLines = 1,
-            )
-            }
-            NpViewSwitch()
+            // 4u9 (29 Dec): the Simple / Full switch, the album's line beside it on a wide screen and over it on a phone
+            {
+                val line: @Composable (Modifier) -> Unit = { m ->
+                    SText(
+                        SleeveText.where(t.album, t.trackNo, fallback),
+                        // plain centred text as on the web ("THE ALBUM · TRACK 1"), no pill (owner, 26 Nov); a name too long for the room scrolls slowly (12 Nov)
+                        m.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500),
+                        family = SleeveFonts.mono, size = 11f, color = Color.White, spacing = .14f, maxLines = 1,
+                    )
+                }
+                if (wideTop) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f, fill = false)) { line(Modifier.padding(vertical = 7.dp)) }; NpViewSwitch() }
+                else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) { line(Modifier); NpViewSwitch() }
             }
         }
         // a running sleep timer stays in sight: Options alone would hide it

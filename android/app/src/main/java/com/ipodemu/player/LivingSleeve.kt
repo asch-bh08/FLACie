@@ -220,7 +220,8 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     val menuCtx = LocalContext.current
     val toggle: (String) -> Unit = { id -> pane = if (pane == id) "art" else id }
     // the DJ was asked for one of these pages ("show me the lyrics"): the side panel of a wide screen or the pane of a phone
-    LaunchedEffect(app.ui.djPart) { app.ui.djPart?.let { p -> tab = p; pane = p; app.ui.djPart = null } }
+    var askedPart by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(app.ui.djPart) { app.ui.djPart?.let { p -> if (NpView.simple(app.prefs)) askedPart = p else { tab = p; pane = p }; app.ui.djPart = null } }
     // which graph the visualisers' page is on (none = the wall), kept while the player is open
     val viz = rememberSaveable(saver = androidx.compose.runtime.saveable.Saver<VizPick, String>({ it.graph ?: "" }, { VizPick(it.ifEmpty { null }, true) })) { VizPick(null, true) }
     // Settings, "Cover colours in the player": off = the plain dark ground on every page, the lyrics' too
@@ -252,7 +253,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         LaunchedEffect(wide) { if (wide != wasWide) { if (wide) tab = PaneCarry.unfolded(pane, tab) else pane = PaneCarry.folded(tab); wasWide = wide } }
         if (NpView.simple(app.prefs)) {
             // 4u9 (29 Dec): the simple view, one page that scrolls
-            SimpleNowPlaying(snap, nav, t, palette, coloured, Modifier.calmGround(palette, coloured))
+            SimpleNowPlaying(snap, nav, t, palette, Modifier.calmGround(palette, coloured), askedPart) { askedPart = null }
         } else if (wide) {
             // the 50/50 view (owner, 4 Dec: "…"): the top bar across the whole
             // width above both halves (inside the left half it squeezed the song's place to "IB" and crowded the switch), the stage on the left
@@ -657,7 +658,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }), contentAlignment = Alignment.Center) {
             // a station's name stands here in red, so the cover has the room it took above the title (4t3, 27 Dec)
-            if (live) Column(horizontalAlignment = Alignment.CenterHorizontally) { StationTop(t); NpViewSwitch() } else
+            if (live) Column(horizontalAlignment = Alignment.CenterHorizontally) { StationTop(t); NpViewSwitchInBar() } else
             // 4u9 (29 Dec): the Simple / Full switch, the album's line beside it on a wide screen and over it on a phone
             {
                 val line: @Composable (Modifier) -> Unit = { m ->
@@ -668,8 +669,8 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
                         family = SleeveFonts.mono, size = 11f, color = Color.White, spacing = .14f, maxLines = 1,
                     )
                 }
-                if (wideTop) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f, fill = false)) { line(Modifier.padding(vertical = 7.dp)) }; NpViewSwitch() }
-                else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) { line(Modifier); NpViewSwitch() }
+                if (wideTop) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f, fill = false)) { line(Modifier.padding(vertical = 7.dp)) }; NpViewSwitchInBar() }
+                else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) { line(Modifier); NpViewSwitchInBar() }
             }
         }
         // a running sleep timer stays in sight: Options alone would hide it

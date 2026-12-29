@@ -557,6 +557,8 @@
                         }
                     }
                 </div>
+                @* the dial of stations, only while one is on: the way to another station, as in the full view's Up next *@
+                <PlayerTuner Song="@(onAir is { Title.Length: > 0 } ps2 ? ps2.Title + (ps2.Artist.Length > 0 ? " – " + ps2.Artist : "") : "")" />
                 @UpNextRows(t)
             </section>
             <section class="np-s-card" data-sec="lyrics" aria-label="Lyrics">

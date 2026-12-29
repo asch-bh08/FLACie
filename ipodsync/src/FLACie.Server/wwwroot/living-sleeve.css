@@ -1941,6 +1941,7 @@ body.np-open .dj-bar { display: none; }
 .np-view { display: flex; flex: none; gap: 2px; padding: 4px; border-radius: 16px; background: #00000047; }
 .np-view button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 12px; background: none; color: #ffffffb8; font: inherit; font-size: var(--k-type-meta); font-weight: 700; cursor: pointer; }
 .np-view button.on { background: #ffffff2e; color: #fff; }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait), (pointer: coarse) { .np-view { padding: 2px; } .np-view button { min-height: 44px; border-radius: 14px; } }   /* a finger needs 44 */
 
 .np-s { position: relative; z-index: 1; flex: 1; min-height: 0; animation: np-s-in .18s ease-out; }
 @keyframes np-s-in { from { opacity: 0; } }

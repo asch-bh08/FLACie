@@ -3070,6 +3070,7 @@ window.flacie = (() => {
     },
     ddPlace(root) {
       const menu = root && root.querySelector(".dd-menu"); if (!menu) return;
+      root.closest(".x-bar")?.classList.remove("away");   // (opened while the bar was just sliding away: it comes back, or it takes the list along)
       menu.classList.remove("up", "right"); menu.style.maxHeight = "";
       const r = root.getBoundingClientRect(), h = Math.min(menu.scrollHeight, 240), below = innerHeight - r.bottom - 12, above = r.top - 12;
       const up = below < h && above > below; if (up) menu.classList.add("up");

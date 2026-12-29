@@ -20,7 +20,8 @@ const marks = (page: Page) => page.evaluate(() => {
     if (getComputedStyle(m).backgroundColor !== getComputedStyle(label).color) wrong.push(`${label.textContent!.trim()}: the mark's part is not in its label's colour`);
     if (l.height - r.height > 2.5) wrong.push(`${label.textContent!.trim()}: ${r.height} high in ${l.height}`);
     if (l.right > innerWidth + 1 || label.scrollWidth > label.clientWidth + 1) wrong.push(`${label.textContent!.trim()}: the label is cut`);
-    if (q && seen(q) && q.getBoundingClientRect().left < r.right - 1) wrong.push(`${label.textContent!.trim()}: the mark lies on the word`);
+    // (as laid out: a row that still comes in is tilted, and the boxes round two tilted parts always overlap, 29 Dec)
+    if (q && seen(q) && (q as HTMLElement).offsetLeft < m.offsetLeft + m.offsetWidth - 1) wrong.push(`${label.textContent!.trim()}: the mark lies on the word`);
   }
   return { n, wrong: [...new Set(wrong)] };
 });

@@ -1,7 +1,16 @@
 @inherits UserComponent
 @inject IConfiguration Conf
 @* The Admin entry in the rail, only for admins. *@
-@if (Session is not null && AdminAccess.Is(Session, Conf))
+@* Mark: at the top of the menu, a sign that there is no such entry, so Settings closes its card (design-i.css; a :has() there restyled the menu at every change in the player bar, 29 Dec) *@
+@if (Mark)
+{
+    if (!Admin) { <i class="rail-no-admin" hidden></i> }
+}
+else if (Admin)
 {
     <NavLink href="/dashboard"><Icon Name="shield" />Server admin</NavLink>
+}
+@code {
+    [Parameter] public bool Mark { get; set; }
+    bool Admin => AppHost.Server && Session is not null && AdminAccess.Is(Session, Conf);
 }

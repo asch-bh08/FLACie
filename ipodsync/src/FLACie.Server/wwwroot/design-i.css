@@ -260,6 +260,6 @@ section.set[hidden] { display: none !important; }
   .app:not(.full):not(.collapsed) .rail a::before { content: ""; position: absolute; inset: 0 6px; z-index: -1; border-radius: 12px; }
   .app:not(.full):not(.collapsed) .rail a:hover::before { background: var(--surface); }
   .app:not(.full):not(.collapsed) .rail a.active:not(.via-jam, .via-extra)::before { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-  .app:not(.full):not(.collapsed) .rail :is(a[href="/radio"], a[href="/car"], a[href="/dashboard"]), .app:not(.full):not(.collapsed) .rail:not(:has(a[href="/dashboard"])) a[href="/settings"] { padding-bottom: 14px; border-radius: 0 0 16px 16px; }
-  .app:not(.full):not(.collapsed) .rail :is(a[href="/radio"], a[href="/car"], a[href="/dashboard"])::before, .app:not(.full):not(.collapsed) .rail:not(:has(a[href="/dashboard"])) a[href="/settings"]::before { bottom: 6px; }
+  .app:not(.full):not(.collapsed) .rail :is(a[href="/radio"], a[href="/car"], a[href="/dashboard"]), .app:not(.full):not(.collapsed) .rail-no-admin ~ .rail-main a[href="/settings"] { padding-bottom: 14px; border-radius: 0 0 16px 16px; }
+  .app:not(.full):not(.collapsed) .rail :is(a[href="/radio"], a[href="/car"], a[href="/dashboard"])::before, .app:not(.full):not(.collapsed) .rail-no-admin ~ .rail-main a[href="/settings"]::before { bottom: 6px; }
 }

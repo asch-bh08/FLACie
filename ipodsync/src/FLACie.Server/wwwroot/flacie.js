@@ -202,7 +202,23 @@ window.flacie = (() => {
   try { const ol = localStorage.getItem("flacie.oldLooks"); if (ol) ol.split(" ").filter(Boolean).forEach(c => document.documentElement.classList.add(c)); } catch { }
   // tap-to-ear's swap: swapGain dips ~50 ms around the change, swapMatch keeps the lossless file as loud as the stream it took over from (1 again on the next song)
   let swapGain = 1, swapMatch = 1;
-  const applyVol = () => { audio.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * loudGain * xfadeGain * swapGain * swapMatch)) * duckGain; };
+  const applyVol = () => { audio.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * loudGain * xfadeGain * swapGain * swapMatch)) * duckGain; quietLift(); };
+  // a quiet song near full volume: what the evening-out asks for past full volume, a browser's volume can't give. That much is added before a limiter that holds the
+  // peaks, as Spotify does (4x9). Not on phones: their browsers stop such sound once the screen is off. Never made before a press: it would stay silent.
+  let liftFx = null;
+  const quietLift = () => {
+    const want = Math.min(2, Math.min(baseVolume, volLimit) * loudGain);
+    if (!liftFx) {
+      if (want < 1.03 || audio.paused || !navigator.userActivation?.hasBeenActive || matchMedia("(pointer: coarse)").matches || isLive(audio.src) || !toneGraph()) return;
+      const c = toneCtx, g = c.createGain(), lim = c.createDynamicsCompressor();
+      lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.1; g.connect(lim); lim.connect(eqF[0]);
+      liftFx = { g, on: false, want: 1 }; wake(c); toneApply();
+    }
+    const on = want >= 1.03 && !isLive(audio.src);
+    if (on !== liftFx.on) { liftFx.on = on; toneSrc.disconnect(); toneSrc.connect(on ? liftFx.g : eqF[0]); }
+    // (the browser's limiter turns everything up by 1.14 dB at these figures: taken off again)
+    if (on && liftFx.want !== want) { liftFx.want = want; liftFx.g.gain.setTargetAtTime(want * 0.877, toneCtx.currentTime, 0.02); }
+  };
   // fade between songs: the end fades out and the start fades in (not across the tracks of one album); the same arithmetic as the app: cosine, over at most a third of the song
   const cosFade = (rem, f) => rem >= f ? 1 : rem <= 0 ? 0 : 0.5 - 0.5 * Math.cos(Math.PI * rem / f);
   const xfadeStep = () => {
@@ -233,7 +249,7 @@ window.flacie = (() => {
     const cant = [["opus", 'audio/ogg; codecs="opus"'], ["ogg", 'audio/ogg; codecs="vorbis"'], ["webm", 'audio/webm; codecs="opus"']].filter(([, t]) => !audio.canPlayType(t)).map(([k]) => k).join(".");
     document.cookie = `flacie.cant=${cant}; path=/; max-age=${cant ? 31536000 : 0}; samesite=lax`;
   } catch { }
-  let toneCtx = null, eqF = null, eqAn = null, eqL = null, eqR = null, eqGains = [0, 0, 0, 0, 0], mega = false, toneRateHint = 0;
+  let toneCtx = null, toneSrc = null, eqF = null, eqAn = null, eqL = null, eqR = null, eqGains = [0, 0, 0, 0, 0], mega = false, toneRateHint = 0;
   try {
     const e = (localStorage.getItem("flacie.eq") || "").split(",").map(Number);
     if (e.length === 5 && e.every(Number.isFinite)) eqGains = e;
@@ -246,7 +262,7 @@ window.flacie = (() => {
       const AC = window.AudioContext || window.webkitAudioContext;
       // opened at the file's own rate when it is known, so the song is not resampled on its way through
       try { toneCtx = toneRateHint >= 8000 && toneRateHint <= 192000 ? new AC({ sampleRate: toneRateHint, latencyHint: "playback" }) : new AC({ latencyHint: "playback" }); } catch { toneCtx = new AC(); }
-      const src = toneCtx.createMediaElementSource(audio);
+      const src = toneSrc = toneCtx.createMediaElementSource(audio);
       eqF = EQ_HZ.map((hz, i) => { const f = toneCtx.createBiquadFilter(); f.type = i === 0 ? "lowshelf" : i === 4 ? "highshelf" : "peaking"; f.frequency.value = hz; f.Q.value = 0.9; f.gain.value = 0; return f; });
       let at = src; for (const f of eqF) { at.connect(f); at = f; }
       at.connect(toneCtx.destination);
@@ -302,7 +318,7 @@ window.flacie = (() => {
   };
   const eqSave = () => { try { localStorage.setItem("flacie.eq", eqGains.join(",")); localStorage.removeItem("flacie.tone"); } catch { } };
   // an EQ kept from last time is put back as the music starts (a page can only start its audio after a click or a key)
-  audio.addEventListener("play", () => { if (eqF) { wake(toneCtx); } else if (!eqFlat() && toneGraph()) toneApply(); });
+  audio.addEventListener("play", () => { if (eqF) { wake(toneCtx); } else if (!eqFlat() && toneGraph()) toneApply(); quietLift(); });
   let dotnet = null, lastSent = 0;
   // while the line to the server is down (the reconnect notice is up) nothing is sent: the music plays on and its clock ticks twice a second, and each
   // call then ended as a page error that .catch never saw, as Blazor itself drops the failed send (3t9)
@@ -3138,6 +3154,8 @@ window.flacie = (() => {
     },
     // the song's own even-out gain (1 = untouched), for the volume dial's numbers
     loudGain() { return loudGain; },
+    /** How much a quiet song is lifted past full volume, 1 = not (4x9). */
+    lifted() { return liftFx?.on ? liftFx.want : 1; },
     loud(f) { if (f === undefined || f === null) return audio.volume; loudGain = Math.min(4, Math.max(0, Number(f) || 1)); applyVol(); return audio.volume; },
     // the person moving a volume bar or the dial: applied at once, and for a moment the server's echoes of the earlier levels are ignored (they
     // land after the next notch or drag step and would put the old level back)

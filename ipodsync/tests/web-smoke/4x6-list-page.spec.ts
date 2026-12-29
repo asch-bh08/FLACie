@@ -112,3 +112,14 @@ test('with less motion asked for, it is either whole or folded', async ({ page }
   await scrollTo(page, 100);
   expect(await page.locator('header.fold-head h1').evaluate((e) => (e as HTMLElement).style.transform)).toBe('');
 });
+
+test('a list too short to scroll the whole fold is given the rest: it never rests half folded', async ({ page }) => {
+  test.setTimeout(90_000); await seed(); await page.setViewportSize({ width: 320, height: 640 }); await signIn(page);
+  await page.goto('/albums'); await open(page, (await page.locator('main a[href^="/album/"]').first().getAttribute('href'))!);
+  await scrollTo(page, 5000);
+  const a = await look(page);
+  expect(Math.abs(a.head.b - a.topbar.b), 'the header ends as a bar').toBeLessThanOrEqual(1);
+  expect(a.more.l, 'More after Play, not under it').toBeGreaterThanOrEqual(a.play.r);
+  await scrollTo(page, 0);
+  expect((await look(page)).shuffle, 'unfolded again').toBe('visible');
+});

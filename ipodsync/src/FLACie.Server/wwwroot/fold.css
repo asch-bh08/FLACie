@@ -4,6 +4,8 @@
 flacie-fold, .fold-shade, .fold-fade { display: none; }
 html:not(.old-playlist) body main.content:has(header.fold-head) { --fpad: clamp(16px, 4vw, 44px); padding-top: 0 !important; padding-left: var(--fpad) !important; padding-right: var(--fpad) !important; }
 html:not(.old-playlist) body main.content .pl-page:has(> header.fold-head) { max-width: none; margin: 0; padding: 0; }
+/* (the rest of the way for a list too short to fold all of it: flacie.js flacie-fold) */
+html:not(.old-playlist) body main.content:has(header.fold-head)::after { content: ""; display: block; height: var(--fold-room, 0px); }
 html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fh: 320px; --fb: calc(var(--top) + 6px); --edge: max(0px, (100vw - var(--rail, 0px) - 1800px) / 2);
   display: grid !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr repeat(5, auto); align-content: stretch !important; align-items: center !important; column-gap: 8px !important; row-gap: 0 !important;
   position: sticky !important; top: calc(var(--fb) - var(--fh-now, var(--fh))) !important; z-index: 30; box-sizing: border-box !important; min-height: var(--fh) !important;

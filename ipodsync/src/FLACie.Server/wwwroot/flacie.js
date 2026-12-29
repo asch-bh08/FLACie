@@ -5197,9 +5197,17 @@ function flacieFold(head) {
   const at = (e) => { let x = 0, y = 0, n = e; while (n && n !== head) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return { x, y, w: e.offsetWidth, h: e.offsetHeight }; };
   const parts = () => ({ h1: q("h1"), play: q(".pb-play"), more: q(".pb-more > .pb-sq"), gone: [...head.querySelectorAll(".page-buttons > .pb-sq")], words: [...head.querySelectorAll(".detail-artist, .pl-facts, .detail-facts, .k-slots")], shade: q(".fold-shade"), fade: q(".fold-fade") });
   const clear = (p) => { for (const e of [p.h1, p.play, p.more, p.shade, p.fade, ...p.gone, ...p.words]) if (e) { e.style.transform = ""; e.style.opacity = ""; e.style.visibility = ""; } };
+  // a short list scrolls only part of the way, and would rest there half folded, Play over More: it is given the rest of the way (fold.css)
+  const main = head.closest("main");
+  const roomFor = (dist) => {
+    if (!main) return;
+    main.style.removeProperty("--fold-room");
+    const max = root.scrollHeight - root.clientHeight;
+    if (max > 1 && max < dist) main.style.setProperty("--fold-room", Math.ceil(dist - max) + "px");
+  };
   const measure = () => {
     asked = 0;
-    const p = parts(); clear(p); m = null;
+    const was = scrollY, p = parts(); clear(p); m = null;
     head.style.removeProperty("--fh-now");
     const cs = getComputedStyle(head);
     if (cs.position !== "sticky" || !head.offsetHeight) return;   // the old playlist look
@@ -5211,6 +5219,8 @@ function flacieFold(head) {
     const x0 = back ? back.getBoundingClientRect().right - left + 6 : pad;
     const right = chip ? chip.getBoundingClientRect().left - left - 6 : head.clientWidth - (phone ? 8 : pad);
     m = { p, H, barH, pad, dist: H - barH, barTop };
+    roomFor(m.dist);
+    if (scrollY < was) scrollTo({ top: was, behavior: "instant" });   // (taking the room away for the measure had moved the page up)
     let end = right;
     if (p.more) { const o = at(p.more); m.more = { o, x: right - o.w - o.x, y: mid - o.h / 2 - o.y }; end = right - o.w - 6; }
     if (p.h1) {
@@ -5245,10 +5255,10 @@ function flacieFold(head) {
   };
   const scrolled = () => { raf ||= requestAnimationFrame(paint); }, again = () => { asked ||= requestAnimationFrame(measure); };
   addEventListener("scroll", scrolled, { capture: true, passive: true }); addEventListener("resize", again);
-  const size = new ResizeObserver(again); size.observe(head); if (q("h1")) size.observe(q("h1"));
+  const size = new ResizeObserver(again); size.observe(head); if (q("h1")) size.observe(q("h1")); if (main) size.observe(main);
   const words = new MutationObserver(again); words.observe(head, { childList: true, characterData: true, subtree: true });
   const account = document.querySelector(".topbar .top-account"); if (account) words.observe(account, { childList: true });
   document.fonts?.ready.then(again);
   again();
-  return () => { removeEventListener("scroll", scrolled, { capture: true }); removeEventListener("resize", again); size.disconnect(); words.disconnect(); cancelAnimationFrame(raf); cancelAnimationFrame(asked); raf = asked = 0; m = null; root.classList.remove("fold-done"); };
+  return () => { removeEventListener("scroll", scrolled, { capture: true }); removeEventListener("resize", again); size.disconnect(); words.disconnect(); cancelAnimationFrame(raf); cancelAnimationFrame(asked); raf = asked = 0; m = null; root.classList.remove("fold-done"); main?.style.removeProperty("--fold-room"); };
 }

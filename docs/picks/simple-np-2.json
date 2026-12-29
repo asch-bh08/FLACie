@@ -35,5 +35,9 @@
    "mockup": "docs/mockups/simple-np-2/e.html"
   }
  ],
- "recommend": "B"
+ "recommend": "B",
+ "answered": {
+  "choice": "A",
+  "at": "2026-12-29T00:16:00.872Z"
+ }
 }

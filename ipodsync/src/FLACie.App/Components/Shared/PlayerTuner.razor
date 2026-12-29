@@ -1,13 +1,17 @@
 @inherits UserComponent
 @using FLACie.Core
-@* The dial in Now Playing while a station is on (4i4, 24 Dec, mockup J): the stations of the queue it plays from, or FLACie's own when one of those is on *@
-@if (Session is not null && Stops() is { Count: > 1 } stops)
+@* The station dial in Now Playing's Up next while a station is on (4l9): the same radio as the Radio page's, over the stations of the queue it
+   plays from, or FLACie's own when one of those is on *@
+@if (Session is not null && Stops() is { Count: > 0 } stops)
 {
-    <div class="np-tuner" data-testid="np-tuner"><RadioTuner @key="@(St.On ? "own" : "dab")" Stops="stops" On="@On()" Mini="true" OnTuned="Tune" /></div>
+    var on = On(); var (pills, facts) = St.On || Station() is not { } t ? ([], []) : DabDial.Known(AppHost.Radio?.Known(Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..])));
+    <div class="np-tuner" data-testid="np-tuner"><DabDial @key="@(St.On ? "own" : "dab")" Stops="stops" On="@on" Mini="true" Playing="@Player.Playing" Air="@Air()" Words="@Words()" Pills="pills" Facts="facts" Busy="@busy" OnTuned="Tune" /></div>
 }
 @code {
+    /// <summary>The song the station names now ("Artist – Title"), "" when it names none.</summary>
+    [Parameter] public string Song { get; set; } = "";
     StationPlayer St => StationPlayer.For(Player);
-    IReadOnlyList<StationDef>? own; bool asked;
+    IReadOnlyList<StationDef>? own; bool asked; string? busy;
     void Again() => InvokeAsync(StateHasChanged);
     protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); St.Changed += Again; }
     public override void Dispose() { St.Changed -= Again; base.Dispose(); }
@@ -17,14 +21,25 @@
         asked = true; var (server, lib) = (StationPlayer.ServerOf(Session), Lib);
         try { own = await Task.Run(() => StationPlayer.Stations.All(server, lib).Take(50).ToList()); StateHasChanged(); } catch (Exception) { }
     }
-    // your own song over a station's adverts: the needle stays on the station
+    // your own song over a station's adverts: the dial stays on the station
     Track? Station() => Player.Current is { } t && LiveRadio.IsLive(t) ? t : Player.BreakOn;
     string? On() => St.On ? St.Now?.Id : Station()?.Path;
-    List<RadioTuner.Stop>? Stops() => St.On ? own?.Select(d => new RadioTuner.Stop(d.Id, d.Name, "own")).ToList()
-        : Station() is null ? null : Player.Queue.Where(LiveRadio.IsLive).DistinctBy(x => x.Path).Take(60).Select(x => new RadioTuner.Stop(x.Path, x.Title, "dab", LiveRadio.Logo(x) ?? "")).ToList();
+    string Air() => !Player.Playing ? "STOPPED" : Player.BreakOn is null ? "ON AIR" : Player.BreakEnding ? "MUSIC’S BACK" : "AD BREAK";
+    string Words()
+    {
+        var song = St.On ? (St.Now?.Song is { } s ? s.Title + " – " + s.Artist : "") : Player.BreakOn is not null && Player.Current is { } c ? c.Title + " – " + c.Artist : Song;
+        return song.Length > 0 ? "On air now: " + song : St.On ? St.Now?.Name ?? "" : "DAB radio";
+    }
+    List<DabDial.Stop>? Stops() => St.On ? own?.Select(d => new DabDial.Stop(d.Id, d.Name, "own")).ToList()
+        : Station() is null ? null : Player.Queue.Where(LiveRadio.IsLive).DistinctBy(x => x.Path).Take(60).Select(x => new DabDial.Stop(x.Path, x.Title, "dab", LiveRadio.Logo(x) ?? "")).ToList();
     async Task Tune(string id)
     {
-        if (St.On) { await St.JoinAsync(Session, id); return; }
-        var i = Player.Queue.FindIndex(x => x.Path == id); if (i >= 0) await Player.SkipTo(i);
+        busy = Stops()?.FirstOrDefault(x => x.Id == id)?.Name; StateHasChanged();
+        try
+        {
+            if (St.On) await St.JoinAsync(Session, id);
+            else { var i = Player.Queue.FindIndex(x => x.Path == id); if (i >= 0) await Player.SkipTo(i); }
+        }
+        finally { busy = null; StateHasChanged(); }
     }
 }

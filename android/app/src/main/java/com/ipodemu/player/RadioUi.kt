@@ -66,42 +66,10 @@ internal fun radioHue(s: String): Float { var h = 0; for (c in s.lowercase()) h 
 /** The name's size on a radio cover with [room] dp for it: [usual], or smaller when its [longest] word would not stand on one line; never under 11. */
 internal fun radioNameSp(longest: Int, room: Float, usual: Float, fontScale: Float): Float = (room / (longest.coerceAtLeast(1) * .62f * fontScale)).coerceIn(11f, usual)
 
-/**
- * A station's cover (the canvas's page 3): a 2x2 of its songs' real covers (owner, 13 Dec: "…"), one cover when
- * fewer are known, else a glow with the radio mark; the MIX tag (3w4: DAB radio is the real stations), the name big at the bottom.
- */
+/** A mix's cover: the stations' drawn picture (4v7; the four covers of 13 Dec before it). [big] on the station's own page. */
 @Composable
 internal fun RadioCover(name: String, modifier: Modifier = Modifier, big: Boolean = false, covers: List<String> = emptyList(), label: String = "MIX") {
-    val h = radioHue(name)
-    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(16.dp))) {
-        when {
-            covers.size >= 4 -> Column(Modifier.fillMaxSize()) {
-                for (r in 0..1) Row(Modifier.fillMaxWidth().weight(1f)) {
-                    for (c in 0..1) ArtImage(covers[r * 2 + c], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)
-                }
-            }
-            covers.isNotEmpty() -> ArtImage(covers[0], Modifier.fillMaxSize(), thumb = !big, corner = 0.dp)
-            else -> {
-                // no songs known yet (or Live radio): a glow and the radio mark, never a plain fill
-                Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-                    0f to Color.hsl(h, .85f, .62f), .38f to Color.hsl(h, .70f, .34f), .82f to Color.hsl(h, .40f, .09f), radius = if (big) 700f else 420f,
-                    center = androidx.compose.ui.geometry.Offset(if (big) 200f else 120f, if (big) 170f else 100f))))
-                GlyphIcon(Glyph.RADIO, Modifier.align(Alignment.Center).offset(y = (-14).dp).fillMaxSize(.3f), Color.White.copy(alpha = .82f))
-            }
-        }
-        // the name stays readable over any cover
-        if (covers.isNotEmpty()) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x33000000), .4f to Color.Transparent, 1f to Color(0xD9000000))))
-        Box(Modifier.padding(10.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x5C000000)).padding(horizontal = 7.dp, vertical = 3.dp)) {
-            MonoLabel(label, size = 11f, color = Color.White)
-        }
-        // no word is broken over two lines ("soundtrac ks" with big letters): then the name is as big as its longest word still stands on one (26 Dec)
-        val longest = remember(name) { name.split(' ').maxOf { it.length } }; val usual = if (big) 28f else 18f
-        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-        if (longest * usual * scale < if (big) 280f else 126f) RText(name, Modifier.align(Alignment.BottomStart).padding(12.dp), color = Color.White, size = usual, weight = FontWeight.ExtraBold, maxLines = 3)
-        else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize().padding(12.dp), contentAlignment = Alignment.BottomStart) {
-            RText(name, color = Color.White, size = radioNameSp(longest, maxWidth.value, usual, scale), weight = FontWeight.ExtraBold, maxLines = 3)
-        }
-    }
+    StationPictureBox(name, modifier, corner = 16.dp)
 }
 
 @Volatile private var stationCache: RadioStationCache? = null
@@ -114,20 +82,6 @@ internal fun radioCache(app: com.ipodemu.App): RadioStationCache =
 internal fun stationCovers(app: com.ipodemu.App, songs: List<RadioStations.Song>): List<String> =
     RadioArt.collage(RadioArt.songCovers(songs) { app.library.findSong(it.title, it.artist) })
 
-/** A tile's covers before its station is opened: the station kept on the phone, else the library's own songs for that search (owner, 13 Dec). */
-@Composable
-internal fun rememberStationCovers(query: String): List<String> {
-    val app = LocalApp.current
-    var covers by remember(query) { mutableStateOf(radioCache(app).peek(query)?.stations?.firstOrNull()?.let { stationCovers(app, it.songs) } ?: emptyList()) }
-    LaunchedEffect(query, app.library.tracks.size) {
-        val found = withContext(Dispatchers.IO) {
-            val songs = radioCache(app).get(query)?.stations?.firstOrNull()?.songs ?: RadioStations.fromLibrary(query, app.library.tracks, take = 40)?.songs.orEmpty()
-            stationCovers(app, songs)
-        }
-        if (found.isNotEmpty()) covers = found
-    }
-    return covers
-}
 
 /** The stations offered: the library's most common genres and artists first, then a few themes for anyone (the web's Radio.razor Seeds). */
 internal fun radioSeeds(songs: List<Track>): List<Triple<String, String, String>> = buildList {
@@ -265,7 +219,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 item("make") {
                     val q = find.trim()
                     Row(Modifier.lively().fillMaxWidth().clickable { nav.push(Screen.RadioStation(q)) }.semantics { contentDescription = "$q Radio" }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioCover("$q Radio", Modifier.size(96.dp), covers = rememberStationCovers(q))
+                        RadioCover("$q Radio", Modifier.size(96.dp))
                         Column(Modifier.weight(1f)) {
                             KitTxt("$q Radio", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, maxLines = 2)
                             KitTxt("An endless mix of “$q”, every song once", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
@@ -335,7 +289,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     for ((q, name, why) in pair) {
                         Column(Modifier.weight(1f).lively()
                             .semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            RadioCover(name, Modifier.fillMaxWidth(), covers = rememberStationCovers(q))
+                            RadioCover(name, Modifier.fillMaxWidth())
                             KitTxt(name, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 2)
                             KitTxt(why, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
                         }
@@ -372,10 +326,8 @@ internal fun PopularStationCard(st: LiveRadio.Station, snap: PlayerSnap, modifie
     val sc = LocalScheme.current
     val on = stationOn(snap.track, snap.breakOn)?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
     Column(modifier.lively().semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
-            .background(Brush.radialGradient(listOf(Color.hsl(radioHue(st.name), .7f, .5f), Color.hsl(radioHue(st.name), .5f, .14f)))), contentAlignment = Alignment.Center) {
-            RText(st.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "", color = Color.White.copy(alpha = .6f), size = 48f, weight = FontWeight.ExtraBold)
-            if (st.favicon.isNotEmpty()) RemoteArtImage(st.favicon, Modifier.fillMaxWidth(.62f).aspectRatio(1f), corner = 12.dp)
+        Box(Modifier.fillMaxWidth()) {
+            StationPictureBox(st.name, Modifier.fillMaxWidth(), logo = st.favicon, corner = 16.dp)
             if (on) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { LiveTag() }
         }
         KitTxt(st.name, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 2)
@@ -392,8 +344,7 @@ private fun LiveStationRow(st: LiveRadio.Station, snap: PlayerSnap, onPlay: () -
     Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = .16f) else Color.Transparent)
         .semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Brush.radialGradient(listOf(Color.hsl(radioHue(st.name), .8f, .58f), Color.hsl(radioHue(st.name), .55f, .22f)))),
-            contentAlignment = Alignment.Center) { RText(st.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "", color = Color.White, size = 18f, weight = FontWeight.ExtraBold) }
+        StationPictureBox(st.name, Modifier.size(46.dp), logo = st.favicon, corner = 12.dp)
         Column(Modifier.weight(1f)) {
             KitTxt(st.name, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2)
             KitTxt(listOf(st.country, st.tags.take(3).joinToString(", "), st.quality).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)

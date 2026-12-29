@@ -3792,7 +3792,7 @@ addEventListener("dragstart", (e) => {
 // tabs, the circle selector on a narrow window) follows a mouse drag, glides on with the drag's speed when let go, and settles on its snap points.
 // A drag never counts as a click on what it started on; a click without moving still is one. Touch and pens scroll as they always did.
 (() => {
-  const SKIP = "input, textarea, select, [contenteditable], [draggable=true], .pe-handle, .seek, .vol, .tuner-reel";   // (the tuner has its own: it stops on a station)
+  const SKIP = "input, textarea, select, [contenteditable], [draggable=true], .pe-handle, .seek, .vol, .dab-screen";   // (the station dial has its own: it changes station)
   const scroller = (el) => {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
       const cs = getComputedStyle(e);
@@ -5096,79 +5096,76 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   new MutationObserver(look).observe(root, { childList: true, subtree: true }); look();
 })();
 
-// The tuner (4i4, 24 Dec; RadioTuner.razor): a row of stations that scrolls sideways under a needle. The scroll is the browser's own, with its snap, so a finger or a
-// trackpad moves it without a round trip; a mouse drags it here. The station it comes to rest on is told to the page once, and only when a person moved it.
+// The station dial (4l9, 4w1; DabDial.razor): the words in dots of light, the line that runs, and a swipe over the display that says which station it
+// would be and changes to it on release only. Only transform and opacity move.
 (() => {
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
-  const middle = (r) => { const b = r.getBoundingClientRect(); return b.left + b.width / 2; };
-  const off = (r, e, m) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2 - m; };
-  const nearest = (r) => { const m = middle(r); let at = null, d = 1e9; for (const e of r.children) { const o = Math.abs(off(r, e, m)); if (o < d) { d = o; at = e; } } return at; };
-  // (all the places first, then all the writing: read and written by turns, sixty stations were laid out sixty times a frame)
-  function paint(r) {
-    const m = middle(r), l = [...r.children], o = l.map((e) => Math.abs(off(r, e, m)));
-    l.forEach((e, i) => { const k = Math.min(1, o[i] / 150); if (e._k === k) return; e._k = k;   /* (every one: one far off kept the size it had in the middle, 25 Dec) */ e.style.setProperty("--z", (1 - k * .38).toFixed(3)); e.style.setProperty("--o", (1 - k * .45).toFixed(2)); });
-    // the page wears the colour of the station under the needle (4k7)
-    const page = r.closest(".radio-page"); if (!page) return;
-    const i = o.indexOf(Math.min(...o)), hue = l[i]?.querySelector(".tuner-face")?.style.getPropertyValue("--rt-h"); if (hue && page.style.getPropertyValue("--th") !== hue) page.style.setProperty("--th", hue);
+  // the dots that are lit for [text] in a grid [rows] high
+  function bits(text, rows, size) {
+    const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }), font = `700 ${size}px Archivo,Arial,sans-serif`;
+    x.font = font; const w = Math.ceil(x.measureText(text).width) + 2; c.width = w; c.height = rows;
+    x.font = font; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(text, 1, rows / 2 + 1);
+    const d = x.getImageData(0, 0, w, rows).data;
+    return { w, on: (q, r) => q >= 0 && q < w && d[(r * w + q) * 4 + 3] > 105 };
   }
-  /** The one it starts on while nothing plays: the page says its name under the dial. */
-  const first = (r) => [...r.children].find((x) => x.dataset.stop === r.dataset.start) || r.firstElementChild;
-  const goTo = (r, e, smooth) => { if (r._tuner) r._tuner.to = e; r.scrollTo({ left: r.scrollLeft + off(r, e, middle(r)), behavior: smooth && !still() ? "smooth" : "instant" }); };
-  function bind(r, net) {
-    const d = r._tuner = { net, byHand: false, told: null, on: null, to: null, used: false };
-    let t = 0, q = 0, from = null, x0 = 0, moved = false, over = null, lastX = 0, lastT = 0, v = 0;
-    const rest = () => {
-      if (from === null) d.to = null;
-      if (from !== null || !d.byHand) return; d.used = true;
-      d.byHand = false; const e = nearest(r), id = e && e.dataset.stop; if (!id || id === d.on || id === d.told) return;
-      d.told = id; if (navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
-      d.net.invokeMethodAsync("Tuned", id).catch(() => { });
-    };
-    const later = () => { clearTimeout(t); t = setTimeout(rest, 140); };
-    r.addEventListener("scroll", () => {
-      if (!q) q = requestAnimationFrame(() => { q = 0; paint(r); const n = nearest(r); if (d.byHand && n !== over) { if (over && navigator.vibrate) { try { navigator.vibrate(2); } catch { } } over = n; } });
-      later();
-    }, { passive: true });
-    r.addEventListener("touchstart", () => { d.byHand = true; d.told = null; }, { passive: true });
-    r.addEventListener("touchend", later, { passive: true });
-    r.addEventListener("wheel", (e) => { if (Math.abs(e.deltaX) > 2 || e.shiftKey) { d.byHand = true; d.told = null; } }, { passive: true });
-    r.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.button > 0) return; from = r.scrollLeft; x0 = lastX = e.clientX; lastT = performance.now(); v = 0; moved = false; });
-    r.addEventListener("pointermove", (e) => {
-      if (from === null) return; const dx = e.clientX - x0;
-      if (!moved) { if (Math.abs(dx) < 6) return; moved = true; d.byHand = true; d.told = null; r.classList.add("drag"); try { r.setPointerCapture(e.pointerId); } catch { } }
-      r.scrollLeft = from - dx * 1.2;
-      const n = performance.now(); v = (e.clientX - lastX) / Math.max(1, n - lastT); lastX = e.clientX; lastT = n;
-    });
-    const up = () => {
-      if (from === null) return; from = null; if (!moved) return;
-      // a flick goes on along the dial, up to eight stations; held still before it was let go, it stops here
-      const l = [...r.children], n = nearest(r), far = performance.now() - lastT > 80 ? 0 : Math.max(-8, Math.min(8, Math.round(-v * 220 / (n ? n.offsetWidth || 128 : 128))));
-      const e = n && l[Math.max(0, Math.min(l.length - 1, l.indexOf(n) + far))]; if (e) goTo(r, e, true);
-      // (the snap comes back once the dial stands: at once it would jump there)
-      setTimeout(() => r.classList.remove("drag"), still() ? 0 : 320); later();
-    };
-    r.addEventListener("pointerup", up); r.addEventListener("pointercancel", up);
-    // the end of a drag is not a tap on the station under the mouse
-    r.addEventListener("click", (e) => { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); return; } const s = e.target.closest(".tuner-stop"); if (s) { d.byHand = false; goTo(r, s, true); } }, true);
-    r.addEventListener("keydown", (e) => {
-      // (from where the dial is going, so two quick presses are two stations)
-      const l = [...r.children], i = l.indexOf(d.to && d.to.isConnected ? d.to : nearest(r)); let to = null;
-      if (e.key === "ArrowRight") to = l[i + 1]; else if (e.key === "ArrowLeft") to = l[i - 1]; else if (e.key === "Home") to = l[0]; else if (e.key === "End") to = l[l.length - 1]; else return;
-      e.preventDefault(); if (to) { d.byHand = true; d.told = null; goTo(r, to, true); later(); }
-    });
-    d.size = new ResizeObserver(() => { const e = d.on ? [...r.children].find((x) => x.dataset.stop === d.on) : d.used ? null : first(r); if (e && !d.byHand) goTo(r, e, false); paint(r); }); d.size.observe(r);
+  function paint(c, b, rows, step, cols) {
+    const k = devicePixelRatio || 1, w = cols * step, h = rows * step;
+    c.width = Math.round(w * k); c.height = Math.round(h * k); c.style.width = w + "px"; c.style.height = h + "px";
+    const x = c.getContext("2d"); x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = getComputedStyle(c).color;
+    for (const lit of [0, 1]) {
+      x.globalAlpha = lit ? 1 : .08; x.beginPath();
+      for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) if (!!b.on(q, r) === !!lit) x.rect(q * step + .3, r * step + .3, step * .76, step * .76);
+      x.fill();
+    }
   }
-  // the needle on station [on] (what plays, whoever chose it); not while a hand has the dial
-  window.flacie.tuner = (r, net, on, ride) => {
-    if (!r || !r.isConnected) return; if (!r._tuner) bind(r, net);
-    const d = r._tuner; d.on = on || null; d.told = null;
-    const e = on && [...r.children].find((x) => x.dataset.stop === on);
-    if (e && !d.byHand) goTo(r, e, ride);
-    // nothing on and never touched: it stands on the one it starts on (with more stations coming in the browser had kept it on another)
-    else if (!on && !d.byHand && !d.used && r.firstElementChild) goTo(r, first(r), false);
-    paint(r);
-  };
-  /** The station under the needle. */
-  window.flacie.tunerAt = (r) => { const e = r && nearest(r); return e ? e.dataset.stop : null; };
-  window.flacie.tunerGone = (r) => { if (r && r._tuner) { r._tuner.size.disconnect(); r._tuner = null; } };
+  function words(el) {
+    const name = el.querySelector(".dab-big"), tick = el.querySelector(".dab-ticker");
+    if (name) {
+      const box = name.parentElement, wide = box.clientWidth, key = name.dataset.text + "|" + wide;
+      if (wide && name._key !== key) {
+        name._key = key; const n = Math.floor(wide / 3); let size = 19, b;
+        do b = bits(name.dataset.text, 20, size--); while (b.w > n && size >= 12);
+        // too long for letters of dots that can still be read: in words, on two lines if need be
+        box.classList.toggle("plain", b.w > n); if (b.w <= n) paint(name, b, 20, 3, n);
+      }
+    }
+    if (tick) {
+      const c = tick.querySelector("canvas"), wide = tick.clientWidth, text = tick.dataset.text, key = text + "|" + wide + "|" + still();
+      if (wide && tick._key !== key) {
+        tick._key = key; const b = bits(text, 15, 12), n = Math.floor(wide / 2), runs = b.w > n;
+        // with less motion a line too long to stand is said in words, whole
+        tick.classList.toggle("plain", runs && still()); tick.classList.toggle("runs", runs && !still());
+        if (!(runs && still())) paint(c, b, 15, 2, Math.max(n, b.w));
+        tick.style.setProperty("--run", -(b.w * 2 + 24) + "px"); tick.style.setProperty("--from", wide + "px"); tick.style.setProperty("--time", ((b.w * 2 + wide) / 60).toFixed(1) + "s");
+      }
+    }
+  }
+  function bind(el) {
+    const d = el._dab = {};
+    const move = () => el.querySelector(".dab-move"), say = () => el.querySelector(".dab-say");
+    let x0 = null, y0 = 0, by = 0;
+    const drop = () => {
+      x0 = null; by = 0; el.classList.remove("held"); const m = move(); if (m) m.style.transform = "";
+      const s = say(); if (s) delete s.dataset.will;
+    };
+    el.addEventListener("pointerdown", (e) => { if (e.button > 0 || e.target.closest("button")) return; x0 = e.clientX; y0 = e.clientY; by = 0; });
+    el.addEventListener("pointermove", (e) => {
+      if (x0 === null) return; const dx = e.clientX - x0;
+      if (!el.classList.contains("held")) { if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; el.classList.add("held"); try { el.setPointerCapture(e.pointerId); } catch { } }
+      const was = by; by = Math.abs(dx) < 56 ? 0 : dx < 0 ? 1 : -1;
+      const m = move(); if (m && !still()) m.style.transform = `translateX(${Math.max(-60, Math.min(60, dx * .35))}px)`;
+      const s = say(); if (s) s.dataset.will = by ? `Let go for ${by > 0 ? el.dataset.next : el.dataset.prev}` : "Slide further to change";
+      if (by !== was && by && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
+    });
+    el.addEventListener("pointerup", () => { const go = x0 === null ? 0 : by; drop(); if (go) d.net.invokeMethodAsync("Step", go).catch(() => { }); });
+    el.addEventListener("pointercancel", drop);
+    el.addEventListener("keydown", (e) => {
+      const go = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!go || e.target !== el) return;
+      e.preventDefault(); e.stopPropagation(); d.net.invokeMethodAsync("Step", go).catch(() => { });
+    });
+    d.size = new ResizeObserver(() => words(el)); d.size.observe(el);
+    document.fonts?.ready.then(() => { for (const x of el.querySelectorAll(".dab-big, .dab-ticker")) x._key = null; words(el); });
+  }
+  window.flacie.dab = (el, net) => { if (!el || !el.isConnected) return; if (!el._dab) bind(el); el._dab.net = net; words(el); };
+  window.flacie.dabGone = (el) => { if (el && el._dab) { el._dab.size.disconnect(); el._dab = null; } };
 })();

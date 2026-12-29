@@ -21,31 +21,33 @@ class RadioTunerTest {
             listOf(airWord(true, false, false), airWord(true, true, false), airWord(true, true, true), airWord(false, true, false), airWord(false, false, false, still = "DAB RADIO")))
     }
 
-    @Test fun homesStripMakesWayOnAShortScreenOnly() {
-        for ((height, under) in listOf(568 to true, 616 to true, 699 to true, 700 to false, 756 to false, 891 to false)) assertEquals("$height dp", under, Dial.stripUnder(height))
+    /** 4v0: yours, then FLACie's, then the popular ones, each once, and the one on air always there. */
+    @Test fun homesHalfCircleHoldsEachStationOnce() {
+        val l = HomeRadio.stations(listOf(st("a")), listOf("o" to "Own"), listOf(st("a"), st("b")), null)
+        assertEquals(listOf("radio:dab:a", "radio:own:o", "radio:dab:b"), l.map { it.key })
+        assertEquals("z", HomeRadio.stations(emptyList(), emptyList(), listOf(st("b")), HomeStation("z", false, "Z", null)).first().id)
+        assertEquals(24, HomeRadio.stations((1..40).map { st("s$it") }, emptyList(), emptyList(), null).size)
     }
 
-    @Test fun theNearestOneIsUnderTheNeedle() {
-        assertEquals(1, Dial.nearest(listOf(Triple(0, 0, 100), Triple(1, 100, 100), Triple(2, 200, 100)), 160))
-        assertEquals(null, Dial.nearest(emptyList(), 160))
+    /** 4l9: a swipe changes only once it is long enough, left is up, and the stations go round. */
+    @Test fun aSwipeOverTheDisplayChangesOnlyWhenLongEnough() {
+        assertEquals(0, DabKnown.swipe(-40f, 56f)); assertEquals(1, DabKnown.swipe(-60f, 56f)); assertEquals(-1, DabKnown.swipe(60f, 56f))
+        assertEquals(0, DabKnown.at(5, 1, 6)); assertEquals(5, DabKnown.at(0, -1, 6))
     }
 
-    @Test fun theOneUnderTheNeedleIsTheBiggest() {
-        assertEquals(1f, Dial.zoom(0f, 100f), .001f); assertEquals(.7f, Dial.zoom(1000f, 100f), .001f); assertTrue(Dial.zoom(60f, 100f) in .7f..1f)
-    }
-
-    /** 4k7: the first one starts under the needle with stations on both sides. */
-    @Test fun stationsStandOnBothSidesOfTheNeedle() {
-        assertEquals(listOf(0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, 8), (0..14).map(Dial::seat))
-        for (n in 1..40) { val l = (0 until n).toList(); val s = Dial.seated(l); assertEquals(l, s.sorted()); assertEquals("$n", 0, s[Dial.startOf(n)]) }
+    @Test fun onlyWhatIsKnownOfAStationIsSaid() {
+        assertEquals(emptyList<String>(), DabKnown.pills(st("a"))); assertEquals(emptyList<Pair<String, String>>(), DabKnown.facts(st("a")))
+        val full = LiveRadio.Station("b", "B", "http://x", "", listOf("jazz"), "France", "FR", "french", "mp3", 128, 0)
+        assertEquals(listOf("MP3", "128 kbps"), DabKnown.pills(full))
+        assertEquals(listOf("Kind", "Country", "Language", "You hear"), DabKnown.facts(full).map { it.first })
     }
 
     @Test fun stationsKeepTheirPlaceWhenMoreComeIn() {
         val places = HashMap<String, Int>()
         assertEquals(listOf("a", "b"), Dial.keepPlaces(listOf(st("a"), st("b")), places).map { it.id })
-        // a star puts it first in the list, and local ones come in between: what is on the dial stays where it is, the new one joins at an end
-        assertEquals(listOf("c", "a", "b"), Dial.keepPlaces(listOf(st("b"), st("c"), st("a"), st("b")), places).map { it.id })
-        assertEquals(listOf("c", "a", "b", "d"), Dial.keepPlaces(listOf(st("d"), st("c"), st("a"), st("b")), places).map { it.id })
+        // a star puts it first in the list, and local ones come in between: the keys keep what is on them, the new one joins at the end
+        assertEquals(listOf("a", "b", "c"), Dial.keepPlaces(listOf(st("b"), st("c"), st("a"), st("b")), places).map { it.id })
+        assertEquals(listOf("a", "b", "c", "d"), Dial.keepPlaces(listOf(st("d"), st("c"), st("a"), st("b")), places).map { it.id })
     }
 
     /** "soundtrac ks": the longest word of a mix's name stands on one line of its cover, whatever the size of the letters. */

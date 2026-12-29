@@ -15,13 +15,13 @@
             <button type="button" class="odial-item @(at == cur && Centre is null ? "chosen" : "") @(at >= Picks.Count ? "pl" : "")" data-i="@at" @key="item.Key" data-warm="@item.Warm"
                     aria-pressed="@(at == cur ? "true" : "false")" aria-label="@((at >= Picks.Count ? "Playlist " : "") + item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
                     @onclick="() => Pick(at)">
-                <Cover ArtKey="@item.ArtKey" Size="96" />
+                <Cover ArtKey="@item.ArtKey" Station="@item.Station" Size="96" />
             </button>
         }
         @if ((Centre ?? Current) is { } c)
         {
             <div class="odial-mid">
-                <Cover ArtKey="@c.ArtKey" Station="@(Centre is null ? null : CentreStation)" Full="true" />
+                <Cover ArtKey="@c.ArtKey" Station="@(Centre is null ? c.Station : CentreStation)" Full="true" />
                 <button type="button" class="odial-play" data-np="@(c.Now && Centre is not null ? null : "")" data-warm="@c.Warm" @onclick="() => c.Play()" aria-label="@((Playing ? "Pause " : "Play ") + c.Title)" title="@(Playing ? "Pause" : "Play")"><span class="odial-play-mark"><Icon Name="@(Playing ? "pause" : "play")" Size="26" /></span></button>
             </div>
         }
@@ -112,6 +112,8 @@
     /// <summary>The spin landed (flacie.js).</summary>
     [JSInvokable] public Task SpinDone(int i) { spinning = false; Pick(i); StateHasChanged(); return Task.CompletedTask; }
 
+    /// <summary>Brings that one to the middle (a press on its row under the dial).</summary>
+    public Task Turn(string key) => All.FindIndex(x => x.Key == key) is var i and >= 0 ? Jump(i) : Task.CompletedTask;
     async Task Jump(int i) { Pick(i); try { await Js.InvokeVoidAsync("flacie.orbitDialTo", stage, i); } catch (Exception) { } }
 
     public async ValueTask DisposeAsync()

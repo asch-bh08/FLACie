@@ -126,10 +126,10 @@ fun QuickPicks(tracks: List<com.ipodemu.library.Track>, nav: PlayerNav, onPlay: 
     @Suppress("UNREACHABLE_CODE")
     val sc = LocalScheme.current
     val pages = remember(tracks) { tracks.chunked(4) }
-    val nowPath = rememberSnap(app.player, app.prefs).track?.path
+    val snap = rememberSnap(app.player, app.prefs); val nowPath = snap.track?.path
     // the screen width (not BoxWithConstraints: a SubcomposeLayout nested in a lazy item was a suspect in a Compose slot-table crash)
     val maxWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
-    if ((maxWidth / 330.dp).toInt() < 2) { QuickPicksFeature(tracks, nav, nowPath, onPlay); return }
+    if ((maxWidth / 330.dp).toInt() < 2) { QuickPicksFeature(tracks, nav, nowPath, snap.playing, onPlay); return }
     Box(Modifier.fillMaxWidth()) {
         val gap = 14.dp; val side = 16.dp
         val cols = (maxWidth / 330.dp).toInt().coerceIn(1, 3)
@@ -144,7 +144,7 @@ fun QuickPicks(tracks: List<com.ipodemu.library.Track>, nav: PlayerNav, onPlay: 
                 Column(Modifier.width(pageW)) {
                     page.forEachIndexed { ri, t ->
                         val idx = pi * 4 + ri
-                        PickRow(t, idx, nowPath, nav, onPlay)
+                        PickRow(t, idx, nowPath, snap.playing, nav, onPlay)
                     }
                 }
             }
@@ -152,19 +152,20 @@ fun QuickPicks(tracks: List<com.ipodemu.library.Track>, nav: PlayerNav, onPlay: 
     }
 }
 
-/** One Quick pick as a row: small cover, title, artist and quality tag, its menu; the song playing now is lit. */
+/** One Quick pick as a row: small cover, title, artist and quality tag, its menu; the song playing now as in every list. */
 @Composable
-private fun PickRow(t: com.ipodemu.library.Track, idx: Int, nowPath: String?, nav: PlayerNav, onPlay: (Int) -> Unit) {
+private fun PickRow(t: com.ipodemu.library.Track, idx: Int, nowPath: String?, playing: Boolean, nav: PlayerNav, onPlay: (Int) -> Unit) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     // a focus ring for the D-pad / keyboard (the row had no indication at all)
     var focused by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val ink = if (nowPath == t.path) rememberSongInk(t) else null
     val tagged = isTagged(t)   // a download tag takes a third line
     Row(
         // at least that tall, taller when big text needs it (the third line ran out of the row at font scale 1.5)
         Modifier.lively().fillMaxWidth().heightIn(min = if (tagged) 78.dp else 64.dp).clip(RoundedCornerShape(10.dp))
-            // the song playing now is lit (owner, 12 Nov: "alive"; as the web's Quick picks)
-            .then(if (nowPath == t.path) Modifier.background(sc.accent.copy(alpha = .14f)) else Modifier)
+            // the song playing now: a breath of its own colour, as in every list (4u7)
+            .nowGlow(ink)
             .border(if (focused) 2.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(10.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable { onPlay(idx) }.padding(vertical = 8.dp),
@@ -174,7 +175,7 @@ private fun PickRow(t: com.ipodemu.library.Track, idx: Int, nowPath: String?, na
         val big = false
         ArtImage(t.artKey, Modifier.size(if (big) 76.dp else 52.dp), thumb = !big, corner = if (big) 12.dp else 8.dp)
         Column(Modifier.weight(1f)) {
-            Txt(t.title, size = KitTokens.TYPE_ITEM, weight = FontWeight.SemiBold, maxLines = 1)
+            NowTitle(ink, playing) { Txt(t.title, size = KitTokens.TYPE_ITEM, weight = FontWeight.SemiBold, color = ink ?: sc.onBg, maxLines = 1) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 KitTxt(t.artist, KitStyle.SMALL, ipod = 12.5f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim, maxLines = 1)
                 // the song lists' label (codec, Hi-Res, ✓ kept offline), as on every list (3k9; it was a word for Hi-Res or lossless only)
@@ -190,26 +191,24 @@ private fun PickRow(t: com.ipodemu.library.Track, idx: Int, nowPath: String?, na
 
 /** A phone: the web's Quick picks (owner, 29 Nov: "…"): the first two as big covers side by side, then the rest as rows. */
 @Composable
-private fun QuickPicksFeature(tracks: List<com.ipodemu.library.Track>, nav: PlayerNav, nowPath: String?, onPlay: (Int) -> Unit) {
+private fun QuickPicksFeature(tracks: List<com.ipodemu.library.Track>, nav: PlayerNav, nowPath: String?, playing: Boolean, onPlay: (Int) -> Unit) {
     val sc = LocalScheme.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             tracks.take(2).forEachIndexed { i, t ->
+                val ink = if (nowPath == t.path) rememberSongInk(t) else null
                 Column(Modifier.weight(1f).lively().clip(RoundedCornerShape(Kit.rCard)).clickable { onPlay(i) }.semantics { contentDescription = "Play ${t.title} by ${t.artist}" }) {
-                    ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f).then(if (nowPath == t.path) Modifier.border(2.dp, sc.accent, RoundedCornerShape(14.dp)) else Modifier), corner = 14.dp)
-                    KitTxt(t.title, KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.Bold, maxLines = 1)
+                    ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f), corner = 14.dp)
+                    Box(Modifier.padding(top = 8.dp)) { NowTitle(ink, playing) { KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = ink ?: sc.onBg, weight = FontWeight.Bold, maxLines = 1) } }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         KitTxt(t.artist, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim, maxLines = 1)
-                        pickQuality(t)?.let { q -> KitTxt(q, KitStyle.SMALL, ipod = 9.5f, modifier = Modifier.border(1.dp, if (q == "Hi-Res") Color(0x66F0C46A) else sc.onBgDim.copy(alpha = .3f), RoundedCornerShape(5.dp)).padding(horizontal = 4.dp), color = if (q == "Hi-Res") Color(0xFFF0C46A) else sc.onBgDim, maxLines = 1) }
+                        SongTag(t)
                     }
                 }
             }
             if (tracks.size == 1) Spacer(Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
-        tracks.drop(2).take(10).forEachIndexed { i, t -> PickRow(t, i + 2, nowPath, nav, onPlay) }
+        tracks.drop(2).take(10).forEachIndexed { i, t -> PickRow(t, i + 2, nowPath, playing, nav, onPlay) }
     }
 }
-
-/** The small quality tag on a Quick pick: "Hi-Res", or the lossless format ("FLAC"); nothing for a lossy file or one not known yet (as the web's). */
-internal fun pickQuality(t: com.ipodemu.library.Track): String? = com.ipodemu.library.AudioFacts.of(t)?.let { f -> if (f.hiRes) "Hi-Res" else if (f.lossless) com.ipodemu.playback.CarLabel.plainCodec(f.codec) else null }

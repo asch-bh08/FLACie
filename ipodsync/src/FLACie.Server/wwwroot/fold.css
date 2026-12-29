@@ -10,6 +10,8 @@ html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head {
   margin: 0 calc(-1 * var(--fpad)) 10px !important; padding: calc(var(--top) + 8px) var(--fpad) 8px !important; background: var(--bg) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important; isolation: isolate; }
 html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head:has(.pb-menu) { z-index: 310; }
 
+/* (the cover goes to the window's edges; the width it reckons with has the scrollbar in it: what is under that is cut, so the page never goes sideways) */
+html:not(.old-playlist) .app:has(header.fold-head) { overflow-x: clip; }
 /* the cover, behind it all; it is no button (the round Play is) */
 html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head > :is(.pl-mosaic, .pl-cover, .cover.detail-cover) { position: absolute !important; grid-area: auto !important; z-index: -3; pointer-events: none;
   top: 0 !important; left: calc(-1 * var(--edge)) !important; width: calc(100% + 2 * var(--edge)) !important; height: 100% !important; max-width: none !important; max-height: none !important; aspect-ratio: auto !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: hidden; }
@@ -54,7 +56,7 @@ html:not(.old-playlist) body main.content header.fold-head.fold-head .page-butto
 @media (min-width: 761px) {
   html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fh: 340px; --fb: calc(var(--top) + 76px); grid-template-columns: auto minmax(0, 1fr); column-gap: 24px !important; padding-bottom: 20px !important; }
   html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head > .pl-mosaic { grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); }
-  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head h1 { font-size: 60px !important; line-height: 1 !important; }
+  html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head h1 { font-size: var(--k-type-display) !important; line-height: 1 !important; }
   html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head.name-l h1 { font-size: 48px !important; }
   html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head.name-xl h1 { font-size: 38px !important; }
   html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head .page-buttons { grid-column: 2 !important; padding: 8px 0 0 !important; }

@@ -71,6 +71,7 @@ uneven-margin | the page's margin is #px left (div.cover) and #px right (div.cov
 uneven-margin | the page's margin is #px left (div.cover.k-row-cover) and #px right (button.pe-btn.pe-handle "Move Harbour #") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (h#.jam-title "Lab #") and #px right (h#.k-section "Listen together") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.hint.dl-intro "Everything the server fetched fo") and #px right (h# "Running now") | uneven page margin: needs a layout choice
+uneven-margin | the page's margin is #px left (span.track-no "#") and #px right (span.track-time "#:#") | even by eye: the heart and the three dots stand at the end of each row, only words are counted
 uneven-margin | the page's margin is #px left (p.sub "# ALBUMS") and #px right (a.card "Brass Album #") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.sub "# ALBUMS") and #px right (a.card "H.N.I.C.") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.sub "# ALBUMS") and #px right (a.card "Music for the Jilted Generation") | uneven page margin: needs a layout choice

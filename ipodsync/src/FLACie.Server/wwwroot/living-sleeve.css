@@ -1890,7 +1890,7 @@ body.np-open .dj-bar { display: none; }
     transition: width var(--talk-d) var(--talk-e), background var(--talk-d); }
   .ls-dock .ls-dock-mic:not(:has(button)) { display: none !important; }
   .ls-dock .ls-dock-mic .dj-mic { position: relative; z-index: 2; flex: none; }
-  .ls-dock-mic .tw { display: flex; position: absolute; top: 0; bottom: 0; left: 18px; right: var(--dk-w); }
+  .ls-dock-mic .tw { display: flex; position: absolute; top: 0; bottom: 0; left: 18px; right: calc(var(--dk-w) + 8px); }   /* (the listening ring round the mic reaches 8px out) */
   .np[data-talk] .ls-dock-mic { width: calc(100% - (3 + var(--cdj)) * (var(--dk-w) + var(--dk-gap))); background: color-mix(in srgb, var(--np-accent) 22%, #23282d); }
   .np[data-talk] .ls-dock-mic .tw { opacity: 1; }
   .ls-dock .ls-tiles .ls-dock-mic .dj-mic { transition: background var(--talk-d), color .2s; }

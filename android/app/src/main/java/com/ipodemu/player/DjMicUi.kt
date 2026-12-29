@@ -111,8 +111,10 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
             state = MicState.IDLE
             if (a.doThis == DjAskDo.SEARCH) { DjStatus.now.done(); end(DjTurn.END); onSearch?.invoke(text); return@askDj }
             DjStatus.now.result(MicTurn.done(a))
-            // the answer is always shown; it is also said in the DJ's voice when it could be
-            if (a.say.isNotBlank()) app.ui.say(a.say)
+            // the answer is always shown (in the player's talk box where one is on screen, 4w8; else as a message); it is also said in the DJ's voice when it could be
+            if (a.say.isNotBlank()) {
+                if (DjStatus.now.places > 0) DjStatus.now.reply(a.say, android.os.SystemClock.elapsedRealtime()) else app.ui.say(a.say)
+            }
             val how = if (goodbye) DjTurn.END else DjConversation.after(a.mainDo, a.asked, ++turn, a.intent)
             gate.answered(clock(), how == DjTurn.LISTEN_AGAIN && conversing)
             if (how != DjTurn.LISTEN_AGAIN || !conversing) { end(how); return@askDj }
@@ -157,7 +159,7 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
             override fun onRmsChanged(rmsdB: Float) { DjStatus.now.level(rmsdB) }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
-            override fun onPartialResults(partialResults: Bundle?) { partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { partial[0] = it } }
+            override fun onPartialResults(partialResults: Bundle?) { partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { partial[0] = it; if (onSearch == null) DjStatus.now.hearing(it) } }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         state = MicState.LISTENING; gate.listening(clock(), app.player.isPlaying)

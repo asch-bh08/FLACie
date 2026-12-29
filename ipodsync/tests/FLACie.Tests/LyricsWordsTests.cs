@@ -212,6 +212,11 @@ public class LyricsWordsTests
             listening.Dispose(); later = TimeSpan.FromMinutes(1);   // the music has been over for a while
             for (var i = 0; i < 400 && !File.Exists(Done("swept")); i++) await Task.Delay(50);   // it looks again every 15 s
             Assert.True(File.Exists(Done("swept")), "never worked on after the music stopped");
+            // and each song once: asked for again, it is not worked on a second time
+            await Task.Delay(200); var written = DateTime.UtcNow.AddDays(-2); File.SetLastWriteTimeUtc(Done("playing"), written);
+            svc.Request(s, Of("playing"), Shown(0));
+            await Task.Delay(500);
+            Assert.Equal(written, File.GetLastWriteTimeUtc(Done("playing")));
         }
         finally { Directory.Delete(root, true); }
     }

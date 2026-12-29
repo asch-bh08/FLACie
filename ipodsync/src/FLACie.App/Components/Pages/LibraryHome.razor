@@ -35,7 +35,7 @@
         <a class="k-btn-sm" href="/playlists">@(playlists.Count > 0 ? "All " + playlists.Count : "New playlist")</a>
     </div>
     @if (playlists.Count == 0) { <p class="lib-empty-line">None yet. Make one here, tick songs in any list, or save what is playing from Up next.</p> }
-    else { <div class="lib-covers @(playlists.Count > 2 ? "lead" : "")">@foreach (var p in playlists.Take(13)) { @Shelf(p, false) }</div> }
+    else { <div class="lib-shelf"><LeadPlaylist Of="playlists[0]" />@if (playlists.Count > 1) { <div class="lib-covers lead">@foreach (var p in playlists.Skip(1).Take(12)) { @Shelf(p, false) }</div> }</div> }
 </section>
 
 @* someone else's playlists shared with you by name: a shelf of their own after yours, as on the phone (owner, 18 Dec, 2g2: "…"). The owner never noticed it (3d2), so the heading says who they are from and every cover carries a "Shared" tag. *@

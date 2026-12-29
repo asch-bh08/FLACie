@@ -128,19 +128,12 @@ fun LikedBand(covers: List<String>, songs: Int, modifier: Modifier = Modifier, o
 fun LeadShelf(nav: PlayerNav, lists: List<UserPlaylist>, since: Long) {
     val fs = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val w = maxWidth.value; val shown = lists.take(13); val s = LibLook.small(w); val cell = LibLook.cell(s, fs)
-        SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(LibLook.GAP.dp)) {
-            item(key = "lead-${shown[0].id}") {
-                val pl = shown[0]; val four = rememberListCovers(pl); val art = four.firstOrNull()
-                PlaylistPress(nav, pl, art, four, Modifier.entranceRise(since, 6).size(LibLook.leadWidth(w, shown.size).dp, LibLook.leadHeight(s, fs).dp)) { cover, src ->
-                    Box(Modifier.fillMaxSize().then(cover).pressLift(src).clip(RoundedCornerShape(18.dp))) {
-                        ListCover(four, art, Modifier.fillMaxSize(), corner = 18.dp, thumb = false)
-                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, .45f to ink.copy(alpha = .6f), 1f to ink.copy(alpha = .88f))).padding(start = 14.dp, end = 14.dp, top = 46.dp, bottom = 12.dp)) {
-                            Column { SerifTitle(pl.name, size = 24f, color = onCover, maxLines = 2); KitTxt(songCount(pl.paths.size), KitStyle.SMALL, ipod = 13f, color = onCoverDim) }
-                        }
-                    }
-                }
-            }
+        val w = maxWidth.value; val shown = lists.take(13); val s = LibLook.small(w); val cell = LibLook.cell(s, fs); val narrow = w < 600f
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // a phone: the first one across the page, the others under it
+        if (narrow) LeadCard(nav, shown[0], Modifier.entranceRise(since, 6).padding(horizontal = 16.dp).fillMaxWidth(), next = false)
+        if (!narrow || shown.size > 1) SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(LibLook.GAP.dp)) {
+            if (!narrow) item(key = "lead-${shown[0].id}") { LeadCard(nav, shown[0], Modifier.entranceRise(since, 6).size(LibLook.leadWidth(w, shown.size).dp, LibLook.leadHeight(s, fs).dp), next = LibLook.leadWidth(w, shown.size) >= 560f) }
             val pairs = shown.drop(1).chunked(2)
             items(pairs.size, key = { pairs[it][0].id }) { i ->
                 Column(Modifier.entranceRise(since, 7 + i), verticalArrangement = Arrangement.spacedBy(LibLook.GAP.dp)) {
@@ -157,6 +150,57 @@ fun LeadShelf(nav: PlayerNav, lists: List<UserPlaylist>, since: Long) {
                 }
             }
         }
+        }
+    }
+}
+
+/** The Library's first playlist (4n5, pick A; the web's LeadPlaylist): the cover of the song it starts with, whole and square, Play and Shuffle, and with room for
+ *  them ([next]) the songs after it. With Shuffle on, the cover, the songs named here and what Play starts are one and the same order. */
+@Composable
+private fun LeadCard(nav: PlayerNav, pl: UserPlaylist, modifier: Modifier, next: Boolean) {
+    val app = LocalApp.current; val sc = LocalScheme.current; val snap = rememberSnap(app.player, app.prefs)
+    val mixed = LeadMix.seeds[pl.id]
+    val songs = remember(pl.id, pl.paths.size, mixed, app.userData.rev, LocalLibRev.current) {
+        val by = app.library.byPath()
+        app.userData.visiblePaths(pl.id).mapNotNull { by[it] ?: app.library.resolve(it, app.userData.meta[it]) }.let { if (mixed == null) it else it.shuffled(kotlin.random.Random(mixed)) }
+    }
+    val first = songs.firstOrNull(); val four = rememberListCovers(pl); val key = pl.jfId ?: pl.id
+    val mine = snap.track != null && app.player.contextName == pl.name && app.player.contextId == key; val on = mine && snap.playing
+    val start: (Int) -> Unit = { i -> app.player.play(songs.drop(i) + songs.take(i), 0, false, pl.name, contextId = key) }
+    PlaylistPress(nav, pl, first?.artKey ?: four.firstOrNull(), if (first == null) four else emptyList(), modifier) { cover, src ->
+        Row(Modifier.fillMaxWidth().pressLift(src).clip(RoundedCornerShape(22.dp)).background(sc.onBg.copy(alpha = .07f)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            BoxWithConstraints(if (next) Modifier.weight(1.1f) else Modifier.weight(.62f)) {
+                val side = maxWidth
+                if (first == null) ListCover(four, four.firstOrNull(), Modifier.size(side).then(cover), corner = 14.dp, thumb = false) else ArtImage(first.artKey, Modifier.size(side).then(cover), thumb = false, corner = 14.dp)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SerifTitle(pl.name, size = 24f, maxLines = 3)
+                KitTxt(if (first == null) "Nothing in it yet" else "Starts with ${first.title}", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2)
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LeadButton(if (on) Glyph.PAUSE else Glyph.PLAY, (if (on) "Pause " else "Play ") + pl.name, true, first != null) { if (mine) app.player.toggle() else start(0) }
+                    LeadButton(Glyph.SHUFFLE, "Shuffle ${pl.name}, ${if (mixed != null) "on" else "off"}", false, songs.size > 1, lit = mixed != null) { if (mixed != null) LeadMix.seeds.remove(pl.id) else LeadMix.seeds[pl.id] = kotlin.random.Random.nextInt() }
+                }
+            }
+            if (next && songs.size > 1) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                KitTxt("Next", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
+                for (i in 1..minOf(3, songs.lastIndex)) Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { start(i) }.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ArtImage(songs[i].artKey, Modifier.size(44.dp), thumb = true, corner = 9.dp)
+                    Column(Modifier.weight(1f)) { KitTxt(songs[i].title, KitStyle.SMALL, ipod = 14f, weight = FontWeight.SemiBold); KitTxt(songs[i].artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim) }
+                }
+            }
+        }
+    }
+}
+
+/** The shuffled order of a playlist's card, kept while the app runs, so coming back to the page finds the same cover. */
+private object LeadMix { val seeds = androidx.compose.runtime.mutableStateMapOf<String, Int>() }
+
+@Composable
+private fun LeadButton(glyph: Glyph, says: String, main: Boolean, can: Boolean, lit: Boolean = false, onClick: () -> Unit) {
+    val sc = LocalScheme.current
+    Box(Modifier.lively().size(48.dp).clip(RoundedCornerShape(15.dp)).background(if (main) sc.accent else if (lit) sc.accent.copy(alpha = .22f) else sc.onBg.copy(alpha = .1f))
+        .semantics { contentDescription = says; role = Role.Button }.clickable(enabled = can, onClick = onClick), contentAlignment = Alignment.Center) {
+        GlyphIcon(glyph, Modifier.size(if (main) 24.dp else 20.dp), if (main) Color(DesignColour.readableOn(sc.accent.toArgb())) else if (lit) sc.accent else sc.onBg.copy(alpha = if (can) 1f else .4f))
     }
 }
 

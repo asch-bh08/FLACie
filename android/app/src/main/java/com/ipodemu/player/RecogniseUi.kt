@@ -255,7 +255,7 @@ private fun CoverGround(artKey: String?, onClose: () -> Unit, content: @Composab
     val scheme = remember(cols) { Scheme(Color(cols.ground), Palette.bg, main, Kit.ink, Kit.dim, Kit.surface, Kit.line, true) }
     CompositionLocalProvider(LocalScheme provides scheme) {
         // a panel under the search field (4v1, 29 Dec, pick B), the page dimmed behind it; a press beside it closes
-        Box(Modifier.fillMaxSize().background(Color(0x80000000)).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClickLabel = "Close", onClick = onClose).safeArea(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color(0x80000000)) }.pointerInput(onClose) { detectTapGestures { onClose() } }.safeArea(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 64.dp, bottom = 12.dp).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
                 .drawBehind { drawRect(Palette.bg); drawRect(Kit.surface); drawPageGlow(Color(cols.glow).copy(alpha = .75f), Offset.Zero, size.width) }
                 .border(1.dp, Kit.line, RoundedCornerShape(24.dp)).pointerInput(Unit) { detectTapGestures { } }) { content() }

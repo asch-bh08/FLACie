@@ -882,11 +882,11 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 .rec-scrim { position: fixed; inset: 0; z-index: 88; background: #0006; border: 0; padding: 0; cursor: default; }
 .top-search:has(.rec-full) { position: relative; }
 .rec-full { position: absolute; z-index: 200; left: 0; right: 0; min-width: 480px; box-sizing: border-box; top: calc(100% + 8px); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 16px 20px; border-radius: 24px;
-  max-height: min(76dvh, calc(100dvh - 120px)); overflow-y: auto; background: color-mix(in srgb, var(--accent) 7%, var(--bg)); border: 1px solid var(--k-rim, var(--line)); box-shadow: 0 18px 50px #00000080; color: var(--ink); transform-origin: 90% 0; outline: 0; }
+  max-height: min(76dvh, calc(100dvh - var(--bar, 80px) - 40px)); overflow-y: auto; background: color-mix(in srgb, var(--accent) 7%, var(--bg)); border: 1px solid var(--k-rim, var(--line)); box-shadow: 0 18px 50px #00000080; color: var(--ink); transform-origin: 90% 0; outline: 0; }
 @media (max-width: 760px) { .rec-full { min-width: 0; } .topbar .rec-full { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 68px); } }
 .rec-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .rec-from { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.rec-from button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--dim); font: 600 14px/1.1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.rec-from button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--dim); font: 600 var(--k-type-meta)/1.1 var(--k-sans); cursor: pointer; }
 .rec-from button[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 16%, transparent); color: var(--ink); }
 @media (hover: none) { .rec-pc { display: none !important; } }   /* (a phone's browser cannot hand over a tab's sound) */
 @media (max-width: 380px) { .rec-from button { gap: 6px; padding: 0 9px; } }
@@ -1463,7 +1463,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-station .cover { flex: none; border-radius: 10px; overflow: hidden; }
 .htri-station > span:not(.htri-onair) { flex: 1; min-width: 0; display: grid; }
 .htri-station b, .htri-station small { overflow-wrap: anywhere; line-height: 1.25; } .htri-station small { font-size: 13px; color: var(--dim); }
-.htri-onair { flex: none; display: inline-flex; align-items: center; gap: 5px; color: #ff6259; font-size: 11px; font-weight: 800; letter-spacing: .06em; white-space: nowrap; }
+.htri-onair { flex: none; display: inline-flex; align-items: center; gap: 5px; color: #ff6259; font-size: 11px; font-weight: 800; letter-spacing: .06em; white-space: nowrap; /* fit: ok, two short words */ }
 .htri-onair i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 @media (max-width: 760px) { .htri-radio-rows > :nth-child(n+7) { display: none; } }
 @media (min-width: 761px) {

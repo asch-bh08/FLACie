@@ -51,6 +51,8 @@ class OddPhoneTest {
         if (say != null) { Locale.setDefault(say); app.onConfigurationChanged(app.resources.configuration) }
         app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true; app.ui.setLogin("account")
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        // battery saver rests what moves by itself (the mood tiles' glow, which never ends): a test can only wait for a page that comes to rest
+        org.robolectric.Shadows.shadowOf(app.getSystemService(android.os.PowerManager::class.java)).setIsPowerSaveMode(true)
         val c = Robolectric.buildActivity(MainActivity::class.java).setup()
         try { rule.runOnUiThread { app.library.fitShow(songs); app.player.play(songs, 0); app.player.pause() }; settle(); then(app, c.get()) } finally { c.pause().stop().destroy() }
     }

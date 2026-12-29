@@ -23,21 +23,25 @@ const covers = (page: Page, sel: string) => page.locator(sel).first().evaluate((
 for (const [name, size] of [['pc', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const)
   test(`4n1: one playlist, one cover on Library, Playlists and its own page (${name})`, async ({ page }) => {
     test.setTimeout(120_000); await seed(); await page.setViewportSize(size); await signIn(page);
-    const seen: Record<string, string[][]> = { b1: [], b2: [], b3: [], b4: [] }; const type: string[] = [];
+    const seen: Record<string, string[][]> = { b1: [], b2: [], b3: [], b4: [] }; const type: string[] = []; let lead = '';
     for (const [url, pic] of [['/library', '.lib-cover-pic'], ['/playlists', ':is(.lib-mosaic, .cover)']] as const) {
       // (read once the page is live: the copy the server draws first is replaced then)
       const ws = page.waitForEvent('websocket', { predicate: (w) => w.url().includes('_blazor'), timeout: 20_000 }); await page.goto(url); await ws; await page.waitForTimeout(800);
+      // Library's first one is a card with one song's whole cover (4n5): the others are compared
+      const led = url === '/library' ? await page.locator('.lib-lead-open').first().getAttribute('href', { timeout: 20_000 }) : null; if (led) lead = led.split('/').pop()!;
       for (const id in seen) {
+        if (url === '/library' && id === lead) { seen[id].push([]); continue; }
         const card = `main a.card[href="/playlist/${id}"]`; await expect(page.locator(`${card} img`).first()).toBeVisible({ timeout: 20_000 });
         seen[id].push(await covers(page, `${card} ${pic}`));
       }
-      type.push(await page.locator('main a.card[href="/playlist/b1"] .card-sub').first().evaluate((e) => { const c = getComputedStyle(e); return [c.fontFamily, c.textTransform, c.letterSpacing].join(' / '); }));
+      type.push(await page.locator('main a.card[href^="/playlist/b"] .card-sub').first().evaluate((e) => { const c = getComputedStyle(e); return [c.fontFamily, c.textTransform, c.letterSpacing].join(' / '); }));
       await page.screenshot({ path: `test-results/shots/4n1-${name}${url.replace('/', '-')}.png` });
     }
     for (const id in seen) {
       await page.goto(`/playlist/${id}`); await expect(page.locator('main .tracks .track').first()).toBeVisible({ timeout: 20_000 });
       const own = id === 'b1' ? '.pl-hero > .pl-cover' : '.pl-hero > .pl-mosaic'; await expect(page.locator(own)).toBeVisible();
       seen[id].push(await covers(page, own));
+      if (id === lead) { expect(seen[id][2], `${id}: its own page as Playlists`).toEqual(seen[id][1]); continue; }
       expect(seen[id][0].length, `${id}: covers`).toBe(id === 'b1' ? 1 : 4);
       expect(seen[id][1], `${id}: Playlists as Library`).toEqual(seen[id][0]); expect(seen[id][2], `${id}: its own page as Library`).toEqual(seen[id][0]);
     }

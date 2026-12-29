@@ -92,6 +92,7 @@ internal fun TalkSlot(accent: Color, artist: @Composable () -> Unit, label: @Com
         if (talk.reply.isNotEmpty()) { delay(talk.replyUntil - android.os.SystemClock.elapsedRealtime()); talk.replyDone() }
     }
     val open = talkOpen()
+    val there by remember { androidx.compose.runtime.derivedStateOf { open.value > 0f } }
     // the words stay while the box closes
     var who by remember { mutableStateOf("you") }
     var words by remember { mutableStateOf("") }
@@ -99,7 +100,7 @@ internal fun TalkSlot(accent: Color, artist: @Composable () -> Unit, label: @Com
     Layout({
         Column(Modifier.layoutId("artist")) { artist() }
         Column(Modifier.layoutId("label"), verticalArrangement = Arrangement.spacedBy(8.dp)) { label() }
-        if (open.value > 0f) TalkBox(who, words, accent, open, Modifier.layoutId("box"))
+        if (there) TalkBox(who, words, accent, open, Modifier.layoutId("box"))
     }) { ms, c ->
         val loose = c.copy(minHeight = 0)
         val a = ms.first { it.layoutId == "artist" }.measure(loose)

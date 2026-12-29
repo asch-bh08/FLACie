@@ -65,29 +65,9 @@ import kotlinx.coroutines.withContext
 
 // FLACie's own live stations on the phone (owner, 16 Dec, 1v1 and 1w2; their pick "…"): the web's StationFace, StationTile, StationStrip and StationAskCard
 
-/** The ten pairs of colours a station can have, the web's. */
-private val stationColours = listOf(0xFFB3303F to 0xFFF08A4B, 0xFF1F5D8C to 0xFF63C7D6, 0xFF5B3A9E to 0xFFE07AC0, 0xFF96570F to 0xFFF2BD4D, 0xFF1D6B52 to 0xFF8FD19A,
-    0xFF7D2C4A to 0xFFE8693C, 0xFF2B3F8F to 0xFF8FA4FF, 0xFF8A2F7D to 0xFFFF9FB0, 0xFF37515A to 0xFFB9D3CF, 0xFF6D3B1F to 0xFFE6B07A).map { Color(it.first) to Color(it.second) }
-
-/** A station's own picture: two colours and a shape of its own, its name big at the foot. */
+/** A live station's picture: the stations' drawn one (4v7). */
 @Composable
-internal fun StationFace(look: Int, name: String, modifier: Modifier = Modifier) {
-    val (a, b) = stationColours[Math.floorMod(look, 10)]
-    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(a)) {
-        Canvas(Modifier.fillMaxSize()) {
-            val u = size.width / 100f
-            when (Math.floorMod(look, 5)) {
-                0 -> drawCircle(b, 30 * u, Offset(74 * u, 26 * u))
-                1 -> drawPath(Path().apply { moveTo(-5 * u, 70 * u); quadraticTo(25 * u, 30 * u, 50 * u, 55 * u); quadraticTo(75 * u, 80 * u, 105 * u, 35 * u); lineTo(105 * u, -5 * u); lineTo(-5 * u, -5 * u); close() }, b)
-                2 -> drawPath(Path().apply { moveTo(0f, 0f); lineTo(100 * u, 0f); lineTo(0f, 78 * u); close() }, b)
-                3 -> for (i in 0..3) { val up = i % 3 * 11; drawRoundRect(b, Offset((8 + i * 22) * u, (30 - up) * u), Size(15 * u, (28 + up) * u), CornerRadius(4 * u)) }
-                else -> for (r in listOf(14, 30, 46)) drawCircle(b, r * u, Offset(50 * u, 20 * u), style = Stroke(7 * u))
-            }
-            drawRect(a.copy(alpha = .86f), Offset(0f, 55 * u), Size(size.width, 45 * u + 1))
-        }
-        SerifTitle(name, Modifier.align(Alignment.BottomStart).padding(start = 13.dp, end = 11.dp, bottom = 11.dp), size = 25f, color = Color.White, maxLines = 3)
-    }
-}
+internal fun StationFace(look: Int, name: String, modifier: Modifier = Modifier) = StationPictureBox(name, modifier, corner = 18.dp)
 
 @Composable
 private fun LiveBadge(text: String, dot: Boolean, modifier: Modifier) = Row(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xA6000000)).padding(horizontal = 9.dp, vertical = 5.dp),

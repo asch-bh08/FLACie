@@ -56,6 +56,43 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
         return false;
     }
 
+    /// <summary>Every song this user hearted. Throws unless Jellyfin gave the whole list: a short or missing answer must never pass for hearts taken away.</summary>
+    public async Task<List<Track>> HeartsAsync(JellyfinAccount a, CancellationToken ct = default)
+    {
+        var all = new Dictionary<string, Track>();
+        for (var start = 0; ;)
+        {
+            var page = await GetAsync(a, $"/Users/{a.UserId}/Items?IncludeItemTypes=Audio&Recursive=true&Filters=IsFavorite&SortBy=SortName&Fields=Path&EnableImages=false&StartIndex={start}&Limit=1000", ct);
+            if (page?["Items"] is not JsonArray items || page["TotalRecordCount"] is not JsonValue tv || !tv.TryGetValue<int>(out var total)) throw new InvalidOperationException("Jellyfin gave no list of hearts.");
+            foreach (var t in TrackTitles.CleanAll(items.OfType<JsonObject>().Select(o => ToTrack(a.Server, o)).ToList())) all[t.JellyfinId!] = t;
+            start += items.Count;
+            if (start >= total) return [.. all.Values];
+            if (items.Count == 0) throw new InvalidOperationException("Jellyfin gave only part of the hearts.");
+        }
+    }
+
+    /// <summary>Asks for these songs by id whether this user hearted each. One Jellyfin does not have, or says nothing of, is not in the answer.</summary>
+    public async Task<List<(Track Song, bool Hearted)>> HeartedAsync(JellyfinAccount a, IEnumerable<string> ids, CancellationToken ct = default)
+    {
+        var res = new List<(Track, bool)>();
+        foreach (var some in ids.Chunk(50))
+        {
+            var page = await GetAsync(a, $"/Users/{a.UserId}/Items?Ids={string.Join(',', some)}&Fields=Path&EnableUserData=true&EnableImages=false", ct);
+            foreach (var o in (page?["Items"] as JsonArray ?? []).OfType<JsonObject>())
+                if (o["Id"] is not null && o["UserData"]?["IsFavorite"] is JsonValue v && v.TryGetValue<bool>(out var on)) res.Add((TrackTitles.CleanAll([ToTrack(a.Server, o)])[0], on));
+        }
+        return res;
+    }
+
+    /// <summary>Hearts a song for this user, or takes the heart away; the newer endpoint first. False when Jellyfin does not have the song; throws when it does not answer.</summary>
+    public async Task<bool> SetHeartAsync(JellyfinAccount a, string itemId, bool on, CancellationToken ct = default)
+    {
+        foreach (var path in new[] { $"/UserFavoriteItems/{itemId}?userId={a.UserId}", $"/Users/{a.UserId}/FavoriteItems/{itemId}" })
+            try { if (on) await PostAsync(a, path, null, ct); else await DeleteAsync(a, path, ct); return true; }
+            catch (HttpRequestException e) when (e.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.MethodNotAllowed) { }
+        return false;
+    }
+
     public Task<JsonNode?> DeleteAsync(JellyfinAccount a, string path, CancellationToken ct = default) => Send(HttpMethod.Delete, a.Server + path, a.Token, null, ct);
 
     /// <summary>The live connection Jellyfin's remote-control and SyncPlay messages arrive on.</summary>

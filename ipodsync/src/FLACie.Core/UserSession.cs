@@ -249,6 +249,7 @@ public sealed partial class UserSession
             if (StripQualityTags()) try { await SaveAsync(jf, ct); } catch (Exception) { }
             // the account's own playlists against Jellyfin's, now that the songs are there (2d1)
             _ = Task.Run(() => LookAtListsAsync(jf, lists));
+            HeartsSoon(jf);
             await admin;
         }
         finally { over.Cancel(); InTime(null); Loading = false; gate.Release(); Changed?.Invoke(); }
@@ -480,7 +481,7 @@ public sealed partial class UserSession
         try { await SaveNowAsync(jf, ct); } finally { syncing.Release(); }
         // the account is saved where the phones read it: any phone waiting on it is told now (owner, 3 Dec: "…")
         AccountChanged?.Invoke();
-        CarrySoon(jf);
+        CarrySoon(jf); HeartsSoon(jf);
     }
     // the account is read or written by one at a time: a read that began before a save and ended after it would take the older copy for what the account holds
     readonly SemaphoreSlim syncing = new(1, 1);
@@ -567,7 +568,7 @@ public sealed partial class UserSession
         await syncing.WaitAsync(ct);
         bool changed;
         try { changed = await FoldInAsync(jf, ct); } finally { syncing.Release(); }
-        if (changed) CarrySoon(jf);
+        if (changed) { CarrySoon(jf); HeartsSoon(jf); }
         return changed;
     }
 
@@ -608,6 +609,7 @@ public sealed partial class UserSession
             var before = (Profile["favorites"] as JsonArray ?? []).ToJsonString();
             var (favs, favGone) = FavoriteSync.Merge(Profile["favorites"] as JsonArray ?? [], Profile["favgone"] as JsonArray ?? [], remote["favorites"] as JsonArray ?? [], remote["favgone"] as JsonArray ?? []);
             if (favs.ToJsonString() != before) changed = true;
+            if (HeartSync.Later(Profile[HeartSync.ProfileKey], remote[HeartSync.ProfileKey], a.UserId) is { } agreed) Profile[HeartSync.ProfileKey] = agreed.DeepClone(); else Profile.Remove(HeartSync.ProfileKey);
             Profile["playlists"] = mine; Profile["deleted"] = deleted; Profile["favorites"] = favs; Profile["favgone"] = favGone;
             // ratings: per song the newest choice wins
             var ratings = Profile["ratings"] as JsonArray ?? new JsonArray();
@@ -648,7 +650,20 @@ public sealed partial class UserSession
     static string PlayKey(JsonObject o) => PlayedAt(o) + "|" + (S(o, "t").Length > 0 ? Matching.MatchKey(S(o, "t"), S(o, "a")) : S(o, "p"));
 
     /// <summary>Adds the other kind of account, so the profile is kept in both.</summary>
-    public void AddJellyfin(JellyfinAccount a) { Jellyfin = a; Changed?.Invoke(); }
+    public void AddJellyfin(JellyfinAccount a)
+    {
+        lock (listLock)
+        {
+            // likes gathered under a music drive's guest login, which a whole family shares, are nobody's in particular: put aside, never into this account (4u4)
+            if (Kind == "nas" && Jellyfin?.UserId != a.UserId && Nas is { User.Length: 0 })
+            {
+                foreach (var k in new[] { "favorites", "favgone" }) { Profile["guest-" + k] = Profile[k]?.DeepClone(); Profile[k] = new JsonArray(); }
+                own = null;
+            }
+            Jellyfin = a;
+        }
+        Changed?.Invoke();
+    }
     public void AddNas(NasAccount n) { Nas = n; Changed?.Invoke(); }
 
     // ---- small settings kept with the account (in the profile under "settings": key -> { json, at }), so they follow the person to every device ----

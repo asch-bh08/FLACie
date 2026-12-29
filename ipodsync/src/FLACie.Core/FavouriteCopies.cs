@@ -12,6 +12,9 @@ public static class FavouriteCopies
     /// <summary>How many favourites a synced profile holds (the key is the profile's spelling, not the app's word).</summary>
     public static int Count(JsonObject profile) => (profile["favorites"] as JsonArray)?.Count ?? 0;
 
+    /// <summary>The Jellyfin ids FLACie hearted for this account's likes (<see cref="HeartSync"/>): not a sign that the person knows the song.</summary>
+    public static HashSet<string> HeartedByFlacie(JsonObject profile, string userId) => HeartSync.AgreedOf(profile, userId)?.Put ?? [];
+
     /// <param name="own">Whether the account knows the song itself (played or hearted it): such a copy stays (4u4).</param>
     /// <param name="mixedUntilMs">Until when hearts were copied: a song of both from before then is a copy too, though [source] hearted it again since.</param>
     public static (JsonObject Profile, int Removed) RemoveCopied(JsonObject source, JsonObject target, long nowMs, Func<string, bool>? own = null, long mixedUntilMs = 0)

@@ -187,7 +187,8 @@ test.describe.serial('talk to the DJ', () => {
     await page.evaluate(() => { (window as any).__said = 'create a live radio station called Sunday Best with my favourite songs'; });
     await mic.click();
     const bar = page.locator('section.player');
-    await expect(page.getByText('Sunday Best').first()).toBeVisible({ timeout: 25_000 });
+    // (the player shows the words said at once, 4w8: the station is made when the button is free again)
+    await expect(page.getByText('Sunday Best').first()).toBeVisible({ timeout: 25_000 }); await expect(mic).not.toHaveClass(/busy/, { timeout: 25_000 });
     await page.screenshot({ path: 'test-results/shots/dj-made-station.png' });
     await live(page, '/stations');
     await expect(page.getByRole('region', { name: 'Made by you' }).getByRole('button', { name: /^Sunday Best/ })).toBeVisible({ timeout: 25_000 });
@@ -195,9 +196,11 @@ test.describe.serial('talk to the DJ', () => {
     await page.evaluate(() => { (window as any).__said = 'play Lab FM London on DAB'; });
     await mic.click();
     await expect(bar.locator('.bar-text')).toContainText('Lab FM London', { timeout: 25_000 });
+    // (the DJ is still answering while the button is busy, and takes no press; the station had begun before that)
+    await expect(mic).not.toHaveClass(/busy/, { timeout: 15_000 });
     await page.evaluate(() => { (window as any).__said = 'delete my live station Sunday Best'; });
     await mic.click();
-    await page.waitForTimeout(2500); await live(page, '/stations');
+    await expect(page.getByText(/Sunday Best is off air/).first()).toBeVisible({ timeout: 25_000 }); await live(page, '/stations');
     await expect(page.getByRole('button', { name: /^Sunday Best/ })).toHaveCount(0);
   });
 

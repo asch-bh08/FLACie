@@ -1587,7 +1587,7 @@ window.flacie = (() => {
     const d = y - lastY, b = document.querySelector(".x-bar");
     if (!b) { lastY = y; return; }
     if (Math.abs(d) < 8) return;
-    b.classList.toggle("away", d > 0 && y > 160); lastY = y;
+    b.classList.toggle("away", d > 0 && y > 160 && !b.querySelector(".dd-menu:not(.m-ghost)")); lastY = y;   // (not while one of its lists is open: the bar took it off the screen with it, 3f7)
   }, { passive: true });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef && !outside && !document.querySelector(".dj-pop, .inv-pop")) window.flacie.npBack(); });   // (an open pop-up closes first: watchOutside)
   // keyboard shortcuts for the player: Space play/pause, Left/Right seek 5 s, N next, P previous. Ignored while typing and on controls that use the key themselves.

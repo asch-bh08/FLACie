@@ -19,11 +19,10 @@ test('Now Playing at 320 x 640: no squeezed album line beside the view switch, a
   await page.goto('/songs');
   await page.locator('.track-main').first().click();
   await page.locator('.player [aria-label="Open Now Playing"]').first().click();
-  await expect(page.locator('.np .ls-where')).toBeVisible();
+  // the Simple / Full switch has the album line's place on a phone (4u9)
+  await expect(page.getByTestId('np-view')).toBeVisible();
   await page.waitForTimeout(900);
-  const where = (await page.locator('.np .ls-where').boundingBox())!, close = (await page.getByRole('button', { name: 'Close Now Playing' }).boundingBox())!;
-  expect(where.height).toBeLessThanOrEqual(34);
-  expect(where.y).toBeGreaterThanOrEqual(close.y + close.height);
+  await expect(page.locator('.np .ls-where')).toBeHidden();
   await page.locator('.np .ls-names h2').evaluate((h) => { h.className = 'long longer'; h.textContent = 'The Extraordinarily Long Song Title That Goes On And On (Remastered 2011)'; });
   await page.waitForTimeout(300);
   expect((await page.locator('.np .ls-cover').boundingBox())!.width).toBeGreaterThanOrEqual(96);

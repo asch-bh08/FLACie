@@ -2,7 +2,7 @@
 
 Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the working order; [id] is the queue's own id, when the owner said it.
 
-## 0. New, not sorted yet (59)
+## 0. New, not sorted yet (58)
 
 1. A TikTok about why a list on the iPhone bounces at its end: a screen always shows it is alive  [4z7, 29 Dec ~22:42]
 2. How 4y1 to 4z5 are done: one batch, the small fixes straight away one after another (4y1, 4y2, 4y3, 4y5, 4y9, 4z1, 4z2 first), web and phone in the same go, one test round of only what changed, one website update, one beta  [4z6, 29 Dec ~20:25]
@@ -54,29 +54,28 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 48. Hub, Review: whatever the owner talks about with the managing chat or an account leaves Review by itself  [4o5, 26 Dec ~18:49]
 49. Changes 4o0: idle = no game has run for 10 minutes  [4o1, 26 Dec ~18:33]
 50. The gaming PC works by itself when it is on and nobody has used it for more than 10 minutes, day or night: the local model's jobs or the emulator tests  [4o0, 26 Dec ~18:30]
-51. The playlist page looks unlike the rest of FLACie: a wide band of blurred covers, its own pink, rows that fly in from the right  [4n0, 26 Dec ~17:59]
-52. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
-53. DAB radio: adverts are still heard on real stations  [4m4, 26 Dec ~17:41]
-54. Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle  [4l9, 26 Dec ~17:40]
-55. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
-56. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
-57. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
-58. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
-59. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
+51. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
+52. DAB radio: adverts are still heard on real stations  [4m4, 26 Dec ~17:41]
+53. Now Playing on DAB radio: the dial stands where Up next is, in place of the list of stations there, and it looks like a DAB radio (a digital display with station names), not an FM scale with a needle  [4l9, 26 Dec ~17:40]
+54. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
+55. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
+56. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
+57. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
+58. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
 
 ## 5. Broken things you would notice (1)
 
-60. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
+59. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-61. Apple CarPlay  [3s0, 21 Dec ~20:57]
-62. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+60. Apple CarPlay  [3s0, 21 Dec ~20:57]
+61. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (1)
 
-63. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+62. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
 
 ## 12. Behind the scenes: checks, tools, private notes (1)
 
-64. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+63. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]

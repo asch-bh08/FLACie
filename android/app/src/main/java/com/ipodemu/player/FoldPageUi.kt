@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -153,7 +154,7 @@ internal fun FoldPage(
         Row(Modifier.fillMaxWidth().height(FoldMath.BAR.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (nav.stack.size > 1) IconAction(Glyph.BACK, "Back", { nav.pop() }, size = FullPage.ROUND.dp)
             // (a title that asks for all the room there is leaves the chip its cover alone; it takes no touches of its own)
-            if (chip) HeaderWithChip(Modifier.weight(1f), title = true) { Spacer(Modifier.width(1000.dp)) }
+            if (chip) HeaderWithChip(Modifier.weight(1f), title = true) { Spacer(Modifier.widthIn(min = 1000.dp)) }   // (asks for all the room, so the chip is at its smallest)
         }
     }
 }

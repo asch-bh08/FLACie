@@ -1864,7 +1864,7 @@ body.np-open .dj-bar { display: none; }
   .ls-dock { --tg: 14px; --dk-w: 48px; --dk-h: 48px; --dk-gap: 10px; --dm: max(28px, calc((100vw - 1504px) / 2));
     --cdj: 0; --cmic: 0; --cdev: 0;
     padding-left: calc(var(--dm) + env(safe-area-inset-left, 0px)); padding-right: calc(var(--dm) + env(safe-area-inset-right, 0px)); grid-template-columns: minmax(0, 1fr) 340px minmax(0, 1fr); column-gap: var(--tg); }
-  .ls-dock-c { width: 340px; /* fit: ok, its own column on a wide window */ }
+  .ls-dock-c { width: 340px; max-width: 50vw; }
   .ls-dock:has(.ls-tiles .ls-dj) { --cdj: 1; }
   .ls-dock:has(.ls-dock-mic button) { --cmic: 1; }
   .ls-dock:has(.ls-dock-l .devpick) { --cdev: 1; }
@@ -1882,7 +1882,8 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-dock .ls-dock-next .ls-peek { max-width: none; height: auto; min-height: var(--dk-h); border-radius: 16px; gap: 11px; padding: 4px 14px 4px 7px; }
   .ls-dock-next .ls-peek .cover { width: 42px; height: 42px; border-radius: 11px; }
   .ls .ls-dock .ls-dock-next .ls-peek b, .ls .ls-dock .ls-dock-next .ls-peek small { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.12; letter-spacing: 0; text-transform: none; }
-  .ls .ls-dock .ls-dock-next .ls-peek b { font-weight: 700; }
+  .ls .ls-dock .ls-dock-next .ls-peek b { font-size: var(--k-type-meta); font-weight: 700; }
+  .ls .ls-dock .ls-dock-next .ls-peek small { font-size: var(--k-type-label); }
 
   /* the mic, and the words it stretches into */
   .ls-dock .ls-dock-mic { display: flex !important; position: relative; flex: none; justify-content: flex-end; align-items: center; width: var(--dk-w); height: var(--dk-h); border-radius: 16px;

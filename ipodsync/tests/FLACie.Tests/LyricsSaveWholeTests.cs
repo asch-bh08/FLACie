@@ -20,11 +20,12 @@ public class LyricsSaveWholeTests
             var before = "LRCLIB\n[00:01.00]first line\n[00:05.00]last line\n";   // from before the timing check: saved again with it at the next look
             File.WriteAllText(file, before);
             // whoever has it open keeps the whole old file; written in place, it is emptied under them, and a stop just then leaves it so
-            using var old = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            // (Windows lets nobody swap a file that is open; the server runs on Linux)
+            using var old = OperatingSystem.IsWindows() ? null : new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
             var l = await new LyricsService(new HttpClient(new NotFound()), null!, dir).GetAsync(t, null);
             Assert.Equal("last line", l!.Lines[^1].Text);
             Assert.StartsWith("LRCLIB\t3\t", File.ReadAllText(file));   // it was saved again
-            Assert.Equal(before, await old.ReadToEndAsync());
+            if (old is not null) Assert.Equal(before, await old.ReadToEndAsync());
             Assert.Single(Directory.GetFiles(dir));
         }
         finally { Directory.Delete(dir, true); }

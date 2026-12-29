@@ -170,7 +170,7 @@
 .station-pic > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .station-pic > .station-own { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; opacity: 0; }
 .station-pic > .station-own.ok { opacity: 1; }
-.radio-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.radio-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; /* fit: ok, never seen, read aloud only */ }
 .radio-pop-art > .station-pic { border-radius: inherit; }
 .radio-cover > .station-pic { border-radius: inherit; }
 .st-face > .station-pic { border-radius: inherit; }
@@ -190,11 +190,11 @@
 .dab-name.plain .dab-words { position: static; width: auto; height: auto; clip-path: none; display: block; font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; color: #ffd6a3; }
 .dab-ticker { height: 30px; overflow: hidden; color: #ffb35c; position: relative; min-width: 0; }
 .dab-ticker canvas { display: block; }
-.dab-ticker > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dab-ticker > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; /* fit: ok, never seen, read aloud only */ }
 .dab-ticker.runs canvas { animation: dab-run var(--time, 9s) linear infinite; will-change: transform; }
 @keyframes dab-run { from { transform: translateX(var(--from)); } to { transform: translateX(var(--run)); } }
 .dab-ticker.plain { height: auto; } .dab-ticker.plain canvas { display: none; } .dab-ticker.plain > span { position: static; width: auto; height: auto; clip-path: none; white-space: normal; display: block; color: #ffd6a3; }
-.dab-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 16px; margin: 0; font-size: var(--k-type-body); animation: dab-in .22s; }
+.dab-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 16px; margin: 0; font-size: var(--k-type-meta); animation: dab-in .22s; }
 .dab-facts dt { color: #e0a765; } .dab-facts dd { margin: 0; font-weight: 650; color: #ffd6a3; overflow-wrap: anywhere; }
 @keyframes dab-in { from { opacity: 0; transform: translateY(5px); } }
 .dab-line { display: flex; align-items: center; gap: 14px; }
@@ -208,7 +208,7 @@
 .dab.off .dab-meter > i { animation: none; transform: scaleY(.06); }
 .dab-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dab-pill { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 10px; border-radius: 9px; background: #ffb35c1f; color: #ffd6a3; font: 600 var(--k-type-meta)/1.3 var(--k-mono); overflow-wrap: anywhere; }
-.dab-info { margin-left: auto; min-height: 44px; min-width: 60px; padding: 0 13px; border-radius: 12px; border: 1.5px solid #ffb35c80; background: none; color: #ffd6a3; font: inherit; font-size: var(--k-type-meta); font-weight: 750; line-height: 1; letter-spacing: .05em; cursor: pointer; }
+.dab-info { margin-left: auto; min-height: 44px; min-width: 60px; padding: 0 13px; border-radius: 12px; border: 1.5px solid #ffb35c80; background: none; color: #ffd6a3; font: 750 var(--k-type-meta)/1 var(--k-sans); letter-spacing: .05em; cursor: pointer; }
 .dab-info.on { background: #ffb35c; color: #17100a; }
 .dab-say:empty { display: none; }
 .dab-say > span, .dab-say[data-will]::after { display: block; padding: 8px 12px; border-radius: 12px; background: #ffb35c; color: #17100a; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
@@ -217,7 +217,7 @@
 .dab-step { grid-row: 1; min-height: 58px; border: 0; border-radius: 14px; background: #ffffff14; color: inherit; display: grid; place-items: center; cursor: pointer; }
 .dab-down { grid-column: 1; } .dab-up { grid-column: 3; } .dab-step:disabled { opacity: var(--k-disabled); }
 .dab-pre { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-.dab-key { min-width: 0; min-height: 58px; padding: 4px; border: 0; border-radius: 14px; background: #ffffff14; color: inherit; display: grid; justify-items: center; align-content: center; gap: 3px; font: inherit; font-size: var(--k-type-meta); font-weight: 750; line-height: 1; cursor: pointer; }
+.dab-key { min-width: 0; min-height: 58px; padding: 4px; border: 0; border-radius: 14px; background: #ffffff14; color: inherit; display: grid; justify-items: center; align-content: center; gap: 3px; font: 750 var(--k-type-meta)/1 var(--k-sans); cursor: pointer; }
 .dab-key > .station-pic { width: 34px; max-width: 100%; }
 .dab-key.on { box-shadow: inset 0 0 0 2px #ff6259; }
 .dab-key:active, .dab-step:active { transform: scale(.96); }

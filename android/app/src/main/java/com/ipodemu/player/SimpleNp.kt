@@ -1,0 +1,344 @@
+package com.ipodemu.player
+
+import android.content.Context
+import android.media.AudioManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.ipodemu.Prefs
+import com.ipodemu.library.LiveRadio
+import com.ipodemu.library.Track
+import com.ipodemu.playback.RepeatCycle
+
+// 4u9 (29 Dec): Now Playing's Simple view (docs/mockups/simple-np-2, A; the web's .np-s): a Simple / Full switch, the cover and five buttons, Up next,
+// then everything else by scrolling. Full is the player as it was.
+
+/** Simple or Full, shared by the player and Settings, kept on this phone. */
+internal object NpView {
+    private var chosen by mutableStateOf<Boolean?>(null)
+    fun simple(prefs: Prefs): Boolean = chosen ?: prefs.npSimple
+    fun set(prefs: Prefs, simple: Boolean) { prefs.npSimple = simple; chosen = simple }
+    /** The page's parts in order, after the song itself. */
+    val PARTS = listOf("Up next", "Lyrics", "Graphs", "Sound", "Play it", "This song", "More")
+    /** How many songs of Up next stand before "Show all": the parts under them stay a short scroll away. */
+    const val ROWS = 8
+    /** Two columns (the song beside the rest) on a screen wider than it is tall with room for both. */
+    fun columns(w: Float, h: Float) = w >= 600f && w > h
+}
+
+/** The switch at the top of Now Playing. */
+@Composable
+internal fun NpViewSwitch(modifier: Modifier = Modifier) {
+    val app = LocalApp.current
+    val simple = NpView.simple(app.prefs)
+    Row(modifier.clip(RoundedCornerShape(16.dp)).background(Color(0x47000000)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        for ((word, on) in listOf("Simple" to true, "Full" to false)) {
+            val picked = simple == on
+            Box(
+                Modifier.lively().heightIn(min = 36.dp).clip(RoundedCornerShape(12.dp)).background(if (picked) Color(0x2EFFFFFF) else Color.Transparent)
+                    .semantics { contentDescription = "$word view"; role = Role.Button; selected = picked }.clickable { NpView.set(app.prefs, on) }.padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { KitTxt(word, KitStyle.SMALL, ipod = 13f, color = if (picked) Color.White else Color(0xB8FFFFFF), weight = FontWeight.Bold) }
+        }
+    }
+}
+
+@Composable
+internal fun SimpleNowPlaying(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, coloured: Boolean, ground: Modifier) {
+    val app = LocalApp.current
+    val top: @Composable () -> Unit = {
+        Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 10.dp)) {
+            Box(Modifier.align(Alignment.CenterStart)) { GlassButton("Close Now Playing", { nav.nowPlaying = false }) { GlyphIcon(Glyph.DOWN, Modifier.size(24.dp), Color.White) } }
+            NpViewSwitch(Modifier.align(Alignment.Center))
+            snap.dj?.let { dj -> Box(Modifier.align(Alignment.CenterEnd)) { DjPlainButton(dj, { nav.sheet = djPanelSheet(app, nav) }, { openDjSettings(nav) }, p.main.value, 44.dp, glass = true) } }
+        }
+    }
+    var all by remember(t.path) { mutableStateOf(false) }
+    Column(ground.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+        top()
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val h = maxHeight
+            val two = NpView.columns(maxWidth.value, h.value)
+            val cover = if (two) minOf(maxWidth / 2 - 48.dp, h - 250.dp, 432.dp) else minOf(maxWidth - 48.dp, h * .46f, 440.dp)
+            val face: @Composable () -> Unit = { SimpleFace(snap, nav, t, p, cover.coerceAtLeast(160.dp)) }
+            val rest: LazyListScope.() -> Unit = { simpleRest(snap, nav, t, p, app, all) { all = true } }
+            androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) {
+                if (two) Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) { face() }
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(start = 8.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = rest)
+                } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item(key = "face") { face() }
+                    rest()
+                }
+            }
+        }
+    }
+}
+
+/** The cover, the name between the heart and More, the seek line and the five buttons. */
+@Composable
+private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, cover: androidx.compose.ui.unit.Dp) {
+    val app = LocalApp.current
+    val ctx = LocalContext.current
+    val live = LiveRadio.isLive(t)
+    val fav by app.userData.favState(t)
+    val pos = rememberPosition(app.player, snap.playing)
+    val dur = remember { androidx.compose.runtime.mutableLongStateOf(app.player.durationMs) }
+    SeenEffect(t.path) { while (true) { dur.longValue = app.player.durationMs; kotlinx.coroutines.delay(500) } }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // a tap plays or pauses; a double tap skips 10 s back on the left half, on on the right, as on the full view
+        Box(Modifier.size(cover).clip(RoundedCornerShape(20.dp)).drawBehind { drawRect(p.tone.value) }
+            .semantics { contentDescription = if (snap.playing) "Pause" else "Play"; role = Role.Button; onClick { app.player.toggle(); true } }
+            .pointerInput(t.path) { detectTapGestures(onTap = { app.player.toggle() }, onDoubleTap = { at -> app.player.skipBy(CoverDoubleTap.skipMs(at.x, size.width.toFloat())) }) }) {
+            ArtImage(t.artKey, Modifier.fillMaxSize(), corner = 20.dp, full = true)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val station = if (live) LiveRadio.stationOf(t) else null
+            if (station != null) LiveHeart(station, app.player.onAir?.takeIf { app.player.onAirPath == t.path }, Ink, p.main.value, Modifier)
+            else SquareButton(if (fav) "Remove from liked songs" else "Add to liked songs", { app.userData.toggleFavorite(t) }) { GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp), if (fav) p.main.value else Ink) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                app.stations.view?.let { StationLine(it.name) }
+                val (lead, last) = remember(t.title) { SleeveText.split(t.title) }
+                val title = remember(lead, last) { buildAnnotatedString { append(lead); withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(last) } } }
+                val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+                SText(title, Modifier.fillMaxWidth(), family = SleeveFonts.serif, size = minOf(SleeveText.titleSize(false, screenH, t.title), 34f), weight = FontWeight.Normal, maxLines = 3, lineHeight = .98f, align = TextAlign.Center)
+                KitTxt(t.artist.ifEmpty { "Unknown Artist" }, KitStyle.BODY, ipod = 15f, color = InkDim, maxLines = 3, align = TextAlign.Center,
+                    modifier = Modifier.lively().fillMaxWidth().clickable(enabled = !live && t.artist.isNotEmpty()) { goToArtist(nav, t) }.padding(vertical = 4.dp))
+                // over a station's adverts: the way back to it, or a song instead
+                if (snap.breakOn != null) DesignChip((if (snap.breakEnding) "Music’s back" else "Ad break") + " · Back to the radio", true, { app.player.backToRadio() }, icon = Glyph.RADIO)
+                else if (snap.advertsOn != null) DesignChip("Ad break · Play a song", true, { app.player.askCover() }, icon = Glyph.RADIO)
+                if (!live) DownloadTagLine(t, size = 13f, showNew = false)
+            }
+            SquareButton("More options", { openTrackSheet(app, nav, t) }) { GlyphIcon(Glyph.MORE, Modifier.size(24.dp), Ink) }
+        }
+        if (live) DabMeter(snap.playing, Modifier.widthIn(max = 140.dp).fillMaxWidth().height(20.dp), if (snap.playing) LiveRed else Color(0xFFC4BDB3), bars = 14)
+        else SleeveSeekLine(pos, dur, p, Modifier.widthIn(max = 520.dp).padding(horizontal = 8.dp))
+        SleeveControls(snap, p, Modifier.padding(horizontal = 8.dp), big = true)
+        if (snap.repeat == RepeatCycle.ONE) SleeveRepeatLine(t)
+    }
+}
+
+/** Everything under (or beside) the song: Up next, then the parts of [NpView.PARTS]. Only what is on screen is built. */
+private fun LazyListScope.simpleRest(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, app: com.ipodemu.App, all: Boolean, showAll: () -> Unit) {
+    val live = LiveRadio.isLive(t)
+    // a station's queue is its stations: the full view's own list
+    if (live || snap.breakOn != null) item(key = "queue") { QueuePanel(snap, Modifier.fillMaxWidth().height(360.dp)) }
+    else {
+        val next = app.player.upNext(2000)
+        item(key = "qhead") { SimpleQueueHead(snap, nav, app, next.isNotEmpty()) }
+        if (next.isEmpty()) item(key = "qnone") { KitTxt("Nothing after this song.", KitStyle.SMALL, ipod = 13f, color = InkDim, modifier = Modifier.padding(8.dp), maxLines = 3) }
+        val shown = if (all) next else next.take(NpView.ROWS)
+        val keys = QueueKeys.of(shown.map { it.second.path })
+        itemsIndexed(shown, key = { i, _ -> keys[i] }) { i, row ->
+            DrawerRow(row.second, current = false, onMore = { openTrackSheet(app, nav, row.second, upNextPlace(app, row.first, i, next.size, next.size >= 2000, false)) }) { app.player.skipTo(row.first) }
+        }
+        if (next.size > shown.size) item(key = "qall") { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { DesignChip("Show all ${next.size} songs still to come", false, showAll) } }
+    }
+    item(key = "lyrics") {
+        SimpleCard("Lyrics") {
+            Box(Modifier.fillMaxWidth().height(300.dp)) { SleeveLyrics(t, snap.playing) }
+            if (app.lyrics.timingFor != t.path) DesignChip("Lyrics timing", false, { app.lyrics.timingFor = t.path }, icon = Glyph.CLOCK)
+        }
+    }
+    item(key = "graphs") {
+        SimpleCard("Graphs") {
+            TrackInfoPanel(t, snap, Modifier.fillMaxWidth().height(380.dp), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, part = "viz")
+        }
+    }
+    item(key = "sound") { SimpleCard("Sound") { SimpleSound(snap, nav, app, p) } }
+    item(key = "play") {
+        SimpleCard("Play it") {
+            SimpleTiles(buildList {
+                if (!app.ui.guest) {
+                    add(Triple("Devices", Glyph.DEVICES) { app.ui.devicesOpen = true })
+                    add(Triple(if (app.jam.inJam) "In a Jam" else "Jam", Glyph.JAM) { app.ui.jamOpen = true })
+                }
+                add(Triple("Car mode", Glyph.CAR) { nav.nowPlaying = false; app.ui.carOpen = true })
+            })
+        }
+    }
+    item(key = "song") { SimpleThisSong(snap, nav, t, p, app) }
+    item(key = "more") {
+        val ctx = LocalContext.current
+        SimpleCard("More") {
+            SimpleTiles(buildList {
+                if (snap.dj != null) add(Triple("DJ", Glyph.DJ) { nav.sheet = djPanelSheet(app, nav) })
+                add(Triple("Retro", Glyph.CASSETTE) { openRetro(ctx) })
+                add(Triple("Settings", Glyph.GEAR) { nav.nowPlaying = false; nav.push(Screen.Settings) })
+            })
+            if (snap.dj != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DjMicButton(48.dp, tint = Ink, glass = Glass, lit = p.main.value)
+                KitTxt("Talk to FLACie", KitStyle.BODY, ipod = 14f, color = Ink, maxLines = 2)
+            }
+        }
+    }
+}
+
+private fun goToArtist(nav: PlayerNav, t: Track) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }
+
+/** "Up next" with Autoplay, save as a playlist and keep the songs on this phone (the web's radio, add and save). */
+@Composable
+private fun SimpleQueueHead(snap: PlayerSnap, nav: PlayerNav, app: com.ipodemu.App, any: Boolean) {
+    var auto by remember { mutableStateOf(app.prefs.autoplay) }
+    Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val head = remember { buildAnnotatedString { append("Up "); withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append("next") } } }
+        SText(head, Modifier.weight(1f), family = SleeveFonts.serif, size = 26f, weight = FontWeight.Normal)
+        // (a station goes on by itself: nothing to add, nothing of yours to save)
+        if (!app.stations.on) {
+            SquareButton("Autoplay when the queue ends", { auto = !auto; app.prefs.autoplay = auto }, on = auto) { GlyphIcon(Glyph.RADIO, Modifier.size(22.dp), Ink) }
+            if (any) {
+                SquareButton("Save the queue as a playlist", { saveQueueAsPlaylist(app) }) { GlyphIcon(Glyph.PLUS, Modifier.size(22.dp), Ink) }
+                SquareButton("Save these songs offline", {
+                    val songs = listOfNotNull(app.player.current) + app.player.upNext(10_000).map { it.second }
+                    askQuality(app, nav, songs.size) { k -> val n = app.offline.enqueue(songs, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving $n ${if (n == 1) "song" else "songs"} offline" else "Already offline") }
+                }) { GlyphIcon(Glyph.DOWNLOAD, Modifier.size(22.dp), Ink) }
+            }
+        }
+    }
+}
+
+/** A plain rounded-square button, 44 dp. */
+@Composable
+private fun SquareButton(label: String, onClick: () -> Unit, on: Boolean = false, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(Kit.rButtonSmall)
+    Box(
+        Modifier.lively().size(44.dp).clip(shape).background(if (on) Color(0x2EFFFFFF) else Color.Transparent).focusRing(shape)
+            .semantics { contentDescription = label; role = Role.Button; selected = on }.clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@Composable
+private fun SimpleCard(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Glass).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        KitTxt(title, KitStyle.SMALL, ipod = 13f, color = InkDim, weight = FontWeight.Bold)
+        content()
+    }
+}
+
+/** A part's buttons, three to a row: an icon over its words. */
+@Composable
+private fun SimpleTiles(tiles: List<Triple<String, Glyph, () -> Unit>>) {
+    for (row in tiles.chunked(3)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((label, glyph, onClick) in row) Column(
+            Modifier.weight(1f).lively().heightIn(min = 66.dp).clip(RoundedCornerShape(12.dp)).background(Glass)
+                .semantics(mergeDescendants = true) { contentDescription = label; role = Role.Button }.clickable(onClick = onClick).padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            GlyphIcon(glyph, Modifier.size(22.dp), Ink)
+            KitTxt(label, KitStyle.SMALL, ipod = 13f, color = Ink, weight = FontWeight.SemiBold, maxLines = 3, align = TextAlign.Center)
+        }
+        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** Volume, speed, sleep timer, fade, even out and the equaliser, all in place. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SimpleSound(snap: PlayerSnap, nav: PlayerNav, app: com.ipodemu.App, p: SleevePalette) {
+    val am = LocalContext.current.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    val most = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+    // (the settings here are not watched by themselves: this draws the part again after a press)
+    var rev by remember { mutableIntStateOf(0) }
+    rev
+    rememberSleepLeft(app)
+    DjLevelRow("Volume", "This phone's media volume", am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / most, ink = Ink, dim = InkDim, accent = p.main.value, side = 0.dp) { v ->
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, (v * most + 50) / 100, 0)
+    }
+    @Composable
+    fun line(label: String, chips: List<Triple<String, Boolean, () -> Unit>>) {
+        KitTxt(label, KitStyle.SMALL, ipod = 13f, color = InkDim, maxLines = 2)
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((word, on, press) in chips) DesignChip(word, on, { press(); rev++ })
+        }
+    }
+    line("Speed", com.ipodemu.playback.SpeedPolicy.STEPS.map { s -> Triple(com.ipodemu.playback.SpeedPolicy.label(s), Math.abs(s - snap.speed) < 0.001f) { app.player.setSpeed(s) } })
+    val sleep = app.player.sleepMode
+    line("Sleep timer" + (if (sleep == com.ipodemu.playback.SleepMode.OFF) "" else " · " + sleepStatus(app)),
+        listOf(Triple("Off", sleep == com.ipodemu.playback.SleepMode.OFF) { app.player.setSleepTimer(0) }) +
+            listOf(15, 30, 60, 90, 120).map { m -> Triple("$m min", false) { app.player.setSleepTimer(m) } } +
+            Triple("End of song", sleep == com.ipodemu.playback.SleepMode.END_OF_TRACK) { app.player.setSleepEndOfTrack() } +
+            Triple("End of album", sleep == com.ipodemu.playback.SleepMode.END_OF_ALBUM) { app.player.setSleepEndOfAlbum() })
+    line("Fade between songs", com.ipodemu.playback.FadeBetween.CHOICES.map { n -> Triple(if (n == 0) "Off" else "$n s", app.prefs.fadeSecs == n) { app.prefs.fadeSecs = n; app.player.applyFade() } })
+    line("Even out volume", listOf(Triple(if (app.prefs.levelVolume) "On" else "Off", app.prefs.levelVolume) { app.prefs.levelVolume = !app.prefs.levelVolume; app.player.applyLeveling() }))
+    KitTxt("Equaliser", KitStyle.SMALL, ipod = 13f, color = InkDim)
+    EqPanel(app, remember(p) { SheetColours({ p.tone.value }, { p.ground.value }, { p.main.value }, Ink, InkDim, InkFaint, Line) })
+}
+
+/** What can be done with this song, as big buttons; Info opens the file's details in place. */
+@Composable
+private fun SimpleThisSong(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, app: com.ipodemu.App) {
+    var info by remember(t.path) { mutableStateOf(false) }
+    val away = t.path.startsWith("catalog:")
+    val live = LiveRadio.isLive(t)
+    SimpleCard("This song") {
+        SimpleTiles(buildList {
+            if (!live) {
+                add(Triple("Add to playlist", Glyph.PLUS) { nav.sheet = playlistPicker(app, nav, t) })
+                if (!away) add(Triple("Add to queue", Glyph.QUEUE) { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
+                if (t.album.isNotEmpty()) add(Triple("Go to album", Glyph.ALBUM) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) })
+                if (t.artist.isNotEmpty()) add(Triple("Go to artist", Glyph.ARTIST) { goToArtist(nav, t) })
+                if (!away) {
+                    add(Triple("Share", Glyph.SHARE) { shareTrack(app, t) })
+                    add(Triple("Save offline", Glyph.DOWNLOADED) { askQuality(app, nav, 1) { k -> val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving “${t.title}” offline" else "Already offline") } })
+                }
+                if (t.artist.isNotEmpty()) add(Triple("Start a radio", Glyph.RADIO) { startRadio(app, com.ipodemu.library.primaryArtist(t.albumArtist.ifEmpty { t.artist }), t.title) })
+            }
+            add(Triple("Info", Glyph.INFO) { info = !info })
+        })
+        if (info) TrackInfoPanel(t, snap, Modifier.fillMaxWidth().height(420.dp), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, part = "details")
+    }
+}

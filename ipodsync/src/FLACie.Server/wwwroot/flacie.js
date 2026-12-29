@@ -2084,6 +2084,8 @@ window.flacie = (() => {
       const os = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" + (model && model !== "K" ? " (" + model.trim() + ")" : "") : /iPhone|iPad/.test(ua) ? "iOS" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "";
       return { ip: who.ip || "", ua, browser, os, screen: `${screen.width}×${screen.height}`, language: navigator.language || "" };
     },
+    // the Simple view is one page: a part asked for by name (by the DJ) is scrolled to
+    npSection(id) { document.querySelector(`.np-s [data-sec="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm") ? "auto" : "smooth" }); },
     // a tab in the full-screen player starts at its top, not wherever the last tab was scrolled to
     panelTop() {
       const p = document.querySelector(".ls-panel, .np-panel"); if (!p) return;
@@ -5236,12 +5238,9 @@ function flacieFold(head) {
     if (p.fade) p.fade.style.opacity = k ? 1 - k : "";   // (in the bar the cover shows faintly behind the name, as drawn)
     head.classList.toggle("folded", k > .98);
     root.classList.toggle("fold-done", k > .98);
-    // the More card hangs under the button wherever that is by now
-    const menu = q(".pb-menu");
-    if (menu && m.more) {
-      const { o, x, y } = m.more, bx = o.x + x * k, by = o.y + y * k;
-      menu.style.left = Math.max(8, Math.min(bx, head.clientWidth - menu.offsetWidth - 8)) + "px"; menu.style.right = "auto"; menu.style.top = by + o.h + 4 + "px";
-    }
+    // the More card hangs under the button wherever that is by now; the header always knows the place, so a card is there from its first frame
+    // (placed after it had opened, its opening move began off the window's edge)
+    if (m.more) { const { o, x, y } = m.more; head.style.setProperty("--more-x", o.x + x * k + "px"); head.style.setProperty("--more-y", o.y + y * k + o.h + 4 + "px"); }
   };
   const scrolled = () => { raf ||= requestAnimationFrame(paint); }, again = () => { asked ||= requestAnimationFrame(measure); };
   addEventListener("scroll", scrolled, { capture: true, passive: true }); addEventListener("resize", again);

@@ -50,7 +50,7 @@ private fun setBands(app: com.ipodemu.App, b: IntArray) {
 }
 
 @Composable
-private fun EqPanel(app: com.ipodemu.App, cols: SheetColours) {
+internal fun EqPanel(app: com.ipodemu.App, cols: SheetColours) {
     var bands by remember { mutableStateOf(currentBands(app)) }
     val picked = SharedEq.nameOf(bands)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

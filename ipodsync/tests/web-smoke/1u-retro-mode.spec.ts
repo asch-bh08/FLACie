@@ -92,10 +92,13 @@ test.describe.serial('Retro', () => {
       // the full-screen player
       await play(page, w, h);
       await page.getByRole('button', { name: 'Open Now Playing' }).click();
-      await expect(page.getByTestId('np-retro')).toBeVisible();
+      // (a phone has the Simple / Full switch at the top, so Retro is under More, Player options, there: 4u9)
+      const retro = w > 760 ? page.getByTestId('np-retro') : page.getByRole('menuitem', { name: 'Retro' });
+      if (w <= 760) { await page.locator('.np').getByRole('button', { name: 'More options' }).first().click(); await page.getByRole('menuitem', { name: /^Player options/ }).click(); }
+      await expect(retro).toBeVisible();
       await page.waitForTimeout(700);
       await page.screenshot({ path: `test-results/retro-fullscreen-${w}.png` });
-      await page.getByTestId('np-retro').click();
+      await retro.click();
       await expect(page).toHaveURL(/\/retro$/);
       await expect(page.getByTestId('ipod')).toBeVisible({ timeout: 20_000 });
       // Settings (3r8: it was in the account menu)

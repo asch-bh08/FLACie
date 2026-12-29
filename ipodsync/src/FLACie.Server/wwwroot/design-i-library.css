@@ -106,11 +106,11 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 .lib-lead-buttons { display: flex; gap: 10px; margin-top: 8px; pointer-events: auto; width: max-content; position: relative; }
 .lib-lead-buttons button { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 15px; cursor: pointer; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
 .lib-lead-buttons .lib-lead-play { background: var(--accent); color: var(--accent-fg, #1a120c); } .lib-lead-buttons .on { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 20%, transparent); }
-.lib-lead-buttons button:disabled { opacity: .4; cursor: default; }
+.lib-lead-buttons button:disabled { opacity: var(--k-disabled); cursor: default; }
 .lib-lead-next { display: none; position: relative; min-width: 0; } .lib-lead-next > small { padding: 0 8px; color: var(--dim); }
 .lib-lead-next button { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 5px 8px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; cursor: pointer; }
 .lib-lead-next button:hover { background: var(--surface); } .lib-lead-next .cover { width: 46px; height: 46px; border-radius: 9px; }
-.lib-lead-next span:not(.cover) > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .lib-lead-next b { font-size: 14px; font-weight: 600; } .lib-lead-next span small { color: var(--dim); }
+.lib-lead-next span:not(.cover) > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .lib-lead-next b { font-size: var(--k-type-body); font-weight: 600; } .lib-lead-next span small { color: var(--dim); }
 .lib-covers .lib-cover .card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }   /* (three lines: at 86 px "Best of Aurora Vale 2" lost its last one, 24 Dec; a very long name took six and pushed the page down; its page says it whole) */
 .lib-more { display: grid; gap: 22px; }
 .lib-sources { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }

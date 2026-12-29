@@ -128,5 +128,11 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
   .lib-tiles.lib-yours { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1600px) and (min-height: 900px) { .lib-pic { width: 60px; height: 60px; } .lib-shelf { --s: 140px; } }
-@media (min-width: 761px) and (max-width: 1099px) { .lib-lead { grid-template-columns: minmax(0, 44%) minmax(0, 1fr); } }
+/* no room for the list of what follows: its covers in a row, under the whole card or under the buttons (4n5, A with D) */
+@media (min-width: 761px) and (max-width: 1359px) {
+  .lib-lead { align-content: space-evenly; } .lib-lead-next { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; } .lib-lead-next > small { grid-column: 1 / -1; padding: 0; }
+  .lib-lead-next button { display: block; padding: 0; } .lib-lead-next button > span:not(.cover) { display: none; } .lib-lead-next .cover { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; }
+}
+@media (min-width: 761px) and (max-width: 1099px) { .lib-lead { grid-template-columns: minmax(0, 44%) minmax(0, 1fr); } .lib-lead-next { grid-column: 1 / -1; } }
+@media (min-width: 1100px) and (max-width: 1359px) { .lib-lead-cover { grid-row: 1 / span 2; } .lib-lead-text { align-self: end; } .lib-lead-next { align-self: start; } }
 @media (min-width: 1360px) { .lib-lead:has(.lib-lead-next) { grid-template-columns: minmax(0, calc(var(--big) - 32px)) minmax(150px, 1fr) minmax(150px, 1fr); } .lib-lead-next { display: block; } .lib-shelf { grid-template-columns: minmax(0, 1fr) fit-content(40%); } }

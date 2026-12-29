@@ -41,7 +41,7 @@
     }
     else
     {
-        @* the tuner (4i4, 24 Dec, mockup J): pick a kind, turn the dial, and the station under the needle plays. Everything the page had stands under it *@
+        @* the tuner (4i4, 24 Dec, mockup J): pick a kind, then a station on the dial (4l9: a radio with a display and six keys). Everything the page had stands under it *@
         var stops = Stops(); var on = OnId(); var (air, title, line) = NowLine(on);
         <section class="radio-tune" aria-label="Tuner" data-at-once>
             <div class="radio-kinds" role="tablist" aria-label="Kind of radio">
@@ -55,10 +55,11 @@
             else if (stops.Count == 0) { <div class="tuner-empty" role="status"><p>@(kind == "own" ? "No live stations yet. They start once at least 12 songs in your library go together." : "The station list didn't answer.")</p>@if (kind == "dab") { <button type="button" class="btn" @onclick="ListsAgain">Try again</button> }</div> }
             else
             {
-                <RadioTuner @key="kind" @ref="tuner" Stops="stops" On="@on" Start="@Under()?.Id" Label="@KindName" OnTuned="Tune" />
+                var now = DialNow(on);
+                <DabDial @key="kind" Stops="stops" On="@on" Start="@Under()?.Id" Playing="@(on is not null && Player.Playing)" Air="@now.Air" Words="@now.Words" Pills="@now.Pills" Facts="@now.Facts" Busy="@busy" OnTuned="Tune" />
                 <div class="tuner-now" role="status">
                     <div>
-                        @if (on is null) { <b>@Lead(busy ?? Under()?.Name ?? "")<i>@Last(busy ?? Under()?.Name ?? "")</i></b> <small>@(busy is null ? "Press Play, or turn the dial" : "Tuning in…")</small> }
+                        @if (on is null) { <b>@Lead(busy ?? Under()?.Name ?? "")<i>@Last(busy ?? Under()?.Name ?? "")</i></b> <small>@(busy is null ? "Press Play, or pick a station" : "Tuning in…")</small> }
                         else { <span class="tuner-air">@if (kind != "mix" && Player.Playing && (kind != "dab" || Player.BreakOn is null)) { <i class="np-live-dot" aria-hidden="true"></i> }@air</span><b>@Lead(title)<i>@Last(title)</i></b> @if (line.Length > 0) { <small>@line</small> } }
                     </div>
                     @if (kind == "dab" && on is { } sid && Known(sid) is { } st0)
@@ -68,6 +69,16 @@
                     }
                     <button type="button" class="tuner-btn go" aria-label="@(on is not null && Player.Playing ? "Stop" : "Play")" title="@(on is not null && Player.Playing ? "Stop" : "Play")" @onclick="PlayOrStop"><Icon Name="@(on is not null && Player.Playing ? (kind == "mix" ? "pause" : "stop") : "play")" Size="22" /></button>
                 </div>
+                <ul class="dab-list" aria-label="Stations on the dial">
+                    @foreach (var x in stops)
+                    {
+                        <li @key="x.Id"><button type="button" class="tuner-stop @(x.Id == on ? "on" : "")" data-stop="@x.Id" aria-pressed="@(x.Id == on ? "true" : "false")" @onclick="() => Pressed(x.Id)">
+                            <StationPictureView Name="@x.Name" Logo="@x.Logo" />
+                            <span class="dab-row"><span class="tuner-name">@x.Name</span>@if (Sub(x) is { Length: > 0 } sub) { <small>@sub</small> }</span>
+                            @if (x.Id == on && Player.Playing) { <span class="dab-air"><i aria-hidden="true"></i>ON AIR</span> }
+                        </button></li>
+                    }
+                </ul>
             }
         </section>
         @* FLACie's own live stations (owner, 16 Dec, 1v1): the ones people are on first, then the first of the fifty *@
@@ -180,7 +191,6 @@
     // ---- the tuner (4i4) ----
     static readonly (string Kind, string Name)[] Kinds = [("dab", "DAB radio"), ("own", "Live stations"), ("mix", "Mixes")];
     string kind = "dab"; bool chosen; string? busy;
-    RadioTuner? tuner;
     string KindName => Kinds.First(k => k.Kind == kind).Name;
     string Says => kind switch
     {
@@ -195,25 +205,44 @@
         if (chosen || Player.Current is not { } t) return;
         if (Station() is not null) kind = "dab"; else if (StationPlayer.For(Player).On) kind = "own"; else if (MixOn() is not null) kind = "mix";
     }
-    /// <summary>The stations on the dial: yours, the ones you play most, local ones, then the popular ones; null while the list is still coming.</summary>
-    List<RadioTuner.Stop>? Stops() => kind switch
+    /// <summary>The stations on the dial: yours, the ones you play most, local ones, then the popular ones; null while the list is still coming.
+    /// The first six are on its keys.</summary>
+    List<DabDial.Stop>? Stops() => kind switch
     {
-        "own" => own is { } o ? LiveRadio.Seated(o.Take(50).Select(d => new RadioTuner.Stop(d.Id, d.Name, "own")).ToList()) : (Session is null || Session.FirstLoad ? null : []),
-        "mix" => LiveRadio.Seated(Seeds().Select(x => new RadioTuner.Stop(x.Query, x.Name, "mix")).ToList()),
-        _ => Dial() is { Count: > 0 } l ? l.Select(x => new RadioTuner.Stop(x.Id, x.Name, "dab", x.Favicon)).ToList() : popular is null ? null : [],
+        "own" => own is { } o ? o.Take(50).Select(d => new DabDial.Stop(d.Id, d.Name, "own")).ToList() : (Session is null || Session.FirstLoad ? null : []),
+        "mix" => Seeds().Select(x => new DabDial.Stop(x.Query, x.Name, "mix")).ToList(),
+        _ => Dial() is { Count: > 0 } l ? l.Select(x => new DabDial.Stop(x.Id, x.Name, "dab", x.Favicon)).ToList() : popular is null ? null : [],
     };
+    /// <summary>A row's second line: the song on your own station, what a mix is made of, a DAB station's kind of music.</summary>
+    string Sub(DabDial.Stop x) => x.Kind switch
+    {
+        "own" => "Live station",
+        "mix" => Seeds().FirstOrDefault(s => s.Query == x.Id)?.Why ?? "",
+        _ => Known(x.Id) is { } st ? string.Join(" · ", new[] { st.Country, st.Tags.FirstOrDefault() ?? "" }.Where(v => v.Length > 0)) : "",
+    };
+    /// <summary>What the display says: on air or not, the line that runs, and only what is known of the station.</summary>
+    (string Air, string Words, List<string> Pills, List<(string, string)> Facts) DialNow(string? on)
+    {
+        var (air, title, line) = NowLine(on);
+        var (pills, facts) = kind == "dab" && (on ?? Under()?.Id) is { } id ? DabDial.Known(Known(id)) : ([], []);
+        if (on is null) return ("STOPPED", Under()?.Name ?? "", pills, facts);
+        var song = kind == "dab" ? (Player.BreakOn is not null ? Player.Current : Player.Air) : kind == "own" ? StationPlayer.For(Player).Now?.Song : Player.Current;
+        var words = song is { Title.Length: > 0 } ? "On air now: " + song.Title + (song.Artist.Length > 0 ? " – " + song.Artist : "") : kind == "dab" ? "DAB radio" : title;
+        return (air == "LIVE" || air == "MIX" ? (Player.Playing ? "ON AIR" : "STOPPED") : air, words, pills, facts);
+    }
+    Task Pressed(string id) => id == OnId() ? Task.CompletedTask : Tune(id);
     List<LiveRadio.Station> Dial()
     {
         var l = saved.Concat(frequent).Concat(local?.Take(12) ?? []).Concat(popular?.Take(40) ?? []).DistinctBy(x => x.Id).Take(60).ToList();
         // one found further down the page plays: it is on the dial too
         if (DabOn() is { } id && l.All(x => x.Id != id) && Known(id) is { } st) l.Add(st);
-        // a station keeps its place once shown: lists that come in later, or a Save, never move the dial under a finger
-        foreach (var x in l) places.TryAdd(x.Id, LiveRadio.Seat(places.Count));
+        // a station keeps its place once shown: lists that come in later, or a Save, never move a key under a finger
+        foreach (var x in l) places.TryAdd(x.Id, places.Count);
         return l.OrderBy(x => places[x.Id]).ToList();
     }
-    readonly Dictionary<string, int> places = [];   // (0 is where the needle starts, less is to its left: LiveRadio.Seat)
-    /// <summary>The station the needle is on: what plays, else the one the dial starts on.</summary>
-    RadioTuner.Stop? Under() => Stops() is { Count: > 0 } l ? l.FirstOrDefault(x => x.Id == OnId()) ?? (kind == "dab" ? l.FirstOrDefault(x => places.GetValueOrDefault(x.Id, 1) == 0) : l[Math.Min(LiveRadio.Left, (l.Count - 1) / 2)]) ?? l[0] : null;
+    readonly Dictionary<string, int> places = [];
+    /// <summary>The station the display shows: what plays, else the dial's first.</summary>
+    DabDial.Stop? Under() => Stops() is { Count: > 0 } l ? l.FirstOrDefault(x => x.Id == OnId()) ?? l[0] : null;
     // a name in the display letters, its last word leaning, as on Now Playing
     static string Lead(string s) { var at = s.TrimEnd().LastIndexOf(' '); return at < 0 ? "" : s[..(at + 1)]; }
     static string Last(string s) { var at = s.TrimEnd().LastIndexOf(' '); return at < 0 ? s : s[(at + 1)..]; }
@@ -257,8 +286,7 @@
     async Task PlayOrStop()
     {
         if (OnId() is not null) { await Player.Toggle(); return; }
-        string? at = null; try { if (tuner is not null) at = await tuner.AtAsync(); } catch (Exception) { }
-        if ((at ?? Under()?.Id) is { } id) await Tune(id);
+        if (Under()?.Id is { } id) await Tune(id);
     }
 
     string country = "", tag = "", find = "";
@@ -417,10 +445,7 @@
         var isSaved = saved.Any(x => x.Id == st.Id);
         return @<li class="radio-row @(on ? "on" : "")">
             <button class="radio-row-btn" @onclick="() => PlayLive(st, from)" aria-label="Play @st.Name">
-                <span class="radio-logo" style="--rt-h:@Hue(st.Name)">
-                    @if (st.Favicon.Length > 0) { <img src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }
-                    <span aria-hidden="true">@Initial(st.Name)</span>
-                </span>
+                <span class="radio-logo"><StationPictureView Name="@st.Name" Logo="@st.Favicon" /></span>
                 <span class="radio-row-text">
                     <span class="radio-row-name">@st.Name</span>
                     <span class="radio-row-sub">@string.Join(" · ", new[] { st.Country, string.Join(", ", st.Tags.Take(3)), st.Quality }.Where(x => x.Length > 0))</span>
@@ -433,7 +458,6 @@
     }
 
     static string Cap(string s) => s.Length == 0 ? s : string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
-    static string Initial(string s) => s.FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant();
     /// <summary>A steady colour for a name (the same station always gets the same cover).</summary>
     public static int Hue(string s) { var h = 0; foreach (var c in s.ToLowerInvariant()) h = (h * 31 + c) % 360; return h; }
 

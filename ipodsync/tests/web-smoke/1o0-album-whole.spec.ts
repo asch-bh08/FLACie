@@ -70,6 +70,7 @@ test('a missing song of an album says Streaming with its format once it can be h
   try {
     await signIn(page); await services(page, true); await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 1' }).first().click();
     const coming = page.getByTestId('coming-song'); await expect(coming).toHaveCount(2, { timeout: 30_000 });
+    await coming.nth(0).scrollIntoViewIfNeeded();   // (looked up while its row is on screen, and the header is big: 4x6)
     await expect(coming.nth(0).locator('.s-lb')).toHaveText('Streaming AAC 131k', { timeout: 20_000 });
     await expect(coming.nth(1).locator('.s-lb')).toHaveCount(0); await expect(page.locator('main')).not.toContainText(/Not downloaded yet|Searching|Recently downloaded/);
     for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) {

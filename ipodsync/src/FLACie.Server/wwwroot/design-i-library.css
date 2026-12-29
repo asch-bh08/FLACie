@@ -111,14 +111,14 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 .lib-lead-next button { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 5px 8px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; cursor: pointer; }
 .lib-lead-next button:hover { background: var(--surface); } .lib-lead-next .cover { width: 46px; height: 46px; border-radius: 9px; }
 .lib-lead-next span:not(.cover) > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .lib-lead-next b { font-size: 14px; font-weight: 600; } .lib-lead-next span small { color: var(--dim); }
-.lib-covers .lib-cover .card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }   /* (three lines: at 86 px "Best of Aurora Vale 2" lost its last one, 24 Dec; a very long name took six and pushed the page down; its page says it whole) */
+.lib-covers .lib-cover .card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }   /* (three lines: at 86 px "Best of Aurora Vale 2" lost its last one, 24 Dec; a very long name took six and pushed the page down; its page says it whole) */
 .lib-more { display: grid; gap: 22px; }
 .lib-sources { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 @media (hover: hover) { .lib-liked:hover .cover img { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .lib-liked-covers .cover img { transition: none; } .lib-liked:hover .cover img { transform: none; } }
 @media (min-width: 761px) {
   .lib-shelf { --s: 108px; } .lib-covers.lead { gap: 14px; grid-auto-columns: minmax(var(--s), 184px); }
-  .lib-lead:has(.lib-lead-next) { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); } .lib-lead { grid-template-columns: 200px minmax(0, 1fr); padding: 16px; gap: 20px; } .lib-lead-name { font-size: 28px; } .lib-lead-next { display: block; } .lib-covers .lib-cover .card-title { -webkit-line-clamp: 2; }
+  .lib-lead:has(.lib-lead-next) { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); } .lib-lead { grid-template-columns: 200px minmax(0, 1fr); padding: 16px; gap: 20px; } .lib-lead-name { font-size: 28px; } .lib-lead-next { display: block; } 
   .lib-tiles.lib-yours { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lib-tiles.lib-yours.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .lib-yours.five > * { grid-column: span 2; } .lib-tiles.lib-yours.five > :nth-last-child(-n+2) { grid-column: span 3; }
 }

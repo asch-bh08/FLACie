@@ -315,12 +315,15 @@ http
       if (radioDown) { radioRefused++; return json(res, 503, {}); }
       const u = new URL(req.url, 'http://x'); const cc = u.searchParams.get('countrycode') || ''; const tag = u.searchParams.get('tag') || ''; const name = (u.searchParams.get('name') || '').toLowerCase();
       radioAsks.push(u.search);
+      // a station's own picture of a size (data: the page's rules take no http picture)
+      const LOGO = (w, h) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#c00"/></svg>`)}`;
       const st = (id, n, c, cn, tags, votes) => ({ stationuuid: id, name: n, url_resolved: `http://127.0.0.1:${PORT}/__radio/live/${id}`, favicon: '', tags, country: cn, countrycode: c,
         language: c === 'FR' ? 'french' : 'english', codec: 'MP3', bitrate: 128, votes, lastcheckok: 1 });
       let all = [st('lab-nl-1', 'Lab Gemeinschaftsrundfunk Oberammergau-Garmisch und Umgebung am Abend', 'NL', 'The Netherlands', 'pop', 90), st('lab-nl-2', 'Lab Kort', 'NL', 'The Netherlands', 'pop', 80), st('lab-nl-3', 'Lab Drie', 'NL', 'The Netherlands', 'pop', 70),   // (very long names, 4i4)
         st('lab-gb-1', 'Lab FM London', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop,hits', 500),
         st('lab-gb-2', 'Lab Jazz UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'jazz', 300),
-        st('lab-fr-1', 'Lab Paris Jazz', 'FR', 'France', 'jazz,chill', 900), st('lab-us-1', 'Lab Rock USA', 'US', 'The United States Of America', 'rock', 700),
+        // their own pictures (4v7): one square and large enough (shown), one a wide banner (the drawn one is shown instead)
+        { ...st('lab-fr-1', 'Lab Paris Jazz', 'FR', 'France', 'jazz,chill', 900), favicon: LOGO(128, 128) }, { ...st('lab-us-1', 'Lab Rock USA', 'US', 'The United States Of America', 'rock', 700), favicon: LOGO(400, 120) },
         // names a library song for 6 s, then goes quiet like an ad break (queue 1h2)
         st('lab-gb-ads', 'Lab Ads UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 5),
         // in the middle of its adverts when you tune in, as Bauer's stations mark them; then a library song (owner, 16 Dec, queue 1u8)

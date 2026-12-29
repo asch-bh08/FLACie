@@ -444,7 +444,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private var liftOf = 0
     private var liftMb = 0
     private fun quietLift() {
-        val session = exo.audioSessionId; val mb = if (current?.let(LiveRadio::isLive) == true) 0 else Loudness.liftMb(volume, loud)
+        val session = exo.audioSessionId; val mb = if (exo.mediaItemCount > 0 && current?.let(LiveRadio::isLive) == true) 0 else Loudness.liftMb(volume, loud)
         if (mb == liftMb && (session == liftOf || mb == 0) || session <= 0) return
         try {
             if (session != liftOf) { lift?.release(); lift = null; liftOf = session }

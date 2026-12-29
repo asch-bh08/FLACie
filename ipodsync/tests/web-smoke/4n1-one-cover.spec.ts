@@ -18,7 +18,7 @@ async function signIn(page: Page) {
   if (new URL(page.url()).pathname === '/') await setupDone(page);
 }
 /** Which covers a picture is made of, in order: the address of each without the size it is asked for in. */
-const covers = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => [...e.querySelectorAll('img'), ...(e instanceof HTMLImageElement ? [e] : [])].map((i) => decodeURIComponent(new URL(i.src).pathname)));
+const covers = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => [...e.querySelectorAll('img:not(.cover-under)'), ...(e instanceof HTMLImageElement ? [e] : [])].map((i) => decodeURIComponent(new URL(i.src).pathname)));
 
 for (const [name, size] of [['pc', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const)
   test(`4n1: one playlist, one cover on Library, Playlists and its own page (${name})`, async ({ page }) => {

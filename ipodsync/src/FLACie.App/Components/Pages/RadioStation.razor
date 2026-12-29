@@ -20,7 +20,7 @@
     {
         var have = st.Songs.Count(w => Lib.Find(w.Title, w.Artist) is not null);
         <header class="radio-station-head" @ref="headEl">
-            <StationArt Query="@Seed" Name="@st.Name" Songs="st.Songs" Big="true" />
+            <StationArt Query="@Seed" Name="@st.Name" Big="true" />
             <div class="radio-station-text">
                 <h1 class="k-title">@st.Name</h1>
                 <p class="radio-about">@About(st)</p>

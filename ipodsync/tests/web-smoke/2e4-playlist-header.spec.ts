@@ -1,8 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { menuUp } from './menu-up';
 
-// The header of a playlist, an album and an artist (4e9, mockup A, 23 Dec): the cover, which is Play, beside it the name, facts and three icons, then
-// straight into the songs. A playlist's cover is four of its albums', an artist's a circle.
+// The header of an artist (4e9, mockup A, 23 Dec): the cover, which is Play, beside it the name, facts and three icons, then straight into the songs.
+// A playlist filled from four albums has their four covers (its header and an album's are 4x6's now, drawing K: its own spec).
 test.use({ locale: 'en-GB' });
 
 async function signIn(page: Page) {
@@ -23,7 +23,7 @@ async function live(page: Page, url: string) {
 }
 
 for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['PC', 1440, 900]] as const) {
-  test(`the header: the cover beside the name, three icons under it, then the songs (${name})`, async ({ page }) => {
+  test(`the header: four covers for a playlist from four albums, the artist's cover beside the name (${name})`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -46,9 +46,7 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
     }
     await live(page, url);
     const hero = page.locator('.pl-hero');
-    // on a wide window the four covers lie across the whole top instead of in the square beside the name (4a5, its own spec measures them)
-    const across = w >= 1100;
-    await expect(across ? page.locator('.pg-band') : hero.locator('.pl-mosaic')).toBeVisible({ timeout: 20_000 });
+    await expect(hero.locator('.pl-mosaic')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1200);
     await page.mouse.move(2, 2);
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
@@ -59,7 +57,7 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
       expect(t.x).toBeGreaterThanOrEqual(a.x + a.width + 8);
       // a wide window's big name, its lines and the big Play are a little taller than the cover and stand on its middle (4a4)
       // (on the narrowest phone a two-line name, its lines and the icons are taller than the cover, and stand on its middle too)
-      const over = across ? 9 : w <= 340 ? 28 : 1;
+      const over = w <= 340 ? 28 : 1;
       expect(t.y).toBeGreaterThanOrEqual(a.y - over); expect(t.y + t.height).toBeLessThanOrEqual(more.y + 1);
       // Play is round and sticks 8 px out of the cover's corner; the icons are beside the cover, under the name
       expect(Math.abs(play.width - play.height)).toBeLessThanOrEqual(1); expect(play.width).toBeGreaterThanOrEqual(w <= 340 ? 52 : 60);
@@ -69,22 +67,13 @@ for (const [name, w, h] of [['phone 390', 390, 844], ['phone 320', 320, 700], ['
       await expect(page.locator('.topbar .frame-title')).toHaveCSS('opacity', '0');   // the name stands once
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     };
-    await check('.pl-hero', '.pl-mosaic', '.pl-main .tracks > li');
-    await expect(page.locator(across ? '.pg-band .cover' : '.pl-hero .pl-mosaic .cover')).toHaveCount(4);
+    await expect(page.locator('.pl-hero .pl-mosaic .cover')).toHaveCount(4);
     // More opens inside the window
     await hero.locator('.pb-more > button').click();
     const m = await box('.pb-menu'); expect(m.x).toBeGreaterThanOrEqual(0); expect(m.x + m.width).toBeLessThanOrEqual(w);
     await page.keyboard.press('Escape');
-    await live(page, albums[0]);
-    await check('.detail-head', '.detail-cover', 'main .tracks > li');
     await live(page, '/artist/Hires%20Lab');
     await check('.detail-head', '.detail-cover', 'main h2.section');
     expect(await page.locator('.detail-cover').evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('50%');
-    // scrolled away, the name and a Play are in the top bar
-    await live(page, url);
-    await page.evaluate(() => { const s = document.createElement('style'); s.textContent = 'main { padding-bottom: 1500px !important; }'; document.head.append(s); });
-    await page.mouse.move(w / 2, h / 2); await page.mouse.wheel(0, 700);
-    await expect(page.locator('.topbar .frame-title')).toHaveCSS('opacity', '1', { timeout: 4000 });
-    await expect(page.locator('.topbar .pc-bar-play')).toBeVisible();
   });
 }

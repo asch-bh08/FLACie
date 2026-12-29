@@ -290,7 +290,7 @@ internal fun FullPageScaffold(
     art: String?, title: String, kind: String, nav: PlayerNav, since: Long, playFill: Color, playInk: Color, play: PagePlay,
     actions: List<PageAction>, more: List<SheetItem>, coverMod: Modifier = Modifier, mosaic: List<String> = emptyList(), round: Boolean = false, liked: Boolean = false,
     under: @Composable ColumnScope.() -> Unit, after: (@Composable () -> Unit)? = null,
-    band: List<String> = emptyList(), roomier: Boolean = false,
+    band: List<String> = emptyList(), roomier: Boolean = false, fold: Boolean = false,
     list: @Composable (header: @Composable () -> Unit, state: LazyListState) -> Unit,
 ) {
     val sc = LocalScheme.current
@@ -308,6 +308,13 @@ internal fun FullPageScaffold(
         val narrow = maxWidth.value <= 340f
         val column = maxWidth.value - 2 * FullPage.SIDE - heroDp - FullPage.PLAY_EDGE - FullPage.NAME_GAP
         val moreItems = actions.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more   // (all of them: once the bar is there the icons under the name are gone. Without the first three, Shuffle, Save offline and Edit were nowhere, 24 Dec, 4e9)
+        // a playlist, a made list, an album: the cover behind the top, folding into the bar (4x6, FoldPageUi.kt)
+        if (fold) {
+            val quiet = remember(sc) { Scheme(sc.top, sc.bottom, sc.accent, sc.onBg, sc.onBg.copy(alpha = .9f), sc.card, sc.cardBorder, sc.dark) }
+            FoldPage(art, title, mosaic, nav, since, playFill, playInk, play, actions, more, coverMod,
+                under = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides quiet) { under() } } }, list = list)
+            return@BoxWithConstraints
+        }
         val state = rememberLazyListState()
         // Liked songs: the first song's cover behind the top, its colour down the page (4e0, 4e1); its small buttons are every page's own, without a box (4h7)
         if (liked) PageCover(art, playFill) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }

@@ -1397,7 +1397,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                         }
                         items(seeds.size, key = { "radio-" + seeds[it].first }, contentType = { "station" }) { i ->
                             val (q, name, _) = seeds[i]
-                            RadioCover(name, Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, covers = rememberStationCovers(q))
+                            RadioCover(name, Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) })
                         }
                         item(key = "radio-live", contentType = "station") { RadioCover("DAB radio", Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "DAB radio" }.clickable { nav.push(Screen.Radio) }, label = "LIVE") }
                     }
@@ -2716,7 +2716,7 @@ private fun DetailFullPage(
         art, title, kindLabel, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), rememberPagePlay(whole, title, djKey, snap),
         // an album's cover, and a playlist's (its four-cover square or its one cover), land the cover flying in from the card that opened them (3c8)
         actions, more, round = kind == DetailKind.ARTIST, liked = kind == DetailKind.FAVORITES, coverMod = if (kind == DetailKind.ALBUM || kind == DetailKind.USER) Modifier.albumHeaderCover(art, nav, if (kind == DetailKind.USER) mosaic else emptyList()) else Modifier, mosaic = mosaic,
-        band = bandCovers(kind, art, tracks, listLook), roomier = kind == DetailKind.ALBUM || isList,
+        band = bandCovers(kind, art, tracks, listLook), roomier = kind == DetailKind.ALBUM || isList, fold = kind == DetailKind.ALBUM || isList,
         under = {
             if (kind == DetailKind.ALBUM && subtitle.isNotEmpty()) Body(subtitle, weight = FontWeight.Bold, maxLines = 2,
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(2.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
@@ -2958,6 +2958,41 @@ private fun MadeScreen(d: Screen.Made, nav: PlayerNav, snap: PlayerSnap) {
     BackdropArt(nav, art)
     val title = full?.name ?: d.name
     val info = DetailFacts.line(0, tracks.size, tracks.sumOf { it.durationMs }, emptyList())
+    val kindWord = if (outside) "Playlist" else "Made for you"
+    val addChip: @Composable () -> Unit = {
+        DesignChip(if (added) "Added to my playlists" else if (saving) "Adding…" else "Add to my playlists", added, {
+            if (!added && !saving) {
+                saving = true
+                madeScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { com.ipodemu.library.FlacieWebClient(app.prefs).saveMade(d.id) }
+                        com.ipodemu.library.MadeLists.saved.add(d.id); added = true
+                        // the server wrote it to the account; a sync brings it into the phone's playlists, as an import does
+                        app.account.sync()
+                        app.ui.say("Added “$title” to your playlists")
+                    } catch (e: Exception) { app.ui.say(com.ipodemu.library.FriendlyError.of(e, "Couldn't add the playlist"), warn = true) }
+                    saving = false
+                }
+            }
+        }, icon = if (added) Glyph.CHECK else Glyph.PLUS)
+    }
+    // on an upright phone the cover lies behind the top and folds into the bar, as every list page's (4x6)
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    if (LocalStyle.current.modern && !DetailFit.twoPane(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat()) && tracks.isNotEmpty()) {
+        CoverColoured(art) {
+            val cols = rememberPageColours(art)
+            val since = rememberEntrance()
+            val (actions, more) = pageActions(DetailKind.MIX, title, tracks, nav, null, null)
+                FullPageScaffold(art, title, kindWord, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), rememberPagePlay(tracks, title, null, snap), actions, more, fold = true,
+                    under = {
+                        full?.subtitle?.takeIf { it.isNotEmpty() }?.let { Body(it, weight = FontWeight.Bold, maxLines = 2) }
+                        KindFacts(kindWord, info, size = 13f, upper = false, maxLines = 3, mono = false)
+                        addChip()
+                    },
+                ) { header, state -> SongList(tracks, nav, snap, showArt = false, numbered = true, missing = missing, header = header, listState = state) }
+        }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         TopBar(if (LocalStyle.current.modern) "" else title, nav, showBack = true)
         if (tracks.isEmpty() && missing.isEmpty()) {
@@ -2967,22 +3002,8 @@ private fun MadeScreen(d: Screen.Made, nav: PlayerNav, snap: PlayerSnap) {
         }
         SongList(tracks, nav, snap, showArt = false, numbered = true, missing = missing, header = {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                DetailHeader(art, title, full?.subtitle.orEmpty(), info, tracks, nav, null, if (outside) "Playlist" else "Made for you", null)
-                DesignChip(if (added) "Added to my playlists" else if (saving) "Adding…" else "Add to my playlists", added, {
-                    if (!added && !saving) {
-                        saving = true
-                        madeScope.launch {
-                            try {
-                                withContext(Dispatchers.IO) { com.ipodemu.library.FlacieWebClient(app.prefs).saveMade(d.id) }
-                                com.ipodemu.library.MadeLists.saved.add(d.id); added = true
-                                // the server wrote it to the account; a sync brings it into the phone's playlists, as an import does
-                                app.account.sync()
-                                app.ui.say("Added “$title” to your playlists")
-                            } catch (e: Exception) { app.ui.say(com.ipodemu.library.FriendlyError.of(e, "Couldn't add the playlist"), warn = true) }
-                            saving = false
-                        }
-                    }
-                }, icon = if (added) Glyph.CHECK else Glyph.PLUS)
+                DetailHeader(art, title, full?.subtitle.orEmpty(), info, tracks, nav, null, kindWord, null)
+                addChip()
             }
         })
     }

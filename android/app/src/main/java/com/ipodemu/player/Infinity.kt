@@ -102,8 +102,8 @@ internal data class InfinityItem(val key: String, val artKey: String?, val title
     val shuffle: () -> Unit = play,
     /** the song a tap on the big cover starts, so its first bytes are fetched on the first tap; null: nothing to fetch (it is in the player already) */
     val first: () -> Track? = { rows().firstOrNull() },
-    /** a radio station instead (4m1): its face where the cover would be; [now]: it is the one that is on */
-    val station: DialStop? = null) {
+    /** a radio station's name: its drawn picture (or its own, [artKey]) stands in for a cover (4v0) */
+    val station: String? = null) {
     val plays: Boolean get() = now || station != null || first() != null
 }
 
@@ -273,16 +273,15 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                     val on = k == pick && centre == null
                     val shape = RoundedCornerShape((d * .2f).dp)
                     val it = all[k]
-                    val place = Modifier.offset {
+                    DialCover(it, Modifier.offset {
                             val o = DialLayout.offset(k, pos.value, n); val x = DialLayout.x(arc, o); val y = DialLayout.y(arc, o)
                             androidx.compose.ui.unit.IntOffset((x - d / 2).dp.roundToPx(), (y - d / 2).dp.roundToPx())
                         }.lively().size(d.dp)
                         .graphicsLayer { val o = DialLayout.offset(k, pos.value, n); val s = DialLayout.scale(o); alpha = DialLayout.alpha(o, out); scaleX = s; scaleY = s }
                         .border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                         .clickable { choose(k) }
-                        .semantics { contentDescription = (when (tab) { HomeTop.Tab.PLAYLISTS -> "Playlist "; HomeTop.Tab.RADIO -> "Station "; else -> "" }) + it.title + ", " + it.sub; selected = on; role = Role.Button }
-                    if (it.station != null) Box(place) { DialFace(it.station, d.dp, Modifier.clearAndSetSemantics { }, corner = (d * .2f).dp) }
-                    else ArtImage(it.artKey, place, thumb = true, corner = (d * .2f).dp)
+                        .semantics { contentDescription = (when (tab) { HomeTop.Tab.PLAYLISTS -> "Playlist "; HomeTop.Tab.RADIO -> "Station "; else -> "" }) + it.title + ", " + it.sub; selected = on; role = Role.Button },
+                        corner = (d * .2f).dp, thumb = true)
                 }
                 // the chosen one, big in the middle, a rounded square; one tap plays it, two spin (its name is under it, never cut on the cover)
                 BigCover(mid, playing && (centre != null || mid.station != null && mid.now), arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp),
@@ -325,13 +324,20 @@ internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifie
         .coverTaps(does, "Spin to a random one",
             onFirst = { if (!playing) scope.launch(kotlinx.coroutines.Dispatchers.Default) { try { item.first()?.let { app.player.warmStart(it) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* the tap fetches it as before */ } } },
             onTap = { if (!stops()) item.play() }, onTwice = onSpin?.let { spin -> { app.prefs.spinKnown = true; spin() } }), contentAlignment = Alignment.BottomEnd) {
-        if (item.station != null) DialFace(item.station, side.dp, Modifier.clearAndSetSemantics { }, corner = round) else ArtImage(item.artKey, Modifier.fillMaxSize(), corner = round)
+        DialCover(item, Modifier.fillMaxSize(), round)
         // in the cover's corner, in the app's colour: the picture stays in sight (4v0; the web's .odial-play-mark is the same)
         val mark = (side * .26f).coerceIn(48f, 64f); val sc = LocalScheme.current
         Box(Modifier.padding((side * .04f).coerceIn(8f, 14f).dp).size(mark.dp).clip(androidx.compose.foundation.shape.CircleShape).background(sc.accent), contentAlignment = Alignment.Center) {
             if (does == "Stop") Box(Modifier.size((mark * .3f).dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF111111))) else GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size((mark * .42f).dp), tint = Color(0xFF111111))
         }
     }
+}
+
+/** A cover of the half circle: the song's or playlist's own, or a radio station's picture. */
+@Composable
+private fun DialCover(item: InfinityItem, modifier: Modifier, corner: androidx.compose.ui.unit.Dp, thumb: Boolean = false) {
+    if (item.station != null) StationPictureBox(item.station, modifier, logo = item.artKey.orEmpty(), corner = corner, named = false)
+    else ArtImage(item.artKey, modifier, thumb = thumb, corner = corner)
 }
 
 /** A new account has no playlists and no Quick picks yet: only the big cover, with what is playing (or was last) or a first idea from the library. */

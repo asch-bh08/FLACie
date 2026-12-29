@@ -3792,7 +3792,7 @@ addEventListener("dragstart", (e) => {
 // tabs, the circle selector on a narrow window) follows a mouse drag, glides on with the drag's speed when let go, and settles on its snap points.
 // A drag never counts as a click on what it started on; a click without moving still is one. Touch and pens scroll as they always did.
 (() => {
-  const SKIP = "input, textarea, select, [contenteditable], [draggable=true], .pe-handle, .seek, .vol, .tuner-reel";   // (the tuner has its own: it stops on a station)
+  const SKIP = "input, textarea, select, [contenteditable], [draggable=true], .pe-handle, .seek, .vol, .dab-screen";   // (the station dial has its own: it changes station)
   const scroller = (el) => {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
       const cs = getComputedStyle(e);
@@ -5106,79 +5106,149 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   new MutationObserver(look).observe(root, { childList: true, subtree: true }); look();
 })();
 
-// The tuner (4i4, 24 Dec; RadioTuner.razor): a row of stations that scrolls sideways under a needle. The scroll is the browser's own, with its snap, so a finger or a
-// trackpad moves it without a round trip; a mouse drags it here. The station it comes to rest on is told to the page once, and only when a person moved it.
+// The station dial (4l9, 4w1; DabDial.razor): the words in dots of light, the line that runs, and a swipe over the display that says which station it
+// would be and changes to it on release only. Only transform and opacity move.
 (() => {
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
-  const middle = (r) => { const b = r.getBoundingClientRect(); return b.left + b.width / 2; };
-  const off = (r, e, m) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2 - m; };
-  const nearest = (r) => { const m = middle(r); let at = null, d = 1e9; for (const e of r.children) { const o = Math.abs(off(r, e, m)); if (o < d) { d = o; at = e; } } return at; };
-  // (all the places first, then all the writing: read and written by turns, sixty stations were laid out sixty times a frame)
-  function paint(r) {
-    const m = middle(r), l = [...r.children], o = l.map((e) => Math.abs(off(r, e, m)));
-    l.forEach((e, i) => { const k = Math.min(1, o[i] / 150); if (e._k === k) return; e._k = k;   /* (every one: one far off kept the size it had in the middle, 25 Dec) */ e.style.setProperty("--z", (1 - k * .38).toFixed(3)); e.style.setProperty("--o", (1 - k * .45).toFixed(2)); });
-    // the page wears the colour of the station under the needle (4k7)
-    const page = r.closest(".radio-page"); if (!page) return;
-    const i = o.indexOf(Math.min(...o)), hue = l[i]?.querySelector(".tuner-face")?.style.getPropertyValue("--rt-h"); if (hue && page.style.getPropertyValue("--th") !== hue) page.style.setProperty("--th", hue);
+  // the dots that are lit for [text] in a grid [rows] high
+  function bits(text, rows, size) {
+    const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }), font = `700 ${size}px Archivo,Arial,sans-serif`;
+    x.font = font; const w = Math.ceil(x.measureText(text).width) + 2; c.width = w; c.height = rows;
+    x.font = font; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(text, 1, rows / 2 + 1);
+    const d = x.getImageData(0, 0, w, rows).data;
+    return { w, on: (q, r) => q >= 0 && q < w && d[(r * w + q) * 4 + 3] > 105 };
   }
-  /** The one it starts on while nothing plays: the page says its name under the dial. */
-  const first = (r) => [...r.children].find((x) => x.dataset.stop === r.dataset.start) || r.firstElementChild;
-  const goTo = (r, e, smooth) => { if (r._tuner) r._tuner.to = e; r.scrollTo({ left: r.scrollLeft + off(r, e, middle(r)), behavior: smooth && !still() ? "smooth" : "instant" }); };
-  function bind(r, net) {
-    const d = r._tuner = { net, byHand: false, told: null, on: null, to: null, used: false };
-    let t = 0, q = 0, from = null, x0 = 0, moved = false, over = null, lastX = 0, lastT = 0, v = 0;
-    const rest = () => {
-      if (from === null) d.to = null;
-      if (from !== null || !d.byHand) return; d.used = true;
-      d.byHand = false; const e = nearest(r), id = e && e.dataset.stop; if (!id || id === d.on || id === d.told) return;
-      d.told = id; if (navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
-      d.net.invokeMethodAsync("Tuned", id).catch(() => { });
-    };
-    const later = () => { clearTimeout(t); t = setTimeout(rest, 140); };
-    r.addEventListener("scroll", () => {
-      if (!q) q = requestAnimationFrame(() => { q = 0; paint(r); const n = nearest(r); if (d.byHand && n !== over) { if (over && navigator.vibrate) { try { navigator.vibrate(2); } catch { } } over = n; } });
-      later();
-    }, { passive: true });
-    r.addEventListener("touchstart", () => { d.byHand = true; d.told = null; }, { passive: true });
-    r.addEventListener("touchend", later, { passive: true });
-    r.addEventListener("wheel", (e) => { if (Math.abs(e.deltaX) > 2 || e.shiftKey) { d.byHand = true; d.told = null; } }, { passive: true });
-    r.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.button > 0) return; from = r.scrollLeft; x0 = lastX = e.clientX; lastT = performance.now(); v = 0; moved = false; });
-    r.addEventListener("pointermove", (e) => {
-      if (from === null) return; const dx = e.clientX - x0;
-      if (!moved) { if (Math.abs(dx) < 6) return; moved = true; d.byHand = true; d.told = null; r.classList.add("drag"); try { r.setPointerCapture(e.pointerId); } catch { } }
-      r.scrollLeft = from - dx * 1.2;
-      const n = performance.now(); v = (e.clientX - lastX) / Math.max(1, n - lastT); lastX = e.clientX; lastT = n;
-    });
-    const up = () => {
-      if (from === null) return; from = null; if (!moved) return;
-      // a flick goes on along the dial, up to eight stations; held still before it was let go, it stops here
-      const l = [...r.children], n = nearest(r), far = performance.now() - lastT > 80 ? 0 : Math.max(-8, Math.min(8, Math.round(-v * 220 / (n ? n.offsetWidth || 128 : 128))));
-      const e = n && l[Math.max(0, Math.min(l.length - 1, l.indexOf(n) + far))]; if (e) goTo(r, e, true);
-      // (the snap comes back once the dial stands: at once it would jump there)
-      setTimeout(() => r.classList.remove("drag"), still() ? 0 : 320); later();
-    };
-    r.addEventListener("pointerup", up); r.addEventListener("pointercancel", up);
-    // the end of a drag is not a tap on the station under the mouse
-    r.addEventListener("click", (e) => { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); return; } const s = e.target.closest(".tuner-stop"); if (s) { d.byHand = false; goTo(r, s, true); } }, true);
-    r.addEventListener("keydown", (e) => {
-      // (from where the dial is going, so two quick presses are two stations)
-      const l = [...r.children], i = l.indexOf(d.to && d.to.isConnected ? d.to : nearest(r)); let to = null;
-      if (e.key === "ArrowRight") to = l[i + 1]; else if (e.key === "ArrowLeft") to = l[i - 1]; else if (e.key === "Home") to = l[0]; else if (e.key === "End") to = l[l.length - 1]; else return;
-      e.preventDefault(); if (to) { d.byHand = true; d.told = null; goTo(r, to, true); later(); }
-    });
-    d.size = new ResizeObserver(() => { const e = d.on ? [...r.children].find((x) => x.dataset.stop === d.on) : d.used ? null : first(r); if (e && !d.byHand) goTo(r, e, false); paint(r); }); d.size.observe(r);
+  function paint(c, b, rows, step, cols) {
+    const k = devicePixelRatio || 1, w = cols * step, h = rows * step;
+    c.width = Math.round(w * k); c.height = Math.round(h * k); c.style.width = w + "px"; c.style.height = h + "px";
+    const x = c.getContext("2d"); x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = getComputedStyle(c).color;
+    for (const lit of [0, 1]) {
+      x.globalAlpha = lit ? 1 : .08; x.beginPath();
+      for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) if (!!b.on(q, r) === !!lit) x.rect(q * step + .3, r * step + .3, step * .76, step * .76);
+      x.fill();
+    }
   }
-  // the needle on station [on] (what plays, whoever chose it); not while a hand has the dial
-  window.flacie.tuner = (r, net, on, ride) => {
-    if (!r || !r.isConnected) return; if (!r._tuner) bind(r, net);
-    const d = r._tuner; d.on = on || null; d.told = null;
-    const e = on && [...r.children].find((x) => x.dataset.stop === on);
-    if (e && !d.byHand) goTo(r, e, ride);
-    // nothing on and never touched: it stands on the one it starts on (with more stations coming in the browser had kept it on another)
-    else if (!on && !d.byHand && !d.used && r.firstElementChild) goTo(r, first(r), false);
-    paint(r);
-  };
-  /** The station under the needle. */
-  window.flacie.tunerAt = (r) => { const e = r && nearest(r); return e ? e.dataset.stop : null; };
-  window.flacie.tunerGone = (r) => { if (r && r._tuner) { r._tuner.size.disconnect(); r._tuner = null; } };
+  function words(el) {
+    const name = el.querySelector(".dab-big"), tick = el.querySelector(".dab-ticker");
+    if (name) {
+      const box = name.parentElement, wide = box.clientWidth, key = name.dataset.text + "|" + wide;
+      if (wide && name._key !== key) {
+        name._key = key; const n = Math.floor(wide / 3); let size = 19, b;
+        do b = bits(name.dataset.text, 20, size--); while (b.w > n && size >= 12);
+        // too long for letters of dots that can still be read: in words, on two lines if need be
+        box.classList.toggle("plain", b.w > n); if (b.w <= n) paint(name, b, 20, 3, n);
+      }
+    }
+    if (tick) {
+      const c = tick.querySelector("canvas"), wide = tick.clientWidth, text = tick.dataset.text, key = text + "|" + wide + "|" + still();
+      if (wide && tick._key !== key) {
+        tick._key = key; const b = bits(text, 15, 12), n = Math.floor(wide / 2), runs = b.w > n;
+        // with less motion a line too long to stand is said in words, whole
+        tick.classList.toggle("plain", runs && still()); tick.classList.toggle("runs", runs && !still());
+        if (!(runs && still())) paint(c, b, 15, 2, Math.max(n, b.w));
+        tick.style.setProperty("--run", -(b.w * 2 + 24) + "px"); tick.style.setProperty("--from", wide + "px"); tick.style.setProperty("--time", ((b.w * 2 + wide) / 60).toFixed(1) + "s");
+      }
+    }
+  }
+  function bind(el) {
+    const d = el._dab = {};
+    const move = () => el.querySelector(".dab-move"), say = () => el.querySelector(".dab-say");
+    let x0 = null, y0 = 0, by = 0;
+    const drop = () => {
+      x0 = null; by = 0; el.classList.remove("held"); const m = move(); if (m) m.style.transform = "";
+      const s = say(); if (s) delete s.dataset.will;
+    };
+    el.addEventListener("pointerdown", (e) => { if (e.button > 0 || e.target.closest("button")) return; x0 = e.clientX; y0 = e.clientY; by = 0; });
+    el.addEventListener("pointermove", (e) => {
+      if (x0 === null) return; const dx = e.clientX - x0;
+      if (!el.classList.contains("held")) { if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; el.classList.add("held"); try { el.setPointerCapture(e.pointerId); } catch { } }
+      const was = by; by = Math.abs(dx) < 56 ? 0 : dx < 0 ? 1 : -1;
+      const m = move(); if (m && !still()) m.style.transform = `translateX(${Math.max(-60, Math.min(60, dx * .35))}px)`;
+      const s = say(); if (s) s.dataset.will = by ? `Let go for ${by > 0 ? el.dataset.next : el.dataset.prev}` : "Slide further to change";
+      if (by !== was && by && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
+    });
+    el.addEventListener("pointerup", () => { const go = x0 === null ? 0 : by; drop(); if (go) d.net.invokeMethodAsync("Step", go).catch(() => { }); });
+    el.addEventListener("pointercancel", drop);
+    el.addEventListener("keydown", (e) => {
+      const go = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!go || e.target !== el) return;
+      e.preventDefault(); e.stopPropagation(); d.net.invokeMethodAsync("Step", go).catch(() => { });
+    });
+    d.size = new ResizeObserver(() => words(el)); d.size.observe(el);
+    document.fonts?.ready.then(() => { for (const x of el.querySelectorAll(".dab-big, .dab-ticker")) x._key = null; words(el); });
+  }
+  window.flacie.dab = (el, net) => { if (!el || !el.isConnected) return; if (!el._dab) bind(el); el._dab.net = net; words(el); };
+  window.flacie.dabGone = (el) => { if (el && el._dab) { el._dab.size.disconnect(); el._dab = null; } };
 })();
+
+// 4x6/4n0, the folding header of a playlist, a made list and an album (fold.css): <flacie-fold> in the header moves the name, Play and More into the header's foot
+// as the header goes up (it is sticky, the browser moves it). Measured once when the page or its words change; a scroll writes transform and opacity only.
+customElements.define("flacie-fold", class extends HTMLElement {
+  connectedCallback() { if (this.parentElement) this._stop = flacieFold(this.parentElement); }
+  disconnectedCallback() { this._stop?.(); this._stop = null; }
+});
+function flacieFold(head) {
+  const root = document.documentElement, q = (s) => head.querySelector(s);
+  let m = null, raf = 0, asked = 0;
+  const still = () => root.classList.contains("pref-calm") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // where an element stands in the header, whatever transforms are on the way
+  const at = (e) => { let x = 0, y = 0, n = e; while (n && n !== head) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return { x, y, w: e.offsetWidth, h: e.offsetHeight }; };
+  const parts = () => ({ h1: q("h1"), play: q(".pb-play"), more: q(".pb-more > .pb-sq"), gone: [...head.querySelectorAll(".page-buttons > .pb-sq")], words: [...head.querySelectorAll(".detail-artist, .pl-facts, .detail-facts, .k-slots")], shade: q(".fold-shade"), fade: q(".fold-fade") });
+  const clear = (p) => { for (const e of [p.h1, p.play, p.more, p.shade, p.fade, ...p.gone, ...p.words]) if (e) { e.style.transform = ""; e.style.opacity = ""; e.style.visibility = ""; } };
+  const measure = () => {
+    asked = 0;
+    const p = parts(); clear(p); m = null;
+    head.style.removeProperty("--fh-now");
+    const cs = getComputedStyle(head);
+    if (cs.position !== "sticky" || !head.offsetHeight) return;   // the old playlist look
+    head.style.setProperty("--fh-now", head.offsetHeight + "px");
+    const H = head.offsetHeight, fb = H + parseFloat(getComputedStyle(head).top), phone = matchMedia("(max-width: 760px)").matches;
+    const bar = document.querySelector(".topbar"), barTop = phone ? 0 : bar?.offsetHeight ?? 0, barH = fb - barTop, mid = H - barH / 2;
+    const pad = parseFloat(cs.paddingLeft), left = head.getBoundingClientRect().left;
+    const back = phone ? bar?.querySelector(".frame-back") : null, chip = phone ? bar?.querySelector(".top-chip") : null;
+    const x0 = back ? back.getBoundingClientRect().right - left + 6 : pad;
+    const right = chip ? chip.getBoundingClientRect().left - left - 6 : head.clientWidth - (phone ? 8 : pad);
+    m = { p, H, barH, pad, dist: H - barH, barTop };
+    let end = right;
+    if (p.more) { const o = at(p.more); m.more = { o, x: right - o.w - o.x, y: mid - o.h / 2 - o.y }; end = right - o.w - 6; }
+    if (p.h1) {
+      // how wide the words of the name are (the widest of its lines), and the size at which name and Play both fit before More: never cut
+      const r = document.createRange(); r.selectNodeContents(p.h1);
+      const box = p.h1.getBoundingClientRect(), zoom = box.width / p.h1.offsetWidth || 1;
+      const words = Math.max(0, ...[...r.getClientRects()].map((c) => (c.right - box.left) / zoom)) || p.h1.offsetWidth;
+      const o = at(p.h1), size = parseFloat(getComputedStyle(p.h1).fontSize), ps = p.play ? Math.min(phone ? 42 : 48, barH - 6) : 0;
+      const s = Math.min(1, (phone ? 20 : 28) / size, (end - x0 - ps - 10) / words, (barH - 4) / o.h);
+      m.h1 = { s, x: x0 - o.x, y: mid - (o.h * s) / 2 - o.y };
+      if (p.play) { const b = at(p.play); m.play = { s: ps / b.w, x: x0 + words * s + 10 - b.x, y: mid - ps / 2 - b.y }; }
+    }
+    paint();
+  };
+  const paint = () => {
+    raf = 0;
+    if (!m || !head.isConnected) return;
+    const { p, H, barH, dist, barTop } = m;
+    let k = Math.min(1, Math.max(0, (barTop - head.getBoundingClientRect().top) / dist));
+    if (still()) k = k > .75 ? 1 : 0;
+    const move = (e, t, s) => { if (e && t) e.style.transform = k ? `translate(${t.x * k}px, ${t.y * k}px)${s ? ` scale(${1 + (t.s - 1) * k})` : ""}` : ""; };
+    move(p.h1, m.h1, true); move(p.play, m.play, true); move(p.more, m.more);
+    const fade = (list, by) => { const o = Math.max(0, 1 - k * by); for (const e of list) { e.style.opacity = k ? o : ""; e.style.visibility = o < .05 ? "hidden" : ""; } };
+    fade(p.gone, 1.8); fade(p.words, 2.6);
+    if (p.shade) p.shade.style.opacity = k * .72;
+    if (p.fade) p.fade.style.opacity = k ? 1 - k : "";   // (in the bar the cover shows faintly behind the name, as drawn)
+    head.classList.toggle("folded", k > .98);
+    root.classList.toggle("fold-done", k > .98);
+    // the More card hangs under the button wherever that is by now
+    const menu = q(".pb-menu");
+    if (menu && m.more) {
+      const { o, x, y } = m.more, bx = o.x + x * k, by = o.y + y * k;
+      menu.style.left = Math.max(8, Math.min(bx, head.clientWidth - menu.offsetWidth - 8)) + "px"; menu.style.right = "auto"; menu.style.top = by + o.h + 4 + "px";
+    }
+  };
+  const scrolled = () => { raf ||= requestAnimationFrame(paint); }, again = () => { asked ||= requestAnimationFrame(measure); };
+  addEventListener("scroll", scrolled, { capture: true, passive: true }); addEventListener("resize", again);
+  const size = new ResizeObserver(again); size.observe(head); if (q("h1")) size.observe(q("h1"));
+  const words = new MutationObserver(again); words.observe(head, { childList: true, characterData: true, subtree: true });
+  const account = document.querySelector(".topbar .top-account"); if (account) words.observe(account, { childList: true });
+  document.fonts?.ready.then(again);
+  again();
+  return () => { removeEventListener("scroll", scrolled, { capture: true }); removeEventListener("resize", again); size.disconnect(); words.disconnect(); cancelAnimationFrame(raf); cancelAnimationFrame(asked); raf = asked = 0; m = null; root.classList.remove("fold-done"); };
+}

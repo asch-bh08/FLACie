@@ -47,34 +47,39 @@ else
            its cover. On a wide window the grid is beside them. *@
         var qp = shelves.FirstOrDefault(x => x.Id == "quick-picks");
         var qItems = qp is null ? new List<Orbit.Item>() : QuickItems(qp); var pItems = PlaylistItems();
-        stops = radio?.All() ?? [];
-        full = [pItems.Count > 0, qItems.Count > 0, stops.Count > 0];
-        shownSet = tab == "radio" && stops.Count > 0 ? "radio" : pItems.Count > 0 && (tab != "picks" || qItems.Count == 0) ? "lists" : "picks";
-        var lists = shownSet == "lists"; var dialItems = lists ? pItems : shownSet == "radio" ? StationItems() : qItems; dialMany = dialItems.Count > 1;
+        @* the radio in the half circle (4v0, mockup radio-home A): the third tab, its stations listed where the songs are *@
+        full = [pItems.Count > 0, qItems.Count > 0, AppHost.Radio is not null];
+        shownSet = tab == "radio" && full[2] ? "radio" : pItems.Count > 0 && (tab != "picks" || qItems.Count == 0) ? "lists" : "picks";
+        var radio = shownSet == "radio"; var lists = shownSet == "lists"; var rItems = radio ? RadioItems() : [];
+        var dialItems = radio ? rItems : lists ? pItems : qItems; dialMany = dialItems.Count > 1;
         <section class="home-tri @(wholeList ? "whole" : "")" aria-label="Pick something to play">
             @Hello("home-hello-small", "small")
             <div class="htri-col htri-dial" @onpointerdown="SwipeStart" @onpointerup="SwipeEnd">
                 <div class="htri-tabs" role="tablist" aria-label="Show">
                     <button type="button" role="tab" class="@(lists ? "on" : "")" aria-selected="@(lists ? "true" : "false")" disabled="@(pItems.Count == 0)" @onclick='() => Tab("lists")'>Playlists</button>
                     <button type="button" role="tab" class="@(shownSet == "picks" ? "on" : "")" aria-selected="@(shownSet == "picks" ? "true" : "false")" disabled="@(qItems.Count == 0)" @onclick='() => Tab("picks")'>Quick picks</button>
-                    @if (radio is not null) { <button type="button" role="tab" class="@(shownSet == "radio" ? "on" : "")" aria-selected="@(shownSet == "radio" ? "true" : "false")" disabled="@(stops.Count == 0)" @onclick='() => Tab("radio")'>Radio</button> }
+                    @if (full[2]) { <button type="button" role="tab" class="@(radio ? "on" : "")" aria-selected="@(radio ? "true" : "false")" @onclick='() => Tab("radio")'>Radio</button> }
                 </div>
                 @* (a new account has no covers for the half circle yet: the big one alone) *@
-                @if (dialItems.Count > 0 || Middle(true) is not null)
+                @if (radio ? rItems.Count > 0 : dialItems.Count > 0 || Middle(true) is not null)
                 {
                     @* a new dial for each tab, so it spins in (orbit.css .htri-spin); a drag on the ring turns it and is not a swipe *@
                     <div class="htri-spin @(spinLeft ? "from-l" : "from-r") @(swapped ? "swap" : "")" @key="@("dial:" + shownSet)" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true">
-                        <OrbitDial @ref="dial" Name="@(shownSet == "radio" ? "Radio stations" : null)" Picks="@(lists ? [] : dialItems)" Lists="@(lists ? pItems : [])" Text="false" Centre="Middle(dialItems.Count == 0)" CentreStation="@(MiddleTrack() is { } mt ? LiveRadio.NameOf(Shown(mt)) : null)" Playing="@((MiddleTrack() is not null || StationOn(sel)) && Player.Playing)" OnItem="DialItem" OnChosen="Chosen" />
+                        <OrbitDial @ref="dial" Name="@(radio ? "Radio stations" : null)" Picks="@(radio ? rItems : lists ? [] : qItems)" Lists="@(lists ? pItems : [])" Text="false" Centre="@(radio ? null : Middle(dialItems.Count == 0))" CentreStation="@(!radio && MiddleTrack() is { } mt ? LiveRadio.NameOf(Shown(mt)) : null)" Playing="@(radio ? RadioPicked() is { } rp && rp.Id == RadioOnId() && Player.Playing : MiddleTrack() is not null && Player.Playing)" OnItem="DialItem" OnChosen="Chosen" />
                     </div>
                 }
                 @* what is chosen, under the half circle at every width (4i5); on a wide window what to do with it comes under its name (4e8) *@
-                @PickName()
-                @UnderDial()
+                @if (radio) { @RadioName() }
+                else
+                {
+                    @PickName()
+                    @UnderDial()
+                }
             </div>
             <section class="htri-col htri-mid" aria-label="Picked">
                 @* wide windows (4h5, 4i5): the top right greets and says how the week went, then the songs of the picked one, whose name stands over its buttons *@
                 @Hello("home-hello", "")
-                @MidView()
+                @if (radio) { @RadioList() } else { @MidView() }
             </section>
             <section class="htri-col htri-grid" aria-label="Random picks">
                 <div class="htri-grid-head"><h2>Random&nbsp;<i>picks</i></h2><button type="button" class="k-btn-sm" @onclick="() => BuildGrid(true)">New&nbsp;picks</button></div>
@@ -245,7 +250,7 @@ else
         HomeQ = QueryOf(Nav.Uri);
         Nav.LocationChanged += HomeLocation;
         await base.OnInitializedAsync();
-        if (AppHost.Radio is not null) { radio = new(Session, Player); StationPlayer.For(Player).Changed += StationMoved; }
+        St.Changed += RadioChanged;
     }
     void HomeLocation(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
@@ -253,7 +258,7 @@ else
         if (next == HomeQ) return;
         _ = InvokeAsync(async () => { await Task.Yield(); HomeQ = QueryOf(Nav.Uri); StateHasChanged(); });
     }
-    public override void Dispose() { Nav.LocationChanged -= HomeLocation; if (radio is not null) StationPlayer.For(Player).Changed -= StationMoved; widthRef?.Dispose(); base.Dispose(); }
+    public override void Dispose() { if (Player is not null) St.Changed -= RadioChanged; Nav.LocationChanged -= HomeLocation; widthRef?.Dispose(); base.Dispose(); }
     static readonly HashSet<string> TopShelves = ["quick-picks", "frequently-played"];
 
     // ---- See all (owner, 20 Dec, 3f8): a Home shelf as a page of its own, every card in a grid, with the shelf's name and Play all ----
@@ -489,21 +494,15 @@ else
     string tab = "lists"; bool spinLeft, dialFirst = true, pickOnFirst;
     bool dialMany;   // more than one cover in it: there is something to spin to
     string shownSet = "lists";   // which set the half circle holds (another one when the tab asked for is empty)
-    // Radio, the third tab (4m1): the stations you play and saved, then FLACie's own
-    static readonly string[] Sets = ["lists", "picks", "radio"];
     bool[] full = [false, false, false];
-    HomeStations? radio; List<RadioTuner.Stop> stops = [];
-    RadioTuner.Stop? StationOf(Sel? s) => s is { FromDial: true } && s.Key.StartsWith("st:", StringComparison.Ordinal) ? stops.FirstOrDefault(x => "st:" + x.Id == s.Key) : null;
-    bool StationOn(Sel? s) => StationOf(s) is { } x && x.Id == radio!.OnId;
-    List<Orbit.Item> StationItems() => stops.Select(s => new Orbit.Item("st:" + s.Id, null, s.Name, radio!.Tags(s), () => radio.Press(s), Now: s.Id == radio.OnId, Station: s.Name, Logo: s.Logo)).ToList();
-    void StationMoved() => InvokeAsync(() => { if (shownSet == "radio") StateHasChanged(); });
-    async Task LoadStations() { if (radio is not null && await radio.LoadAsync()) StateHasChanged(); }
-    async Task PlayStation(RadioTuner.Stop s) { if (dial is not null) await dial.Show("st:" + s.Id); await radio!.Press(s); }
     OrbitDial? dial;
     void Tab(string t)
     {
         if (t == shownSet) { tab = t; return; }
-        spinLeft = Array.IndexOf(Sets, t) < Array.IndexOf(Sets, shownSet); tab = t; dialFirst = true; pickOnFirst = true; swapped = true;
+        spinLeft = Array.IndexOf(Tabs, t) < Array.IndexOf(Tabs, shownSet); tab = t; swapped = true; wholeList = false;
+        // (the radio's picks are its own: what was picked on the other tabs stays)
+        if (t == "radio") { RadioYours(); return; }
+        dialFirst = true; pickOnFirst = true;
     }
     // switching tab turns the new dial in from three-quarters size, never from nothing (owner's video, 21 Dec, 3o4: the card sat empty for a moment)
     bool swapped;
@@ -519,8 +518,8 @@ else
     // to the left the next tab, to the right the one before; past the last one it starts again, and an empty one is passed over
     void Turn(int by)
     {
-        var at = Array.IndexOf(Sets, shownSet);
-        for (var i = 1; i < 3; i++) { var to = ((at + by * i) % 3 + 3) % 3; if (full[to]) { Tab(Sets[to]); spinLeft = by < 0; return; } }
+        var at = Array.IndexOf(Tabs, shownSet);
+        for (var i = 1; i < 3; i++) { var to = ((at + by * i) % 3 + 3) % 3; if (full[to]) { Tab(Tabs[to]); spinLeft = by < 0; return; } }
     }
     // the middle: what was picked; else what's in the player (or played last) with the queue; else the dial's cover
     Sel? sel, dialSel;
@@ -529,7 +528,8 @@ else
     void DialItem(Orbit.Item? i)
     {
         if (i is null) return;
-        var s = new Sel(i.Key, i.Station is not null ? "Radio" : shownSet == "lists" ? "Playlist" : i.Now ? "Playing now" : "Quick pick", i.Title, i.Sub, i.ArtKey, i.Songs ?? (() => []), i.Play,
+        if (tab == "radio") { if (i.Key != radioKey) { radioKey = i.Key; StateHasChanged(); } return; }
+        var s = new Sel(i.Key, shownSet == "lists" ? "Playlist" : i.Now ? "Playing now" : "Quick pick", i.Title, i.Sub, i.ArtKey, i.Songs ?? (() => []), i.Play,
             i.Shuffle ?? i.Play, i.Href, i.Warm, FromDial: true);
         dialSel = s;
         if (dialFirst) { dialFirst = false; if (!pickOnFirst) { StateHasChanged(); return; } pickOnFirst = false; }
@@ -567,6 +567,109 @@ else
         @if (Window.Wide && RestOf(key, like, has) is { Count: > 0 } rest) { <div class="htri-rest"><h3 class="htri-list-head">@restHead</h3><TrackList Tracks="@rest" PlayContext="@restHead" Found="true" ThumbSize="40" /></div> }
     </text>;
 
+    // ---- the radio in the half circle (4v0): the stations you play and saved, FLACie's own, then the country's popular ones ----
+    static readonly string[] Tabs = ["lists", "picks", "radio"];
+    sealed record RadioSt(string Id, string Kind, string Name, LiveRadio.Station? Dab) { public string Key => "radio:" + Kind + ":" + Id; }
+    IReadOnlyList<LiveRadio.Station> yourDab = [], nearDab = []; IReadOnlyList<StationDef> ownStations = []; int ownFor = -1; string? radioKey, radioCountry; bool nearAsked;
+    StationPlayer St => StationPlayer.For(Player);
+    void RadioChanged() { if (tab == "radio") InvokeAsync(StateHasChanged); }
+    void RadioYours()
+    {
+        if (AppHost.Radio is not { } r) return;
+        try { yourDab = r.SavedFor(Session).Concat(r.FrequentFor(Session, 10)).DistinctBy(x => x.Id).ToList(); if (r.LastLook(Session) is { } l) { radioCountry = l.Country; nearDab = l.Popular; } }
+        catch (Exception) { }
+    }
+    /// <summary>What has to be fetched or worked out, the first time the tab shows: the stations already known are there at once.</summary>
+    async Task RadioFetch()
+    {
+        if (AppHost.Radio is not { } r || Session is null) return;
+        if (AppHost.Server && !Session.FirstLoad && ownFor != Lib.Songs.Count)
+        {
+            ownFor = Lib.Songs.Count; var (server, lib) = (StationPlayer.ServerOf(Session), Lib);
+            try { ownStations = await Task.Run(() => StationPlayer.Stations.All(server, lib).Take(20).ToList()); } catch (Exception) { }
+            StateHasChanged();
+        }
+        if (nearAsked || nearDab.Count > 0) return;
+        nearAsked = true;
+        try
+        {
+            radioCountry ??= LiveRadio.HomeCountry(await Js.InvokeAsync<string>("flacie.deviceZone"), await Js.InvokeAsync<string>("flacie.deviceLocale"));
+            nearDab = await r.Live(radioCountry, "", "", CancellationToken.None);
+        }
+        catch (Exception) { }
+        StateHasChanged();
+    }
+    /// <summary>The station listened to; over its adverts, with a song of your own in their place, it still is that one.</summary>
+    Track? RadioTrack() => Player.Current is { } t && LiveRadio.IsLive(t) ? t : Player.BreakOn;
+    string? RadioOnId() => RadioTrack() is { } t ? Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..]) : St.Now?.Id;
+    List<RadioSt> RadioAll()
+    {
+        var l = yourDab.Select(x => new RadioSt(x.Id, "dab", x.Name, x)).Concat(ownStations.Take(8).Select(x => new RadioSt(x.Id, "own", x.Name, null)))
+            .Concat(nearDab.Select(x => new RadioSt(x.Id, "dab", x.Name, x))).DistinctBy(x => x.Key).Take(24).ToList();
+        if (RadioTrack() is { } t && RadioOnId() is { } d && l.All(x => x.Id != d)) l.Insert(0, new(d, "dab", t.Title, AppHost.Radio?.Known(d)));
+        else if (St.Now is { } n && l.All(x => x.Id != n.Id)) l.Insert(0, new(n.Id, "own", n.Name, null));
+        return l;
+    }
+    List<Orbit.Item> RadioItems() => RadioAll().Select(s => new Orbit.Item(s.Key, s.Dab is { } d ? LiveRadio.AsTrack(d).ArtKey : null, s.Name, RadioKind(s), () => RadioPlay(s),
+        Now: s.Id == RadioOnId(), Station: s.Name)).ToList();
+    RadioSt? RadioPicked() { var l = RadioAll(); return l.FirstOrDefault(x => x.Key == radioKey) ?? l.FirstOrDefault(x => x.Id == RadioOnId()) ?? l.FirstOrDefault(); }
+    static string RadioKind(RadioSt s) => s.Kind == "own" ? "Live station" : "DAB radio";
+    /// <summary>The song on it where that is known, else the kind of station it is.</summary>
+    string RadioLine(RadioSt s)
+    {
+        static string Song(Track? t) => t is null ? "" : t.Artist.Length > 0 ? $"{t.Title} · {t.Artist}" : t.Title;
+        var on = s.Id == RadioOnId();
+        if (s.Kind == "own")
+            return Song(on ? St.Now?.Song : StationPlayer.Stations.Get(StationPlayer.ServerOf(Session), Lib, s.Id, StationPlayer.Clock(), Session.Id)?.Look("", StationPlayer.Clock())?.Song) is { Length: > 0 } own ? own : "Your library";
+        if (on && Song(Player.BreakOn is null ? Player.Air : Player.Current) is { Length: > 0 } air) return air;
+        return string.Join(" · ", new[] { s.Dab?.Country, s.Dab?.Tags.FirstOrDefault() }.Where(x => x is { Length: > 0 }));
+    }
+    async Task RadioPlay(RadioSt s)
+    {
+        radioKey = s.Key;
+        if (s.Id == RadioOnId()) { await Player.Toggle(); return; }
+        if (s.Kind == "own") { await St.JoinAsync(Session, s.Id); return; }
+        // the others after it, so Next in the player changes station too
+        var l = RadioAll().Where(x => x.Dab is not null).Select(x => x.Dab!).ToList(); var i = l.FindIndex(x => x.Id == s.Id);
+        if (i >= 0) await Player.Play(l.Select(LiveRadio.AsTrack).ToList(), i, "DAB radio");
+    }
+    async Task RadioRow(RadioSt s)
+    {
+        radioKey = s.Key;
+        if (dial is not null) await dial.Turn(s.Key);
+        if (s.Id != RadioOnId() || !Player.Playing) await RadioPlay(s);
+    }
+    RenderFragment RadioName() => @<text>
+        @if (RadioPicked() is { } s)
+        {
+            var on = s.Id == RadioOnId(); var line = RadioLine(s); var saved = s.Dab is not null && AppHost.Radio!.SavedFor(Session).Any(x => x.Id == s.Id);
+            <div class="htri-sel-text radio" @key="@("name:" + s.Key)" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true">
+                <h2 class="htri-title">@s.Name</h2>
+                <small><span class="htri-kind">@RadioKind(s)</span>@(line.Length > 0 ? " · " + line : "")</small>
+                <div class="htri-radio-acts">
+                    @if (s.Dab is { } st) { <button type="button" class="ocap-act @(saved ? "on" : "")" aria-pressed="@(saved ? "true" : "false")" title="@(saved ? "Saved: press to remove it" : "Save this station")" aria-label="@(saved ? "Saved" : "Save")" @onclick="() => { AppHost.Radio!.SetSaved(Session, st, !saved); RadioYours(); }"><Icon Name="@(saved ? "star-fill" : "star")" Size="22" /></button> }
+                    <a class="ocap-act" href="/radio" title="The Radio page" aria-label="The Radio page"><Icon Name="radio" Size="22" /></a>
+                </div>
+            </div>
+        }
+    </text>;
+    RenderFragment RadioList() => @<div class="htri-radio">
+        <div class="htri-grid-head"><h2>Radio <i>stations</i></h2><a class="htri-all-radio" href="/radio">Show all</a></div>
+        <div class="htri-radio-rows">
+            @{ var all = RadioAll(); var picked = RadioPicked(); }
+            @if (all.Count == 0) { <p class="htri-none">Finding stations</p> }
+            @foreach (var s in all.Take(16))
+            {
+                var here = s; var line = RadioLine(s); var on = s.Id == RadioOnId() && Player.Playing;
+                <button type="button" class="htri-station @(picked?.Key == s.Key ? "on" : "")" @key="s.Key" aria-pressed="@(on ? "true" : "false")" aria-label="@("Play " + s.Name)" @onclick="() => RadioRow(here)">
+                    <Cover ArtKey="@(s.Dab is { } d ? LiveRadio.AsTrack(d).ArtKey : null)" Station="@s.Name" Size="48" />
+                    <span><b>@s.Name</b><small>@(line.Length > 0 ? line : RadioKind(s))</small></span>
+                    @if (on) { <span class="htri-onair"><i aria-hidden="true"></i>ON AIR</span> }
+                </button>
+            }
+        </div>
+    </div>;
+
     // the song in the middle when nothing is picked: the one in the player, or played last
     string? backNow, backWas;
     /// <summary>The cover behind the top of Home (3z7). A live station's logo is no cover: the song it plays, else nothing.</summary>
@@ -595,19 +698,6 @@ else
     RenderFragment SelName(Sel m, bool canSpin) => @<div class="htri-sel-text" @key="@("name:" + m.Key)" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true">
         @{ var songs = SongsOf(m); }
         <h2 class="htri-title">@m.Title</h2>
-        @if (StationOf(m) is { } st)
-        {
-            var line = radio!.Line(st); var on = StationOn(m);
-            <small><span class="htri-kind">@radio.Kind(st)</span>@(line.Length > 0 ? " · " + line : "")</small>
-            <div class="htri-acts">
-                <button type="button" class="ocap-act htri-queue-btn" aria-expanded="@(wholeList ? "true" : "false")" @onclick="() => wholeList = !wholeList" title="@(wholeList ? "Fewer stations" : "All stations")"><Icon Name="queue" Size="24" /><span>@(wholeList ? "Fewer stations" : "All stations")</span></button>
-                <a class="ocap-act htri-shuf" href="/radio" title="Open Radio"><Icon Name="radio" Size="24" /><span>Open Radio</span></a>
-                @if (canSpin && dial is not null) { <button type="button" class="ocap-act htri-more" @onclick="dial.Spin" title="Spin: land on a surprise" disabled="@dial.Spinning"><Icon Name="star" Size="24" /><span>Spin</span></button> }
-                @if (Player.Current is not null && !on) { <button type="button" class="ocap-act htri-more htri-back-now" @onclick="() => sel = null"><Icon Name="wave" Size="24" /><span>Playing now</span></button> }
-            </div>
-        }
-        else
-        {
         <small><span class="htri-kind">@m.Kind</span>@(m.Sub.Length > 0 && !(songs.Count > 0 && m.Sub == $"{songs.Count} songs") ? " · " + m.Sub : "")</small>
         <div class="htri-acts">
             @* a narrow window (4a1, 23 Dec), as the phone's Home: Play is on the big cover, its songs and Shuffle stand either side of the name, and the
@@ -618,7 +708,6 @@ else
             @if (m.Href is { } href) { <a class="ocap-act htri-more" href="@href" title="Open it, with all its songs"><Icon Name="chevron-right" Size="24" /><span>See all</span></a> }
             @if (Player.Current is not null) { <button type="button" class="ocap-act htri-more htri-back-now" @onclick="() => sel = null" title="Back to what is playing"><Icon Name="wave" Size="24" /><span>Playing now</span></button> }
         </div>
-        }
     </div>;
     RenderFragment NowName(Track t) => @<div class="htri-sel-text now" @key="@("name:now")" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true">
         @{ var inPlayer = Player.Current is not null; }
@@ -641,21 +730,12 @@ else
     }
     RenderFragment SelUnder(Sel m, bool canSpin) => @<div class="htri-acts under" role="group" aria-label="@("Buttons for " + m.Title)">
         @{ var songs = SongsOf(m); var none = songs.Count == 0; }
-        @if (StationOf(m) is not null)
-        {
-            @if (canSpin && dial is not null) { @SpinButton }
-            <a class="ocap-act htri-more" href="/radio" aria-label="Open Radio" title="Open Radio"><Icon Name="radio" Size="24" /><span>Radio</span></a>
-            @if (Player.Current is not null && !StationOn(m)) { @BackToNow }
-        }
-        else
-        {
         <button type="button" class="ocap-act htri-shuf" data-np @onclick="m.Shuffle" aria-label="Shuffle" title="Shuffle" disabled="@none"><Icon Name="shuffle" Size="24" /><span>Shuffle</span></button>
         <button type="button" class="ocap-act" @onclick="() => AfterThis(m)" aria-label="Play next" title="Play next: after the song that is on" disabled="@none"><Icon Name="queue" Size="24" /><span>Play next</span></button>
         @if (canSpin && dial is not null) { @SpinButton }
         @if (m.Href is { } href) { <a class="ocap-act htri-more" href="@href" aria-label="See all" title="Open it, with all its songs"><Icon Name="chevron-right" Size="24" /><span>See all</span></a> }
         else if (SongOf(m, songs) is { Album.Length: > 0 } one) { @AlbumLink(one) }
         @if (Player.Current is not null) { @BackToNow }
-        }
     </div>;
     RenderFragment SpinButton => @<button type="button" class="ocap-act htri-more" @onclick="dial!.Spin" aria-label="@(dial!.Spinning ? "Spinning" : "Spin")" title="Spin: land on a surprise" disabled="@dial.Spinning"><Icon Name="star" Size="24" /><span>@(dial.Spinning ? "Spinning" : "Spin")</span></button>;
     RenderFragment BackToNow => @<button type="button" class="ocap-act htri-more htri-back-now" @onclick="() => sel = null" aria-label="Playing now" title="Back to what is playing"><Icon Name="wave" Size="24" /><span>Playing now</span></button>;
@@ -735,24 +815,10 @@ else
     Task OpenPlayer() { Player.RequestFullScreen(); return Task.CompletedTask; }
 
     RenderFragment SelView(Sel m) => @<div class="htri-sel" @key="m.Key">
-        @if (StationOf(m) is not null)
-        {
-            @ListBar(stops.Count == 1 ? "1 station" : $"{stops.Count} stations")
-            <ol class="tracks htri-stations">
-                @foreach (var s in stops)
-                {
-                    var one = s; var on = s.Id == radio!.OnId; var going = on && Player.Playing;
-                    <li class="track @(on ? "now" : "")" @key="s.Id"><button type="button" class="track-main" @onclick="() => PlayStation(one)" aria-label="@((going ? "Stop " : "Play ") + s.Name)"><StationCover Name="@s.Name" Logo="@s.Logo" /><span class="track-text"><span class="track-title">@s.Name</span><span class="track-sub">@radio.Kind(s)@(on ? " · " + radio.Line(s) : radio.Tags(s) is { Length: > 0 } tags ? " · " + tags : "")</span></span></button></li>
-                }
-            </ol>
-        }
-        else
-        {
-        var songs = SongsOf(m);
+        @{ var songs = SongsOf(m); }
         @if (songs.Count > 0) { @ListBar(songs.Count == 1 ? "1 song" : $"{songs.Count} songs") <TrackList Tracks="@songs" PlayContext="@m.Title" Found="@(!m.Key.StartsWith("pl:", StringComparison.Ordinal))" ThumbSize="40" Few="@FewRows" /> }
         else { <p class="htri-none">No songs in it yet</p> }
         @Rest(m.Key, SongOf(m, songs) ?? songs.FirstOrDefault(), songs)
-        }
     </div>;
 
     // ---- the grid: random picks of every kind, labelled (owner, 12 Dec: "…") ----
@@ -845,7 +911,7 @@ else
     }
 
     string? chosenArt;
-    void Chosen(string? art) { if (art == chosenArt) return; chosenArt = art; StateHasChanged(); }
+    void Chosen(string? art) { if (art == chosenArt || tab == "radio") return; chosenArt = art; StateHasChanged(); }
 
     void Pick(string m) { if (mood == m) { mood = null; return; } mood = m; moodTracks = HomeBuilder.MoodTracks(Lib, m, DateTime.UtcNow, events: AppHost.ListenLog(Session)); }
 
@@ -859,9 +925,9 @@ else
         if (firstRender) try { AppHost.Radio?.Warm(Session, Lib, RadioSeeds()); } catch (Exception) { }
         if (firstRender) _ = AskWidth();
         try { await Js.InvokeVoidAsync("flacie.homeLevel"); } catch (Exception) { }   // the top block's columns end level (4a1)
+        if (tab == "radio") await RadioFetch();
         if (!below && shelves.Count > 0) { await Task.Delay(120); below = true; StateHasChanged(); return; }
         if (Session is null) return;
-        _ = LoadStations();
         // the hero takes its colours from that cover, once per cover
         var art = Backdrop() is { } k ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k)!) : null;
         if (art != heroFor) { heroFor = art; try { await Js.InvokeVoidAsync("flacie.npAccent", heroEl, art); } catch (Exception) { } }

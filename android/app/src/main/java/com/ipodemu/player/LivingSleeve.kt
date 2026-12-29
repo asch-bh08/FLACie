@@ -512,7 +512,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 // More is beside the heart, there was no way to More, nor out of the words but Back (24 Dec, 3z5)
                 SleeveTitle(nav, t, p, Modifier.padding(horizontal = 12.dp), fit, snap, onMore.takeIf { fit.actions == NowPlayingFit.Actions.MORE_ONLY })
                 Spacer(Modifier.height(8.dp))
-                SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) { if (card != null) OnAirTags(t, snap.playing, p.tone.value, p.toneFg.value, Modifier.padding(vertical = 8.dp)) } else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
+                SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) { if (card != null) OnAirTags(t, snap.playing, p.tone.value, p.toneFg.value, Modifier.padding(vertical = 8.dp)) else DabMeter(snap.playing, Modifier.width(140.dp).height(20.dp), if (snap.playing) LiveRed else Color(0xFFC4BDB3), bars = 14) } else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
                 Spacer(Modifier.height(8.dp))
                 SleeveControls(snap, p, Modifier.padding(horizontal = 8.dp), fit.bigControls)
                 Spacer(Modifier.weight(1f))
@@ -560,7 +560,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 } else Modifier), thumb = true, corner = if (big) 12.dp else 8.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) { Body(t.title, color = Ink, weight = FontWeight.SemiBold); Small(t.artist, color = InkDim) }
             }
-            SleeveTimeRow(snap, p, Modifier.talkLifted(card == null).padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) { if (card != null) OnAirTags(t, snap.playing, p.tone.value, p.toneFg.value, Modifier.padding(vertical = 8.dp)) } else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
+            SleeveTimeRow(snap, p, Modifier.talkLifted(card == null).padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) { if (card != null) OnAirTags(t, snap.playing, p.tone.value, p.toneFg.value, Modifier.padding(vertical = 8.dp)) else DabMeter(snap.playing, Modifier.width(140.dp).height(20.dp), if (snap.playing) LiveRed else Color(0xFFC4BDB3), bars = 14) } else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier, if (card == "viz") LocalVizPick.current else null) }
             Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp))
             // the card's header names the song, so the big title steps aside for it
             if (card == null) {

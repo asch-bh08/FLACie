@@ -639,6 +639,8 @@ fun rememberArt(key: String?, thumb: Boolean, full: Boolean = false): Bitmap? {
 @Composable
 fun ArtImage(key: String?, modifier: Modifier = Modifier, thumb: Boolean = false, corner: Dp = 8.dp, circle: Boolean = false, full: Boolean = false) {
     // a picture of the catalogue (an album that is not in the library) is fetched by its address
+    // a station whose own picture is the key: shown only when it fits a square (4v7)
+    com.ipodemu.library.LiveRadio.standIn(key)?.takeIf { it.logo == key }?.let { StationPictureBox(it.name, modifier, logo = it.logo, corner = if (circle) 200.dp else corner); return }
     if (key?.startsWith("http") == true) { RemoteArtImage(key, if (circle) modifier.clip(CircleShape) else modifier, corner); return }
     val bmp = rememberArt(key, thumb, full)
     val sc = LocalScheme.current
@@ -652,25 +654,10 @@ fun ArtImage(key: String?, modifier: Modifier = Modifier, thumb: Boolean = false
         if (img != null && full) androidx.compose.animation.Crossfade(img, label = "cover", animationSpec = androidx.compose.animation.core.tween(if (Tweaks.motion) 260 else 0)) {
             Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        else com.ipodemu.library.LiveRadio.standIn(key)?.let { StationFace(it) } ?: run {
+        else com.ipodemu.library.LiveRadio.standIn(key)?.let { StationPictureBox(it.name, Modifier.fillMaxSize(), logo = it.logo, corner = 0.dp) } ?: run {
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(sc.onBg.copy(alpha = .16f), sc.onBg.copy(alpha = .05f)))))
             GlyphIcon(Glyph.NOTE, Modifier.fillMaxSize(0.42f), sc.onBg.copy(alpha = .35f))
         }
-    }
-}
-
-/** A live station where a cover would be: its letter on its colour, its logo over that when it has one that loads (the Radio page's card). */
-@Composable
-private fun StationFace(s: com.ipodemu.library.LiveRadio.StandIn) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var logo by remember(s.logo) { mutableStateOf(remoteArtCache.get(s.logo)) }
-    LaunchedEffect(s.logo) { if (s.logo.startsWith("http") && logo == null) logo = RemoteArt.load(ctx, s.logo) }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()
-        .background(Brush.radialGradient(listOf(Color.hsl(radioHue(s.name), .7f, .5f), Color.hsl(radioHue(s.name), .5f, .14f)))), contentAlignment = Alignment.Center) {
-        val b = logo
-        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(.72f).clip(RoundedCornerShape(12)), contentScale = ContentScale.Fit)
-        else Txt(s.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "", size = maxWidth.value * .4f / androidx.compose.ui.platform.LocalDensity.current.fontScale, weight = FontWeight.ExtraBold,
-            color = Color.White.copy(alpha = .8f), maxLines = 1)
     }
 }
 

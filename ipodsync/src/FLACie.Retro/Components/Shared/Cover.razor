@@ -1,15 +1,14 @@
-@* A cover from /art, or a quiet placeholder when there's none. *@
+﻿@* A cover from /art, or a quiet placeholder when there's none. *@
 <div class="cover @Class" style="@(Size > 0 ? $"width:{Size}px;height:{Size}px" : "")">
     @if (Station is { Length: > 0 })
     {
-        @* a live station: its letter on its colour, and its own logo over that (owner, 17 Dec, 2a2: "…"). The logo is fetched
-           by the browser itself: the server's cover proxy only fetches from music catalogs *@
-        <span class="cover-station" style="--rt-h:@(Math.Abs(Station.GetHashCode()) % 360)" aria-hidden="true"><b style="font-size:@(Size > 0 ? Math.Max(13, Size * 2 / 5) + "px" : "72px")">@Station.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant()</b></span>
+        @* a live station: the stations' drawn picture (4v7); its own is put over it below when that fits *@
+        <span class="cover-station" aria-hidden="true">@((MarkupString)FLACie.Core.StationPicture.Svg(Station))</span>
     }
     else { <span class="cover-ph" aria-hidden="true"><Icon Name="note" Size="@(Size > 0 ? Math.Max(14, Size / 3) : 40)" /></span> }
     @* the song on air over its station's logo: a picture that is slow or will not come leaves the logo, never a blank note (a cover was away for 10 s in an hour of radio, 28 Dec) *@
     @if (Over is not null) { <img @key="Over" class="cover-over" src="@($"/art/{Uri.EscapeDataString(CoverOverrides.Map(Over)!)}?v=3")" alt="" decoding="async" fetchpriority="high" onload="this.style.visibility=''" onerror="this.style.visibility='hidden';var i=this,s=i.src;if(!/&r=1$/.test(s))setTimeout(function(){if(i.isConnected&&i.src===s)i.src=s+'&r=1'},4000)" /> }
-    @if (Station is { Length: > 0 }) { if (FLACie.Core.LiveRadio.LogoOf(ArtKey) is { } logo) { <img class="cover-logo" src="@logo" alt="" loading="@(Eager || Full ? "eager" : "lazy")" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> } }
+    @if (Station is { Length: > 0 }) { if (FLACie.Core.LiveRadio.LogoOf(ArtKey) is { } logo) { <img @key="logo" class="cover-logo station-own" src="@logo" alt="" loading="@(Eager || Full ? "eager" : "lazy")" referrerpolicy="no-referrer" onload="if(this.naturalWidth>=96&&this.naturalHeight>=96&&Math.abs(this.naturalWidth/this.naturalHeight-1)<=.1)this.classList.add('ok')" /> } }
     else if (ArtKey is not null)
     {
         var src = $"/art/{Uri.EscapeDataString(CoverOverrides.Map(ArtKey)!)}?v=3";

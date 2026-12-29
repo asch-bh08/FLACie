@@ -171,7 +171,7 @@ private fun LeadCard(nav: PlayerNav, pl: UserPlaylist, modifier: Modifier, next:
         Row(Modifier.fillMaxWidth().pressLift(src).clip(RoundedCornerShape(22.dp)).background(sc.onBg.copy(alpha = .07f)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             BoxWithConstraints(Modifier.weight(if (next) .7f else .62f)) {
                 val side = maxWidth
-                if (first == null) ListCover(four, four.firstOrNull(), Modifier.size(side).then(cover), corner = 14.dp, thumb = false) else ArtImage(first.artKey, Modifier.size(side).then(cover), thumb = false, corner = 14.dp)
+                if (first == null) ListCover(four, four.firstOrNull(), Modifier.size(side).then(cover), corner = 14.dp, thumb = false) else ArtImage(first.artKey, Modifier.size(side).then(cover), corner = 14.dp, full = true)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SerifTitle(pl.name, size = 24f, maxLines = 3)

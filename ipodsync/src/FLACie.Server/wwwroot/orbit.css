@@ -1441,3 +1441,29 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .htri-tiles::-webkit-scrollbar { display: none; }
   .htri-tile { flex: 0 0 112px; scroll-snap-align: start; }
 }
+
+/* the radio in the half circle (4v0, mockup radio-home A): the picked station's name with Save and the Radio page under it, its stations where the songs are.
+   The rows that don't fit are not cut: they wrap out of sight */
+.htri-sel-text.radio { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.htri-sel-text.radio > :is(.htri-title, small) { align-self: center; }
+.htri-radio-acts { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.htri-radio-acts .ocap-act { flex: 0 0 48px; min-width: 0; min-height: 48px; padding: 0; justify-content: center; border-radius: 14px; background: none; text-decoration: none; }   /* (quiet icons, as the songs' own; 4m3) */
+@media (hover: hover) { .htri-radio-acts .ocap-act:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
+/* a station's name stands under the half circle: on the pictures it lay under the Play button and the big cover */
+.odial .station-pic text { display: none; } .odial .station-pic > svg > g { transform: translateY(6px); }
+.htri-radio-acts .ocap-act.on { color: var(--accent); }
+.htri-radio { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.htri-all-radio { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--accent); font-weight: 650; text-decoration: none; }
+.htri-radio-rows { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.htri-station { flex: none; width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 8px; border: 0; border-radius: 14px; background: none; color: var(--ink); font: inherit; text-align: left; }
+.htri-station.on { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.htri-station .cover { flex: none; border-radius: 10px; overflow: hidden; }
+.htri-station > span:not(.htri-onair) { flex: 1; min-width: 0; display: grid; }
+.htri-station b, .htri-station small { overflow-wrap: anywhere; line-height: 1.25; } .htri-station small { font-size: 13px; color: var(--dim); }
+.htri-onair { flex: none; display: inline-flex; align-items: center; gap: 5px; color: #ff6259; font-size: 11px; font-weight: 800; letter-spacing: .06em; white-space: nowrap; }
+.htri-onair i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+@media (max-width: 760px) { .htri-radio-rows > :nth-child(n+7) { display: none; } }
+@media (min-width: 761px) {
+  .htri-mid > .htri-radio { flex: 1 1 0; min-height: 0; }
+  .htri-radio-rows { flex: 1 1 0; min-height: 0; flex-wrap: wrap; overflow: hidden; }
+}

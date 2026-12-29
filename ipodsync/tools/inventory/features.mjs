@@ -146,7 +146,7 @@ export const FEATURES = {
 
 // Files with controls that no proof above points at: the feature they belong to, or 'shared' for a piece many pages use.
 export const PARTS = {
-  HomeStations: 'The carousel', AdminGuide: 'Setup guide', AlbumGrid: 'Albums', ArtistGrid: 'Artists', ChipMenu: 'shared', DownloadActivity: 'Fetch missing music', Dropdown: 'shared', InviteButton: 'Invites', LibraryStatus: 'Error pages',
+  AdminGuide: 'Setup guide', AlbumGrid: 'Albums', ArtistGrid: 'Artists', ChipMenu: 'shared', DownloadActivity: 'Fetch missing music', Dropdown: 'shared', InviteButton: 'Invites', LibraryStatus: 'Error pages',
   LiveStationCard: 'Live radio', StationCover: 'Live radio', RadioTuner: 'Live radio', MusicTabs: 'Library page', NotFoundPanel: 'Error pages', PageGuard: 'Error pages', OrbitCaption: 'The carousel', OrbitPair: 'The carousel', PageButtons: 'shared', ResultSections: 'Search', Slot: 'shared',
   StationStrip: 'Stations from your music', StationTile: 'Stations from your music', ToastHost: 'shared', VolumeControl: 'Volume dial', App: 'Error pages', CacheLine: 'Settings', ServerSettings: 'Server admin', DeskCds: 'Retro',
   DeskPreamp: 'Retro', IpodTouchOs: 'Retro',

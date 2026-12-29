@@ -88,28 +88,33 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
     val lib = app.library
     val now = snap.track ?: app.userData.recents.firstOrNull()?.let { k -> lib.byPath()[k] ?: lib.resolve(k, app.userData.meta[k]) }
     // (with nothing playing and nothing picked, the dial's own one: it is in the centre already)
-    val home = rememberHomeStations(snap); val stations = home.items()
+    // the radio tab (4v0): its stations in the half circle, the picked one's name under it, the list where the songs would be
+    val stations = rememberHomeStations(snap); val onAir = homeStationOn(snap)
+    val rItems = stations.map { s -> InfinityItem(s.key, s.dab?.favicon?.takeIf { it.isNotEmpty() }, s.name, s.kind, play = { homeStationPlay(app, stations, s, onAir) },
+        rows = { emptyList() }, open = {}, now = s.id == onAir, first = { null }, station = s.name) }
     var asked by rememberSaveable { mutableStateOf(HomeTop.Tab.PLAYLISTS) }
     val tab = HomeTop.shown(asked, lists.isNotEmpty(), picks.isNotEmpty(), stations.isNotEmpty())
-    val bare = picks.isEmpty() && lists.isEmpty() && tab != HomeTop.Tab.RADIO
+    val radio = tab == HomeTop.Tab.RADIO
+    val bare = picks.isEmpty() && lists.isEmpty() && !radio
     val m = HomeTop.middle(picked, now, if (bare) null else dialTile, if (bare) HomeTopState.grid.value.firstOrNull() else null)
-    val inPlayer = snap.track != null
+    val inPlayer = snap.track != null; val onTheAir = inPlayer && m is HomeTop.Middle.Now && com.ipodemu.library.LiveRadio.isLive(m.track)
     val arts by HomeTopState.arts
     // the centre shows the result: the dial's own pick, else the tile or the song playing
     val centre: InfinityItem? = when (m) {
         is HomeTop.Middle.Picked -> if (m.tile.fromDial) null else InfinityItem(m.tile.key, m.tile.artKey ?: arts[m.tile.key], m.tile.title, m.tile.sub,
             play = { playTile(app, m.tile) }, rows = m.tile.songs, open = {}, first = { m.tile.songs().let { l -> l.getOrNull(HomeTop.startIndex(m.tile, l)) } })
-        is HomeTop.Middle.Now -> InfinityItem("now:" + m.track.path, m.track.artKey, m.track.title, m.track.artist,
+        is HomeTop.Middle.Now -> InfinityItem("now:" + m.track.path, if (onTheAir) com.ipodemu.library.LiveRadio.stationOf(m.track)?.favicon?.takeIf { it.isNotEmpty() } else m.track.artKey, m.track.title, m.track.artist,
             play = { if (inPlayer) app.player.toggle() else playFrom(app, m.track) }, rows = { emptyList() }, open = {}, first = { m.track.takeIf { !inPlayer } },
-            station = if (inPlayer && com.ipodemu.library.LiveRadio.isLive(m.track)) home.of(HomeStations.KEY + home.onId) else null)   // (a station on the air has its own face here too, and stops)
+            station = if (onTheAir) com.ipodemu.library.LiveRadio.stationName(m.track) else null)   // (a station on the air has its own face here too, and stops)
         null -> null
     }
     // a song starting, or Home opened while one plays: it's the one in the middle (owner, 15 Dec: "…"); a swipe or a tap on the dial picks something else until the next song
-    // (a station chosen in the half circle is what is on: it stays there while its songs change, 4m1)
-    LaunchedEffect(snap.track?.path) { if (snap.track != null && !home.isOn(home.of(picked?.key))) picked = null }
-    // a station pressed in the list: the half circle turns to it, and it plays (or stops)
+    LaunchedEffect(snap.track?.path) { if (snap.track != null) picked = null }
+    // its pick on the Radio tab: the one pressed, else the one on air, else the first; a row pressed turns the half circle to it
+    var stationKey by rememberSaveable { mutableStateOf<String?>(null) }
     var turnTo by remember { mutableStateOf<String?>(null) }
-    val pressStation: (DialStop) -> Unit = { s -> stations.firstOrNull { it.station?.id == s.id }?.let { i -> tileOf(i, lists).let { dialTile = it; picked = it }; turnTo = i.key }; home.press(s) }
+    val rPicked = stations.firstOrNull { it.key == stationKey } ?: stations.firstOrNull { it.id == onAir } ?: stations.firstOrNull()
+    val pressed: (HomeStation) -> Unit = { stationKey = it.key; turnTo = it.key }
     // the words, buttons and songs for what's in the middle
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val beside = wide && !bare
@@ -117,7 +122,6 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         when {
             m is HomeTop.Middle.Now -> NowView(m.track, nav, snap, spins, beside)
             m is HomeTop.Middle.Picked && !m.tile.fromDial -> PickedView(m.tile, nav, snap, spins, null, beside) { picked = null }
-            cur.station != null -> StationView(cur.station, home, nav, snap, spins, beside, { picked = null }, pressStation)
             // the dial's pick: the one in its centre
             else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedView(t, nav, snap, spins, cur.open, beside) { picked = null } }
         }
@@ -127,44 +131,50 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         when {
             m is HomeTop.Middle.Now -> { NowName(m.track, nav, snap, spins, true); NowActions(m.track, nav, snap) }
             m is HomeTop.Middle.Picked && !m.tile.fromDial -> { PickedName(m.tile, nav, snap, spins, null, true) { picked = null }; PickedActions(m.tile, nav, snap, null) { picked = null } }
-            cur.station != null -> { StationName(cur.station, home, nav, snap, spins, true, { picked = null }, pressStation); StationActions(cur.station, home, nav, snap) { picked = null } }
             else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedName(t, nav, snap, spins, cur.open, true) { picked = null }; PickedActions(t, nav, snap, cur.open) { picked = null } }
         }
     } }
     if (bare) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (stations.isNotEmpty()) DialChip(HomeTop.Tab.RADIO.word, false) { asked = HomeTop.Tab.RADIO; tileOf(stations.firstOrNull { it.now } ?: stations[0], lists).let { dialTile = it; picked = it } }
+            if (stations.isNotEmpty()) DialChip(HomeTop.Tab.RADIO.word, false) { asked = HomeTop.Tab.RADIO }
             centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing) { words(c, false) } }
         }
         return
     }
     val half: @Composable (@Composable (InfinityItem, Boolean) -> Unit) -> Unit = { below ->
-        InfinityPair(picks, lists, stations, tab, { asked = it; if (it != HomeTop.Tab.RADIO) picked = null }, onChosen = { art -> app.ui.homePickArt = art },
-            centre = centre, playing = snap.playing && (m is HomeTop.Middle.Now || centre == null), turnTo = turnTo, onTurned = { turnTo = null },
-            onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t }, below = below)
+        InfinityPair(picks, lists, rItems, tab, { asked = it; if (it != HomeTop.Tab.RADIO) picked = null }, onChosen = { art -> if (!radio) app.ui.homePickArt = art },
+            centre = if (radio) null else centre, playing = snap.playing && (if (radio) rPicked?.id == onAir else m is HomeTop.Middle.Now), turnTo = turnTo, onTurned = { turnTo = null },
+            // (the radio's pick is its own: what was picked on the other tabs stays)
+            onPick = { i -> if (i.station != null) stationKey = i.key else { val t = tileOf(i, lists); dialTile = t; picked = t } }, below = below)
     }
     // an unfolded phone or a tablet: the dial and the pick side by side, as the web's Home at that width (owner, 15 Dec: "…")
     if (wide) {
         var held by remember { mutableStateOf<Pair<InfinityItem, Boolean>?>(null) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f).onSizeChanged { HomeTopState.leftHigh.intValue = it.height }) {
-                half { cur, spins -> SideEffect { if (held?.first?.key != cur.key || held?.second != spins) held = cur to spins }; under(cur, spins) }
+                half { cur, spins ->
+                    if (radio) rPicked?.let { HomeRadioName(it, snap, nav) }
+                    else { SideEffect { if (held?.first?.key != cur.key || held?.second != spins) held = cur to spins }; under(cur, spins) }
+                }
             }
             // its rows know the column is half the screen (2e0: on an unfolded Fold a song name was drawn one letter wide)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).padding(top = WIDE_TOP.dp)) {
                 val w = maxWidth.value.toInt()
                 androidx.compose.runtime.CompositionLocalProvider(LocalRowRoom provides w) {
-                    LevelColumn { Hello(snap.track?.path); held?.let { (cur, spins) -> words(cur, spins) } }
+                    if (radio) Column { Hello(snap.track?.path); HomeRadioList(stations, rPicked?.key, snap, nav, 7, pressed) }
+                    else LevelColumn { Hello(snap.track?.path); held?.let { (cur, spins) -> words(cur, spins) } }
                 }
             }
         }
         return
     }
-    half { cur, spins -> Column { words(cur, spins) } }
+    half { cur, spins -> Column {
+        if (radio) { rPicked?.let { HomeRadioName(it, snap, nav) }; HomeRadioList(stations, rPicked?.key, snap, nav, 4, pressed) } else words(cur, spins)
+    } }
 }
 
 private fun tileOf(i: InfinityItem, lists: List<InfinityItem>): HomeTop.Tile {
-    val kind = if (i.station != null) "Radio station" else if (lists.any { it.key == i.key }) "Playlist" else if (i.now) "Playing now" else "Quick pick"
+    val kind = if (lists.any { it.key == i.key }) "Playlist" else if (i.now) "Playing now" else "Quick pick"
     return HomeTop.Tile(i.key, kind, i.title, i.sub, i.artKey, i.rows, play = i.play, shuffle = i.shuffle, fromDial = true)
 }
 
@@ -252,29 +262,6 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, 
         if (wide) WideSongs("last:" + t.path, t, al, al.size, from, { it to al[it] }, nav, snap, play = start)
         else ShortSongs(HomeTop.firstTwo(al.size, from).map { it to al[it] }, nav, snap, start)
     }
-}
-
-/** A station picked (4m1): its name between all of them and the Radio page, and the ones to go to from here; on a wide screen they stand in a column beside it. */
-@Composable
-private fun StationView(s: DialStop, home: HomeStations, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, wide: Boolean, backToNow: () -> Unit, press: (DialStop) -> Unit) {
-    if (!wide) StationName(s, home, nav, snap, spins, false, backToNow, press)
-    val all = home.stops; val at = all.indexOfFirst { it.id == s.id }.coerceAtLeast(0)
-    if (!wide) { Column(Modifier.fillMaxWidth().padding(top = 4.dp)) { HomeStations.after(all.size, at).forEach { i -> StationLine(all[i], home) { press(all[i]) } } }; return }
-    val most = mostRows(); if (most == 0) return
-    val first = minOf(at, all.size - most).coerceAtLeast(0)
-    for (i in first until minOf(all.size, first + most)) StationLine(all[i], home, Modifier.layoutId(if (i == at) Part.START else Part.OWN)) { press(all[i]) }
-}
-@Composable
-private fun StationName(s: DialStop, home: HomeStations, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, wide: Boolean, backToNow: () -> Unit, press: (DialStop) -> Unit) {
-    val radio = Triple(Glyph.RADIO, "Open Radio") { nav.push(Screen.Radio) }
-    val ways = listOfNotNull(radio, if (snap.track != null && !home.isOn(s)) Triple(Glyph.WAVE, "Back to what's playing", backToNow) else null)
-    NameRow(s.name, home.about(s), spins, HomeStations.KEY + s.id, listSays = "All stations", shuffle = null, wide = wide, other = radio,
-        list = { nav.sheet = SheetSpec("Radio stations", null, emptyList(), icon = Glyph.RADIO, body = { SheetWays(ways, nav); Column(Modifier.padding(vertical = 4.dp)) { home.stops.forEach { x -> StationLine(x, home) { nav.sheet = null; press(x) } } } }) })
-}
-@Composable
-private fun StationActions(s: DialStop, home: HomeStations, nav: PlayerNav, snap: PlayerSnap, backToNow: () -> Unit) = Actions {
-    Act(Glyph.RADIO, "Open Radio") { nav.push(Screen.Radio) }
-    if (snap.track != null && !home.isOn(s)) Act(Glyph.WAVE, "Playing now", onClick = backToNow)
 }
 
 /** Its name, with what is next (or its album) behind the list beside it. */

@@ -13,7 +13,7 @@ test('the tab bar covers what scrolls under it, on every page', async ({ page })
   }
 });
 
-test('Now Playing at 320 x 640: the album line is not squeezed, a long name leaves the cover its size', async ({ page }) => {
+test('Now Playing at 320 x 640: no squeezed album line beside the view switch, a long name leaves the cover its size', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await signIn(page);
   await page.goto('/songs');

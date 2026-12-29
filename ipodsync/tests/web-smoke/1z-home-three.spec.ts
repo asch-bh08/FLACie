@@ -68,7 +68,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   const tileInfo = await tiles.evaluateAll((ts) => ts.map((t) => {
     // (4i0: in the last row, where what it is and whose do not fit on one line, whose it is stays: that line is measured then)
     const c = t.querySelector('.cover')!.getBoundingClientRect(), k = t.querySelector(t.hasAttribute('data-short') ? '.htri-tile-sub' : '.htri-tile-kind') as HTMLElement, n = t.querySelector('.htri-tile-title') as HTMLElement;
-    return { kind: k?.textContent?.trim() ?? '', title: n?.textContent?.trim() ?? '', coverBottom: c.bottom, kindTop: k?.getBoundingClientRect().top ?? -1, titleTop: n?.getBoundingClientRect().top ?? -1 };
+    return { kind: k?.textContent?.trim() ?? '', says: t.querySelector('.htri-tile-kind')!.textContent!.trim(), title: n?.textContent?.trim() ?? '', coverBottom: c.bottom, kindTop: k?.getBoundingClientRect().top ?? -1, titleTop: n?.getBoundingClientRect().top ?? -1 };
   }));
   console.log('TILES', JSON.stringify(tileInfo.map((t) => t.kind + ': ' + t.title)));
   for (const t of tileInfo) {
@@ -111,7 +111,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await tiles.nth(at).click();
   await expect(page).toHaveURL(/\/(\?.*)?$/);
   await expect(midTitle).toHaveText(tileInfo[at].title, { timeout: 5000 });
-  await expect(tri.locator('.htri-kind')).toHaveText(new RegExp(tileInfo[at].kind, 'i'));
+  await expect(tri.locator('.htri-kind')).toHaveText(new RegExp(tileInfo[at].says, 'i'));
   await expect(tiles.nth(at)).toHaveAttribute('aria-pressed', 'true');
   await expect(tri.locator('.htri-dial .odial-play')).toBeVisible(); for (const word of ['Shuffle']) await expect(tri.locator('.htri-acts button:visible', { hasText: word })).toBeVisible();
   // an album, a playlist or a mix lists its songs (TrackList's rows)

@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import com.ipodemu.Prefs
 import com.ipodemu.library.LiveRadio
 import com.ipodemu.library.Track
 import com.ipodemu.playback.RepeatCycle
+import kotlinx.coroutines.flow.first
 
 // 4u9 (29 Dec): Now Playing's Simple view (docs/mockups/simple-np-2, A; the web's .np-s): a Simple / Full switch, the cover and five buttons, Up next,
 // then everything else by scrolling. Full is the player as it was.
@@ -77,19 +79,43 @@ internal object NpView {
     const val ROWS = 8
     /** Two columns (the song beside the rest) on a screen wider than it is tall with room for both. */
     fun columns(w: Float, h: Float) = w >= 600f && w > h
+    /** Where a part the DJ is asked for stands in a list of [items]: Up next first (after the song, unless that has a column of its own), the other parts last. */
+    fun place(part: String, items: Int, two: Boolean): Int? {
+        val name = when (part) { "queue" -> return if (two) 0 else 1; "lyrics" -> "Lyrics"; "viz" -> "Graphs"; "info" -> "This song"; else -> return null }
+        return (items - PARTS.size + PARTS.indexOf(name)).takeIf { it >= 0 }
+    }
 }
 
-/** The switch at the top of Now Playing. */
+/** The first of [choices] that is no wider than the room there is; none when not even the last fits (nothing is ever drawn cut). */
 @Composable
-internal fun NpViewSwitch(modifier: Modifier = Modifier) {
+internal fun FirstThatFits(modifier: Modifier = Modifier, vararg choices: @Composable () -> Unit) {
+    androidx.compose.ui.layout.SubcomposeLayout(modifier) { c ->
+        for ((i, one) in choices.withIndex()) {
+            val m = subcompose(i, one).first()
+            if (m.maxIntrinsicWidth(c.maxHeight) > c.maxWidth) continue
+            val placed = m.measure(c.copy(minWidth = 0, minHeight = 0))
+            return@SubcomposeLayout layout(placed.width, placed.height) { placed.place(0, 0) }
+        }
+        layout(0, 0) {}
+    }
+}
+
+/** The switch in the full player's top bar: both words, or only the way to Simple where a small phone, big text or a sleep timer leave less room. */
+@Composable
+internal fun NpViewSwitchInBar() = FirstThatFits(Modifier, { NpViewSwitch() }, { NpViewSwitch(padX = 6.dp) }, { NpViewSwitch(padX = 6.dp, only = true) })
+
+/** The switch at the top of Now Playing. [only] = just the view that is not on. */
+@Composable
+internal fun NpViewSwitch(modifier: Modifier = Modifier, padX: androidx.compose.ui.unit.Dp = 12.dp, only: Boolean = false) {
     val app = LocalApp.current
     val simple = NpView.simple(app.prefs)
     Row(modifier.clip(RoundedCornerShape(16.dp)).background(Color(0x47000000)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         for ((word, on) in listOf("Simple" to true, "Full" to false)) {
             val picked = simple == on
+            if (only && picked) continue
             Box(
                 Modifier.lively().heightIn(min = 36.dp).clip(RoundedCornerShape(12.dp)).background(if (picked) Color(0x2EFFFFFF) else Color.Transparent)
-                    .semantics { contentDescription = "$word view"; role = Role.Button; selected = picked }.clickable { NpView.set(app.prefs, on) }.padding(horizontal = 12.dp),
+                    .semantics { contentDescription = "$word view"; role = Role.Button; selected = picked }.clickable { NpView.set(app.prefs, on) }.padding(horizontal = padX),
                 contentAlignment = Alignment.Center,
             ) { KitTxt(word, KitStyle.SMALL, ipod = 13f, color = if (picked) Color.White else Color(0xB8FFFFFF), weight = FontWeight.Bold) }
         }
@@ -97,8 +123,9 @@ internal fun NpViewSwitch(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun SimpleNowPlaying(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, coloured: Boolean, ground: Modifier) {
+internal fun SimpleNowPlaying(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, ground: Modifier, asked: String? = null, onAsked: () -> Unit = {}) {
     val app = LocalApp.current
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val top: @Composable () -> Unit = {
         Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 10.dp)) {
             Box(Modifier.align(Alignment.CenterStart)) { GlassButton("Close Now Playing", { nav.nowPlaying = false }) { GlyphIcon(Glyph.DOWN, Modifier.size(24.dp), Color.White) } }
@@ -112,14 +139,21 @@ internal fun SimpleNowPlaying(snap: PlayerSnap, nav: PlayerNav, t: Track, p: Sle
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val h = maxHeight
             val two = NpView.columns(maxWidth.value, h.value)
+            // the DJ was asked for a part ("show me the lyrics"): the page goes to it, once it is there
+            LaunchedEffect(asked) {
+                val part = asked ?: return@LaunchedEffect
+                val items = androidx.compose.runtime.snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > 0 }
+                NpView.place(part, items, two)?.let { if (Tweaks.motion) list.animateScrollToItem(it) else list.scrollToItem(it) }
+                onAsked()
+            }
             val cover = if (two) minOf(maxWidth / 2 - 48.dp, h - 250.dp, 432.dp) else minOf(maxWidth - 48.dp, h * .46f, 440.dp)
             val face: @Composable () -> Unit = { SimpleFace(snap, nav, t, p, cover.coerceAtLeast(160.dp)) }
             val rest: LazyListScope.() -> Unit = { simpleRest(snap, nav, t, p, app, all) { all = true } }
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) {
                 if (two) Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) { face() }
-                    LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(start = 8.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = rest)
-                } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = list, contentPadding = PaddingValues(start = 8.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = rest)
+                } else LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "face") { face() }
                     rest()
                 }
@@ -143,7 +177,8 @@ private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePale
         Box(Modifier.size(cover).clip(RoundedCornerShape(20.dp)).drawBehind { drawRect(p.tone.value) }
             .semantics { contentDescription = if (snap.playing) "Pause" else "Play"; role = Role.Button; onClick { app.player.toggle(); true } }
             .pointerInput(t.path) { detectTapGestures(onTap = { app.player.toggle() }, onDoubleTap = { at -> app.player.skipBy(CoverDoubleTap.skipMs(at.x, size.width.toFloat())) }) }) {
-            ArtImage(t.artKey, Modifier.fillMaxSize(), corner = 20.dp, full = true)
+            // (the mini player's cover flies into this one and back, as on the full view)
+            ArtImage(t.artKey, Modifier.fillMaxSize().coverFlightEnd(t.artKey, home = false, into = CoverFlights.PLAYER).sharedCover(20.dp), corner = 20.dp, full = true)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val station = if (live) LiveRadio.stationOf(t) else null
@@ -178,12 +213,13 @@ private fun LazyListScope.simpleRest(snap: PlayerSnap, nav: PlayerNav, t: Track,
     if (live || snap.breakOn != null) item(key = "queue") { QueuePanel(snap, Modifier.fillMaxWidth().height(360.dp)) }
     else {
         val next = app.player.upNext(2000)
-        item(key = "qhead") { SimpleQueueHead(snap, nav, app, next.isNotEmpty()) }
+        if (app.stations.on) item(key = "dial") { PlayerTuner(snap) }   // one of FLACie's own stations: its dial, as in the full view's Up next
+        item(key = "qhead") { SimpleQueueHead(nav, app, next.isNotEmpty(), p.main.value) }
         if (next.isEmpty()) item(key = "qnone") { KitTxt("Nothing after this song.", KitStyle.SMALL, ipod = 13f, color = InkDim, modifier = Modifier.padding(8.dp), maxLines = 3) }
         val shown = if (all) next else next.take(NpView.ROWS)
         val keys = QueueKeys.of(shown.map { it.second.path })
         itemsIndexed(shown, key = { i, _ -> keys[i] }) { i, row ->
-            DrawerRow(row.second, current = false, onMore = { openTrackSheet(app, nav, row.second, upNextPlace(app, row.first, i, next.size, next.size >= 2000, false)) }) { app.player.skipTo(row.first) }
+            DrawerRow(row.second, current = false, tag = false, onMore = { openTrackSheet(app, nav, row.second, upNextPlace(app, row.first, i, next.size, next.size >= 2000, false)) }) { app.player.skipTo(row.first) }
         }
         if (next.size > shown.size) item(key = "qall") { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { DesignChip("Show all ${next.size} songs still to come", false, showAll) } }
     }
@@ -231,14 +267,14 @@ private fun goToArtist(nav: PlayerNav, t: Track) { nav.nowPlaying = false; nav.p
 
 /** "Up next" with Autoplay, save as a playlist and keep the songs on this phone (the web's radio, add and save). */
 @Composable
-private fun SimpleQueueHead(snap: PlayerSnap, nav: PlayerNav, app: com.ipodemu.App, any: Boolean) {
+private fun SimpleQueueHead(nav: PlayerNav, app: com.ipodemu.App, any: Boolean, lit: Color) {
     var auto by remember { mutableStateOf(app.prefs.autoplay) }
     Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val head = remember { buildAnnotatedString { append("Up "); withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append("next") } } }
         SText(head, Modifier.weight(1f), family = SleeveFonts.serif, size = 26f, weight = FontWeight.Normal)
         // (a station goes on by itself: nothing to add, nothing of yours to save)
         if (!app.stations.on) {
-            SquareButton("Autoplay when the queue ends", { auto = !auto; app.prefs.autoplay = auto }, on = auto) { GlyphIcon(Glyph.RADIO, Modifier.size(22.dp), Ink) }
+            SquareButton("Autoplay when the queue ends", { auto = !auto; app.prefs.autoplay = auto }, on = auto) { GlyphIcon(Glyph.RADIO, Modifier.size(22.dp), if (auto) lit else Ink) }
             if (any) {
                 SquareButton("Save the queue as a playlist", { saveQueueAsPlaylist(app) }) { GlyphIcon(Glyph.PLUS, Modifier.size(22.dp), Ink) }
                 SquareButton("Save these songs offline", {

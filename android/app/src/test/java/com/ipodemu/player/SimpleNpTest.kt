@@ -19,4 +19,12 @@ class SimpleNpTest {
     }
 
     @Test fun `Up next is short enough that the parts under it stay near`() = assertTrue(NpView.ROWS in 5..12)
+
+    @Test fun `a part the DJ is asked for is where the page puts it`() {
+        // the song, the head of Up next, 8 songs, "Show all", then the six parts
+        val items = 1 + 1 + 8 + 1 + 6
+        assertEquals(1, NpView.place("queue", items, two = false)); assertEquals(0, NpView.place("queue", items - 1, two = true))
+        assertEquals(11, NpView.place("lyrics", items, two = false)); assertEquals(12, NpView.place("viz", items, two = false)); assertEquals(15, NpView.place("info", items, two = false))
+        assertEquals(null, NpView.place("eq", items, two = false))
+    }
 }

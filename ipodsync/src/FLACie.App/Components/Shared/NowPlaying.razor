@@ -403,7 +403,7 @@
                         <ol class="upnext">
                             <li class="q-divider q-now-head">Now playing</li>
                             <li class="now"><div class="q-row"><Cover ArtKey="@(Art.KeyFor(t))" Size="44" /><span><b><PlayingBars On="Player.Playing" />@Lib.DisplayTitle(t)</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></div></li>
-                            @{ var shownAuto = false; var fetching = Player.AutoplayFetching; var upNext = Player.UpNext(queueAll ? int.MaxValue : simple ? SimpleRows : queueShown).ToList(); var upTotal = Player.UpNextCount; var canEdit = Player.CanEdit; var moreComing = !simple && (!queueAll && upTotal > upNext.Count && queueShown < QueueRows); queueMarked = moreComing; }
+                            @{ var shownAuto = false; var fetching = Player.AutoplayFetching; var upNext = Player.UpNext(queueAll ? int.MaxValue : simple ? SimpleRows : queueShown).ToList(); var upTotal = Player.UpNextCount; var canEdit = Player.CanEdit; var moreComing = !simple && !queueAll && upTotal > upNext.Count && queueShown < QueueRows; queueMarked = moreComing; }
                             @if (upTotal > 0 && !(Player.AutoplayFrom >= 0 && upNext.Count > 0 && upNext[0].Item1 >= Player.AutoplayFrom)) { <li class="q-divider q-next-head">Up next · @upTotal @(upTotal == 1 ? "song" : "songs")</li> }
                             @for (var k = 0; k < upNext.Count; k++)
                             {
@@ -557,6 +557,8 @@
                         }
                     }
                 </div>
+                @* the dial of stations, only while one is on: the way to another station, as in the full view's Up next *@
+                <PlayerTuner Song="@(onAir is { Title.Length: > 0 } ps2 ? ps2.Title + (ps2.Artist.Length > 0 ? " – " + ps2.Artist : "") : "")" />
                 @UpNextRows(t)
             </section>
             <section class="np-s-card" data-sec="lyrics" aria-label="Lyrics">

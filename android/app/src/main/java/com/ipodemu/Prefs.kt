@@ -130,11 +130,11 @@ class Prefs(ctx: Context) {
     var offlinePaused: Boolean
         get() = sp.getBoolean("offlinepaused", false)
         set(v) = sp.edit().putBoolean("offlinepaused", v).apply()
-    /** Now Playing on a wide screen (the Fold open, a tablet): the cover beside the panel, half each (owner, 3 Dec: "…"), or one column. */
     /** Now Playing's view (4u9): the simple one, or the full player (the default). */
     var npSimple: Boolean
         get() = sp.getBoolean("npSimple", false)
         set(v) = sp.edit().putBoolean("npSimple", v).apply()
+    /** Now Playing on a wide screen (the Fold open, a tablet): the cover beside the panel, half each (owner, 3 Dec: "…"), or one column. */
     var npSideBySide: Boolean
         get() = sp.getBoolean("npSide", true)
         set(v) = sp.edit().putBoolean("npSide", v).apply()

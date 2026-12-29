@@ -9,14 +9,18 @@ export const freePort = () => new Promise((ok) => { const s = net.createServer()
 export class Station {
   /** What the station names at a second of its sound: "Artist - Song", or null while it has adverts. Not set: it names nothing at all. (4m7) */
   show = null;
-  t0 = Date.now() - 20_000; heldUntil = 0; joins = 0; joinedAt = 0; on = new Set(); server = null; port = 0;
-  /** [ffmpeg]: the program that makes the sound. [country]: where the station is; Search on the phone names only those of the phone's own country. [names]: more than one station, all with the same sound. */
-  constructor(ffmpeg = 'ffmpeg', country = 'GB', names = ['Lab Drops FM']) {
+  /** The seconds of old sound a new listener is handed at once. Not every station has ten: some hand over one or two. [answerIn]: how long, in ms, a new listener waits for them. (4t6) */
+  burst = 10; answerIn = 0;
+  /** Every line of this station gives sound for so many seconds and is then silent, still open. (4t6) */
+  lives = 0;
+  t0 = Date.now() - 20_000; heldUntil = 0; lost = 0; joins = 0; joinedAt = 0; on = new Set(); server = null; port = 0;
+  /** [ffmpeg]: the program that makes the sound. [country]: where the station is; Search on the phone names only those of the phone's own country. [names]: more than one station, all with the same sound. [sound]: another station's, made already. */
+  constructor(ffmpeg = 'ffmpeg', country = 'GB', names = ['Lab Drops FM'], sound = null) {
     this.country = country; this.names = names;
-    this.sound = execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=44100:duration=400', '-f', 'lavfi', '-i', 'anoisesrc=amplitude=0.05:sample_rate=44100:duration=400:seed=3',
+    this.sound = sound ?? execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=44100:duration=400', '-f', 'lavfi', '-i', 'anoisesrc=amplitude=0.05:sample_rate=44100:duration=400:seed=3',
       '-filter_complex', 'amix=inputs=2', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', 'pipe:1'], { maxBuffer: 64 << 20 });
   }
-  now() { return Math.floor((Date.now() - this.t0) / 500) * PER / 2; }
+  now() { return Math.floor(((this.stoppedAt || Date.now()) - this.t0 - this.lost) / 500) * PER / 2; }
   /** Bytes [from] to [to] of a sound that goes round and round. */
   piece(from, to) { const o = []; for (let a = from; a < to;) { const i = a % this.sound.length, n = Math.min(to - a, this.sound.length - i); o.push(this.sound.subarray(i, i + n)); a += n; } return Buffer.concat(o); }
   send(l) {
@@ -35,19 +39,25 @@ export class Station {
   }
   async open() {
     this.port = await freePort();
-    this.server = http.createServer((req, res) => {
+    this.server = http.createServer(async (req, res) => {
       if (!req.url.startsWith('/live')) {
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(req.url.includes('/stations/') ? JSON.stringify(this.names.map((name, i) => ({ stationuuid: `lab-drops${i || ''}`, name, url_resolved: this.real ?? `http://127.0.0.1:${this.port}/live${i || ''}`, favicon: '', tags: 'dance', country: 'The United Kingdom Of Great Britain And Northern Ireland',
           countrycode: this.country, language: 'english', codec: /aac/.test(this.real ?? '') ? 'AAC' : 'MP3', bitrate: 128, votes: 900 - i, lastcheckok: 1 }))) : '[]');
       }
       this.joins++; this.joinedAt = Date.now(); const named = !!this.show && req.headers['icy-metadata'] === '1';
+      if (this.answerIn) await sl(this.answerIn);
       res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-br': '128', ...(named ? { 'icy-metaint': String(PER) } : {}) }); res.flushHeaders();
-      const l = { res, at: Math.max(0, this.now() - 10 * PER), frozen: false, named, since: 0 }; this.on.add(l); req.on('close', () => this.on.delete(l)); this.send(l);
+      const l = { res, at: Math.max(0, this.now() - this.burst * PER), frozen: false, named, since: 0 }; this.on.add(l); req.on('close', () => this.on.delete(l)); if (this.lives) setTimeout(() => { l.frozen = true; }, this.lives * 1000); this.send(l);
     }).listen(this.port, '127.0.0.1');
     const t = setInterval(() => { for (const l of this.on) this.send(l); }, 100); this.server.on('close', () => clearInterval(t));
   }
   hold(secs) { this.heldUntil = Date.now() + secs * 1000; }
+  stoppedAt = 0;
+  /** The station itself stands still: for [secs] it makes no sound at all, and none of it comes later. */
+  still(secs) { this.stoppedAt = Date.now(); setTimeout(() => { this.lost += Date.now() - this.stoppedAt; this.stoppedAt = 0; }, secs * 1000); }
+  /** [what] goes wrong again and again, every [secs] seconds; returns what stops it. */
+  every(secs, what) { const t = setInterval(what, secs * 1000); this.server.on('close', () => clearInterval(t)); return () => clearInterval(t); }
   freeze() { for (const l of this.on) l.frozen = true; }
   hangUp() { for (const l of this.on) l.res.destroy(); }
   close() { this.hangUp(); this.server.close(); this.server.closeAllConnections(); }

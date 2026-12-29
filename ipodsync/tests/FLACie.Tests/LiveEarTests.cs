@@ -169,4 +169,61 @@ public class LiveEarTests
         Assert.Equal(all[..30_000], got.ToArray()[..30_000]);   // nothing missing, nothing twice
         Assert.Contains(said, x => x.Contains("at the very place"));
     }
+
+    // ---- a station that hands a new listener none of its old sound (29 Dec, 4t6) ----
+    /// <summary>A station on the clock, 5000 bytes a second, every four of them a number one higher: what is missing shows. A line begins where the station is now.</summary>
+    sealed class Air
+    {
+        readonly DateTime t0 = DateTime.UtcNow; public DateTime HeldUntil; public int Lines;
+        int Now => (int)((DateTime.UtcNow - t0).TotalSeconds * 1250) * 4;
+        public IcyStream.Opened Line(double lives = 1e6) { Lines++; return new(new Of(this, Now, DateTime.UtcNow.AddSeconds(lives)), "audio/mpeg", 0, new MemoryStream()); }
+        sealed class Of(Air air, int at, DateTime until) : Stream
+        {
+            public override async ValueTask<int> ReadAsync(Memory<byte> to, CancellationToken ct = default)
+            {
+                while (air.Now <= at || DateTime.UtcNow < air.HeldUntil || DateTime.UtcNow > until) await Task.Delay(20, ct);
+                var n = Math.Min(air.Now - at, to.Length / 4 * 4); for (var i = 0; i < n; i += 4) BitConverter.TryWriteBytes(to.Span[i..], (at + i) / 4);
+                at += n; return n;
+            }
+            public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false; public override long Length => 0; public override long Position { get; set; }
+            public override void Flush() { } public override int Read(byte[] b, int o, int c) => throw new NotSupportedException(); public override long Seek(long o, SeekOrigin s) => 0; public override void SetLength(long v) { } public override void Write(byte[] b, int o, int c) { }
+        }
+    }
+    /// <summary>How many times something is missing (or heard twice) in what was taken in.</summary>
+    static async Task<int> Jumps(LiveTape tape)
+    {
+        using var r = tape.Open((_, _) => { })!; var got = new MemoryStream(); var buf = new byte[4096]; var all = (long)(tape.Secs * tape.PerSec) / 4 * 4;
+        while (got.Length < all) got.Write(buf, 0, await r.ReadAsync(buf));
+        var b = got.ToArray(); var n = 0; for (var i = 4; i + 4 <= all; i += 4) if (BitConverter.ToInt32(b, i) != BitConverter.ToInt32(b, i - 4) + 1) n++;
+        return n;
+    }
+    static async Task<(LiveTape Tape, List<string> Said)> Listen(IcyStream.Opened first, Func<IcyStream.Opened> next, double secs)
+    {
+        var tape = new LiveTape(5000, "audio/mpeg", _ => ""); var said = new List<string>(); using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(secs));
+        try { await LiveFeed.RunAsync(tape, first, _ => Task.FromResult<IcyStream.Opened?>(next()), (_, _) => { }, said.Add, stop.Token, TimeSpan.FromMilliseconds(300)); } catch (OperationCanceledException) { }
+        return (tape, said);
+    }
+    [Fact]
+    public async Task A_station_that_holds_its_sound_back_goes_on_where_it_was()
+    {
+        var air = new Air(); var first = air.Line(); air.HeldUntil = DateTime.UtcNow.AddSeconds(1.5);
+        var (tape, said) = await Listen(first, () => air.Line(), 3);
+        Assert.True(air.Lines > 1, "it was asked again meanwhile"); Assert.True(tape.Secs > 2, $"{tape.Secs:0.0} s came in");
+        Assert.True(await Jumps(tape) == 0, string.Join("; ", said));
+    }
+    [Fact]
+    public async Task A_station_whose_line_stops_again_and_again_loses_sound_only_once()
+    {
+        var air = new Air(); var (tape, said) = await Listen(air.Line(2), () => air.Line(2), 11);
+        Assert.True(said.Count >= 3, "it stopped several times: " + string.Join("; ", said));
+        Assert.True(await Jumps(tape) <= 1, string.Join("; ", said));
+    }
+    [Fact]
+    public void A_station_is_asked_again_as_soon_as_it_is_quieter_than_it_ever_is()
+    {
+        Assert.Equal(LiveFeed.Silence, LiveFeed.Patience([0.5, 0.5]));   // not known yet
+        Assert.Equal(1.2, LiveFeed.Patience([.. Enumerable.Repeat(0.5, 20)]).TotalSeconds, 2);
+        Assert.Equal(1.2, LiveFeed.Patience([.. Enumerable.Repeat(0.5, 20), 2.4]).TotalSeconds, 2);   // one hiccup
+        Assert.Equal(LiveFeed.Silence, LiveFeed.Patience([.. Enumerable.Repeat(1.6, 20)]));
+    }
 }

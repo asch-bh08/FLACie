@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4y3** (owner, 29 Dec ~20:20): So: Web Now Playing's bar: the Up next card gets the queue button at its end that opens the whole queue, as on the phone; the box with what was said is there only while the microphone is writing. Pictures: docs/private/asks-2026-12-29/79, 88
 - [ ] **4y2** (owner, 29 Dec ~20:20): So: Web Home: with the menu folded the three columns share the page evenly: no odd hole round the circle selector, and the right column (greeting, song list) stands off the edge. Look at squad/a1's 4m1, 4m3, 4m6, 4v0 first: part of it is built there. Pictures: docs/private/asks-2026-12-29/76, 77
 - [ ] **4y1** (owner, 29 Dec ~20:20): So: Web side menu: folded, it keeps the same three grouped boxes as open; find out whether the open one grew wider, and make it as narrow as its words need. Pictures: docs/private/asks-2026-12-29/76-78
 - [ ] **4y0** (owner, 29 Dec ~19:58): So: Server: film and series downloads go straight to the large drive, the fast disk is kept for music and the apps, so a big download never slows FLACie down (that disk is full at about 13 MB a second). Also: clear the 7.6 GB of old temporary video copies hidden on the fast disk, and see a new video play without slowing the site. After 3 Jan.

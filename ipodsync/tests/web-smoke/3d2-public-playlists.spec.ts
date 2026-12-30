@@ -21,6 +21,7 @@ test.describe.serial('Public playlists with yours, shared ones marked', () => {
       await page.setViewportSize({ width, height: 900 });
       await signIn(page);
       await page.goto('/library');
+      await page.waitForSelector('html[data-live]', { timeout: 30_000 });   // (the first page is replaced by the live one: a cover measured in between was gone, 30 Dec)
       const yours = page.locator('.lib-section', { has: page.getByRole('heading', { name: 'Your playlists' }) });
       // (the first one is the large card at the front of the shelf since 4n5, the others are cards: whichever it is)
       await expect(yours.locator('.lib-shelf').getByText('Paper Planes', { exact: true }).first()).toBeVisible({ timeout: 20_000 });

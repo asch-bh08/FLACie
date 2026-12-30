@@ -94,7 +94,8 @@ if (both) {
 }
 // 6. up and down is the page's
 {
-  const b = st, x = b.mid.cx - b.mid.w; drag(x, b.mid.cy + 300, x, b.mid.cy - 250); await sleep(1500);
+  // (beside the covers' middle, but on the screen: since the cover grew, its whole width to the left of the middle was off the edge and no finger came down, 30 Dec)
+  const b = st, x = Math.max(90, b.mid.cx - b.mid.w); drag(x, b.mid.cy + 300, x, b.mid.cy - 250); await sleep(1500);
   const s = state(await dumpSure()); check('an upward swipe scrolls the page', !s.mid || s.mid.cy < b.mid.cy - 200, `${b.mid.cy} -> ${s.mid?.cy ?? 'off'}`);
   shot(S('4-rows')); up(4); await sleep(1500); st = state(await dumpSure());
 }

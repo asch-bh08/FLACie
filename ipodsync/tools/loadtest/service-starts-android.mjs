@@ -42,7 +42,9 @@ for (const [name, delay, kbps, wifi] of [['Wi-Fi, 40 ms', 40, 50000, true], ['Wi
     await search(QUERIES.shift() ?? 'Jolene'); const plays = (v) => v.filter((x) => /^Play \S/.test(label(x)) && x.cy > 700 && x.cy < 1900);
     if (!await waitUi((v) => plays(v).length > 1, 30000, 1000)) { console.log(`no songs to play: ${onScreen()}`); continue; } await sleep(7000);
     const names = plays(await dumpSure()).map(label);
-    for (const title of names.slice(0, 3)) { const n = (await dumpSure()).find((x) => label(x) === title && x.cy > 300 && x.cy < 1950); if (!n || got.length > 4) continue; const g = await heard(n); if (g) { got.push(g); console.log(`${name}: ${title.slice(0, 40)}: ${g.said}`); } await sleep(2500); }
+    for (const title of names.slice(0, 3)) { const find = async () => (await dumpSure()).find((x) => label(x) === title && x.cy > 300 && x.cy < 1950); let n = await find();
+      // (on a slow line more results still come in and push the rows down: a tap at the old place opened an album instead, 30 Dec; tapped once it has stood still)
+      for (let k = 0; k < 6 && n; k++) { await sleep(700); const m = await find(); const still = m && m.cy === n.cy; n = m; if (still) break; } if (!n || got.length > 4) continue; const g = await heard(n); if (!g) { console.log(`(that was ${title} at ${n.cx},${n.cy})`); if (!(await dumpSure()).some((x) => names.includes(label(x)))) { key('KEYCODE_BACK'); await sleep(1500); } } if (g) { got.push(g); console.log(`${name}: ${title.slice(0, 40)}: ${g.said}`); } await sleep(2500); }
   }
   key('KEYCODE_MEDIA_PAUSE'); check(`${name}: a service's song is heard`, got.length >= 3, `${got.length}`);
   for (const s of ['link', 'app asks', 'line opens', 'server answers', 'first bytes', 'decoder', 'player ready', 'sound']) { const l = got.map((g) => g[s]); if (mid(l) != null) console.log(`NUMBER ${name}, ${s} | ${mid(l)} ms | ${l.map((x) => x ?? '-').join(' ')}`); }

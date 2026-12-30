@@ -1,0 +1,22 @@
+.bar .cv{--s:46px}
+main{position:relative}.home{min-height:100%}
+.seg{justify-content:center}.stage{position:relative;touch-action:pan-y;user-select:none;margin-top:10px;overflow-x:clip}
+.it{position:absolute;left:0;top:0;border-radius:18px;transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .25s,width .34s}.it .cv{width:100%;border-radius:18px}.it.now{outline:3px solid var(--ac);outline-offset:2px}
+.mid .acts{display:flex;justify-content:center;gap:8px;margin-top:14px}.acts .sq{background:#ffffff14}.acts .go{min-height:52px;border-radius:18px;padding:0 24px}.acts .go svg{width:24px;height:24px}
+.lh{display:flex;align-items:center;gap:12px;margin-bottom:8px}.lh>span{flex:1;min-width:0}.lh h2{font-size:30px;overflow-wrap:anywhere}.lh small{display:block;color:#c4bdb3;font-size:13px;margin-top:2px}.txt{min-height:44px;padding:0 6px;font-weight:650;color:var(--ac);white-space:nowrap}
+.rows .cv{--s:46px;border-radius:10px}.rows time{color:#c4bdb3;font-size:13px}.rows .play{background:#ffffff0d}.rows .play b{color:var(--ac)}.rows button{min-height:58px}
+.picks h2,.mix h2{margin-bottom:10px}.gr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.gr .cv,.hs .cv{width:100%;border-radius:14px}.gr b,.gr small,.hs b,.hs small{display:block}.gr small,.hs small{color:#c4bdb3;font-size:13px}.gr b,.hs b{margin-top:7px}
+.mix{margin-top:28px}.hs{display:flex;gap:14px;overflow:auto hidden;scrollbar-width:none;touch-action:pan-x}.hs>*{flex:0 0 150px}.ph .hs>*{flex-basis:118px}
+.pc .t3{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr) minmax(0,1.15fr);gap:32px;align-items:start}.ph .picks{display:none}.ph .lst{margin-top:18px}
+/* A: the circle keeps its place while the list runs on under or beside it */
+.pc .va .mid{position:sticky;top:0}.ph .va .mid{position:sticky;top:-2px;z-index:4;margin:0 -16px;padding:0 16px 10px;background:#12161a}.ph .va.small .stage{margin-top:4px}.ph .va.small .acts{display:none}
+/* B: a window for the list */
+.lbox{overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff33 transparent;border-radius:16px;background:#ffffff08;padding:4px}.pc .vb .lbox{height:calc(100vh - 44px - 62px - 78px - 110px);min-height:260px}.ph .vb .lbox{height:330px}
+/* C: folded */
+.vc .strip{display:flex;gap:10px;overflow:auto hidden;scrollbar-width:none;padding:6px 4px;touch-action:pan-x}.vc .strip button{flex:none;border-radius:14px}.vc .strip .cv{--s:74px;border-radius:14px}.vc .strip .now{outline:3px solid var(--ac);outline-offset:1px}.vc.open .headc{position:sticky;top:-14px;z-index:4;background:#12161a;padding:6px 0 10px;margin-bottom:14px}.pc .vc.open .headc{display:flex;align-items:center;gap:20px}.pc .vc.open .rows{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.pc .vc.open .headc .strip{flex:1}
+/* D: on its side */
+.pc .vd .t2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px;align-items:start}.pc .vd .mid{position:sticky;top:0}.vd .lh h2{font-size:42px}.ph .vd .lh h2{font-size:32px}.ph .vd .mid{position:sticky;top:-2px;z-index:4;margin:0 -16px;padding:0 16px 8px;background:#12161a}
+/* E: one card */
+.ve .lst{position:relative;background:#ffffff0d;border-radius:24px;padding:16px 18px;margin-top:22px}.ve .lst:before{content:"";position:absolute;left:50%;top:-10px;margin-left:-11px;border:11px solid transparent;border-top:0;border-bottom-color:#ffffff14}.pc .ve .rows{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.ve .mid{position:sticky;top:-12px;z-index:4;background:#12161a;padding-bottom:10px;margin:0 -16px}.ph .ve .lst{padding:12px 10px}
+@media(max-width:340px){.seg button{padding:0 9px}.lh h2{font-size:25px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

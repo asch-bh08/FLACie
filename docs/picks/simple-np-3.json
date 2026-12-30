@@ -1,0 +1,39 @@
+{
+ "id": "simple-np-3",
+ "item": "4y4",
+ "title": "Simple view in columns",
+ "question": "How should Simple use a wide window? Each column scrolls by itself. New in all five: quality, 10 seconds back and on, volume, Info. The radio button was Autoplay and now says so in words.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Song, Up next, everything",
+   "what": "Three columns. The third starts with the lyrics and scrolls on to graphs, sound, speakers and the rest. Phone: one page, as now.",
+   "mockup": "docs/mockups/simple-np-3/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Third column has tabs",
+   "what": "Three columns. The third shows Lyrics, Graphs, Sound or More, one at a time. Phone: the same tabs under Up next.",
+   "mockup": "docs/mockups/simple-np-3/b.html"
+  },
+  {
+   "key": "C",
+   "name": "The song in the middle",
+   "what": "Up next on the left, large lyrics on the right, the other options as buttons under the player. Phone: lyrics come before Up next.",
+   "mockup": "docs/mockups/simple-np-3/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Two halves",
+   "what": "A large player on the left; Up next above the lyrics on the right. Phone: a small player on top, both lists stay in view.",
+   "mockup": "docs/mockups/simple-np-3/d.html"
+  },
+  {
+   "key": "E",
+   "name": "The song on top, three bands",
+   "what": "The player lies across the top; Up next, lyrics and all options stand below it. Phone: swipe sideways between the three.",
+   "mockup": "docs/mockups/simple-np-3/e.html"
+  }
+ ],
+ "recommend": "A"
+}

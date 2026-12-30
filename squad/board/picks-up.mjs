@@ -8,9 +8,10 @@ const git = (...a) => execFileSync('git', a, { cwd: REPO, env, encoding: 'utf8',
 const say = t => console.log(`${new Date().toISOString().slice(0, 16)} ${t}`);
 export const dirsOf = p => [...new Set(p.options.map(o => o.mockup).filter(Boolean).map(m => path.posix.dirname(m)))].filter(d => /^docs\/mockups\/[\w-]+$/.test(d));
 function round() {
-  git('fetch', '-q', 'origin'); const add = new Map(), titles = [];
-  for (const b of git('for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin/squad/').split('\n').filter(Boolean)) {
-    for (const f of git('diff', '--name-only', '--diff-filter=A', SHARED, b, '--', 'docs/picks').split('\n').filter(f => f.endsWith('.json'))) {
+  git('fetch', '-q', 'origin', '+refs/heads/squad/*:refs/remotes/origin/squad/*', '+refs/heads/ui/living-sleeve:refs/remotes/origin/ui/living-sleeve'); const add = new Map(), titles = [];
+  const list = b => git('ls-tree', '--name-only', b, 'docs/picks/').split('\n').filter(f => f.endsWith('.json')), have = new Set(list(SHARED)), since = Date.now() / 1000 - 4 * 86400;   // older branches have nothing new
+  for (const b of git('for-each-ref', '--format=%(committerdate:unix) %(refname:short)', 'refs/remotes/origin/squad/').split('\n').map(l => l.split(' ')).filter(([t]) => +t > since).map(([, b]) => b)) {
+    for (const f of list(b).filter(f => !have.has(f))) {
       if (add.has(f) || git('log', '-1', '--format=%h', SHARED, '--', f)) continue;   // was on the shared branch before: taken away on purpose
       let p; try { p = checkPick(JSON.parse(git('show', `${b}:${f}`))); } catch (e) { say(`${f} on ${b} is not ready: ${String(e.message).split('\n')[0]}`); continue; }
       const files = git('ls-tree', '-r', b, '--', f, ...dirsOf(p)).split('\n').filter(Boolean).map(l => l.match(/^(\d+) blob (\w+)\t(.+)$/)).filter(Boolean);

@@ -26,6 +26,12 @@ class RadioTunerTest {
         val l = HomeRadio.stations(listOf(st("a")), listOf("o" to "Own"), listOf(st("a"), st("b")), null)
         assertEquals(listOf("radio:dab:a", "radio:own:o", "radio:dab:b"), l.map { it.key })
         assertEquals("z", HomeRadio.stations(emptyList(), emptyList(), listOf(st("b")), HomeStation("z", false, "Z", null)).first().id)
+        // one station the directory has twice stands there once, and the one on air takes its place (4z2)
+        fun named(id: String, name: String) = HomeStation(id, false, name, null)
+        assertEquals("KISS DANCE UK", named("k", "KISS DANCE UK: The biggest dance anthems 24/7 - London, England").short)
+        assertEquals(named("k", "KISS DANCE UK: The biggest dance anthems 24/7 - London, England").same, named("j", "KISS DANCE (UK)").same)
+        assertEquals(listOf("a2", "b"), HomeRadio.stations(emptyList(), emptyList(), listOf(st("a"), st("b")), named("a2", st("a").name)).map { it.id })
+        assertEquals("dance", com.ipodemu.playback.CarText.genre(listOf("bailable", "Dance"))); assertEquals("", com.ipodemu.playback.CarText.genre(listOf("bailable")))
         assertEquals(24, HomeRadio.stations((1..40).map { st("s$it") }, emptyList(), emptyList(), null).size)
     }
 

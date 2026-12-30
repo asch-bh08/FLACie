@@ -34,6 +34,9 @@ object CarText {
         val n = streamWords.replace(brackets.replace(name, ""), "").trim().ifEmpty { name.trim() }
         val bar = n.indexOf(" | ")
         if (bar >= 2) return n.substring(0, bar).trim()
+        // "KISS DANCE UK: The biggest dance anthems 24/7 - London": what stands behind the colon is the slogan, as on the web (4z2)
+        val colon = n.indexOf(": ")
+        if (colon >= 2) return n.substring(0, colon).trim()
         val dash = dashAround.find(n)?.range?.first ?: -1
         if (dash >= 5) return n.substring(0, dash).trim()
         return n
@@ -46,6 +49,13 @@ object CarText {
         "soul", "r&b", "rnb", "reggae", "metal", "blues", "folk", "latin", "house", "techno", "trance", "alternative", "christian", "gospel", "hits", "top 40", "edm",
         "lounge", "funk", "disco", "punk", "choral", "world", "easy listening", "80s", "90s", "70s", "60s", "00s", "rap", "grime", "drum and bass", "dnb", "sport",
         "comedy", "kids", "christmas", "smooth jazz", "classic rock", "hard rock", "soundtrack", "anime", "k-pop", "kpop", "bollywood", "afrobeats", "dubstep")
+
+    /** What two entries of one station have in common ("KISS DANCE UK: The biggest..." and "KISS DANCE (UK)"), so it stands in a list once (4z2; the web's LiveRadio.SameName). */
+    fun sameName(name: String): String = station(name).lowercase().split(notWord).filter { it.isNotEmpty() && it != "uk" && it != "the" }.joinToString("").ifEmpty { name.trim().lowercase() }
+    private val notWord = Regex("[^\\p{L}\\p{N}]+")
+
+    /** The first of a station's tags that is a kind of music, in English; the directory's others ("bailable", "1930") say nothing (4z2). */
+    fun genre(tags: List<String>): String = tags.firstOrNull { it.trim().lowercase() in genres }?.trim()?.lowercase().orEmpty()
 
     /** The line under a station: where it is from and its first genre ("United Kingdom · Pop"). */
     fun stationLine(country: String, tags: List<String>): String =

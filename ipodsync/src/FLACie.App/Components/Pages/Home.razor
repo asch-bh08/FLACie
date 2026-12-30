@@ -569,7 +569,12 @@ else
 
     // ---- the radio in the half circle (4v0): the stations you play and saved, FLACie's own, then the country's popular ones ----
     static readonly string[] Tabs = ["lists", "picks", "radio"];
-    sealed record RadioSt(string Id, string Kind, string Name, LiveRadio.Station? Dab) { public string Key => "radio:" + Kind + ":" + Id; }
+    sealed record RadioSt(string Id, string Kind, string Name, LiveRadio.Station? Dab) {
+        public string Key => "radio:" + Kind + ":" + Id;
+        /// <summary>The name as it is shown: without its slogan and its place (4z2). [Name] whole draws its picture, the same one as on the Radio page.</summary>
+        public string Short => Kind == "own" ? Name : LiveRadio.ShortName(Name);
+        public string Same => Kind == "own" ? Key : LiveRadio.SameName(Name);
+    }
     IReadOnlyList<LiveRadio.Station> yourDab = [], nearDab = []; IReadOnlyList<StationDef> ownStations = []; int ownFor = -1; string? radioKey, radioCountry; bool nearAsked;
     StationPlayer St => StationPlayer.For(Player);
     void RadioChanged() { if (tab == "radio") InvokeAsync(StateHasChanged); }
@@ -605,12 +610,16 @@ else
     List<RadioSt> RadioAll()
     {
         var l = yourDab.Select(x => new RadioSt(x.Id, "dab", x.Name, x)).Concat(ownStations.Take(8).Select(x => new RadioSt(x.Id, "own", x.Name, null)))
-            .Concat(nearDab.Select(x => new RadioSt(x.Id, "dab", x.Name, x))).DistinctBy(x => x.Key).Take(24).ToList();
-        if (RadioTrack() is { } t && RadioOnId() is { } d && l.All(x => x.Id != d)) l.Insert(0, new(d, "dab", t.Title, AppHost.Radio?.Known(d)));
+            .Concat(nearDab.Select(x => new RadioSt(x.Id, "dab", x.Name, x))).DistinctBy(x => x.Same).Take(24).ToList();   // (one station the directory has twice stands there once, 4z2)
+        if (RadioTrack() is { } t && RadioOnId() is { } d && l.All(x => x.Id != d))
+        {
+            var now = new RadioSt(d, "dab", t.Title, AppHost.Radio?.Known(d));
+            if (l.FindIndex(x => x.Same == now.Same) is >= 0 and var twin) l[twin] = now; else l.Insert(0, now);
+        }
         else if (St.Now is { } n && l.All(x => x.Id != n.Id)) l.Insert(0, new(n.Id, "own", n.Name, null));
         return l;
     }
-    List<Orbit.Item> RadioItems() => RadioAll().Select(s => new Orbit.Item(s.Key, s.Dab is { } d ? LiveRadio.AsTrack(d).ArtKey : null, s.Name, RadioKind(s), () => RadioPlay(s),
+    List<Orbit.Item> RadioItems() => RadioAll().Select(s => new Orbit.Item(s.Key, s.Dab is { } d ? LiveRadio.AsTrack(d).ArtKey : null, s.Short, RadioKind(s), () => RadioPlay(s),
         Now: s.Id == RadioOnId(), Station: s.Name)).ToList();
     RadioSt? RadioPicked() { var l = RadioAll(); return l.FirstOrDefault(x => x.Key == radioKey) ?? l.FirstOrDefault(x => x.Id == RadioOnId()) ?? l.FirstOrDefault(); }
     static string RadioKind(RadioSt s) => s.Kind == "own" ? "Live station" : "DAB radio";
@@ -622,7 +631,7 @@ else
         if (s.Kind == "own")
             return Song(on ? St.Now?.Song : StationPlayer.Stations.Get(StationPlayer.ServerOf(Session), Lib, s.Id, StationPlayer.Clock(), Session.Id)?.Look("", StationPlayer.Clock())?.Song) is { Length: > 0 } own ? own : "Your library";
         if (on && Song(Player.BreakOn is null ? Player.Air : Player.Current) is { Length: > 0 } air) return air;
-        return string.Join(" · ", new[] { s.Dab?.Country, s.Dab?.Tags.FirstOrDefault() }.Where(x => x is { Length: > 0 }));
+        return string.Join(" · ", new[] { s.Dab?.Country, s.Dab is { } dab ? LiveRadio.Genre(dab.Tags) : "" }.Where(x => x is { Length: > 0 }));
     }
     async Task RadioPlay(RadioSt s)
     {
@@ -639,15 +648,21 @@ else
         if (dial is not null) await dial.Turn(s.Key);
         if (s.Id != RadioOnId() || !Player.Playing) await RadioPlay(s);
     }
+    /// <summary>The station before or after this one in the half circle, on the air at once (4z2).</summary>
+    Task RadioStep(RadioSt s, int by) { var l = RadioAll(); var i = l.FindIndex(x => x.Key == s.Key); return i < 0 || l.Count < 2 ? Task.CompletedTask : RadioRow(l[(i + by + l.Count) % l.Count]); }
     RenderFragment RadioName() => @<text>
         @if (RadioPicked() is { } s)
         {
             var on = s.Id == RadioOnId(); var line = RadioLine(s); var saved = s.Dab is not null && AppHost.Radio!.SavedFor(Session).Any(x => x.Id == s.Id);
             <div class="htri-sel-text radio" @key="@("name:" + s.Key)" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true">
-                <h2 class="htri-title">@s.Name</h2>
+                <h2 class="htri-title">@s.Short</h2>
                 <small><span class="htri-kind">@RadioKind(s)</span>@(line.Length > 0 ? " · " + line : "")</small>
-                <div class="htri-radio-acts">
+                <div class="htri-radio-acts before">
                     @if (s.Dab is { } st) { <button type="button" class="ocap-act @(saved ? "on" : "")" aria-pressed="@(saved ? "true" : "false")" title="@(saved ? "Saved: press to remove it" : "Save this station")" aria-label="@(saved ? "Saved" : "Save")" @onclick="() => { AppHost.Radio!.SetSaved(Session, st, !saved); RadioYours(); }"><Icon Name="@(saved ? "star-fill" : "star")" Size="22" /></button> }
+                    <button type="button" class="ocap-act" title="Previous station" aria-label="Previous station" @onclick="() => RadioStep(s, -1)"><Icon Name="prev" Size="22" /></button>
+                </div>
+                <div class="htri-radio-acts after">
+                    <button type="button" class="ocap-act" title="Next station" aria-label="Next station" @onclick="() => RadioStep(s, 1)"><Icon Name="next" Size="22" /></button>
                     <a class="ocap-act" href="/radio" title="The Radio page" aria-label="The Radio page"><Icon Name="radio" Size="22" /></a>
                 </div>
             </div>
@@ -661,9 +676,9 @@ else
             @foreach (var s in all.Take(12))
             {
                 var here = s; var line = RadioLine(s); var on = s.Id == RadioOnId() && Player.Playing;
-                <button type="button" class="htri-station @(picked?.Key == s.Key ? "on" : "")" @key="s.Key" aria-pressed="@(on ? "true" : "false")" aria-label="@("Play " + s.Name)" @onclick="() => RadioRow(here)">
+                <button type="button" class="htri-station @(picked?.Key == s.Key ? "on" : "")" @key="s.Key" aria-pressed="@(on ? "true" : "false")" aria-label="@("Play " + s.Short)" @onclick="() => RadioRow(here)">
                     <Cover ArtKey="@(s.Dab is { } d ? LiveRadio.AsTrack(d).ArtKey : null)" Station="@s.Name" Size="48" />
-                    <span><b>@s.Name</b><small>@(line.Length > 0 ? line : RadioKind(s))</small></span>
+                    <span><b>@s.Short</b><small>@(line.Length > 0 ? line : RadioKind(s))</small></span>
                     @if (on) { <span class="htri-onair"><i aria-hidden="true"></i>ON AIR</span> }
                 </button>
             }

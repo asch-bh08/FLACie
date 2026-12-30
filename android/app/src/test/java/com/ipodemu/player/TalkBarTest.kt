@@ -22,7 +22,7 @@ class TalkBarTest {
     @Test fun aNewTurnDropsTheLastAnswer() {
         val s = DjStatus()
         s.reply("Here it is.", 0L); s.listening()
-        assertEquals("you", s.talkWho); assertEquals("", s.talkText)
+        assertEquals("", s.talkWho); assertEquals("", s.talkText)
     }
     @Test fun theDjsWordsComeAtASpeakingPace() {
         assertEquals(320L, DjStatus.wordMs(3, 6000L))

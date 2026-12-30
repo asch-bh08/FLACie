@@ -39,12 +39,14 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 700]] as const) {
     // nothing lies over anything: name, buttons and list are clear of the half circle
     const low = await tri.locator('.odial-stage').evaluate(e => e.getBoundingClientRect().bottom), head = await tri.locator('.htri-sel-text.radio').evaluate(e => e.getBoundingClientRect().top);
     expect(head).toBeGreaterThanOrEqual(low - 2);
-    // name, line and buttons stand centred under one another
-    const mids = await tri.locator('.htri-sel-text.radio > *').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }));
+    // name and line stand centred under one another
+    const mids = await tri.locator('.htri-sel-text.radio > :is(.htri-title, small)').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }));
     expect(Math.max(...mids) - Math.min(...mids)).toBeLessThan(3);
-    // the buttons are on the screen, under the name
+    // the buttons are on the screen: under the name on a PC, on either side of it on a phone, so they push nothing down (4z2); no station twice
+    await expect(tri.locator('.htri-radio-acts > *')).toHaveCount(4);
+    const names = (await rows.locator('b').allTextContents()).map((n) => n.toLowerCase()); expect(new Set(names).size).toBe(names.length);
     const title = (await tri.locator('.htri-sel-text.radio .htri-title').boundingBox())!;
-    for (const b of await tri.locator('.htri-radio-acts > *').all()) { const r = (await b.boundingBox())!; expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(width); expect(r.y).toBeGreaterThanOrEqual(title.y + title.height - 1); }
+    for (const b of await tri.locator('.htri-radio-acts > *').all()) { const r = (await b.boundingBox())!; expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(width); if (width > 760) expect(r.y).toBeGreaterThanOrEqual(title.y + title.height - 1); else expect(r.x + r.width <= title.x + 1 || r.x >= title.x + title.width - 1).toBe(true); }
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `test-results/shots/4v0-home-${width}.png` });
     // and back: the other tabs are as they were

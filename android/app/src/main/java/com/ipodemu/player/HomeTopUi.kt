@@ -90,7 +90,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
     // (with nothing playing and nothing picked, the dial's own one: it is in the centre already)
     // the radio tab (4v0): its stations in the half circle, the picked one's name under it, the list where the songs would be
     val stations = rememberHomeStations(snap); val onAir = homeStationOn(snap)
-    val rItems = stations.map { s -> InfinityItem(s.key, s.dab?.favicon?.takeIf { it.isNotEmpty() }, s.name, s.kind, play = { homeStationPlay(app, stations, s, onAir) },
+    val rItems = stations.map { s -> InfinityItem(s.key, s.dab?.favicon?.takeIf { it.isNotEmpty() }, s.short, s.kind, play = { homeStationPlay(app, stations, s, onAir) },
         rows = { emptyList() }, open = {}, now = s.id == onAir, first = { null }, station = s.name) }
     var asked by rememberSaveable { mutableStateOf(HomeTop.Tab.PLAYLISTS) }
     val tab = HomeTop.shown(asked, lists.isNotEmpty(), picks.isNotEmpty(), stations.isNotEmpty())
@@ -153,7 +153,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f).onSizeChanged { HomeTopState.leftHigh.intValue = it.height }) {
                 half { cur, spins ->
-                    if (radio) rPicked?.let { HomeRadioName(it, snap, nav) }
+                    if (radio) rPicked?.let { HomeRadioName(it, snap, nav, stations, pressed) }
                     else { SideEffect { if (held?.first?.key != cur.key || held?.second != spins) held = cur to spins }; under(cur, spins) }
                 }
             }
@@ -169,7 +169,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         return
     }
     half { cur, spins -> Column {
-        if (radio) { rPicked?.let { HomeRadioName(it, snap, nav) }; HomeRadioList(stations, rPicked?.key, snap, nav, 4, pressed) } else words(cur, spins)
+        if (radio) { rPicked?.let { HomeRadioName(it, snap, nav, stations, pressed) }; HomeRadioList(stations, rPicked?.key, snap, nav, 4, pressed) } else words(cur, spins)
     } }
 }
 

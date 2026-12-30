@@ -1446,13 +1446,19 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 
 /* the radio in the half circle (4v0, mockup radio-home A): the picked station's name with Save and the Radio page under it, its stations where the songs are.
    The rows that don't fit are not cut: they wrap out of sight */
-.htri-sel-text.radio { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.htri-sel-text.radio > :is(.htri-title, small) { align-self: center; }
-.htri-radio-acts { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.htri-sel-text.radio { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; text-align: center; }
+.htri-sel-text.radio > :is(.htri-title, small) { grid-column: 1 / -1; justify-self: center; }
+.htri-radio-acts { display: flex; gap: 8px; margin-top: 6px; } .htri-radio-acts.before { justify-content: flex-end; }
+/* a phone: the buttons on either side of the name, so they push nothing down (4z2) */
+@media (max-width: 760px) {
+  .htri-sel-text.radio { grid-template-columns: 92px minmax(0, 1fr) 92px; column-gap: 4px; align-items: center; }
+  .htri-sel-text.radio > .htri-title { grid-area: 1 / 2; align-self: end; font-size: 24px; } .htri-sel-text.radio > small { grid-area: 2 / 2; align-self: start; }
+  .htri-radio-acts { grid-row: 1 / 3; gap: 4px; margin-top: 0; } .htri-radio-acts.before { grid-column: 1; } .htri-radio-acts.after { grid-column: 3; } .htri-sel-text.radio .htri-radio-acts .ocap-act { flex-basis: 44px; }
+}
 .htri-radio-acts .ocap-act { flex: 0 0 48px; min-width: 0; min-height: 48px; padding: 0; justify-content: center; border-radius: 14px; background: none; text-decoration: none; }   /* (quiet icons, as the songs' own; 4m3) */
 @media (hover: hover) { .htri-radio-acts .ocap-act:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
 /* a station's name stands under the half circle: on the pictures it lay under the Play button and the big cover */
-.odial .cover-station text { display: none; } .odial .cover-station > svg > g { transform: translateY(6px); }
+:is(.odial, .htri-station) .cover-station text { display: none; } :is(.odial, .htri-station) .cover-station > svg > g { transform: translateY(6px); }
 .htri-radio-acts .ocap-act.on { color: var(--accent); }
 .htri-radio { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .htri-all-radio { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--accent); font-weight: 650; text-decoration: none; }

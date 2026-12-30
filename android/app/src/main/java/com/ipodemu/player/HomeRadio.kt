@@ -42,15 +42,20 @@ import kotlinx.coroutines.withContext
 /** One station in the half circle. */
 internal data class HomeStation(val id: String, val own: Boolean, val name: String, val dab: LiveRadio.Station?) {
     val key get() = "radio:" + (if (own) "own" else "dab") + ":" + id
+    /** The name as it is shown: without its slogan and its place (4z2). [name] whole draws its picture, the same one as on the Radio page. */
+    val short get() = if (own) name else com.ipodemu.playback.CarText.station(name)
+    val same get() = if (own) key else com.ipodemu.playback.CarText.sameName(name)
     val kind get() = if (own) "Live station" else "DAB radio"
 }
 
 internal object HomeRadio {
-    /** Yours first, then FLACie's own, then the popular ones: each once, 24 at most, and the one on air always among them. */
+    /** Yours first, then FLACie's own, then the popular ones: each once, also when the directory has one twice (4z2), 24 at most, and the one on air always among them. */
     fun stations(yours: List<LiveRadio.Station>, own: List<Pair<String, String>>, near: List<LiveRadio.Station>, on: HomeStation?): List<HomeStation> {
         val l = (yours.map { HomeStation(it.id, false, it.name, it) } + own.take(8).map { HomeStation(it.first, true, it.second, null) } +
-            near.map { HomeStation(it.id, false, it.name, it) }).distinctBy { it.key }.take(24)
-        return if (on == null || l.any { it.id == on.id }) l else listOf(on) + l
+            near.map { HomeStation(it.id, false, it.name, it) }).distinctBy { it.same }.take(24)
+        if (on == null || l.any { it.id == on.id }) return l
+        val twin = l.indexOfFirst { it.same == on.same }
+        return if (twin < 0) listOf(on) + l else l.toMutableList().also { it[twin] = on }
     }
 }
 
@@ -89,22 +94,30 @@ internal fun homeStationPlay(app: App, all: List<HomeStation>, s: HomeStation, o
 private fun homeLine(app: App, snap: PlayerSnap, s: HomeStation, on: String?): String {
     if (s.own) return app.stations.view?.takeIf { it.id == s.id }?.song?.let { listOf(it.title, it.artist).filter(String::isNotBlank).joinToString(" · ") }.orEmpty()
     if (s.id == on && snap.breakOn == null) airLine(app).takeIf { it.isNotEmpty() }?.let { return it }
-    return listOfNotNull(s.dab?.country?.takeIf { it.isNotEmpty() }, s.dab?.tags?.firstOrNull()?.takeIf { it.isNotEmpty() }).joinToString(" · ")
+    return listOfNotNull(s.dab?.country?.takeIf { it.isNotEmpty() }, s.dab?.tags?.let(com.ipodemu.playback.CarText::genre)?.takeIf { it.isNotEmpty() }).joinToString(" · ")
 }
 
-/** Under the half circle: the picked one's name, Save, and the way to the Radio page. */
+/** Under the half circle: the picked one's name with its buttons on either side of it, so they push nothing down (4z2): Save and the station before it, the next one and the Radio page. */
 @Composable
-internal fun HomeRadioName(s: HomeStation, snap: PlayerSnap, nav: PlayerNav) {
-    val app = LocalApp.current; val sc = LocalScheme.current; val line = homeLine(app, snap, s, homeStationOn(snap))
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        KitTxt(s.name, KitStyle.BODY, ipod = 24f, weight = FontWeight.Bold, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
-        KitTxt(if (line.isEmpty()) s.kind else "${s.kind} · $line", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
-        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            s.dab?.let { StationStar(it, sc.onBg, Modifier.size(48.dp)) }
-            Box(Modifier.lively().size(48.dp).clip(RoundedCornerShape(14.dp)).semantics { contentDescription = "The Radio page"; role = Role.Button }.clickable { nav.push(Screen.Radio) },
-                contentAlignment = Alignment.Center) { GlyphIcon(Glyph.RADIO, Modifier.size(22.dp), sc.onBg) }
+internal fun HomeRadioName(s: HomeStation, snap: PlayerSnap, nav: PlayerNav, all: List<HomeStation>, onPick: (HomeStation) -> Unit) {
+    val app = LocalApp.current; val sc = LocalScheme.current; val on = homeStationOn(snap); val line = homeLine(app, snap, s, on)
+    val step: (Int) -> Unit = { by -> val i = all.indexOfFirst { it.key == s.key }; if (i >= 0) all[(i + by).mod(all.size)].let { n -> onPick(n); if (n.id != on || !snap.playing) homeStationPlay(app, all, n, on) } }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        s.dab?.let { StationStar(it, sc.onBg, Modifier.size(44.dp)) } ?: Box(Modifier.size(44.dp))
+        RadioAct(Glyph.PREV, "Previous station", all.size > 1) { step(-1) }
+        Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            KitTxt(s.short, KitStyle.BODY, ipod = 20f, weight = FontWeight.Bold, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
+            KitTxt(if (line.isEmpty()) s.kind else "${s.kind} · $line", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
         }
+        RadioAct(Glyph.NEXT, "Next station", all.size > 1) { step(1) }
+        RadioAct(Glyph.RADIO, "The Radio page") { nav.push(Screen.Radio) }
     }
+}
+@Composable
+private fun RadioAct(g: Glyph, says: String, on: Boolean = true, press: () -> Unit) {
+    val sc = LocalScheme.current
+    Box(Modifier.lively().size(44.dp).clip(RoundedCornerShape(14.dp)).semantics { contentDescription = says; role = Role.Button }.clickable(enabled = on, onClick = press),
+        contentAlignment = Alignment.Center) { GlyphIcon(g, Modifier.size(22.dp), if (on) sc.onBg else sc.onBgDim) }
 }
 
 /** The stations where the songs of a playlist would be, with Show all. A press turns the half circle to it and plays it. */
@@ -122,11 +135,11 @@ internal fun HomeRadioList(all: List<HomeStation>, pick: String?, snap: PlayerSn
         for (s in all.take(rows)) {
             val playing = s.id == on && snap.playing; val line = homeLine(app, snap, s, on)
             Row(Modifier.lively().fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(14.dp)).background(if (s.key == pick) sc.onBg.copy(alpha = .1f) else Color.Transparent)
-                .semantics(mergeDescendants = true) { contentDescription = "Play ${s.name}"; role = Role.Button; selected = s.key == pick }.clickable { onPick(s); if (!playing) homeStationPlay(app, all, s, if (s.id == on) null else on) }
+                .semantics(mergeDescendants = true) { contentDescription = "Play ${s.short}"; role = Role.Button; selected = s.key == pick }.clickable { onPick(s); if (!playing) homeStationPlay(app, all, s, if (s.id == on) null else on) }
                 .padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StationPictureBox(s.name, Modifier.size(48.dp), logo = s.dab?.favicon.orEmpty(), corner = 10.dp)
+                StationPictureBox(s.name, Modifier.size(48.dp), logo = s.dab?.favicon.orEmpty(), corner = 10.dp, named = false)
                 Column(Modifier.weight(1f)) {
-                    KitTxt(s.name, KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, maxLines = 3)
+                    KitTxt(s.short, KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, maxLines = 3)
                     KitTxt(line.ifEmpty { s.kind }, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
                 }
                 if (playing) AirWord("ON AIR", dot = true)

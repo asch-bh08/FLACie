@@ -215,6 +215,13 @@ public class LiveRadioTests
     [InlineData("24/7", "24/7")]
     public void A_stations_name_as_the_dj_says_it(string name, string want) => Assert.Equal(want, LiveRadio.SpokenName(name));
     [Fact]
+    public void One_station_the_directory_has_twice_is_the_same_and_its_kind_is_in_English()   // 4z2
+    {
+        Assert.Equal(LiveRadio.SameName("KISS DANCE UK: The biggest dance anthems 24/7 - London, England"), LiveRadio.SameName("KISS DANCE (UK)"));
+        Assert.NotEqual(LiveRadio.SameName("Heart Dance"), LiveRadio.SameName("Heart 80s"));
+        Assert.Equal("dance", LiveRadio.Genre(["bailable", "Dance"])); Assert.Equal("", LiveRadio.Genre(["bailable"]));
+    }
+    [Fact]
     public void A_stations_name_is_shown_without_its_slogan() => Assert.Equal("KISS DANCE UK", LiveRadio.ShortName("KISS DANCE UK: The biggest dance anthems 24/7 - London, England"));
 
     // "near you" from the clock's time zone, not the browser's language (owner, 14 Dec: a UK PC with a US-English browser got US stations: "…")

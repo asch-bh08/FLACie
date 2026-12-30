@@ -226,6 +226,15 @@ public static class LiveRadio
         s = System.Text.RegularExpressions.Regex.Replace(s, @"\s*\b(24/7|24 ?hrs?|(\d+ ?k(bps|b)?)|HQ|HD)\b\s*", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim(' ', ',', '!');
         return s.Length == 0 ? name.Trim() : s;
     }
+    /// <summary>What two entries of one station have in common ("KISS DANCE UK: The biggest..." and "KISS DANCE (UK)"), so it stands in a list once (4z2; the phone's CarText.sameName).</summary>
+    public static string SameName(string name) => string.Concat(System.Text.RegularExpressions.Regex.Split(ShortName(name).ToLowerInvariant(), @"[^\p{L}\p{N}]+").Where(w => w.Length > 0 && w is not ("uk" or "the"))) is { Length: > 0 } s ? s : name.Trim().ToLowerInvariant();
+    // the directory's tags hold places, years and other languages too: only a word that is a kind of music is shown (the phone's CarText.genres, the same list)
+    static readonly HashSet<string> genres = new(StringComparer.OrdinalIgnoreCase) { "pop", "rock", "dance", "hip hop", "jazz", "classical", "indie", "electronic", "chill", "country", "news", "talk", "ambient", "oldies",
+        "soul", "r&b", "rnb", "reggae", "metal", "blues", "folk", "latin", "house", "techno", "trance", "alternative", "christian", "gospel", "hits", "top 40", "edm",
+        "lounge", "funk", "disco", "punk", "choral", "world", "easy listening", "80s", "90s", "70s", "60s", "00s", "rap", "grime", "drum and bass", "dnb", "sport",
+        "comedy", "kids", "christmas", "smooth jazz", "classic rock", "hard rock", "soundtrack", "anime", "k-pop", "kpop", "bollywood", "afrobeats", "dubstep" };
+    /// <summary>The first of a station's tags that is a kind of music, in English; empty when none is (4z2).</summary>
+    public static string Genre(IEnumerable<string> tags) => tags.FirstOrDefault(t => genres.Contains(t.Trim()))?.Trim().ToLowerInvariant() ?? "";
     /// <summary>What the DJ says over an ad break as it is covered by a song, and as the station comes back.</summary>
     public static string BreakLine(string station, string title, string artist) => $"{SpokenName(station)} is on an ad break, so here's {title} by {artist}. Back to the station after this.";
     public static string BackLine(string station) => $"Back to {SpokenName(station)}.";

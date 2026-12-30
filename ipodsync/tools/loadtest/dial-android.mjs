@@ -108,7 +108,10 @@ if (both) {
 { await sleep(1500); h = await dumpSure(); shot(S('6-no-dj')); check('no DJ button on Home', !h.some((x) => /^(Ask the DJ how|Close the DJ helper)$/.test(x.desc || ''))); }
 // 9. the line above a shelf (3u2): the title opens the list, its one Play plays the row and turns into Pause, a second press pauses
 {
-  const seen = async (re) => { for (let i = 0; i < 14; i++) { h = await dumpSure(); const n = h.find((x) => re.test(x.desc || '') && x.cy > 300 && x.cy < 1500); if (n) return n; down(); await sleep(900); } return null; };
+  const seen = async (re) => { for (let i = 0; i < 14; i++) { h = await dumpSure(); const there = () => h.find((x) => re.test(x.desc || '') && x.cy > 300 && x.cy < 1500); let n = there();
+    // (pressed only once it stands still: the page was still sliding, and the press landed on the mix under the button, 30 Dec)
+    for (let k = 0; n && k < 6; k++) { const was = n.cy; await sleep(500); h = await dumpSure(); n = there(); if (n?.cy === was) break; }
+    if (n) return n; down(); await sleep(900); } return null; };
   for (const name of ['Mixes for you', 'Radio']) {
     const b = await seen(new RegExp(`^(Play|Pause) ${name}$`)); check(`${name}: one Play on its line`, !!b); if (!b) continue;
     check(`${name}: no See all button`, !h.some((x) => label(x) === 'See all'));

@@ -29,12 +29,12 @@ function pixels() {
 const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 /**
  * The left edge, where nothing is drawn but the page and the cover. [grain]: how much one pixel differs from the next near the top (a picture has grain, a plain
- * wash of colour has none; a smooth portrait has none either, so only the first check, on a cover known to have grain, asks for it). [seen]: the picture is there: its colour is not the page's. [jump]: the biggest step from the picture's lower half down to well under its foot. [dp]: the screen's scale.
+ * wash of colour has none; a smooth portrait has none either, so only the first check, on a cover known to have grain, asks for it). [seen]: the picture is there: its colour is not the page's. [jump]: the biggest step round the picture's foot, down to well under it (the steps above it are the picture's own). [dp]: the screen's scale.
  */
 function edge(dp = 2.625) {
-  const s = pixels(), w = s.w / dp, foot = Math.round((48 + (w >= 600 ? s.h / dp * .9 : Math.min(640, w * 1.22))) * dp), row = (y) => { const t = [0, 0, 0]; for (let x = 1; x < 9; x++) s.px(x, y).forEach((v, i) => { t[i] += v / 8; }); return t; };
+  const s = pixels(), w = s.w / dp, foot = Math.round((48 + (w >= 600 ? s.h / dp * .9 : Math.min(640, w * 1.22))) * dp), row = (y) => { const t = [0, 0, 0]; for (let x = 1; x < 6; x++) s.px(x, y).forEach((v, i) => { t[i] += v / 5; }); return t; };   // (five pixels: since 4v0 the side covers of the half circle begin at the sixth, and their foot was read as a line, 29 Dec)
   let grain = 0, k = 0; for (let y = 150; y < 420; y += 3) { grain += far(s.px(3, y), s.px(5, y + 1)); k++; }
-  let jump = 0, where = 0; for (let y = Math.round(foot * .72); y < Math.min(s.h * .82, foot * 1.15); y += 4) { const d = far(row(y), row(y + 4)); if (d > jump) { jump = d; where = y; } }
+  let jump = 0, where = 0; for (let y = Math.round(foot * .88); y < Math.min(s.h * .82, foot * 1.15); y += 4) { const d = far(row(y), row(y + 4)); if (d > jump) { jump = d; where = y; } }
   const foot1 = row(Math.min(Math.round(s.h * .82), foot + 40)), top1 = row(300);
   return { seen: far(top1, foot1) > 12, grain: grain / k, jump: Math.round(jump), where, foot: row(Math.min(Math.round(s.h * .82), foot + 40)).map(Math.round), at: row(300).map(Math.round) };
 }

@@ -81,9 +81,11 @@ for (const n of [0, 1, 2]) await playSong(n);
 key('KEYCODE_MEDIA_PAUSE');
 
 // ---- 3c9/3d2: the Library page ----
-await go('Library');
+// (from its top: the page keeps its place, and it stood where the songs had been opened from, below the playlists; 30 Dec)
+const libraryTop = async () => { await go('Library'); for (let i = 0; i < 4; i++) { sh('input swipe 540 900 540 1800 250'); await sleep(700); } await sleep(800); };
+await libraryTop();
 let u = null;
-for (let i = 0; i < 40; i++) { u = await dumpSure(); if (has(u, 'Paper Planes')) break; await sleep(1500); if (i % 6 === 5) { await go('Home'); await go('Library'); } }
+for (let i = 0; i < 40; i++) { u = await dumpSure(); if (has(u, 'Paper Planes')) break; await sleep(1500); if (i % 6 === 5) { await go('Home'); await libraryTop(); } }
 still('3d2-library');
 const all = u.find((x) => /^All \d+$/.test(label(x)));
 check('3d2: the public playlists count in "All N" under Your playlists', !!all && Number(label(all).slice(4)) >= 2, all ? label(all) : u.filter((x) => x.cy < 1400).map(label).filter(Boolean).slice(0, 30).join(' | '));

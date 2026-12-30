@@ -106,6 +106,7 @@ async function main() {
   // 4. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
   requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+  sh('logcat -G 8M', { quiet: true });   // (half an hour of a radio is more than Android keeps by itself: what the cover said was gone, 30 Dec)
   sh('logcat -c', { quiet: true });
   sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
@@ -169,8 +170,12 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
       // (the page opens with a movement and the cover comes in with it: read again until it stands, 25 Dec)
       coverRgb = await readCover(); for (let i = 0; i < 5 && !red(coverRgb); i++) { await sleep(1200); step('np-song'); coverRgb = await readCover(); }
       // 1s7: the station is 10 s into song A plus however long it has been on: its lyrics open on that line, not the first
-      const ly = (dump() ?? []).find((n) => label(n) === 'Lyrics'); if (ly) { tapNode(ly); for (let i = 0; i < 25 && !/Radio: lyrics lined up by sound/.test(webLog.join('')); i++) await sleep(1000); await sleep(3000); lyricsSeen = { at: (Date.now() - tunes[0]) / 1000, ui: (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, sel: n.selected, desc: n.desc })).filter((n) => n.t) }; step('np-lyrics');
-        const again = (dump() ?? []).find((n) => label(n) === 'Lyrics'); if (again) tapNode(again); await sleep(800); } } }
+      const ly = (dump() ?? []).find((n) => label(n) === 'Lyrics'); if (ly) { tapNode(ly); for (let i = 0; i < 25 && !/Radio: lyrics lined up by sound/.test(webLog.join('')); i++) await sleep(1000);
+        // (the phone asks every 3 s while it waits for the place: looked at until the first line is gone, 15 s at most; one look right after 3 s was a race, 30 Dec)
+        for (let i = 0; i < 6; i++) { await sleep(2500); lyricsSeen = { at: (Date.now() - tunes[0]) / 1000, ui: (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, sel: n.selected, desc: n.desc })).filter((n) => n.t) }; if (lyricsSeen.ui.length && !lyricsSeen.ui.some((n) => n.t === 'Under the city lights we run')) break; }
+        step('np-lyrics');
+        // the words are closed again for the steps after this, seen to be closed: they stayed open and hid the time line and the chip (30 Dec)
+        for (let i = 0; i < 4; i++) { const u = dump() ?? [], b = u.find((n) => label(n) === 'Back to the cover'); if (u.length && !b) break; if (b) tapNode(b); await sleep(1500); } } } }
     if (d.startsWith(B.title + ',') && /LAB DANCE/.test(d)) break;
     await sleep(500);
   }
@@ -222,6 +227,8 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     if (!/LAB DANCE/.test(mediaSession().description ?? '')) await inShade(/^Next station$/);
     for (let i = 0; i < 60 && !onB(); i++) await sleep(1000);
     fitCheck('1g2: the song on air is back for the size pictures', onB(), mediaSession().description ?? '');
+    // still while it is only looked at: with the station's name gliding by the screen never came to rest and could not be read (30 Dec)
+    sh('settings put global animator_duration_scale 0'); key('KEYCODE_HOME'); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(2500);
     sh('cmd statusbar collapse'); await sleep(1500);   // (Next station was pressed in the shade: it still stood open over the bar, 26 Dec)
     await openNp();
     await fitsEverywhere({ name: 'on-air-now-playing', there: new RegExp(`^(${A.title}|${B.title})$`), before: openNp, check: fitCheck, shots: SHOTS });

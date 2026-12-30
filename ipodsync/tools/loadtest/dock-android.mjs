@@ -61,7 +61,9 @@ async function playSong(nth) {
   for (let i = 0; i < 4 && mediaSession().state === 3; i++) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); }
   tapNav('Library'); await sleep(1800);
   await openSongs();
-  for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
+  for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; }
+    // (the songs stand lower on the page since Select is on it: three rows were in sight, the fourth was waited for and nothing was pressed, 30 Dec)
+    if (rows.length && i % 2) sh('input swipe 540 1500 540 1100 500'); await sleep(1500); }
   for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
   await sleep(1500);
 }

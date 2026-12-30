@@ -22,7 +22,7 @@ await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: []
 let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
 const pic = (n) => shot(path.join(SHOTS, `${n}.png`));
 const look = async () => { for (let i = 0; i < 6; i++) { const u = dump(); if (u?.length) return u; await sleep(800); } return []; };
-const big = (u) => u.find((x) => /^(Play|Pause) /.test(x.desc || '') && Math.abs(x.w - x.h) < 12 && x.w > 180 && x.cy < 1500);
+const big = (u) => u.find((x) => /^(Play|Pause) /.test(x.desc || '') && x.h < x.w + 12 && x.h >= x.w * .5 && x.w > 180 && x.cy < 1500);   // (on the smallest phone the bar lies over the grown cover's foot: what is seen of it is not square, 4v0)
 const ring = (u, m) => u.filter((x) => /^Playlist .*, /.test(x.desc || '') && x.w < m.w * .8);
 const by = (u, w) => u.find((x) => label(x) === w);
 const playing = () => mediaSession().state === 3;
@@ -124,7 +124,8 @@ if (m) { tapNode(m); await sleep(1500); check('a tap pauses', !playing()); tapNo
 
 for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720x1280', 360, 1, '320-wide'], ['1080x2400', 420, 1.5, 'big-text'], ['1812x2176', 420, 1, 'unfolded']]) {
   sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(5000); for (let i = 0; i < 3; i++) drag(300, 500, 300, 1100); await sleep(1500);
-  const v = await look(), b = big(v), W = Number(size.split('x')[0]), d = dens / 160; pic(name); const l = by(v, 'Its songs'), s = by(v, 'Shuffle');
+  let v = await look(); if (!by(v, 'Shuffle')) { drag(300, 800, 300, 560); await sleep(1500); v = await look(); }   // (a small phone: the two buttons stand under the bar until the page is moved a little)
+  const b = big(v), W = Number(size.split('x')[0]), d = dens / 160; pic(name); const l = by(v, 'Its songs'), s = by(v, 'Shuffle');
   check(`${name}: whole, nothing touching`, !!b && !!l && !!s && [l, s, ...ring(v, b)].every((x) => clear(b, x, 7 * d) && x.cx - x.w / 2 >= 0 && x.cx + x.w / 2 <= W), b ? `${[l, s, ...ring(v, b)].map((x) => x ? Math.round(gap(b, x) / d) : '?').join(', ')} dp` : 'no big cover');
   // 4e8: an unfolded phone or a tablet, as the web: the icons in one row under the half circle (Play is on the big cover, 4m3), and the name with more songs beside it
   if (name === 'unfolded') { const w = ['Shuffle', 'Previous', 'Next', 'Play next', 'Album', 'See all', 'Playing now', 'Open player'].map((t) => v.find((x) => label(x) === t && b && x.cy > b.cy && x.cx < W / 2 + 20 && x.cy < b.cy + 900)).filter(Boolean);

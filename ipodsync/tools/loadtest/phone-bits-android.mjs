@@ -234,7 +234,8 @@ try {
       sh([`input motionevent DOWN ${x} ${y}`, ...[[0, -60], [40, -300], [160, -700]].map(([dx, dy]) => `input motionevent MOVE ${x + dx} ${y + dy}`)].join('; ')); await sleep(400); S('barhard-carried');
       sh([[60, -300], [4, -20]].map(([dx, dy]) => `input motionevent MOVE ${x + dx} ${y + dy}`).join('; ')); await sleep(500); sh(`input motionevent UP ${x + 4} ${y - 20}`); await sleep(1300); S('barhard-home');
       const h = seen(BAR); check('3f5 long name, no connection: carried home it is the bar again', !!h && Math.abs(h.cy - y) < 6);
-      sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); await sleep(1500); S('barhard-chip');
+      // (as the easy case: on a machine that draws a few frames a second one pull can end before the bar has followed it, 30 Dec)
+      for (let i = 0; i < 4 && !seen(/Hold for the song menu/); i++) { sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} ${700 + i * 400}`); await sleep(1500); } S('barhard-chip');
       const c = seen(/Hold for the song menu/); check('3f5 long name, no connection: let go far away it is the chip', !!c && c.cy < 420 && !seen(BAR));
     } finally { sh('cmd connectivity airplane-mode disable', { quiet: true }); }
   }

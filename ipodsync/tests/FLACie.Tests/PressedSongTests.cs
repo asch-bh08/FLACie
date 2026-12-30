@@ -113,6 +113,15 @@ public class PressedSongTests : IDisposable
         Assert.StartsWith("5|1|", Say(p));
     }
 
+    [Fact] public async Task The_last_song_still_to_come_pressed_in_its_list_does_not_bring_the_played_ones_back()
+    {
+        var p = Player(); var l = Songs(4); await p.Play(l, 0, "Pop", "pl");
+        for (var i = 1; i < 4; i++) await p.Play(l, i, "Pop", "pl");
+        Assert.Equal("1 2 3|4|", Say(p));
+        await p.Play(l, 1, "Pop", "pl");                      // the list is over: a press begins it again
+        Assert.Equal("|2|1 3 4", Say(p));
+    }
+
     [Fact] public async Task Chapters_keep_their_places()
     {
         var p = Player(); await p.Play(Songs(4, "Audiobook"), 2, "Book");

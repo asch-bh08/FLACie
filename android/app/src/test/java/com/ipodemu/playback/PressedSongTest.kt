@@ -42,6 +42,15 @@ class PressedSongTest {
         p.clearQueue()
     }
 
+    @Test fun theLastSongStillToComeDoesNotBringThePlayedOnesBack() {
+        val l = songs(4); app.library.fitShow(l); app.prefs.shuffle = false; p.exo.shuffleModeEnabled = false
+        p.play(l, 0, null, "Pop", "pl"); p.pause(); idle()
+        for (i in 1..3) { p.play(l, i, null, "Pop", "pl"); p.pause(); idle() }
+        assertEquals("1 2 3|4|", say())
+        p.play(l, 1, null, "Pop", "pl"); p.pause(); idle(); assertEquals("|2|1 3 4", say())   // the list is over: a press begins it again
+        p.clearQueue()
+    }
+
     @Test fun onShuffleTheShuffledOrderStands() {
         val l = songs(12); app.library.fitShow(l)
         p.play(l, 6, true, "Pop", "pl"); p.pause(); idle()

@@ -106,9 +106,12 @@ async function barBand(tab) {
   // the page well above the bar, at the left edge (nothing is drawn there), against the same edge beside the bar and in the gaps above and below it
   const ref = [xL, b.y1 - Math.round(60 * dens)];
   const pts = [ref, [xL, b.y1 - Math.round(3 * dens)], [xL, b.cy], [xL, b.y2 + Math.round(3 * dens)], [W / 2, b.y1 - Math.round(3 * dens)], [W / 2, Math.min(b.y2 + Math.round(4 * dens), tabTop - 3)], [W - xL, b.cy]];
-  const px = pixels(S(`3c5-${tab.toLowerCase()}`), pts);
-  const worst = Math.max(...px.slice(1).map((c) => diff(c, px[0])));
-  check(`3c5 ${tab}: round the bar is the page itself (no band)`, worst <= 8, `page ${px[0]}, round the bar ${px.slice(1).map((c) => c.join(',')).join(' / ')}`);
+  // (Home's colour fades down past the bar on a tall page, so far apart the page differs from itself: a band is a step, down the edge every 6 dp and across at the same height)
+  const down = []; for (let y = ref[1]; y < Math.min(b.y2 + Math.round(4 * dens), tabTop - 3); y += Math.round(6 * dens)) down.push([xL, y]);
+  const all = pixels(S(`3c5-${tab.toLowerCase()}`), [...pts, ...down, ...pts.slice(4).map(([, y]) => [xL, y])]);
+  const px = all.slice(0, pts.length), edge = all.slice(pts.length, pts.length + down.length), left = all.slice(pts.length + down.length);
+  const worst = Math.max(...edge.slice(1).map((c, i) => diff(c, edge[i])), ...left.map((c, i) => diff(c, px[4 + i])));
+  check(`3c5 ${tab}: round the bar is the page itself (no band)`, worst <= 6, `biggest step ${worst}; page ${px[0]}, round the bar ${px.slice(1).map((c) => c.join(',')).join(' / ')}`);
 }
 for (const t of ['Home', 'Search', 'Library', 'Devices', 'Settings']) await barBand(t);
 

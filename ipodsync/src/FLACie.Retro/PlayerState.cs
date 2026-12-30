@@ -441,14 +441,14 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     bool mixAll;   // Shuffle all picks where to start itself: nobody pressed that song
     static bool KeepsNoPlace(Track t) => !LiveRadio.IsLive(t) && !SpeedPolicy.IsSpoken(t.Genre);
 
-    /// <summary>Where the pressed song stands in the queue that plays, when that queue was started from this very list and some of the list is still to come after it; else null.</summary>
+    /// <summary>Where the pressed song stands in the queue that plays, when that queue was started from this very list and some of the list (the pressed song itself counts) is still to come; else null.</summary>
     int? InThisQueue(IReadOnlyList<Track> list, int index, string? context, string? contextId)
     {
         if (Current is null || Context != context || ContextId != contextId || order.Count != Queue.Count) return null;
         var own = AutoplayFrom >= 0 ? Math.Min(AutoplayFrom, Queue.Count) : Queue.Count;
         if (own < list.Count) return null;
         var at = Queue.FindIndex(0, own, t => t.Path == list[index].Path);
-        if (at < 0 || !order.Skip(order.IndexOf(Index) + 1).Any(i => i != at && i < own)) return null;
+        if (at < 0 || !order.Skip(order.IndexOf(Index) + 1).Any(i => i < own)) return null;
         var have = Queue.Take(own).Select(t => t.Path).ToHashSet();
         return list.All(t => have.Contains(t.Path)) ? at : null;
     }

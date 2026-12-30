@@ -133,13 +133,13 @@ object QueueEdit {
     /** A song pressed in a list that starts a new queue: that song first, the others after it in their order (4z9). The web's PressedFirst. */
     fun <T> pressedFirst(list: List<T>, index: Int): List<T> = ArrayList<T>(list.size).apply { add(list[index]); addAll(list.subList(0, index)); addAll(list.subList(index + 1, list.size)) }
 
-    /** Where the pressed song ([list]'s [index]) stands in the queue that plays, started from this very list, when some of the list is still to come after it; else null.
+    /** Where the pressed song ([list]'s [index]) stands in the queue that plays, started from this very list, when some of the list (the pressed song itself counts) is still to come; else null.
      *  [added]: songs Autoplay put in, which are not the list's. The web's InThisQueue. */
     fun <T> inThisQueue(queue: List<T>, order: IntArray, current: Int, list: List<T>, index: Int, key: (T) -> String, added: (T) -> Boolean): Int? {
         if (order.size != queue.size || queue.size < list.size || current !in queue.indices) return null
         val want = key(list[index])
         val at = queue.indices.firstOrNull { !added(queue[it]) && key(queue[it]) == want } ?: return null
-        if ((order.indexOf(current) + 1 until order.size).none { order[it] != at && !added(queue[order[it]]) }) return null
+        if ((order.indexOf(current) + 1 until order.size).none { !added(queue[order[it]]) }) return null
         val have = HashSet<String>(queue.size * 2); for (t in queue) if (!added(t)) have.add(key(t))
         return if (list.all { key(it) in have }) at else null
     }

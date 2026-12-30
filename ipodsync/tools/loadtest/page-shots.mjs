@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, mediaSession } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -32,7 +32,7 @@ let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
 tapNode(find(ui, 'Sign in with Jellyfin'));
 ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
 const field = ui?.find((n) => /EditText/.test(n.cls));
-tapAt(field.cx, field.cy); await sleep(600); typeText(DEVICE_MOCK); await sleep(600); key('KEYCODE_BACK'); await sleep(800);
+tapAt(field.cx, field.cy); await sleep(600); typeText(DEVICE_MOCK); await sleep(600); await keysAway(800);
 ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
 tapNode(find(ui, 'Sign in with Quick Connect'));
 await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Signing in'), 60000, 1500);

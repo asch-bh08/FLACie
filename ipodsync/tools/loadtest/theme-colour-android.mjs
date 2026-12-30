@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, adb, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, mediaSession } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { fitsEverywhere } from './sizes.mjs';
 
@@ -63,7 +63,7 @@ for (let i = 0; i < 4 && !typed; i++) {
   tapAt(field.cx, field.cy); await sleep(900); key('KEYCODE_MOVE_END'); if (i) for (let k = 0; k < url.length; k += 10) sh('input keyevent ' + 'KEYCODE_DEL '.repeat(10).trim());
   typeText(url); typed = !!await waitUi((n) => n.some((x) => x.text === url), 4000, 500);
 }
-key('KEYCODE_BACK'); await sleep(600);
+await keysAway(600);
 { const q = find(await sure((n) => has(n, 'Sign in with Quick Connect')), 'Sign in with Quick Connect'); if (q) tapNode(q); }
 if (!await waitUi((n) => n.some((x) => /^Library$/.test(label(x))), 60000, 1500)) { check('signed in', false); snap('not-in'); done(); }
 await sleep(3000); { const g = find(dump() || [], /^Got it$/); if (g) { tapNode(g); await sleep(800); } }

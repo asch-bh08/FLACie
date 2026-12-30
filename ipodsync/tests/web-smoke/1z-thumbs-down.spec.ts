@@ -64,10 +64,10 @@ test('The heart and a song that was played are logged', async ({ page }) => {
   const heart = rows.nth(0).getByRole('button', { name: 'Add to liked songs' });
   if (await heart.count()) await heart.click();
   await expect.poll(() => logged('Heart', 'Lab 1')).toBe(true);
-  // a song heard for a few seconds is logged as a play when the next one starts
+  // a song heard for a few seconds and ended with Next is logged as a play (another song pressed in its place says nothing against it: 5a0, 30 Dec)
   await rows.nth(1).locator('.track-main').click();
   await page.waitForTimeout(3500);
-  await rows.nth(2).locator('.track-main').click();
+  await page.getByRole('button', { name: 'Next', exact: true }).first().click();
   await expect.poll(() => logged('Play', 'Lab 2'), { timeout: 20_000 }).toBe(true);
 });
 

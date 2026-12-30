@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -34,7 +34,7 @@ for (let i = 0; i < 4 && !typed; i++) {
   typeText(url); typed = !!await waitUi((n) => n.some((x) => label(x) === url || x.text === url), 4000, 500);
 }
 if (!typed) fail('the server address in its box');
-key('KEYCODE_BACK'); await sleep(500);
+await keysAway(500);
 await tap(/^(Continue: )?Sign in with Quick Connect$/, 20000);
 await tap(/^Settings$/, 60000);
 for (let i = 0; i < 12 && !at(dump() || [], /^Audio test/); i++) { if (i) sh('input swipe 540 1500 540 1100 400'); await sleep(900); }   // in the list at the top of Settings

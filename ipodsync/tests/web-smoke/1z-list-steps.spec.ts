@@ -37,7 +37,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await expect(rows.first()).toBeVisible({ timeout: 10_000 });
     const total = Number((await page.locator('.htri-list-head').first().innerText()).replace(/\D+/g, ''));
     expect(total).toBeGreaterThan(20);
-    await expect(rows).toHaveCount(total);
+    await expect(rows).toHaveCount(Math.min(total, 24));   // (the page is sent the first ones only, the rest with Show all: 1q4, 30 Dec)
     const seen = page.locator('.htri-queue li.track:visible');
     expect(await seen.count()).toBeLessThan(12);
     await expect(page.locator('.home-tri').getByRole('button', { name: /^Show (\d+ )?more/ })).toHaveCount(0);   // no steps here (.htri-more, the old step button, is Open player's class since 4a1)

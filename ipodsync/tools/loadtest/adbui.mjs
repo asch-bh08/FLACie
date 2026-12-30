@@ -139,6 +139,12 @@ export function missing(s, fields) {
   const part = fields.filter((t) => t.length >= 4 && s.startsWith(t)).sort((a, b) => b.length - a.length)[0]; return part ? s.slice(part.length) : null;
 }
 export const key = (k) => sh(`input keyevent ${k}`);
+/** The keyboard put away, only when one stands there: Back with none shown leaves the page (the sign-in form, 30 Dec). Android's own word for it, mInputShown,
+ * stays true with every keyboard switched off; what counts is a keyboard's window with something drawn in it. */
+export async function keysAway(ms = 800) {
+  if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true })) && /mHasSurface=true/.test(sh('dumpsys window InputMethod', { quiet: true }))) key('KEYCODE_BACK');
+  await sleep(ms);
+}
 export function shot(file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   try { fs.writeFileSync(file, adb(['exec-out', 'screencap', '-p'], { buffer: true, timeout: 30000 })); } catch (e) { /* screenshots are best effort */ }

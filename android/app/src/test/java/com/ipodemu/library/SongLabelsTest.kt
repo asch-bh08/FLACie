@@ -31,6 +31,13 @@ class SongLabelsTest {
         assertEquals("-", say(SongLabels.of(cloud, "", stream = true, plain = true)))
     }
 
+    @Test fun a_song_kept_on_the_phone_says_so_in_the_place_of_its_source() {
+        assertEquals("lossless phone FLAC|", say(SongLabels.of(TrackSource.JELLYFIN, "FLAC", kept = true)))
+        assertEquals("hires phone Hi-Res|", say(SongLabels.of(TrackSource.NAS, "Hi-Res", hiRes = true, kept = true)))
+        assertEquals("lossless phone FLAC|", say(SongLabels.of(TrackSource.CLOUD, "FLAC", kept = true, plain = true)))
+        assertEquals("On this phone, FLAC", SongLabels.of(TrackSource.JELLYFIN, "FLAC", kept = true)?.spoken)
+    }
+
     @Test fun the_percent_comes_out_of_the_words() {
         assertEquals(43, SongLabels.percent("Downloading 43%…")); assertEquals(55, SongLabels.percent("Downloading 55.4 %"))
         for (none in listOf("Searching…", null, "400%")) assertEquals(null, SongLabels.percent(none))

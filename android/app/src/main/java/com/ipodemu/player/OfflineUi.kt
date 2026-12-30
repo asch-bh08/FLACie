@@ -134,13 +134,13 @@ fun OfflineScreen(nav: PlayerNav) {
 private class Shelf(val list: DownloadedList, val to: Screen, val paths: List<String>, val keptId: String?)
 
 /**
- * The little mark on a song that is on the phone (Spotify's green arrow, in the app's accent), or a dim one while it is on its way. It asks the in-memory list only, through a
+ * The dim mark on a song that is on its way to the phone. Once it is there the song's label says so (SongTagUi.kt, 4z4); only with the labels off this mark does. It asks the in-memory list only, through a
  * derived state that follows the downloads' state revision (it ignores progress ticks): a row redraws when its own mark changes, not on every progress tick, and a list with no downloads at all skips it.
  */
 @Composable
 fun DownloadedMark(path: String, size: Dp = 16.dp) {
     val m = LocalApp.current.offline
-    val mark by remember(path, m) { derivedStateOf { m.stateRev; if (m.hasAny) DownloadMarks.ofSong(m.stateOf(path)) else DownloadMark.NONE } }
+    val mark by remember(path, m) { derivedStateOf { m.stateRev; if (m.hasAny) DownloadMarks.ofSong(m.stateOf(path)).takeUnless { it == DownloadMark.DOWNLOADED && Tweaks.badges } ?: DownloadMark.NONE else DownloadMark.NONE } }
     MarkIcon(mark, size)
 }
 

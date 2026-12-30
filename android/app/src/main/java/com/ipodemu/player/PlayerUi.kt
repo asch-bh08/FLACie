@@ -701,19 +701,6 @@ internal fun TinySpin(modifier: Modifier, color: Color) {
     }
 }
 
-/** mark B's green (the web's .own-tick, #4ee0a1) */
-private val OwnGreen = Color(0xFF4EE0A1)
-
-/** The library mark's colour (owner, 12 Dec, option 6: a round tick on the cover's corner in the format's colour, the web's "FLAC ✓" pill colours from
- *  the shared tokens): Hi-Res gold, lossless the page's [theme] colour (4s6), lossy blue; null for a song that is not in the library (streamed). */
-internal fun libraryMarkColour(t: Track, theme: Color): Color? {
-    if (t.source == com.ipodemu.library.TrackSource.CLOUD) return null
-    if (t.hiRes) return KitTokens.fmtHiRes
-    val facts = AudioFacts.of(t)
-    val lossless = facts?.lossless ?: (t.filePath.ifEmpty { t.path }.substringAfterLast('.', "").lowercase() in setOf("flac", "alac", "wav", "aiff", "aif", "ape", "wv", "dsf", "dff"))
-    return if (lossless) theme else KitTokens.fmtLossy
-}
-
 @Composable
 fun TrackRow(
     t: Track, nav: PlayerNav, snap: PlayerSnap, onPlay: () -> Unit, modifier: Modifier = Modifier,
@@ -789,12 +776,6 @@ fun TrackRow(
             } else if (showArt) Box(Modifier.size(42.dp)) {
                 LocalCoversSeen.current?.get(com.ipodemu.library.MixedResults.recordingKey(t.title, t.artist))?.let { RemoteArtImage(it, Modifier.fillMaxSize().sharedCoverFrom("row:" + t.path, nav, 8.dp), corner = 8.dp) } ?:
                 ArtImage(t.artKey, Modifier.fillMaxSize().flungIn().sharedCoverFrom("row:" + t.path, nav, 8.dp), thumb = true, corner = 8.dp)
-                // the tick only for a song kept on this phone, in its format's colour (owner, 13 Dec, 1b6: "…"); the label says the codec
-                val mark = remember(t, AudioFacts.version, app.offline.stateRev, sc.accent) { libraryMarkColour(t, sc.accent)?.takeIf { app.offline.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE } }
-                if (mark != null) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(18.dp).clip(CircleShape).background(sc.bottom).padding(2.dp)
-                    .clip(CircleShape).background(mark).semantics { contentDescription = "Downloaded" }, contentAlignment = Alignment.Center) {
-                    GlyphIcon(Glyph.CHECK, Modifier.size(10.dp), Color(0xFF0F1014))
-                }
             } else if (index != null) {
                 Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) {
                     if (ink != null) EqualizerBars(Modifier.size(20.dp, 16.dp), snap.playing, ink) else if (LocalStyle.current.modern) MonoLabel("$index", size = 13f, upper = false) else KitTxt("$index", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
@@ -804,7 +785,7 @@ fun TrackRow(
         trailing = {
             // (the 48 dp taps of a full page sit side by side: their own room is the gap)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (full) 0.dp else 8.dp)) {
-                // on the phone for listening without signal (a dim mark while it is still on its way)
+                // a dim mark while the song is on its way to the phone
                 DownloadedMark(t.path, 15.dp)
                 // the heart and the small rounded "+" on every row, as the web's (owner, 12 Dec, 0r: mark, time, heart, +, ⋯)
                 if (!LocalNoHearts.current && showMenu) Box(Modifier.lively(sparks = true).size(tapDp).semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs" }
@@ -4469,7 +4450,6 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                 SongTag(t, Modifier.align(Alignment.CenterVertically), wide = true)
-                if (kept) Label("Downloaded", Modifier.align(Alignment.CenterVertically), color = sc.onBg.copy(alpha = .75f), maxLines = 2)
                 DownloadedMark(t.path, 15.dp)
             }
             IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
@@ -4591,7 +4571,10 @@ private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
                     }) { hi ->
                     Column {
                         KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else ink ?: sc.onBg, weight = if (cur) FontWeight.Bold else FontWeight.Medium)
-                        KitTxt(t.artist, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SongTag(t)
+                            KitTxt(t.artist, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim)
+                        }
                         if (tagged) DownloadTagLine(t, hi = hi, compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 520)
                     }
                 }

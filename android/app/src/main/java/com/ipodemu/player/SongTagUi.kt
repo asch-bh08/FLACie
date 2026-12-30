@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,11 +48,11 @@ import com.ipodemu.library.TrackSource
 import com.ipodemu.library.hiRes
 import com.ipodemu.library.matchKey
 
-/** The signs in front of a song's label (4u6), the web's drawings (kit.css .s-lb-i); Jellyfin's own mark is [JellyfinMark]. */
+/** The signs in front of a song's label (4u6), the web's drawings (kit.css .s-lb-i); Jellyfin's own mark is [JellyfinMark]. "phone": the song is on this phone, the one mark with a tick (4z4). */
 private val signs by lazy {
     mapOf(
         "nas" to "M5.5 4h13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-13a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5zM5.5 13h13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-13a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5zM7.5 7.5h.01M7.5 16.5h.01",
-        "phone" to "M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2zM11 17.5h2",
+        "phone" to "M7.5 2.5h9a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM9 12.3l2.2 2.2 4-4.6",
         "cloud" to "M7 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 11a3.8 3.8 0 0 1-.5 7.5z",
         "dl" to "M12 4v11M7 10.5l5 5 5-5M5 20h14",
     ).mapValues { PathParser().parsePathString(it.value).toPath() }
@@ -74,9 +76,11 @@ internal fun rememberSongLabel(t: Track, album: Boolean = false, plain: Boolean 
         tags.liveRev
         (tags.statusOf(t.matchKey, System.currentTimeMillis(), DownloadTags.cloudAdded(t), DownloadTags.isCloud(t)) as? DownloadTag.Downloading)?.stage
     }
-    return remember(t, quality, AudioFacts.version, running, heard, album, plain) {
+    val m = LocalApp.current.offline
+    val kept by remember(t.path, m) { derivedStateOf { m.stateRev; m.hasAny && m.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE } }
+    return remember(t, quality, AudioFacts.version, running, heard, album, plain, kept) {
         SongLabels.of(t.source, quality, t.hiRes, AudioFacts.of(t)?.lossless ?: true, stream, TapToEar.known(t)?.let { TapToEar.quality(it) } ?: "",
-            running, heard?.let { TapToEar.quality(it) }, album, plain)
+            running, heard?.let { TapToEar.quality(it) }, album, plain, kept)
     }
 }
 

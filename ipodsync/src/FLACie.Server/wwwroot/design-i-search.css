@@ -95,9 +95,6 @@
 .sr-mixed > .tracks { margin: 0; }
 .sr-mixed > .tracks + .tracks { margin-top: 0; padding-top: 0; border-top: 0; }
 .own-cover { position: relative; display: inline-flex; flex: none; }
-.own-tick { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
-  background: #4ee0a1; color: #0f1014; box-shadow: 0 0 0 2px var(--bg, #0f1014); }
-.own-tick svg { width: 11px; height: 11px; stroke-width: 3; }
 .own-line { color: #4ee0a1; font-weight: 600; }
 
 /* every row alike, whatever its source (owner, 10 Dec night: "…"): the one sign that a tapped

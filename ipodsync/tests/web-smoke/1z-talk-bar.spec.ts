@@ -128,8 +128,8 @@ test('the DJ answers in the same place, then it closes', async ({ page }) => {
 test('a narrow window puts the words above the bar', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.waitForTimeout(900);
-  const rest = await sides(page);
-  expect(Math.abs(rest.left - rest.right), JSON.stringify(rest)).toBeLessThanOrEqual(1);
+  // (the DJ's own hello may still be in the box)
+  await expect.poll(async () => { const rest = await sides(page); return Math.abs(rest.left - rest.right); }, { timeout: 40_000 }).toBeLessThanOrEqual(1);
   await plan(page, `hold:${YOU}`);
   await page.locator('.ls-dock-mic button').click();
   await expect(page.locator('.ls-dock-mic .tw-lane.you .tw-tx')).toHaveText(/keep it going/, { timeout: 8_000 });

@@ -1,0 +1,39 @@
+{
+ "id": "home-circle",
+ "item": "4y8",
+ "title": "The circle on Home",
+ "question": "What you pick in the circle is now what the page lists, by name, for playlists, quick picks and radio; the song that plays stays in the bar. Where should the circle go when you press Show all?",
+ "options": [
+  {
+   "key": "A",
+   "name": "The circle stays, the list grows",
+   "what": "Show all lengthens the list; the circle stays beside it. Phone: it shrinks to a small row at the top as you scroll.",
+   "mockup": "docs/mockups/home-circle/a.html"
+  },
+  {
+   "key": "B",
+   "name": "The list scrolls by itself",
+   "what": "No Show all: the whole list is there in its own window and nothing else on Home moves.",
+   "mockup": "docs/mockups/home-circle/b.html"
+  },
+  {
+   "key": "C",
+   "name": "The circle becomes a row",
+   "what": "Show all folds the circle into a row of covers on top; the songs get the full width. Show less brings it back.",
+   "mockup": "docs/mockups/home-circle/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Cover left, songs beside it",
+   "what": "The circle stands on its side round a large cover; the name is large, with the songs next to it. Random picks go lower.",
+   "mockup": "docs/mockups/home-circle/d.html"
+  },
+  {
+   "key": "E",
+   "name": "One card under the circle",
+   "what": "A wide row of covers; one card under it holds the name and songs of the one in the middle, and grows downward.",
+   "mockup": "docs/mockups/home-circle/e.html"
+  }
+ ],
+ "recommend": "A"
+}

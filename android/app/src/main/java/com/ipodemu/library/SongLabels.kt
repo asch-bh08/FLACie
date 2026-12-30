@@ -16,12 +16,14 @@ object SongLabels {
      * [quality]: the short format ("FLAC", "Hi-Res", "" while it is not known). [stream]: no file here, it plays by its name. [running]: the stage of its download.
      * [heard]: an album's song that is no file here, the format it can be heard in once there is one (4l8). [album]: an album's page: such a song says nothing until then, and a
      * file just in says no Streaming (4l0, 4l8). [plain]: a list that never says where a song comes from: only the library's own songs have a label (4l0).
+     * [kept]: the song is on this phone for listening without signal: the phone with its tick stands where the source's mark would (4z4).
      */
     fun of(
         source: TrackSource, quality: String, hiRes: Boolean = false, lossless: Boolean = true, stream: Boolean = false, streamQuality: String = "",
-        running: String? = null, heard: String? = null, album: Boolean = false, plain: Boolean = false,
+        running: String? = null, heard: String? = null, album: Boolean = false, plain: Boolean = false, kept: Boolean = false,
     ): SongLabel? {
         val kind = if (hiRes) "hires" else if (lossless || quality.isEmpty()) "lossless" else "lossy"
+        if (kept) return SongLabel(kind, "phone", quality.ifEmpty { heard ?: "" })
         if (stream && plain) return null
         if (source == TrackSource.CLOUD || stream) {
             if (running != null && !plain) return SongLabel("dl", "dl", percent(running)?.let { "$it %" } ?: "Downloading")

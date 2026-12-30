@@ -18,6 +18,16 @@ public class LyricsSoundAlikeTests
     [Fact] public void The_same_words_sung_twenty_seconds_later_do_not() => Assert.False(LyricsSync.SoundsRight(Own, Misheard(20_000)));
     [Fact] public void Other_words_do_not() =>
         Assert.False(LyricsSync.SoundsRight(Own, [new(10_000, "Hey hey hey"), new(15_000, "Something else entirely now"), new(21_000, "Quick brown foxes jump"), new(28_000, "I should go")]));
+    /// <summary>30 Dec, 4z0: four lines sung twice in a verse, ten seconds apart, and the rest of the song hardly heard: its timing is right all the same.</summary>
+    [Theory, InlineData(400, true), InlineData(25_000, false)]
+    public void A_verse_sung_twice_keeps_its_own_times(long late, bool right)
+    {
+        string[] twice = ["Lanterns when we cross the river", "Silver engines in the station", "Nobody in the valley moves like us", "Call me on the kitchen telephone", "Already on the road and singing"];
+        var own = Own.Concat(twice.Concat(twice).Select((x, i) => new LyricLine(80_000 + i * 2_500, x))).ToList();
+        var heard = own.Where(x => x.TimeMs is >= 80_000 or 10_000).Select(x => x with { TimeMs = x.TimeMs + late }).ToList();
+        Assert.Equal(right, LyricsSync.SoundsRight(own, heard));
+    }
+
     [Fact] public void A_line_sung_over_and_over_proves_nothing()
     {
         var same = Enumerable.Range(0, 20).Select(i => new LyricLine(i * 4_000, "Dancing all the night away")).ToList();

@@ -144,6 +144,8 @@ public static class LyricsSync
     /// Whether the song does follow these lines, going by how the words sound (3l3: both Heads Will Roll remixes had the right times, but over a loud beat
     /// Whisper heard "crumbling" for "chrome", so no words agreed and the misheard ones were shown instead). [heard]: the lines made by ear. True when at
     /// least three lines sound alike at their own time, and twice as many as at any other moment (a chorus sung over and over sounds alike everywhere).
+    /// With eight or more at their own time half as many again is enough: a verse sung twice fits a second moment too (30 Dec, 4z0: 11 lines in time and 6
+    /// of them ten seconds on, and the song lost its right timing).
     /// </summary>
     public static bool SoundsRight(IReadOnlyList<LyricLine> lines, IReadOnlyList<LyricLine> heard)
     {
@@ -155,7 +157,7 @@ public static class LyricsSync
         int At(long o) { var p = pairs.Where(x => Math.Abs(x.Off - o) <= near).ToList(); return Math.Min(p.Select(x => x.Line).Distinct().Count(), p.Select(x => x.Heard).Distinct().Count()); }
         var own = At(0);
         if (own < 3) return false;
-        for (long o = 2 * near + step; o <= farthest; o += step) if (At(o) * 2 > own || At(-o) * 2 > own) return false;
+        for (long o = 2 * near + step; o <= farthest; o += step) if (Math.Max(At(o), At(-o)) is var other && (own >= 8 ? other * 3 > own * 2 : other * 2 > own)) return false;
         return true;
     }
 

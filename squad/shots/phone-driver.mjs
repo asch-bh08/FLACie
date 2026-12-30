@@ -537,4 +537,9 @@ for (let i = 0; i < 10 && prompt(); i++) await sleep(1200);
 if (prompt()) fail(`a page without prompts: "${prompt()}" is still on it`);
 await inCoverColours();
 shot(path.join(arg('shots', '.'), 'phone.png'));
+// more pages from the same start (a start and sign-in are four minutes, a page is ten seconds, 30 Dec)
+for (const p of (process.env.SQUAD_PHONE_ALSO || '').split(',').filter((x) => go[x])) {
+  await go[p](); await sleep(2500); for (let i = 0; i < 10 && prompt(); i++) await sleep(1200);
+  await inCoverColours(); shot(path.join(arg('shots', '.'), `also-${p}.png`));
+}
 console.log('done'); process.exit(0);

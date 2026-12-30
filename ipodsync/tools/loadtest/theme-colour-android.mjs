@@ -179,9 +179,9 @@ check("an album wears its cover's colour", near(a.tab, cover2), `cover ${cover2}
 await tab('Settings'); const seen = await look('2-settings-last-seen'); check('nothing playing: a plain page wears the cover seen last', near(seen.tab, a.tab, 12), `album ${a.tab}, Settings ${seen.tab}`);
 const glow = hue(seen.s, seen.s.w * .3, seen.s.h * .005, seen.s.w * .7, seen.s.h * .06, 12), foot = hue(seen.s, 0, seen.s.h * .75, seen.s.w * .03, seen.s.h * .82, 12);
 check('with its light at the top, gone lower down', near(glow, a.tab, 35) && foot === null, `top ${glow}, lower ${foot}`);
-check('the grey album opens', await album(3)); const g = await look('3-grey-album'); check('a grey cover falls back to the cover seen last', near(g.tab, a.tab, 12), `tabs ${g.tab}`);
-// one step better (as the web): the page's own buttons do too, nothing grey or clashing
-{ const b = g.u.find((x) => /^Play( |$)/.test(label(x)) && x.cy < g.s.h * .75); check('and so does its Play', !!b && near(box(g.s, b), a.tab, 20), `Play ${box(g.s, b)}, worn ${a.tab}`); }
+check('the grey album opens', await album(3)); const g = await look('3-grey-album'); check("a grey cover's page is grey, as Now Playing is (4w3, 28 Dec; before that it kept the cover seen last)", g.tab === null, `tabs ${g.tab}`);
+// the page's own buttons too: nothing in another cover's colour
+{ const b = g.u.find((x) => /^Play( |$)/.test(label(x)) && x.cy < g.s.h * .75); check('and so is its Play', !!b && box(g.s, b) === null, `Play ${b ? box(g.s, b) : 'not there'}`); }
 
 // ---- a song on ----
 await tab('Library'); await tab('Library'); await tapOn(/^Songs$/); if (!await tapOn(/^Song 1$/, 400)) { check('a song is tapped', false); snap('no-song'); done(); }

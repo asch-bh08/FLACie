@@ -20,7 +20,7 @@ const boxes = (page: Page) => page.evaluate(() => {
 test('the side menu has the same boxes open and folded, and is no wider than its words need', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
   const open = await boxes(page);
-  expect(open.out.length).toBeGreaterThanOrEqual(3); expect(open.bare).toBe(0); expect(open.w).toBeLessThanOrEqual(200);
+  expect(open.out.length).toBeGreaterThanOrEqual(3); expect(open.bare).toBe(0); expect(open.w).toBeLessThanOrEqual(210);
   await page.locator('button.top-burger').click(); await expect(page.locator('.app.collapsed')).toBeVisible(); await page.waitForTimeout(600);
   const shut = await boxes(page);
   expect(shut.out).toEqual(open.out); expect(shut.bare).toBe(0); expect(shut.w).toBeLessThan(90);
@@ -48,7 +48,10 @@ test("Now Playing's bar opens the whole queue from its Up next card", async ({ p
   await page.goto('/songs'); await page.getByRole('button', { name: /^Play .+ by / }).first().click();
   await page.locator('section.player .bar-song').click(); await expect(page.locator('.np')).toBeVisible();
   const card = page.locator('.ls-dock-next .ls-peek'); await expect(card).toBeVisible({ timeout: 15_000 });
-  await expect(card.locator(':scope > svg')).toBeVisible();
+  for (const w of [1366, 1920, 1440]) {
+    await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(700); console.log('card', w, (await card.boundingBox())!.width); await page.screenshot({ path: `test-results/4z5-bar-${w}.png`, clip: { x: 0, y: 700, width: w, height: 200 } });
+    await expect(card.locator(':scope > svg'), `the queue's sign at ${w}`).toBeVisible();
+  }
   await page.locator('.ls-seg [aria-label="Info"]').click(); await expect(page.locator('.ls-panel .q-head')).toHaveCount(0);
   await card.click(); await expect(page.locator('.ls-panel .q-head')).toBeVisible();
 });

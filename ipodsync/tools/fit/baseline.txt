@@ -36,6 +36,7 @@ text-clipped | span.radio-cover-name "The Exceedingly Long Name of a R" is cut b
 text-clipped | span.radio-cover-name "The Exceedingly Long Name of a R" is cut by span.radio-cover.has-art | words cut in this box: not yet repaired
 text-clipped | span.track-sub "The Exceedingly Long Name of a R" is cut by span.track-sub | words cut in this box: not yet repaired
 text-role | h1 is 22px here, 32px elsewhere | one role in two sizes: needs a choice of look
+text-role | h1 is 20px here, 26px elsewhere | by design: a very long name in a list's header is a step smaller (4x6)
 text-role | h1.k-title is 32px here, 30px elsewhere | the artist page beside the folding header of 4x6: needs a choice of look
 text-role | h1.k-title is 52px here, 64px elsewhere | the artist page beside the folding header of 4x6: needs a choice of look
 text-role | h1.k-title is 76px here, 52px elsewhere | one role in two sizes: needs a choice of look
@@ -90,3 +91,4 @@ uneven-margin | the page's margin is #px left (p.sub "# SONGS") and #px right (b
 uneven-margin | the page's margin is #px left (p.sub "# SONGS") and #px right (span.track-time "#:#") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.sub "ONLY FOR WHOEVER RUNS THIS SERVE") and #px right (p.hint "Calls to Jellyfin in the last mi") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.sub "ONLY FOR WHOEVER RUNS THIS SERVE") and #px right (p.sub "ONLY FOR WHOEVER RUNS THIS SERVE") | uneven page margin: needs a layout choice
+uneven-margin | the page's margin is #px left (p.sub "ONLY FOR WHOEVER RUNS THIS SERVE") and #px right (a "Notifications") | the row of links wraps: the last one on a line ends where it happens to

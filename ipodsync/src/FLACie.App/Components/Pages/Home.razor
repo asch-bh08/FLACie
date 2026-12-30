@@ -576,6 +576,8 @@ else
         public string Same => Kind == "own" ? Key : LiveRadio.SameName(Name);
     }
     IReadOnlyList<LiveRadio.Station> yourDab = [], nearDab = []; IReadOnlyList<StationDef> ownStations = []; int ownFor = -1; string? radioKey, radioCountry; bool nearAsked;
+    /// <summary>The order of the stations when one was pressed: what comes in later goes after it, so the pressed one's row stays where it was.</summary>
+    List<string>? radioHeld;
     StationPlayer St => StationPlayer.For(Player);
     void RadioChanged() { if (tab == "radio") InvokeAsync(StateHasChanged); }
     void RadioYours()
@@ -610,7 +612,7 @@ else
     List<RadioSt> RadioAll()
     {
         var l = yourDab.Select(x => new RadioSt(x.Id, "dab", x.Name, x)).Concat(ownStations.Take(8).Select(x => new RadioSt(x.Id, "own", x.Name, null)))
-            .Concat(nearDab.Select(x => new RadioSt(x.Id, "dab", x.Name, x))).DistinctBy(x => x.Same).Take(24).ToList();   // (one station the directory has twice stands there once, 4z2)
+            .Concat(nearDab.Select(x => new RadioSt(x.Id, "dab", x.Name, x))).DistinctBy(x => x.Same).OrderBy(x => radioHeld?.IndexOf(x.Key) is >= 0 and var at ? at : 99).Take(24).ToList();   // (one station the directory has twice stands there once, 4z2)
         if (RadioTrack() is { } t && RadioOnId() is { } d && l.All(x => x.Id != d))
         {
             var now = new RadioSt(d, "dab", t.Title, AppHost.Radio?.Known(d));
@@ -635,7 +637,7 @@ else
     }
     async Task RadioPlay(RadioSt s)
     {
-        radioKey = s.Key;
+        radioHeld ??= RadioAll().Select(x => x.Key).ToList(); radioKey = s.Key;
         if (s.Id == RadioOnId()) { await Player.Toggle(); return; }
         if (s.Kind == "own") { await St.JoinAsync(Session, s.Id); return; }
         // the others after it, so Next in the player changes station too
@@ -644,7 +646,7 @@ else
     }
     async Task RadioRow(RadioSt s)
     {
-        radioKey = s.Key;
+        radioHeld ??= RadioAll().Select(x => x.Key).ToList(); radioKey = s.Key;
         if (dial is not null) await dial.Turn(s.Key);
         if (s.Id != RadioOnId() || !Player.Playing) await RadioPlay(s);
     }

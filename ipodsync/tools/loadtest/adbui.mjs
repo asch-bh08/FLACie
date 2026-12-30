@@ -33,7 +33,10 @@ export function adb(args, { buffer = false, timeout = 90000, quiet = false } = {
   try { return execFileSync(ADB, args, { encoding: buffer ? 'buffer' : 'utf8', maxBuffer: 256 * 1024 * 1024, timeout, stdio: ['ignore', 'pipe', quiet ? 'ignore' : 'pipe'] }); }
   catch (e) { const out = e.stdout ? e.stdout.toString() : ''; if (quiet) return out; throw new Error(`adb ${args.join(' ')} failed: ${e.message}\n${out}`); }
 }
-export const sh = (cmd, o) => { if (/statusbar expand/.test(cmd)) shadeMeant = true; if (/statusbar collapse/.test(cmd)) shadeMeant = false; return adb(['shell', cmd], o); };
+// after a wipe Android still takes the app's old task away, and a start in that moment is killed with it ("remove task": a walk then looked at an empty screen
+// for a minute, proven 30 Dec in first-tap): the wipe is over when the task is off the list, a moment later
+const settled = (cmd) => /^pm clear \S+$/.test(cmd) ? `${cmd}; for i in 1 2 3 4 5 6 7 8 9 10; do dumpsys activity recents | grep -q "${cmd.slice(9)}/" || break; sleep 1; done; sleep 2` : cmd;
+export const sh = (cmd, o) => { cmd = settled(cmd); if (/statusbar expand/.test(cmd)) shadeMeant = true; if (/statusbar collapse/.test(cmd)) shadeMeant = false; return adb(['shell', cmd], o); };
 
 /** Android's own shade lies over the app: its switches are read, not the app's buttons. */
 export const shadeOver = (nodes) => ['Internet', 'Bluetooth', 'Flashlight', 'Do Not Disturb'].filter((w) => nodes.some((n) => label(n).split(',')[0] === w)).length >= 3;

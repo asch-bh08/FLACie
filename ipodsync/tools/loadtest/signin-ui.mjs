@@ -34,7 +34,9 @@ export async function typeAddress(ui, server) {
     console.log(`typed "${field(ui)?.text}", again`);
   }
   // pressed while the keyboard is still off: switched on first, it was only just rising when Back was meant to close it, and Back left the page instead (23 Dec)
-  if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
+  // (Android's word for it, mInputShown, stays true with every keyboard switched off; what counts is a keyboard's window with something drawn in it. Three
+  // walks of the night of 29 Dec left the page three times that way and tested nothing)
+  if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true })) && /mHasSurface=true/.test(sh('dumpsys window InputMethod', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }
   // (Android can say a keyboard is up when none is, and Back left the page: said to the caller, who goes in again, 24 Dec)
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect') || has(n, 'Sign in with Jellyfin'), 60000, 1000);
   if (ui && !has(ui, 'Sign in with Quick Connect')) return false; if (!ui) throw new Error('the Quick Connect button went away after the address was typed');

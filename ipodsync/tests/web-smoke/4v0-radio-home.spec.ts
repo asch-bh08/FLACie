@@ -29,8 +29,10 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 700]] as const) {
     await expect(rows.filter({ hasText: 'Lab' }).first()).toBeVisible({ timeout: 30_000 });
     await expect(tri.locator('.odial-item .station-pic, .odial-item svg').first()).toBeAttached();
     await expect(tri.locator('.htri-sel-text.radio .htri-title')).not.toBeEmpty();
+    // FLACie's own stations come in after the others, before them in the list: until then the last rows still move down (after a press they stay, radioHeld)
+    await expect(rows.filter({ hasText: 'Big Room' }).or(rows.filter({ hasText: 'Hands Up' })).first()).toBeAttached({ timeout: 30_000 });
     // a press on a row turns the half circle to it and it goes on air
-    const label = await rows.filter({ hasText: 'Lab' }).filter({ visible: true }).last().getAttribute('aria-label') ?? '', second = tri.locator(`.htri-station[aria-label="${label}"]`);   /* (a phone shows the first six) */ const name = (await second.locator('b').textContent())!;
+    const label = await rows.filter({ has: page.locator('b', { hasText: /^Lab / }) }).filter({ visible: true }).last().getAttribute('aria-label') ?? '', second = tri.locator(`.htri-station[aria-label="${label}"]`);   /* (a phone shows the first six) */ const name = (await second.locator('b').textContent())!;
     await second.click();
     await expect(tri.locator('.htri-sel-text.radio .htri-title')).toHaveText(name, { timeout: 15_000 });
     await expect(second.locator('.htri-onair')).toContainText('ON AIR', { timeout: 20_000 });

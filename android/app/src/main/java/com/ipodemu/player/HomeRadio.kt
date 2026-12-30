@@ -57,6 +57,8 @@ internal object HomeRadio {
         val twin = l.indexOfFirst { it.same == on.same }
         return if (twin < 0) listOf(on) + l else l.toMutableList().also { it[twin] = on }
     }
+    /** The stations in the order they stood in ([before], their keys): what came in since goes after them, so a pressed one's row stays where it was. */
+    fun steady(l: List<HomeStation>, before: List<String>): List<HomeStation> = if (before.isEmpty()) l else l.sortedBy { before.indexOf(it.key).let { i -> if (i < 0) Int.MAX_VALUE else i } }
 }
 
 private var nearKept: List<LiveRadio.Station> = emptyList()
@@ -77,7 +79,10 @@ internal fun rememberHomeStations(snap: PlayerSnap): List<HomeStation> {
     val station = stationOn(app.player.current, snap.breakOn); val dabId = dabOn(station); val view = app.stations.view
     val on = if (station != null && dabId != null) HomeStation(dabId, false, LiveRadio.stationName(station), LiveRadio.stationOf(station))
         else view?.let { HomeStation(it.id, true, it.name, null) }
-    return HomeRadio.stations((SavedStations.list + FrequentStations.list).distinctBy { it.id }, own.map { it.id to it.name }, near, on)
+    val all = HomeRadio.stations((SavedStations.list + FrequentStations.list).distinctBy { it.id }, own.map { it.id to it.name }, near, on)
+    val before = remember { arrayOf(emptyList<String>()) }
+    if (on == null || before[0].isEmpty()) { before[0] = all.map { it.key }; return all }
+    return HomeRadio.steady(all, before[0])
 }
 
 /** The one that plays, on the phone's player or in a station of FLACie's. */

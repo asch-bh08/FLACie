@@ -71,4 +71,4 @@ html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head:h
 html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head .detail-text > .detail-slots { position: static !important; margin: 6px 0 0 !important; }
 /* (in the bar Play stands over the icons' row: the row's empty room takes no press, its buttons and More's card do) */
 html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons { pointer-events: none; }
-html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons > * { pointer-events: auto; }
+html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons > :not(.pb-more), html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons > .pb-more > * { pointer-events: auto; }   /* (More's own box stays behind when its button moves: it lay over Play under a short name, 4y7) */

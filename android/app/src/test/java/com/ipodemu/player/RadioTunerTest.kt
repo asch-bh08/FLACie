@@ -32,6 +32,9 @@ class RadioTunerTest {
         assertEquals(named("k", "KISS DANCE UK: The biggest dance anthems 24/7 - London, England").same, named("j", "KISS DANCE (UK)").same)
         assertEquals(listOf("a2", "b"), HomeRadio.stations(emptyList(), emptyList(), listOf(st("a"), st("b")), named("a2", st("a").name)).map { it.id })
         assertEquals("dance", com.ipodemu.playback.CarText.genre(listOf("bailable", "Dance"))); assertEquals("", com.ipodemu.playback.CarText.genre(listOf("bailable")))
+        // a station pressed keeps its place when FLACie's own come in later (30 Dec: its row was pushed off the list)
+        val first = HomeRadio.stations(emptyList(), emptyList(), listOf(st("a"), st("b")), null).map { it.key }
+        assertEquals(listOf("a", "b", "o"), HomeRadio.steady(HomeRadio.stations(emptyList(), listOf("o" to "Own"), listOf(st("a"), st("b")), null), first).map { it.id })
         assertEquals(24, HomeRadio.stations((1..40).map { st("s$it") }, emptyList(), emptyList(), null).size)
     }
 

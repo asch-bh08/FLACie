@@ -6,7 +6,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { adb, requireEmulator, sh, sleep, setAdb, dump, label, tapNode, tapAt, key, shot, waitUi } from './adbui.mjs';
+import { adb, requireEmulator, sh, sleep, setAdb, dump, label, tapNode, tapAt, key, mediaSession, shot, waitUi } from './adbui.mjs';
 import { PKG, launch, signIn, dismissGuide, tapNav } from './signin-android.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -98,8 +98,12 @@ tapNode(row); const b1 = await bar(); if (!b1) { shot(path.join(SHOTS, 'no-bar.p
 now(); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true }); { const taps = await openFrom(b1); check('a tap on the bar opens Now Playing', taps === 1, `${taps || 'none of 4'} tap${taps === 1 ? '' : 's'} at ${left(b1)},${b1.cy}${taps ? '' : `; on the screen: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 12).join(' | ')}`}`); if (!taps) { shot(path.join(SHOTS, 'not-open.png')); process.exit(1); } } await colours('opened from the bar'); await sleep(1500); shot(path.join(SHOTS, 'opened.png')); strip('opened from the bar');
 const frames = () => { const g = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }); console.log('frames while it opened:', ['Total frames rendered', 'Janky frames', '50th percentile', '90th percentile', '95th percentile'].map((k) => (g.match(new RegExp(`^\\s*${k}: .*`, 'm')) || [''])[0].trim()).join(', ')); }; frames();
 
-// 2. the next song, five times, each cover new to it
-for (let i = 1; i <= 5; i++) { now(); key('KEYCODE_MEDIA_NEXT'); await colours(`next song ${i}`); await sleep(1500); if (i === 1 || i === 5) { strip(`next song ${i}`); shot(path.join(SHOTS, `next-${i}.png`)); } }
+// 2. the next song, five times, each cover new to it. (The songs before the pressed one stay in the queue and come right after it since 30 Dec, 4z9: three of one
+// album in a row, whose cover is there already and says nothing. Those are passed over, by the album the phone names.)
+const album = () => (mediaSession().description ?? '').split(', ').pop();
+for (let i = 1, was = album(), past = 0; i <= 5; i++) { now(); key('KEYCODE_MEDIA_NEXT');
+  { await sleep(900); const is = album(); if (is && is === was && past < 12) { past++; i--; await sleep(1200); continue; } was = is; }
+  await colours(`next song ${i}`); await sleep(1500); if (i === 1 || i === 5) { strip(`next song ${i}`); shot(path.join(SHOTS, `next-${i}.png`)); } }
 
 await jellyfin('phone'); await sleep(1500);
 

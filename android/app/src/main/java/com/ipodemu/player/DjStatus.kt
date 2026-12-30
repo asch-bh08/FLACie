@@ -50,7 +50,7 @@ class DjStatus {
     fun reply(text: String, now: Long) { reply = text.trim(); replyUntil = now + replyMs(reply) }
     fun replyDone() { reply = "" }
     /** Whose words the player shows: "you", "dj" or "" (nobody is talking). */
-    val talkWho: String get() = if (reply.isNotEmpty()) "dj" else if (stage == Stage.LISTENING || stage == Stage.THINKING) "you" else ""
+    val talkWho: String get() = if (reply.isNotEmpty()) "dj" else if ((stage == Stage.LISTENING || stage == Stage.THINKING) && heard.isNotBlank()) "you" else ""   // (there while words are written, not while the mic only waits, 4y3)
     val talkText: String get() = if (reply.isNotEmpty()) reply else if (talkWho == "you") heard else ""
     fun level(rmsDb: Float) { level = (rmsDb / 8f).coerceIn(0f, 1f) }
     fun heard(text: String) { stage = Stage.THINKING; heard = text; level = 0f }

@@ -861,6 +861,8 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 .odial-mid { position: absolute; left: 50%; top: 50%; width: var(--odial-s); height: var(--odial-s); transform: translate(-50%, -50%); border-radius: 18%; overflow: hidden; z-index: 40;
   box-shadow: 0 0 0 5px var(--bg, #101416), 0 0 0 7px var(--accent), 0 22px 44px #000000a0; }
 .odial-mid .cover, .odial-mid img { display: block; width: 100% !important; height: 100% !important; }
+/* a playlist's four covers fill the cover's place, in the half circle and the middle (4y6) */
+:is(.odial-item, .odial-mid) .lib-mosaic { width: 100%; height: 100%; border-radius: inherit; } .htri-tile .lib-mosaic { width: 100%; border-radius: 12px; }
 .odial-play { position: absolute; inset: 0; border: 0; background: none; cursor: pointer; }
 .odial-play:focus-visible { outline: 3px solid #f4efe6; outline-offset: -6px; }
 /* the name and a play button on the big cover (owner, 6 Dec); clicks go through to the cover's own play button */

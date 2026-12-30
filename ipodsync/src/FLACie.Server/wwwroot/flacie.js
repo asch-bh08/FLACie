@@ -3407,6 +3407,7 @@ window.flacie = (() => {
     talk(np, who, text, ms) {
       if (!np) return;
       clearTimeout(np._twT); clearInterval(np._twI);
+      if (who === "you" && !(text || "").trim()) who = "";   // the box is there while words are written, not while the mic only waits (4y3); the lit mic says it listens
       if (!who) {
         delete np.dataset.talk;
         np._twT = setTimeout(() => np.querySelectorAll(".tw-tx").forEach(x => { x.textContent = ""; x.style.transform = ""; }), 500);

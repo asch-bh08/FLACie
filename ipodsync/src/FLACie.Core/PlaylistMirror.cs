@@ -375,8 +375,8 @@ public sealed partial class UserSession
         set { shared = value; sharedStamp = string.Join(';', value.Select(p => p.Id + "|" + p.Name + "|" + p.Public + "|" + string.Join(',', p.Entries.Select(e => e.Path)))); }
     }
     IReadOnlyList<Playlist> shared = [];
-    /// <summary>Who made one of <see cref="SharedPlaylists"/>, by name; null for your own, or when FLACie does not know (4k5).</summary>
-    public string? MadeBy(Playlist p) => shared.Contains(p) ? ListOwners.Shared.NameOf(Jellyfin, p.JellyfinId) : null;
+    /// <summary>Who made one of <see cref="SharedPlaylists"/>, by name; null for your own, for one that is open to everyone on the server (nobody gave you that one, 4y9), or when FLACie does not know (4k5).</summary>
+    public string? MadeBy(Playlist p) => shared.Contains(p) && !p.Public ? ListOwners.Shared.NameOf(Jellyfin, p.JellyfinId) : null;
     /// <summary>In <see cref="PlaylistsRevision"/> too: the phone looks again as soon as somebody shares a playlist, or takes it back.</summary>
     string sharedStamp = "";
 }

@@ -103,7 +103,9 @@ internal data class InfinityItem(val key: String, val artKey: String?, val title
     /** the song a tap on the big cover starts, so its first bytes are fetched on the first tap; null: nothing to fetch (it is in the player already) */
     val first: () -> Track? = { rows().firstOrNull() },
     /** a radio station's name: its drawn picture (or its own, [artKey]) stands in for a cover (4v0) */
-    val station: String? = null) {
+    val station: String? = null,
+    /** a playlist: the four covers its own page shows (4y6) */
+    val four: List<String> = emptyList()) {
     val plays: Boolean get() = now || station != null || first() != null
 }
 
@@ -337,7 +339,7 @@ internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifie
 @Composable
 private fun DialCover(item: InfinityItem, modifier: Modifier, corner: androidx.compose.ui.unit.Dp, thumb: Boolean = false) {
     if (item.station != null) StationPictureBox(item.station, modifier, logo = item.artKey.orEmpty(), corner = corner, named = false)
-    else ArtImage(item.artKey, modifier, thumb = thumb, corner = corner)
+    else ListCover(item.four, item.artKey, modifier, corner, thumb)
 }
 
 /** A new account has no playlists and no Quick picks yet: only the big cover, with what is playing (or was last) or a first idea from the library. */

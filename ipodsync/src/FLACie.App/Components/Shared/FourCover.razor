@@ -1,0 +1,10 @@
+@* A picture on Home's half circle and tiles: a playlist's four covers in a square, as on its own page (4n1, 4y6), else the one cover. *@
+@if (Four is { Count: 4 }) { <span class="lib-mosaic">@foreach (var a in Four) { <Cover ArtKey="@a" Class="square" /> }</span> } else { <Cover ArtKey="@ArtKey" Station="@Station" Size="@Size" Full="@Full" Class="@Class" /> }
+@code {
+    [Parameter] public IReadOnlyList<string>? Four { get; set; }
+    [Parameter] public string? ArtKey { get; set; }
+    [Parameter] public string? Station { get; set; }
+    [Parameter] public string Class { get; set; } = "";
+    [Parameter] public int Size { get; set; }
+    [Parameter] public bool Full { get; set; }
+}

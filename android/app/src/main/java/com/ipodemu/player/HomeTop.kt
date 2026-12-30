@@ -31,7 +31,7 @@ object HomeTop {
     /** One thing the middle can show, from the grid or the dial; [start] is the song to start on (a song tile plays its album from it);
      *  [play] and [shuffle] when it plays its own way (a dial item). */
     class Tile(val key: String, val kind: String, val title: String, val sub: String, val artKey: String?, val songs: () -> List<Track>,
-               val start: String? = null, val play: (() -> Unit)? = null, val shuffle: (() -> Unit)? = null, val fromDial: Boolean = false)
+               val start: String? = null, val play: (() -> Unit)? = null, val shuffle: (() -> Unit)? = null, val fromDial: Boolean = false, val four: List<String> = emptyList())
 
     class ListRef(val id: String, val name: String, val count: Int, val songs: () -> List<Track>)
     class RadioRef(val query: String, val name: String, val songs: () -> List<Track>)

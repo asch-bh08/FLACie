@@ -89,7 +89,7 @@ else
                         var p = g;
                         <button type="button" class="htri-tile @(sel?.Key == p.Key ? "on" : "")" @key="p.Key" aria-pressed="@(sel?.Key == p.Key ? "true" : "false")" title="Click to see it, double-click to play" @onclick="() => Select(p)" @ondblclick="p.Play"
                                 data-warm="@p.Warm" aria-label="@(p.Kind + ": " + p.Title + (p.Sub.Length > 0 ? ", " + p.Sub : ""))">
-                            <Cover ArtKey="@p.ArtKey" Class="square" />
+                            <FourCover Four="@p.Four" ArtKey="@p.ArtKey" Class="square" />
                             <span class="htri-tile-title">@p.Title</span>
                             <span class="htri-tile-line"><span class="htri-tile-kind">@p.Kind</span>@if (p.Sub.Length > 0) { <span class="htri-tile-dot"> · </span><span class="htri-tile-sub">@p.Sub</span> }</span>
                         </button>
@@ -489,7 +489,7 @@ else
     // ---- the three columns (owner, 12 Dec) ----
     /// <summary>One thing the middle can show: from the dial or the grid; [Kind] is its label ("Album", "Radio station"...).</summary>
     sealed record Sel(string Key, string Kind, string Title, string Sub, string? ArtKey, Func<IReadOnlyList<Track>> Songs, Func<Task> Play, Func<Task> Shuffle,
-        string? Href = null, string? Warm = null, bool FromDial = false);
+        string? Href = null, string? Warm = null, bool FromDial = false, IReadOnlyList<string>? Four = null);
     // the dial's tab (Playlists first: owner, "playlists default"); a switch spins the new dial in from the side it came from
     string tab = "lists"; bool spinLeft, dialFirst = true, pickOnFirst;
     bool dialMany;   // more than one cover in it: there is something to spin to
@@ -530,7 +530,7 @@ else
         if (i is null) return;
         if (tab == "radio") { if (i.Key != radioKey) { radioKey = i.Key; StateHasChanged(); } return; }
         var s = new Sel(i.Key, shownSet == "lists" ? "Playlist" : i.Now ? "Playing now" : "Quick pick", i.Title, i.Sub, i.ArtKey, i.Songs ?? (() => []), i.Play,
-            i.Shuffle ?? i.Play, i.Href, i.Warm, FromDial: true);
+            i.Shuffle ?? i.Play, i.Href, i.Warm, FromDial: true, Four: i.Four);
         dialSel = s;
         if (dialFirst) { dialFirst = false; if (!pickOnFirst) { StateHasChanged(); return; } pickOnFirst = false; }
         if (sel?.Key == s.Key) return;
@@ -678,9 +678,9 @@ else
 
     Track? MiddleTrack() => sel is null ? Player.Current ?? LastPlayed : null;
     // what the half circle's big cover shows when it isn't its own pick: a random pick, or that song; one tap plays or pauses it
-    Orbit.Item? Middle(bool bare) => sel is { FromDial: false } s ? new Orbit.Item(s.Key, s.ArtKey, s.Title, s.Sub, s.Play, Warm: s.Warm)
+    Orbit.Item? Middle(bool bare) => sel is { FromDial: false } s ? new Orbit.Item(s.Key, s.ArtKey, s.Title, s.Sub, s.Play, Warm: s.Warm, Four: s.Four)
         : MiddleTrack() is { } t ? new Orbit.Item("now:" + t.Path, Shown(t).ArtKey, Lib.DisplayTitle(Shown(t)), t.Artist, () => CarryOn(t), Now: true)
-        : bare && grid.FirstOrDefault() is { } g ? new Orbit.Item(g.Key, g.ArtKey, g.Title, g.Sub, g.Play, Warm: g.Warm) : null;
+        : bare && grid.FirstOrDefault() is { } g ? new Orbit.Item(g.Key, g.ArtKey, g.Title, g.Sub, g.Play, Warm: g.Warm, Four: g.Four) : null;
 
     RenderFragment MidView() => b =>
     {
@@ -881,7 +881,7 @@ else
         foreach (var p in Session.Playlists.OrderBy(_ => rnd.Next()).Take(3))
         {
             var pl = p; var l = Session.Resolve(pl.Entries).ToList();
-            if (l.Count > 0) picks.Add(Many("pl:" + pl.Id, "Playlist", pl.Name, $"{l.Count} {(l.Count == 1 ? "song" : "songs")}", l, $"/playlist/{pl.Id}"));
+            if (l.Count > 0) picks.Add(Many("pl:" + pl.Id, "Playlist", pl.Name, $"{l.Count} {(l.Count == 1 ? "song" : "songs")}", l, $"/playlist/{pl.Id}") with { Four = Session.PictureOf(pl) });
         }
         // a radio station: its made station's songs once it is ready (Radio.Warm), the library's matching songs until then
         foreach (var station in RadioSeeds().OrderBy(_ => rnd.Next()).Take(2))
@@ -1028,10 +1028,10 @@ else
     // every playlist (no fixed ten: the full ring takes them all, as the phone's, owner 7 Dec)
     List<Orbit.Item> PlaylistItems() => FLACie.Core.PlaylistOwner.OnHome(Session.Playlists, Session.SharedPlaylists).Take(40).Select(p =>
     {
-        var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-        return new Orbit.Item(p.Id, art, p.Name, $"{p.Entries.Count} {(p.Entries.Count == 1 ? "song" : "songs")}",
+        var four = Session.PictureOf(p);
+        return new Orbit.Item(p.Id, four.FirstOrDefault(), p.Name, $"{p.Entries.Count} {(p.Entries.Count == 1 ? "song" : "songs")}",
             () => PlayFull(Session.Resolve(p.Entries).ToList(), 0, p.Name), Href: $"/playlist/{p.Id}",
-            Songs: () => Session.Resolve(p.Entries).ToList(), Shuffle: () => ShuffleFull(Session.Resolve(p.Entries).ToList(), p.Name));
+            Songs: () => Session.Resolve(p.Entries).ToList(), Shuffle: () => ShuffleFull(Session.Resolve(p.Entries).ToList(), p.Name), Four: four);
     }).ToList();
 
     // the two rings' headings (OrbitPair draws them over their rings): Quick picks with its Play all, Your playlists with its count

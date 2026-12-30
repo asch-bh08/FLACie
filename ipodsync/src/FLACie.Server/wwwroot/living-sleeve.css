@@ -1742,7 +1742,8 @@ body.np-open .dj-bar { display: none; }
   .ls-dock-next .ls-peek b { font-size: var(--k-type-body); font-weight: 500; white-space: nowrap; overflow: hidden; /* fit: ok, a name too long for it glides (flacie.js, the moving lines) */ }
   /* (motion off: the name wraps instead of gliding, and pushed UP NEXT out at the top; 4t2) */
   .ls .ls-dock .ls-dock-next .ls-peek:has([data-roll="wrap"]) { height: auto; min-height: 52px; } .ls-dock-next .ls-peek:has([data-roll="wrap"]) :is(small, b) { line-height: 1.12; }
-  .ls-dock-next .ls-peek > svg { display: none; flex: none; }
+  .ls-dock-next .ls-peek > svg { display: none; flex: none; margin-left: auto; color: var(--ink-2); }
+  @container (min-width: 200px) { .ls-dock-next .ls-peek > svg { display: block; } }   /* the whole queue is one press away, and it shows, as on the phone (4y3) */
   @container (max-width: 169px) { .ls .ls-dock .ls-dock-next .ls-peek .cover, .ls .ls-dock .ls-dock-next .ls-peek > span.ls-peek-logo { display: none !important; } }
   /* hardly any room (1024 px): the sign alone, the song's name is the button's accessible name and its hover */
   @container (max-width: 103px) {

@@ -136,6 +136,9 @@ public class PlaylistMirrorTests
         Assert.Equal(2, (await Sees(sam, sj)).Length);
         Assert.Equal("dad", sam.MadeBy(sam.SharedPlaylists.Single(x => x.Name == "Road trip"))); Assert.Null(sam.MadeBy(sam.SharedPlaylists.Single(x => x.Name == "Never used FLACie")));
         Assert.Null(dad.MadeBy(dad.Playlists.Single()));   // your own says nothing
+        // open to everyone on the server: nobody gave it to you, so it is not "From" anybody (4y9)
+        at.Lists.Single(l => l.Name == "Road trip").Open = true;
+        await Sees(sam, sj); Assert.Null(sam.MadeBy(sam.SharedPlaylists.Single(x => x.Name == "Road trip")));
     }
 
     [Fact]

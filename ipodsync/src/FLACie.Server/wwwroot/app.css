@@ -7,7 +7,7 @@
   --bg: #0b0b0e; --surface: #15151a; --surface-2: #1e1e25; --surface-3: #282832; --line: #2a2a33;
   --ink: #f4f3f7; --dim: #a9a6b3; --faint: #6f6c78;
   --accent: #ff4d73; --accent-2: #ff7a97; --ok: #6fd6a3; --warn: #ffb35c; --danger: #ff7a8a; --blue: #7cc4ff;
-  --radius: 14px; --rail: 232px; --bar: 88px; --tabs: 0px; --top: 64px;
+  --radius: 14px; --rail: 208px; --bar: 88px; --tabs: 0px; --top: 64px;
   --font: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: dark;
 }

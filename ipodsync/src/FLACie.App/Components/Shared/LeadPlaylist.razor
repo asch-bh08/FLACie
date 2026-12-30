@@ -1,10 +1,10 @@
 @inherits UserComponent
-@* The Library's first playlist (4n5, pick A): the cover of the song it starts with, whole and square, Play and Shuffle, and where there is room the songs after it.
-   With Shuffle on, the cover, the songs named here and what Play starts are one and the same order. *@
+@* The Library's first playlist (4n5, pick A): its four covers in a square as everywhere (4y6), Play and Shuffle, and where there is room the songs after it.
+   With Shuffle on, the songs named here and what Play starts are one and the same order. *@
 @{ var on = Mine && Player.Playing; var first = songs.FirstOrDefault(); }
 <article class="lib-lead k-card">
     <a class="lib-lead-open" href="/playlist/@Uri.EscapeDataString(Of.Id)" title="@Of.Name" aria-label="@Of.Name"></a>
-    <span class="lib-lead-cover">@if (first is null) { <ListCover Of="Of" Session="Session" /> } else { <Cover @key="first.ArtKey" ArtKey="@first.ArtKey" Class="square" Full="true" Eager="true" /> }</span>
+    <span class="lib-lead-cover"><ListCover Of="Of" Session="Session" /></span>
     <div class="lib-lead-text">
         <span class="lib-lead-name">@Of.Name</span>
         <span class="lib-lead-sub">@(first is null ? "Nothing in it yet" : $"Starts with {first.Title}")</span>
@@ -16,13 +16,13 @@
     @if (songs.Count > 1)
     {
         <div class="lib-lead-next"><small>Next</small>
-            @foreach (var (t, i) in songs.Skip(1).Take(3).Select((t, i) => (t, i + 1))) { <button type="button" @key="t.Path" @onclick="() => Start(i)" aria-label="Play @t.Title from here"><Cover ArtKey="@t.ArtKey" Class="square" /><span><b>@t.Title</b><small>@t.Artist</small></span></button> }
+            @foreach (var (t, i) in songs.Skip(1).Take(5).Select((t, i) => (t, i + 1))) { <button type="button" @key="t.Path" @onclick="() => Start(i)" aria-label="Play @t.Title from here"><Cover ArtKey="@t.ArtKey" Class="square" /><span><b>@t.Title</b><small>@t.Artist</small></span></button> }
         </div>
     }
 </article>
 @code {
     [Parameter, EditorRequired] public FLACie.Core.Playlist Of { get; set; } = null!;
-    // the shuffled order is kept with the account, so coming back to the page finds the same cover
+    // the shuffled order is kept with the account, so coming back to the page finds the same songs
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Dictionary<string, int>> mixes = new();
     IReadOnlyList<Track> songs = []; (string?, int, long, int, object?) madeFor;
     Dictionary<string, int> Mixes => mixes.GetOrCreateValue(Session);

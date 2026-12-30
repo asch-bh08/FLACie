@@ -102,7 +102,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
     // the centre shows the result: the dial's own pick, else the tile or the song playing
     val centre: InfinityItem? = when (m) {
         is HomeTop.Middle.Picked -> if (m.tile.fromDial) null else InfinityItem(m.tile.key, m.tile.artKey ?: arts[m.tile.key], m.tile.title, m.tile.sub,
-            play = { playTile(app, m.tile) }, rows = m.tile.songs, open = {}, first = { m.tile.songs().let { l -> l.getOrNull(HomeTop.startIndex(m.tile, l)) } })
+            play = { playTile(app, m.tile) }, rows = m.tile.songs, open = {}, first = { m.tile.songs().let { l -> l.getOrNull(HomeTop.startIndex(m.tile, l)) } }, four = m.tile.four)
         is HomeTop.Middle.Now -> InfinityItem("now:" + m.track.path, if (onTheAir) com.ipodemu.library.LiveRadio.stationOf(m.track)?.favicon?.takeIf { it.isNotEmpty() } else m.track.artKey, m.track.title, m.track.artist,
             play = { if (inPlayer) app.player.toggle() else playFrom(app, m.track) }, rows = { emptyList() }, open = {}, first = { m.track.takeIf { !inPlayer } },
             station = if (onTheAir) com.ipodemu.library.LiveRadio.stationName(m.track) else null)   // (a station on the air has its own face here too, and stops)
@@ -175,7 +175,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
 
 private fun tileOf(i: InfinityItem, lists: List<InfinityItem>): HomeTop.Tile {
     val kind = if (lists.any { it.key == i.key }) "Playlist" else if (i.now) "Playing now" else "Quick pick"
-    return HomeTop.Tile(i.key, kind, i.title, i.sub, i.artKey, i.rows, play = i.play, shuffle = i.shuffle, fromDial = true)
+    return HomeTop.Tile(i.key, kind, i.title, i.sub, i.artKey, i.rows, play = i.play, shuffle = i.shuffle, fromDial = true, four = i.four)
 }
 
 /** One song pressed: its album goes on after it, without that song's own other versions (4j7); an album's own tile plays all of it. */
@@ -558,7 +558,10 @@ private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists
                     moods = moods.map { md -> md to once { com.ipodemu.library.HomeShelves.moodTracks(lib, md) } },
                     albumOf = { t -> albumOf(app, t) },
                 )
-                val g = HomeTop.grid(src, rnd)
+                val g = HomeTop.grid(src, rnd).map { t ->
+                    // a playlist: the four covers its own page shows (4y6)
+                    if (!t.key.startsWith("pl:")) t else { val four = com.ipodemu.library.SearchLayout.listCovers(t.songs()); HomeTop.Tile(t.key, t.kind, t.title, t.sub, four.firstOrNull(), t.songs, four = four) }
+                }
                 // the cover of a tile with none of its own: its first song's (worked out here, off the main thread)
                 g to g.associate { t -> t.key to (t.artKey ?: try { t.songs().firstNotNullOfOrNull { it.artKey } } catch (_: Exception) { null }) }
             } catch (e: Exception) { android.util.Log.w("FLACie", "Home picks failed", e); emptyList<HomeTop.Tile>() to emptyMap() }
@@ -594,7 +597,7 @@ private fun PickTile(p: HomeTop.Tile, art: String?, on: Boolean, onClick: () -> 
     val shape = RoundedCornerShape(12.dp)
     Column(Modifier.lively().width(HomeTop.pickWidth(androidx.compose.ui.platform.LocalConfiguration.current.fontScale).dp).clickable(onClick = onClick)
         .semantics(mergeDescendants = true) { contentDescription = p.kind + ": " + p.title + if (p.sub.isNotBlank()) ", " + p.sub else ""; selected = on; role = Role.Button }) {
-        ArtImage(art, Modifier.fillMaxWidth().aspectRatio(1f).border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape), thumb = true, corner = 12.dp)
+        ListCover(p.four, art, Modifier.fillMaxWidth().aspectRatio(1f).border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape), corner = 12.dp)
         KitTxt(p.title, KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, maxLines = 3, modifier = Modifier.padding(top = 6.dp))
         // what it is, right under its own name, as on the web (4m6)
         KitTxt(listOf(p.kind, p.sub).filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3, modifier = Modifier.padding(top = 2.dp))

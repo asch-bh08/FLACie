@@ -30,12 +30,12 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 700]] as const) {
     await expect(tri.locator('.odial-item .station-pic, .odial-item svg').first()).toBeAttached();
     await expect(tri.locator('.htri-sel-text.radio .htri-title')).not.toBeEmpty();
     // a press on a row turns the half circle to it and it goes on air
-    const second = rows.filter({ hasText: 'Lab' }).nth(1); const name = (await second.locator('b').textContent())!;
+    const label = await rows.filter({ hasText: 'Lab' }).filter({ visible: true }).last().getAttribute('aria-label') ?? '', second = tri.locator(`.htri-station[aria-label="${label}"]`);   /* (a phone shows the first six) */ const name = (await second.locator('b').textContent())!;
     await second.click();
     await expect(tri.locator('.htri-sel-text.radio .htri-title')).toHaveText(name, { timeout: 15_000 });
     await expect(second.locator('.htri-onair')).toContainText('ON AIR', { timeout: 20_000 });
     await noSideways(page);
-    await uncut(page, '.htri-station b, .htri-station small, .htri-sel-text.radio .htri-title, .htri-radio-acts span');
+    await uncut(page, '.htri-station b, .htri-station small, .htri-sel-text.radio .htri-title');
     // nothing lies over anything: name, buttons and list are clear of the half circle
     const low = await tri.locator('.odial-stage').evaluate(e => e.getBoundingClientRect().bottom), head = await tri.locator('.htri-sel-text.radio').evaluate(e => e.getBoundingClientRect().top);
     expect(head).toBeGreaterThanOrEqual(low - 2);

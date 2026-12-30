@@ -59,27 +59,10 @@
 .pl-main > ol.tracks:has(> li) { padding: 6px; }
 .pl-page .track { min-height: 60px; border-radius: 16px; }
 .pl-page .track:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.pl-page .track.now { background: color-mix(in srgb, var(--np-accent) 20%, transparent); }
 .pl-page .track-sub { font-size: 13px; }
 
-/* ---- tags: the Devices chip, an outlined round pill in the sans; coloured only where the colour means something ---- */
-.track-tag, .pl-page .track .pills .badge { display: none; }
-/* the source tag stays on every song (owner, 5 Dec: "…") */
-.pl-page .track .pills .badge.cloud, .pl-page .track .pills .badge.fmt.hires,
-.pl-page .track .pills .badge.jellyfin, .pl-page .track .pills .badge.nas, .pl-page .track .pills .badge.plex { display: inline-flex; }
-@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  /* on a phone the tag sits small after the artist (.track-src) instead, as on every other list */
-  .pl-page .track .pills .badge.jellyfin, .pl-page .track .pills .badge.nas, .pl-page .track .pills .badge.plex { display: none; }
-  .pl-page .track-src { border: 1px solid var(--i-line); border-radius: 999px; background: none; padding: 1px 8px; }
-}
-/* a song of an album that can be heard before its file is here (4l8): in the line under its name, in Streaming's blue */
-.track-hear { margin-right: 8px; color: #6db3ff; }
-:root[data-theme="light"] .track-hear { color: #1c4c8c; }
-.pref-nobadges .pl-page .track .pills .badge, .pref-nobadges .pl-page .track-tag { display: none !important; }
-.pl-page .track .pills .badge, .pl-page .track-tag, .pl-page .dl-tag { align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--i-line); border-radius: 999px;
+.pl-page .dl-tag { align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--i-line); border-radius: 999px;
   background: none; box-shadow: none; text-transform: none; font-family: var(--sans); font-size: var(--k-type-label); font-weight: 600; letter-spacing: .02em; line-height: 1.5; color: var(--dim); }
-.pl-page .track .pills .badge.fmt.hires, .pl-page .track-tag.hires { border-color: #ffc8578c; color: #ffc857; }
-.pl-page .track .pills .badge.cloud, .pl-page .track-tag.cloud { border-color: #6db3ff8c; color: #6db3ff; }
 /* the download state under the artist: green once it is here (a playing device's chip), the accent while it comes, red when it failed */
 .pl-page .dl-tag { display: inline-flex; align-self: flex-start; max-width: 100%; margin-top: 5px; overflow: hidden; border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent-text); }
 .pl-page .dl-tag.ok { border-color: #4ee0a18c; color: #4ee0a1; }
@@ -114,9 +97,6 @@
   .pl-hero .pl-tools .btn { gap: 5px; height: 44px; padding: 0 6px; border-radius: 22px; border-color: var(--pl-rim); background: var(--pl-glass);
     font-size: var(--k-type-label); width: 100%; }
   .pl-main > ol.tracks:has(> li) { padding: 4px; margin: 0 -4px; }
-  /* the tags move in front of the artist (the title keeps its room), as the phone app puts them */
-  .pl-page .track .pills { display: none; }
-  .pl-page .track-tag { display: inline-flex; vertical-align: 1px; margin-right: 7px; padding: 0 7px; font-size: var(--k-type-label); }
 }
 
 /* ---- the quieter actions as the phone's ToolSlot (owner, 26 Nov): equal rounded rectangles on the glass, the icon over its word, on every screen ---- */
@@ -173,8 +153,6 @@
 }
 
 /* the light theme: the same pills in darker inks that read on paper */
-:root[data-theme="light"] .pl-page .track .pills .badge.fmt.hires, :root[data-theme="light"] .pl-page .track-tag.hires { border-color: #b08a2a88; color: #6d4c00; }
-:root[data-theme="light"] .pl-page .track .pills .badge.cloud, :root[data-theme="light"] .pl-page .track-tag.cloud { border-color: #1c4c8c66; color: #1c4c8c; }
 :root[data-theme="light"] .pl-page .dl-tag.ok, :root[data-theme="light"] .pl-page .pl-rec-add:disabled { border-color: #17603b66; color: #17603b; }
 :root[data-theme="light"] .pl-page .dl-tag.bad { border-color: #9b1c1666; color: #9b1c16; }
 :root[data-theme="light"] .pl-hero .pl-cover { box-shadow: 0 18px 40px #1a171440; }

@@ -219,11 +219,11 @@ internal fun PageIcons(title: String, kind: String, art: String?, actions: List<
 
 /** The header's small buttons: an icon, its 40 dp ground only while it is [on]; the whole 48 dp takes the tap (4a6, 4e9). */
 @Composable
-fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) {
+fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, enabled: Boolean = true) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(FullPage.BOX_CORNER.dp)
     Box(modifier.lively().size(FullPage.ROUND.dp).semantics { role = Role.Button; contentDescription = description; if (on) stateDescription = "On" }
-        .clip(RoundedCornerShape(FullPage.ROUND_CORNER.dp)).clickable(onClick = onClick).padding(((FullPage.ROUND - FullPage.BOX) / 2).dp)
+        .clip(RoundedCornerShape(FullPage.ROUND_CORNER.dp)).clickable(enabled = enabled, onClick = onClick).padding(((FullPage.ROUND - FullPage.BOX) / 2).dp)
         .clip(shape).background(if (on) sc.accent.copy(alpha = .30f) else Color.Transparent).focusRing(shape),
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(22.dp), sc.onBg) }
 }

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
-process.env.SQUAD_BRANCH = 'shared'; process.env.SQUAD_SIGN = ''; const { land, pick } = await import('../land.mjs');
+process.env.SQUAD_BRANCH = 'shared'; process.env.SQUAD_SIGN = ''; const { land, phoneRun, pick } = await import('../land.mjs');
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(), put = (d, f, t) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); };
 function two(t) { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'land-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); git(d, 'init', '-q', '--bare', 'o.git');
   for (const n of ['a', 'b']) { if (n === 'b') git(d, '-c', 'core.autocrlf=false', 'clone', '-q', '-b', 'shared', 'o.git', 'b'); else { git(d, 'clone', '-q', 'o.git', 'a'); git(`${d}/a`, 'checkout', '-q', '-b', 'shared'); }
@@ -36,4 +36,11 @@ test('others land while the tests run, and another folder has fetched that alrea
   const { a, b, o } = two(t); put(b, 'docs/y.md', 'theirs\n'); git(b, 'add', '.'); git(b, 'commit', '-qm', 'theirs');
   put(a, 'squad/t/q.test.mjs', `import test from 'node:test'; import { execFileSync as x } from 'node:child_process'; test('t', () => { x('git', ['push', '-q', 'origin', 'shared'], { cwd: ${JSON.stringify(b)} }); x('git', ['fetch', '-q', 'origin'], { cwd: ${JSON.stringify(a)} }); });\n`);
   assert.equal(await land(['Mine', 'squad/t/q.test.mjs'], a), 0); assert.equal(git(o, 'log', '--format=%s', 'shared').replaceAll('\n', '|'), 'Mine|theirs|first');
+});
+test("GitHub's phone tests count only when green, and only for the very same phone code", async () => {
+  const trees = { aaa: 'T1', bbb: 'T2', HEAD: 'T1' }, g = ([c, x]) => c === 'rev-parse' ? { ok: x.split(':')[0] in trees, out: trees[x.split(':')[0]] ?? '' } : { ok: true, out: '' };
+  const ask = (sha, conclusion, name = 'run / phone unit tests') => async (p) => /jobs/.test(p) ? { jobs: [{ name: 'browser 1', conclusion: 'failure' }, { name, conclusion }] } : { head_sha: sha };
+  assert.equal((await phoneRun('1', g, ask('aaa', 'success'))).ok, true);
+  for (const [a, why] of [[ask('aaa', 'failure'), /failure/], [ask('aaa', null), /still going/], [ask('aaa', 'success', 'sizes'), /not in it/], [ask('bbb', 'success'), /another android/], [ask('ccc', 'success'), /another android/], [async () => { throw new Error('GitHub says 403'); }, /403/]]) { const r = await phoneRun('1', g, a); assert.equal(r.ok, false); assert.match(r.out, why); }
+  assert.equal((await phoneRun('x', g, ask('aaa', 'success'))).ok, false);
 });

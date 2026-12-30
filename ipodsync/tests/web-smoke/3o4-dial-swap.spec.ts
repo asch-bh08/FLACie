@@ -23,13 +23,14 @@ test('switching the dial tab never leaves the card empty', async ({ page }) => {
   await page.goto('/');
   const picks = page.locator('.htri-tabs [role=tab]', { hasText: 'Quick picks' });
   await expect(picks).toBeEnabled({ timeout: 20_000 });
-  await picks.click();
-  const spin = page.locator('.htri-spin');
-  await expect(spin).toHaveClass(/swap/);
-  // at the first frame the new dial is already half seen and three-quarters size
-  const start = await spin.evaluate(el => { const a = el.getAnimations()[0]; a.pause(); a.currentTime = 0; const cs = getComputedStyle(el); return { o: +cs.opacity, m: new DOMMatrix(cs.transform) }; });
+  // one that isn't open yet: without a playlist Quick picks is, and Radio stands beside it (4m1)
+  const other = page.locator('.htri-tabs [role=tab][aria-selected="false"]:enabled').first(); await expect(other).toBeVisible({ timeout: 20_000 });
+  // read in the page the moment it starts: on a slow machine it had ended before the test could ask (27 Dec)
+  await page.evaluate(() => document.addEventListener('animationstart', (e) => { const el = e.target as HTMLElement; if ((window as any).swapStart || !el.matches?.('.htri-spin.swap')) return; const a = el.getAnimations()[0]; a.pause(); a.currentTime = 0; const cs = getComputedStyle(el), m = new DOMMatrix(cs.transform); (window as any).swapStart = { o: +cs.opacity, a: m.a, b: m.b }; a.play(); }, true));
+  await other.click();
+  const start = await (await page.waitForFunction(() => (window as any).swapStart, null, { timeout: 15_000 })).jsonValue();
   expect(start.o).toBeGreaterThanOrEqual(0.45);
-  expect(Math.hypot(start.m.a, start.m.b)).toBeGreaterThanOrEqual(0.7);
+  expect(Math.hypot(start.a, start.b)).toBeGreaterThanOrEqual(0.7);
 });
 
 // The circle turns evenly under the finger (3o4, 26 Dec): no jump as the drag begins, none where going round takes over from going sideways, and no
@@ -45,7 +46,7 @@ for (const [w, h] of [[320, 640], [390, 844], [1440, 900]] as const) {
     await page.waitForTimeout(1500);
     await stage.scrollIntoViewIfNeeded();
     const box = (await stage.boundingBox())!;
-    const dial = () => stage.evaluate((el: any) => ({ p: el._odial.p as number, cx: el._odial.cx as number, cy: el._odial.cy as number, R: el._odial.R as number, cd: el._odial.cd as number }));
+    const dial = () => stage.evaluate((el: any) => ({ p: el._odial.p as number, cx: el._odial.cx as number, cy: el._odial.cy as number, R: el._odial.rx as number, cd: el._odial.cd as number }));
     const g = await dial(), at = (deg: number): [number, number] => [box.x + g.cx + g.R * Math.cos(deg * Math.PI / 180), box.y + g.cy + g.R * Math.sin(deg * Math.PI / 180)];
     // a straight swipe over the top, and round the right side from the top to under the middle and back up
     const across = Array.from({ length: 40 }, (_, i): [number, number] => [box.x + g.cx - 60 + i * 3, box.y + g.cd * .62]);

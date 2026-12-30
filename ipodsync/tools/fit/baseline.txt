@@ -36,7 +36,10 @@ text-clipped | span.radio-cover-name "The Exceedingly Long Name of a R" is cut b
 text-clipped | span.radio-cover-name "The Exceedingly Long Name of a R" is cut by span.radio-cover.has-art | words cut in this box: not yet repaired
 text-clipped | span.track-sub "The Exceedingly Long Name of a R" is cut by span.track-sub | words cut in this box: not yet repaired
 text-role | h1 is 22px here, 32px elsewhere | one role in two sizes: needs a choice of look
+text-role | h1.k-title is 32px here, 30px elsewhere | the artist page beside the folding header of 4x6: needs a choice of look
+text-role | h1.k-title is 52px here, 64px elsewhere | the artist page beside the folding header of 4x6: needs a choice of look
 text-role | h1.k-title is 76px here, 52px elsewhere | one role in two sizes: needs a choice of look
+text-role | h1.k-title is 79px here, 52px elsewhere | one role in two sizes: needs a choice of look
 text-role | p.sub is 15px here, 11px elsewhere | one role in two sizes: needs a choice of look
 text-role | span.track-title is 14px here, 15px elsewhere | one role in two sizes: needs a choice of look
 text-token | h2 is 21px, none of the app's text sizes | a heading size of its own: needs a choice of look
@@ -70,6 +73,7 @@ uneven-margin | the page's margin is #px left (div.cover) and #px right (div.cov
 uneven-margin | the page's margin is #px left (div.cover.k-row-cover) and #px right (button.pe-btn.pe-handle "Move Harbour #") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (h#.jam-title "Lab #") and #px right (h#.k-section "Listen together") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.hint.dl-intro "Everything the server fetched fo") and #px right (h# "Running now") | uneven page margin: needs a layout choice
+uneven-margin | the page's margin is #px left (div.cover) and #px right (span.track-time "#:#") | even by eye: the heart and the three dots stand at the end of each row, only words are counted
 uneven-margin | the page's margin is #px left (span.track-no "#") and #px right (span.track-time "#:#") | even by eye: the heart and the three dots stand at the end of each row, only words are counted
 uneven-margin | the page's margin is #px left (p.sub "# ALBUMS") and #px right (a.card "Brass Album #") | uneven page margin: needs a layout choice
 uneven-margin | the page's margin is #px left (p.sub "# ALBUMS") and #px right (a.card "H.N.I.C.") | uneven page margin: needs a layout choice

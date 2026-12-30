@@ -13,17 +13,15 @@ const size = async (page: Page, [, w, h, text]: typeof SIZES[0]) => {
 /** What is wrong with the marks drawn now: cut off, out of the window, on another drawing, or in other colours than the quality beside it. And how many there are. */
 const marks = (page: Page) => page.evaluate(() => {
   const wrong: string[] = []; let n = 0; const seen = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && (e as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
-  for (const m of document.querySelectorAll<HTMLElement>('.badge.jellyfin, .ls-from')) {
-    if (!seen(m)) continue; n++; const r = m.getBoundingClientRect(), row = m.closest('.track, .ls-chips, .pills')!.getBoundingClientRect();
+  for (const m of document.querySelectorAll<HTMLElement>('.s-lb-i')) {
+    if (!seen(m)) continue; n++; const r = m.getBoundingClientRect(), row = m.closest('.track, .ls-chips')!.getBoundingClientRect();
     if (r.left < -1 || r.right > innerWidth + 1 || r.right > row.right + 1) wrong.push(`cut: ${Math.round(r.left)}-${Math.round(r.right)} in ${Math.round(row.right)}`);
-    const q = [m.nextElementSibling, m.previousElementSibling].find((x) => x?.classList.contains('fmt') && seen(x)); if (!q) continue;
-    const a = getComputedStyle(m), b = getComputedStyle(q), k = q.getBoundingClientRect();
-    // in Now Playing the mark beside FLAC wears the cover's accent, light enough to read, on the label's own ground, never the label's near-white ink (4s6, 27 Dec evening)
-    let ink = b.color;
-    if (m.classList.contains('ls-from') && !q.classList.contains('hires')) { const p = document.createElement('span'); p.style.color = 'oklch(from var(--np-accent) max(l, .86) c h)'; m.parentElement!.append(p); ink = getComputedStyle(p).color; p.remove(); }
-    if (a.backgroundColor !== b.backgroundColor || a.color !== ink) wrong.push(`${q.textContent!.trim()}: mark ${a.color} on ${a.backgroundColor}, label ${b.color} on ${b.backgroundColor}`);
-    if (Math.abs(r.height - k.height) > 1) wrong.push(`${q.textContent!.trim()}: ${r.height} high beside ${k.height}`);
-    if (r.left < k.right - 1 && k.left < r.right - 1 && r.top < k.bottom - 1 && k.top < r.bottom - 1) wrong.push(`${q.textContent!.trim()}: the mark lies on the label`);
+    const label = m.parentElement!, q = m.nextElementSibling, l = label.getBoundingClientRect();
+    if (getComputedStyle(m).backgroundColor !== getComputedStyle(label).color) wrong.push(`${label.textContent!.trim()}: the mark's part is not in its label's colour`);
+    if (l.height - r.height > 2.5) wrong.push(`${label.textContent!.trim()}: ${r.height} high in ${l.height}`);
+    if (l.right > innerWidth + 1 || label.scrollWidth > label.clientWidth + 1) wrong.push(`${label.textContent!.trim()}: the label is cut`);
+    // (as laid out: a row that still comes in is tilted, and the boxes round two tilted parts always overlap, 29 Dec)
+    if (q && seen(q) && (q as HTMLElement).offsetLeft < m.offsetLeft + m.offsetWidth - 1) wrong.push(`${label.textContent!.trim()}: the mark lies on the word`);
   }
   return { n, wrong: [...new Set(wrong)] };
 });
@@ -35,7 +33,7 @@ test('song rows and Now Playing: the mark is whole and as its quality label, fro
   for (const s of SIZES) { await size(page, s); const m = await marks(page); await shot(page, `songs-${s[0]}`); console.log(`songs ${s[0]}: ${m.n} marks`); expect(m.wrong, `songs at ${s[0]}`).toEqual([]); if (s[1] >= 1024) expect(m.n).toBeGreaterThan(0); }
   await size(page, SIZES[4]);
   await page.goto('/artist/Hires%20Lab'); await page.waitForTimeout(1500); await page.getByRole('link', { name: /Lab Album/ }).first().click();
-  await page.locator('.tracks .track-main').first().click(); await page.getByRole('button', { name: 'Open Now Playing' }).click(); await expect(page.locator('.ls-chips > .ls-from')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(800);
+  await page.locator('.tracks .track-main').first().click(); await page.getByRole('button', { name: 'Open Now Playing' }).click(); await expect(page.locator('.ls-chips .ls-from')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(800);
   for (const s of SIZES) {
     await size(page, s); await expect.poll(async () => (await marks(page)).wrong, { message: `Now Playing at ${s[0]}`, timeout: 6000 }).toEqual([]);   // (its colours fade over to the new cover's, the mark a frame before or after the label, 27 Dec)
     await shot(page, `np-${s[0]}`); console.log(`now playing ${s[0]}: ${(await marks(page)).n} marks`);

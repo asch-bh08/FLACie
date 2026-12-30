@@ -1,5 +1,6 @@
 // The whole finish of a batch in one command (4r1): commit, newest shared branch, the tests that belong to what changed, push, asks closed.
-//   node squad/board/land.mjs "<message>" <file> [<file> ...] [--spec "a.spec.ts b.spec.ts"] [--unit "<dotnet filter>"] [--look "<what was seen, at which sizes>"] [--close "4x1 4x2"] [--dry]
+//   node squad/board/land.mjs "<message>" <file> [<file> ...] [--spec "a.spec.ts b.spec.ts"] [--unit "<dotnet filter>"] [--look "<what was seen, at which sizes>"] [--close "4x1 4x2"] [--phone-run <run id>] [--dry]
+//   --phone-run: on a PC without the Android tools, GitHub's phone unit tests count, when they were green on exactly this android/ folder.
 //   no files: what is committed already and not on the shared branch yet.   --dry: says what it would test, changes nothing.
 // Tests by themselves: a changed .mjs its own test, a changed phone file the unit test of its name. Changed web code wants --spec or --unit; words, colours and spacing only --look.
 // Playback, sign-in, saved data and security are never landed on a look alone. Red = nothing is pushed. Phone walks start by themselves after the push.
@@ -38,8 +39,21 @@ const job = (name, cmd, args, opts = {}) => new Promise((done) => {
   const end = (code) => done({ name, code, ok: code === 0, s: Math.round((Date.now() - at) / 1000), out }); p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('error', (e) => { out += e.message; end(1); }); p.on('close', end);
 });
 
+/** GitHub's phone unit tests of run `id` in place of this PC's: all of them green, on the very android/ folder that lands. */
+export async function phoneRun(id, git, ask = async (p) => { const r = await fetch(`https://api.github.com/repos/asch-bh08/FLACie/actions/runs/${p}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'check' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`GitHub says ${r.status}`); return r.json(); }) {
+  const no = (out) => ({ name: 'phone unit at GitHub', code: 1, ok: false, s: 0, out: `Error: ${out}` });
+  if (!/^\d+$/.test(id)) return no('--phone-run wants the number of a run');
+  try {
+    const [r, { jobs }] = await Promise.all([ask(id), ask(`${id}/jobs?per_page=50`)]), j = jobs.find((x) => /phone unit tests/.test(x.name));
+    if (j?.conclusion !== 'success') return no(`the phone unit tests of run ${id}: ${j ? j.conclusion ?? 'still going' : 'not in it'}`);
+    if (!git(['cat-file', '-e', `${r.head_sha}^{commit}`], { must: false }).ok) git(['fetch', '-q', 'origin', r.head_sha], { must: false });
+    const tree = (c) => { const t = git(['rev-parse', `${c}:android`], { must: false }); return t.ok ? t.out.trim() : ''; }, ran = tree(r.head_sha);
+    return ran && ran === tree('HEAD') ? { name: 'phone unit at GitHub', code: 0, ok: true, s: 0, out: '' } : no(`run ${id} tested another android/ folder than the one that lands`);
+  } catch (e) { return no(e.message); }
+}
+
 export async function land(argv, cwd = process.cwd()) {
-  const opt = {}, words = []; for (let i = 0; i < argv.length; i++) { const m = /^--(spec|unit|look|close)$/.exec(argv[i]); if (m) { opt[m[1]] = argv[++i] ?? ''; } else if (argv[i] === '--dry') opt.dry = true; else if (argv[i].startsWith('--')) throw new Refused(`what is ${argv[i]}?`); else words.push(argv[i]); }
+  const opt = {}, words = []; for (let i = 0; i < argv.length; i++) { const m = /^--(spec|unit|look|close|phone-run)$/.exec(argv[i]); if (m) { opt[m[1]] = argv[++i] ?? ''; } else if (argv[i] === '--dry') opt.dry = true; else if (argv[i].startsWith('--')) throw new Refused(`what is ${argv[i]}?`); else words.push(argv[i]); }
   const [message, ...files] = words, t0 = Date.now(); if (!message) throw new Refused('use: land.mjs "<message>" <file> ... [--spec ..] [--unit ..] [--look ..] [--close ..]');
   const top = gitIn(cwd)(['rev-parse', '--show-toplevel']).out.trim(), git = gitIn(top), up = `origin/${BRANCH}`, ids = (opt.close || '').split(/[\s,]+/).filter(Boolean);
   for (const i of ids) if (!ID.test(i)) throw new Refused(`${i} is not an ask`);
@@ -61,7 +75,8 @@ export async function land(argv, cwd = process.cwd()) {
   const jobs = []; if (plan.node.length) jobs.push(job('node', process.execPath, ['--test', '--test-reporter=tap', ...plan.node], { cwd: top }));
   if (plan.spec.length) jobs.push(job('web', process.execPath, ['squad/test/check.mjs', '--here', ...plan.spec], { cwd: top }));
   const heavy = async () => { const r = []; if (plan.unit) r.push(await job('unit', 'dotnet', ['test', 'tests/FLACie.Tests', '--filter', plan.unit, '-v', 'q'], { cwd: path.join(top, 'ipodsync') }));   // (one after the other: both take the whole PC)
-    if (plan.gradle.length) { const want = `:app:testDebugUnitTest ${plan.gradle.map((g) => `--tests ${g}`).join(' ')}`, f = await job('phone unit', process.execPath, ['squad/test/far.mjs', want], { cwd: top });   // (on the fastest PC that is on; far.mjs ends with 3 when there is none)
+    if (plan.gradle.length && opt['phone-run']) r.push(await phoneRun(opt['phone-run'], git));
+    else if (plan.gradle.length) { const want = `:app:testDebugUnitTest ${plan.gradle.map((g) => `--tests ${g}`).join(' ')}`, f = await job('phone unit', process.execPath, ['squad/test/far.mjs', want], { cwd: top });   // (on the fastest PC that is on; far.mjs ends with 3 when there is none)
       r.push(f.code !== 3 ? f : await job('phone unit', process.platform === 'win32' ? 'cmd' : './gradlew', [...(process.platform === 'win32' ? ['/c', '.\\gradlew.bat'] : []), '-q', ...want.split(' ')], { cwd: path.join(top, 'android') })); }
     return r; };
   const done = [...await Promise.all(jobs), ...await heavy()], red = done.filter((d) => !d.ok);

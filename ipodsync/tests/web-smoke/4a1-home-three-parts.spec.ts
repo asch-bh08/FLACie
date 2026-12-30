@@ -47,7 +47,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   await page.goto('/'); await setupDone(page);
   await expect(page.locator('.player')).toBeVisible({ timeout: 20_000 });
   await page.locator('.htri-dial .odial-item').nth(1).click();
-  await expect(page.locator('.htri-acts > :visible')).toHaveCount(6, { timeout: 10_000 });   // Shuffle, Play next, Play, Spin, See all, Playing now
+  await expect(page.locator('.htri-acts > :visible')).toHaveCount(5, { timeout: 10_000 });   // Shuffle, Play next, Spin, See all, Playing now (Play is on the cover, 4m3)
   await page.mouse.move(5, 400); const bad: string[] = [];
   for (const [w, h] of [[2560, 1300], [1920, 950], [1500, 900], [1440, 900], [1366, 768], [1280, 720], [1100, 800], [1024, 768], [768, 1024]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(900);
@@ -56,7 +56,8 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
     const off = await page.locator('.htri-tile .cover, .odial-item .cover, .odial-mid .cover').evaluateAll((l) => l.map((c) => { const n = c.querySelector('.cover-ph svg'); if (!n) return 0; const a = c.getBoundingClientRect(), b = n.getBoundingClientRect(); return Math.abs(a.top + a.height / 2 - b.top - b.height / 2); }));
     expect(Math.max(...off)).toBeLessThan(3);
     await page.screenshot({ path: `test-results/shots/4a1-${w}.png` });
-    if (w >= 1280 ? !(a.cards < a.dial && a.dial < a.mid) : !(a.dial < a.mid && a.cards === a.dial)) bad.push(`${w}: order ${a.cards} ${a.dial} ${a.mid}`);
+    // (4p0, 27 Dec: under 1280 too the half circle stands in the middle, so the cards under it begin further left)
+    if (w >= 1280 ? !(a.cards < a.dial && a.dial < a.mid) : !(a.dial < a.mid && a.cards <= a.dial)) bad.push(`${w}: order ${a.cards} ${a.dial} ${a.mid}`);
     if (w >= 1280 && (Math.abs(a.songs - a.tri) > 20 || /* (4i0: the last song's words are on the line, the foot of its row hangs under it; 4i0-home-one-line reads the words) */ Math.abs(a.tiles - a.tri) > 8)) bad.push(`${w}: not level: songs ${a.songs} cards ${a.tiles} block ${a.tri}`);
     if (w >= 1280 && a.below < 60) bad.push(`${w}: ${a.below} px of the rows below show`);
     if (a.spread > 1 || a.high < 53 || a.high > 78 || /* (4i0: up to 78 so that three songs end on the line; with 70 it was red whenever the picks were dealt that way, 25 Dec) */ a.rows < 3) bad.push(`${w}: ${a.rows} rows of ${a.high}, ${a.spread} uneven`);
@@ -79,17 +80,17 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   // (turned to, as a person would: playlists that tests before this one made stand in the half circle too, and it was round the back, 24 Dec)
   for (let i = 0; i < 20 && !(await empty.isVisible()); i++) { await page.locator('.htri-dial [data-odial]').press('ArrowRight'); await page.waitForTimeout(400); }
   await empty.click(); await expect(page.locator('.htri-none')).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator('.htri-acts > .primary:visible')).toBeDisabled(); await expect(page.locator('.htri-acts button:visible', { hasText: 'Shuffle' })).toBeDisabled();
-  await page.locator('.htri-dial .odial-item').nth(1).click(); await expect(page.locator('.htri-acts > :visible')).toHaveCount(6, { timeout: 10_000 });
+  await expect(page.locator('.htri-dial .odial-play')).toBeDisabled(); await expect(page.locator('.htri-acts button:visible', { hasText: 'Shuffle' })).toBeDisabled();
+  await page.locator('.htri-dial .odial-item').nth(1).click(); await expect(page.locator('.htri-acts > :visible')).toHaveCount(5, { timeout: 10_000 });
   // a low wide window with the menu open: too narrow for two columns, so one, and every button on its row inside it
   await page.setViewportSize({ width: 840, height: 525 }); await page.waitForTimeout(700);
   const tight = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(), acts = [...document.querySelectorAll('.htri-acts > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
     return { out: Math.max(...acts.map((r) => r.right)) - b('.htri-dial').right, rows: new Set(acts.map((r) => Math.round(r.bottom))).size, over: document.documentElement.scrollWidth - innerWidth }; });
   expect(tight.out).toBeLessThanOrEqual(1); expect(tight.rows).toBe(1); expect(tight.over).toBeLessThanOrEqual(1);
-  // 23 Dec: there is room, so every button says its word and a row's heart and menu are there without the mouse
+  // 4m3 (27 Dec): quiet icons without a word on them, each with its name for a screen reader and a tip; a row's heart and menu are there without the mouse
   await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(500); await page.mouse.move(5, 400);
-  const said = await page.locator('.htri-acts > :visible > span').evaluateAll((l) => l.map((e) => [e.textContent, e.getBoundingClientRect().width > 12 && e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === 'inline']));
-  expect(said.map((x) => x[0])).toEqual(['Shuffle', 'Play next', 'Play', 'Spin', 'See all', 'Playing now']); expect(said.every((x) => x[1])).toBe(true);
+  const said = await page.locator('.htri-acts > :visible').evaluateAll((l) => l.map((e) => [e.getAttribute('aria-label'), !!e.getAttribute('title') && Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) >= 44 && !(e.querySelector('span') as HTMLElement).offsetParent]));
+  expect(said.map((x) => x[0])).toEqual(['Shuffle', 'Play next', 'Spin', 'See all', 'Playing now']); expect(said.every((x) => x[1])).toBe(true);
   expect(Number(await page.locator('.htri-sel li.track:visible button[aria-label^="More for"]').first().evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(.5);
   // a narrow window, as the phone's Home: Play only on the cover, the songs and Shuffle either side of the name, two songs, the picks one row
   for (const w of [390, 360, 320]) {
@@ -97,7 +98,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
     const a = await look(page); console.log(w, JSON.stringify(a));
     expect([w, a.actRows, a.actsOver, a.page, a.spread <= 1, a.boxes.length, a.cards === a.dial]).toEqual([w, 1, false, true, true, 0, true]); expect(a.n).toBeLessThanOrEqual(12); expect(a.rows).toBe(2);
     const top = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(), t = b('.htri-title'), q = b('.htri-queue-btn'), s = b('.htri-sel-text .htri-shuf');
-      return { sides: q.right <= t.left && s.left >= t.right, tap: Math.min(q.width, q.height, s.width, s.height), plays: [...document.querySelectorAll('.htri-dial .odial-play, .htri-acts .primary')].filter((e) => (e as HTMLElement).offsetParent).length,
+      return { sides: q.right <= t.left && s.left >= t.right, tap: Math.min(q.width, q.height, s.width, s.height), plays: [...document.querySelectorAll('.htri-dial .odial-play')].filter((e) => (e as HTMLElement).offsetParent).length,
         tiles: new Set([...document.querySelectorAll('.htri-tile')].filter((e) => (e as HTMLElement).offsetParent).map((e) => (e as HTMLElement).offsetTop)).size, shelf: b('.home-hero ~ .shelf').top }; });
     console.log(w, JSON.stringify(top)); expect([w, top.sides, top.plays, top.tiles, top.tap >= 44]).toEqual([w, true, 1, 1, true]);
     // (the half circle may have turned to another list since the wide window: its own number)
@@ -118,7 +119,7 @@ test('4e8: the buttons under the half circle do what they say, for a pick and fo
   await page.goto('/'); await setupDone(page);
   const under = page.locator('.htri-acts.under'), title = page.locator('.htri-title');
   await under.locator('.htri-back-now').click({ timeout: 8000 }).catch(() => { });   // (the half circle may have taken the middle by itself, a moment after the page opens)
-  await expect(under.locator(':scope > *')).toHaveText(['Shuffle', 'Previous', /^(Pause|Play)$/, 'Next', 'Open player']);
+  await expect(under.locator(':scope > *')).toHaveText(['Shuffle', 'Previous', 'Next', 'Open player']);
   const was = await title.innerText(); await under.getByRole('button', { name: 'Next' }).click(); await expect(title).not.toHaveText(was, { timeout: 10_000 });
   // a random pick plays next: the first of what comes after the song that is on
   const tile = page.locator('.htri-tile:visible').first(); await tile.click(); await expect(under.getByRole('button', { name: 'Play next' })).toBeEnabled();

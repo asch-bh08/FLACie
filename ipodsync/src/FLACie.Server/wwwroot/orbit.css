@@ -156,10 +156,6 @@
 .guide-steps .k-btn-sm { grid-column: 3; grid-row: 1 / 3; }
 @media (max-width: 760px) { .guide-steps li { grid-template-columns: 36px 1fr; } .guide-steps .k-btn-sm { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 6px; } }
 
-/* The song that is playing stands out in every list (owner, 30 Nov, item 23): the row lit in the accent, a bar at its edge, the title in the accent */
-.tracks .track.now { position: relative; border-radius: var(--k-r-row, 16px); background: color-mix(in srgb, var(--accent) 14%, transparent) !important; }
-.tracks .track.now::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); }
-.tracks .track.now .track-main b, .tracks .track.now .track-title { color: var(--accent-text, var(--accent)) !important; }
 .pl-tools .fav-clear { margin-left: 8px; align-self: center; }
 
 /* Max beside the volume slider (owner, 30 Nov: "vibe moments"): a small mono word, lit in the accent while the volume is at max */
@@ -721,7 +717,6 @@ html:not(.old-playlist) .pl-page .menu.pl-menu { background: color-mix(in srgb, 
 html:not(.old-playlist) .pl-page .pl-main > ol.tracks:has(> li) { padding: 6px; }
 html:not(.old-playlist) .pl-page .track { border-radius: 14px; }
 html:not(.old-playlist) .pl-page .track:hover { background: color-mix(in srgb, var(--ink, #fff) 7%, transparent); }
-html:not(.old-playlist) .pl-page .track.now { background: color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent)) 45%, transparent); }
 html:not(.old-playlist) .pl-page .track .track-title { font-weight: 700; }
 /* mockup 14, "Cover and Play" (owner, 4 Dec: "14"): the cover beside the name, Play across the rest of the width under the name and the other
    buttons under Play; the four numbers under them across the card; then the songs straight away. The same on a PC, bigger. */
@@ -1167,19 +1162,21 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 /* the half circle: two tabs over it, Playlists first; a switch (a tab or a sideways swipe) turns the other set in */
 .htri-dial { display: flex; flex-direction: column; align-items: center; gap: 10px; touch-action: pan-y; }
 .htri-tabs { display: flex; gap: 8px; user-select: none; -webkit-user-select: none; }
-.htri-tabs button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 16px; background: none; color: var(--dim);
+.htri-tabs button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 16px; background: none; color: color-mix(in srgb, var(--ink) 18%, var(--dim));
   font: 600 15px var(--k-sans, system-ui, sans-serif); cursor: pointer; transition: background .25s, color .25s; }
 .htri-tabs button.on { background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--ink); }
 .htri-tabs button:disabled { opacity: var(--k-disabled); cursor: default; }
 .htri-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .htri-dial .odial { margin: 0; } .htri-dial .odial-chips { display: none; }
-.htri-dial .odial-stage { width: min(100%, 440px); aspect-ratio: 1 / .6; }
-.htri-dial .odial-stage:not(:has(.odial-item)) { aspect-ratio: 1 / .42; }   /* a new account: no covers round it yet */
+.htri-dial .odial-stage { width: min(100%, 620px); aspect-ratio: 1 / .765; }
+.htri-dial .odial-item { border-radius: 12%; } .htri-dial .odial-stage > .odial-mid { border-radius: 8%; }
+.htri-dial .odial-stage:not(:has(.odial-item)) { aspect-ratio: 1 / .55; }   /* a new account: no covers round it yet */
 .odial-stage > .odial-mid { top: var(--odial-top, 20%); transform: translateX(-50%); border-radius: 15%; box-shadow: 0 10px 24px #00000077; }
-.odial-play { display: grid; place-items: center; z-index: 2; }
-.odial-play-mark { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--accent); color: #111; box-shadow: 0 4px 14px #00000066; transition: transform .16s; }
+.odial-play { display: grid; place-items: end; padding: clamp(8px, 4%, 14px); z-index: 2; }   /* (in the corner, the cover stays in sight; 4v0) */
+.odial-play-mark { display: grid; place-items: center; width: clamp(48px, 26%, 64px); aspect-ratio: 1; border-radius: 50%; background: var(--accent); color: #111; box-shadow: 0 4px 14px #00000066; transition: transform .16s; }
 @media (hover: hover) { .odial-play:hover .odial-play-mark { transform: scale(1.06); } }
 .odial-play:active .odial-play-mark { transform: scale(.93); }
+.odial-play:disabled { cursor: default; } .odial-play:disabled .odial-play-mark { opacity: var(--k-disabled); transform: none; }   /* a playlist without songs */
 .htri-spin { width: 100%; display: flex; justify-content: center; animation: htri-spin-r .6s cubic-bezier(.18, .9, .22, 1) both; }
 .htri-spin.from-l { animation-name: htri-spin-l; }
 @keyframes htri-spin-r { from { transform: rotate(30deg) scale(.8); opacity: .5; } to { transform: none; opacity: 1; } }
@@ -1196,13 +1193,13 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-kind { color: var(--accent-text, var(--accent)); }   /* after the name, in the same line: no small words above big ones */
 .htri-title { margin: 0; max-width: 100%; font: 400 clamp(28px, 2.1vw, 34px)/1.08 var(--serif, serif); overflow-wrap: anywhere; text-wrap: balance; }
 .htri-sel-text small { font-size: 14px; color: var(--dim); overflow-wrap: anywhere; }
-/* one row, however many there are: a square with its word under it, as the phone app's (3z8; as pills the fifth fell onto a row of its own) */
+/* one row of quiet icons without a box, as under the name on the playlist, album and artist pages; Play is on the big cover (4m3, 27 Dec) */
 .htri-acts { display: flex; justify-content: center; gap: 4px; width: 100%; margin-top: 8px; }
-.htri-acts .ocap-act { flex: 0 1 70px; min-width: 0; flex-direction: column; justify-content: flex-start; gap: 5px; padding: 2px 0; border-radius: 16px; background: none; color: var(--ink);
+.htri-acts .ocap-act { flex: 0 0 48px; min-width: 0; flex-direction: column; justify-content: flex-start; gap: 5px; padding: 2px 0; border-radius: 16px; background: none; color: var(--ink);
   font-size: 12px; line-height: 1.2; text-align: center; text-decoration: none; white-space: normal; }
-.htri-acts .ocap-act > svg { flex: none; box-sizing: content-box; padding: 15px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 14%, transparent); transition: background .16s; }
-.htri-acts .ocap-act.primary > svg { background: var(--accent); color: #111; }
-@media (hover: hover) { .htri-acts .ocap-act:not(.primary):hover > svg { background: color-mix(in srgb, var(--ink) 24%, transparent); } }
+.htri-acts .ocap-act > svg { flex: none; box-sizing: content-box; padding: 12px; border-radius: 16px; background: none; transition: background .16s; }
+.htri-acts .htri-shuf.on > svg { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+@media (hover: hover) { .htri-acts .ocap-act:not(.on, :disabled):hover > svg { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
 .htri-list-head { margin: 4px 0 0; font: 600 13px var(--k-sans, system-ui, sans-serif); letter-spacing: .04em; color: var(--dim); }
 .htri-mid ol.tracks { margin: 0; }
 
@@ -1226,7 +1223,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-tile-title { font-size: 14px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 /* the last row's words end on one line: where both do not fit on it, whose it is stays and what it is goes (4i0; a screen reader hears both) */
 .htri-tile[data-short] :is(.htri-tile-kind, .htri-tile-dot) { display: none; }
-@media (min-width: 1280px) { .htri-tile-line { margin-top: auto; } }   /* (beside a name of two lines, too) */
+/* (the line stands right under its own name, also beside a name of two lines: 4m6) */
 /* a wide window's grid shows as many whole rows as fit (flacie.js marks the rest); until it has measured, and on a phone, twelve */
 .htri-tiles:not([data-fit]) .htri-tile:nth-child(n+13), .htri-tile[data-over] { display: none; }
 
@@ -1247,7 +1244,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
    on the left, the half circle in the middle. Low enough that the rows below show under it: flacie.js measures where the block starts (--tri-top),
    how many whole rows fit, and adds a little on a low window (--grow). Nothing in it scrolls by itself: Show all opens the whole list in the page */
 @media (min-width: 761px) {
-  .home-hero > .home-tri { --h: calc(clamp(384px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 200px), max(470px, 46vh)) + var(--grow, 0px));
+  .home-hero > .home-tri { --h: calc(clamp(384px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 182px), max(760px, 62vh)) + var(--grow, 0px));
     grid-template-columns: repeat(auto-fit, minmax(min(100%, max(290px, calc(50% - 15px))), 1fr)); gap: 20px 28px; }
   .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 24px); }
   .home-hero ~ .shelf:not(.shelf ~ .shelf) { margin-top: 26px; }
@@ -1259,17 +1256,16 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .home-tri.whole .htri-sel > ol.tracks { flex: none; }
   .htri-sel-text { padding: 0; gap: 4px; } .htri-sel-text .htri-title { font-size: clamp(24px, 1.9vw, 32px); }   /* (4i5: over its buttons, in the middle, as on the phone) */
   .htri-acts { justify-content: flex-start; margin-left: -6px; width: calc(100% + 6px); }
-  .htri-acts .ocap-act { flex-basis: 60px; }
   .htri-grid { grid-column: 1 / -1; }
   .htri-tiles { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); align-content: space-between; }
 }
 @media (min-width: 1280px) {
   /* (reading-flow: Tab and a screen reader go as the eye does, left to right) */
-  .home-hero > .home-tri { grid-template-columns: minmax(0, 1.1fr) clamp(360px, 27vw, 440px) minmax(0, 1fr); reading-flow: grid-columns; }
-  .htri-dial { grid-column: 2; grid-row: 1; align-self: stretch; } .htri-dial > .htri-acts { margin-bottom: var(--acts, 0px); }   /* its words end on the picks' last line (4i0, flacie.js); the room left over is shared above and under the half circle */
+  .home-hero > .home-tri { reading-flow: grid-columns; }
+  .htri-dial { grid-column: 2; grid-row: 1; align-self: stretch; } .htri-dial > .htri-acts { margin-bottom: var(--acts, 0px); }   /* its icons end on the picks' last line (4i0, flacie.js); the room left over is shared above and under the half circle */
   .htri-mid { grid-column: 3; grid-row: 1; }
   .htri-grid { grid-column: 1; grid-row: 1; height: var(--h); }
-  .htri-tiles { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(var(--cols, 4), var(--tile, minmax(0, 1fr))); justify-content: space-between; }
+  .htri-tiles { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
 }
 /* the greeting and the week's listening (4h5, 4i5): big on top of the songs beside the half circle, small on top of a phone's Home */
 .htri-hello { display: none; }
@@ -1284,7 +1280,8 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 }
 @media (min-width: 1280px) {
   /* the half circle takes what its name and buttons leave it, so all of it stays as high as the columns beside it (4i5) */
-  .htri-dial > .htri-spin { flex: 1 1 0; min-height: 168px; align-items: center; container-type: size; } .htri-dial > .htri-spin .odial-stage { width: min(100%, 440px, calc(100cqh / .6)); }
+  .htri-dial > .htri-spin { flex: 1 1 0; min-height: 168px; align-items: center; container-type: size; } .htri-dial > .htri-spin .odial-stage { width: 100%; aspect-ratio: auto; height: min(100cqh, calc(73.84cqw + 12px)); }
+  .htri-dial > .htri-spin .odial { height: 100%; justify-content: center; }
 }
 .htri-hi > span { display: none; } html[data-day="m"] .hi-m, html[data-day="a"] .hi-a, html:not([data-day="m"], [data-day="a"]) .hi-e { display: inline; }
 /* the songs in a column a third of the screen wide: the badges and the add button make way for the name (they pushed it to one letter a line);
@@ -1294,7 +1291,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-col .track-main { padding: 3px 4px 3px 0; }
 .htri-col .track-title { font-size: 14px; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
 .htri-col .track-sub { line-height: 1.25; white-space: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), #0000); mask-image: linear-gradient(90deg, #000 calc(100% - 16px), #0000); padding-right: 16px; }
-.htri-col .track-sub :is(.ts-album, .ts-year, .track-src) { display: none; }
+.htri-col .track-sub :is(.ts-album, .ts-year) { display: none; }
 /* a download on its way takes the artist's line, one that is done says nothing here */
 .htri-col .track .dl-tag.ok, .htri-col .track .dl-tag :is(.dl-dot, .dl-age), .htri-col .track-text:has(.dl-tag:not(.ok)) .track-sub { display: none; }
 .htri-col .track .dl-tag { margin-top: 0; white-space: nowrap; overflow: hidden; }
@@ -1403,25 +1400,23 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (hover: hover) { .htri-grid-head .k-btn-sm:hover { color: var(--ink); } }
 @media (min-width: 761px) {
   .htri-acts { gap: 6px; margin: 10px 0 0; width: 100%; }
-  .htri-acts .ocap-act { flex: 0 1 62px; font-size: 12px; line-height: 1.2; }
   .htri-acts .htri-queue-btn { display: none; }   /* (Show all, and the player's own) */
-  .htri-acts .ocap-act > svg { background: color-mix(in srgb, var(--ink) 9%, transparent); }
-  .htri-acts .ocap-act.primary > svg { background: var(--accent); }
-  /* 4e8: the picked one's buttons stand in one row under the half circle, Play the big one; beside it only its name and its songs */
+  /* 4e8: the picked one's buttons stand in one row under the half circle; beside it only its name and its songs */
   .htri-sel-text .htri-acts { display: none; }
-  .htri-dial:has(> .htri-acts.under) .odial-play-mark { display: none; }   /* 4i0: one Play is enough; a tap on the cover still plays */
-  .htri-acts.under { align-items: flex-end; justify-content: center; margin-top: 14px; }
-  .htri-acts.under .ocap-act { color: var(--dim); min-width: max-content; } .htri-acts.under .ocap-act:not(:disabled):is(:hover, :focus-visible, .primary, .on) { color: var(--ink); }
-  .htri-acts.under .ocap-act.primary { flex-basis: 72px; } .htri-acts.under .ocap-act.primary > svg { padding: 18px; border-radius: 20px; }
-  .htri-acts.under .htri-shuf.on > svg { background: var(--accent); color: #111; }
+  .htri-acts.under { align-items: center; justify-content: center; margin-top: 8px; } .htri-acts.under .ocap-act > span { display: none; }
 }
 @media (max-width: 760px) { .htri-acts.under { display: none; } }
-.htri-back-now small { font-size: inherit; }
-@media (min-width: 1340px) { .home-hero > .home-tri { column-gap: clamp(36px, 3.4vw, 72px); } }
-/* a small laptop: three even columns, and the name gets the room of the time */
-@media (min-width: 1280px) and (max-width: 1339px) { .home-hero > .home-tri { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; } .htri-col .track-time { display: none; }
-  .htri-acts.under { gap: 2px; } .htri-acts.under .ocap-act > svg { padding: 13px; } .htri-acts.under .ocap-act.primary { flex-basis: 60px; } .htri-acts.under .ocap-act.primary > svg { padding: 16px; } }   /* (six of them in 300 px) */
-@media (max-width: 1499px) { .htri-acts.under .htri-back-now small { display: none; } }   /* (one line each, or the pictures stand at two heights) */
+/* 4p0 (27 Dec): on a PC the half circle stands in the middle of the window, over the bar's Play, with the side menu open or shut. The page starts beside the
+   menu, so its own middle is half a menu too far right; the bar's Play is 2 px left of the window's middle (12 where its right side needs the room). The half
+   circle gives way until two picks fit beside it; under 1280 px they stand below, and the songs alone beside it */
+@media (min-width: 960px) and (orientation: landscape), (min-width: 1101px) {
+  .home-hero > .home-tri { --play: 2px; --between: 20px; --dial: clamp(300px, min(38vw, calc(100vw - 2 * var(--rail) - 492px - 2 * var(--between))), 860px); column-gap: var(--between);
+    grid-template-columns: calc(50% - var(--rail) / 2 - var(--play) - var(--between) - var(--dial) / 2) var(--dial) minmax(0, 1fr); }
+  .htri-dial { grid-column: 2; grid-row: 1; } .htri-mid { grid-column: 3; grid-row: 1; }
+}
+@media (min-width: 1005px) and (max-width: 1045px) and (orientation: landscape) { .home-hero > .home-tri { --play: 12px; } }
+@media (min-width: 1340px) { .home-hero > .home-tri { --between: 28px; } }
+@media (min-width: 1280px) and (max-width: 1599px) { .app:not(.collapsed) .htri-grid-head { gap: 0 4px; } .app:not(.collapsed) .htri-grid-head h2 { letter-spacing: -.02em; } .app:not(.collapsed) .htri-grid-head .k-btn-sm { padding-left: 0; font-size: var(--k-small); } }
 .htri-acts .ocap-act:disabled { opacity: var(--k-disabled); cursor: default; }
 @media (hover: hover) and (pointer: fine) {
   .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: .6; }
@@ -1434,26 +1429,28 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .htri-mid { margin-top: -6px; }
   .htri-sel-text > .htri-title { grid-area: 1 / 2; align-self: end; } .htri-sel-text > small { grid-area: 2 / 2; align-self: start; }
   .htri-acts { display: contents; }
-  .htri-acts .ocap-act.primary, .home-tri:not(.whole) .htri-more { display: none; }
+  .home-tri:not(.whole) .htri-more { display: none; }
   .htri-acts :is(.htri-queue-btn, .htri-shuf) { grid-row: 1 / 3; width: 48px; }
   .htri-acts .htri-queue-btn { grid-column: 1; } .htri-acts .htri-shuf { grid-column: 3; }
   .htri-acts :is(.htri-queue-btn, .htri-shuf) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .htri-acts :is(.htri-queue-btn[aria-expanded="true"], .htri-shuf.on) > svg { background: var(--accent); color: #111; }
+  .htri-acts .htri-queue-btn[aria-expanded="true"] > svg { background: color-mix(in srgb, var(--accent) 30%, transparent); }
   .htri-acts .htri-more { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 48px; font-size: 14px; text-align: left; }
-  .htri-acts .htri-more > svg { padding: 11px; }
   .home-tri:not(.whole) .htri-list-bar { display: none; }
   .htri-sel { gap: 6px; }
-  .htri-tiles { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
+  .htri-tiles { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
   .htri-tiles::-webkit-scrollbar { display: none; }
   .htri-tile { flex: 0 0 112px; scroll-snap-align: start; }
 }
 
 /* the radio in the half circle (4v0, mockup radio-home A): the picked station's name with Save and the Radio page under it, its stations where the songs are.
-   The wide window gives the half circle more of the room, and the rows that don't fit are not cut: they wrap out of sight */
+   The rows that don't fit are not cut: they wrap out of sight */
 .htri-sel-text.radio { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .htri-sel-text.radio > :is(.htri-title, small) { align-self: center; }
 .htri-radio-acts { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
-.htri-radio-acts .ocap-act { flex: 0 0 76px; min-height: 52px; text-decoration: none; }
+.htri-radio-acts .ocap-act { flex: 0 0 48px; min-width: 0; min-height: 48px; padding: 0; justify-content: center; border-radius: 14px; background: none; text-decoration: none; }   /* (quiet icons, as the songs' own; 4m3) */
+@media (hover: hover) { .htri-radio-acts .ocap-act:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
+/* a station's name stands under the half circle: on the pictures it lay under the Play button and the big cover */
+.odial .cover-station text { display: none; } .odial .cover-station > svg > g { transform: translateY(6px); }
 .htri-radio-acts .ocap-act.on { color: var(--accent); }
 .htri-radio { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .htri-all-radio { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--accent); font-weight: 650; text-decoration: none; }
@@ -1469,8 +1466,4 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (min-width: 761px) {
   .htri-mid > .htri-radio { flex: 1 1 0; min-height: 0; }
   .htri-radio-rows { flex: 1 1 0; min-height: 0; flex-wrap: wrap; overflow: hidden; }
-}
-@media (min-width: 1340px) {
-  .home-hero > .home-tri { grid-template-columns: minmax(0, 1fr) minmax(360px, 1.6fr) minmax(0, 1fr); }
-  .htri-dial > .htri-spin .odial-stage { width: min(100%, 560px, calc(100cqh / .6)); }
 }

@@ -55,14 +55,16 @@ for (const how of ['move', 'song', 'cut', 'gone'] as const) {
       await page.locator('.tracks .track-main').first().click(); await sounds(page, 1);
       line.reset();
       if (how === 'move') line.move('4g'); else if (how === 'song') expect(line.lose(), 'a connection with the song on it').toBeGreaterThan(0); else if (how === 'cut') line.cut(); else { line.signal(false); setTimeout(() => line.signal(true), 20_000); }
+      const asked: { at: number; from: string }[] = [], began = Date.now(); page.on('request', (r) => { if (/\/stream\?/.test(r.url()) && !/pre=1/.test(r.url())) asked.push({ at: Date.now() - began, from: r.headers()['range'] ?? 'all' }); });
       const t0 = Date.now(), log: string[] = []; let [prev] = await clock(page), still = 0, worst = 0, at = Date.now();
       while (Date.now() - t0 < 60_000) { await page.waitForTimeout(500); const c = await clock(page).catch(() => null); if (!c) { log.push(`${Date.now() - t0}: page away`); continue; } const now = Date.now(); if (c[0] <= prev + 0.01) still += now - at; else { worst = Math.max(worst, still); still = 0; } prev = c[0]; at = now; if ((now - t0) % 10_000 < 520) log.push(`${Math.round((now - t0) / 1000)}s:${c[0].toFixed(1)}${c[2] ? 'P' : ''}`); }
       worst = Math.max(worst, still); console.log(`${how}: longest silence ${worst} ms; ${log.join(' ')}`);
       // (no signal for 20 s: what was in hand plays, and the rest of those seconds is silent)
       expect(worst, 'silence').toBeLessThan({ move: 9_000, song: 9_000, cut: 5_000, gone: 20_000 }[how]);
       expect(still, 'and it plays at the end').toBeLessThan(2_000);
-      const songs = line.counted().paths.filter((p: string) => /\/stream\?/.test(p) && !/pre=1/.test(p)); console.log(`${how}: asked since ${songs.length}`);
-      if (how === 'move' || how === 'song') expect(songs.length, `opened again, not over and over: ${songs.join(' | ')}`).toBeLessThan(6);
+      // openings are counted, not requests: opened once in the middle of a FLAC the browser asks for up to nine pieces within two seconds to find the second (28 Dec); two openings are at least 5 s apart
+      const openings = asked.filter((a, i) => !i || a.at - asked[i - 1].at > 3_000).length, all = asked.map((a) => `${a.at} ${a.from}`).join(' | '); console.log(`${how}: opened again ${openings}; at (ms, what of it) ${all}`);
+      if (how === 'move' || how === 'song') { expect(openings, 'opened again').toBeGreaterThan(0); expect(openings, `opened again, not over and over; at (ms, what of it): ${all}`).toBeLessThan(3); }
     } finally { await page.close(); await line.close(); }
   });
 }

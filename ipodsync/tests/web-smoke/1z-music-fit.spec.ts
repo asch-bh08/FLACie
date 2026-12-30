@@ -71,7 +71,7 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
     });
 
-    test('an album: the page buttons on one row, all inside the page; on a phone the cover is beside the name', async ({ page }) => {
+    test('an album: the page buttons on one row, all inside the page; on a phone the name stands on the cover', async ({ page }) => {
       await live(page, '/albums');
       await page.locator('.grid .card').first().click();
       await page.waitForURL(/\/album\//); await page.waitForTimeout(2500);   // the buttons have fanned out and settled
@@ -83,10 +83,10 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       for (const n of ['Shuffle', 'Share', 'More']) await expect(row.getByRole('button', { name: n, exact: true })).toBeVisible();
       for (const b of btns) { expect(Math.abs(b.mid - btns[0].mid)).toBeLessThan(2); expect(b.right).toBeLessThanOrEqual(main.right); expect(b.left).toBeGreaterThanOrEqual(main.left); }
       if (w < 761) {
-        // the owner's picked look (21 Dec, 3k4): on a phone the cover sits on the left, beside the album's name, not in the middle above it
+        // the picked look K (4x6, 29 Dec): the cover fills the top of the page and the album's name stands on it, whole
         const cover = await box(page, '.detail-head .detail-cover'), head = await box(page, '.detail-head'), title = await box(page, '.detail-head h1');
-        expect(cover.left - head.left).toBeLessThan(24);
-        expect(title.left).toBeGreaterThanOrEqual(cover.right);
+        expect(cover.left).toBeLessThanOrEqual(head.left + 1); expect(cover.right).toBeGreaterThanOrEqual(head.right - 1);
+        expect(title.left).toBeGreaterThanOrEqual(head.left); expect(title.right).toBeLessThanOrEqual(head.right); expect(title.bottom).toBeLessThanOrEqual(cover.bottom);
       }
     });
 

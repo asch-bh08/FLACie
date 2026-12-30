@@ -17,6 +17,7 @@ export const WALK = /^[a-z0-9-]+-android\.mjs( [A-Za-z0-9 ,._=-]*)?$/;
 /** [files, the walks that look at them]: the closest walk first. The first row that knows a file is the one that counts, so the narrow rows stand above the wide ones. */
 export const SCREENS = [
   // Home
+  [/\/player\/HomeRadio\.kt$/, 'tuner home-short dial'],
   [/\/player\/(HomeTop\w*|SearchHello|Carousel|Infinity)\.kt$/, 'home-short dial look'],
   [/\/player\/HomeCover\.kt$/, 'home-cover home-short'],
   [/\/player\/HomeAll\w*\.kt$/, 'listen-again home-short'],

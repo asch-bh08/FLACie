@@ -66,7 +66,8 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
       return [...d.querySelectorAll('.odial-item')].filter((e) => {
         const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity < .3) return false;
         const r = e.getBoundingClientRect();
-        return r.left < -1 || r.right > innerWidth + 1 || (r.right > m.left + 8 && r.left < m.right - 8 && r.bottom > m.top + 8 && r.top < m.bottom - 8);
+        const behind = Math.max(0, Math.min(r.right, m.right) - Math.max(r.left, m.left)) * Math.max(0, Math.min(r.bottom, m.bottom) - Math.max(r.top, m.top)) / (r.width * r.height);
+        return r.left < -1 || r.right > innerWidth + 1 || behind > .2;   // (4v0: a corner of the two upper covers lies behind the big one, never more than a fifth)
       }).length;
     });
     expect(bad).toBe(0);
@@ -99,11 +100,10 @@ test('the half circle slides with a sideways drag, and the switch jumps to the p
   expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(false);
   // the tabs over the dial (since 12 Dec): the other set, and the middle says which it is
   const tabs = page.locator('.htri-tabs [role=tab]:not([disabled])');
-  if (await tabs.count() === 2) {
-    const other = page.locator('.htri-tabs [role=tab][aria-selected=false]');
-    const lists = /playlists/i.test((await other.textContent()) ?? '');
+  for (const [name, kind] of [['Quick picks', /quick pick|playing now/i], ['Radio', /radio|station|on air|live/i], ['Playlists', /playlist/i]] as const) {   // (Radio since 4m1)
+    const other = tabs.filter({ hasText: name }); if (!(await other.count())) continue;
     await other.click();
-    await expect(other).toHaveCount(1);
-    await expect(page.locator('.home-tri .htri-kind')).toHaveText(lists ? /playlist/i : /quick pick|playing now/i, { timeout: 5000 });
+    await expect(other).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.home-tri .htri-kind')).toHaveText(kind, { timeout: 5000 });
   }
 });

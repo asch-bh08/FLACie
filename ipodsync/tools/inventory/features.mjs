@@ -34,7 +34,7 @@ export const FEATURES = {
   ],
   'Home and suggestions': [
     ['Home', 'Quick picks, new picks, your mixes, recently added', 'page:/ + api:/api/recommend/home', 'screen:Home + ForYouUi: + HomeTopUi:"New picks'],
-    ['The carousel', 'A ring of covers you turn', 'Orbit:Play + OrbitDial:Quick picks', 'Infinity:"Quick picks + Carousel: '],
+    ['The carousel', 'A ring of covers you turn', 'Orbit:Play + OrbitDial:Quick picks', 'Infinity:"Spin to a random one + HomeTop:"Quick picks + Carousel: '],
     ['See all of a row', '', 'page:/all/{AllId}', 'screen:HomeAll'],
     ['Made for you', 'New mixes every day from what you play', 'page:/made/{Id} + api:/api/made + api:/api/recommend/mixes + job:ForYouService + job:VibeFillService', 'screen:Made'],
     ['Playlist suggestions', 'Songs that fit this playlist', 'PlaylistRecsSection:Refresh + api:/api/recommend/playlist', 'PlaylistRecsUi:Refresh'],

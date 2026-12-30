@@ -220,7 +220,8 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     val menuCtx = LocalContext.current
     val toggle: (String) -> Unit = { id -> pane = if (pane == id) "art" else id }
     // the DJ was asked for one of these pages ("show me the lyrics"): the side panel of a wide screen or the pane of a phone
-    LaunchedEffect(app.ui.djPart) { app.ui.djPart?.let { p -> tab = p; pane = p; app.ui.djPart = null } }
+    var askedPart by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(app.ui.djPart) { app.ui.djPart?.let { p -> if (NpView.simple(app.prefs)) askedPart = p else { tab = p; pane = p }; app.ui.djPart = null } }
     // which graph the visualisers' page is on (none = the wall), kept while the player is open
     val viz = rememberSaveable(saver = androidx.compose.runtime.saveable.Saver<VizPick, String>({ it.graph ?: "" }, { VizPick(it.ifEmpty { null }, true) })) { VizPick(null, true) }
     // Settings, "Cover colours in the player": off = the plain dark ground on every page, the lyrics' too
@@ -252,7 +253,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         LaunchedEffect(wide) { if (wide != wasWide) { if (wide) tab = PaneCarry.unfolded(pane, tab) else pane = PaneCarry.folded(tab); wasWide = wide } }
         if (NpView.simple(app.prefs)) {
             // 4u9 (29 Dec): the simple view, one page that scrolls
-            SimpleNowPlaying(snap, nav, t, palette, coloured, Modifier.calmGround(palette, coloured))
+            SimpleNowPlaying(snap, nav, t, palette, Modifier.calmGround(palette, coloured), askedPart) { askedPart = null }
         } else if (wide) {
             // the 50/50 view (owner, 4 Dec: "…"): the top bar across the whole
             // width above both halves (inside the left half it squeezed the song's place to "IB" and crowded the switch), the stage on the left
@@ -657,7 +658,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }), contentAlignment = Alignment.Center) {
             // a station's name stands here in red, so the cover has the room it took above the title (4t3, 27 Dec)
-            if (live) Column(horizontalAlignment = Alignment.CenterHorizontally) { StationTop(t); NpViewSwitch() } else
+            if (live) Column(horizontalAlignment = Alignment.CenterHorizontally) { StationTop(t); NpViewSwitchInBar() } else
             // 4u9 (29 Dec): the Simple / Full switch, the album's line beside it on a wide screen and over it on a phone
             {
                 val line: @Composable (Modifier) -> Unit = { m ->
@@ -668,8 +669,8 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
                         family = SleeveFonts.mono, size = 11f, color = Color.White, spacing = .14f, maxLines = 1,
                     )
                 }
-                if (wideTop) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f, fill = false)) { line(Modifier.padding(vertical = 7.dp)) }; NpViewSwitch() }
-                else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) { line(Modifier); NpViewSwitch() }
+                if (wideTop) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f, fill = false)) { line(Modifier.padding(vertical = 7.dp)) }; NpViewSwitchInBar() }
+                else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) { line(Modifier); NpViewSwitchInBar() }
             }
         }
         // a running sleep timer stays in sight: Options alone would hide it
@@ -749,16 +750,14 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             else if ((fit.chips && station == null || wide) && !signalShown(snap)) {
                 // its room is kept while the song's facts load, so nothing under it moves; each tag whole or not at all (fit check, 21 Dec)
                 WholeRow(Modifier.heightIn(min = 22.dp), gap = 8.dp) {
-                    // Streaming in blue for a song that isn't in the library yet
-                    if (t.source == com.ipodemu.library.TrackSource.CLOUD) SleeveChip(com.ipodemu.library.TapToEar.label(t), Color(0xCC12233B), Color(0xFF6DB3FF))
+                    // where it plays from and what it is, one label in two parts, as on a song's row (4u6): gold for Hi-Res, blue while it streams, any other in the cover's own tone (4s6)
+                    val away = t.source == com.ipodemu.library.TrackSource.CLOUD
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
-                    // gold for Hi-Res, any other quality in the cover's colours, FLAC too (4s6); Jellyfin's mark is in the cover's accent on the same ground, gold beside Hi-Res (4s6)
-                    val jf = t.source == com.ipodemu.library.TrackSource.JELLYFIN
-                    val ground = if (ai.hiRes) Kit.amber else p.tone.value
-                    val fg = if (ai.hiRes) Kit.onAmber else p.toneFg.value
-                    if (main.isNotEmpty()) QualityMark(buildAnnotatedString { append(main); if (ai.sampling.isNotEmpty()) withStyle(SpanStyle(color = fg.copy(alpha = .8f))) { append(" " + ai.sampling) } }, ground, fg)
-                    // where it plays from: Jellyfin's own mark, no word (4d2)
-                    if (jf) JellyfinChip(p.main.value, if (main.isEmpty()) p.tone.value else ground, ink = fg.takeIf { ai.hiRes && main.isNotEmpty() })
+                    val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else p.toneFg.value
+                    val ground = if (away) Color(0xFF12233B) else if (ai.hiRes) SleeveGold else p.tone.value
+                    if (away) SleeveLabel("cloud", com.ipodemu.library.TapToEar.label(t), if (com.ipodemu.library.TapToEar.known(t) != null) "" else main, q, ground, Color(0xFF14181A))
+                    else if (main.isNotEmpty() || t.source == com.ipodemu.library.TrackSource.JELLYFIN)
+                        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q, ground, if (ai.hiRes) Color(0xFF14181A) else ground)
                 }
             }
             }
@@ -816,10 +815,23 @@ internal fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.un
 @Composable
 private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg = bg, fg = fg)
 
-/** The quality's chip ("HI-RES 24-BIT / 48 KHZ"): the same look, words only (4j3), as on the web. */
+/** Hi-Res's ground on Now Playing: a dark gold, its words in the gold itself (as the web's). */
+private val SleeveGold = Color(0xFF423A28)
+
+/** Now Playing's one label (4u6): the sign of where it plays from in a part of its own in [q], the quality beside it, then [dim] where there is room for it whole. */
 @Composable
-private fun QualityMark(text: AnnotatedString, bg: Color, fg: Color) =
-    Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(bg) }) { FormatTag(text, bg = Color.Transparent, fg = fg) }
+private fun SleeveLabel(mark: String, main: String, dim: String, q: Color, ground: Color, signInk: Color) {
+    Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(ground) }) {
+        WholeRow(gap = 0.dp) {
+            // (a word of the label's own size gives the part its height)
+            Box(Modifier.drawBehind { drawRect(q) }.semantics { contentDescription = if (mark == "cloud") "Streaming" else "Playing from " + if (mark == "jf") "Jellyfin" else "your server" }, contentAlignment = Alignment.Center) {
+                FormatTag("\u00a0", Modifier.width(24.dp), bg = Color.Transparent); SourceSign(mark, signInk, 15.dp)
+            }
+            if (main.isNotEmpty()) FormatTag(main, bg = Color.Transparent, fg = q)
+            if (dim.isNotEmpty()) FormatTag(dim, bg = Color.Transparent, fg = q.copy(alpha = .8f))
+        }
+    }
+}
 
 // ---- the ring: the song's loudness round the play button -----------------------------------------------------------------
 

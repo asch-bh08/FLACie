@@ -68,7 +68,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   const tileInfo = await tiles.evaluateAll((ts) => ts.map((t) => {
     // (4i0: in the last row, where what it is and whose do not fit on one line, whose it is stays: that line is measured then)
     const c = t.querySelector('.cover')!.getBoundingClientRect(), k = t.querySelector(t.hasAttribute('data-short') ? '.htri-tile-sub' : '.htri-tile-kind') as HTMLElement, n = t.querySelector('.htri-tile-title') as HTMLElement;
-    return { kind: k?.textContent?.trim() ?? '', title: n?.textContent?.trim() ?? '', coverBottom: c.bottom, kindTop: k?.getBoundingClientRect().top ?? -1, titleTop: n?.getBoundingClientRect().top ?? -1 };
+    return { kind: k?.textContent?.trim() ?? '', says: t.querySelector('.htri-tile-kind')!.textContent!.trim(), title: n?.textContent?.trim() ?? '', coverBottom: c.bottom, kindTop: k?.getBoundingClientRect().top ?? -1, titleTop: n?.getBoundingClientRect().top ?? -1 };
   }));
   console.log('TILES', JSON.stringify(tileInfo.map((t) => t.kind + ': ' + t.title)));
   for (const t of tileInfo) {
@@ -80,7 +80,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
 
   // the dial: Playlists first (the account has playlists), Quick picks on the other tab; switching spins the dial in
   const tabs = tri.locator('.htri-tabs [role=tab]');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveText(['Playlists', 'Quick picks', 'Radio']);
   const pTab = tabs.filter({ hasText: 'Playlists' }), qTab = tabs.filter({ hasText: 'Quick picks' });
   await expect(pTab).toHaveAttribute('aria-selected', 'true');
   const dial = tri.locator('.htri-dial .odial');
@@ -98,8 +98,8 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   // a sideways swipe on the tabs goes back to Playlists
   await page.waitForTimeout(1000);
   const tb = (await tri.locator('.htri-tabs').boundingBox())!;
-  await page.mouse.move(tb.x + tb.width * 0.8, tb.y + tb.height / 2); await page.mouse.down();
-  for (let i = 1; i <= 8; i++) { await page.mouse.move(tb.x + tb.width * (0.8 - i * 0.07), tb.y + tb.height / 2); await page.waitForTimeout(15); }
+  await page.mouse.move(tb.x + tb.width * 0.2, tb.y + tb.height / 2); await page.mouse.down();
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(tb.x + tb.width * (0.2 + i * 0.07), tb.y + tb.height / 2); await page.waitForTimeout(15); }
   await page.mouse.up();
   await expect(pTab).toHaveAttribute('aria-selected', 'true', { timeout: 5000 });
 
@@ -111,9 +111,9 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await tiles.nth(at).click();
   await expect(page).toHaveURL(/\/(\?.*)?$/);
   await expect(midTitle).toHaveText(tileInfo[at].title, { timeout: 5000 });
-  await expect(tri.locator('.htri-kind')).toHaveText(new RegExp(tileInfo[at].kind, 'i'));
+  await expect(tri.locator('.htri-kind')).toHaveText(new RegExp(tileInfo[at].says, 'i'));
   await expect(tiles.nth(at)).toHaveAttribute('aria-pressed', 'true');
-  for (const word of [/^Play$/, 'Shuffle']) await expect(tri.locator('.htri-acts button:visible', { hasText: word })).toBeVisible();
+  await expect(tri.locator('.htri-dial .odial-play')).toBeVisible(); for (const word of ['Shuffle']) await expect(tri.locator('.htri-acts button:visible', { hasText: word })).toBeVisible();
   // an album, a playlist or a mix lists its songs (TrackList's rows)
   const listed = tileInfo.findIndex((t) => /album|playlist|mix|mood/i.test(t.kind));
   if (listed >= 0) { await tiles.nth(listed).click(); await expect(mid.locator('ol.tracks li.track').first()).toBeVisible({ timeout: 5000 }); }
@@ -121,7 +121,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await page.screenshot({ path: 'test-results/home-three-1600-picked.png' });
 
   // Play from the middle starts it
-  await tri.locator('.htri-acts > .primary:visible').click();
+  await tri.locator('.htri-dial .odial-play').click();
   await expect.poll(() => page.evaluate(() => (window as any).flacie.playing()), { timeout: 15_000 }).toBe(true);
 });
 
@@ -135,7 +135,7 @@ test('what is playing fills the middle until something is picked', async ({ page
   const kinds = await tiles.locator('.htri-tile-kind').allTextContents();
   const song = kinds.findIndex((k) => /album|playlist|mix|mood/i.test(k));
   await tiles.nth(song >= 0 ? song : 0).click();
-  await tri.locator('.htri-acts > .primary:visible').click();
+  await tri.locator('.htri-dial .odial-play').click();
   await expect.poll(() => page.evaluate(() => (window as any).flacie.playing()), { timeout: 15_000 }).toBe(true);
   const close = page.getByRole('button', { name: 'Close Now Playing' });
   if (await close.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) { await close.click(); await page.waitForTimeout(1000); }

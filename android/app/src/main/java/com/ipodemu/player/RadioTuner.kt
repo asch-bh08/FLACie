@@ -121,7 +121,7 @@ internal fun stationOn(current: Track?, breakOn: Track?): Track? = current?.take
 /** What stands over the station's name. */
 internal fun airWord(playing: Boolean, onBreak: Boolean, ending: Boolean, still: String = "STOPPED"): String =
     if (!playing) still else if (!onBreak) "ON AIR" else if (ending) "MUSIC’S BACK" else "AD BREAK"
-private fun songLine(title: String, artist: String) = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" · ")
+internal fun songLine(title: String, artist: String) = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" · ")
 /** The song on air of the station playing, once it has said one. */
 internal fun airLine(app: App): String = app.player.onAir?.takeIf { app.player.onAirPath == app.player.current?.path }?.let { songLine(it.title, it.artist).ifEmpty { it.says.orEmpty() } }.orEmpty()
 

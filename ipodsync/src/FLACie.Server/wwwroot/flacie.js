@@ -1587,7 +1587,7 @@ window.flacie = (() => {
     const d = y - lastY, b = document.querySelector(".x-bar");
     if (!b) { lastY = y; return; }
     if (Math.abs(d) < 8) return;
-    b.classList.toggle("away", d > 0 && y > 160); lastY = y;
+    b.classList.toggle("away", d > 0 && y > 160 && !b.querySelector(".dd-menu:not(.m-ghost)")); lastY = y;   // (not while one of its lists is open: the bar took it off the screen with it, 3f7)
   }, { passive: true });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef && !outside && !document.querySelector(".dj-pop, .inv-pop")) window.flacie.npBack(); });   // (an open pop-up closes first: watchOutside)
   // keyboard shortcuts for the player: Space play/pause, Left/Right seek 5 s, N next, P previous. Ignored while typing and on controls that use the key themselves.
@@ -3070,6 +3070,7 @@ window.flacie = (() => {
     },
     ddPlace(root) {
       const menu = root && root.querySelector(".dd-menu"); if (!menu) return;
+      root.closest(".x-bar")?.classList.remove("away");   // (opened while the bar was just sliding away: it comes back, or it takes the list along)
       menu.classList.remove("up", "right"); menu.style.maxHeight = "";
       const r = root.getBoundingClientRect(), h = Math.min(menu.scrollHeight, 240), below = innerHeight - r.bottom - 12, above = r.top - 12;
       const up = below < h && above > below; if (up) menu.classList.add("up");
@@ -4032,32 +4033,35 @@ addEventListener("dragstart", (e) => {
 // it keeps up with the pointer; where it stops is told to the page (Settled), which changes the big cover. A drag sideways or round slides them; on a
 // touch screen up and down stay the page's scroll. It settles cover by cover, never moves on its own, and the arrow keys turn it a cover at a time.
 (() => {
-  // 40 degrees between covers: two each side of the top
-  const STEP0 = Math.PI * 2 / 9, VIS0 = 2.6;
+  // 45 degrees between covers: two each side of the top, the outer ones level with the big one's middle
+  const STEP0 = Math.PI / 4, VIS0 = 2.6;
   const wrap = (o, n) => { o = ((o % n) + n) % n; return o >= n / 2 ? o - n : o; };
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dials = new Set();
   function lay(d) {
     const W = d.stage.clientWidth, H = d.stage.clientHeight; if (!W || !H) return;
     const n0 = d.stage.querySelectorAll(".odial-item").length;
-    const cd = Math.max(48, Math.min(96, W * .155)), R = W / 2 - cd * .6;
-    d.cd = cd; d.R = R; d.cx = W / 2; d.cy = R + cd * .62;
-    d.S = W * .37; d.step = STEP0;
+    // the big one takes half the width, or what the height leaves it; the covers round it .42 of that (4v0, 28 Dec: small covers stood in a wide, empty column). The phone's DialLayout.arc is the same
+    const S = n0 ? Math.min(W * .52, (H - 12) / 1.42) : Math.min(W * .52, H - 12), cd = S * .42, y0 = n0 ? Math.max(0, (H - S - cd - 12) / 2) + cd + 12 : 8;
+    d.cd = cd; d.S = S; d.cx = W / 2; d.cy = y0 + S / 2; d.step = STEP0;
+    d.rx = Math.min(W / 2 - cd / 2 - 3, S / 2 + cd * .72); d.ry = S / 2 + cd * .5 + 8;
     // few covers: one that turns past the end comes in at the other, so it is faded out by the time it jumps there
     d.vis = Math.min(VIS0, n0 % 2 ? n0 / 2 : n0 / 2 + .3);
     d.items = [...d.stage.querySelectorAll(".odial-item")]; d.n = d.items.length;
     for (const el of d.items) { el.style.width = d.cd + "px"; el.style.height = d.cd + "px"; }
     d.stage.style.setProperty("--odial-s", d.S + "px");
-    d.stage.style.setProperty("--odial-top", (n0 ? cd * 1.3 : 8) + "px");
+    d.stage.style.setProperty("--odial-top", y0.toFixed(1) + "px");
     d.dirty = true;
   }
+  // (fuller than a circle: the covers go round the big one's corners)
+  const bend = (v) => Math.sign(v) * Math.pow(Math.abs(v) < 1e-9 ? 0 : Math.abs(v), .55);
   function draw(d) {
     const n = d.n; if (!n) return;
     d.items.forEach((el, k) => {
       const STEP = d.step || STEP0, VIS = d.vis || VIS0;
-      const o = wrap(k - d.p, n), a = -Math.PI / 2 + o * STEP, f = Math.min(1, Math.abs(o) / VIS);
+      const o = wrap(k - d.p, n), far = Math.max(0, Math.abs(o) - 2), a = Math.max(-2, Math.min(2, o)) * STEP, f = Math.min(1, Math.abs(o) / VIS);
       const op = Math.max(0, Math.min(1, (VIS - Math.abs(o)) / .3));   // (the ones at the ends fade as they turn away)
-      el.style.transform = `translate(${(d.cx + d.R * Math.cos(a) - d.cd / 2).toFixed(1)}px,${(d.cy + d.R * Math.sin(a) - d.cd / 2).toFixed(1)}px) scale(${(1.12 - Math.min(3, Math.abs(o)) * .16).toFixed(3)})`;
+      el.style.transform = `translate(${(d.cx + d.rx * bend(Math.sin(a)) - d.cd / 2).toFixed(1)}px,${(d.cy - d.ry * bend(Math.cos(a)) + far * d.cd * .7 - d.cd / 2).toFixed(1)}px) scale(${(1 - Math.min(1, far) * .3).toFixed(3)})`;
       el.style.opacity = op.toFixed(3); el.style.zIndex = String(30 - Math.round(f * 10));
       el.style.visibility = op < .03 ? "hidden" : "visible"; el.tabIndex = op < .5 ? -1 : 0;
     });
@@ -4852,7 +4856,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   };
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
-  let watched = null, fitted = "", extra = 0, sized = null;
+  let watched = null, fitted = "", extra = 0, sized = null, chosenFor = 0;   // (chosenFor: the height the picks were laid out for)
   const room = new ResizeObserver(() => soon());
   const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
   const level = t => {
@@ -4899,14 +4903,21 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   // the last words of every column on one line (4i0, 24 Dec): the picks' last line, what the buttons are called, and who sings the last song
   const foot = t => {
     if (!matchMedia("(min-width: 761px)").matches || t.classList.contains("whole")) return;
-    const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act > span"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
-    const labels = () => Math.max(...words.map(ink)); let line = words.length ? labels() : 0;
+    const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
+    const labels = () => Math.max(...words.map(b => low(b) - (b.offsetHeight - 24) / 2));   // (the icon's own foot: it stands in a button of 48 px, 4m3)
+    let line = words.length ? labels() : 0;
     if (matchMedia("(min-width: 1280px)").matches) {
-      const lines = seen(".htri-tile-line"); if (!lines.length) return; const put = () => { line = Math.max(...lines.map(ink)); return words.length ? labels() - line : 0; };
+      if (!seen(".htri-tile-line").length) return; const put = () => { line = Math.max(...seen(".htri-tile-line").map(ink)); return words.length ? labels() - line : 0; };
       t.style.setProperty("--acts", put() + "px");
       // on a low window the half circle is as small as it gets, so the room under the buttons did not lift them: the block grows by what is left (1280x720, 24 Dec)
       // (once was not always enough: half of it went over the half circle and the words stood 3 px under the line, 25 Dec)
       for (let i = 0, left = put(); left > .5 && i < 5; i++, left = put()) t.style.setProperty("--grow", Math.ceil((parseFloat(t.style.getPropertyValue("--grow")) || 0) + left) + "px");
+      // the block that grew has room for other rows: two rows of picks were pulled up to 84 px apart in it (4m6, 27 Dec)
+      const tiles = t.querySelector(".htri-tiles");
+      if (tiles.clientHeight > chosenFor + 8) {
+        const had = parseFloat(t.style.getPropertyValue("--grow")) || 0, high = tiles.clientHeight, more = cover(tiles, high);
+        if (more > 0) t.style.setProperty("--grow", Math.ceil(had + more) + "px"); put();
+      }
     }
     if (!last || !line) return;
     const text = [...last.querySelectorAll(".track-title, .track-sub, .dl-tag")].filter(x => x.offsetParent && x.offsetHeight).at(-1) ?? last, list = last.parentElement, at = parseFloat(list.style.getPropertyValue("--row")) || last.offsetHeight, own = rows.length;
@@ -4920,7 +4931,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const cover = (tiles, h) => {
     const every = [...tiles.children], key = [tiles.clientWidth, Math.round(h), tiles.textContent].join("|");
     if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
-    fitted = key; tiles.setAttribute("data-fit", "");
+    fitted = key; chosenFor = h; tiles.setAttribute("data-fit", "");
     // a pick with a very long name made the whole block taller and pushed the rows below off a small laptop (23 Dec): it waits for the next deal
     // while enough others were dealt. The same when such a name leaves one row only, with a hole under it
     const hole = () => { const t = all.filter(x => !x.hasAttribute("data-over")); return h - Math.max(...t.map(x => x.offsetTop + x.offsetHeight)) + t[0].offsetTop; };
@@ -4937,26 +4948,26 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const layout = (tiles, all, h) => {
     const w = tiles.clientWidth;
     for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
-    tiles.style.removeProperty("--tile");
-    let best = null; const gap = 14;
-    for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 104)); c++) {
+    // rows that far apart no longer look like one block: over 26 px more than usual, one row more is better (two rows stood 100 px apart at 1440x900, 4m6)
+    let best = null; const gap = 14, wider = (d) => d <= 26 ? d : 26 + (d - 26) * 10;
+    for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 142)); c++) {   // (a third column only where every cover stays 130 px or more: at 95 px they were small in a big room, 4v0)
       tiles.style.setProperty("--cols", c);
       const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
       for (let r = 1, used = 0; r * c <= all.length; r++) {
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
-        // a little too tall: the covers a little smaller, the room between them a little wider (never under 92 px)
-        const spare = h - used, side = (w + 12) / c - 12, less = Math.max(0, Math.min(side - 92, side * .3, -spare / r)), over = Math.max(0, -spare - less * r);
-        const cost = (spare < 0 ? less * c / (c - 1) + (over ? 60 + over * 2 : 0) : r === 1 ? spare * 1.5 : spare / (r - 1)) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
-        if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over, side: Math.floor((side - less) * 10) / 10 };
+        // too tall: the block grows by what is missing. The covers were made smaller than their columns, down to 92 px with 55 between them (4m6, 26 Dec)
+        const spare = h - used, over = Math.max(0, -spare);
+        const cost = (spare < 0 ? over : r === 1 ? spare * 4 :   /* one row over a hole is the last choice (1280x720, 4v0) */ wider(spare / (r - 1))) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
+        if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over };
         if (spare < 0) break;
       }
     }
-    shown = best; tiles.style.removeProperty("--tile"); if (!best) { tiles.style.removeProperty("--cols"); return 0; }
-    tiles.style.setProperty("--tile", best.side + "px");
+    shown = best; if (!best) { tiles.style.removeProperty("--cols"); return 0; }
     tiles.style.setProperty("--cols", best.c); all.forEach((x, i) => x.toggleAttribute("data-over", i >= best.n));
     // (a smaller cover can wrap its name onto one more line)
     // (where the covers end once they stand still: scrollHeight counts them as they grow in, and left a hole or ran into the row below)
-    for (const x of all.slice(best.n - best.c, best.n)) { const l = x.querySelector(".htri-tile-line"); if (l?.children.length > 1 && l.offsetHeight > 20) x.setAttribute("data-short", ""); }
+    // (the last row; every row where the block has to grow for them: at 1280x720 three rows of two-line names pushed the next heading out of the window, 4v0)
+    for (const x of all.slice(best.over ? 0 : best.n - best.c, best.n)) { const l = x.querySelector(".htri-tile-line"); if (l?.children.length > 1 && l.offsetHeight > 20) x.setAttribute("data-short", ""); }
     const seenTiles = all.slice(0, best.n), first = seenTiles[0].offsetTop, end = Math.max(...seenTiles.map(x => x.offsetTop + x.offsetHeight));
     return Math.max(0, end - first - h);
   };

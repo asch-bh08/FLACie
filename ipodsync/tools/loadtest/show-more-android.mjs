@@ -112,7 +112,8 @@ async function main() {
   // 2. Radio's stations
   async function radio(size) {
     check(`${size}, Home opens`, await tapNav('Home'));
-    const strip = await reach((u) => u.find((x) => /^Radio\. /.test(label(x)) && inSight(x)), 12); if (strip) tapNode(strip); await sleep(4000); step(`${size}-2-radio`);
+    // (Home's Radio tab, then the way to the page beside the station's name; no strip any more, 4m1)
+    for (const re of [/^Radio$/, /^The Radio page$/]) { const x = await reach((u) => u.find((n) => re.test(label(n)) && inSight(n)), 12); if (x) tapNode(x); await sleep(3000); } step(`${size}-2-radio`);
     const b = await reach((u) => u.some((x) => /Lab Wave \d/.test(label(x))) ? u.find((x) => MORE.test(label(x)) && inSight(x)) : null, 40);
     if (!check(`${size}, Radio: the stations end in a button`, b && whole(b), b ? label(b) : 'no button')) return;
     const was = label(b); tapNode(b); await sleep(1800);

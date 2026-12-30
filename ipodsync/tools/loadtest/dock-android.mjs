@@ -54,7 +54,8 @@ const isNp = (u) => !!u && (has(u, 'Lyrics') || has(u, 'Up next') || u.some((x) 
 const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || /Open Now Playing\. Hold/.test(x.desc || ''));
 // the bar (its Next button at the bottom), and putting it away: a swipe off the screen (owner, 7 Dec: the ✕ became a swipe)
 const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
-const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
+// (450 ms: at 140 GitHub's emulator passed one or two moves on, the bar had come a quarter of the way and sprang back, as it should; the film shows it, 28 Dec)
+const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 450`);
 async function playSong(nth) {
   // (paused first: the chip's rolling name kept the screen from ever coming to rest, so on a slow machine no row was read, nothing was tapped and the queue just went on by itself; 28 Dec)
   for (let i = 0; i < 4 && mediaSession().state === 3; i++) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); }

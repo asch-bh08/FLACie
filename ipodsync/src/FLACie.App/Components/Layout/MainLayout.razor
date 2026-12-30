@@ -8,6 +8,7 @@
 <div class="app @(collapsed ? "collapsed" : "") @(AtHome ? "at-home" : "") frame-@(Frame.Type.ToString().ToLowerInvariant())">
     <TopBar Full="false" MenuOpen="false" OnMenu="Burger" />
     <nav class="rail" aria-label="Main" id="main-rail">
+        <AdminLink Mark="true" />
         @* design I: a short menu. Search holds what Explore was (browse when nothing is typed), Import is on Playlists, Downloads is in the Dashboard (administrators) *@
         @* on a phone the bottom bar is these four, wide and worded; the groups below go into the account menu (owner, overhaul 9 Nov: fewer icons, with words) *@
         @* ONE APP part 10: the same five places as the phone's tabs, first on a PC and the whole bottom bar on a phone-width window: Home, Search,

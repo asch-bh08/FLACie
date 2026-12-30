@@ -78,11 +78,11 @@ async function jellyfin(name, must = true) {
   const at = pixels(), chip = at(m), ground = most(chip), ink = chip.filter((p) => contrast(p, ground) > 2).sort((a, b) => contrast(b, ground) - contrast(a, ground)), solid = ink.slice(0, Math.ceil(ink.length / 2));
   const colour = [0, 1, 2].map((i) => solid.map((p) => p[i]).sort((a, b) => a - b)[solid.length >> 1] ?? 0);
   check(`${name}: the mark reads on its ground`, solid.length > 10 && contrast(colour, ground) >= 4.3, `${colour} on ${ground}, ${contrast(colour, ground).toFixed(1)} to 1`);
-  const play = u.filter((x) => /^(Play|Pause)$/.test(label(x))).sort((a, b) => b.w * b.h - a.w * a.h)[0], theme = play ? most(at(play, .6)) : null, c = hsl(colour), t = theme && hsl(theme);
-  check(`${name}: the mark wears the Play button's colour`, !!t && (t.d < 40 || Math.abs((c.h - t.h + 540) % 360 - 180) <= 30), `mark ${colour} hue ${Math.round(c.h)}, Play ${theme} hue ${t ? Math.round(t.h) : '-'}`);
-  // (a Hi-Res badge is filled with the theme's colour instead, so only a plain quality's ground is the mark's)
-  const q = u.find((x) => /^(FLAC|ALAC|WAV|MP3|AAC|OGG|OPUS)\b/.test(label(x)) && Math.abs(x.cy - m.cy) < m.h);
-  if (q) { const g = most(at(q)); check(`${name}: the mark stands on the quality's own ground`, far(g, ground) <= 12, `${ground} beside ${g}`); }
+  const play = u.filter((x) => /^(Play|Pause)$/.test(label(x))).sort((a, b) => b.w * b.h - a.w * a.h)[0], theme = play ? most(at(play, .6)) : null, c = hsl(ground), t = theme && hsl(theme), gold = u.some((x) => /^HI-?RES\b/i.test(label(x))) && c.h >= 30 && c.h <= 55;
+  check(`${name}: the mark's part wears the cover's colour, as the Play button does, or gold for Hi-Res (4u6)`, gold || !!t && (t.d < 40 || c.d < 40 || Math.abs((c.h - t.h + 540) % 360 - 180) <= 30), `part ${ground} hue ${Math.round(c.h)}, Play ${theme} hue ${t ? Math.round(t.h) : '-'}`);
+  // one label in two parts (4u6): the mark first, the quality right beside it, on a ground of its own
+  const q = u.find((x) => /^(FLAC|HI-?RES|ALAC|WAV|MP3|AAC|OGG|OPUS)\b/i.test(label(x)) && Math.abs(x.cy - m.cy) < m.h);
+  if (q) { const g = most(at(q)); check(`${name}: the mark is the first part of the quality's label`, m.x2 <= q.x1 + 2 && q.x1 - m.x2 < m.w && far(g, ground) > 12, `mark ${m.x1}-${m.x2} on ${ground}, quality from ${q.x1} on ${g}`); }
   key('KEYCODE_MEDIA_PLAY');
 }
 

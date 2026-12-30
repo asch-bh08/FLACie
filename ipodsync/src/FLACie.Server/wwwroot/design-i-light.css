@@ -51,7 +51,6 @@
 :root[data-theme="light"] .welcome { background: #1a17140a; }
 :root[data-theme="light"] .kb-help .kb-box { background: var(--surface); }
 :root[data-theme="light"] .set-find input { background: var(--surface); }
-:root[data-theme="light"] .track.now .track-title { color: var(--accent-text); }
 :root[data-theme="light"] .sr-kinds .chip.on { color: var(--bg); }
 :root[data-theme="light"] .sp .panel, :root[data-theme="light"] .login-card { border-color: #1a171414; box-shadow: 0 14px 30px #1a171414; }
 :root[data-theme="light"] .sp .links li, :root[data-theme="light"] .sp .kv-sec { border-color: #1a17141a; }

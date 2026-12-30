@@ -37,10 +37,10 @@ import com.ipodemu.library.StationPicture
 
 /**
  * A station's picture, the same everywhere (4v7; the web's StationPictureView): the drawn one, and over it a DAB station's own picture when that is
- * roughly square and large enough. [modifier] says its width; it is square.
+ * roughly square and large enough. [modifier] says its width; it is square. [named] off: the name stands under it already (Home's half circle), so only the drawing.
  */
 @Composable
-internal fun StationPictureBox(name: String, modifier: Modifier = Modifier, logo: String = "", corner: Dp = 14.dp) {
+internal fun StationPictureBox(name: String, modifier: Modifier = Modifier, logo: String = "", corner: Dp = 14.dp, named: Boolean = true) {
     val ctx = LocalContext.current
     var own by remember(logo) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(logo) { if (logo.startsWith("http")) own = RemoteArt.load(ctx, logo)?.takeIf { StationPicture.ownFits(it.width, it.height) } }
@@ -49,7 +49,7 @@ internal fun StationPictureBox(name: String, modifier: Modifier = Modifier, logo
             val seed = StationPicture.seed(name)
             val (a, b) = StationPicture.colours[seed % StationPicture.colours.size]
             val lines = StationPicture.lines(name)
-            val two = lines.size > 1
+            val two = named && lines.size > 1
             val path = PathParser().parsePathString(StationPicture.shapes[StationPicture.shape(name)].path).toPath()
             val u = size.width / 100f
             val brush = Brush.linearGradient(listOf(Color(a), Color(b)), Offset.Zero, Offset(size.width, size.height))
@@ -68,13 +68,13 @@ internal fun StationPictureBox(name: String, modifier: Modifier = Modifier, logo
                     return@onDrawBehind
                 }
                 drawRect(brush)
-                translate(if (two) 10 * u else 0f, 0f) {
+                translate(if (two) 10 * u else 0f, if (named) 0f else 6 * u) {
                     scale(u * if (two) .8f else 1f, pivot = Offset.Zero) {
                         drawCircle(Color.White.copy(alpha = .1f), 37f, Offset(50f, 44f))
                         drawPath(path, Color.White, style = Stroke(3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                     }
                 }
-                drawIntoCanvas { c -> lines.forEachIndexed { i, l -> c.nativeCanvas.drawText(l, 50 * u, (if (two) 82f + i * 12 else 92f) * u, paint) } }
+                if (named) drawIntoCanvas { c -> lines.forEachIndexed { i, l -> c.nativeCanvas.drawText(l, 50 * u, (if (two) 82f + i * 12 else 92f) * u, paint) } }
             }
         })
     }

@@ -20,12 +20,10 @@ for (const w of [390, 1024, 1440, 2560]) {
     await page.goto('/songs?source=jellyfin');
     const row = page.locator('.track').first();
     await expect(row).toBeVisible();
-    // (a phone's rows show no source at all; wider ones show the mark)
-    if (w >= 1024) {
-      const mark = row.locator('.src-jf:visible').first();
-      await expect(mark).toHaveAccessibleName('Jellyfin');
-      expect(await mark.evaluate((e) => { const s = getComputedStyle(e); return s.maskImage || s.webkitMaskImage; })).toContain('data:image/svg');
-    }
+    // (one label since 4u6: the mark in front, the quality beside it, at every width)
+    const label = row.locator('.s-lb:visible').first();
+    await expect(label).toHaveAccessibleName(/^Jellyfin/);
+    expect(await label.locator('.s-lb-i.jf').evaluate((e) => { const c = getComputedStyle(e, '::before'); return c.maskImage || c.webkitMaskImage; })).toContain('data:image/svg');
     expect(await row.innerText()).not.toMatch(/jellyfin/i);
     await page.waitForTimeout(1200);   // the page's rows have risen in, for the picture
     await page.screenshot({ path: test.info().outputPath(`songs-${w}.png`) });

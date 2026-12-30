@@ -93,11 +93,11 @@ test('a long title that must stay one line rolls slowly instead of being cut', a
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 360, height: 780 });
   await signIn(page);
-  await page.goto('/artist/The%20Prodigy');
-  await page.getByRole('link', { name: /Music for the Jilted Generation/ }).first().click();
-  await page.waitForURL(/\/album\//);
-  // the page's title in the top bar: one line, "Music for the Jilted Generation" wider than its room at 360
+  await page.goto('/songs');
+  // a page's title in the top bar: one line, wider than its room at 360 (an album's name is in its folding header since 4x6, and no other page here has a long one: it is put in)
   const title = page.locator('.frame-title').first();
+  await expect(title).toBeVisible(); await page.waitForTimeout(1500);
+  await title.evaluate((e) => { e.textContent = 'Music for the Jilted Generation'; });
   await expect(title).toHaveText(/Jilted Generation/);
   await expect(title).toHaveAttribute('data-roll', 'on', { timeout: 10_000 });
   expect(await title.evaluate((e) => getComputedStyle(e).textOverflow)).toBe('clip');

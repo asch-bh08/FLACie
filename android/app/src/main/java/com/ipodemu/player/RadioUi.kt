@@ -453,7 +453,7 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
             // the app's own song row for every song (cover, heart, length, menu), file here or not: a radio mix is one catalog (4l0)
             items(coming.take(comingShown), key = { "s-" + it.title.lowercase() + "|" + it.artist.lowercase() }) { s ->
                 val song = remember(s, app.library.tracks.size) { app.library.findSong(s.title, s.artist) ?: com.ipodemu.library.TapToEar.track(app.prefs.flacieWebUrl, s.artist, s.title, "", s.durationMs) }
-                TrackRow(song, nav, snap, onPlay = { playFrom(s) }, kind = "Song", owned = true)
+                TrackRow(song, nav, snap, onPlay = { playFrom(s) }, kind = "Song", owned = true, plain = true)
             }
             com.ipodemu.library.ListSteps.label(comingShown, coming.size)?.let { w -> item("coming-more") {
                 Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { SmallButton(w, { picked = com.ipodemu.library.ListSteps.next(comingShown, coming.size).first }) }

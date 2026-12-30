@@ -133,7 +133,6 @@ body.scrolled .topbar { background: color-mix(in srgb, var(--bg) 97%, transparen
 .detail-play { color: var(--np-accent-fg, #1a120c); }
 .rail-label, .rail-group > p { color: var(--dim); }
 .detail-head { --np-accent-fg: var(--accent-fg, #1a120c); }
-.track.now .track-title { color: color-mix(in srgb, var(--accent) 65%, #fff); }   /* the accent as text, lifted so it reads on the dark ground (WCAG AA) */
 
 /* reduced motion (a system setting): nothing slides, pulses or spins anywhere; the end state is shown at once (end events still fire) */
 @media (prefers-reduced-motion: reduce) {
@@ -261,6 +260,6 @@ section.set[hidden] { display: none !important; }
   .app:not(.full):not(.collapsed) .rail a::before { content: ""; position: absolute; inset: 0 6px; z-index: -1; border-radius: 12px; }
   .app:not(.full):not(.collapsed) .rail a:hover::before { background: var(--surface); }
   .app:not(.full):not(.collapsed) .rail a.active:not(.via-jam, .via-extra)::before { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-  .app:not(.full):not(.collapsed) .rail :is(a[href="/radio"], a[href="/car"], a[href="/dashboard"]), .app:not(.full):not(.collapsed) .rail:not(:has(a[href="/dashboard"])) a[href="/settings"] { padding-bottom: 14px; border-radius: 0 0 16px 16px; }
-  .app:not(.full):not(.collapsed) .rail :is(a[href="/radio"], a[href="/car"], a[href="/dashboard"])::before, .app:not(.full):not(.collapsed) .rail:not(:has(a[href="/dashboard"])) a[href="/settings"]::before { bottom: 6px; }
+  .app:not(.full):not(.collapsed) .rail :is(a[href="/radio"], a[href="/car"], a[href="/dashboard"]), .app:not(.full):not(.collapsed) .rail-no-admin ~ .rail-main a[href="/settings"] { padding-bottom: 14px; border-radius: 0 0 16px 16px; }
+  .app:not(.full):not(.collapsed) .rail :is(a[href="/radio"], a[href="/car"], a[href="/dashboard"])::before, .app:not(.full):not(.collapsed) .rail-no-admin ~ .rail-main a[href="/settings"]::before { bottom: 6px; }
 }

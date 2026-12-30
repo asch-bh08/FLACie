@@ -3,7 +3,7 @@
    on a cover brings it to the middle; one tap on the big cover plays. The phone app has the same (player/Infinity.kt). *@
 @implements IAsyncDisposable
 @inject IJSRuntime Js
-<section class="odial @Class" aria-label="@(Lists.Count == 0 ? "Quick picks" : Picks.Count == 0 ? "Your playlists" : "Quick picks and your playlists")">
+<section class="odial @Class" aria-label="@(Name ?? (Lists.Count == 0 ? "Quick picks" : Picks.Count == 0 ? "Your playlists" : "Quick picks and your playlists"))">
     <div class="odial-chips" role="tablist" aria-label="Show">
         @if (Picks.Count > 0) { <button type="button" role="tab" class="@(cur < Picks.Count ? "on" : "")" aria-selected="@(cur < Picks.Count ? "true" : "false")" @onclick="() => Jump(0)">Quick picks</button> }
         @if (Lists.Count > 0) { <button type="button" role="tab" class="@(cur >= Picks.Count ? "on" : "")" aria-selected="@(cur >= Picks.Count ? "true" : "false")" @onclick="() => Jump(Picks.Count)">Your playlists</button> }
@@ -15,14 +15,14 @@
             <button type="button" class="odial-item @(at == cur && Centre is null ? "chosen" : "") @(at >= Picks.Count ? "pl" : "")" data-i="@at" @key="item.Key" data-warm="@item.Warm"
                     aria-pressed="@(at == cur ? "true" : "false")" aria-label="@((at >= Picks.Count ? "Playlist " : "") + item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
                     @onclick="() => Pick(at)">
-                <Cover ArtKey="@item.ArtKey" Station="@item.Station" Size="96" />
+                <Cover ArtKey="@item.ArtKey" Station="@item.Station" Size="168" />
             </button>
         }
         @if ((Centre ?? Current) is { } c)
         {
             <div class="odial-mid">
                 <Cover ArtKey="@c.ArtKey" Station="@(Centre is null ? c.Station : CentreStation)" Full="true" />
-                <button type="button" class="odial-play" data-np="@(c.Now && Centre is not null ? null : "")" data-warm="@c.Warm" @onclick="() => c.Play()" aria-label="@((Playing ? "Pause " : "Play ") + c.Title)" title="@(Playing ? "Pause" : "Play")"><span class="odial-play-mark"><Icon Name="@(Playing ? "pause" : "play")" Size="26" /></span></button>
+                <button type="button" class="odial-play" data-np="@(c.Now && (Centre is not null || c.Station is not null) ? null : "")" data-warm="@c.Warm" disabled="@(c.Station is null && c.Songs?.Invoke().Count == 0)" @onclick="() => c.Play()" aria-label="@((!Playing ? "Play " : c.Station is null ? "Pause " : "Stop ") + c.Title)" title="@(!Playing ? "Play" : c.Station is null ? "Pause" : "Stop")"><span class="odial-play-mark"><Icon Name="@(!Playing ? "play" : c.Station is null ? "pause" : "stop")" Size="26" /></span></button>
             </div>
         }
     </div>
@@ -42,6 +42,8 @@
     /// <summary>The name and songs of the picked one under (or, with room, beside) the dial; off when Home shows them between two dials.</summary>
     [Parameter] public bool Text { get; set; } = true;
     [Parameter] public string Class { get; set; } = "";
+    /// <summary>What the ring holds, for a screen reader, when it is neither Quick picks nor playlists (the radio stations).</summary>
+    [Parameter] public string? Name { get; set; }
     /// <summary>In the middle instead of the picked cover: a random pick, or the song playing.</summary>
     [Parameter] public Orbit.Item? Centre { get; set; }
     /// <summary>The live station's name when the middle is one (its logo stands in for a cover).</summary>

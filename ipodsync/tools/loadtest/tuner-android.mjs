@@ -1,5 +1,5 @@
-// The radio tuner on the phone (4i4, 24 Dec), end to end on the emulator beside a real FLACie Web and pretend DAB stations: the strip at the top of Home, the dial on
-// the Radio page (a swipe, a tap, Stop, the three kinds), ON AIR in the mini bar, the dial in Now Playing; with shots, and at 320 dp, with big text and unfolded.
+// The radio tuner on the phone (4i4, 24 Dec), end to end on the emulator beside a real FLACie Web and pretend DAB stations: the Radio tab in Home's half circle (4m1, 4v0), the station dial on
+// the Radio page (4l9: a swipe over its display, Stop, the three kinds), ON AIR in the mini bar, the dial in Now Playing; with shots, and at 320 dp, with big text and unfolded.
 // Needs 'ffmpeg' (the workflow installs it when a walk names it so): Lab Sync UK sends real MP3, and without it the pretend server fell over (25 Dec).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -93,34 +93,50 @@ async function main() {
   // Back until Home stands there: after typing, one Back is for the keyboard and one only takes the cursor out of the box (25 Dec)
   // and it looks where it is before the next Back: one too many left FLACie, and everything after it looked at the phone's own home screen (25 Dec, 13:47)
   const inApp = () => sh('dumpsys activity activities', { quiet: true }).split('\n').some((l) => /ResumedActivity/.test(l) && l.includes(PKG));
-  const onHome = (v) => !v.some((x) => /EditText/.test(x.cls) && x.cy > 400) && !v.some((x) => /^Stations: swipe|^COMING UP$/.test(label(x))) && (!!strip(v) || v.some((x) => /^(Playlists|Quick picks|Mixes for you)$/.test(label(x))));
-  const toHome = async () => { for (let i = 1; i <= 4; i++) { key('KEYCODE_BACK'); const v = await waitUi(onHome, 12000, 700); if (v) { log('Home after', i, 'x Back'); return !!strip(await stripBelow()); }
+  const onHome = (v) => !v.some((x) => /EditText/.test(x.cls) && x.cy > 400) && !v.some((x) => /^Station up: |^COMING UP$/.test(label(x))) && (!!tab(v) || v.some((x) => /^(Playlists|Quick picks|Mixes for you)$/.test(label(x))));
+  const toHome = async () => { for (let i = 1; i <= 4; i++) { key('KEYCODE_BACK'); const v = await waitUi(onHome, 12000, 700); if (v) { log('Home after', i, 'x Back'); return !!tab(await top()); }
     if (!inApp()) { log('left FLACie after', i, 'x Back'); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi(onHome, 20000, 900); return false; } log('not Home after', i, 'x Back:', (dump() ?? []).map(label).filter(Boolean).slice(0, 10).join(' | ')); } return false; };
   // a station in its adverts, a song of the library over them, is still the station on: AD BREAK or MUSIC'S BACK stands where ON AIR did (25 Dec)
   const AIR = /^(ON AIR|AD BREAK|MUSIC.S BACK)$/;
-  // on a short screen the strip stands under the half circle: down to it
-  // (all of it on the screen: Home keeps its place when the size changes, and a strip half under the status bar cannot be pressed)
-  const whole = (n) => { const s = strip(n); return !!s && s.cy > 260; };
-  const stripBelow = async () => { let n = dump(); for (let i = 0; i < 6 && !whole(n); i++) { if (i < 3) drag(60, 500, 60, 900); else drag(60, 900, 60, 500); await sleep(900); n = dump(); } return n; };
-  const strip = (n) => (n ?? []).find((x) => /^Radio\. /.test(label(x)));
+  // Home's third choice (4m1): the word over the half circle, the big cover under it, and the stations round it
+  const tab = (n) => (n ?? []).find((x) => label(x) === 'Radio' && x.cy < 1500), W = () => Math.max(...(dump() ?? []).map((x) => x.x2 || 0));
+  const big = (n) => (n ?? []).find((x) => /^(Play|Stop|Pause) /.test(x.desc || '') && x.w - x.h > -12 && x.h > x.w * .6 /* (the player bar stands over its foot at 320 dp, 28 Dec) */ && x.w > 180 && x.cy < 1700);
+  const ring = (n) => (n ?? []).filter((x) => /^Station /.test(x.desc || ''));
+  const top = async () => { let n = dump(); for (let i = 0; i < 5 && !(tab(n)?.cy > 200); i++) { drag(60, 500, 60, 1000); await sleep(900); n = dump(); } return n; };
+  const radio = async () => { const t = tab(await top()); if (!t) return null; tapNode(t); await sleep(2500); return dump(); };
+  const ADS = /Lab (Ads|Break|Two Songs|Quiet)/;
+  /** Turns the half circle to another station than the one in its middle, none with adverts; gives its name. */
+  const turn = async () => { const n = dump(), x = ring(n).find((q) => !ADS.test(q.desc) && !q.selected && !(big(n)?.desc ?? '').endsWith(' ' + q.desc.slice(8).split(', ')[0])); if (!x) return ''; tapNode(x); await sleep(2500); return x.desc.slice(8).split(', ')[0]; };
   // off the stations with adverts: a song of the library covers their break, and then there is no station to turn from (25 Dec)
-  const calm = async () => { for (let i = 0; i < 6; i++) { const n = dump(), s = strip(n); if (!s || !/Lab (Ads|Break|Two Songs|Quiet)/.test(label(s))) return; const k = find(n, 'Next station'); if (!k) return; tapNode(k); await sleep(4000); } };
-  const playKey = (n) => (n ?? []).find((x) => /^(Play|Stop) /.test(label(x)) && Math.abs(x.cy - (strip(n)?.cy ?? -999)) < 90);
-  const stops = (n) => (n ?? []).filter((x) => /^Play .*(Lab|Radio|UK|London)/.test(label(x)));
+  const calm = async () => { const n = await radio(); if (n && (!/^Stop /.test(big(n)?.desc ?? '') || ADS.test(big(n).desc)) && await turn()) { tapNode(big(dump())); await sleep(4000); } };
+  // The dial (4l9): a display with the station's name and ON AIR or STOPPED, keys "Preset n: ..", arrows "Station up: .." and "Station down: ..". A swipe over the display changes station.
+  const WORD = /^(ON AIR|AD BREAK|MUSIC.S BACK|STOPPED)$/;
+  const airY = () => (dump() ?? []).filter((x) => WORD.test(label(x))).sort((a, b) => a.cy - b.cy)[0]?.cy ?? 900;
+  const onRadio = (n) => has(n, 'Mixes') && has(n, 'Live stations') && (n ?? []).some((x) => /^(Station up: |Preset 1: )|^(ON AIR|STOPPED)$/.test(label(x)));
+  const down = () => drag(60, 1600, 60, 900);
 
-  // Home: the strip is there before anything was played, and opens Radio
-  ui = await waitUi((n) => !!strip(n), 40000, 1200); check('Home has the radio at its top', !!strip(ui), label(strip(ui) ?? {})); pic('1-home');
-  if (strip(ui)) tapNode(strip(ui)); ui = await waitUi((n) => has(n, 'urn the dial'), 30000, 1200);
-  check('the strip opens Radio with its dial', !!ui); pic('2-radio');
+  // Home: Radio is there before anything was played, and nothing plays by looking
+  ui = await waitUi((n) => !!tab(n), 60000, 1200); check('Home has Radio over its half circle', !!tab(ui), (ui ?? dump() ?? []).map(label).filter(Boolean).slice(0, 14).join(' | ')); pic('1-home');
+  check('and no strip', !(ui ?? []).some((x) => /^Radio\. /.test(label(x))));
+  ui = await radio(); check('Radio turns stations into the half circle, and nothing plays yet', /^Play /.test(big(ui)?.desc ?? '') && ring(ui).length > 0 && !hear().playing, `${big(ui)?.desc}, ${ring(ui).length} round it`); pic('1-home-radio');
+  // the stations listed under the name, and Show all to every one of them (4v0: they stood behind a list button beside the name)
+  { let n = dump(); if (!has(n, 'Show all')) { down(); await sleep(1500); n = dump(); }
+    const rows = (n ?? []).filter((x) => /^Play /.test(x.desc || '') && x.w > 700);
+    check('the stations are listed under the name, with Show all', rows.length > 0 && !!find(n, 'Show all'), rows.map(label).join(' | ')); pic('1-home-list');
+    const all = find(n, 'Show all'); if (all) tapNode(all); const page = await waitUi(onRadio, 30000, 1200); check('Show all opens the Radio page', !!page);
+    if (page) { key('KEYCODE_BACK'); await sleep(1500); } }
+  { await top(); let b = find(dump(), 'The Radio page'); if (!b) { down(); await sleep(1500); b = find(dump(), 'The Radio page'); } if (b) tapNode(b); }
+  ui = await waitUi(onRadio, 30000, 1200);
+  check('The Radio page button opens the page with its dial', !!ui); pic('2-radio');
   for (const k of ['DAB radio', 'Live stations', 'Mixes']) check(`a kind: ${k}`, has(ui, k));
   // the dial: a swipe to the left goes on to a later station, which plays
-  const dialY = () => { const n = dump() ?? []; const s = n.find((x) => /^Stations: swipe/.test(label(x))) ?? stops(n)[0]; return s?.cy ?? 900; };
-  let y = dialY(); await sleep(1500);
-  drag(700, y, 380, y); ui = await waitUi((n) => has(n, 'ON AIR') && !has(n, 'urn the dial'), 20000, 700);
+  let y = airY(); await sleep(1500);
+  drag(700, y, 380, y); ui = await waitUi((n) => has(n, 'ON AIR'), 20000, 700);
   check('a swipe along the dial starts the station it stops on', !!ui); await sleep(2500); pic('3-tuned'); const first = hear();
   check('and it is heard', first.playing, JSON.stringify(first));
-  const nowName = () => { const n = dump() ?? [], air = n.find((x) => AIR.test(label(x)) && x.cy > y); return label(n.filter((x) => air && x.cy > air.cy && x.cy < air.cy + 220 && x.cx < 700)[0] ?? {}); };
-  const a = nowName(); drag(700, y, 380, y); await sleep(4000); const b = nowName(); check('another swipe, another station', !!b && a !== b, `${a} > ${b}`);
+  // (its name: on the page's own Stop button, else on the preset key that is lit)
+  const nowName = () => { const n = dump() ?? []; return n.map(label).map((l) => /^Stop (.+)$/.exec(l)?.[1]).find(Boolean) ?? n.filter((x) => x.selected || x.checked).map((x) => /^Preset \d+: (.+)$/.exec(label(x))?.[1]).find(Boolean) ?? ''; };
+  const a = nowName(); y = airY(); drag(700, y, 380, y); await sleep(4000); const b = nowName(); check('another swipe, another station', !!b && a !== b, `${a} > ${b}`);
   ui = dump(); const stop = (ui ?? []).find((x) => label(x) === `Stop ${b}`); check('Stop is there', !!stop); if (stop) { tapNode(stop); await sleep(2500); check('Stop stops it', !hear().playing); }
   // the other kinds
   { const k = (dump() ?? []).filter((x) => label(x) === 'Live stations').sort((m, n) => m.cy - n.cy)[0]; if (k) tapNode(k); await sleep(2500);   // (the kind at the top: the heading further down has the same words, 25 Dec)
@@ -140,36 +156,43 @@ async function main() {
     key('KEYCODE_BACK'); await waitUi((v) => v.some((x) => /EditText/.test(x.cls)), 8000, 700); for (let i = 0; i < 25 && !(dump() ?? []).some((x) => /EditText/.test(x.cls)); i++) { drag(60, 700, 60, 1700); await sleep(500); }
     const x = (dump() ?? []).find((q) => /EditText/.test(q.cls)); if (x) { tapNode(x); await sleep(500); key('KEYCODE_MOVE_END'); key('KEYCODE_DEL '.repeat(12)); await sleep(800); key('KEYCODE_BACK'); await sleep(1500); } }
   await tapWord(/^DAB radio$/); await sleep(1500);
-  drag(380, y, 700, y); await sleep(4500); const c = nowName();
-  // Home again: the strip has the station, ON AIR in it and in the bar
-  check('Back goes Home', await toHome()); await sleep(1500); pic('6-home-on-air'); ui = dump();
-  check('the strip shows the station on air', !!c && label(strip(ui) ?? {}).includes(c), `${label(strip(ui) ?? {})} / ${c}`);
-  check('the strip says it is on the air', (ui ?? []).some((x) => AIR.test(label(x))));
-  let pk = playKey(ui); check('one tap stops it', /^Stop /.test(label(pk ?? {})), label(pk ?? {})); if (pk) { tapNode(pk); await sleep(2500); check('it stopped', !hear().playing); pk = playKey(dump()); if (pk) tapNode(pk); await sleep(3500); check('and one tap plays it again', hear().playing); }
-  const before = label(strip(dump()) ?? {}); const next = find(dump(), 'Next station'); check('Next station is on the strip', !!next); if (next) { tapNode(next); await sleep(4500); check('it goes to another station', label(strip(dump()) ?? {}) !== before && hear().playing, `${before} > ${label(strip(dump()) ?? {})}`); }
+  y = airY(); drag(380, y, 700, y); await sleep(4500); const c = nowName();
+  // Home again: the station that is on is in the middle, and one tap on it stops it
+  check('Back goes Home', await toHome()); await sleep(1500); pic('6-home-on-air'); ui = await radio();
+  check('Radio has the station on air in its middle', !!c && (big(ui)?.desc ?? '') === `Stop ${c}`, `${big(ui)?.desc} / ${c}`); pic('6-home-radio');
+  // (4v0: its name stands under the cover, the cover says Stop, and ON AIR stands on its row where the list shows it: it has the first four)
+  { if (!has(ui, 'Show all')) { down(); await sleep(1500); } const n = dump() ?? [], listed = n.some((x) => x.desc === `Play ${c}` && x.w > 700);
+    check('it says it is on the air', !!c && n.some((x) => x.text === c) && (!listed || has(n, 'ON AIR')), `listed ${listed}: ${n.map(label).filter(Boolean).slice(0, 24).join(' | ')}`); ui = await radio(); }
+  let m = big(ui); if (m) { tapNode(m); await sleep(3000); check('one tap stops it', !hear().playing); m = big(dump()); check('and Play stands there', /^Play /.test(m?.desc ?? ''), m?.desc); if (m) tapNode(m); await sleep(4000); check('and one tap plays it again', hear().playing); }
+  { const t = await turn(), n = dump(); check('turned to another one, the first plays on', !!t && big(n)?.desc === `Play ${t}` && hear().playing, `${t} / ${big(n)?.desc}`); if (t) { tapNode(big(n)); await sleep(5000); const v = dump(); check('one tap plays that one, and it stays in the middle', big(v)?.desc === `Stop ${t}` && hear().playing, `${big(v)?.desc} / ${t}`); pic('6-home-other'); } }
+  const dialSeen = (x) => /^Station up: /.test(label(x)) && x.cx > 0 && x.cx < 1080 && x.cy > 0 && x.cy < 2300 && x.w > 40;   // (one's page waits beside or under the cover's, out of sight: that is no dial on it, 27 Dec)
   // Up next: the small dial at its top, and none on the page with the cover (4s2)
-  await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); check("the cover's page has no dial", !!ui && !ui.some((x) => /^Stations: swipe/.test(label(x))));
+  await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); check("the cover's page has no dial", !!ui && !ui.some(dialSeen), JSON.stringify(ui?.find((x) => /^Station up: /.test(label(x))) ?? null));
   const upNext = async () => { const tip = (dump() ?? []).find((x) => /^Swipe sideways/.test(label(x))); if (tip) { tapNode(tip); await sleep(900); } let line = (dump() ?? []).filter((x) => /^UP NEXT/.test(label(x))).pop();
-    if (!line) { const more = find(dump(), 'More'); if (more) { tapNode(more); await sleep(1500); } line = (dump() ?? []).find((x) => /^Up next$/.test(label(x))); } if (line) tapNode(line); await sleep(2500); };
-  await upNext(); pic('7-upnext'); ui = dump(); const dial = (ui ?? []).find((x) => /^Stations: swipe/.test(label(x))); check('Up next has the dial', !!dial, (ui ?? []).map(label).filter(Boolean).slice(0, 14).join(' | '));
+    if (!line) { const more = find(dump(), 'More'); if (more) { tapNode(more); await sleep(1500); } line = (dump() ?? []).find((x) => /^Up next$/.test(label(x)));
+      // (a station of your own library has no line with what comes, and there Up next is a step further in, under Player options; 28 Dec)
+      if (!line) { const o = (dump() ?? []).find((x) => /^Player options/.test(label(x))); if (o) { tapNode(o); await sleep(1800); line = (dump() ?? []).find((x) => /^Up next/.test(label(x))); } } } if (line) tapNode(line); await sleep(2500); };
+  await upNext(); pic('7-upnext'); ui = dump(); const dial = (ui ?? []).find(dialSeen); check('Up next has the dial', !!dial, (ui ?? []).map(label).filter(Boolean).slice(0, 14).join(' | '));
   if (dial) {
-    // (the station's name stands as LIVE, or in the line of its ad break; at the last one there is no next, so the other way)
-    const name = () => { for (const x of (dump() ?? []).map(label)) { const m = /^On air: (.+)$/.exec(x); if (m) return m[1]; } for (const x of (dump() ?? []).map(label)) { const m = /^(?:(?:LIVE|DAB RADIO|Ad break|Music.s back) · |DAB radio, )(.+)$/i.exec(x); if (m) return m[1]; } return null; };
-    const was = name(); drag(700, dial.cy, 420, dial.cy); await sleep(4500); let is = name();
-    if (is === was) { drag(420, dial.cy, 700, dial.cy); await sleep(4500); is = name(); }
+    // (which station is on shows in the arrow that leads on from it)
+    const name = () => (dump() ?? []).map(label).map((l) => /^Station up: (.+)$/.exec(l)?.[1]).find(Boolean) ?? null;
+    const was = name(); let at = airY(); drag(700, at, 420, at); await sleep(4500); const is = name();
     check('it changes the station there too', !!is && is !== was, `${was} > ${is}`); pic('8-player-next');
-    // past the last station: the dial stays, the player does not turn to its next page (25 Dec)
-    for (let i = 0; i < 12 && was; i++) { const b = name(); drag(800, dial.cy, 200, dial.cy); await sleep(2500); if (name() === b) break; }
-    drag(800, dial.cy, 200, dial.cy); await sleep(2000); check('a drag past the last station stays on the dial', (dump() ?? []).some((x) => /^Stations: swipe/.test(label(x)) && x.cx > 0 && x.w > 300)); pic('8-dial-end'); }
+    // swipe after swipe, round past the last station (4l9: the dial goes round): the player does not turn to its next page
+    for (let i = 0; i < 4; i++) { at = airY(); drag(800, at, 200, at); await sleep(2500); }
+    check('swipe after swipe stays on the dial', (dump() ?? []).some(dialSeen)); pic('8-dial-end'); }
   key('KEYCODE_BACK'); await sleep(1500); await calm();
   // other sizes: Home, Radio and the player
   for (const [n, size, dens, font] of [['320', '720x1280', 360, 1.0], ['320-big', '720x1280', 360, 1.3], ['s22-big', '1080x2340', 480, 1.3], ['open', '1812x2176', 400, 1.0]]) {
     sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${font}`); await sleep(5000);
-    ui = await waitUi((x) => !!strip(x) || x.some((q) => /^Home$/.test(label(q))), 20000, 900); if (!strip(ui)) { await tapWord(/^Home$/); await sleep(2000); }
-    pic(`9-${n}-home`); ui = await stripBelow(); if (/^320/.test(n)) pic(`9-${n}-strip`); const s = strip(ui); check(`${n}: the strip is on Home`, !!s); if (!s) continue;
-    // (found again and pressed again: a song that starts puts one more row above the strip, and a press where it stood a moment before met nothing. The Backs below then left the app and every size after it was red too; 28 Dec)
-    const dialOn = () => waitUi((x) => x.some((q) => /^Stations: swipe/.test(label(q))), 9000, 900);
-    let on = null; for (let i = 0, at = s; i < 3 && !on; i++, at = strip(await stripBelow())) if (at) { tapNode(at); on = await dialOn(); }
+    ui = await waitUi((x) => !!tab(x) || x.some((q) => /^Home$/.test(label(q))), 20000, 900); if (!tab(ui)) { await tapWord(/^Home$/); await sleep(2000); }
+    ui = await radio(); pic(`9-${n}-home`); const s = big(ui), w = W();
+    const open = find(ui, 'The Radio page') ?? await (async () => { sh(`input swipe ${w >> 1} ${Math.round(w * 1.1)} ${w >> 1} ${Math.round(w * .5)} 500`); await sleep(1500); return find(dump() ?? [], 'The Radio page'); })();   // (under the bar on the smallest screen)
+    check(`${n}: Radio is on Home, its stations round the cover, none past the edge`, !!s && ring(ui).length > 0 && ring(ui).every((x) => x.x1 >= 0 && x.x2 <= w), `${s?.desc}, ${ring(ui).length}`);
+    check(`${n}: the Radio page button is there`, !!open); if (!open) continue;
+    // (found again and pressed again: a song that starts moves the page, and a press where it stood a moment before met nothing; 28 Dec)
+    const dialOn = () => waitUi(onRadio, 9000, 900);
+    let on = null; for (let i = 0, at = open; i < 3 && !on; i++, at = find(dump() ?? [], 'The Radio page')) if (at) { tapNode(at); on = await dialOn(); }
     pic(`9-${n}-radio`); check(`${n}: the dial is on Radio`, !!on); if (!on) continue;
     await openPlayer(); await sleep(3000); pic(`9-${n}-player`); key('KEYCODE_BACK'); await sleep(1200); key('KEYCODE_BACK'); await sleep(1500);
   }

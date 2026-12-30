@@ -54,10 +54,11 @@ test('Now Playing on a station: ON AIR in the label row, a red circle beside it,
   for (const [w, h] of [[320, 568], [390, 844], [820, 1180], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600); await page.screenshot({ path: test.info().outputPath(`air-${w}.png`) });
     await expect(dot).toBeVisible(); const a = (await tag.boundingBox())!, top = (await page.locator('.np-live-top').boundingBox())!; expect(a.x + a.width, `${w}`).toBeLessThanOrEqual(w); expect(top.x).toBeGreaterThanOrEqual(0); expect(top.x + top.width).toBeLessThanOrEqual(w);
-    // between the top buttons, never on a row of its own; too long for the room there, it slides
-    const close = (await page.getByRole('button', { name: 'Close Now Playing' }).boundingBox())!, tools = (await page.locator('.np .ls-tools').boundingBox())!, mid = top.y + top.height / 2;
-    expect(mid, `${w}: in the buttons' row`).toBeGreaterThan(close.y); expect(mid).toBeLessThan(close.y + close.height); expect(top.x).toBeGreaterThanOrEqual(close.x + close.width); expect(top.x + top.width).toBeLessThanOrEqual(tools.x + 1);
-    const slide = page.locator('.np-live-mq .mq-in'); if (w >= 820) await expect(slide).toHaveCount(0); if (w === 320) { const at = () => slide.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41); await expect.poll(at, { timeout: 12_000 }).toBeLessThan(-20); }
+    // a PC: in the top buttons' row; a phone or a tablet upright: the view switch is there (4u9), so the name has the whole line under it and is never squeezed
+    const close = (await page.getByRole('button', { name: 'Close Now Playing' }).boundingBox())!, view = (await page.getByTestId('np-view').boundingBox())!, mid = top.y + top.height / 2, cover = (await page.locator('.np .ls-cover').boundingBox())!;
+    if (w === 1440) { expect(mid, `${w}: in the buttons' row`).toBeGreaterThan(close.y); expect(mid).toBeLessThan(close.y + close.height); expect(top.x).toBeGreaterThanOrEqual(close.x + close.width); expect(top.x + top.width).toBeLessThanOrEqual(view.x + 1); }
+    else { expect(top.y, `${w}: under the buttons`).toBeGreaterThanOrEqual(close.y + close.height - 1); expect(top.y + top.height, `${w}: over the cover`).toBeLessThanOrEqual(cover.y + 1); expect(await page.locator('.np-live-top').evaluate((e) => e.scrollWidth - e.clientWidth), `${w}: whole`).toBeLessThanOrEqual(1); }
+    const slide = page.locator('.np-live-mq .mq-in'); await expect(slide).toHaveCount(0);
   }
 });
 

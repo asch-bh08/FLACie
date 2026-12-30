@@ -4,6 +4,17 @@ Several Claude accounts take turns (or work side by side) on FLACie from the own
 don't share chats. **The repo is the shared memory**, plus the memory folder, which is shared because it lives under the Windows login.
 Any account picks up from any other with the one short prompt at the bottom. (The old Nov "Cloud/Local" split is over; see git history.)
 
+## Every account, every new chat
+Any account can be the one the owner talks to, and answers the same way. Read once, in this order:
+1. The owner's rules: `CLAUDE.md` in the main checkout (not in git; on a PC without it, the short list in `squad/CLAUDE-usage.md` and this file count, and ask the managing PC for the rest).
+2. How the owner likes to work: the memory list `MEMORY.md` of the main checkout, where the PC has one.
+3. Where things stand: the end of the newest `docs/HANDOFF-*.md` ("For the next managing chat"), then `docs/QUEUE-OPEN.md`. The owner's exact words of an ask: `docs/private/ASKS.md`.
+- **"Sit rep"**: what is live, what is not, what is seen working and what is not, what waits for the owner, the usage. Short, plain, times from the clock, no guesses.
+- **A bug, wish, pick or "no" from the owner** is written down in the same turn with `log-ask.py`, before other work. The Hub, the app and the servers alike.
+- Something not known: look it up in these files before asking the owner again.
+- Tests may open the live site and play there under the test account only, and never open an album page there. Real stations are called DAB radio. The owner's test phone stays silent and on its black video.
+- Usage: `squad/CLAUDE-usage.md`.
+
 ## The one place everything is written
 | What | Where |
 |---|---|

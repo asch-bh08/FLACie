@@ -45,8 +45,8 @@ test('each kind of page says what it is with its icon, under the title', async (
   await look('Album');
   await page.goto('/favorites');
   await look('Liked songs');
-  // the heart is its mark: on the corner of its songs' covers (4i3), or the whole cover while nothing is liked
-  await expect(page.locator('.liked-mark svg, .liked-cover svg')).toHaveCount(1); await expect(page.locator('.liked-mark, .liked-cover')).toBeVisible();
+  // nothing liked yet: the heart is the whole cover; else its songs' covers, as a playlist (4y7)
+  if (await page.getByText('No liked songs yet.').isVisible()) await expect(page.locator('.liked-cover svg')).toBeVisible(); else await expect(page.locator('header.fold-head')).toBeVisible();
 });
 
 // Owner, 21 Dec (3m1): menus grow out of the button that opened them, like the profile letter's

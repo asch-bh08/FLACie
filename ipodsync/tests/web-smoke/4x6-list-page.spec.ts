@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
-// 4x6, 4n0 (drawing K): a playlist's, made list's and album's cover lies behind the top of the page with the name on it; as the page scrolls the header folds into a
+// 4x6, 4n0 (drawing K), 4y7: a playlist's, made list's and album's cover, and Liked songs', lies behind the top of the page with the name on it; as the page scrolls the header folds into a
 // bar: the name, Play right after it, More at the far end. Phone, smallest phone and PC.
 test.use({ locale: 'en-GB' });
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
@@ -50,7 +50,7 @@ for (const [w, h] of [[390, 844], [320, 640], [1440, 900]] as const) {
     test.setTimeout(150_000); await seed(); await page.setViewportSize({ width: w, height: h }); await signIn(page);
     await page.goto('/albums'); const album = (await page.locator('main a[href^="/album/"]').first().getAttribute('href'))!;
     const phone = w < 761;
-    for (const [name, url] of [['playlist', '/playlist/p1'], ['long', '/playlist/p2'], ['album', album], ['made', '/made/made%3Agenre%3Aelectronic']]) {
+    for (const [name, url] of [['playlist', '/playlist/p1'], ['liked', '/favorites'], ['long', '/playlist/p2'], ['album', album], ['made', '/made/made%3Agenre%3Aelectronic']]) {
       await open(page, url);
       const at = `${name} ${w}`, a = await look(page);
       expect(a.side, `${at}: nothing beside the screen`).toBe(false);

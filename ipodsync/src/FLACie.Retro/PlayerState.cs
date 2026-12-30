@@ -466,6 +466,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (list.Count == 0) return;
         Context = context; AutoplayFrom = -1; autoplayNext = []; addedWhy = []; enginePath = null; fetchedKeys.Clear(); this.listenContext = listenContext;
         // a new queue: the DJ's "this queue" switch starts untouched, and no skips are remembered
+        pressed.Clear(); plainOrder = null;
         ContextId = contextId; QueueDj = null; djFresh = true; djSkips[0] = djSkips[1] = false;
         Queue = list.ToList(); Index = Math.Clamp(index, 0, Queue.Count - 1);
         if (keepOrder) order = Enumerable.Range(0, Queue.Count).ToList(); else Reorder();
@@ -531,17 +532,24 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (Queue.Count == 0) return;
         if (Position > 3) { await SeekRawAsync(0); return; }
         var pos = order.IndexOf(Index);
-        if (pos > 0) Index = order[pos - 1];
+        if (pos > 0)
+        {
+            var back = order[pos - 1];
+            if (order.Count == Queue.Count) order = QueueEdit.WentBack(order, Index, back, i => pressed.Contains(Queue[i].Path));
+            Index = back;
+        }
         await Load(true);
     }
 
+    readonly HashSet<string> pressed = [];   // the songs of this queue that were pressed: Previous does not bring them round again (5a1)
+    List<int>? plainOrder;   // the play order from before shuffle was turned on
     bool leftByNext;   // the song playing is being left with Next (here, on a remote or by the DJ): the one thing that counts as a skip (5a0)
 
     /// <summary>A song pressed in Up next (or under played): it plays now, and what was still to come stays to come, in its order (4z9, <see cref="QueueEdit.Pressed"/>).</summary>
     public async Task SkipTo(int index)
     {
         if (Interceptor?.SkipTo(index) == true) return;
-        if (index >= 0 && index < Queue.Count && index != Index && order.Count == Queue.Count && KeepsNoPlace(Queue[index])) order = QueueEdit.Pressed(order, Index, index);
+        if (index >= 0 && index < Queue.Count && index != Index && order.Count == Queue.Count && KeepsNoPlace(Queue[index])) { order = QueueEdit.Pressed(order, Index, index); pressed.Add(Queue[index].Path); }
         await JumpTo(index);
     }
 
@@ -689,8 +697,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     {
         Shuffle = !Shuffle;
         var pos = order.IndexOf(Index);
+        if (Shuffle) plainOrder = order.Count == Queue.Count ? [.. order] : null;
         if (Shuffle) order = order.Count == Queue.Count && pos >= 0 ? [.. order.Take(pos + 1), .. Mix(order.Skip(pos + 1))] : [.. Enumerable.Range(0, Math.Max(0, Index + 1)), .. Mix(Enumerable.Range(Math.Max(0, Index + 1), Math.Max(0, Queue.Count - Index - 1)))];
-        else order = QueueShuffle.Off(order, pos).Order;
+        else order = QueueShuffle.Off(order, pos, plainOrder, i => KeepsNoPlace(Queue[i])).Order;
         Stash(true); DjAhead(); Changed?.Invoke();
     }
     /// <summary>
@@ -1476,8 +1485,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>The DJ's answer to what was said, for as long as it takes to say; a skip or a pause takes it away.</summary>
     public string? DjReply { get; private set; }
     /// <summary>Whose words the player shows now: "you", "dj" or "" (nobody is talking).</summary>
-    public string TalkWho => DjReply is not null ? "dj" : DjState is DjBarState.Listening or DjBarState.Thinking ? "you" : "";
-    public string TalkText => DjReply ?? (TalkWho == "you" ? DjHeard ?? "" : "");
+    public string TalkWho => DjReply is not null ? "dj" : DjState is DjBarState.Listening or DjBarState.Thinking ? "you" : DjCaption is not null ? "dj" : "";   // (a line between songs too, as its voice says it: 4z3)
+    public string TalkText => DjReply ?? (TalkWho == "you" ? DjHeard ?? "" : DjCaption ?? "");
     /// <summary>The words so far, while the person is still talking.</summary>
     public void DjHearing(string words)
     {

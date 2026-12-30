@@ -55,6 +55,35 @@ class PressedSongTest {
         p.clearQueue(); app.prefs.shuffle = false; p.exo.shuffleModeEnabled = false
     }
 
+    @Test fun aPressedSongDoesNotComeAgainByItself() {
+        // 5a1: 1 to 10, 5 pressed, back to the start, at 2 on to 3, then 4, then 6
+        fun next() { p.exo.seekToNextMediaItem(); idle() }
+        fun back() { android.os.SystemClock.sleep(3_000); p.prev(); idle() }   // (far apart: not one burst)
+        val l = songs(10); app.library.fitShow(l); app.prefs.shuffle = false; p.exo.shuffleModeEnabled = false
+        p.play(l, 0, null, "Pop"); p.pause(); idle()
+        p.skipTo(place("5")); p.pause(); idle(); back()
+        assertEquals("5|1|2 3 4 6 7 8 9 10", say())
+        repeat(4) { next() }
+        assertEquals("5 1 2 3 4|6|7 8 9 10", say())
+        p.skipTo(place("5")); p.pause(); idle(); assertEquals("1 2 3 4 6|5|7 8 9 10", say())   // pressed again it plays again
+        p.skipTo(place("9")); p.pause(); idle(); back(); back()
+        assertEquals("5 9 1 2 3 4|6|7 8 10", say())                                              // two of them left with Previous
+        back(); assertEquals("5 9 1 2 3|4|6 7 8 10", say())                                      // one that came by itself still follows
+        p.clearQueue()
+    }
+
+    @Test fun whatPlayedOnShuffleDoesNotComeAgainWhenItIsTurnedOff() {
+        val l = songs(10); app.library.fitShow(l); app.prefs.shuffle = false; p.exo.shuffleModeEnabled = false
+        p.play(l, 0, null, "Pop"); p.pause(); idle(); app.prefs.shuffle = true; p.applyModes()
+        for (n in listOf("8", "5", "3")) { p.skipTo(place(n)); p.pause(); idle() }
+        app.prefs.shuffle = false; p.applyModes(); idle()
+        assertEquals("1 2 5 8|3|4 6 7 9 10", say())
+        p.play(l, 0, null, "Pop"); p.pause(); idle(); app.prefs.shuffle = true; p.applyModes()
+        p.skipTo(place("5")); p.pause(); idle(); android.os.SystemClock.sleep(3_000); p.prev(); idle()
+        assertTrue(say(), say().startsWith("5|1|"))
+        p.clearQueue(); app.prefs.shuffle = false; p.exo.shuffleModeEnabled = false
+    }
+
     @Test fun onlyNextIsASkip() {
         val l = songs(8); app.library.fitShow(l); app.prefs.shuffle = false; p.exo.shuffleModeEnabled = false
         val told = ArrayList<String>(); val had = p.onPlayEnded; p.onPlayEnded = { t, _ -> told.add(t.title) }

@@ -19,6 +19,15 @@ class TalkBarTest {
         s.replyDone()
         assertEquals("", s.talkWho); assertEquals("", s.talkText)
     }
+    /** 4z3: a line between songs is in the talk box while the DJ says it, phrase after phrase, and gone when it stops; your own words come first. */
+    @Test fun whatTheDjSaysBetweenSongsIsShownWhileItSpeaks() {
+        val s = DjStatus()
+        s.speaks("That was a slow one."); assertEquals("dj", s.talkWho); assertEquals("That was a slow one.", s.talkText)
+        s.speaks("Here is a faster one."); assertEquals("Here is a faster one.", s.talkText)
+        s.listening(); s.hearing("skip this"); assertEquals("you", s.talkWho); assertEquals("skip this", s.talkText)
+        s.heard("skip this"); s.reply("Skipped.", 0L); s.result("Skipped."); assertEquals("Skipped.", s.talkText)
+        s.replyDone(); s.speaks(null); assertEquals("", s.talkWho)
+    }
     @Test fun aNewTurnDropsTheLastAnswer() {
         val s = DjStatus()
         s.reply("Here it is.", 0L); s.listening()

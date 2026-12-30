@@ -23,21 +23,18 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
@@ -48,43 +45,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /*
  * The talk bar (4w8), as the web's: docs/mockups/bar-words/k.html. While the mic is talked to, and while the DJ answers, the quality label under the artist
- * opens into the words and closes back into the label. What stands above it moves up by just the height the words need, and the cover gives that up.
+ * opens into the words and closes back into the label. The title, the like button and the cover stay where they are: only the artist's name makes way
+ * for the words (4z3, 30 Dec).
  */
 
 private val TalkEase = CubicBezierEasing(.2f, .85f, .2f, 1f)
 private const val TALK_MS = 460
 private val TalkHigh = 46.dp
 
-/** How far everything above the talk box moves up, in pixels (set by the box's place, which knows what stands there). */
-private object TalkRoom { var lift by mutableFloatStateOf(0f) }
-
 /** 0 while nobody talks, 1 with the box open. */
 @Composable
 private fun talkOpen(): State<Float> = animateFloatAsState(if (DjStatus.now.talkWho.isEmpty()) 0f else 1f, tween(if (Tweaks.motion) TALK_MS else 0, easing = TalkEase), label = "talk")
 
-/** Moves up with the talk box; only where there is one ([on]). */
-internal fun Modifier.talkLifted(on: Boolean = true): Modifier = if (!on) this else composed {
-    val open = talkOpen()
-    graphicsLayer { translationY = -TalkRoom.lift * open.value }
-}
-
-/** The cover, smaller from its top only where the room under it is less than the box needs. */
-internal fun Modifier.talkShrunk(room: Dp, side: Dp): Modifier = composed {
-    val open = talkOpen()
-    graphicsLayer {
-        val to = ((room.toPx() - TalkRoom.lift) / side.toPx()).coerceIn(.5f, 1f)
-        val s = 1f - (1f - to) * open.value
-        scaleX = s; scaleY = s; transformOrigin = TransformOrigin(.5f, 0f)
-    }
-}
-
-/** The artist and then the quality label: the box lies over the label, its foot on the label's, and nothing changes size for it. */
+/** The artist and then the quality label: the box lies over the label, its foot on the label's, and nothing changes size or place for it. */
 @Composable
 internal fun TalkSlot(accent: Color, artist: @Composable () -> Unit, label: @Composable () -> Unit) {
     val talk = DjStatus.now
@@ -108,15 +86,14 @@ internal fun TalkSlot(accent: Color, artist: @Composable () -> Unit, label: @Com
         val l = ms.first { it.layoutId == "label" }.measure(loose)
         val gap = 8.dp.roundToPx()
         val tall = a.height + if (l.height > 0) gap + l.height else 0
-        // with no label here (a short screen) the box needs all its height of its own, under the artist
-        TalkRoom.lift = (TalkHigh.roundToPx() - if (l.height > 0) l.height else -gap).coerceAtLeast(0).toFloat()
+        // the box lies over the label and the foot of the artist's line, whose name is gone meanwhile, as on the web
         val t = open.value
         val small = 104.dp.roundToPx(); val low = 24.dp.roundToPx()
         val w = (small + (c.maxWidth - small) * t).toInt().coerceIn(0, c.maxWidth)
         val h = (low + (TalkHigh.roundToPx() - low) * t).toInt()
         val box = ms.firstOrNull { it.layoutId == "box" }?.measure(Constraints.fixed(w, h))
         val wide = c.constrainWidth(maxOf(a.width, l.width))
-        layout(wide, tall) { a.place(0, 0); l.place(0, a.height + gap); box?.place(0, tall - h) }
+        layout(wide, tall) { a.placeWithLayer(0, 0) { alpha = 1f - open.value }; l.place(0, a.height + gap); box?.place(0, tall - h) }
     }
 }
 
@@ -135,7 +112,7 @@ private fun TalkBox(who: String, words: String, accent: Color, open: State<Float
         }
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
             KitTxt(if (who == "dj") "DJ" else "You", KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .75f), maxLines = 1)
-            key(who) { TalkLine(who, words, ink) }
+            key(who, if (who == "dj") words else "") { TalkLine(who, words, ink) }   // (each thing the DJ says starts from its first word)
         }
     }
 }

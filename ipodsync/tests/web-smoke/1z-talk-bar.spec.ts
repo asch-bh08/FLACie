@@ -52,6 +52,7 @@ test.beforeEach(async ({ page }) => {
   await page.locator('section.player .bar-song').click();
   await expect(page.locator('.np')).toBeVisible();
   await page.waitForTimeout(1500);
+  await expect(page.locator('.np[data-talk]')).toHaveCount(0, { timeout: 20_000 });   // (what the DJ says over the first song is shown there too, 4z3)
   await page.mouse.move(700, 300);   // the pointer was on the small bar, where Up next now is: a button under it is drawn lifted
 });
 
@@ -62,6 +63,7 @@ test.afterEach(async ({ page }) => {
 const YOU = 'play something slower by Aurora Vale and keep it going';
 const plan = (page: Page, ...steps: string[]) => page.evaluate((s) => { (window as any).__plan.push(...s); }, steps);
 const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/web-${name}.png` }); };
+const still = (page: Page) => page.evaluate(() => ['.ls-title h2', '.ls-title .ls-heart', '.ls-times', '.ls-frame'].map((q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r ? [q, Math.round(r.top), Math.round(r.height)] : [q]; }));
 const settle = (page: Page) => page.waitForTimeout(800);
 // how wide each side's buttons are together, and where they sit
 const sides = async (page: Page) => { await page.mouse.move(700, 300); await page.waitForTimeout(400); return page.evaluate(() => {
@@ -118,7 +120,6 @@ test('the DJ answers in the same place, then it closes', async ({ page }) => {
   await page.locator('.ls-dock-mic button').click();
   await expect(page.locator('.np[data-talk="dj"]')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.ls-dock-mic .tw-lane.dj .tw-tx')).not.toBeEmpty();
-  await expect(page.locator('.np-dj-caption.on')).toHaveCount(0);
   await page.waitForTimeout(1500);
   await shot(page, '1440-dj');
   await expect(page.locator('.np[data-talk]')).toHaveCount(0, { timeout: 40_000 });
@@ -149,6 +150,7 @@ for (const w of [390, 360, 320]) {
     const box = page.locator('.ls-chips .tw');
     await expect(box).toHaveCSS('opacity', '0');
     await shot(page, `${w}-rest`);
+    const rest = await still(page);
     await plan(page, `hold:${YOU}`);
     await page.locator('.ls-top-mic button').click();
     await expect(box.locator('.tw-lane.you .tw-tx')).toHaveText(/keep it going/, { timeout: 8_000 });
@@ -159,9 +161,9 @@ for (const w of [390, 360, 320]) {
     expect(b.x).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(w);
     expect(b.y + b.height).toBeLessThanOrEqual(play.y + 1);
-    // the title moved up to make room, not under the words
-    const artist = (await page.locator('.ls-artist').boundingBox())!;
-    expect(artist.y + artist.height).toBeLessThanOrEqual(b.y + 2);
+    // nothing else moved for the words (4z3), and the artist's name is out of the way
+    expect(await still(page)).toEqual(rest);
+    await expect(page.locator('.ls-artist')).toHaveCSS('opacity', '0');
     for (const s of transport) await expect(page.locator(s)).toBeVisible();
     await shot(page, `${w}-you`);
     await page.locator('.ls-transport .ls-play').click();

@@ -44,14 +44,17 @@ class DjStatus {
     var reply by mutableStateOf(""); private set
     var replyUntil = 0L; private set
     /** How many talk boxes are on screen: with none, an answer is shown as a message as before. */
-    var places = 0
+    var places by androidx.compose.runtime.mutableIntStateOf(0)
     /** The words so far, while the person is still talking. */
     fun hearing(text: String) { if (stage == Stage.LISTENING && text.isNotBlank()) heard = text }
     fun reply(text: String, now: Long) { reply = text.trim(); replyUntil = now + replyMs(reply) }
     fun replyDone() { reply = "" }
+    /** What the DJ's voice is saying this moment (its captions), straight from the voice: a line between songs shows in the talk box too, as it is said (4z3). */
+    var spoken by mutableStateOf(""); private set
+    fun speaks(words: String?) { spoken = words?.trim().orEmpty() }
     /** Whose words the player shows: "you", "dj" or "" (nobody is talking). */
-    val talkWho: String get() = if (reply.isNotEmpty()) "dj" else if ((stage == Stage.LISTENING || stage == Stage.THINKING) && heard.isNotBlank()) "you" else ""   // (there while words are written, not while the mic only waits, 4y3)
-    val talkText: String get() = if (reply.isNotEmpty()) reply else if (talkWho == "you") heard else ""
+    val talkWho: String get() = if (reply.isNotEmpty()) "dj" else if ((stage == Stage.LISTENING || stage == Stage.THINKING) && heard.isNotBlank()) "you" else if (spoken.isNotEmpty()) "dj" else ""   // (there while words are written, not while the mic only waits, 4y3)
+    val talkText: String get() = if (reply.isNotEmpty()) reply else if (talkWho == "you") heard else spoken
     fun level(rmsDb: Float) { level = (rmsDb / 8f).coerceIn(0f, 1f) }
     fun heard(text: String) { stage = Stage.THINKING; heard = text; level = 0f }
     /** The turn is over: the listening and working lines go; a result line stays until [clearResult] (it is shown for [MicTurn.RESULT_SHOW_MS]). */

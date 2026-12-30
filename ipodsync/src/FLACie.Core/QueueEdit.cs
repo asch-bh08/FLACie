@@ -101,6 +101,18 @@ public static class QueueEdit
     /// </summary>
     public static List<int> Pressed(IReadOnlyList<int> order, int current, int item) => PlayRunNext(order, current, [item]);
 
+    /// <summary>
+    /// Previous, from [current] to [target] (30 Dec, 5a1): the pressed songs that stood between them have had their turn before it was theirs, so they do not come
+    /// again by themselves; they go before everything else that played. A song that came by itself still follows, as Previous always was. The phone's wentBack.
+    /// </summary>
+    public static List<int> WentBack(IReadOnlyList<int> order, int current, int target, Func<int, bool> pressed)
+    {
+        var o = order.ToList(); var from = o.IndexOf(target); var to = o.IndexOf(current);
+        if (from < 0 || to <= from) return o;
+        var had = o.GetRange(from + 1, to - from).Where(pressed).ToList();
+        return [.. had, .. o.Where(i => !had.Contains(i))];
+    }
+
     /// <summary>A song pressed in a list that starts a new queue: that song first, the others after it in their order (4z9). The phone's pressedFirst.</summary>
     public static List<T> PressedFirst<T>(IReadOnlyList<T> list, int index) => [list[index], .. list.Take(index), .. list.Skip(index + 1)];
 

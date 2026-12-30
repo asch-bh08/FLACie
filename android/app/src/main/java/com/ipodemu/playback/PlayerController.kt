@@ -503,7 +503,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // a song held back under a long line (DjTiming) starts again from its beginning; one the listener has moved on in is left alone
         // (only while it is still the held song: owner, 5 Nov, a bounce back to the song before)
         onRestart = { held, path -> if (DeferredSeek.stillMeant(path, current?.path) && exo.currentPosition < held + 3_000L) selfSeekTo(exo.currentMediaItemIndex, 0L) }, settings = { djSettings },
-        onCaption = { c -> if (c != djCaption) { djCaption = c; fire() } }, songPath = { current?.path }).also { djVoice = it }
+        onCaption = { c -> if (c != djCaption) { djCaption = c; com.ipodemu.player.DjStatus.now.speaks(c); fire() } }, songPath = { current?.path }).also { djVoice = it }
     /** The DJ is saying something now (a line or an answer): a conversation waits for it before listening again. */
     val djTalking: Boolean get() = djVoice?.speaking == true
     /** The DJ's words showing now (Settings → DJ → Captions), or null. */
@@ -1168,7 +1168,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** The app was swiped away (PlaybackService): a line being said stops with the music. */
     fun djStop() { djVoice?.stop() }
     /** The playback service ends: the DJ's player and the phone's voice are let go (made again when next needed). */
-    fun djRelease() { djVoice?.release(); djVoice = null; duck = 1f; applyOutputVolume(); if (djCaption != null) { djCaption = null; fire() } }
+    fun djRelease() { djVoice?.release(); djVoice = null; duck = 1f; applyOutputVolume(); if (djCaption != null) { djCaption = null; com.ipodemu.player.DjStatus.now.speaks(null); fire() } }
 
     init {
         com.ipodemu.library.TapToEar.swapper = { s, f -> swapToLossless(s, f) }
@@ -1465,7 +1465,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // turning shuffle on mid-song: the songs up to this one stay in place and the rest are shuffled (QueueShuffle); turning it off goes back to the queue order
         // (the player's old shuffle order could have put the song near the end, leaving only a few songs before playback stopped)
         if (prefs.shuffle && !onStation && !exo.shuffleModeEnabled && exo.mediaItemCount > 1) setShuffleOrderQuiet(ruled(QueueShuffle.on(exo.mediaItemCount, exo.currentMediaItemIndex, weight = lean(::trackAt)), exo.currentMediaItemIndex + 1, ::trackAt))
+        // off: a song that played on shuffle and stands later in the queue does not come again by itself (5a1)
+        val had = if (!prefs.shuffle && !onStation && exo.shuffleModeEnabled && exo.mediaItemCount > 1) playOrderNow().let { o -> QueueShuffle.playedLater(o, o.indexOf(exo.currentMediaItemIndex)) }.filter { i -> trackAt(i)?.let(::keepsNoPlace) == true } else emptyList()
         exo.shuffleModeEnabled = prefs.shuffle && !onStation
+        if (had.isNotEmpty()) { var at = exo.currentMediaItemIndex; for (i in had) exo.moveMediaItem(i, at++); edited() }
         exo.repeatMode = if (onStation) Player.REPEAT_MODE_OFF else RepeatCycle.toPlayer(prefs.repeat)
         // the song after the last may be the first one now (or Autoplay's again): what is fetched ahead follows
         if (hasQueue) schedulePrefetch()
@@ -1768,6 +1771,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         settleBurst()
         val cur = exo.currentMediaItemIndex; val t = trackAt(index)
         if (index == cur || t == null || !keepsNoPlace(t)) { jumpTo(index); return }
+        pressed.add(t.path)
         var at = index
         if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueEdit.pressed(playOrderNow(), cur, index))
         else { at = if (index < cur) cur else cur + 1; if (at != index) exo.moveMediaItem(index, at) }
@@ -1962,7 +1966,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // Next presses still settling belong to the old queue: they would land in the middle of this one (the car's Next then a playlist)
         dropBurst()
         // a new queue: the DJ's "this queue" switch goes back to untouched, and nothing from the old queue is said
-        this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); putBack.clear(); queueGen++
+        this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); putBack.clear(); pressed.clear(); queueGen++
         if (shuffle != null) { prefs.shuffle = shuffle; applyModes() }
         val gen = queueGen
         // on a weak line or none, what is on the phone plays first (owner, 9 Dec: "…" played songs that weren't downloaded, which then
@@ -2051,7 +2055,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (list.isEmpty()) return
         queue = list; leftByNext = false
         dropBurst()
-        contextId = null; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); putBack.clear(); queueGen++
+        contextId = null; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); putBack.clear(); pressed.clear(); queueGen++
         exo.setMediaItems(list.map(::item), index.coerceIn(0, list.lastIndex), positionMs.coerceAtLeast(0))
         if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueShuffle.start(list.size, index.coerceIn(0, list.lastIndex), weight = lean { list.getOrNull(it) }))
         exo.prepare(); if (paused) exo.pause() else exo.play()
@@ -2071,11 +2075,25 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private val burstTarget: Int get() = burst.target
     private val commitBurst = Runnable {
         val t = burst.settle()
-        if (t in 0 until exo.mediaItemCount) exo.seekTo(t, 0L)
+        if (t in 0 until exo.mediaItemCount) exo.seekTo(wentBackTo(t), 0L)
         goOnAsked()
         // the DJ waited for the burst to settle (a jump to the song that was already playing makes no transition to ask from)
         djAsk()
         fire()
+    }
+    /** The songs of this queue that were pressed: Previous does not bring them round again (5a1). */
+    private val pressed = HashSet<String>()
+    /** Previous to the song at [target]: the pressed songs left behind it go to the front of what played ([QueueEdit.wentBack]). Where [target] stands then. */
+    private fun wentBackTo(target: Int): Int {
+        val cur = exo.currentMediaItemIndex
+        if (pressed.isEmpty() || target == cur) return target
+        val o = playOrderNow(); val now = QueueEdit.wentBack(o, cur, target) { trackAt(it)?.path in pressed }
+        if (now.contentEquals(o)) return target
+        var at = target
+        if (exo.shuffleModeEnabled) setShuffleOrderQuiet(now)
+        else { val had = now.takeWhile { it > target }; had.forEachIndexed { k, i -> exo.moveMediaItem(i, k) }; at += had.size }
+        edited()
+        return at
     }
     private fun stepIndex(from: Int, forward: Boolean): Int {
         val tl = exo.currentTimeline
@@ -2108,7 +2126,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (skip(false)) return
         // live radio: Previous is always the station before (there is no start of a station to go back to; owner, 13 Dec: "…")
         if (liveNow) { if (exo.hasPreviousMediaItem()) exo.seekToPreviousMediaItem(); goOnAsked(); return }
-        if (exo.currentPosition > 3000 || !exo.hasPreviousMediaItem()) exo.seekTo(0) else exo.seekToPreviousMediaItem()
+        if (exo.currentPosition > 3000 || !exo.hasPreviousMediaItem()) exo.seekTo(0)
+        else exo.seekTo(wentBackTo(exo.previousMediaItemIndex), 0L)
         goOnAsked()
     }
     // the listener's seeks (the seek bar, the wheel, the car, a headset, a remote): never taken for the player's own, so they stop a line the DJ is saying

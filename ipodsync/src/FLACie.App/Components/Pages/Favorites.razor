@@ -8,18 +8,20 @@
 <Frame Title="Liked songs" Hero="true"><Actions><PageCBar Songs="tracks" Context="Liked songs" ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
 @* the same page as a playlist (owner, 7 Dec: "…"): the card across the top with four covers, the name, Play, the
    buttons and the four numbers, the songs under it *@
-@* the new playlist page (owner, 13 Dec, 1b7: "…"): option C, page-c.css *@
-<div class="pl-page page-c page-favourites" @ref="heroEl">
-@* the first liked song's cover behind the top of the page, going out into the page, its colour running on under the songs (23 Dec, 4e0 4e1); the square beside the name is the heart, Play and two of the songs' covers (24 Dec, 4i6) *@
-@if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } backKey) { <div class="home-cover page-cover" aria-hidden="true"><Cover @key="backKey" ArtKey="@backKey" Full="true" Class="in" /></div> }
-<header class="pl-hero liked-hero">
-    @* four squares in a square (24 Dec, 4i6; before, 4i3, the heart and Play lay on four covers): the heart, two covers of the liked songs (songs of one album: its one), and in the last the pages' round Play (4k2). Nothing liked yet: the heart alone *@
-    @{ var mosaic = PageBand.Square(PageBand.Covers(tracks)); }
-    @if (mosaic.Count > 0) { <div class="pl-mosaic liked-four @(mosaic.Count < 4 ? "one" : "")" aria-hidden="true"><span class="liked-mark"><Icon Name="heart-fill" Size="32" /></span>@foreach (var mk in mosaic.Take(2)) { <Cover ArtKey="@mk" /> }@if (mosaic.Count < 2) { <span class="liked-calm"></span> }<span class="liked-calm"></span></div> }
+@* a playlist's page in everything (30 Dec, 4y7): its covers big across the top, folding into the bar (fold.css), then the songs. Nothing liked yet: the heart alone *@
+@{ var any = tracks.Count > 0; var mosaic = PageBand.Square(PageBand.Covers(tracks)); }
+<div class="pl-page page-c @(any ? "page-playlist" : "")" @ref="heroEl">
+<header class="pl-hero @(any ? "fold-head" : "liked-hero")">
+    @if (any)
+    {
+        <span class="fold-shade" aria-hidden="true"></span><span class="fold-fade" aria-hidden="true"></span><flacie-fold hidden></flacie-fold>
+        @if (mosaic.Count == 4) { <div class="pl-mosaic" aria-hidden="true">@foreach (var mk in mosaic) { <Cover ArtKey="@mk" Full="true" Eager="true" /> }</div> }
+        <Cover ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" Full="true" Eager="true" />
+    }
     else { <div class="pl-cover liked-cover" aria-hidden="true"><Icon Name="heart-fill" Size="72" /></div> }
     @if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } washKey) { <div class="pl-wash" aria-hidden="true"><Cover ArtKey="@washKey" /></div> }
     <div class="pl-hero-text">
-        <h1><i>Liked songs</i></h1>
+        <h1>Liked <i>songs</i></h1>
         <p class="sub pl-facts"><KindMark Kind="Liked songs" Mark="heart-fill" />@KindMark.Whole($"{tracks.Count} {(tracks.Count == 1 ? "song" : "songs")}{(Length(tracks) is { Length: > 0 } len ? " · " + len : "")}")</p>
         @{
             // clearing every favourite stays a quiet choice that asks first (owner, 30 Nov), now at the bottom of More

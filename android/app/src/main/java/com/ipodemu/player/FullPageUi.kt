@@ -228,43 +228,6 @@ fun BoxButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: M
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(22.dp), sc.onBg) }
 }
 
-/** Liked songs with nothing liked yet: the heart is the whole cover (the web's .liked-cover). */
-@Composable
-internal fun LikedHeart(modifier: Modifier) {
-    val accent = LocalScheme.current.accent
-    Box(modifier.background(accent), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f), Color(DesignColour.readableOn(accent.toArgb()))) }
-}
-
-/** The room between the four squares of [LikedFour], and how round each is. */
-private val LIKED_GAP = 6.dp
-private val LIKED_ROUND = 14.dp
-
-/**
- * Liked songs' square (4i6, 4k2; the web's Favorites .liked-four): four squares in a square. The heart, two of the songs' covers, and in the last one the same round
- * Play every other page has. A press anywhere on it plays; the button shows which, and is what a screen reader finds. [press] null: a small picture of it, without a button.
- */
-@Composable
-internal fun LikedFour(arts: List<String>, art: String?, fill: Color, ink: Color, playing: Boolean, press: (() -> Unit)?, modifier: Modifier, land: Modifier = Modifier) {
-    val sc = LocalScheme.current; val shape = RoundedCornerShape(LIKED_ROUND); val quiet = sc.onBg.copy(alpha = .08f)
-    val covers = if (arts.size == 4) arts.take(2) else listOf(arts.firstOrNull() ?: art)   // (songs of one album: its one cover)
-    val tap by rememberUpdatedState(press)   // a finger anywhere on it; no button of its own, so the D-pad and a screen reader find Play alone
-    Column(modifier.then(if (press == null) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { tap?.invoke() } }), verticalArrangement = Arrangement.spacedBy(LIKED_GAP)) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(LIKED_GAP)) {
-            Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(sc.accent.copy(alpha = .24f).compositeOver(sc.bottom)), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.48f), sc.accent) }
-            ArtImage(covers[0], Modifier.weight(1f).fillMaxHeight(), corner = LIKED_ROUND)
-        }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(LIKED_GAP)) {
-            covers.getOrNull(1)?.let { ArtImage(it, Modifier.weight(1f).fillMaxHeight(), corner = LIKED_ROUND) } ?: Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(quiet))
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(shape).background(quiet), contentAlignment = Alignment.Center) {
-                val disc = minOf(FullPage.disc(maxWidth.value * 2 + LIKED_GAP.value), maxWidth.value * .84f)
-                Box(land.then(if (press != null) Modifier.lively(sparks = true) else Modifier).size(disc.dp).clip(CircleShape).background(fill).then(if (press == null) Modifier else Modifier.focusRing(CircleShape)
-                    .semantics { role = Role.Button; contentDescription = if (playing) "Pause" else "Play" }.clickable(onClickLabel = (if (playing) "pause" else "play") + " Liked songs", onClick = press)),
-                    contentAlignment = Alignment.Center) { GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size((disc * .47f).dp), ink) }
-            }
-        }
-    }
-}
-
 /** The set's chip: 32 dp high, as wide as its word (it wraps rather than cut), in a 48 dp tap. */
 @Composable
 fun PageChip(text: String, on: Boolean, onClick: () -> Unit, icon: Glyph? = null, modifier: Modifier = Modifier) {
@@ -288,7 +251,7 @@ fun PageChip(text: String, on: Boolean, onClick: () -> Unit, icon: Glyph? = null
 @Composable
 internal fun FullPageScaffold(
     art: String?, title: String, kind: String, nav: PlayerNav, since: Long, playFill: Color, playInk: Color, play: PagePlay,
-    actions: List<PageAction>, more: List<SheetItem>, coverMod: Modifier = Modifier, mosaic: List<String> = emptyList(), round: Boolean = false, liked: Boolean = false,
+    actions: List<PageAction>, more: List<SheetItem>, coverMod: Modifier = Modifier, mosaic: List<String> = emptyList(), round: Boolean = false,
     under: @Composable ColumnScope.() -> Unit, after: (@Composable () -> Unit)? = null,
     band: List<String> = emptyList(), roomier: Boolean = false, fold: Boolean = false,
     list: @Composable (header: @Composable () -> Unit, state: LazyListState) -> Unit,
@@ -316,8 +279,6 @@ internal fun FullPageScaffold(
             return@BoxWithConstraints
         }
         val state = rememberLazyListState()
-        // Liked songs: the first song's cover behind the top, its colour down the page (4e0, 4e1); its small buttons are every page's own, without a box (4h7)
-        if (liked) PageCover(art, playFill) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }
         if (across.isNotEmpty()) CoverBand(across, FullPage.bandHeight(cfg.screenHeightDp.toFloat()).dp) { if (state.firstVisibleItemIndex > 0) null else state.firstVisibleItemScrollOffset }
         val buttons: @Composable (Modifier) -> Unit = { place -> PageIcons(title, kind, art, actions, more, nav, since, place.fillMaxWidth()) }
         val header: @Composable () -> Unit = {
@@ -333,12 +294,10 @@ internal fun FullPageScaffold(
                         scaleX = m.scale; scaleY = m.scale; alpha = m.alpha
                     }
                     // (on a wide screen its covers lie across the top as well, 4a5: this one is the button)
-                    if (liked && (mosaic.isNotEmpty() || art != null)) LikedFour(mosaic, art, playFill, playInk, play.on, play.press, fade.padding(end = FullPage.PLAY_EDGE.dp, bottom = FullPage.PLAY_EDGE.dp).size(heroDp.dp), Modifier.landsButton(since, 0))
-                    else PlayCover(title, playFill, playInk, play.on, play.press, FullPage.disc(heroDp), fade, Modifier.landsButton(since, 0)) { Box(Modifier.size(heroDp.dp).clip(if (round) CircleShape else RoundedCornerShape(14.dp))) {
+                    PlayCover(title, playFill, playInk, play.on, play.press, FullPage.disc(heroDp), fade, Modifier.landsButton(since, 0)) { Box(Modifier.size(heroDp.dp).clip(if (round) CircleShape else RoundedCornerShape(14.dp))) {
                         // a playlist of many albums: four of their covers, as the web's mosaic
                         // (the four take the flight in from the card as an album's cover does: [coverMod], 3c8)
-                        if (liked) LikedHeart(Modifier.fillMaxSize())
-                        else if (mosaic.size == 4) Column(Modifier.fillMaxSize().then(coverMod)) {
+                        if (mosaic.size == 4) Column(Modifier.fillMaxSize().then(coverMod)) {
                             for (r in 0..1) Row(Modifier.weight(1f)) { for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), corner = 0.dp) }
                         } else ArtImage(art, Modifier.fillMaxSize().then(coverMod), corner = 0.dp, full = true)
                     } }
@@ -347,9 +306,7 @@ internal fun FullPageScaffold(
                         // wraps to four lines, never "…" (NoCutText shrinks a little last)
                         SerifTitle(title, size = if (big) FullPage.bigTitleSp(title.length, column, cfg.fontScale) else FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale, narrow), maxLines = 4)
                         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            // on the cover the quiet words need nearly the full ink: 70 % white went under 4.5 to 1 on a white cover (4e0, as the web's --dim there)
-                            if (liked) androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides remember(sc) { Scheme(sc.top, sc.bottom, sc.accent, sc.onBg, sc.onBg.copy(alpha = .96f), sc.card, sc.cardBorder, sc.dark) }) { under() }
-                            else under()
+                            under()
                         }
                         // (the first one's drawing under the name's first letter)
                         buttons(Modifier.offset(x = -((FullPage.ROUND - 22f) / 2).dp))

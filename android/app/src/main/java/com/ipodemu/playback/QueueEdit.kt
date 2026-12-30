@@ -119,6 +119,17 @@ object QueueEdit {
         return rest.toIntArray()
     }
 
+    /**
+     * Previous, from [current] to [target] (30 Dec, 5a1): the pressed songs that stood between them have had their turn before it was theirs, so they do not come again
+     * by themselves; they go before everything else that played. A song that came by itself still follows, as Previous always was. The web's WentBack.
+     */
+    fun wentBack(order: IntArray, current: Int, target: Int, pressed: (Int) -> Boolean): IntArray {
+        val from = order.indexOf(target); val to = order.indexOf(current)
+        if (from < 0 || to <= from) return order
+        val had = (from + 1..to).map { order[it] }.filter(pressed)
+        return (had + order.filter { it !in had }).toIntArray()
+    }
+
     /** A song pressed in a list that starts a new queue: that song first, the others after it in their order (4z9). The web's PressedFirst. */
     fun <T> pressedFirst(list: List<T>, index: Int): List<T> = ArrayList<T>(list.size).apply { add(list[index]); addAll(list.subList(0, index)); addAll(list.subList(index + 1, list.size)) }
 

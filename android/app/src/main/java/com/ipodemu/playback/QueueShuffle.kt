@@ -30,4 +30,8 @@ object QueueShuffle {
 
     /** The original order back, and where the song at [pos] of [order] now is (-1 when [pos] is outside it). */
     fun off(order: IntArray, pos: Int): Pair<IntArray, Int> = IntArray(order.size) { it } to (if (pos in order.indices) order[pos] else -1)
+
+    /** The songs played on shuffle (before [pos] of [order]) that stand later in the queue than the one at [pos]: with shuffle off they go before it, so they do not
+     *  come again by themselves (30 Dec, 5a1). In queue order. */
+    fun playedLater(order: IntArray, pos: Int): List<Int> = if (pos !in order.indices) emptyList() else order.take(pos).filter { it > order[pos] }.sorted()
 }

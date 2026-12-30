@@ -221,7 +221,7 @@ test.describe.serial('the DJ', () => {
     const on = { enabled: true, chatty: 'every', deviceVoice: true, captions: true, cue: true };
     expect((await page.request.post('/api/dj/settings', { data: on })).ok()).toBe(true);
     await newQueue(page);
-    const cap = page.locator('.ls-art .np-dj-caption.on');
+    const cap = page.locator('.np[data-talk="dj"] .ls-dock-mic .tw-lane.dj .tw-tx');
     await expect(cap).toBeVisible({ timeout: 30_000 });
     await expect(cap).not.toHaveText('');
     await expect(page.getByTestId('dj-bar-caption')).toHaveCount(1);   // F26.5: the words moved from the player bar to the DJ bar above it
@@ -234,7 +234,7 @@ test.describe.serial('the DJ', () => {
     expect((await page.request.post('/api/dj/settings', { data: { captions: false } })).ok()).toBe(true);
     await newQueue(page);
     await page.waitForTimeout(9000);
-    await expect(page.locator('.np-dj-caption.on')).toHaveCount(0);
+    await expect(page.locator('.np[data-talk]')).toHaveCount(0);
   });
 
   test('the DJ clip goes through a voice chain (high-pass, presence, compressor) after a short cue sound', async ({ page }) => {

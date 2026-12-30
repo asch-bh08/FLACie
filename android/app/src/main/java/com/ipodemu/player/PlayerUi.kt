@@ -2560,8 +2560,6 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         if (!fullPage && LocalStyle.current.modern && DetailFit.twoPane(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat()) && FullPage.roomy(cfgD.screenWidthDp.toFloat()))
             CoverBand(bandCovers(d.kind, art, tracks, listLook), FullPage.bandHeight(cfgD.screenHeightDp.toFloat()).dp, songsOver = true) { 0 }
-        // Liked songs: the big cover behind both columns (4e0), and behind the bar: drawn under it, it began with an edge and cut the account's circle in half (23 Dec)
-        if (!fullPage && d.kind == DetailKind.FAVORITES && look != null && tracks.isNotEmpty() && DetailFit.twoPane(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat())) PageCover(art, Color(look.colours.main)) { 0 }
         Column(Modifier.fillMaxSize()) {
         // (its name stands large in the page itself: said once, as on an album; an empty page has only the bar to say it)
         if (!fullPage) TopBar(if (heroPage || LocalStyle.current.modern && !(tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty())) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
@@ -2703,9 +2701,9 @@ private fun DetailFullPage(
 ) {
     val app = LocalApp.current
     val cols = rememberPageColours(art)
-    val isList = kind == DetailKind.USER || kind == DetailKind.FOLDER
+    val isList = kind == DetailKind.USER || kind == DetailKind.FOLDER || kind == DetailKind.FAVORITES   // Liked songs is the same page as a playlist (4y7)
     val (actions, more) = pageActions(kind, title, tracks, nav, userId, djKey, whole)
-    val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) com.ipodemu.library.SearchLayout.listCovers(tracks) else emptyList() }
+    val mosaic = remember(tracks, isList) { if (isList) com.ipodemu.library.SearchLayout.listCovers(tracks) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
         if (!isList) info
         else FullPage.statsLine(tracks.size + notHere, tracks.sumOf { it.durationMs })   // every song of the list counts, file here or not (4l0)
@@ -2715,7 +2713,7 @@ private fun DetailFullPage(
     FullPageScaffold(
         art, title, kindLabel, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), rememberPagePlay(whole, title, djKey, snap),
         // an album's cover, and a playlist's (its four-cover square or its one cover), land the cover flying in from the card that opened them (3c8)
-        actions, more, round = kind == DetailKind.ARTIST, liked = kind == DetailKind.FAVORITES, coverMod = if (kind == DetailKind.ALBUM || kind == DetailKind.USER) Modifier.albumHeaderCover(art, nav, if (kind == DetailKind.USER) mosaic else emptyList()) else Modifier, mosaic = mosaic,
+        actions, more, round = kind == DetailKind.ARTIST, coverMod = if (kind == DetailKind.ALBUM || kind == DetailKind.USER) Modifier.albumHeaderCover(art, nav, if (kind == DetailKind.USER) mosaic else emptyList()) else Modifier, mosaic = mosaic,
         band = bandCovers(kind, art, tracks, listLook), roomier = kind == DetailKind.ALBUM || isList, fold = kind == DetailKind.ALBUM || isList,
         under = {
             if (kind == DetailKind.ALBUM && subtitle.isNotEmpty()) Body(subtitle, weight = FontWeight.Bold, maxLines = 2,
@@ -2729,10 +2727,10 @@ private fun DetailFullPage(
     }
 }
 
-/** The covers that lie across the top of a page (4a5): an album's one, a playlist's one or four; none for an artist or Liked songs. */
+/** The covers that lie across the top of a page (4a5): an album's one, a playlist's one or four; none for an artist. */
 internal fun bandCovers(kind: DetailKind, art: String?, tracks: List<Track>, listLook: Boolean): List<String> = when {
     kind == DetailKind.ALBUM -> listOfNotNull(art)
-    listLook && (kind == DetailKind.USER || kind == DetailKind.FOLDER) -> com.ipodemu.library.SearchLayout.listCovers(tracks).ifEmpty { listOfNotNull(art) }
+    listLook && (kind == DetailKind.USER || kind == DetailKind.FOLDER || kind == DetailKind.FAVORITES) -> com.ipodemu.library.SearchLayout.listCovers(tracks).ifEmpty { listOfNotNull(art) }
     else -> emptyList()
 }
 
@@ -3035,12 +3033,8 @@ internal fun DetailHeader(art: String?, title: String, line1: String, line2: Str
         // one after another as the page opens ([since]: when it opened; 0 leaves them still)
         // the cover is Play, as on the upright page (4e9)
         val play = rememberPagePlay(whole, title, djKey, rememberSnap(app.player, app.prefs))
-        // Liked songs: the heart, Play and two of its songs' covers, four squares in a square (4i6)
-        val picture = @Composable { if (kind == "Liked songs" && tracks.isNotEmpty()) LikedFour(remember(tracks) { com.ipodemu.library.SearchLayout.listCovers(tracks) }, art, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press,
-            Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f))
-        else PlayCover(title, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(cap)) {
+        val picture = @Composable { PlayCover(title, Color(cols.main), Color(DesignColour.readableOn(cols.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(cap)) {
         if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(.62f, (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
-        else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).cappedWidth(.7f, cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp))) { LikedHeart(Modifier.fillMaxSize()) }
         // the cover tapped on a card flies onto this one (pick 2B)
         else ArtImage(art, Modifier.entranceRise(since, 0).cappedWidth(if (big) .86f else .7f, cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
         } }
@@ -3185,7 +3179,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
         Column(Modifier.fillMaxWidth().entranceRise(since, 0), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val wide = cardW >= 520.dp
             // a very narrow card (the Fold open's side column): the cover big on top and the rest under it; the row wraps by itself
-            val big = isList && FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())   // a tablet (4a4)
+            val big = (isList || liked) && FullPage.big(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())   // a tablet (4a4)
             val side = when { big -> minOf(cardW - FullPage.PLAY_EDGE.dp, 240.dp, cap.dp); wide -> 180.dp; cardW < 255.dp -> minOf(cardW - FullPage.PLAY_EDGE.dp, 220.dp, if (cfg.screenWidthDp > cfg.screenHeightDp) cap.dp else 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
             val c = look.colours
             // Shuffle alone (Favourites) is a whole row across the card under the cover, not a slot in the name's column (owner, 4 Dec)
@@ -3194,10 +3188,8 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mosaic = remember(tracks) { com.ipodemu.library.SearchLayout.listCovers(tracks) }   // as the upright page: two albums make four too (24 Dec, 4e9)
                 val play = rememberPagePlay(tracks, title, djKey, rememberSnap(app.player, app.prefs))
-                if (kind == "Liked songs" && tracks.isNotEmpty()) LikedFour(mosaic, art, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press, Modifier.size(side))
-                else PlayCover(title, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(side.value)) {
-                if (kind == "Liked songs") LikedHeart(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)))
-                else if (mosaic.size == 4) Column(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PlayCover(title, Color(c.main), Color(DesignColour.readableOn(c.main)), play.on, play.press.takeIf { tracks.isNotEmpty() }, FullPage.disc(side.value)) {
+                if (mosaic.size == 4) Column(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (r in 0..1) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)
                     }
@@ -3206,7 +3198,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                 // (on a phone on its side it stays beside the cover, however narrow: under it the buttons went half under the playing bar, 24 Dec)
                 Column(Modifier.widthIn(min = if (DetailFit.lowSide(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) 90.dp else 150.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (plain) {
-                        SerifTitle(title, size = FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale, cardW < 340.dp), maxLines = if (liked) 3 else 4)
+                        SerifTitle(title, size = FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale, cardW < 340.dp), maxLines = 4)
                         KindFacts(kind, FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }), size = 13f, upper = false, maxLines = 3, mono = false)
                     } else {
                     KitTxt(title, KitStyle.BODY, ipod = if (big) (if (title.length > 24) 24f else 32f) else if (title.length > 16 || cardW < 370.dp) 20f else 23f, weight = FontWeight.ExtraBold, maxLines = 2)

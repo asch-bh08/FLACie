@@ -80,6 +80,39 @@ public class PressedSongTests : IDisposable
         Assert.Equal($"{now[0]} {now[1]}|{pick}|{string.Join(" ", after.Where(x => x != pick))}", Say(p));
     }
 
+    static int At(PlayerState p, int n) => p.Queue.FindIndex(t => t.Title == "Song " + n);
+
+    [Fact] public async Task A_pressed_song_does_not_come_again_by_itself()
+    {
+        // 5a1: 1 to 10, 5 pressed, back to the start, at 2 on to 3, then 4, then 6
+        var p = Player(); await p.Play(Songs(10), 0, "Pop");
+        await p.SkipTo(At(p, 5)); await p.Prev();
+        Assert.Equal("5|1|2 3 4 6 7 8 9 10", Say(p));
+        await p.OnEnded(); await p.Next(); await p.OnEnded(); await p.OnEnded();
+        Assert.Equal("5 1 2 3 4|6|7 8 9 10", Say(p));
+        await p.SkipTo(At(p, 5));                             // pressed again it plays again
+        Assert.Equal("1 2 3 4 6|5|7 8 9 10", Say(p));
+        await p.SkipTo(At(p, 9)); await p.Prev(); await p.Prev();   // two pressed ones left with Previous
+        Assert.Equal("5 9 1 2 3 4|6|7 8 10", Say(p));
+        await p.Prev(); Assert.Equal("5 9 1 2 3|4|6 7 8 10", Say(p));   // one that came by itself still follows
+        for (var i = 0; i < 4; i++) await p.OnEnded();
+        p.CycleRepeat(); await p.OnEnded();                      // Repeat plays them all once more
+        Assert.Equal("|5|9 1 2 3 4 6 7 8 10", Say(p));
+    }
+
+    [Fact] public async Task What_played_on_shuffle_does_not_come_again_when_it_is_turned_off()
+    {
+        var p = Player(); await p.Play(Songs(10), 0, "Pop"); p.ToggleShuffle();
+        await p.SkipTo(At(p, 8)); await p.SkipTo(At(p, 5)); await p.SkipTo(At(p, 3)); p.ToggleShuffle();
+        Assert.Equal("1 2 5 8|3|4 6 7 9 10", Say(p));
+        // the songs before a pressed one still come after shuffle was on for a moment
+        p = Player(); await p.Play(Songs(8), 0, "Pop"); await p.SkipTo(At(p, 5)); p.ToggleShuffle(); p.ToggleShuffle();
+        Assert.Equal("1|5|2 3 4 6 7 8", Say(p));
+        // and Previous on shuffle
+        p.ToggleShuffle(); await p.Prev();
+        Assert.StartsWith("5|1|", Say(p));
+    }
+
     [Fact] public async Task Chapters_keep_their_places()
     {
         var p = Player(); await p.Play(Songs(4, "Audiobook"), 2, "Book");

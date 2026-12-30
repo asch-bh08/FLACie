@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
-// 4e9 (23 Dec, mockup A): the cover of an artist and of Liked songs is Play (a playlist's, made list's and album's header is 4x6's, drawing K: its own spec). A press anywhere on it starts the songs, the next pauses, the next goes on;
+// 4e9 (23 Dec, mockup A): the cover of an artist is Play (a playlist's, Liked songs', made list's and album's header is 4x6's, drawing K: its own spec). A press anywhere on it starts the songs, the next pauses, the next goes on;
 // the round button on its corner says which. Shuffle, Share and More are three icons under the name. Every size, very long names, an empty list, a phone on its side.
 test.use({ locale: 'en-GB' });
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
@@ -39,7 +39,7 @@ const look = (page: Page) => page.evaluate((sel) => {
 
 test('the cover is Play: a press on its far corner starts the songs, the next pauses, the next goes on', async ({ page }) => {
   test.setTimeout(120_000); await seed(); await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
-  for (const url of ['/artist/Hires%20Lab', '/favorites']) {
+  for (const url of ['/artist/Hires%20Lab']) {
     await open(page, url);
     const play = page.locator('.page-c .pb-play'), c = (await look(page)).cover, press = () => page.mouse.click(c.l + c.w * .5, c.t + 12);
     await expect(play).toHaveAccessibleName(/^Play ./);
@@ -56,21 +56,19 @@ test('the cover is Play: a press on its far corner starts the songs, the next pa
 
 test('it fits: every size, long names, one song, none, a phone on its side, big text', async ({ page }) => {
   test.setTimeout(170_000); await seed(); await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
-  for (const url of ['/artist/Hires%20Lab', '/favorites']) {
+  for (const url of ['/artist/Hires%20Lab']) {
     await page.setViewportSize({ width: 390, height: 844 }); await open(page, url);
     for (const [w, h, big] of [[1920, 950], [1440, 900], [1024, 768], [844, 390], [390, 844], [320, 640], [390, 844, 1]] as const) {
       await page.setViewportSize({ width: w, height: h }); await page.evaluate((b) => { document.documentElement.style.fontSize = b ? '130%' : ''; scrollTo(0, 0); }, big); await page.waitForTimeout(300);
       const a = await look(page), at = `${url} ${w}x${h}${big ? ' big text' : ''}`;
       expect(a.side, `${at}: nothing beside the screen`).toBe(false);
-      // (Liked songs: a round Play in the middle of the last of its four squares, 4k2)
-      if (url === '/favorites') { const r = a.cover.r - a.play.r, b = a.cover.b - a.play.b, side = a.cover.r - a.cover.l; expect(Math.abs(r - b), `${at}: Play in the middle of the last square`).toBeLessThanOrEqual(1); expect(r >= 0 && r <= side * .1 && a.play.l >= (a.cover.l + a.cover.r) / 2, `${at}: Play in the last square, ${JSON.stringify([a.play, a.cover])}`).toBe(true); }
-      else expect([Math.round(a.play.r - a.cover.r), Math.round(a.play.b - a.cover.b)], `${at}: Play on the corner`).toEqual([8, 8]);
+      expect([Math.round(a.play.r - a.cover.r), Math.round(a.play.b - a.cover.b)], `${at}: Play on the corner`).toEqual([8, 8]);
       expect(a.h1.l, `${at}: the name beside Play`).toBeGreaterThanOrEqual(a.play.r + 4); expect(a.h1.r, at).toBeLessThanOrEqual(w);
       expect(a.boxed, `${at}: plain icons on every page, Liked songs too (4h7)`).toBe(0);
       // "59 min" never as "59" and "min" on two lines: the facts break between one fact and the next (24 Dec)
       expect(await page.evaluate(() => { const p = document.querySelector('.page-c :is(.pl-facts, .detail-facts)')!, out: string[] = [], w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
         for (let n = w.nextNode(); n; n = w.nextNode()) for (const m of (n.textContent ?? '').matchAll(/\d+\s(songs?|albums?|min|h)\b/g)) { const r = document.createRange(); r.setStart(n, m.index!); r.setEnd(n, m.index! + m[0].length); if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) out.push(m[0]); } return out; }), `${at}: a number stays with its word`).toEqual([]);
-      expect(a.icons.length, at).toBe(url === '/favorites' ? 2 : 3);   // (Liked songs are nobody else's: no Share there, 4h7)
+      expect(a.icons.length, at).toBe(3);
       expect(Math.min(...a.icons.map((i) => Math.min(i.w, i.h))), `${at}: big enough to press`).toBeGreaterThanOrEqual(48);
       expect(Math.abs(a.drawn.l - a.h1.l), `${at}: the icons under the name's first letter`).toBeLessThanOrEqual(4);
       expect(a.icons[0].t, `${at}: under the name`).toBeGreaterThanOrEqual(a.h1.b); expect(a.icons.at(-1)!.r, at).toBeLessThanOrEqual(w);

@@ -14,7 +14,19 @@ public static class QueueShuffle
         return order;
     }
 
-    /// <summary>The original order back, and where the song at [pos] of [order] now is.</summary>
-    public static (List<int> Order, int Pos) Off(IReadOnlyList<int> order, int pos) =>
-        (Enumerable.Range(0, order.Count).ToList(), pos >= 0 && pos < order.Count ? order[pos] : -1);
+    /// <summary>
+    /// The order from before the shuffle back ([plain]; none: the queue as it was built), and where the song at [pos] of [order] now is. A song that played on
+    /// shuffle and stands later in that order goes before the current one, so it does not come again by itself (5a1); only those [moves] allows (a chapter stays).
+    /// </summary>
+    public static (List<int> Order, int Pos) Off(IReadOnlyList<int> order, int pos, IReadOnlyList<int>? plain = null, Func<int, bool>? moves = null)
+    {
+        // songs added since stand after it
+        var back = plain is null || plain.Any(i => i >= order.Count) ? Enumerable.Range(0, order.Count).ToList() : [.. plain, .. Enumerable.Range(0, order.Count).Except(plain)];
+        if (pos < 0 || pos >= order.Count) return (back, -1);
+        var at = back.IndexOf(order[pos]);
+        if (moves is null) return (back, at);
+        var played = order.Take(pos).ToHashSet();
+        var had = back.Skip(at + 1).Where(i => played.Contains(i) && moves(i)).ToList();
+        return ([.. back.Take(at), .. had, back[at], .. back.Skip(at + 1).Where(i => !had.Contains(i))], at + had.Count);
+    }
 }

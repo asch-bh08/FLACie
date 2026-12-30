@@ -3413,10 +3413,9 @@ window.flacie = (() => {
         np._twT = setTimeout(() => np.querySelectorAll(".tw-tx").forEach(x => { x.textContent = ""; x.style.transform = ""; }), 500);
         return;
       }
-      // a phone: the label opens to the names' width, and the cover gives up just the words' height where it has to
-      const names = np.querySelector(".ls-names"), art = np.querySelector(".ls-art"), frame = np.querySelector(".ls-frame");
+      // a phone: the label opens to the names' width
+      const names = np.querySelector(".ls-names");
       if (names) np.style.setProperty("--tw-w", names.clientWidth + "px");
-      if (art && frame && frame.offsetHeight) np.style.setProperty("--talk-s", Math.min(1, (art.clientHeight - 22) / frame.offsetHeight).toFixed(4));
       np.dataset.talk = who;
       const words = (text || "").split(/\s+/).filter(Boolean);
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");

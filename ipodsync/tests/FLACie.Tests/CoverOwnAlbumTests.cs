@@ -13,6 +13,20 @@ public class CoverOwnAlbumTests
     static Track T(string id, string title, string album, string hash, string artist = "Black Eyed Peas") =>
         new($"/a/{id}", title, artist, album, artist, 1, 1, 200_000, 2003, $"jf{id}~tag{id}", 0, TrackSource.Jellyfin, $"/m/{album}/{id}.flac", id, PictureHash: hash);
 
+    /// <summary>4y6: the library is judged again at every change; in a folder of many albums the borrowed cover became a title lookup's.</summary>
+    [Fact]
+    public void Judged_again_the_covers_stay_the_same()
+    {
+        Track P(string id, string title, string album, string hash, string folder) => T(id, title, album, hash, "M.I.A.") with { FilePath = $"/m/{folder}/{id}.flac" };
+        var once = CoverVetting.Vet([P("a1", "Paper Planes", "Kala", "OLD", "Mixed"), P("a2", "Come Around", "Kala", "NEW", "M.I.A"), P("a3", "Paper Planes", "Kala", "NEW", "Singles"),
+            P("a4", "Boyz", "Kala", "NEW", "M.I.A"), P("a5", "Bad Girls", "Matangi", "MAT", "Mixed")]);
+        Assert.Equal("jfa2~taga2", once[0].ArtKey);
+        Assert.Equal(once.Select(t => t.ArtKey), CoverVetting.Vet(once).Select(t => t.ArtKey));
+        // a kept list with the wrong cover on it is right again
+        var wrong = once.ToList(); wrong[0] = wrong[0] with { ArtKey = Art.LookupKey("M.I.A.", "", "Paper Planes") };
+        Assert.Equal(once.Select(t => t.ArtKey), CoverVetting.Vet(wrong).Select(t => t.ArtKey));
+    }
+
     [Fact]
     public void A_picture_that_belongs_to_another_album_is_not_kept()
     {

@@ -19,8 +19,25 @@ public static class CoverVetting
     /// <summary>The same songs with the doubtful album fallbacks replaced (the list itself when nothing changes).</summary>
     static string? FolderOf(Track t) => t.FilePath is { Length: > 0 } p && p.LastIndexOf('/') is > 0 and var i ? p[..i] : null;
 
+    /// <summary>A song with a picture of its own starts from that picture every time. The library is judged again at each change, and a cover an earlier round had
+    /// put in its place (its album's, or a lookup) was then taken for a doubtful one: Paper Planes went from its album's cover to a remix single's (4y6).</summary>
+    static IReadOnlyList<Track> FromOwn(IReadOnlyList<Track> tracks)
+    {
+        List<Track>? result = null;
+        for (var i = 0; i < tracks.Count; i++)
+        {
+            var t = tracks[i];
+            if (t.Source != TrackSource.Jellyfin || t.PictureHash is not { Length: > 0 } || t.JellyfinId is not { Length: > 0 } own || t.ArtKey is not { } k) continue;
+            if (JellyfinKeyId(k) is { } id ? IsOwn(t, id) : !k.StartsWith("it", StringComparison.Ordinal)) continue;
+            result ??= [.. tracks];
+            result[i] = t with { ArtKey = "jf" + own };
+        }
+        return result ?? tracks;
+    }
+
     public static IReadOnlyList<Track> Vet(IReadOnlyList<Track> tracks)
     {
+        tracks = FromOwn(tracks);
         // album picture item -> the album names of the songs that point at it as a fallback
         Dictionary<string, HashSet<string>>? groups = null;
         foreach (var t in tracks)

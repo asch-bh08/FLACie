@@ -16,7 +16,17 @@ object CoverVetting {
     private fun blank(n: String) = n.isEmpty() || n == "unknown" || n == "unknown album" || n == "no title" || n == "untitled"
 
     /** The same songs with the doubtful album fallbacks removed (the list itself when nothing changes). */
-    fun vet(tracks: List<Track>): List<Track> {
+    fun vet(tracks: List<Track>): List<Track> = judged(fromOwn(tracks))
+
+    /** A song with a picture of its own starts from that picture every time. The saved library is judged again at every start, and a cover an earlier round had put
+     *  in its place (its album's, or a lookup) was then taken for a doubtful one: Paper Planes went from its album's cover to a remix single's (4y6). The web's too. */
+    private fun fromOwn(tracks: List<Track>): List<Track> {
+        fun own(t: Track): String? = if (t.source != TrackSource.JELLYFIN || t.pictureHash.isEmpty() || t.artKey == null || isOwn(t, t.artKey) || !(t.artKey.startsWith("jf") || t.artKey.startsWith("it"))) null
+            else itemId.find(t.path)?.groupValues?.get(1)?.let { "jf$it" }
+        return if (tracks.none { own(it) != null }) tracks else tracks.map { t -> own(t)?.let { t.copy(artKey = it) } ?: t }
+    }
+
+    private fun judged(tracks: List<Track>): List<Track> {
         // key -> album names of the songs that point at it as a fallback
         var groups: HashMap<String, HashSet<String>>? = null
         for (t in tracks) {

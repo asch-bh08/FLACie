@@ -22,6 +22,17 @@ class CoverOwnAlbumTest {
         assertEquals("jf${id(1)}", CoverVetting.vet(l)[3].artKey)
     }
 
+    /** 4y6: the phone saves the judged list and judges it again at every start; in a folder of many albums the borrowed cover became a title lookup's. */
+    @Test fun judgedAgainTheCoversStayTheSame() {
+        fun p(n: Int, title: String, album: String, hash: String, folder: String) = t(n, title, album, hash, "M.I.A.").copy(filePath = "/m/$folder/$n.flac")
+        val l = listOf(p(1, "Paper Planes", "Kala", "OLD", "Mixed"), p(2, "Come Around", "Kala", "NEW", "M.I.A"), p(3, "Paper Planes", "Kala", "NEW", "Singles"), p(4, "Boyz", "Kala", "NEW", "M.I.A"), p(5, "Bad Girls", "Matangi", "MAT", "Mixed"))
+        val once = CoverVetting.vet(l); val twice = CoverVetting.vet(once)
+        assertEquals("jf${id(2)}", once[0].artKey)
+        assertEquals(once.map { it.artKey }, twice.map { it.artKey })
+        // a list saved with the wrong cover on it is right again at the next start
+        assertEquals(once.map { it.artKey }, CoverVetting.vet(once.map { if (it === once[0]) it.copy(artKey = CoverLookup.key("M.I.A.", "", "Paper Planes")) else it }).map { it.artKey })
+    }
+
     @Test fun songsThatEachCarryTheirOwnPictureAreLeftAlone() {
         val l = listOf(t(1, "A", "Jungle Mania 2", "H1", "P"), t(2, "B", "Jungle Mania 2", "H2", "Q"), t(3, "C", "Jungle Mania 2", "H3", "R"))
         assertEquals(l.map { it.artKey }, CoverVetting.vet(l).map { it.artKey })

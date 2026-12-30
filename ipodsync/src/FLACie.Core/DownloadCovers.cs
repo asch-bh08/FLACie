@@ -36,11 +36,18 @@ public sealed class DownloadCovers
         }
     }
 
+    /// <summary>The song's file has its own album's picture: that one is its cover everywhere, whatever a search showed (4y6: Gold Dust on Kryptonite showed another
+    /// record's cover). A file from a compilation, or without a picture that is its own, still gets the one it was found with.</summary>
+    static bool HasRightPicture(Track t) => t.PictureHash is { Length: > 0 } && t.ArtKey?.StartsWith("it", StringComparison.Ordinal) != true && !Art.OnCompilation(t.Artist, t.AlbumArtist, t.Album);
+
     /// <summary>The cover key the song was found with, or null.</summary>
     public string? For(Track t)
     {
-        lock (lk) return Load().TryGetValue(Matching.MatchKey(t), out var url) ? Art.ExternalKey(url) : null;
+        if (HasRightPicture(t)) return null;
+        return Kept(t);
     }
+
+    string? Kept(Track t) { lock (lk) return Load().TryGetValue(Matching.MatchKey(t), out var url) ? Art.ExternalKey(url) : null; }
 
     /// <summary>The songs with their remembered covers (the list itself when none has one).</summary>
     public IReadOnlyList<Track> Apply(IReadOnlyList<Track> tracks)
@@ -49,7 +56,10 @@ public sealed class DownloadCovers
         List<Track>? result = null;
         for (var i = 0; i < tracks.Count; i++)
         {
-            if (For(tracks[i]) is not { } k || k == tracks[i].ArtKey) continue;
+            var k = For(tracks[i]);
+            // a list kept from before still has the search's cover on it: back to the song's own
+            if (k is null && tracks[i] is { JellyfinId: { Length: > 0 } id, ArtKey: { } had } t && Kept(t) == had) k = "jf" + id;
+            if (k is null || k == tracks[i].ArtKey) continue;
             result ??= [.. tracks];
             result[i] = tracks[i] with { ArtKey = k };
         }

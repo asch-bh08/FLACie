@@ -33,6 +33,21 @@ public class DownloadCoversTests : IDisposable
         Assert.Equal("jfdef~t2", tracks[1].ArtKey);
     }
 
+    /// <summary>4y6: Gold Dust, on its own album with that album's picture in the file, showed another record's cover; a song from a compilation keeps the search's.</summary>
+    [Fact]
+    public void A_file_with_its_own_albums_picture_keeps_it()
+    {
+        const string url = "https://e-cdns-images.dzcdn.net/images/cover/x/250x250.jpg";
+        var c = new DownloadCovers(Path.Combine(dir, "c.json"));
+        c.Remember("Gold Dust", "DJ Fresh", url); c.Remember("The Rhythm of the Night", "Corona", url);
+        var own = T("Gold Dust", "DJ Fresh", "jfabc~t1") with { Album = "Kryptonite", PictureHash = "H" };
+        var comp = T("The Rhythm of the Night", "Corona", "jfabc~t1") with { Album = "Now 28", AlbumArtist = "Various Artists", PictureHash = "H" };
+        Assert.Null(c.For(own));
+        Assert.Equal(["jfabc~t1", Art.ExternalKey(url)], c.Apply([own, comp]).Select(t => t.ArtKey));
+        // a list kept from before, with the search's cover still on it
+        Assert.Equal("jfabc", c.Apply([own with { ArtKey = Art.ExternalKey(url) }])[0].ArtKey);
+    }
+
     [Fact]
     public void An_address_that_is_not_a_picture_url_is_not_kept()
     {

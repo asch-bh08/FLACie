@@ -125,7 +125,7 @@ public sealed partial class UserSession
         try
         {
             List<Track>? list; using (var f = File.OpenRead(CachePath)) list = System.Text.Json.JsonSerializer.Deserialize<List<Track>>(f);
-            if (list is { Count: > 0 }) { list = Library.Share(list, Others); Rebuild(_ => new Library(list)); Changed?.Invoke(); }
+            if (list is { Count: > 0 }) { IReadOnlyList<Track> right = CoverVetting.Vet(list); right = DownloadCovers.Current?.Apply(right) ?? right; list = Library.Share([.. right], Others); Rebuild(_ => new Library(list)); Changed?.Invoke(); }
         }
         catch (Exception) { }
     }

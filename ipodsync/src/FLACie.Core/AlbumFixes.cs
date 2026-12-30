@@ -50,7 +50,7 @@ public static partial class AlbumFixes
     {
         var core = Matching.NormTitle(WebCatalog.BaseTitle(t.Title)); var lead = Matching.PrimaryArtist(t.Artist);
         var hit = releases.FirstOrDefault(c => Matching.PrimaryArtist(c.Artist) == lead && Matching.NormTitle(WebCatalog.BaseTitle(c.Title)) == core && Matching.Recording(c.Title).Length == 0
-            && c.Album.Length > 0 && !Matching.IsCompilationName(c.Album) && (t.DurationMs <= 0 || c.DurationMs <= 0 || Math.Abs(c.DurationMs - t.DurationMs) <= 4000));
+            && c.Album.Length > 0 && !Matching.IsCompilationName(c.Album) && !PlaylistName().IsMatch(c.Album) /* never from one collection to another: "The Workout Mix" (4y6) */ && (t.DurationMs <= 0 || c.DurationMs <= 0 || Math.Abs(c.DurationMs - t.DurationMs) <= 4000));
         return hit is null || Matching.AlbumNorm(hit.Album) == Matching.AlbumNorm(t.Album) ? null : new AlbumFix(hit.Album, hit.Artist, hit.ArtUrl, 0);
     }
 
@@ -58,7 +58,7 @@ public static partial class AlbumFixes
     public static HashSet<string> Standing(IEnumerable<Track> shown, Func<string, AlbumFix?> fix)
     {
         var list = shown.ToList(); static string K(Track t) => t.FilePath ?? t.Path;
-        return [.. Candidates(list).Concat(Lone(list)).Select(K), .. list.Where(t => fix(K(t)) is { } f && f.Album == t.Album).Select(K)];
+        return [.. Candidates(list).Concat(Lone(list)).Select(K).Concat(list.Where(t => fix(K(t)) is { } f && f.Album == t.Album).Select(K)).Where(k => fix(k) is not { } f || !PlaylistName().IsMatch(f.Album))];
     }
 
     /// <summary>The songs with their fixes over them (the same list when there are none).</summary>

@@ -65,7 +65,7 @@ for (const [w, h] of [[390, 844], [320, 640], [1440, 900]] as const) {
       await page.screenshot({ path: `test-results/shots/4x6-${name}-${w}-top.png` });
 
       // half way, then all the way down (a short list scrolls no further than it is long: the page is made longer for the measure)
-      await page.evaluate(() => { document.querySelector<HTMLElement>('main.content')!.style.minHeight = '3000px'; });
+      await page.evaluate(() => { document.querySelector<HTMLElement>('main.content')!.style.minHeight = '3000px'; document.querySelector<HTMLElement>('header.fold-head')!.parentElement!.style.minHeight = '3000px'; });
       await scrollTo(page, 120);
       await page.screenshot({ path: `test-results/shots/4x6-${name}-${w}-half.png` });
       await scrollTo(page, 900);
@@ -108,7 +108,7 @@ for (const [w, h] of [[390, 844], [320, 640], [1440, 900]] as const) {
 
 test('with less motion asked for, it is either whole or folded', async ({ page }) => {
   test.setTimeout(90_000); await seed(); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 390, height: 844 }); await signIn(page);
-  await open(page, '/playlist/p1'); await page.evaluate(() => { document.querySelector<HTMLElement>('main.content')!.style.minHeight = '3000px'; });
+  await open(page, '/playlist/p1'); await page.evaluate(() => { document.querySelector<HTMLElement>('main.content')!.style.minHeight = '3000px'; document.querySelector<HTMLElement>('header.fold-head')!.parentElement!.style.minHeight = '3000px'; });
   await scrollTo(page, 100);
   expect(await page.locator('header.fold-head h1').evaluate((e) => (e as HTMLElement).style.transform)).toBe('');
 });

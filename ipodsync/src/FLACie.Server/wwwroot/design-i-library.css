@@ -92,6 +92,8 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 .lib-tiles.lib-yours.five > :last-child { grid-column: 1 / -1; }
 .lib-cover-pic { position: relative; display: block; }
 .lib-mosaic { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; overflow: hidden; border-radius: 16px; }
+/* a cover that isn't there: its note goes by the quarter it stands in, not by a whole cover (Home's small ones: 40 px in 31) */
+.lib-mosaic .cover-ph svg { width: 44%; height: 44%; }
 .lib-mosaic .cover.square, .lib-mosaic .cover.square img { width: 100%; border-radius: 0 !important; box-shadow: none; }
 .lib-cover-text { display: block; } .lib-cover-text > * { display: block; }
 /* the first playlist (4n5, pick A): a card with its first song's whole cover; the others stand beside it, two rows as high as the card, on a phone under it */

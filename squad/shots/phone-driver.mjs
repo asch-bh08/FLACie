@@ -142,7 +142,7 @@ const libraryWalk = async () => {
   const empty = PAGE === 'library-empty', long = PAGE === 'library-long';
   const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
   const at = (u, re) => u.find((x) => re.test(label(x)) && x.w > 40), texts = (u) => u.map(label).filter(Boolean).slice(0, 30).join(' | '), LEAD = long ? /^Songs For A Very Long.*, \d+ songs$/ : /^Late night drive, \d+ songs$/;
-  const BOXES = /^(Liked songs|Recent|Mixes|New songs|Import music|Offline|Offline music|Live radio|Stations from your music|Jams|Devices|Audio test|Retro|Artists|Albums|Songs|Genres|Jellyfin)$/;
+  const BOXES = /^(Liked songs|Recent|Mixes|New songs|Import music|Offline|Offline music|DAB radio|Stations from your music|Jams|Devices|Audio test|Retro|Artists|Albums|Songs|Genres|Jellyfin)$/;
   const size = () => { const u = dump() || []; return { u, w: Math.max(...u.map((x) => x.x2), 1), h: Math.max(...u.map((x) => x.y2), 1) }; };
   // on the Library tab with its heading in sight (the top of the page): a page opened by mistake is left, else the tab and the page scrolled down
   const home = async (what) => { let u = [];
@@ -172,12 +172,14 @@ const libraryWalk = async () => {
     }
     pic(`end-${n}`);
     if (old) continue;
-    check(`${what}: the boxes are all there`, ['Recent', 'Mixes', 'Live radio', 'Jams', 'Audio test', 'Artists', 'Genres', 'Jellyfin'].every((x) => seen.has(x)), [...seen].join(', '));
+    check(`${what}: the boxes are all there`, ['Recent', 'Mixes', 'DAB radio', 'Jams', 'Audio test', 'Artists', 'Genres', 'Jellyfin'].every((x) => seen.has(x)), [...seen].join(', '));
     check(`${what}: every row of boxes ends at the edge`, seen.size > 0 && !holes.size && !wide.size, [...holes, ...wide].join(', '));
     if (empty) check(`${what}: Liked songs is a box in words`, !!band && band.h < 110 * px * Number(f), band ? `${Math.round(band.w / px)}x${Math.round(band.h / px)} dp` : 'not there');
     else {
       check(`${what}: Liked songs is a wide box, not a tall one`, !!band && band.w >= (size().w - (screen ? 80 * px : 0)) * .8 && band.h <= 145 * px, band ? `${Math.round(band.w / px)}x${Math.round(band.h / px)} dp` : 'not there');
-      check(`${what}: the first playlist is as high as the two beside it`, !!lead && beside.length === 2 && Math.abs(Math.max(...beside.map((x) => x.y2)) - lead.y2) < 4 * px && Math.abs(Math.min(...beside.map((x) => x.y1)) - lead.y1) < 4 * px, lead ? `${Math.round(lead.w / px)}x${Math.round(lead.h / px)} dp, ${beside.length} beside it` : 'not there');
+      // (under 1000 dp it stands across the page and the others under it, 4n5; beside each other on a wide one)
+      if (size().w / px < 1000) check(`${what}: the first playlist stands across the page, the others under it`, !!lead && lead.w >= size().w - (screen ? 80 * px : 0) - 40 * px && beside.length > 0 && beside.every((x) => x.y1 >= lead.y2), lead ? `${Math.round(lead.w / px)}x${Math.round(lead.h / px)} dp, ${beside.length} under it` : 'not there');
+      else check(`${what}: the first playlist is as high as the two beside it`, !!lead && beside.length === 2 && Math.abs(Math.max(...beside.map((x) => x.y2)) - lead.y2) < 4 * px && Math.abs(Math.min(...beside.map((x) => x.y1)) - lead.y1) < 4 * px, lead ? `${Math.round(lead.w / px)}x${Math.round(lead.h / px)} dp, ${beside.length} beside it` : 'not there');
       if (long && lead && px <= 1.5) { const k = beside.length ? Math.max(...beside.map((x) => x.x2)) : lead.x2, w = size().w; check(`${what}: three playlists fill the row`, Math.abs(w - 16 * px - k) < 6 * px, `${Math.round((w - k) / px)} dp left`); }
     }
     if (what !== '412 dp') { sh('settings put system font_scale 1.0'); sh('wm size reset'); sh('wm density reset'); await sleep(4000); }
@@ -206,7 +208,7 @@ const go = {
   playlist: async () => { await library(); await tap(/^Late night drive/, 300); },
   // a song playing and another album open: the page in its own cover's colour, the bar in the song's
   albumplaying: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await sleep(2500); await go.albums(); sh('input swipe 540 1500 540 700 400'); await sleep(1200); await tap(/Album \d+/, 600, 1700); },
-  radio: async () => { await library(); await tap(/^Live radio$/, 300, 2050, true); await waitUi((x) => x.some((y) => /^Popular/.test(label(y))), 20000, 900); await sleep(4000); },
+  radio: async () => { await library(); await tap(/^DAB radio$/, 300, 2050, true); await waitUi((x) => x.some((y) => /^Popular/.test(label(y))), 20000, 900); await sleep(4000); },
   liked: async () => { await library(); await tap(/^(Liked songs|Favou?rites)$/, 300, 2050, true); },
   // the Library (4a3): covers where the music is, every row full, the first playlist big; on five screens, then two boxes opened and with no connection.
   // library-empty: an account with nothing in it; library-long: three playlists, the first with a very long name (few ones fill a wide screen's row)

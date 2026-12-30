@@ -101,9 +101,10 @@ u = await dumpSure();
 const pin = cover(u);
 check('scrolled: the chip stays at the top', !!pin && pin.cy < 400, pin ? `at ${pin.cx},${pin.cy}` : 'none');
 shot(path.join(SHOTS, '3-scrolled.png'));
-await playSong(3);
-u = dump();
-check('another song picked brings the bar back', !!hideBtn(u) && !cover(u));
+const wasOn = mediaSession().description; await playSong(3); const isOn = mediaSession().description;
+// (read when the screen stands still: with the song playing one look often came back empty, and nothing on it was taken for no bar; 30 Dec)
+key('KEYCODE_MEDIA_PAUSE'); await sleep(1500); u = await dumpSure();
+check('another song picked brings the bar back', isOn !== wasOn && !!hideBtn(u) && !cover(u), `${wasOn} -> ${isOn}, ${u ? (hideBtn(u) ? 'bar' : 'no bar') + (cover(u) ? ', chip' : '') : 'the screen could not be read'}`);
 shot(path.join(SHOTS, '4-back.png'));
 // the Home dial (owner, 7 Dec: "…"): a finger down the ring's right side turns it like a
 // wheel (the page doesn't scroll); after songs have played, so Home has Quick picks, the middle follows

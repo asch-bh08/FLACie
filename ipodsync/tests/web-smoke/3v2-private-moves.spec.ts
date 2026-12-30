@@ -88,7 +88,9 @@ test("a playlist's Move up and Move down, and Save the file", async ({ page }) =
 test('the sleep timer at the end of the album stops there, not a song sooner', async ({ page }) => {
   await signIn(page);
   await lab(page);
-  await play(page, 'Lab 7');
+  // on to the seventh with Next: a press on it would leave the six before it to come first (4z9), and the album's end is after them
+  await play(page, 'Lab 1');
+  for (let i = 2; i <= 7; i++) { await page.locator('.player').getByRole('button', { name: 'Next', exact: true }).first().click(); await expect(page.locator('.player .bar-song')).toContainText(`Lab ${i}`, { timeout: 10_000 }); }
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await page.locator('.ls-more-btn:visible, .ls-dock-l button[aria-label="More options"]:visible').first().click();
   const menu = page.locator('.np-more .song-sheet:not(.m-ghost)');

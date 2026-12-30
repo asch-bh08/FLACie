@@ -177,7 +177,8 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await expect(np).toHaveCount(0);
     await expect(page.locator('.player')).not.toHaveClass(/docked/);
     await expect(chip).toHaveCount(0);
-    await page.waitForTimeout(900);
+    // (the bar slides up to its place: on a busy machine it was still 12 px on its way after 900 ms)
+    await expect.poll(async () => Math.abs((await page.locator('.player').boundingBox())!.y - home.y), { timeout: 6000 }).toBeLessThan(3);
     const back = (await page.locator('.player').boundingBox())!;
     expect(Math.abs(back.y - home.y)).toBeLessThan(3);
     expect(Math.abs(back.x - home.x)).toBeLessThan(3);

@@ -22,7 +22,8 @@ test.describe.serial('Public playlists with yours, shared ones marked', () => {
       await signIn(page);
       await page.goto('/library');
       const yours = page.locator('.lib-section', { has: page.getByRole('heading', { name: 'Your playlists' }) });
-      await expect(yours.locator('.card', { hasText: 'Paper Planes' })).toBeVisible({ timeout: 20_000 });
+      // (the first one is the large card at the front of the shelf since 4n5, the others are cards: whichever it is)
+      await expect(yours.locator('.lib-shelf').getByText('Paper Planes', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
       // "All N" counts it (the tester has none of their own in the mock)
       const all = await yours.locator('.lib-section-head .k-btn-sm').textContent();
       expect(Number((all ?? '').replace(/\D/g, ''))).toBeGreaterThanOrEqual(1);
@@ -60,6 +61,8 @@ test.describe.serial('Public playlists with yours, shared ones marked', () => {
     await page.goto('/playlists');
     const card = page.locator('.pl-grid:not(.pl-shared) .card', { hasText: 'Paper Planes' });
     await expect(card).toBeVisible({ timeout: 20_000 });
+    // (a press before the page is live is a plain link: a whole new page, on which nothing flies and nothing is noted)
+    await expect(page.locator('html[data-live]')).toBeAttached({ timeout: 20_000 }); await page.waitForTimeout(600);
     // which element on the new page is given the flight's name (motion.js names it for the length of the move only)
     await page.evaluate(() => {
       (window as any).__heroes = [];

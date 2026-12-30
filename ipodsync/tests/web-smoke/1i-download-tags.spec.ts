@@ -501,9 +501,13 @@ test.describe.serial('download tags', () => {
     const autoplay = page.locator('.switch-row', { hasText: 'Add similar songs' }).locator('input');
     if (!(await autoplay.isChecked())) await autoplay.check();
     await closeNowPlaying();
-    await row('Lantern 4').locator('.track-main').click();
-    await expect(page.locator('.bar-text b')).toHaveText('Lantern 4', { timeout: 20_000 });
-    await pause();
+    // (a pressed song leaves the ones before it in Up next, 4z9; one played from this list does not come again, 5a1: so each is pressed once, the last one last)
+    const names = (await page.locator('.tracks .track .track-title').allInnerTexts()).map((x) => x.trim()).slice(1, 4);
+    for (const name of names) {
+      await row(name).locator('.track-main').click();
+      await expect(page.locator('.bar-text b')).toHaveText(name, { timeout: 20_000 });
+      await pause();
+    }
     await openNowPlaying();
     const pending = page.locator('.upnext li.q-pending');
     // the three suggestions the catalog gave and the library lacks are being fetched: a row each, saying so, under the divider

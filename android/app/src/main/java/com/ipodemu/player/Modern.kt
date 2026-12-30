@@ -329,7 +329,7 @@ fun LibraryHome(nav: PlayerNav) {
             if (lists.isEmpty()) item(key = "pl-none") {
                 Small("None yet. Make one here, tick songs in any list, or save what is playing from Up next.", Modifier.padding(horizontal = 16.dp), maxLines = 3)
             }
-            if (lists.isNotEmpty()) item(key = "pl-row") { if (lists.size > 2) LeadShelf(nav, lists, since) else PlaylistShelf(nav, lists, since) }
+            if (lists.isNotEmpty()) item(key = "pl-row") { LeadShelf(nav, lists, since) }
             if (groups.shared.isNotEmpty()) {
                 item(key = "sw-head") { SharedWithYouHead(groups.shared.size, Modifier.entranceRise(since, 7).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) }
                 item(key = "sw-row") { PlaylistShelf(nav, groups.shared, since, shared = true) }

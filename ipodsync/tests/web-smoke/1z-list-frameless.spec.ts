@@ -22,7 +22,8 @@ test('Favourites at phone width: no frames, the songs and length in one line', a
   const r = await page.evaluate(() => {
     const h = getComputedStyle(document.querySelector('.pl-page > .pl-hero')!); const t = getComputedStyle(document.querySelector('.pl-page .tracks')!);
     const wash = document.querySelector('.pl-page > .pl-hero > .pl-wash');
-    return { hero: h.backgroundColor, list: t.backgroundColor, facts: document.querySelector('.pl-page .pl-facts')?.getClientRects().length ? 'shown' : 'hidden', wash: wash ? getComputedStyle(wash).display : 'none' };
+    return { hero: h.borderTopWidth + ' ' + h.boxShadow, list: t.backgroundColor, facts: document.querySelector('.pl-page .pl-facts')?.getClientRects().length ? 'shown' : 'hidden', wash: wash ? getComputedStyle(wash).display : 'none' };
   });
-  expect(r).toEqual({ hero: 'rgba(0, 0, 0, 0)', list: 'rgba(0, 0, 0, 0)', facts: 'shown', wash: 'none' });
+  // (Liked songs has a playlist's page with the big cover since 4y7: the head has a dark ground of its own under that cover, still no frame)
+  expect(r).toEqual({ hero: '0px none', list: 'rgba(0, 0, 0, 0)', facts: 'shown', wash: 'none' });
 });

@@ -31,7 +31,7 @@ for (const name of ['wifi', '5g', '4g', 'weak'] as const) {
       const again = await step('open again', async () => { await page.goto(line.base + '/'); await live(page); });
       await step('artist', async () => { await page.goto(line.base + '/artist/Hires%20Lab'); await live(page); });
       await step('album', async () => { await page.getByRole('link', { name: /Lab Album/ }).first().click(); await expect(page.locator('.tracks .track-main').first()).toBeVisible({ timeout: 60_000 }); });
-      await step('song', async () => { await page.locator('.tracks .track-main').nth(1).click(); await sounds(page); });
+      await step('song', async () => { await page.locator('.tracks .track-main').first().click(); await sounds(page); });   // (the first: Next is then an ordinary FLAC. After the second it is the Hi-Res first song since 4z9, half as big again)
       const was = await page.locator('.player .bar-text b').innerText();
       await step('Next', async () => { await page.evaluate(() => (document.querySelector('.player button[aria-label="Next"]') as HTMLElement).click()); await sounds(page, 0.05, was); });
       let heard = 0; const rest = await step('listening', async () => { const [a] = await clock(page); const t = Date.now(); await page.waitForTimeout(30_000); const [b, , p] = await clock(page); heard = b - a; console.log(`${name}: ${(b - a).toFixed(1)} s of sound in ${((Date.now() - t) / 1000).toFixed(1)} s, paused ${p}`); });

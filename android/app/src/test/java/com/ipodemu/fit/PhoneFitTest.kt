@@ -321,7 +321,7 @@ class PhoneFitTest {
                     rule.waitForIdle()
                     rule.runOnUiThread { open() }
                     rule.mainClock.advanceTimeBy(1500)
-                    try { rule.waitForIdle() } catch (e: Throwable) { throw AssertionError("$size: $page never comes to rest", e) }
+                    try { rule.waitForIdle() } catch (e: Throwable) { com.ipodemu.player.NpView.set(app.prefs, false); throw AssertionError("$size: $page never comes to rest: ${e.message?.take(600)}", e) }   // (the Simple view left on made the tests after it red too)
                     var roots = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true)
                     val ctx = PhoneFit.Ctx(page, d.density, d.widthPixels.toFloat(), d.heightPixels.toFloat())
                     // Now Playing covers the page: only what is in it is seen (the page under it stays in the screen reader's tree)

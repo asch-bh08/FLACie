@@ -38,7 +38,7 @@ class WideHeaderTest {
     @Test fun onlyAlbumsAndListsHaveCoversAcross() {
         assertEquals(listOf("a"), bandCovers(DetailKind.ALBUM, "a", emptyList(), false))
         assertEquals(emptyList<String>(), bandCovers(DetailKind.ARTIST, "a", emptyList(), false))
-        assertEquals(emptyList<String>(), bandCovers(DetailKind.FAVORITES, "a", emptyList(), true))
+        assertEquals("Liked songs has the page of a playlist (4y7)", listOf("a"), bandCovers(DetailKind.FAVORITES, "a", emptyList(), true))
         assertEquals(listOf("a"), bandCovers(DetailKind.USER, "a", emptyList(), true))
         assertEquals(emptyList<String>(), bandCovers(DetailKind.USER, "a", emptyList(), false))
     }

@@ -791,8 +791,8 @@ else
             @if (up.Count > 0)
             {
                 @ListBar(longer ? "Up next · the first 40" : $"Up next · {up.Count}")
-                <ol class="tracks htri-queue">
-                    @foreach (var (qi, u) in up)
+                <ol class="tracks htri-queue" data-total="@(!wholeList && up.Count > FewRows ? up.Count : null)">
+                    @foreach (var (qi, u) in wholeList ? up : up.Take(FewRows))
                     {
                         var at = qi;
                         <li class="track" @key="@(at + ":" + u.Path)"><button type="button" class="track-main" @onclick="() => Player.SkipTo(at)" aria-label="@("Play " + u.Title + " by " + u.Artist)"><Cover ArtKey="@u.ArtKey" Station="@LiveRadio.NameOf(u)" Size="40" /><span class="track-text"><span class="track-title">@Lib.DisplayTitle(u)</span><span class="track-sub">@u.Artist</span></span></button></li>

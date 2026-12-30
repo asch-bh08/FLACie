@@ -122,7 +122,7 @@ test('shared on the web alone: the other person has it at once, and taken back i
   await sheet.getByRole('button', { name: /Shared with guest/ }).click();
   await expect(anywhere).toHaveCount(0, { timeout: 10_000 });
   // public: with the guest's own, and private again
-  await sheet.locator('label.shr-pub').click(); await expect(g.locator('.pl-grid:not(.pl-shared) .card', { hasText: name })).toBeVisible({ timeout: 10_000 }); if (!/before$/.test(process.env.SHARE_PICS ?? '')) await expect(g.locator('.pl-grid:not(.pl-shared) .card', { hasText: name })).toContainText(/From sharer · /);
+  await sheet.locator('label.shr-pub').click(); await expect(g.locator('.pl-grid:not(.pl-shared) .card', { hasText: name })).toBeVisible({ timeout: 10_000 }); if (!/before$/.test(process.env.SHARE_PICS ?? '')) await expect(g.locator('.pl-grid:not(.pl-shared) .card', { hasText: name })).not.toContainText('From ');   // (open to everyone, nobody gave you this one: no name on it, 4y9)
   await sheet.locator('label.shr-pub').click(); await expect(anywhere).toHaveCount(0, { timeout: 10_000 });
   // Jellyfin away: the sheet does not say more than is true
   try { await request.get(`${MOCK}/__lists?down=1`); await sheet.getByRole('button', { name: 'Share with guest' }).click(); await expect(sheet.getByTestId('share-late')).toBeVisible({ timeout: 15_000 });

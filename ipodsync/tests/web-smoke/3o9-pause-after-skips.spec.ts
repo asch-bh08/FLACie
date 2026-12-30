@@ -96,14 +96,15 @@ async function songEnds(page: Page, song: number, by: string) {
 for (const how of ['button', 'space'])
   test(`pause by ${how} just as a song ends: the next one waits, paused`, async ({ page }) => {
     await songEnds(page, 1, how);
-    await expect(page.locator('.ls-names h2')).toHaveText('Lab 3', { timeout: 10_000 });
+    // (Lab 2 was pressed: the song before it comes first now, then the rest of the album, 4z9)
+    await expect(page.locator('.ls-names h2')).toHaveText('Lab 1', { timeout: 10_000 });
     await expect(T(page).getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 5_000 });
     await page.waitForTimeout(4000);   // longer than a test song: had it played, the next one would be on
-    await expect(page.locator('.ls-names h2')).toHaveText('Lab 3');
+    await expect(page.locator('.ls-names h2')).toHaveText('Lab 1');
     await T(page).getByRole('button', { name: 'Play' }).click();
     await expect(T(page).getByRole('button', { name: 'Pause' })).toBeVisible();
   });
 test('nothing pressed: the next song plays as always', async ({ page }) => {
   await songEnds(page, 1, 'nothing');
-  await expect(page.locator('.ls-names h2')).toHaveText('Lab 4', { timeout: 15_000 });   // on through Lab 3 by itself
+  await expect(page.locator('.ls-names h2')).toHaveText('Lab 3', { timeout: 15_000 });   // on through Lab 1 by itself
 });

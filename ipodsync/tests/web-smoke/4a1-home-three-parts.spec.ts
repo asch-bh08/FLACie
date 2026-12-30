@@ -54,6 +54,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
     const a = await look(page); console.log(`${w}x${h}`, JSON.stringify(a));
     // a cover that isn't there has its note in the middle
     const off = await page.locator('.htri-tile .cover, .odial-item .cover, .odial-mid .cover').evaluateAll((l) => l.map((c) => { const n = c.querySelector('.cover-ph svg'); if (!n) return 0; const a = c.getBoundingClientRect(), b = n.getBoundingClientRect(); return Math.abs(a.top + a.height / 2 - b.top - b.height / 2); }));
+    if (Math.max(...off) >= 3) console.log(`${w}: ${await page.locator('.htri-tile .cover, .odial-item .cover, .odial-mid .cover').nth(off.indexOf(Math.max(...off))).evaluate((c) => c.parentElement!.parentElement!.className + ' > ' + c.parentElement!.className + ' > ' + c.outerHTML.slice(0, 400))}`);
     expect(Math.max(...off)).toBeLessThan(3);
     await page.screenshot({ path: `test-results/shots/4a1-${w}.png` });
     // (4p0, 27 Dec: under 1280 too the half circle stands in the middle, so the cards under it begin further left)

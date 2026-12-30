@@ -733,7 +733,9 @@ fun TrackRow(
     // a playlist's page (PlaylistLookUi.kt): fewer, calmer tags, the download state as a pill, the playing row tinted
     val look = LocalPlaylistLook.current
     // a full page (0z, owner 12 Dec: "…"): the heart, + and ⋯ are 24 dp icons in 48 dp taps, long names wrap
-    val full = LocalFullPage.current
+    // every list of songs has them, not only a page with a big cover: Songs, Search and Recent had an 18 dp heart and a lower row (4y7, 30 Dec); an old iPod's own look stays
+    val full = LocalFullPage.current || LocalStyle.current.modern
+    val roomy = look != null || full
     val tapDp = if (full) FullPage.ROW_TAP.dp else 44.dp; val iconDp = if (full) FullPage.ROW_ICON.dp else 18.dp
     // the 48 dp taps take more of the row: there the time steps aside sooner, so the name keeps its room (it is in the song's menu and on Now Playing)
     val timeRoom = !full || FullPage.rowTime(RowRoom.width(room, cfg.screenWidthDp).toFloat(), cfg.fontScale)
@@ -760,7 +762,7 @@ fun TrackRow(
     // tapping the song that is already playing opens the player (or resumes it) instead of starting it over; any tap puts the keyboard away
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val tap = { focus.clearFocus(); keyboard?.hide(); if (picked != null && onPick != null) onPick() else if (isCurrent) { if (!snap.playing) app.player.toggle(); nav.openFromCover("row:" + t.path) } else onPlay() }
-    IpodRow(onClick = tap, onLong = { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, height = if (tagged) (if (look != null) 80.dp else 74.dp) else if (look != null) 60.dp else 56.dp,
+    IpodRow(onClick = tap, onLong = { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, height = if (tagged) (if (roomy) 80.dp else 74.dp) else if (roomy) 60.dp else 56.dp,
         // the playing song: small bars, its name in its own colour and a breath of that behind it (4u7)
         modifier = Modifier.nowGlow(ink)
             // no signal: a song that isn't on the phone is dimmed (as Spotify greys it); a tap still queues it, it plays when the signal is back
@@ -824,7 +826,7 @@ fun TrackRow(
                 SongTag(label)
                 if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = subInk, onTooLong = tooLong)
             } else if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = subInk, onTooLong = tooLong)
-            if (tagged) DownloadTagLine(t, hi = hi, showNew = false, pill = look != null)
+            if (tagged) DownloadTagLine(t, hi = hi, showNew = false, pill = roomy)
         }
     }
     }

@@ -21,7 +21,10 @@ test('Up next: the song playing first, what is next under it, the played songs a
   await page.goto('/artist/Hires%20Lab');
   await ws; await page.waitForTimeout(600);
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
-  await page.locator('.tracks .track-main').nth(3).click();   // the fourth song of eight
+  // on to the fourth song of eight with Next: a press on it would leave the three before it in what comes next (4z9). Stopped there: a test song is over in seconds
+  await page.locator('.tracks .track-main').first().click(); await expect(page.locator('.player .bar-song')).toContainText('Lab 1');
+  for (let i = 2; i <= 4; i++) { await page.locator('.player').getByRole('button', { name: 'Next', exact: true }).first().click(); await expect(page.locator('.player .bar-song')).toContainText(`Lab ${i}`, { timeout: 10_000 }); }
+  await page.locator('.player').getByRole('button', { name: 'Pause', exact: true }).first().click();
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await expect(page.locator('.upnext li.now')).toBeVisible();
   await expect(page.locator('.upnext .q-played')).toHaveCount(3);

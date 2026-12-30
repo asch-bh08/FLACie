@@ -54,7 +54,8 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) test.describe(`${w}x${h
   test('one song of an album: the album goes on, without that song live', async ({ page }) => {
     await album(page, 'Nova Lane', 'Night Roads'); await page.locator('.tracks .track-main').nth(1).click();
     const next = await upNext(page);
-    expect(next[0]).toBe('Paper Moon'); expect(next.filter((t) => /long way down/i.test(t))).toEqual([]);
+    // (the song before the pressed one stays in Up next and comes first, 4z9; then the album goes on)
+    expect(next.slice(0, 2)).toEqual(['Signals', 'Paper Moon']); expect(next.filter((t) => /long way down/i.test(t))).toEqual([]);
   });
 });
 

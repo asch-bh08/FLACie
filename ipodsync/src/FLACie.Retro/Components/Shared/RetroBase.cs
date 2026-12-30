@@ -141,7 +141,7 @@ public abstract class RetroBase : UserComponent
         if (Session.Playlists.FirstOrDefault(p => p.Id == tape.Id) is { } p && Session.Resolve(p.Entries) is { Count: > 0 } tracks) await Player.Play(tracks, 0, p.Name, DjSwitches.KeyOf(p));
     }
     /// <summary>Plays an album coming up: the whole album when shuffling, otherwise the queue goes on from it.</summary>
-    protected async Task PlayAlbum(DeskAlbum a) { if (Player.Shuffle) await Player.PlayRun(a.Tracks); else await Player.SkipTo(a.QueueIndex); }
+    protected async Task PlayAlbum(DeskAlbum a) { await Player.PlayRun(a.Tracks); }
 
     protected static string Clock(double seconds) { if (!(seconds >= 0)) seconds = 0; var t = TimeSpan.FromSeconds(seconds); return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss"); }
     /// <summary>A stable number from a text (the car's "station", a tape's counter start): the same song always tunes to the same frequency.</summary>

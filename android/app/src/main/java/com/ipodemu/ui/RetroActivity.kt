@@ -310,7 +310,7 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
                 return@post
             }
             val queue = p.queueTracks()
-            if (queue.map { it.path } == paths) { p.skipTo(i); if (!play) p.pause(); return@post }
+            if (queue.map { it.path } == paths) { p.jumpTo(i, next = i == p.queueIndex + 1); if (!play) p.pause(); return@post }
             val known = byPath.ifEmpty { app.library.songs().associateBy { it.path } }
             val inQueue = queue.associateBy { it.path }
             val tracks = paths.map { known[it] ?: inQueue[it] }

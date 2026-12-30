@@ -282,7 +282,7 @@ public sealed class AppOutput(IJSRuntime js) : IPlayerOutput
         {
             // the app moved on (a song ended, or Next on the notification): follow it
             var idx = player.Queue.FindIndex(t => t.Path == path);
-            if (idx >= 0) await player.SkipTo(idx);
+            if (idx >= 0) await player.JumpTo(idx);
             else { adopted = false; return; }
         }
         SyncModes(s);

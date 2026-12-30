@@ -575,6 +575,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
     /** How far into the song the last change of song left it (from the position discontinuity that comes just before the transition). */
     private var djLeftAt = -1L
+    /** The song playing is being left with Next (here, in the car, on a headset or by the DJ): the one thing that counts as a skip (5a0). */
+    private var leftByNext = false
     private var djLastPath: String? = null
 
     /** Asks the server about the song after the current one, unless it was asked already or the DJ is off here. Never blocks: the answer comes later. */
@@ -979,7 +981,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT -> DjCoordinator.Change.REPEAT
             else -> DjCoordinator.Change.NEW_QUEUE
         }
-        val left = djLeftAt; djLeftAt = -1L
+        val byNext = leftByNext; leftByNext = false
+        val left = if (byNext) djLeftAt else -1L; djLeftAt = -1L
         if (t != null && t.path in autoplayPaths) Diag.add("queue", "\"${t.title}\" is one Autoplay added, not from ${contextName?.let { "\"$it\"" } ?: "the queue started"} (${change.name.lowercase()})")
         val before = djLastPlayed; djLastPlayed = t
         val afterSkips = djSettings.talkAfterSkips
@@ -987,7 +990,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (t != null && djOn) Diag.add("dj", "\"${t.title}\" started (${change.name.lowercase()}): ${when { cue == null -> "no line ready for it"; !exo.playWhenReady -> "paused, so nothing said"; else -> "the DJ says its line" }}")
         if (cue != null && djOn && exo.playWhenReady) voice().say(cue, exo.currentPosition) else djVoice?.stop()
         // Next with "Talk after skips" on and no line ready for this song (it was not the one coming next): asked now, said if it comes in time
-        if (cue == null && change == DjCoordinator.Change.SKIP && afterSkips && t != null && adBreak.back == null && djOn && exo.playWhenReady) djAskNow(t, before)
+        if (cue == null && change == DjCoordinator.Change.SKIP && afterSkips && t != null && adBreak.back == null && djOn && exo.playWhenReady) djAskNow(t, before, byNext)
         djAsk()
     }
 
@@ -996,10 +999,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** A song reached by a skip that nobody asked about: the DJ is asked now, and its line said only while this is still the song playing, it is
      *  still early in it and no more than [DjCoordinator.SKIP_WAIT_MS] went by (a quicker skip drops it, so lines never pile up). As on the web. */
-    private fun djAskNow(t: Track, before: Track?) {
+    private fun djAskNow(t: Track, before: Track?, byNext: Boolean) {
         val now = java.time.LocalDateTime.now()
         val loved = try { App.of(ctx).userData.isFavorite(t) } catch (_: Exception) { false }
-        djSayWhenAnswered(t, dj.skipRequest(djSurface, DjSong.of(t), before?.let(DjSong::of), contextId, now.hour, DjCoordinator.weekday(now.dayOfWeek), loved).toString(), DjCoordinator.SKIP_WAIT_MS)
+        val day = DjCoordinator.weekday(now.dayOfWeek)
+        val ask = if (byNext) dj.skipRequest(djSurface, DjSong.of(t), before?.let(DjSong::of), contextId, now.hour, day, loved) else dj.request(djSurface, DjSong.of(t), null, contextId, now.hour, day, loved)
+        djSayWhenAnswered(t, ask.toString(), DjCoordinator.SKIP_WAIT_MS)
     }
 
     /** A new queue was started from the playlist or album [name]: the DJ is asked about its first song now, "Shuffling Pop... starting with
@@ -1715,7 +1720,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** A play is over: the song and the seconds heard. */
     var onPlayEnded: ((Track, Double) -> Unit)? = null
     private val playLog = com.ipodemu.library.PlayLog<Track>(meter) { t, heard ->
-        try { onPlayEnded?.invoke(t, heard) } catch (e: Exception) { android.util.Log.w("FLACie", "play log failed: ${e.message}") }
+        if (leftByNext || !com.ipodemu.library.PlayCounts.looksSkipped(heard, t.durationMs / 1000.0)) try { onPlayEnded?.invoke(t, heard) } catch (e: Exception) { android.util.Log.w("FLACie", "play log failed: ${e.message}") }
     }
     private fun now() = android.os.SystemClock.elapsedRealtime()
     private fun endPlay() = playLog.end(now())
@@ -1757,7 +1762,25 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         exo.stop(); exo.clearMediaItems(); queue = emptyList(); try { queueFile.delete() } catch (_: Exception) {}; fire()
     }
 
-    fun skipTo(index: Int) { if (interceptor?.skipTo(index) == true) return; tapClock.asked("tap", android.os.SystemClock.uptimeMillis()); askedAnother(); exo.seekTo(index, 0L); exo.play() }
+    /** A song pressed in Up next (or under played): it plays now, and what was still to come stays to come, in its order (4z9, [QueueEdit.pressed]). */
+    fun skipTo(index: Int) {
+        if (interceptor?.skipTo(index) == true) return
+        settleBurst()
+        val cur = exo.currentMediaItemIndex; val t = trackAt(index)
+        if (index == cur || t == null || !keepsNoPlace(t)) { jumpTo(index); return }
+        var at = index
+        if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueEdit.pressed(playOrderNow(), cur, index))
+        else { at = if (index < cur) cur else cur + 1; if (at != index) exo.moveMediaItem(index, at) }
+        jumpTo(at)
+        if (at != index || exo.shuffleModeEnabled) edited()
+    }
+    /** To a song of the queue with the play order left as it is (iPod Retro's own queue is followed by its place). [next]: that is its Next button. */
+    fun jumpTo(index: Int, next: Boolean = false) {
+        tapClock.asked("tap", android.os.SystemClock.uptimeMillis()); askedAnother(); leftByNext = next
+        exo.seekTo(index, 0L); exo.play()
+    }
+    /** Radio stations and spoken chapters keep the places they have in their list. */
+    private fun keepsNoPlace(t: Track) = !LiveRadio.isLive(t) && t.isMusic && !SpeedPolicy.isSpoken(t.genre)
 
     /**
      * "Start radio from this song" (the car's button; owner, 13 Dec, queue 1d0): [song] carries on where it is and [mix] follows it instead of the rest of
@@ -1911,11 +1934,23 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         private set
 
     fun play(list: List<Track>, index: Int, shuffle: Boolean? = null, context: String? = null, contextId: String? = null, from: String? = null) {
+        val lastContext = contextName
         contextName = context; listenFrom = from; tapClock.asked("tap", android.os.SystemClock.uptimeMillis())
         // counted so a closed mini bar comes back when another song is picked (MiniDock)
         plays++
         // a new queue started by anything but an answer: the request still waiting is dropped
         if (!carryingOut) askGate.cancel()
+        leftByNext = false
+        // a song pressed in a list: the songs before it still come, after it (4z9). In the list that is playing already, what has played stays played and the order
+        // still to come stands, shuffled or not (shuffle = true is a Shuffle button: nobody pressed that song). The web's Play
+        if (index > 0 && index < list.size && shuffle != true && keepsNoPlace(list[index])) {
+            if (interceptor == null && hasQueue && contextName == lastContext && contextId == this.contextId && (shuffle == null || shuffle == exo.shuffleModeEnabled)) {
+                settleBurst()
+                val at = QueueEdit.inThisQueue(queueTracks(), playOrderNow(), exo.currentMediaItemIndex, list, index, { it.path }, { it.path in autoplayPaths })
+                if (at != null) { ensureService(); ensurePrepared(); skipTo(at); return }
+            }
+            if (interceptor != null || !(shuffle ?: exo.shuffleModeEnabled)) { play(QueueEdit.pressedFirst(list, index), 0, shuffle, context, contextId, from); return }
+        }
         if (interceptor?.play(list, index) == true) return
         if (list.isEmpty()) return
         // a big list (a whole library of thousands) starts from a window of songs round the chosen one; the rest follows in the background, in order
@@ -2014,7 +2049,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** Starts [list] at [index] from [positionMs] (taking over playback from another device). */
     fun playFrom(list: List<Track>, index: Int, positionMs: Long, paused: Boolean = false) {
         if (list.isEmpty()) return
-        queue = list
+        queue = list; leftByNext = false
         dropBurst()
         contextId = null; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); putBack.clear(); queueGen++
         exo.setMediaItems(list.map(::item), index.coerceIn(0, list.lastIndex), positionMs.coerceAtLeast(0))
@@ -2059,7 +2094,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         Diag.add("skip", "next pressed at ${exo.currentMediaItemIndex + 1} of ${exo.mediaItemCount}${if (interceptor != null) " (a Jam or another device plays)" else ""}${if (exo.shuffleModeEnabled) ", shuffle on" else ""}")
         if (interceptor?.next() == true) return
         tapClock.asked("next", android.os.SystemClock.uptimeMillis())
-        askedAnother()
+        askedAnother(); leftByNext = true
         if (skip(true)) return
         if (exo.hasNextMediaItem()) exo.seekToNextMediaItem() else if (hasQueue) exo.seekTo(0, 0L)
         goOnAsked()
@@ -2069,7 +2104,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private fun goOnAsked() { if (waitsForPlay) resume() }
     fun prev() {
         if (interceptor?.prev() == true) return
-        askedAnother()
+        askedAnother(); leftByNext = false
         if (skip(false)) return
         // live radio: Previous is always the station before (there is no start of a station to go back to; owner, 13 Dec: "…")
         if (liveNow) { if (exo.hasPreviousMediaItem()) exo.seekToPreviousMediaItem(); goOnAsked(); return }

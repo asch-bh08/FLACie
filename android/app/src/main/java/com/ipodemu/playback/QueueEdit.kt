@@ -108,6 +108,31 @@ object QueueEdit {
         return shifted.toIntArray()
     }
 
+    /**
+     * A song pressed in Up next, or under played (30 Dec, 4z9): it plays right after the song that was playing ([current]), and every song still to come stays to come,
+     * in its order: 5 of 1 to 8 gives 5, then 1 2 3 4 6 7 8. Only what really played stands before it. The web's QueueEdit.Pressed.
+     */
+    fun pressed(order: IntArray, current: Int, item: Int): IntArray {
+        if (item == current || item !in order || current !in order) return order
+        val rest = order.filter { it != item }.toMutableList()
+        rest.add(rest.indexOf(current) + 1, item)
+        return rest.toIntArray()
+    }
+
+    /** A song pressed in a list that starts a new queue: that song first, the others after it in their order (4z9). The web's PressedFirst. */
+    fun <T> pressedFirst(list: List<T>, index: Int): List<T> = ArrayList<T>(list.size).apply { add(list[index]); addAll(list.subList(0, index)); addAll(list.subList(index + 1, list.size)) }
+
+    /** Where the pressed song ([list]'s [index]) stands in the queue that plays, started from this very list, when some of the list is still to come after it; else null.
+     *  [added]: songs Autoplay put in, which are not the list's. The web's InThisQueue. */
+    fun <T> inThisQueue(queue: List<T>, order: IntArray, current: Int, list: List<T>, index: Int, key: (T) -> String, added: (T) -> Boolean): Int? {
+        if (order.size != queue.size || queue.size < list.size || current !in queue.indices) return null
+        val want = key(list[index])
+        val at = queue.indices.firstOrNull { !added(queue[it]) && key(queue[it]) == want } ?: return null
+        if ((order.indexOf(current) + 1 until order.size).none { order[it] != at && !added(queue[order[it]]) }) return null
+        val have = HashSet<String>(queue.size * 2); for (t in queue) if (!added(t)) have.add(key(t))
+        return if (list.all { key(it) in have }) at else null
+    }
+
     /** A play order with the song [stuck] moved one place later, behind the song that followed it. Unchanged when it is last or not there. */
     fun putBack(order: IntArray, stuck: Int): IntArray {
         val at = order.indexOf(stuck)

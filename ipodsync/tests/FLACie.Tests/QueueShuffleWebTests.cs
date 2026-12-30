@@ -21,7 +21,7 @@ public class QueueShuffleWebTests
     {
         var p = new PlayerState(new Js());
         var songs = Enumerable.Range(0, 30).Select(T).ToList();
-        await p.Play(songs, 3, "Pop");
+        await p.PlayFromAsync(songs, 3, 0, false);
         p.ToggleShuffle();
         Assert.True(p.Shuffle);
         Assert.Equal("Song 3", p.Current!.Title);

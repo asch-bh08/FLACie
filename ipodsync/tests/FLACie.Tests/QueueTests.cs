@@ -154,7 +154,7 @@ public class QueueTests
         var js = new FakeJs(); var p = new PlayerState(js);
         p.SetStashKey("u");
         if (shuffle) p.ToggleShuffle();
-        await p.Play(Enumerable.Range(0, songs).Select(T).ToList(), start);
+        await p.PlayFromAsync(Enumerable.Range(0, songs).Select(T).ToList(), start, 0, false);   // (as handed over, in its places: a pressed song is PressedSongTests)
         return (p, js);
     }
     static string[] Next(PlayerState p) => p.UpNext(100).Select(x => x.Track.Title).ToArray();

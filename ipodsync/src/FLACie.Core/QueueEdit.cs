@@ -96,6 +96,15 @@ public static class QueueEdit
     }
 
     /// <summary>
+    /// A song pressed in Up next, or under played (30 Dec, 4z9): it plays right after the song that was playing, and every song still to come stays to come, in its
+    /// order: 5 of 1 to 8 gives 5, then 1 2 3 4 6 7 8. Only what really played stands before it. The phone's pressed.
+    /// </summary>
+    public static List<int> Pressed(IReadOnlyList<int> order, int current, int item) => PlayRunNext(order, current, [item]);
+
+    /// <summary>A song pressed in a list that starts a new queue: that song first, the others after it in their order (4z9). The phone's pressedFirst.</summary>
+    public static List<T> PressedFirst<T>(IReadOnlyList<T> list, int index) => [list[index], .. list.Take(index), .. list.Skip(index + 1)];
+
+    /// <summary>
     /// The play order when a run of songs (queue indices, e.g. one album, in its own order) is played from here: the run right after the current song, then what was
     /// still to come without it. Songs of the run already played come round again with it; the current song, indices outside the order and repeats are left out of the run.
     /// </summary>

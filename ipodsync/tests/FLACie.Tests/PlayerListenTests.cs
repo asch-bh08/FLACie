@@ -63,17 +63,20 @@ public class PlayerListenTests : IDisposable
     {
         // owner, 12 Nov: "…"
         var p = Player(60);
-        await p.Play(Songs(0, 50), 10, "80s - 90s rally");
+        await p.PlayFromAsync(Songs(0, 50), 10, 0, false);   // (played up to here; a pressed song leaves the ones before it in Up next: 4z9, PressedSongTests)
         Assert.Equal(Enumerable.Range(0, 10), p.PlayedBefore().Select(x => x.Index));
         Assert.Equal(39, p.UpNext(int.MaxValue).Count());
         Assert.Equal(39, p.UpNextCount);
     }
 
+    /// <summary>Most of half a minute and more heard: a play, however it ends (a short listen counts only when Next ended it: 5a0).</summary>
+    static void Hear(PlayerState p) { for (var s = 1; s <= 40; s++) p.OnTime(s, 100); }
+
     [Fact] public async Task The_context_is_the_playlist_id_search_home_or_autoplay()
     {
         var p = Player();
         var pl = me.CreatePlaylist("Gym");
-        async Task<string?> Heard(Func<Task> start) { events.Clear(); await start(); p.OnTime(1, 100); p.OnTime(2, 100); await p.StopAsync(); return events.Single().Context; }
+        async Task<string?> Heard(Func<Task> start) { events.Clear(); await start(); Hear(p); await p.StopAsync(); return events.Single().Context; }
         Assert.Equal(pl.Id, await Heard(() => p.Play(Songs(0, 1), 0, "Gym")));
         Assert.Equal("search", await Heard(() => p.Play(Songs(0, 1), 0, "Search: abba")));
         Assert.Equal("home", await Heard(() => p.Play(Songs(0, 1), 0, "Quick picks", listenContext: "home")));
@@ -81,7 +84,7 @@ public class PlayerListenTests : IDisposable
         events.Clear();
         await p.Play(Songs(0, 1), 0, "Gym");
         await p.NextAsync();
-        p.OnTime(1, 100); p.OnTime(2, 100);
+        Hear(p);
         await p.StopAsync();
         Assert.Equal("autoplay", events.Last().Context);
     }
@@ -93,10 +96,10 @@ public class PlayerListenTests : IDisposable
         await p.Play(Songs(0, 4), 0);   // three songs follow
         await Task.Delay(200);
         Assert.Empty(asked);
-        await p.SkipTo(2);   // one follows
+        await p.NextAsync(); await p.NextAsync();   // one follows
         await Until(() => asked.Count == 1);
         await Until(() => p.AutoplayNext.Select(t => t.Path).SequenceEqual(["/m/99.flac"]));
-        Assert.Equal(["/m/0.flac", "/m/2.flac"], asked[0].ToArray());
+        Assert.Equal(["/m/0.flac", "/m/1.flac", "/m/2.flac"], asked[0].ToArray());
         // an engine that fails leaves the library's own list
         RetroHost.RecommendNext = (_, _, _) => throw new InvalidOperationException("down");
         await p.Play(Songs(0, 1), 0);
@@ -150,7 +153,7 @@ public class PlayerListenTests : IDisposable
     {
         var p = Player();
         var q = new List<Track> { T(0), T(1), T(2), T(1), T(3) };
-        await p.Play(q, 1);
+        await p.PlayFromAsync(q, 1, 0, false);
         await p.Dislike("/m/1.flac");
         Assert.Equal("/m/2.flac", p.Current!.Path);
         Assert.Equal(["Song 3"], p.UpNext(10).Select(u => u.Track.Title).ToArray());
@@ -188,7 +191,7 @@ public class PlayerListenTests : IDisposable
     {
         var p = Player();
         await p.SetAutoplayAsync(false);
-        await p.Play(Songs(0, 2), 1);
+        await p.PlayFromAsync(Songs(0, 2), 1, 0, false);
         await p.Dislike("/m/1.flac");
         Assert.Null(p.Current);
         Assert.DoesNotContain(p.Queue, t => t.Path == "/m/1.flac");
@@ -207,7 +210,7 @@ public class PlayerListenTests : IDisposable
     [Fact] public async Task With_repeat_all_a_later_copy_of_the_disliked_song_never_starts()
     {
         var p = Player();
-        await p.Play(new List<Track> { T(0), T(1), T(2), T(1) }, 1);
+        await p.PlayFromAsync([T(0), T(1), T(2), T(1)], 1, 0, false);
         p.CycleRepeat();
         await p.Dislike("/m/1.flac");
         Assert.Equal("/m/2.flac", p.Current!.Path);

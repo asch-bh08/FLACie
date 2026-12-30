@@ -166,12 +166,12 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         return name.StartsWith("Search", StringComparison.Ordinal) || name.StartsWith("Explore", StringComparison.Ordinal) ? "search" : null;
     }
 
-    /// <summary>The song that was playing is over (or left): tells the log how long it was heard.</summary>
-    void FlushPlay()
+    /// <summary>The song that was playing is over (or left): tells the log how long it was heard. [skipped]: it was left with Next, the only thing that is a skip (5a0).</summary>
+    void FlushPlay(bool skipped = false)
     {
         try
         {
-            if (heardTrack is { } t && session is { } s && heard >= 1)
+            if (heardTrack is { } t && session is { } s && heard >= 1 && (skipped || !PlayCounts.LooksSkipped(heard, t.DurationMs > 0 ? t.DurationMs / 1000.0 : Duration)))
                 RetroHost.Listen?.Invoke(s, ListenEvent.Of(ListenKind.Play, t, Math.Round(heard, 1), t.DurationMs > 0 ? t.DurationMs / 1000.0 : Duration, heardContext));
         }
         catch (Exception) { }   // a log that fails must never stop the next song or the stop
@@ -389,12 +389,13 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         var t = Current;
         if (t is null) return;
         var djBefore = heardTrack;   // the song being left, for the DJ's line over a song reached by a skip
-        FlushPlay();
+        var byNext = leftByNext; leftByNext = false;
+        FlushPlay(byNext);
         connect?.PlaysOn(this, djAuto); // this tab is the one playing now
         // for the DJ: whether the player got here by itself (the last song ended), and whether the song before was skipped in its first 10 s
         var auto = djAuto; djAuto = false;
         var skipped = djSkip; djSkip = false;
-        if (djFresh) djFresh = false; else { djSkips[1] = djSkips[0]; djSkips[0] = !auto && Position < 10; }
+        if (djFresh) djFresh = false; else { djSkips[1] = djSkips[0]; djSkips[0] = byNext && Position < 10; }
         // the DJ's answer about this song is taken now, before anything below can ask about the song after it (the Autoplay lookup answers at once
         // from its cache, and its DjAhead used to throw this answer away, so the listener never heard the DJ when a song ended by itself)
         var djCueNow = DjTake(t);
@@ -414,7 +415,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (plays is not null && session is not null) plays.Begin(session.Id, session.DisplayName, t.Path, t.Title, t.Artist, "FLACie Web", Context);
         Stash(true);
         RefreshSuggestions(); _ = PlanAsync(LeadSeed() ?? t); Started?.Invoke(t);
-        await DjStartedAsync(t, auto, skipped, djBefore, djCueNow);
+        await DjStartedAsync(t, auto, skipped, byNext, djBefore, djCueNow);
         Changed?.Invoke();
     }
 
@@ -427,8 +428,29 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         BarTucked = false;
         // something else was started by hand: an answer or a fetched song still on its way is dropped, as on the phone (4i7)
         if (!carryingOut) AskGate.Cancel();
+        // a song pressed in a list: the songs before it still come, after it (4z9). In the list that is playing already, what has played stays played and the
+        // order still to come stands, shuffled or not. Radio stations and spoken chapters keep the places they have in their list
+        if (index > 0 && index < list.Count && !mixAll && KeepsNoPlace(list[index]))
+        {
+            if (Interceptor is null && InThisQueue(list, index, context, contextId) is { } at) { this.listenContext = listenContext; await SkipTo(at); return; }
+            if (Interceptor is not null || !Shuffle) { list = QueueEdit.PressedFirst(list, index); index = 0; }
+        }
         if (Interceptor?.Play(list, index) == true) return;
         await StartAsync(list, index, 0, false, context, contextId, listenContext: listenContext);
+    }
+    bool mixAll;   // Shuffle all picks where to start itself: nobody pressed that song
+    static bool KeepsNoPlace(Track t) => !LiveRadio.IsLive(t) && !SpeedPolicy.IsSpoken(t.Genre);
+
+    /// <summary>Where the pressed song stands in the queue that plays, when that queue was started from this very list and some of the list is still to come after it; else null.</summary>
+    int? InThisQueue(IReadOnlyList<Track> list, int index, string? context, string? contextId)
+    {
+        if (Current is null || Context != context || ContextId != contextId || order.Count != Queue.Count) return null;
+        var own = AutoplayFrom >= 0 ? Math.Min(AutoplayFrom, Queue.Count) : Queue.Count;
+        if (own < list.Count) return null;
+        var at = Queue.FindIndex(0, own, t => t.Path == list[index].Path);
+        if (at < 0 || !order.Skip(order.IndexOf(Index) + 1).Any(i => i != at && i < own)) return null;
+        var have = Queue.Take(own).Select(t => t.Path).ToHashSet();
+        return list.All(t => have.Contains(t.Path)) ? at : null;
     }
 
     // a queue handed over (Connect, a Jam, Alexa, the phone app) or a lone song added to an empty player is a new queue that came from no playlist here: the
@@ -462,7 +484,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     {
         Shuffle = true;
         if (list.Count == 0) return;
-        await Play(list, Random.Shared.Next(list.Count), context, contextId, listenContext);
+        mixAll = true;
+        try { await Play(list, Random.Shared.Next(list.Count), context, contextId, listenContext); } finally { mixAll = false; }
         // shuffling a named playlist: the DJ says so over its first song (owner, 30 Oct: it never said anything). Only here, at the start of a queue: shuffle
         // toggled later (ToggleShuffle) is not a new queue. "Shuffle Songs" (no list) and the Retro car's stations say nothing.
         // F15: only with the person's "…" switch on (DJ settings)
@@ -486,6 +509,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task NextAsync()
     {
         if (Queue.Count == 0) return;
+        leftByNext = !djAuto;
         var pos = order.IndexOf(Index);
         if (pos + 1 < order.Count) Index = order[pos + 1];
         else if (Repeat == 1) { if (Shuffle) Reorder(); Index = order[0]; }   // (a shuffled queue is shuffled again; a queue the person arranged is played again as arranged)
@@ -498,7 +522,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             for (var i = start; i < Queue.Count; i++) order.Add(i);
             Index = start;
         }
-        else { await audio.PauseAsync(); return; }
+        else { leftByNext = false; await audio.PauseAsync(); return; }
         await Load(true);
     }
 
@@ -511,9 +535,19 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         await Load(true);
     }
 
+    bool leftByNext;   // the song playing is being left with Next (here, on a remote or by the DJ): the one thing that counts as a skip (5a0)
+
+    /// <summary>A song pressed in Up next (or under played): it plays now, and what was still to come stays to come, in its order (4z9, <see cref="QueueEdit.Pressed"/>).</summary>
     public async Task SkipTo(int index)
     {
         if (Interceptor?.SkipTo(index) == true) return;
+        if (index >= 0 && index < Queue.Count && index != Index && order.Count == Queue.Count && KeepsNoPlace(Queue[index])) order = QueueEdit.Pressed(order, Index, index);
+        await JumpTo(index);
+    }
+
+    /// <summary>To a song of the queue with the play order left as it is: a station on the dial, a new shuffle from its first song, following the app that plays.</summary>
+    public async Task JumpTo(int index)
+    {
         if (index >= 0 && index < Queue.Count) { Index = index; djSkip = true; try { await Load(true); } finally { djSkip = false; } }
     }
 
@@ -671,7 +705,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         {
             order = Mix(Enumerable.Range(0, Queue.Count));
             Stash(true); DjAhead(); Changed?.Invoke();
-            _ = SkipTo(order[0]);
+            _ = Interceptor?.SkipTo(order[0]) == true ? Task.CompletedTask : JumpTo(order[0]);
             return;
         }
         var pos = order.IndexOf(Index);
@@ -1159,7 +1193,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>A song started: the DJ speaks before it if [cue] (taken by <see cref="DjTake"/>) is about this very song and the player got here by itself, or by
     /// Next or a tap in Up next while "Talk after skips" is on. A skip with no answer kept asks now, and the line is said if it comes within <see cref="DjSkipWait"/>.
     /// Anything else stops the DJ. Then the next song is asked about.</summary>
-    async Task DjStartedAsync(Track t, bool auto, bool skipped, Track? before, DjCue? cue)
+    async Task DjStartedAsync(Track t, bool auto, bool skipped, bool byNext, Track? before, DjCue? cue)
     {
         if (dj is not { } d) return;
         await DjStopAsync();
@@ -1168,7 +1202,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (talk && cue is not null) await DjSayCueAsync(cue);
         else if (cue is not null && session is { } sq)
             Note(d, sq, t, !OwnDj ? "the DJ was turned off here" : skipped ? "the song was reached by a skip (Talk after skips is off)" : "the song was not reached by itself");
-        else if (talk && skipped && session is { } s) _ = DjAskNowAsync(d, s, t, before, gen);
+        else if (talk && skipped && session is { } s) _ = DjAskNowAsync(d, s, t, byNext ? before : null, byNext, gen);
         DjAhead();
     }
 
@@ -1212,12 +1246,12 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
 
     /// <summary>A song reached by a skip that nobody asked about: the DJ is asked now, and its line is said only while this is still the song that started
     /// (a quicker skip, a pause or a seek since then drops it, so lines never pile up) and only within <see cref="DjSkipWait"/>.</summary>
-    async Task DjAskNowAsync(IDjService d, UserSession s, Track t, Track? before, int gen)
+    async Task DjAskNowAsync(IDjService d, UserSession s, Track t, Track? before, bool byNext, int gen)
     {
         try
         {
             var (hour, weekday) = DjSwitches.LocalTime(DateTime.UtcNow, await BrowserOffsetAsync());
-            var req = new DjRequest(DjSurface, SongOf(t), before is null ? null : SongOf(before), PrevPlayedOut: false, SkippedRecently: true,
+            var req = new DjRequest(DjSurface, SongOf(t), before is null ? null : SongOf(before), PrevPlayedOut: !byNext, SkippedRecently: byNext || djSkips[0] || djSkips[1],
                 PlaylistId: ContextId, QueueDj: QueueDj, LocalHour: hour, Weekday: weekday, Bond: BondOf(s, t));
             using var cts = new CancellationTokenSource(DjSkipWait);
             var cue = await d.PrepareAsync(s, req, cts.Token).WaitAsync(cts.Token);

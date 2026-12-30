@@ -14,6 +14,9 @@ object PlayCounts {
 
     fun isReal(heard: Double, length: Double) = heard >= 240 || (length > 0 && heard >= length * 0.6)
     fun isSkip(heard: Double, length: Double) = !isReal(heard, length) && ListenRules.isSkip(heard)
+    /** Heard so little that something (the mixes, the DJ's list of loved songs) would take it for a skip. Only Next is one: a song left any other way, for one pressed in
+     *  a list, a new queue or Previous, is not told to the log at all then (30 Dec, 5a0). The web's LooksSkipped. */
+    fun looksSkipped(heard: Double, length: Double) = !isReal(heard, length) && (heard < 30 || (length > 0 && heard < length * 0.2))
 
     /** Song keys, most listened first. */
     fun rank(plays: List<PlayRecord>, nowMs: Long): List<String> {

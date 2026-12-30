@@ -21,7 +21,7 @@ public class ReshuffleTests
     {
         var songs = Enumerable.Range(0, 30).Select(T).ToList();
         var p = new PlayerState(new Js());
-        await p.Play(songs, 4);
+        await p.PlayFromAsync(songs, 4, 0, false);
         var playing = p.Index; var before = p.PlayOrder.ToList();
         p.Reshuffle(fromStart: false);
         Assert.Equal(playing, p.Index);
@@ -36,7 +36,7 @@ public class ReshuffleTests
     {
         var songs = Enumerable.Range(0, 30).Select(T).ToList();
         var p = new PlayerState(new Js());
-        await p.Play(songs, 4);
+        await p.PlayFromAsync(songs, 4, 0, false);
         var t0 = DateTime.UtcNow;
         p.PressShuffle(t0);
         Assert.True(p.Shuffle); Assert.Equal(4, p.Index);
@@ -51,7 +51,7 @@ public class ReshuffleTests
     public async Task Shuffle_pressed_again_later_turns_it_off()
     {
         var p = new PlayerState(new Js());
-        await p.Play(Enumerable.Range(0, 10).Select(T).ToList(), 2);
+        await p.PlayFromAsync(Enumerable.Range(0, 10).Select(T).ToList(), 2, 0, false);
         var t0 = DateTime.UtcNow;
         p.PressShuffle(t0);
         p.PressShuffle(t0.AddSeconds(5));

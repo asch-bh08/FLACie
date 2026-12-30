@@ -221,7 +221,7 @@ private fun openOf(tile: HomeTop.Tile, nav: PlayerNav): (() -> Unit)? {
 @Composable
 private fun PickedView(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, page: (() -> Unit)?, wide: Boolean = false, backToNow: () -> Unit) {
     val app = LocalApp.current
-    val all = remember(tile.key) { try { tile.songs().let { l -> if (tile.start != null) com.ipodemu.library.AutoplaySpread.pressed(l, HomeTop.startIndex(tile, l)).first else l } } catch (_: Exception) { emptyList() } }
+    val all = remember(tile.key) { try { tile.songs().let { l -> if (tile.start != null) com.ipodemu.library.AutoplaySpread.pressed(l, HomeTop.startIndex(tile, l)).let { (songs, at) -> com.ipodemu.playback.QueueEdit.pressedFirst(songs, at) } else l } } catch (_: Exception) { emptyList() } }
     val start = { i: Int -> pressSong(app, all, i, tile.title, found = !tile.key.startsWith("pl:") && !tile.fromDial) }
     if (!wide) PickedName(tile, nav, snap, spins, page, false, backToNow)
     // a song's own card starts at that song: the two lines are the ones a tap on the cover plays
@@ -256,7 +256,7 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, 
         if (wide) WideSongs("now:" + t.path, t, listOf(t) + up.map { it.second }, up.size, 0, { up[it] }, nav, snap) { qi -> app.player.skipTo(qi) }
         else ShortSongs(up.take(2), nav, snap) { qi -> app.player.skipTo(qi) }
     } else {
-        val al = remember(t.path) { albumOf(app, t).let { l -> com.ipodemu.library.AutoplaySpread.pressed(l, l.indexOfFirst { it.path == t.path }).first } }
+        val al = remember(t.path) { albumOf(app, t).let { l -> com.ipodemu.library.AutoplaySpread.pressed(l, l.indexOfFirst { it.path == t.path }).let { (songs, at) -> if (at > 0) com.ipodemu.playback.QueueEdit.pressedFirst(songs, at) else songs } } }
         val start = { i: Int -> pressSong(app, al, i, t.album.ifBlank { t.title }) }
         val from = al.indexOfFirst { it.path == t.path }.coerceAtLeast(0)
         if (wide) WideSongs("last:" + t.path, t, al, al.size, from, { it to al[it] }, nav, snap, play = start)

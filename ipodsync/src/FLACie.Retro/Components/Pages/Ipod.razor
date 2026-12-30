@@ -580,7 +580,7 @@ else
     </text>;
 
     // a CD played while shuffling plays the whole album, in album order, then the shuffle carries on; otherwise the queue goes on from that album
-    async Task DeskPlay(DeskAlbum a) { if (Player.Shuffle) await Player.PlayRun(a.Tracks); else await Player.SkipTo(a.QueueIndex); await FocusStage(); }
+    async Task DeskPlay(DeskAlbum a) { await Player.PlayRun(a.Tracks); await FocusStage(); }
 
     async Task DeskDayFromBrowser()
     {

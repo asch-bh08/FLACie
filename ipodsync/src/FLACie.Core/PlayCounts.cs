@@ -13,6 +13,9 @@ public static class PlayCounts
 
     public static bool IsReal(double heard, double length) => heard >= 240 || (length > 0 && heard >= length * 0.6);
     public static bool IsSkip(double heard, double length) => !IsReal(heard, length) && heard < 30;
+    /// <summary>Heard so little that something here would take it for a skip (the mixes, the DJ's list of loved songs). Only Next is one: a song left any other way,
+    /// for one pressed in a list, a new queue, Previous or a closed page, is not told to the log at all then (30 Dec, 5a0). The phone's looksSkipped.</summary>
+    public static bool LooksSkipped(double heard, double length) => !IsReal(heard, length) && (heard < 30 || (length > 0 && heard < length * 0.2));
 
     /// <summary>A play brought in from Spotify, YouTube Music, Last.fm or Apple Music (<see cref="TasteImport"/>), not one heard in FLACie.</summary>
     public static bool Imported(ListenEvent e) => e.Surface == "import" || e.Context?.StartsWith("import:", StringComparison.Ordinal) == true;

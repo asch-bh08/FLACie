@@ -57,7 +57,7 @@ test('4a3: covers where the music is, full rows, the first playlist big, at ever
 test('4n5: the first playlist plays what its card shows, in order and shuffled', async ({ page }) => {
   test.setTimeout(90_000); await seed(true); await page.setViewportSize({ width: 1680, height: 900 }); await open(page);
   const card = page.locator('main:not(.kept-page) .lib-lead'), sub = card.locator('.lib-lead-sub'), next = card.locator('.lib-lead-next b'), playing = () => page.evaluate(() => navigator.mediaSession.metadata?.title ?? '');
-  await expect(card.locator('.lib-lead-cover .cover')).toBeVisible({ timeout: 20_000 }); await expect.poll(async () => { const c = await card.locator('.lib-lead-cover .cover').boundingBox(); return c ? Math.abs(c.width - c.height) < 2 && c.width > 200 : null; }).toBe(true); await expect(next).toHaveCount(3);
+  await expect(card.locator('.lib-lead-cover .cover').first()).toBeVisible({ timeout: 20_000 }); await expect.poll(async () => { const c = await card.locator('.lib-lead-cover').boundingBox(); return c ? Math.abs(c.width - c.height) < 2 && c.width > 200 : null; }).toBe(true); await expect(next).toHaveCount(3);
   await card.getByRole('button', { name: /^Play Best/ }).click(); const first = (await sub.innerText()).replace('Starts with ', ''); await expect.poll(playing).toBe(first);
   await card.getByRole('button', { name: /^Pause Best/ }).click(); await expect(card.getByRole('button', { name: /^Play Best/ })).toBeVisible();
   const before = await next.allInnerTexts(); await card.getByRole('button', { name: /^Shuffle/ }).click(); await expect(card.getByRole('button', { name: /^Shuffle/ })).toHaveAttribute('aria-pressed', 'true'); await expect.poll(() => next.allInnerTexts()).not.toEqual(before);

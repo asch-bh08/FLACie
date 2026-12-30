@@ -101,7 +101,8 @@ class DjCoordinator {
             .put("queueDj", queueDj ?: JSONObject.NULL).put("localHour", localHour).put("weekday", weekday).put("why", JSONObject.NULL)
             .put("bond", if (loved) "loved" else "unknown")
 
-    /** The body of `POST /api/dj/next` for a song reached by a skip that nobody asked about ([next] is playing now): the song before did not play out. */
+    /** The body of `POST /api/dj/next` for a song reached by Next that nobody asked about ([next] is playing now): the song before did not play out.
+     *  A song pressed in Up next is no skip (5a0): asked with [request], and no song before it. */
     fun skipRequest(surface: DjSurface, next: DjSong, prev: DjSong?, playlistId: String?, localHour: Int, weekday: Int, loved: Boolean = false): JSONObject =
         request(surface, next, prev, playlistId, localHour, weekday, loved).put("prevPlayedOut", false).put("skippedRecently", true)
 

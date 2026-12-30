@@ -125,11 +125,11 @@ public class PlayerDjTests
         var started = new List<string>();
         p.Started += t => started.Add(t.Title);
         await p.Play(Songs(3), 0);
-        await p.Play(Songs(3), 1);                           // a new queue on the song that was asked about: still no clip
+        await p.Play(Songs(4), 1);                           // a new queue on the song that was asked about: still no clip
         Assert.Empty(js.Of("flacie.djPlay"));
         await p.OnEnded();
         Assert.Single(js.Of("flacie.djPlay"));
-        Assert.Equal(["Song 0", "Song 1", "Song 2"], started);   // the clip is never a song that started
+        Assert.Equal(["Song 0", "Song 1", "Song 0"], started);   // the clip is never a song that started
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public class PlayerDjTests
     public async Task Nothing_is_asked_on_repeat_one_or_at_the_end_of_the_queue()
     {
         var (p, _, dj) = Player();
-        await p.Play(Songs(2), 1);
+        await p.PlayFromAsync(Songs(2), 1, 0, false);
         Assert.Empty(dj.Asked);                              // the last song, and no Autoplay songs to come
         await p.Play(Songs(3), 0);
         p.CycleRepeat(); p.CycleRepeat();                    // repeat one

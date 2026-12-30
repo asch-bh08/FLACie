@@ -70,9 +70,9 @@ public class ListeningOnePlaceTests : IDisposable
         var a = Song("A", "One"); var lib = new Library([a]);
         var p = new PlayerState(new FakeJs()); p.SetLibrary(() => lib); p.SetPlanner(new UserSession("local", null, null) { Id = "me" }, null!);
         await p.Play([a], 0);
-        foreach (var s in new[] { 1.0, 2, 3 }) p.OnTime(s, 200);
+        for (var s = 1; s <= 45; s++) p.OnTime(s, 200);   // (a few seconds and then closed is neither a play nor a skip: 5a0)
         await p.DisposeAsync();
-        Assert.Equal((a.Path, 3.0), (Assert.Single(events).Path, events[0].Heard));
+        Assert.Equal((a.Path, 45.0), (Assert.Single(events).Path, events[0].Heard));
     }
 
     [Fact]

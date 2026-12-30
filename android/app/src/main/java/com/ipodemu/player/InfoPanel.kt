@@ -897,8 +897,9 @@ internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, h
     var frameNs by remember { mutableLongStateOf(0L) }
     if (drive) DriveAnalysis(analysis, playing)   // (one reader of the sound a page: not the cover behind another graph, nor each tile)
     LaunchedEffect(mode, playing) {
-        val from = android.os.SystemClock.elapsedRealtime()
-        while (GraphClock.runs(playing, android.os.SystemClock.elapsedRealtime() - from)) androidx.compose.runtime.withFrameNanos { ns -> if (!small || ns - frameNs > 30_000_000L) frameNs = ns }   // (the wall's: 30 a second)
+        // the five seconds after a pause go by the frames' own clock: by Android's, a screen drawn faster than time goes by (a test) never came to rest (30 Dec)
+        var from = -1L; var on = true
+        while (on) androidx.compose.runtime.withFrameNanos { ns -> if (from < 0) from = ns; if (!small || ns - frameNs > 30_000_000L) frameNs = ns; on = GraphClock.runs(playing, (ns - from) / 1_000_000) }   // (the wall's: 30 a second)
     }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val (art, pal) = rememberVizLook(accent, mode == "breathe" || mode == "halo", small)

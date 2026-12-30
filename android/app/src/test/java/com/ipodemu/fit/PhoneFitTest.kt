@@ -321,7 +321,7 @@ class PhoneFitTest {
                     rule.waitForIdle()
                     rule.runOnUiThread { open() }
                     rule.mainClock.advanceTimeBy(1500)
-                    rule.waitForIdle()
+                    try { rule.waitForIdle() } catch (e: androidx.test.espresso.AppNotIdleException) { throw AssertionError("$size: $page never comes to rest", e) }
                     var roots = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true)
                     val ctx = PhoneFit.Ctx(page, d.density, d.widthPixels.toFloat(), d.heightPixels.toFloat())
                     // Now Playing covers the page: only what is in it is seen (the page under it stays in the screen reader's tree)

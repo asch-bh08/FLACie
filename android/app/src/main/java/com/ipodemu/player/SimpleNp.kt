@@ -92,8 +92,9 @@ internal fun FirstThatFits(modifier: Modifier = Modifier, vararg choices: @Compo
     androidx.compose.ui.layout.SubcomposeLayout(modifier) { c ->
         for ((i, one) in choices.withIndex()) {
             val m = subcompose(i, one).first()
-            if (m.maxIntrinsicWidth(c.maxHeight) > c.maxWidth) continue
-            val placed = m.measure(c.copy(minWidth = 0, minHeight = 0))
+            // every choice made here is also measured: one that is only made waits for its size for ever, and the page never comes to rest (30 Dec)
+            val placed = m.measure(androidx.compose.ui.unit.Constraints(maxHeight = c.maxHeight))
+            if (placed.width > c.maxWidth) continue
             return@SubcomposeLayout layout(placed.width, placed.height) { placed.place(0, 0) }
         }
         layout(0, 0) {}

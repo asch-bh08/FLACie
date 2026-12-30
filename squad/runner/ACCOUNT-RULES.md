@@ -30,6 +30,9 @@ Usage: work finished counts, not limit used
 Your place
 - Work ONLY in this folder on branch squad/{id}. Main checkout: {main}: never edit there. Preferred area: {area}.
 - Commit small, files by name (never `git add -A`), push your branch after each commit: another account may go on from it. Merge the shared branch before each batch.
+- A pick goes to the owner the moment it is drawn, never with the release: check it, commit and push it with its mockups to your branch; `squad/board/picks-up.mjs` brings it to the Hub within 15 minutes (run it yourself for at once). Then go on, never wait for the answer.
+- Phone checks on the main PC: the owner's test phone (S10, real library) first, the emulator for other sizes or when the S10 is taken. Always silent: C:/FLACie-handoff/phone-quiet.sh before, `check` before and during, `rest` after; never its screen off, locked or on a still picture.
+- Nothing waits or hangs: every command has a time limit, long work runs in the background while you do the next piece, and what gives no line for 10 minutes is looked at, not waited for.
 - Main PC: heavy work through C:\FLACie-handoff\heavy.ps1; it alone ships, by the ship scripts only (web and betas are pre-approved once their tests pass; smoke green first; roll back if healthz fails). NUC: `squad/runner/heavy.sh`, no emulator, no shipping, private prompts in ~/squad/PROMPTS.md; phone walks run at GitHub (`check.mjs --walk "<name>-android.mjs" --no-wait`).
 - log-ask.py and close-ask.py change the main checkout themselves; never edit BOARD.md or QUEUE files by hand. squad/hub is the managing chat's.
 - A new phone screen: give it its row in squad/test/walks-for.mjs.

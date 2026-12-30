@@ -75,6 +75,18 @@ public class AlbumRowsTests
     static string Al(int id, string title, string artist, int n) => $$"""{"id":{{id}},"title":"{{title}}","nb_tracks":{{n}},"artist":{"name":"{{artist}}"} }""";
     static string Tr(string title, string artist, int no) => $$"""{"title":"{{title}}","artist":{"name":"{{artist}}"},"duration":200,"track_position":{{no}},"disk_number":1}""";
 
+    /// <summary>30 Dec: an album is shown with the songs of the edition that has its own name; only without one with those of the longest.</summary>
+    [Fact]
+    public async Task Of_several_editions_the_one_with_the_albums_own_name_is_shown()
+    {
+        var both = Al(1, "Harbour (10th Anniversary Edition)", "Anna", 3) + "," + Al(2, "Harbour", "Anna", 1);
+        var web = new Deezer(new() { ["Anna Harbour"] = both, ["Anna Harbour (10th Anniversary Edition)"] = both, ["Anna Harbour [24/44]"] = both, ["anna harbour"] = both },
+            new() { ["1"] = Tr("One", "Anna", 1) + "," + Tr("Two", "Anna", 2) + "," + Tr("Three", "Anna", 3), ["2"] = Tr("One", "Anna", 1) });
+        var cat = new WebCatalog(new HttpClient(web));
+        async Task<int> Songs(string album) => (await cat.SongsOfAsync("Anna", album, ["One"])).Songs.Count;
+        Assert.Equal((1, 3), (await Songs("Harbour"), await Songs("Harbour (10th Anniversary Edition)")));
+    }
+
     /// <summary>4w3: "[24/44]" and the like behind a name kept an album's other songs from being found; a compilation is found by its name when the song here is on it.</summary>
     [Fact]
     public async Task An_albums_songs_are_found_whatever_stands_behind_its_name()

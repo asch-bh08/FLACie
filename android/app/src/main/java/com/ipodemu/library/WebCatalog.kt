@@ -88,8 +88,10 @@ object WebCatalog {
         val bare = baseTitle(album.replace(Regex("\\s*-\\s*(Single|EP)$", RegexOption.IGNORE_CASE), "")); val name = normTitle(bare); val lead = primaryArtist(artist)
         if (name.isEmpty()) return emptyList<Song>() to true
         fun named(a: Album) = normTitle(baseTitle(a.cleanTitle)) == name
+        // (the edition with exactly this name first, else the one with the most songs: an album of 13 was shown with the 22 of its anniversary edition, 30 Dec)
+        val whole = norm(album.replace(Regex("\\s*-\\s*(Single|EP)$", RegexOption.IGNORE_CASE), ""))
         for (q in listOf("$artist $album", "$lead $name").distinctBy { it.lowercase() })
-            find(q).filter { named(it) && primaryArtist(it.artist) == lead }.maxByOrNull { it.trackCount }?.let { return read(it) to true }
+            find(q).filter { named(it) && primaryArtist(it.artist) == lead }.maxWithOrNull(compareBy<Album> { norm(it.cleanTitle) == whole }.thenBy { it.trackCount })?.let { return read(it) to true }
         for (a in find(name).filter { named(it) && it.trackCount > titles.size }.take(3)) {
             val songs = read(a); val on = songs.filter { primaryArtist(it.artist) == lead }.map { normTitle(baseTitle(it.title)) }.toHashSet()
             if (titles.isNotEmpty() && titles.all { normTitle(baseTitle(it)) in on }) return songs to false

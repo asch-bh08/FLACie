@@ -36,6 +36,12 @@ class AlbumGroupTest {
         assertTrue("not on it: another album of that name", of("Kenny", "80s Pop Hits", "Danger Zone").first.isEmpty())
     }
 
+    @Test fun of_several_editions_the_one_with_the_albums_own_name() {
+        val both = listOf(WebCatalog.Album(1, "Anna", "Harbour (10th Anniversary Edition)", null, 3, ""), WebCatalog.Album(2, "Anna", "Harbour", null, 1, ""))
+        fun of(album: String) = WebCatalog.songsOf("Anna", album, listOf("One"), { both }, { a -> List(a.trackCount) { song("One") } }, { emptyList() }, { emptyList() }, { emptyList() }, { null }, {}).first.size
+        assertEquals(1, of("Harbour")); assertEquals(3, of("Harbour (10th Anniversary Edition)")); assertEquals(3, of("Harbour [24/44]"))
+    }
+
     private fun song(title: String, album: String = "", id: Long = 0) = WebCatalog.Song("Mira Vale", title, album, null, 200_000, 1, 1, albumId = id)
     private fun of(vararg titles: String, deezer: List<WebCatalog.Song> = emptyList(), itunes: List<WebCatalog.Song> = emptyList(), brainz: (String) -> JSONObject? = { null }) =
         WebCatalog.songsOf("Mira Vale", "Lanterns", titles.toList(), { emptyList() }, { listOf(song("Glass"), song("Tide")) }, { emptyList() }, { deezer }, { itunes }, brainz, {})

@@ -67,8 +67,10 @@ public sealed class WebCatalog(HttpClient http)
         var bare = BaseTitle(Regex.Replace(album, @"\s*-\s*(Single|EP)$", "", RegexOptions.IgnoreCase)); var name = Matching.NormTitle(bare); var lead = Matching.PrimaryArtist(artist);
         if (name.Length == 0) return ([], true);
         bool Named(CatalogAlbum a) => Matching.NormTitle(BaseTitle(a.CleanTitle)) == name;
+        // (the edition with exactly this name first, else the one with the most songs: an album of 13 was shown with the 22 of its anniversary edition, 30 Dec)
+        var whole = Norm(Regex.Replace(album, @"\s*-\s*(Single|EP)$", "", RegexOptions.IgnoreCase));
         foreach (var q in new[] { artist + " " + album, lead + " " + name }.Distinct(StringComparer.OrdinalIgnoreCase))
-            if ((await AlbumsAsync(q, 10, ct)).Where(a => Named(a) && Matching.PrimaryArtist(a.Artist) == lead).OrderByDescending(a => a.TrackCount).FirstOrDefault() is { } hit)
+            if ((await AlbumsAsync(q, 10, ct)).Where(a => Named(a) && Matching.PrimaryArtist(a.Artist) == lead).OrderByDescending(a => Norm(a.CleanTitle) == whole).ThenByDescending(a => a.TrackCount).FirstOrDefault() is { } hit)
                 return (await TracksAsync(hit, ct), true);
         foreach (var a in (await AlbumsAsync(name, 10, ct)).Where(a => Named(a) && a.TrackCount > titles.Count).Take(3))
         {

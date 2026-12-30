@@ -1532,10 +1532,11 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
     val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // the whole pill takes the tap, not only the line of text inside it (owner, 5 Dec: "…": a tap
     // on the icon, or above or below the words, did nothing)
-    val pillTap = remember { MutableInteractionSource() }
+    val keysNow by androidx.compose.runtime.rememberUpdatedState(keys)
     Row(
         modifier.helpSpot("search").lively().height(48.dp).clip(RoundedCornerShape(50)).background(Color(0x59000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
-            .clickable(pillTap, indication = null) { try { fr.requestFocus() } catch (_: Exception) { }; keys?.show() }
+            // (a finger's help only: to a screen reader the pill was a second button without a name beside the field in it, 30 Dec)
+            .pointerInput(Unit) { detectTapGestures { try { fr.requestFocus() } catch (_: Exception) { }; keysNow?.show() } }
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

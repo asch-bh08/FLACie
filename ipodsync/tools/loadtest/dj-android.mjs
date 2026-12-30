@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
 import { startVoice } from './dj-voice-standin.mjs';
-import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, openSongs, openSignIn } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -64,8 +64,7 @@ async function main() {
   sh('logcat -c', { quiet: true });
   sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-  tapNode(find(ui, 'Sign in with Jellyfin'));
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+  ui = await openSignIn(ui);
   // the field may hold a suggested address: cleared first, and typed again until it reads right (as v1-shots.mjs does)
   const addr = `http://10.0.2.2:${PORT}`;
   // up to three goes: once the box was still empty after four (26 Dec; the keyboard moves the page, and the box was tapped where it had stood), and every check after it was red

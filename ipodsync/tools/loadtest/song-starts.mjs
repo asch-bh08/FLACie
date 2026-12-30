@@ -4,7 +4,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, tapNode, tapAt, typeText, key, waitUi, label, shot, mediaSession } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, tapNode, tapAt, typeText, key, waitUi, label, shot, mediaSession, openSignIn } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -23,8 +23,7 @@ requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm c
 sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
 sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-tapNode(find(ui, 'Sign in with Jellyfin'));
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+ui = await openSignIn(ui);
 const field = ui.find((n) => /EditText/.test(n.cls));
 const addr = `http://10.0.2.2:${PORT}`;
 for (let i = 0; i < 4; i++) {

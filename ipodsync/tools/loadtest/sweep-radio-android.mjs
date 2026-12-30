@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { requireMock } from './require-mock.mjs';
-import { requireEmulator, adb, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot as shot0, openSongs } from './adbui.mjs';
+import { requireEmulator, adb, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot as shot0, openSongs, openSignIn } from './adbui.mjs';
 // a screenshot that came back all black (the host GPU's screencap goes blank after a while; adbui only catches a tiny file): the emulator's own instead
 const shot = (f) => { shot0(f); try { const c = JSON.parse(String(execFileSync('python', ['-I', path.join(path.dirname(fileURLToPath(import.meta.url)), 'sweep-pixels.py'), 'at', f, 100, 600, 540, 1200, 900, 1800]))); if (c.every((x) => x[0] + x[1] + x[2] === 0)) adb(['emu', 'screenrecord', 'screenshot', path.resolve(f)], { quiet: true, timeout: 30000 }); } catch { } };
 
@@ -109,8 +109,7 @@ async function main() {
   sh('logcat -c', { quiet: true });
   sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-  tapNode(find(ui, 'Sign in with Jellyfin'));
-  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+  ui = await openSignIn(ui);
   const field = ui?.find((n) => /EditText/.test(n.cls));
   // the field may hold a suggested address: cleared first, and typed again until it reads right (as v1-shots.mjs does)
   const addr = `http://10.0.2.2:${PORT}`;

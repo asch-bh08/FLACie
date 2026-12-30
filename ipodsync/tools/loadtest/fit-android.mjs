@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, openSignIn } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -76,8 +76,7 @@ const toTabs = async () => { for (let i = 0; i < 4; i++) { const u = await dumpS
 // sign in (smoke-android.mjs's steps)
 let ui = await waitUi((n) => { systemBox(n); return has(n, 'Sign in with Jellyfin'); }, 120000, 2000);
 if (!ui) { say('-', 'login', 'broke', 'no sign-in screen'); finish(1); }
-tapNode(find(ui, 'Sign in with Jellyfin'));
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+ui = await openSignIn(ui);
 const field = ui?.find((n) => /EditText/.test(n.cls));
 for (let i = 0; i < 4; i++) {
   tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);

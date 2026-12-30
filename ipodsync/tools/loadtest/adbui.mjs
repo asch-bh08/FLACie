@@ -160,6 +160,17 @@ export async function waitUi(fn, timeoutMs = 60000, every = 1500) {
   return null;
 }
 
+/** Opens the sign-in form from the first page and answers the screen with its field on it. Pressed again as long as the field is not there: on a slow machine the first press
+ *  landed while the page still moved, nothing opened, and the walk broke off at a field that was not there (the dock walk, 30 Dec). Null when it never opens. */
+export async function openSignIn(ui) {
+  for (let i = 0; i < 4; i++) {
+    const b = find(ui, 'Sign in with Jellyfin'); if (b) tapNode(b);
+    const open = await waitUi((n) => n.some((x) => /EditText/.test(x.cls)), 12000, 1000); if (open) return open;
+    ui = dump();
+  }
+  return null;
+}
+
 // ---- playback state, from the media session (works while music plays: uiautomator does not) ----
 /** What the player says, looked at about once a second by a program of its own while the walk does other things: a walk that reads the screen for seconds misses a name that stood
  *  there only shortly. [each] gets every reading and when it was so (this PC's clock, also when the walk only gets to it later); answers how to stop it. */

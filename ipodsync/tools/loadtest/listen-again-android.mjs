@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, openSongs, openSignIn } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -36,8 +36,7 @@ const systemBox = (n) => { const b = n && n.find((x) => /keeps stopping/.test(la
 // sign in (smoke-android.mjs's steps)
 let ui = await waitUi((n) => { systemBox(n); return has(n, 'Sign in with Jellyfin'); }, 120000, 2000);
 if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
-tapNode(find(ui, 'Sign in with Jellyfin'));
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+ui = await openSignIn(ui);
 const field = ui?.find((n) => /EditText/.test(n.cls));
 for (let i = 0; i < 4; i++) {
   tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);

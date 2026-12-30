@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, drag } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, drag, openSignIn } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -51,8 +51,7 @@ sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 // sign in (smoke-android.mjs's steps)
 let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
 if (!ui) { console.log('scroll: no login screen'); process.exit(1); }
-tapNode(find(ui, 'Sign in with Jellyfin'));
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+ui = await openSignIn(ui);
 const field = ui?.find((n) => /EditText/.test(n.cls));
 for (let i = 0; i < 4; i++) {
   tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);

@@ -250,6 +250,9 @@ class Library(ctx: Context, val art: ArtCache) {
                 key.startsWith("px") && prefs.plexUrl.isNotBlank() ->
                     CoverLookup.bytes("${prefs.plexUrl.trimEnd('/')}/library/metadata/${key.substring(2)}/thumb", mapOf("X-Plex-Token" to prefs.plexToken))
                 key.startsWith("it") -> CoverLookup.fetch(key)
+                    // no catalog has it: the picture in the song's own file (5a3)
+                    ?: CoverLookup.ownPicture(key)?.takeIf { prefs.jellyfinUrl.isNotBlank() }?.let { own ->
+                        kotlinx.coroutines.runBlocking { covers.fetch(prefs.jellyfinUrl, prefs.jellyfinApiKey, own.substring(2), true, null, null, Priority.VISIBLE) }.takeIf { it.code in 200..299 }?.body }
                 key.startsWith("nf") -> NasCover.fetch(key, prefs.nasUsername, prefs.nasPassword, prefs.nasDomain)
                 else -> null
             }
@@ -717,7 +720,7 @@ class Library(ctx: Context, val art: ArtCache) {
             Group(k, v.sortedWith(albumOrder), v.firstNotNullOfOrNull { it.artKey })
         }.sortedBy { keys.of(it.name) }
         val albums = m.groupBy { it.albumKey }.map { (_, v) ->
-            Group(v[0].album.ifBlank { "Unknown Album" }, v.sortedWith(trackOrder), v.firstNotNullOfOrNull { it.artKey })
+            Group(v[0].album.ifBlank { "Unknown Album" }, v.sortedWith(trackOrder), CoverVetting.albumArt(v))
         }.sortedBy { keys.of(it.name) }
         // Genres differing only by case ("HoodTrap" / "hoodtrap") are one genre.
         val genres = m.filter { it.genre.isNotEmpty() }.groupBy { it.genre.lowercase() }.map { (_, v) ->

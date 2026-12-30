@@ -39,6 +39,25 @@ object CoverLookup {
         return "it" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw.toByteArray())
     }
 
+    /** A lookup that carries the song's own picture ([own], "jf" + its item id) for when the catalog has nothing (5a3). The web reads the same fourth line. */
+    fun key(artist: String, album: String, title: String, own: String?): String? {
+        val k = key(artist, album, title) ?: return null
+        if (own == null || !own.startsWith("jf")) return k
+        // (a long name is cut in the middle of the three lines: without all three there is no fourth)
+        val raw = "$artist\n$album\n$title".take(150)
+        if (raw.count { it == '\n' } != 2) return k
+        return "it" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("$raw\n$own".toByteArray())
+    }
+
+    private fun parts(key: String): List<String> = if (!key.startsWith("it")) emptyList() else
+        try { String(java.util.Base64.getUrlDecoder().decode(key.substring(2).trimEnd('='))).split('\n') } catch (_: IllegalArgumentException) { emptyList() }
+
+    /** The song's own picture a lookup carries, or null. */
+    fun ownPicture(key: String): String? = parts(key).getOrNull(3)?.takeIf { it.length > 2 && it.startsWith("jf") }
+
+    /** The lookup is for the song itself, not for its album. */
+    fun bySong(key: String): Boolean = parts(key).let { it.size >= 3 && it[1].isEmpty() }
+
     /** Resolves an "it" key to image bytes (blocking). */
     fun fetch(key: String): ByteArray? {
         val parts = String(Base64.decode(key.removePrefix("it"), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)).split('\n')

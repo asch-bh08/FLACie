@@ -13,7 +13,7 @@ class CoverOwnAlbumTest {
     @Test fun aPictureThatBelongsToAnotherAlbumIsLookedUpForItsOwn() {
         val l = listOf(t(1, "Where Is the Love", "Where Is the Love CDS", "LOVE"), t(2, "S1", "Love Songs 2020", "LOVE", "X"), t(3, "S2", "Love Songs 2020", "LOVE", "Y"))
         val v = CoverVetting.vet(l)
-        assertEquals(CoverLookup.key("Black Eyed Peas", "Where Is the Love CDS", "Where Is the Love"), v[0].artKey)
+        assertEquals(CoverLookup.key("Black Eyed Peas", "Where Is the Love CDS", "Where Is the Love", "jf${id(1)}"), v[0].artKey)
         assertEquals("jf${id(2)}", v[1].artKey)
     }
 
@@ -36,6 +36,44 @@ class CoverOwnAlbumTest {
     @Test fun songsThatEachCarryTheirOwnPictureAreLeftAlone() {
         val l = listOf(t(1, "A", "Jungle Mania 2", "H1", "P"), t(2, "B", "Jungle Mania 2", "H2", "Q"), t(3, "C", "Jungle Mania 2", "H3", "R"))
         assertEquals(l.map { it.artKey }, CoverVetting.vet(l).map { it.artKey })
+    }
+
+    /** 5a3: a compilation is not the song's album. Its own release is looked up, its file's picture the last resort; judged again nothing changes. */
+    @Test fun aSongOnACompilationShowsItsOwnReleaseAndTheCardItsOwnPicture() {
+        val l = listOf(t(1, "Rhythm of the Night", "Now 28", "NOW", "Corona").copy(albumArtist = "Various Artists"),
+            t(2, "Gold Dust (Shy FX Remix)", "Summer Anthems", "SUMMER", "DJ Fresh").copy(albumArtist = "Ministry"))
+        val v = CoverVetting.vet(l)
+        assertEquals(CoverLookup.key("Corona", "", "Rhythm of the Night", "jf${id(1)}"), v[0].artKey)
+        assertEquals(CoverLookup.key("DJ Fresh", "", "Gold Dust (Shy FX Remix)", "jf${id(2)}"), v[1].artKey)
+        assertEquals("jf${id(1)}", CoverLookup.ownPicture(v[0].artKey!!))
+        assertEquals(v.map { it.artKey }, CoverVetting.vet(v).map { it.artKey })
+        assertEquals("jf${id(1)}", CoverVetting.albumArt(listOf(v[0])))
+    }
+
+    @Test fun aPlaylistSavedAsAnAlbumIsNotTheSongsAlbum() {
+        val v = CoverVetting.vet(listOf(t(1, "A", "My Drive", "P", "X"), t(2, "B", "My Drive", "P", "Y"), t(3, "C", "My Drive", "P", "Z")))
+        assertEquals(CoverLookup.key("X", "", "A", "jf${id(1)}"), v[0].artKey)
+        assertEquals(3, v.count { it.artKey!!.startsWith("it") })
+    }
+
+    @Test fun theSongsOfOneAlbumHaveOneCover() {
+        val two = listOf(t(1, "Gold Dust", "Kryptonite", "A", "DJ Fresh"), t(2, "Louder", "Kryptonite", "B", "DJ Fresh"))
+        val key = CoverLookup.key("DJ Fresh", "Kryptonite", "", "jf${id(1)}"); val v = CoverVetting.vet(two)
+        for (l in listOf(v, CoverVetting.vet(v), CoverVetting.vet(two.reversed()))) assertEquals(listOf(key, key), l.map { it.artKey })
+    }
+
+    @Test fun aSingleAndARemixReleaseKeepTheirOwnCover() {
+        val l = listOf(t(1, "Bird Flu", "Kala", "KALA", "M.I.A."), t(2, "Boyz", "Kala", "KALA", "M.I.A."), t(3, "Paper Planes", "Kala", "KALA", "M.I.A."),
+            t(4, "Paper Planes", "Paper Planes - Single", "SINGLE", "M.I.A."), t(5, "Paper Planes (DFA Remix)", "Kala (Remixes)", "REMIX", "M.I.A."))
+        assertEquals(l.map { it.artKey }, CoverVetting.vet(l).map { it.artKey })
+    }
+
+    /** What the phone reads from a lookup stays the same with a picture on it, and a name too long for three lines carries none. */
+    @Test fun aLookupCarriesTheOwnPictureOnItsFourthLine() {
+        assertEquals(CoverLookup.key("A", "B", "C"), CoverLookup.key("A", "B", "C", null))
+        assertEquals(null, CoverLookup.ownPicture(CoverLookup.key("A", "B", "C")!!))
+        assertEquals(null, CoverLookup.ownPicture(CoverLookup.key("A".repeat(200), "B", "C", "jfx")!!))
+        assertEquals("jfx", CoverLookup.ownPicture(CoverLookup.key("A", "B", "Ü".repeat(200), "jfx")!!))
     }
 
     @Test fun theHashIsReadFromTheItem() {

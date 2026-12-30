@@ -151,7 +151,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
     if (wide) {
         var held by remember { mutableStateOf<Pair<InfinityItem, Boolean>?>(null) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f).onSizeChanged { HomeTopState.leftHigh.intValue = it.height }) {
+            Box(Modifier.weight(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= BIG_WIDE) DIAL_SHARE else 1f).onSizeChanged { HomeTopState.leftHigh.intValue = it.height }) {
                 half { cur, spins ->
                     if (radio) rPicked?.let { HomeRadioName(it, snap, nav, stations, pressed) }
                     else { SideEffect { if (held?.first?.key != cur.key || held?.second != spins) held = cur to spins }; under(cur, spins) }
@@ -281,6 +281,9 @@ private fun NowName(t: Track, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, 
 
 /** The column beside the half circle starts this far down, and ends this far above the foot of the buttons' box: where their icons end (4m3). In dp. */
 private const val WIDE_TOP = 8
+/** On a big screen the half circle is a little smaller than the column beside it, so the row under it stays in sight (5a2, as on the web). */
+private const val BIG_WIDE = 840
+private const val DIAL_SHARE = 0.8f
 private const val WIDE_FOOT = 21
 /** The least a row of it is high, and the most room between two of them, in dp. */
 private const val WIDE_ROW = 48

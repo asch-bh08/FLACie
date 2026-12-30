@@ -21,10 +21,12 @@ object CoverVetting {
     /** A song with a picture of its own starts from that picture every time. The saved library is judged again at every start, and a cover an earlier round had put
      *  in its place (its album's, or a lookup) was then taken for a doubtful one: Paper Planes went from its album's cover to a remix single's (4y6). The web's too. */
     private fun fromOwn(tracks: List<Track>): List<Track> {
-        fun own(t: Track): String? = if (t.source != TrackSource.JELLYFIN || t.pictureHash.isEmpty() || t.artKey == null || isOwn(t, t.artKey) || !(t.artKey.startsWith("jf") || t.artKey.startsWith("it"))) null
+        fun own(t: Track): String? = if (t.source != TrackSource.JELLYFIN || t.pictureHash.isEmpty() || t.artKey == null || isOwn(t, t.artKey) || OTHER_COVER.none { t.artKey.startsWith(it) }) null
             else itemId.find(t.path)?.groupValues?.get(1)?.let { "jf$it" }
         return if (tracks.none { own(it) != null }) tracks else tracks.map { t -> own(t)?.let { t.copy(artKey = it) } ?: t }
     }
+
+    private val OTHER_COVER = listOf("jf", "it", "ex")
 
     private fun judged(tracks: List<Track>): List<Track> {
         // key -> album names of the songs that point at it as a fallback
@@ -58,34 +60,67 @@ object CoverVetting {
     }
 
     /**
-     * Queue item 7 (owner, 10 Dec: "…" showed a compilation's art, "…"), as the web's CoverVetting.OwnAlbum. A song's own
-     * picture is kept unless (1) the rest of its album (3 or more songs with pictures) mostly share one picture and this one differs: it takes the album's; or
-     * (2) the same picture belongs to another album (more of the songs carrying it are on that album): the catalog cover of its own album instead.
+     * The cover a song has is the one of the release it belongs to, as a streaming app shows it (5a3; the web's CoverVetting.OwnAlbum, the same rule). The picture in the
+     * file is kept only where it is that cover, or nothing better is known:
+     * (1) a song on a compilation or on a playlist saved as an album: that is not its album, so its own release is looked up;
+     * (2) the songs of one album have one cover: the picture most of them carry, or one lookup for all of them when no picture is the album's;
+     * (3) the same picture belongs to another album (more of the songs carrying it are on that album): it is looked up for the song's own album.
+     * The song's own picture is the last resort each time. Pictures are told apart by the blur hash Jellyfin works out from the pixels.
      */
     fun ownAlbum(tracks: List<Track>): List<Track> {
         fun own(t: Track) = t.source == TrackSource.JELLYFIN && t.pictureHash.isNotEmpty() && t.artKey?.startsWith("jf") == true && isOwn(t, t.artKey)
         val mine = tracks.filter(::own)
         if (mine.isEmpty()) return tracks
-        val albumPick = HashMap<String, Track>()
-        for ((key, songs) in mine.filter { !blank(albumName(it)) }.groupBy { primaryArtist(it.albumArtist.ifBlank { it.artist }).lowercase() + "|" + albumName(it) }) {
-            if (songs.size < 3) continue
-            val top = songs.groupBy { it.pictureHash }.maxByOrNull { it.value.size }!!.value
-            if (top.size * 2 > songs.size) albumPick[key] = top.first()
+        val names = HashMap<String, String>()   // (the name of an album is worked out once, not once per song and question)
+        fun name(t: Track) = names.getOrPut(t.album) { albumName(t) }
+        // a playlist saved as an album: one name and one picture on songs of three or more album artists
+        val listLike = mine.filter { !blank(name(it)) }.groupBy { name(it) to it.pictureHash }
+            .filterValues { l -> l.asSequence().map { primaryArtist(it.albumArtist.ifBlank { it.artist }) }.distinct().take(3).count() == 3 }.keys
+        fun collection(t: Track) = onCompilation(t.artist, t.albumArtist, t.album) || (name(t) to t.pictureHash) in listLike
+        // each picture's album: the album most of the songs carrying it are on
+        val hashAlbums = mine.groupBy { it.pictureHash }.mapValues { (_, l) -> l.groupingBy { name(it) }.eachCount() }
+        fun foreign(t: Track): Boolean {
+            val counts = hashAlbums.getValue(t.pictureHash); val n = counts[name(t)] ?: 0
+            return counts.any { (a, c) -> a != name(t) && !blank(a) && c > n }
         }
-        val hashAlbums = mine.groupBy { it.pictureHash }.mapValues { (_, l) -> l.groupingBy { albumName(it) }.eachCount() }
+        // each album's one cover, where its songs carry different pictures. Three or more that each carry one of their own are left alone: singles under one name
+        val albumPick = HashMap<String, Pair<String, String?>>()
+        for ((release, songs) in mine.filter { !blank(name(it)) && !collection(it) }.groupBy(::release)) {
+            val pictures = songs.groupBy { it.pictureHash }
+            if (pictures.size < 2) continue
+            val top = pictures.values.maxByOrNull { it.size }!!
+            if (songs.size > 2 && top.size == 1) continue
+            if (songs.size > 2 && top.size * 2 > songs.size && !foreign(top.first())) { albumPick[release] = top.first().artKey!! to top.first().pictureHash; continue }
+            // (the same song every time, whatever order the library comes in, so the cover never changes by itself)
+            val first = songs.minByOrNull { it.artKey!! }!!
+            CoverLookup.key(first.albumArtist.ifBlank { first.artist }, first.album, "", first.artKey)?.let { albumPick[release] = it to null }
+        }
         var changed = false
         val out = ArrayList<Track>(tracks.size)
         for (t in tracks) {
             if (!own(t)) { out += t; continue }
-            val pick = albumPick[primaryArtist(t.albumArtist.ifBlank { t.artist }).lowercase() + "|" + albumName(t)]
-            if (pick != null && pick.pictureHash != t.pictureHash) { out += t.copy(artKey = pick.artKey); changed = true; continue }
-            val counts = hashAlbums.getValue(t.pictureHash)
-            val n = counts[albumName(t)] ?: 0
-            val lookup = CoverLookup.key(t.artist.ifBlank { t.albumArtist }, t.album, t.title)
-            if (lookup != null && counts.any { (a, c) -> a != albumName(t) && !blank(a) && c > n }) { out += t.copy(artKey = lookup); changed = true; continue }
-            out += t
+            val pick = albumPick[release(t)]
+            val key = when {
+                collection(t) -> CoverLookup.key(t.artist, "", t.title, t.artKey)
+                pick != null -> pick.first.takeIf { pick.second != t.pictureHash }   // (a song that carries the album's picture itself keeps its own key: nothing is fetched again)
+                foreign(t) -> CoverLookup.key(t.artist, t.album, t.title, t.artKey)
+                else -> null
+            }
+            if (key == null || key == t.artKey) out += t else { out += t.copy(artKey = key); changed = true }
         }
         return if (changed) out else tracks
+    }
+
+    private val releaseWord = Regex("""\b(single|ep|remix(es)?)\b""", RegexOption.IGNORE_CASE)
+
+    /** The release a song is on: its album, but a single, an EP or a remix release named after an album is one of its own. */
+    private fun release(t: Track): String = if (releaseWord.containsMatchIn(t.album)) t.albumKey + "|" + t.album.lowercase().filter { it.isLetterOrDigit() } else t.albumKey
+
+    /** The cover of an album's own card and page: a compilation shows its own picture there, not the one of its first song's release. */
+    fun albumArt(songs: List<Track>): String? {
+        val t = songs.firstOrNull { it.artKey != null } ?: return null
+        val own = CoverLookup.ownPicture(t.artKey!!)
+        return if (own != null && CoverLookup.bySong(t.artKey) && isOwn(t, own)) own else t.artKey
     }
 
     /** [saved] (a song kept in a queue, a list or a download) with the cover key the library has for the same song now, which is vetted; [saved] itself when the

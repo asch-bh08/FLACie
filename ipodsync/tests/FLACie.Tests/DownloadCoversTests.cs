@@ -48,6 +48,17 @@ public class DownloadCoversTests : IDisposable
         Assert.Equal("jfabc", c.Apply([own with { ArtKey = Art.ExternalKey(url) }])[0].ArtKey);
     }
 
+    /// <summary>5a3: where a whole album shares one looked-up cover, a search's cover does not take one song out of it.</summary>
+    [Fact]
+    public void The_cover_an_album_shares_wins_over_the_searchs()
+    {
+        var c = new DownloadCovers(Path.Combine(dir, "c.json"));
+        c.Remember("Gold Dust", "DJ Fresh", "https://e-cdns-images.dzcdn.net/images/cover/x/250x250.jpg");
+        var t = T("Gold Dust", "DJ Fresh", Art.LookupKey("DJ Fresh", "Kryptonite", "", "jfabc~t1")) with { Album = "Kryptonite", PictureHash = "H" };
+        Assert.Null(c.For(t));
+        Assert.Same(t, c.Apply([t])[0]);
+    }
+
     [Fact]
     public void An_address_that_is_not_a_picture_url_is_not_kept()
     {

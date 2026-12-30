@@ -36,14 +36,20 @@ public sealed class DownloadCovers
         }
     }
 
-    /// <summary>The song's file has its own album's picture: that one is its cover everywhere, whatever a search showed (4y6: Gold Dust on Kryptonite showed another
-    /// record's cover). A file from a compilation, or without a picture that is its own, still gets the one it was found with.</summary>
-    static bool HasRightPicture(Track t) => t.PictureHash is { Length: > 0 } && t.ArtKey?.StartsWith("it", StringComparison.Ordinal) != true && !Art.OnCompilation(t.Artist, t.AlbumArtist, t.Album);
+    /// <summary>The cover of the release the song belongs to is known (<see cref="CoverVetting"/>): that one is shown everywhere, whatever a search showed (4y6: Gold Dust on
+    /// Kryptonite showed another record's cover; 5a3). A song from a compilation, or with a picture nothing is known about, still gets the one it was found with.</summary>
+    static bool HasRightCover(Track t)
+    {
+        if (Art.OnCompilation(t.Artist, t.AlbumArtist, t.Album) || t.ArtKey is not { } key) return false;
+        if (Art.ParseLookupKey(key) is { } look) return look is { Album.Length: > 0, Title.Length: 0 };   // the one lookup its whole album shares
+        var own = !key.StartsWith("jf", StringComparison.Ordinal) || key[2..].Split('~')[0].Equals(t.JellyfinId, StringComparison.OrdinalIgnoreCase);
+        return !own || t.PictureHash is { Length: > 0 };
+    }
 
     /// <summary>The cover key the song was found with, or null.</summary>
     public string? For(Track t)
     {
-        if (HasRightPicture(t)) return null;
+        if (HasRightCover(t)) return null;
         return Kept(t);
     }
 

@@ -763,7 +763,7 @@ public static class Art
     }
 
     /// <summary>The Jellyfin picture a lookup key carries for when the catalog has nothing, or null.</summary>
-    public static string? LookupFallback(string key) => LookupFallbacks(key).FirstOrDefault(f => f.StartsWith("jf", StringComparison.Ordinal) && f.IndexOf('~') > 2);
+    public static string? LookupFallback(string key) => LookupFallbacks(key).FirstOrDefault(f => f.Length > 2 && f.StartsWith("jf", StringComparison.Ordinal));   // (the phone's keys carry the song's own picture without its tag, 5a3)
 
     /// <summary>Every fallback a lookup key carries, in order (F1: the folder's picture, then the artist's photo).</summary>
     public static string[] LookupFallbacks(string key) => LookupParts(key) is { Length: >= 4 } p ? p[3].Split('|', StringSplitOptions.RemoveEmptyEntries) : [];

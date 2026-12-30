@@ -4929,7 +4929,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   };
   // the columns and rows of covers for a height; gives back how much more height they need (only where whole rows would leave a hole)
   const cover = (tiles, h) => {
-    const every = [...tiles.children], key = [tiles.parentElement.clientWidth, Math.round(h), tiles.textContent].join("|");
+    const every = [...tiles.children], key = [tiles.clientWidth, Math.round(h), tiles.textContent].join("|");
     if (key === fitted && tiles.hasAttribute("data-fit")) return extra;
     fitted = key; chosenFor = h; tiles.setAttribute("data-fit", "");
     // a pick with a very long name made the whole block taller and pushed the rows below off a small laptop (23 Dec): it waits for the next deal
@@ -4942,21 +4942,16 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       all = all.filter(x => x !== tallest); over = layout(tiles, all, h);
       for (const x of every) if (!all.includes(x)) x.setAttribute("data-over", "");
     }
-    // the wider columns (4y2) made three rows of covers 36 px too tall at 1920x950, and the heading of the row under the block was all that showed: a cover gives
-    // up to 8 px for that, no more, so it still fills its column
-    if (over > 24 && shown && matchMedia("(min-width: 1280px)").matches) {
-      const less = Math.min(8, Math.ceil((over - 24) / (shown.n / shown.c)));
-      tiles.style.setProperty("max-width", tiles.clientWidth - less * shown.c + "px"); over -= less * shown.n / shown.c;
-    }
-    return extra = Math.max(0, over);
+    return extra = over;
   };
   let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick is at that width
   const layout = (tiles, all, h) => {
-    tiles.style.removeProperty("max-width"); const w = tiles.clientWidth;
+    const w = tiles.clientWidth;
     for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
     // rows that far apart no longer look like one block: over 26 px more than usual, one row more is better (two rows stood 100 px apart at 1440x900, 4m6)
     let best = null; const gap = 14, wider = (d) => d <= 26 ? d : 26 + (d - 26) * 10;
-    for (let c = 2; c <= Math.max(2, Math.floor((w + 12) / 142)); c++) {   // (a third column only where every cover stays 130 px or more: at 95 px they were small in a big room, 4v0)
+    const most = Math.max(2, Math.floor((w + 12) / 132));
+    for (let c = Math.min(3, most); c <= most; c++) {   // (a third column only where every cover stays 120 px or more: at 95 px they were small in a big room, 4v0; where three fit there are never only two, 5a2)
       tiles.style.setProperty("--cols", c);
       const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
       for (let r = 1, used = 0; r * c <= all.length; r++) {

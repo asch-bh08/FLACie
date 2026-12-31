@@ -3,7 +3,7 @@
   {
    "name": "What is dragged past its end gives a little and springs back: dials and seek lines",
    "web": "4z7-spring: seek bar and station dial",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:27: the seek line pulled past its start gives a little and is straight again after; the dial of Radio follows the finger and comes back"
   },
   {
    "name": "Now Playing pulled and the lists give too",
@@ -13,7 +13,7 @@
   {
    "name": "Nothing dragged by accident, reduced motion kept still",
    "web": "4z7-spring: less motion stands still, still seeks",
-   "phone": null
+   "phone": "RadioTunerTest.aSwipeOverTheDisplayChangesOnlyWhenLongEnough; motion off: read in Give.kt, hold and let-go return at once and draw nothing moved (not looked at on a phone)"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -23,7 +23,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "held while dragged past the end at 320, 390, 768 and 1920, 31 Dec: nothing sideways, nothing under the player, back to its place; the eight pictures looked at",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:27: the held and let-go pictures looked at"
   }
  ]
 }

@@ -3,7 +3,7 @@
   {
    "name": "One digital dial on Radio and in Up next",
    "web": "4w1-radio-dial.spec.ts: dial on Radio and in Up next, no reel, cover page without it",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:20: the same dial on Radio and at the top of Up next, pictures looked at"
   },
   {
    "name": "No station change by accident",
@@ -13,17 +13,17 @@
   {
    "name": "Up next: the dial, no second station list",
    "web": "4w1-radio-dial.spec.ts: Up next has the dial and no station list head",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:20: Up next is the dial, On air now and Was on, no station list"
   },
   {
    "name": "Songs that were on; a press plays and says the station stops",
    "web": "local test 31 Dec 12:20 on cd47cb408, pictures at 320, 360, 390 and 1440 looked at: Was on and Over the adverts, a press asks and names the station that stops, the song plays",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:20: Was on with times; a press asks and names the station that stops; a song that can't be had says so and the station stays on"
   },
   {
    "name": "While choosing: what each station plays",
    "web": "local test 31 Dec 12:20 on cd47cb408, pictures at 320, 360, 390 and 1440 looked at: the station's row says Velvet 1, Aurora Vale with its cover; no station opened to find out",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:20: a finger held on the dial shows the next station's name with its song and cover"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -33,7 +33,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "local test 31 Dec 12:20 on cd47cb408, pictures at 320, 360, 390 and 1440 looked at",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:20: dial, Up next, the question and the held dial looked at"
   }
  ]
 }

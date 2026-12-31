@@ -3,17 +3,17 @@
   {
    "name": "Each song is timed once",
    "web": null,
-   "phone": null
+   "phone": "none: the timing is the server's work"
   },
   {
    "name": "Then only new songs, when played",
    "web": null,
-   "phone": null
+   "phone": "none: the timing is the server's work"
   },
   {
    "name": "A sweep never runs beside a playing song",
    "web": null,
-   "phone": null
+   "phone": "none: the timing is the server's work"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

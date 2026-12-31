@@ -8,7 +8,7 @@
   {
    "name": "Its colours are the cover's",
    "web": "3u8-theme-colour.spec.ts: album's own colour, bar keeps the song's, grey stays grey",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:30: an album opened from Search wears its cover's tan at once; ThemeColourTest"
   },
   {
    "name": "Near-same names are one album, missing songs shown",
@@ -23,7 +23,7 @@
   {
    "name": "No network question from the browser",
    "web": null,
-   "phone": null
+   "phone": "none: a browser's question, a phone app has none"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -33,7 +33,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at an album page at 1440, 390 and 320 on 31 Dec: colours from its cover, one label per song",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:30: album of 19 songs looked at, top and scrolled"
   }
  ]
 }

@@ -3,22 +3,22 @@
   {
    "name": "The listening panel is whole, not a cut strip",
    "web": "4v1-listen-window.spec.ts: whole on Home and a scrolled page, no cut button or text",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:30: the panel is whole: choice, wave, meter, words and Listen"
   },
   {
    "name": "A panel under Search, as picked",
    "web": "4v1-listen-window.spec.ts: opens right under Search",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:30: it stands at the top of Search"
   },
   {
    "name": "Clear choice: microphone or the PC's sound",
    "web": "Three named choices at the panel's top: Microphone, This computer, Hum it; the chosen one is lit",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:30: Microphone or Hum it, the chosen one light; the PC's own sound is a computer's choice"
   },
   {
    "name": "It hears a tab or the computer",
    "web": "Test: a shared tab playing a note is what gets sent (loud, over 1.5 s), the microphone is not asked",
-   "phone": null
+   "phone": "none: a tab or the computer's sound is the website's on a computer"
   },
   {
    "name": "Listening is visible",
@@ -33,7 +33,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at in pictures at 1440, 390 and 320, 31 Dec",
-   "phone": null
+   "phone": "S10, beta 149.125, 31 Dec 19:30: the panel, its first question and Search behind it looked at"
   }
  ]
 }

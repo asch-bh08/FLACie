@@ -116,7 +116,7 @@ export const FEATURES = {
   'Downloads and offline': [
     ['Offline music', 'Keep songs, albums and playlists on the phone', null, 'screen:Offline + OfflineUi:"Pause downloads + OfflineManager:class DownloadService', 'the web saves files to the computer instead'],
     ['Save the file', 'The song\'s own file to your computer', 'SongMenu:Save the file + api:/api/save', 'PlayerUi:"Save offline'],
-    ['Fetch missing music', 'Asks the services set up on the server', 'page:/downloads + api:/api/download + api:/api/downloads + api:/api/downloaded + job:UpgradeWorker', 'screen:Downloads'],
+    ['Fetch missing music', 'Asks the services set up on the server', 'page:/downloads + api:/api/download + api:/api/downloads + api:/api/downloaded + job:UpgradeWorker + job:ListenWatch', 'screen:Downloads'],
     ['Download log', 'What was fetched, from where, why not', 'Settings:coming in', 'screen:DownloadLog'],
     ['Get Hi-Res', 'A better file of a song you have', 'SongMenu:Get Hi-Res', 'PlayerUi:"Get Hi-Res'],
     ['Lossless upgrades', 'Old lossy songs replaced at night, a few a day', 'Admin:lossless + job:LibraryUpgradePass', null, 'by design: the server does it; set in Server admin'],

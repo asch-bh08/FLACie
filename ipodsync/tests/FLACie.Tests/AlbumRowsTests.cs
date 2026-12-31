@@ -35,6 +35,15 @@ public class AlbumRowsTests
         Assert.Equal(have, AlbumRows.Whole([], have));
     }
 
+    /// <summary>4w6: what the catalog says fills in the missing songs; the songs here keep their own numbers.</summary>
+    [Fact]
+    public void A_song_of_the_library_is_never_renumbered_by_the_catalog()
+    {
+        var have = new[] { T("Giorgio by Moroder", 9) with { DiscNo = 2 } };
+        var whole = AlbumRows.Whole([C("Give Life Back to Music", 1), C("Giorgio by Moroder", 3)], have);
+        Assert.Equal([(1, 1), (9, 2)], whole.Select(t => (t.TrackNo, t.DiscNo)));
+    }
+
     [Fact]
     public void Without_a_tracklist_the_album_is_its_own_songs()
     {
@@ -129,6 +138,14 @@ public class AlbumRowsTests
     public async Task Found_in_iTunes()
     {
         var web = Web(("search?term=mira vale Glass&media=music&entity=song", "{\"results\":[" + It("Glass", "Mira Vale", 9, "Lanterns", 1) + "]}"),
+            ("lookup?id=9&", "{\"results\":[" + It("Glass", "Mira Vale", 9, "Lanterns", 1) + "," + It("Tide", "Mira Vale", 9, "Lanterns", 2) + "]}"));
+        Assert.Equal(["Glass", "Tide"], (await web.SongsOfAsync("Mira Vale", "Lanterns", ["Glass"])).Songs.Select(s => s.Title));
+    }
+
+    [Fact]
+    public async Task Found_by_its_name_in_iTunes_when_the_song_search_knows_nothing()
+    {
+        var web = Web(("search?term=mira vale Lanterns&media=music&entity=album", """{"results":[{"wrapperType":"collection","collectionId":9,"collectionName":"Lanterns","artistName":"Mira Vale","trackCount":2}]}"""),
             ("lookup?id=9&", "{\"results\":[" + It("Glass", "Mira Vale", 9, "Lanterns", 1) + "," + It("Tide", "Mira Vale", 9, "Lanterns", 2) + "]}"));
         Assert.Equal(["Glass", "Tide"], (await web.SongsOfAsync("Mira Vale", "Lanterns", ["Glass"])).Songs.Select(s => s.Title));
     }

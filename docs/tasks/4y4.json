@@ -3,22 +3,22 @@
   {
    "name": "Simple in columns on a wide screen, each scrolling by itself",
    "web": "4u9-simple-np at 1440: three columns, each its own scroll",
-   "phone": null
+   "phone": "b149.125 on the test phone (S10), 31 Dec: at tablet size on its side three columns; a drag on the lyrics moved only them; upright one column with Up next and the parts each scrolling"
   },
   {
    "name": "What Full has is in Simple too; Autoplay says so in words",
    "web": "pictures of 31 Dec at 1440, 390, 320 looked at: lyrics, graphs, sound with timer, fade and equaliser, play it, this song, more; the button says Autoplay on",
-   "phone": null
+   "phone": "b149.125 on the test phone (S10), 31 Dec: seek line, shuffle, 10 seconds, repeat, like, Autoplay on in words, save, offline, lyrics, graphs, sound, play it, this song, more are all there"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "4u9-simple-np at 1440, 390, 320: nothing cut",
-   "phone": null
+   "phone": "b149.125 on the test phone (S10), 31 Dec: 320 dp with text 1.3, 411 dp, tablet upright and on its side: nothing cut or touching"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "the same pictures; the Full view beside them",
-   "phone": null
+   "phone": "b149.125 on the test phone (S10), 31 Dec: looked at in Full and Simple, at four sizes"
   }
  ]
 }

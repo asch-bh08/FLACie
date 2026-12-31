@@ -72,8 +72,17 @@ public static class HomeBuilder
     }
 
     /// <summary>At most [per] songs from any one artist, keeping order, and one version of a song (4j9): the one [plays] says is played, else the song itself.</summary>
-    public static List<Track> Spread(IEnumerable<Track> tracks, int per, int take, Func<Track, double>? plays = null) =>
-        Spread(SongVersions.Group(tracks).Select(g => SongVersions.Best(g.Songs, plays ?? (_ => 0))), t => t.Artist, t => t.Album, take, per, t => t.Title);
+    public static List<Track> Spread(IEnumerable<Track> tracks, int per, int take, Func<Track, double>? plays = null, bool onePerAlbum = true) =>
+        Spread(SongVersions.Group(tracks).Select(g => SongVersions.Best(g.Songs, plays ?? (_ => 0))), t => t.Artist, t => onePerAlbum ? t.Album : "", take, per, t => t.Title);
+
+    /// <summary>A mix to play through, not a row to look at (4j9: one song an album left some of the hour's Daily Mixes with four songs): spread as a row is, and
+    /// where that gives fewer than [enough], with more songs an album, then an artist.</summary>
+    public static List<Track> FullMix(IReadOnlyList<Track> tracks, int take, Func<Track, double>? plays = null, int enough = 20)
+    {
+        var mix = Spread(tracks, 2, take, plays);
+        if (mix.Count < enough) mix = Spread(tracks, 2, take, plays, onePerAlbum: false);
+        return mix.Count < enough ? Spread(tracks, 4, take, plays, onePerAlbum: false) : mix;
+    }
 
     /// <summary>A recommendation shelf spread out (owner, 11 Dec: 7 of Discover's first 10 were from one album): at most one song per album and
     /// [perArtist] per artist, one version of a song where [title] is given, in the order given (best first), and never the same artist twice in a row while another is waiting.</summary>
@@ -238,7 +247,7 @@ public static class HomeBuilder
         if (events is not null)
         {
             var frequent = PlayCounts.Rank(events, new DateTimeOffset(utcNow).ToUnixTimeMilliseconds()).Select(e => lib.Resolve(e.Path, e.Title, e.Artist)).OfType<Track>()
-                .DistinctBy(Matching.MatchKey).Where(May).Take(20).ToList();
+                .Where(May).Where(new SongVersions().Add).Take(20).ToList();   // (one version of a song, the one played most: 4j9)
             if (frequent.Count > 0) shelves.Add(new("frequently-played", "Frequently played", "Songs you keep coming back to", frequent, []));
         }
         // Listen again keeps every played song (F21), lower down: after Daily Mix, as on the phone. The history above holds only the last 200 starts,
@@ -263,8 +272,10 @@ public static class HomeBuilder
             .Where(p => p.Track is not null).ToList();
         var scoreOf = new Dictionary<Track, double>(ReferenceEqualityComparer.Instance);
         foreach (var p in engine) scoreOf.TryAdd(p.Track!, p.Score);
-        var all = engine.Select(p => p.Track!).ToList();
         bool Fresh(Track t) => taste.Known(t) == 0 && !taste.Likes(t);
+        // one version of a song over Quick picks and Discover together, the one this person knows (4j9: the engine keeps "Song Extended Mix" beside "Song")
+        var once = new SongVersions(); var one = engine.Select(p => p.Track!).OrderBy(Fresh).Where(once.Add).ToHashSet<Track>(ReferenceEqualityComparer.Instance);
+        var all = engine.Select(p => p.Track!).Where(one.Contains).ToList();
         var picks = QuickPicks(all, taste, Fresh, 20);
         if (picks.Count > 0) shelves.Add(new("quick-picks", "Quick picks", "Chosen for you from what you play, love and add to playlists", picks, [], "Refreshes every hour",
             Strong: Shelf.StrongOf(picks.Select(t => (t, scoreOf.GetValueOrDefault(t))))));
@@ -282,6 +293,8 @@ public static class HomeBuilder
         var discover = Spread(all.Where(t => Fresh(t) && !picks.Contains(t)), t => t.Artist, t => t.Album, 16 - newSongs.Count, title: t => t.Title);
         if (discover.Count + newSongs.Count >= 6)
             shelves.Add(new("discover", "Discover", newSongs.Count > 0 ? "New to you" : "Not played yet", discover, [], "Refreshes every hour", newSongs));
+        // what stands in a row above comes in the rows below only when they would be short without it (4j9: Similar to was mostly songs already on the page)
+        var shown = new SongVersions(shelves.SelectMany(s => s.Tracks));
 
         // the Daily Mix of the hour cycles through the moods, then the genres you own most of
         var genres = lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(8).ToList();
@@ -291,7 +304,8 @@ public static class HomeBuilder
         if (mixes.Count > 0)
         {
             var now = mixes[(int)(slot % mixes.Count)];
-            var mix = Spread(Shuffled(now.Tracks, slot).Where(May).OrderByDescending(t => Taste(t) > 0 ? 1 : 0), 2, 30, Taste);
+            var mix = FullMix(Shuffled(now.Tracks, slot).Where(May).OrderBy(t => shown.Has(t) ? 2 : Taste(t) > 0 ? 0 : 1).ToList(), 30, Taste);
+            foreach (var t in mix) shown.Add(t);
             shelves.Add(new("daily-mix", "Daily Mix: " + now.Name, now.Sub, mix, [], "A new mix every hour, cycling through moods and genres"));
         }
 
@@ -302,7 +316,7 @@ public static class HomeBuilder
         if (top is not null)
         {
             var also = related is null ? [] : top.OrderByDescending(Taste).Take(6).SelectMany(t => related(t)).Select(x => Matching.PrimaryArtist(x.Artist)).ToHashSet();
-            var sim = Spread(SimilarTo(lib.Songs, top.Key, day, also, taste.ArtistsTogether, vibe).Where(May), 2, 14, Taste);
+            var sim = Spread(SimilarTo(lib.Songs, top.Key, day, also, taste.ArtistsTogether, vibe).Where(May).OrderBy(shown.Has), 2, 14, Taste);
             if (sim.Count >= 6) shelves.Add(new("similar", "Similar to " + top.First().Artist, "Same sound, other artists", sim, []));
         }
 

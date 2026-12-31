@@ -30,7 +30,7 @@ class RemoteArtFiles(private val dir: File, private val cap: Long = 40L * 1024 *
         val all = dir.listFiles()?.filter { it.isFile } ?: return
         var total = all.sumOf { it.length() }
         if (total <= cap) return
-        for (f in all.sortedBy { it.lastModified() }) {
+        for (f in all.oldestFirst()) {
             if (total <= cap) break
             total -= f.length(); f.delete()
         }

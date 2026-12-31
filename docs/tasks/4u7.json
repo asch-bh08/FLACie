@@ -3,7 +3,7 @@
   {
    "name": "The playing song: small moving bars and a breath of its own colour",
    "web": "1z-playing-row.spec.ts; the rows seen at PC and phone width",
-   "phone": null
+   "phone": "Test phone, real library, 31 Dec: four moving bars before the name and a soft glow behind the row, no box"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -13,7 +13,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at in pictures at three sizes while a song played, 31 Dec",
-   "phone": null
+   "phone": "Looked at on the test phone with a real song playing, 31 Dec"
   }
  ]
 }

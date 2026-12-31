@@ -105,6 +105,10 @@ public interface IRadio
     /// <summary>How the break [player] left is going; null when it isn't recorded.</summary>
     LiveBreak? BreakNow(UserSession s, string id, string player) => null;
     double UsualBreak(string id) => 210;
+    /// <summary>What a station plays now, when that can be told without opening it; else null (4l9).</summary>
+    StationSong? PlayingNow(string id) => null;
+    /// <summary>What [player]'s station had on before what it hears now, the latest first.</summary>
+    IReadOnlyList<StationSong> WasOn(UserSession s, string id, string player, double pos) => [];
     /// <summary>On a station that does not mark its adverts: the seconds with no song named before it is taken for an ad break.</summary>
     double AdWait(string id) => FLACie.Core.QuietHabit.Careful;
     /// <summary>The song everyone on the station has over its adverts: [mine] when nobody has named one. [after]: the one this listener just had.</summary>

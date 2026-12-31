@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -215,6 +216,7 @@ private fun CarButton(label: String, modifier: Modifier, height: Dp, bg: Color, 
 @Composable
 private fun CarSeek(posMs: Long, durMs: Long, accent: Color, ink: Color, onSeek: (Long) -> Unit) {
     var drag by remember { mutableStateOf(-1f) }
+    val give = rememberGive()
     val dur = durMs.coerceAtLeast(1)
     val frac = if (drag >= 0f) drag else (posMs.toFloat() / dur).coerceIn(0f, 1f)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -227,8 +229,11 @@ private fun CarSeek(posMs: Long, durMs: Long, accent: Color, ink: Color, onSeek:
             .semantics { contentDescription = "Seek"; stateDescription = fmtTime((frac * dur).toLong()) + " of " + fmtTime(dur) }
             .pointerInput(durMs) { detectTapGestures { o -> onSeek(((o.x / size.width).coerceIn(0f, 1f) * durMs).toLong()) } }
             .pointerInput(durMs) {
-                detectHorizontalDragGestures(onDragStart = { o -> drag = (o.x / size.width).coerceIn(0f, 1f) }, onDragEnd = { onSeek((drag * durMs).toLong()); drag = -1f }, onDragCancel = { drag = -1f }) { c, _ -> c.consume(); drag = (c.position.x / size.width).coerceIn(0f, 1f) }
+                detectHorizontalDragGestures(onDragStart = { o -> drag = (o.x / size.width).coerceIn(0f, 1f) }, onDragEnd = { onSeek((drag * durMs).toLong()); drag = -1f; give.home() }, onDragCancel = { drag = -1f; give.home() }) { c, _ ->
+                    c.consume(); drag = (c.position.x / size.width).coerceIn(0f, 1f); give.pull(GiveCurve.past(c.position.x, 0f, size.width.toFloat()))
+                }
             }
+            .graphicsLayer { translationX = give.px }
             .drawBehind {
                 val y = size.height / 2; val hh = 10.dp.toPx()
                 drawRoundRect(ink.copy(alpha = .2f), androidx.compose.ui.geometry.Offset(0f, y - hh / 2), androidx.compose.ui.geometry.Size(size.width, hh), androidx.compose.ui.geometry.CornerRadius(hh))

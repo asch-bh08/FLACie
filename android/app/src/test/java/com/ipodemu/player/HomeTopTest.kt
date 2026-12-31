@@ -87,20 +87,13 @@ class HomeTopTest {
 
     private fun tile(k: String) = HomeTop.Tile(k, "Album", k, "", null, { emptyList() })
 
-    @Test fun thePickedOneIsInTheMiddle() {
-        val m = HomeTop.middle(picked = tile("a"), now = t(1), dial = tile("d"), firstTile = tile("f"))
-        assertEquals("a", (m as HomeTop.Middle.Picked).tile.key)
+    // 4y8: the opened list grows a few rows a frame, never past its length or the room it has
+    @Test fun theOpenedListGrows() {
+        assertEquals(12, HomeTop.grown(6, 18, 120)); assertEquals(18, HomeTop.grown(16, 18, 120)); assertEquals(120, HomeTop.grown(118, 500, 120))
     }
-
-    @Test fun withNothingPickedTheSongPlayingIsInTheMiddle() {
-        val m = HomeTop.middle(picked = null, now = t(1), dial = tile("d"), firstTile = tile("f"))
-        assertEquals("p1", (m as HomeTop.Middle.Now).track.path)
-    }
-
-    @Test fun withNothingPlayingTheDialsOneElseTheFirstTile() {
-        assertEquals("d", (HomeTop.middle(null, null, tile("d"), tile("f")) as HomeTop.Middle.Picked).tile.key)
-        assertEquals("f", (HomeTop.middle(null, null, null, tile("f")) as HomeTop.Middle.Picked).tile.key)
-        assertNull(HomeTop.middle(null, null, null, null))
+    // the small row at the top: the pick in its middle, round the ends, no cover twice
+    @Test fun theSmallRowHasThePickInItsMiddle() {
+        assertEquals(listOf(6, 7, 0, 1, 2), HomeTop.strip(0, 8)); assertEquals(listOf(0, 1, 2), HomeTop.strip(1, 3)); assertEquals(emptyList<Int>(), HomeTop.strip(0, 0))
     }
 
     /** Two short lines under the cover: the song a tap starts, then the next (4b1). */

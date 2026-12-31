@@ -5,7 +5,7 @@
 @if (Session is not null && Stops() is { Count: > 0 } stops)
 {
     var on = On(); var (pills, facts) = St.On || Station() is not { } t ? ([], []) : DabDial.Known(AppHost.Radio?.Known(Uri.UnescapeDataString(t.Path[LiveRadio.Prefix.Length..])));
-    <div class="np-tuner" data-testid="np-tuner"><DabDial @key="@(St.On ? "own" : "dab")" Stops="stops" On="@on" Mini="true" Playing="@Player.Playing" Air="@Air()" Words="@Words()" Pills="pills" Facts="facts" Busy="@busy" OnTuned="Tune" /></div>
+    <div class="np-tuner" data-testid="np-tuner"><DabDial @key="@(St.On ? "own" : "dab")" Stops="stops" On="@on" Mini="true" Playing="@Player.Playing" Air="@Air()" Words="@Words()" Pills="pills" Facts="facts" Busy="@busy" OnTuned="Tune" Now="NowOf" Lib="Lib" /></div>
 }
 @code {
     /// <summary>The song the station names now ("Artist – Title"), "" when it names none.</summary>
@@ -21,6 +21,7 @@
         asked = true; var (server, lib) = (StationPlayer.ServerOf(Session), Lib);
         try { own = await Task.Run(() => StationPlayer.Stations.All(server, lib).Take(50).ToList()); StateHasChanged(); } catch (Exception) { }
     }
+    StationSong? NowOf(string path) => St.On ? null : AppHost.Radio?.PlayingNow(Uri.UnescapeDataString(path[LiveRadio.Prefix.Length..]));
     // your own song over a station's adverts: the dial stays on the station
     Track? Station() => Player.Current is { } t && LiveRadio.IsLive(t) ? t : Player.BreakOn;
     string? On() => St.On ? St.Now?.Id : Station()?.Path;

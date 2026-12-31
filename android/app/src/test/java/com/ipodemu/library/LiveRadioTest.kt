@@ -199,4 +199,15 @@ class LiveRadioTest {
         assertEquals("the station is the title: the whole song under it, as before", "", LiveRadio.underSong("KISS", on, "KISS"))
         assertEquals("", LiveRadio.underSong("KISS", null, "KISS"))
     }
+
+    // 4l9: what the stations play now and had on, as the server tells it; a station it can't tell of is not in the answer, and nothing is made up for it
+    @Test fun what_stations_play_now_and_had_on_is_only_what_the_server_knows() {
+        val now = LiveRadio.parsePlaying("""{"a":{"artist":"MK","title":"Choice","art":null,"artUrl":"https://x.test/c.jpg","ago":0},"b":{"artist":"","title":"The news"},"c":null}""")
+        assertEquals(setOf("a"), now.keys); assertEquals("Choice · MK", now["a"]!!.words); assertEquals("https://x.test/c.jpg", now["a"]!!.artUrl)
+        assertTrue(LiveRadio.parsePlaying("").isEmpty())
+        val was = LiveRadio.parseWas("""[{"artist":"MK","title":"17","artUrl":null,"ago":4},{"artist":"Adele","title":"Hello","ago":61}]""")
+        assertEquals(listOf("17", "Hello"), was.map { it.title }); assertEquals("", was[0].artUrl)
+        assertEquals(listOf("4 minutes ago", "1 hour ago"), was.map { LiveRadio.agoWords(it.ago) })
+        assertEquals(listOf("just now", "1 minute ago", "2 hours ago"), listOf(0, 1, 125).map(LiveRadio::agoWords))
+    }
 }

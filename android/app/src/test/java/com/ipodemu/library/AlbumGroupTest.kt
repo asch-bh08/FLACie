@@ -53,6 +53,12 @@ class AlbumGroupTest {
 
     @Test fun found_in_itunes() = assertEquals(listOf("Glass", "Tide"), of("Glass", itunes = listOf(song("Glass", "Lanterns", 9))).first.map { it.title })
 
+    @Test fun found_by_its_name_in_itunes_when_the_song_search_knows_nothing() {
+        val named = listOf(WebCatalog.Album(9, "Mira Vale", "Lanterns", null, 2, "", itunes = true))
+        val got = WebCatalog.songsOf("Mira Vale", "Lanterns", listOf("Glass"), { emptyList() }, { listOf(song("Glass"), song("Tide")) }, { named }, { emptyList() }, { emptyList() }, { null }, {})
+        assertEquals(listOf("Glass", "Tide"), got.first.map { it.title })
+    }
+
     @Test fun found_in_musicbrainz_and_not_taken_without_the_songs_here() {
         val brainz = { url: String ->
             JSONObject(if ("?query" in url) """{"releases":[{"id":"abc","title":"Lanterns"}]}"""

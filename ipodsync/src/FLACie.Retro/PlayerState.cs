@@ -423,8 +423,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     }
 
     /// <summary>Plays a list from a song. <paramref name="contextId"/>: the playlist it came from (its DJ key, <see cref="DjSwitches.KeyOf"/>), so its DJ switch counts.</summary>
+    /// <param name="pressed">The song's own row was pressed: only then can a list's first song be one more song of the queue that plays; Play on a page starts the list over (5a1).</param>
     /// <param name="listenContext">Where the play came from for the listening log ("home"); otherwise it follows from the context (a playlist, a search).</param>
-    public async Task Play(IReadOnlyList<Track> list, int index, string? context = null, string? contextId = null, string? listenContext = null)
+    public async Task Play(IReadOnlyList<Track> list, int index, string? context = null, string? contextId = null, string? listenContext = null, bool pressed = false)
     {
         if (list.Count == 0) return;
         // another song picked brings a bar closed with its ✕ back (owner, 7 Dec; the phone app the same)
@@ -433,10 +434,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (!carryingOut) AskGate.Cancel();
         // a song pressed in a list: the songs before it still come, after it (4z9). In the list that is playing already, what has played stays played and the
         // order still to come stands, shuffled or not. Radio stations and spoken chapters keep the places they have in their list
-        if (index > 0 && index < list.Count && !mixAll && KeepsNoPlace(list[index]))
+        if ((index > 0 || pressed && index == 0) && index < list.Count && !mixAll && KeepsNoPlace(list[index]))
         {
             if (Interceptor is null && InThisQueue(list, index, context, contextId) is { } at) { this.listenContext = listenContext; await SkipTo(at); return; }
-            if (Interceptor is not null || !Shuffle) { list = QueueEdit.PressedFirst(list, index); index = 0; }
+            if (Interceptor is not null || !Shuffle) { list = index == 0 ? list : QueueEdit.PressedFirst(list, index); index = 0; }
         }
         if (Interceptor?.Play(list, index) == true) return;
         await StartAsync(list, index, 0, false, context, contextId, listenContext: listenContext);
@@ -453,6 +454,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         var at = Queue.FindIndex(0, own, t => t.Path == list[index].Path);
         if (at < 0 || !order.Skip(order.IndexOf(Index) + 1).Any(i => i < own)) return null;
         var have = Queue.Take(own).Select(t => t.Path).ToHashSet();
+        if (index == 0 && order.IndexOf(at) <= order.IndexOf(Index)) return null;   // the list's first song, heard already: the list starts over. Still to come: what was heard does not come again (5a1)
         return list.All(t => have.Contains(t.Path)) ? at : null;
     }
 
@@ -787,6 +789,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>The station heard now is on adverts and one of your songs can go over them (you went back to it early; owner, 17 Dec, 2a3); null otherwise.</summary>
     public Track? AdvertsOn { get; private set; }
     public void SetAdverts(Track? station) { if (station?.Path == AdvertsOn?.Path) return; AdvertsOn = station; Changed?.Invoke(); }
+    /// <summary>Your songs over the station's adverts, the one on or about to be first; the second only when the break leaves time for it (4l9).</summary>
+    public IReadOnlyList<Track> Over { get; private set; } = [];
+    public void SetOver(IReadOnlyList<Track> songs) { if (songs.Select(x => x.Path).SequenceEqual(Over.Select(x => x.Path))) return; Over = songs; Changed?.Invoke(); }
     /// <summary>"Play a song instead" was pressed: the bar puts the break's song on again.</summary>
     public event Action? CoverAsked;
     public void AskCover() => CoverAsked?.Invoke();

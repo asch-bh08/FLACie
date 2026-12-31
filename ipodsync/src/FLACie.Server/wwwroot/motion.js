@@ -159,7 +159,7 @@
     if (n < 12 || n > BIG || m.querySelector("[data-testid=page-problem], [aria-busy=true].page-wait, canvas, video, iframe, input[type=password], .menu")) { pages.delete(url); return; }
     const c = m.cloneNode(true), h = m.offsetHeight; c.classList.add("kept-page"); c.removeAttribute("id");
     for (const e of c.querySelectorAll("[id], .m-ghost, .m-pill")) if (e.id) e.removeAttribute("id"); else e.remove();
-    for (const e of [c, ...c.getElementsByTagName("*")]) for (const a of [...e.attributes]) if (a.name.startsWith("_bl_")) e.removeAttribute(a.name);
+    for (const e of [c, ...c.getElementsByTagName("*")]) for (const a of e.getAttributeNames()) if (a.startsWith("_bl_")) e.removeAttribute(a);
     pages.delete(url); pages.set(url, { copy: c, h, y, when: Date.now() }); if (pages.size > KEEP) pages.delete(pages.keys().next().value);
   };
   // ---- a page not seen before (4l1, 26 Dec): an album or artist pressed on a slow line stood still for 0.2 to 0.3 s. Its frame is there first: the head of the
@@ -489,16 +489,19 @@
     np.style.transform = np.style.borderRadius = np.style.overflow = np.style.opacity = np.style.animation = "";
     for (const c of np.children) c.style.opacity = "";
   };
+  const scrolls = (t, top) => { for (let e = t; e && e !== top.parentElement; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return true; return false; };
   const pullStart = (t, x, y) => {
     const np = t.closest?.(".np.ls:not(.closing)");
     if (!np || !on() || pull || t.closest(NO_PULL)) return;
-    pull = { np, x, y, p: 0, live: false, at: performance.now() };
+    pull = { np, t, x, y, p: 0, live: false, at: performance.now() };
   };
   const pullMove = (x, y, e) => {
     if (!pull || pull.ending) return;
     const dx = x - pull.x, dy = y - pull.y;
     if (!pull.live) {
       if (Math.hypot(dx, dy) < 12) return;
+      // pulled up it is at its end: it stretches a little and springs back (4z7), unless what is under the finger scrolls
+      if (pull.up || (-dy > Math.abs(dx) * 1.3 && !scrolls(pull.t, pull.np))) { pull.up ??= window.flacieGive.stretch(innerHeight); window.flacieGive.pull(pull.np, Math.min(0, window.flacieGive.at(dy + 12, 16)), pull.up); return; }
       if (dy <= 0 || dy < Math.abs(dx) * 1.3) { pull = null; return; }
       // (on a phone the bar is out of the page while the player is open: back in, under it, for as long as this lasts)
       document.body.classList.remove("np-open");
@@ -514,7 +517,7 @@
   };
   const pullEnd = () => {
     if (!pull || pull.ending) return;
-    if (!pull.live) { pull = null; return; }
+    if (!pull.live) { if (pull.up) window.flacieGive.home(pull.np); pull = null; return; }
     const me = pull, from = me.p, goal = from > 1 / 3 ? 1 : 0, t0 = performance.now(); me.ending = true;
     const eat = c => { c.stopPropagation(); c.preventDefault(); };   // the click that ends a pull is not a press on the cover
     addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60);
@@ -533,8 +536,16 @@
     };
     requestAnimationFrame(step);
   };
-  addEventListener("touchstart", e => { if (e.touches.length === 1) pullStart(e.target, e.touches[0].clientX, e.touches[0].clientY); else if (pull && !pull.live) pull = null; }, { passive: true });
-  addEventListener("touchmove", e => { if (pull) pullMove(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+  addEventListener("touchstart", e => {
+    if (e.touches.length === 1) pullStart(e.target, e.touches[0].clientX, e.touches[0].clientY); else if (pull && !pull.live) pullEnd();
+    // the next song puts another cover in place of the one under the finger: a finger's events go on to the old one alone, and the player stayed where it was pulled to (31 Dec)
+    if (pull && e.touches.length === 1) { const t = e.target, off = () => { t.removeEventListener("touchmove", lost); t.removeEventListener("touchend", off); t.removeEventListener("touchcancel", off); if (!t.isConnected) pullEnd(); };
+      const lost = m => { if (!t.isConnected) pulled(m); }; t.addEventListener("touchmove", lost, { passive: false }); t.addEventListener("touchend", off); t.addEventListener("touchcancel", off); }
+  }, { passive: true });
+  // (on the player itself, there before the finger is: on the whole page every scroll by finger waited for this, 4t4)
+  const pulled = e => { if (pull) pullMove(e.touches[0].clientX, e.touches[0].clientY, e); }, players = document.getElementsByClassName("np");
+  const pullable = () => { for (const np of players) np.addEventListener("touchmove", pulled, { passive: false }); };   // (the same one twice counts once)
+  pullable(); new MutationObserver(pullable).observe(document.documentElement, { childList: true, subtree: true });
   addEventListener("touchend", pullEnd); addEventListener("touchcancel", pullEnd);
   addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) pullStart(e.target, e.clientX, e.clientY); });
   addEventListener("pointermove", e => { if (pull && e.pointerType === "mouse") pullMove(e.clientX, e.clientY, e); });

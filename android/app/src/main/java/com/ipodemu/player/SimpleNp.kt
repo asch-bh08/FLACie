@@ -59,6 +59,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.horizontalScroll
+import kotlinx.coroutines.launch
 import com.ipodemu.Prefs
 import com.ipodemu.library.LiveRadio
 import com.ipodemu.library.Track
@@ -79,6 +81,17 @@ internal object NpView {
     const val ROWS = 8
     /** Two columns (the song beside the rest) on a screen wider than it is tall with room for both. */
     fun columns(w: Float, h: Float) = w >= 600f && w > h
+    /** 4y4 (31 Dec, docs/mockups/simple-np-3, A and D together): Up next and the parts each scroll by themselves where the screen is high enough for both:
+     *  three columns where there is room, else two halves (the song, Up next above the parts), on a phone a small player on top. Too low or very big text: one list. */
+    fun shape(w: Float, h: Float, text: Float = 1f): Shape = when {
+        h < 520f * text.coerceIn(1f, 1.3f) -> if (columns(w, h)) Shape.BESIDE else Shape.ONE
+        w >= 1000f && w > h -> Shape.THREE
+        columns(w, h) -> Shape.HALVES
+        else -> Shape.SMALL
+    }
+    enum class Shape { ONE, BESIDE, SMALL, HALVES, THREE }
+    /** Where a part stands in the parts' own list. */
+    fun ownPlace(part: String): Int? = when (part) { "lyrics" -> 0; "viz" -> 1; "info" -> PARTS.indexOf("This song") - 1; else -> null }
     /** Where a part the DJ is asked for stands in a list of [items]: Up next first (after the song, unless that has a column of its own), the other parts last. */
     fun place(part: String, items: Int, two: Boolean): Int? {
         val name = when (part) { "queue" -> return if (two) 0 else 1; "lyrics" -> "Lyrics"; "viz" -> "Graphs"; "info" -> "This song"; else -> return null }
@@ -139,7 +152,12 @@ internal fun SimpleNowPlaying(snap: PlayerSnap, nav: PlayerNav, t: Track, p: Sle
         top()
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val h = maxHeight
-            val two = NpView.columns(maxWidth.value, h.value)
+            val shape = NpView.shape(maxWidth.value, h.value, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+            if (shape == NpView.Shape.SMALL || shape == NpView.Shape.HALVES || shape == NpView.Shape.THREE) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { SimpleSplit(shape, maxWidth, h, snap, nav, t, p, asked, onAsked) }
+                return@BoxWithConstraints
+            }
+            val two = shape == NpView.Shape.BESIDE
             // the DJ was asked for a part ("show me the lyrics"): the page goes to it, once it is there
             LaunchedEffect(asked) {
                 val part = asked ?: return@LaunchedEffect
@@ -163,9 +181,58 @@ internal fun SimpleNowPlaying(snap: PlayerSnap, nav: PlayerNav, t: Track, p: Sle
     }
 }
 
-/** The cover, the name between the heart and More, the seek line and the five buttons. */
+/** The song, Up next and the parts, each in sight and each with a scroll of its own (4y4). */
 @Composable
-private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, cover: androidx.compose.ui.unit.Dp) {
+private fun SimpleSplit(shape: NpView.Shape, w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp, snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, asked: String?, onAsked: () -> Unit) {
+    val app = LocalApp.current
+    val parts = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    suspend fun go(i: Int) { if (Tweaks.motion) parts.animateScrollToItem(i) else parts.scrollToItem(i) }
+    LaunchedEffect(asked) {
+        val part = asked ?: return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { parts.layoutInfo.totalItemsCount }.first { it > 0 }
+        NpView.ownPlace(part)?.let { go(it) }
+        onAsked()
+    }
+    val queue: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            val live = LiveRadio.isLive(t)
+            if (live || snap.breakOn != null) QueuePanel(snap, Modifier.fillMaxSize())
+            else {
+                val next = app.player.upNext(2000)
+                SimpleQueueHead(nav, app, next.isNotEmpty(), p.main.value)
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { simpleQueue(snap, nav, app, next, next.size) {} }
+            }
+        }
+    }
+    val rest: @Composable (Modifier) -> Unit = { m ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // the way to each part under the words, always in sight
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((i, part) in NpView.PARTS.drop(1).withIndex()) DesignChip(part, false, { scope.launch { go(i) } })
+            }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val words = (if (shape == NpView.Shape.THREE) maxHeight * .62f else maxHeight - 104.dp).coerceAtLeast(120.dp)
+                LazyColumn(Modifier.fillMaxSize(), state = parts, contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { simpleParts(snap, nav, t, p, app, words) }
+            }
+        }
+    }
+    val bottom = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+    if (shape == NpView.Shape.SMALL) Column(bottom.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SimpleFace(snap, nav, t, p, 84.dp, small = true)
+        queue(Modifier.weight(1f).fillMaxWidth())
+        rest(Modifier.weight(1f).fillMaxWidth())
+    } else Row(bottom.fillMaxSize().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        val side = if (shape == NpView.Shape.THREE) w / 3 - 40.dp else w / 2 - 48.dp
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) { SimpleFace(snap, nav, t, p, minOf(side, h - 290.dp, 432.dp).coerceAtLeast(160.dp)) }
+        if (shape == NpView.Shape.THREE) { queue(Modifier.weight(1f).fillMaxHeight()); rest(Modifier.weight(1f).fillMaxHeight()) }
+        else Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) { queue(Modifier.weight(1f).fillMaxWidth()); rest(Modifier.weight(1f).fillMaxWidth()) }
+    }
+}
+
+/** The cover, the name between the heart and More, the seek line and the buttons. [small] = a small cover beside the name, on a phone (4y4). */
+@Composable
+private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, cover: androidx.compose.ui.unit.Dp, small: Boolean = false) {
     val app = LocalApp.current
     val ctx = LocalContext.current
     val live = LiveRadio.isLive(t)
@@ -175,34 +242,41 @@ private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePale
     SeenEffect(t.path) { while (true) { dur.longValue = app.player.durationMs; kotlinx.coroutines.delay(500) } }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // a tap plays or pauses; a double tap skips 10 s back on the left half, on on the right, as on the full view
-        Box(Modifier.size(cover).clip(RoundedCornerShape(20.dp)).drawBehind { drawRect(p.tone.value) }
+        val art: @Composable () -> Unit = { Box(Modifier.size(cover).clip(RoundedCornerShape(20.dp)).drawBehind { drawRect(p.tone.value) }
             .semantics { contentDescription = if (snap.playing) "Pause" else "Play"; role = Role.Button; onClick { app.player.toggle(); true } }
             .pointerInput(t.path) { detectTapGestures(onTap = { app.player.toggle() }, onDoubleTap = { at -> app.player.skipBy(CoverDoubleTap.skipMs(at.x, size.width.toFloat())) }) }) {
             // (the mini player's cover flies into this one and back, as on the full view)
-            ArtImage(t.artKey, Modifier.fillMaxSize().coverFlightEnd(t.artKey, home = false, into = CoverFlights.PLAYER).sharedCover(20.dp), corner = 20.dp, full = true)
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ArtImage(t.artKey, Modifier.fillMaxSize().coverFlightEnd(t.artKey, home = false, into = CoverFlights.PLAYER).sharedCover(20.dp), corner = if (small) 14.dp else 20.dp, full = true)
+        } }
+        if (!small) art()
+        Row(Modifier.fillMaxWidth().padding(horizontal = if (small) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (small) art()
             val station = if (live) LiveRadio.stationOf(t) else null
+            val side = if (small) TextAlign.Start else TextAlign.Center
+            val heart: @Composable () -> Unit = {
             if (station != null) LiveHeart(station, app.player.onAir?.takeIf { app.player.onAirPath == t.path }, Ink, p.main.value, Modifier)
             else SquareButton(if (fav) "Remove from liked songs" else "Add to liked songs", { app.userData.toggleFavorite(t) }) { GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp), if (fav) p.main.value else Ink) }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            }
+            if (!small) heart()
+            Column(Modifier.weight(1f), horizontalAlignment = if (small) Alignment.Start else Alignment.CenterHorizontally) {
                 app.stations.view?.let { StationLine(it.name) }
                 val (lead, last) = remember(t.title) { SleeveText.split(t.title) }
                 val title = remember(lead, last) { buildAnnotatedString { append(lead); withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(last) } } }
                 val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-                SText(title, Modifier.fillMaxWidth(), family = SleeveFonts.serif, size = minOf(SleeveText.titleSize(false, screenH, t.title), 34f), weight = FontWeight.Normal, maxLines = 3, lineHeight = .98f, align = TextAlign.Center)
-                KitTxt(t.artist.ifEmpty { "Unknown Artist" }, KitStyle.BODY, ipod = 15f, color = InkDim, maxLines = 3, align = TextAlign.Center,
+                SText(title, Modifier.fillMaxWidth(), family = SleeveFonts.serif, size = minOf(SleeveText.titleSize(false, screenH, t.title), if (small) 23f else 34f), weight = FontWeight.Normal, maxLines = 3, lineHeight = .98f, align = side)
+                KitTxt(t.artist.ifEmpty { "Unknown Artist" }, KitStyle.BODY, ipod = 15f, color = InkDim, maxLines = 3, align = side,
                     modifier = Modifier.lively().fillMaxWidth().clickable(enabled = !live && t.artist.isNotEmpty()) { goToArtist(nav, t) }.padding(vertical = 4.dp))
                 // over a station's adverts: the way back to it, or a song instead
                 if (snap.breakOn != null) DesignChip((if (snap.breakEnding) "Music’s back" else "Ad break") + " · Back to the radio", true, { app.player.backToRadio() }, icon = Glyph.RADIO)
                 else if (snap.advertsOn != null) DesignChip("Ad break · Play a song", true, { app.player.askCover() }, icon = Glyph.RADIO)
                 if (!live) DownloadTagLine(t, size = 13f, showNew = false)
             }
+            if (small) heart()
             SquareButton("More options", { openTrackSheet(app, nav, t) }) { GlyphIcon(Glyph.MORE, Modifier.size(24.dp), Ink) }
         }
         if (live) DabMeter(snap.playing, Modifier.widthIn(max = 140.dp).fillMaxWidth().height(20.dp), if (snap.playing) LiveRed else Color(0xFFC4BDB3), bars = 14)
         else SleeveSeekLine(pos, dur, p, Modifier.widthIn(max = 520.dp).padding(horizontal = 8.dp))
-        SleeveControls(snap, p, Modifier.padding(horizontal = 8.dp), big = true)
+        SleeveControls(snap, p, Modifier.padding(horizontal = if (small) 0.dp else 8.dp), big = !small, jumps = !live)
         if (snap.repeat == RepeatCycle.ONE) SleeveRepeatLine(t)
     }
 }
@@ -216,17 +290,27 @@ private fun LazyListScope.simpleRest(snap: PlayerSnap, nav: PlayerNav, t: Track,
         val next = app.player.upNext(2000)
         if (app.stations.on) item(key = "dial") { PlayerTuner(snap) }   // one of FLACie's own stations: its dial, as in the full view's Up next
         item(key = "qhead") { SimpleQueueHead(nav, app, next.isNotEmpty(), p.main.value) }
+        simpleQueue(snap, nav, app, next, if (all) next.size else NpView.ROWS, showAll)
+    }
+    simpleParts(snap, nav, t, p, app, 300.dp)
+}
+
+/** The songs of Up next, [rows] of them before "Show all". */
+private fun LazyListScope.simpleQueue(snap: PlayerSnap, nav: PlayerNav, app: com.ipodemu.App, next: List<Pair<Int, Track>>, rows: Int, showAll: () -> Unit) {
         if (next.isEmpty()) item(key = "qnone") { KitTxt("Nothing after this song.", KitStyle.SMALL, ipod = 13f, color = InkDim, modifier = Modifier.padding(8.dp), maxLines = 3) }
-        val shown = if (all) next else next.take(NpView.ROWS)
+        val shown = next.take(rows)
         val keys = QueueKeys.of(shown.map { it.second.path })
         itemsIndexed(shown, key = { i, _ -> keys[i] }) { i, row ->
             DrawerRow(row.second, current = false, tag = false, onMore = { openTrackSheet(app, nav, row.second, upNextPlace(app, row.first, i, next.size, next.size >= 2000, false)) }) { app.player.skipTo(row.first) }
         }
         if (next.size > shown.size) item(key = "qall") { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { DesignChip("Show all ${next.size} songs still to come", false, showAll) } }
-    }
+}
+
+/** The parts after Up next, in the order of [NpView.PARTS]; the words [words] high. */
+private fun LazyListScope.simpleParts(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, app: com.ipodemu.App, words: androidx.compose.ui.unit.Dp) {
     item(key = "lyrics") {
         SimpleCard("Lyrics") {
-            Box(Modifier.fillMaxWidth().height(300.dp)) { SleeveLyrics(t, snap.playing) }
+            Box(Modifier.fillMaxWidth().height(words)) { SleeveLyrics(t, snap.playing) }
             if (app.lyrics.timingFor != t.path) DesignChip("Lyrics timing", false, { app.lyrics.timingFor = t.path }, icon = Glyph.CLOCK)
         }
     }
@@ -275,7 +359,7 @@ private fun SimpleQueueHead(nav: PlayerNav, app: com.ipodemu.App, any: Boolean, 
         SText(head, Modifier.weight(1f), family = SleeveFonts.serif, size = 26f, weight = FontWeight.Normal)
         // (a station goes on by itself: nothing to add, nothing of yours to save)
         if (!app.stations.on) {
-            SquareButton("Autoplay when the queue ends", { auto = !auto; app.prefs.autoplay = auto }, on = auto) { GlyphIcon(Glyph.RADIO, Modifier.size(22.dp), if (auto) lit else Ink) }
+            DesignChip(if (auto) "Autoplay on" else "Autoplay off", auto, { auto = !auto; app.prefs.autoplay = auto }, Modifier.semantics { contentDescription = "Autoplay when the queue ends" })
             if (any) {
                 SquareButton("Save the queue as a playlist", { saveQueueAsPlaylist(app) }) { GlyphIcon(Glyph.PLUS, Modifier.size(22.dp), Ink) }
                 SquareButton("Save these songs offline", {

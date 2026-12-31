@@ -140,6 +140,7 @@ object QueueEdit {
         val want = key(list[index])
         val at = queue.indices.firstOrNull { !added(queue[it]) && key(queue[it]) == want } ?: return null
         if ((order.indexOf(current) + 1 until order.size).none { !added(queue[order[it]]) }) return null
+        if (index == 0 && order.indexOf(at) <= order.indexOf(current)) return null   // the list's first song, heard already: the list starts over. Still to come: what was heard does not come again (5a1)
         val have = HashSet<String>(queue.size * 2); for (t in queue) if (!added(t)) have.add(key(t))
         return if (list.all { key(it) in have }) at else null
     }

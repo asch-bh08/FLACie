@@ -100,6 +100,16 @@ public class PressedSongTests : IDisposable
         Assert.Equal("|5|9 1 2 3 4 6 7 8 10", Say(p));
     }
 
+    [Fact]
+    public async Task The_first_song_of_the_list_pressed_does_not_bring_back_what_was_heard()
+    {
+        var l = Songs(6); var p = Player();
+        await p.Play(l, 2, "Pop"); Assert.Equal("|3|1 2 4 5 6", Say(p));
+        await p.Play(l, 0, "Pop", pressed: true); Assert.Equal("3|1|2 4 5 6", Say(p));
+        await p.Play(l, 3, "Pop"); Assert.Equal("3 1|4|2 5 6", Say(p));
+        await p.Play(l, 0, "Pop", pressed: true); Assert.Equal("|1|2 3 4 5 6", Say(p));   // heard already and pressed again: the list from its start
+    }
+
     [Fact] public async Task What_played_on_shuffle_does_not_come_again_when_it_is_turned_off()
     {
         var p = Player(); await p.Play(Songs(10), 0, "Pop"); p.ToggleShuffle();

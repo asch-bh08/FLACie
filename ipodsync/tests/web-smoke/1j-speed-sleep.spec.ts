@@ -163,6 +163,29 @@ test.describe.serial('speed and sleep', () => {
     expect((await at(1.6, 0.5)).lifted, 'room enough under full volume').toBe(1); expect((await at(0.6, 1)).lifted).toBe(1); expect((await at(1.6, 1)).lifted).toBeCloseTo(1.6, 3);
   });
 
+  // 4x9, never distorting: tones through the page's own lift and limiter figures: a full-scale one stays under full scale, a quiet one comes out twice as strong
+  test('the lift does not clip a full-scale tone and doubles a quiet one', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(() => {
+      const plug = AudioNode.prototype.connect as any;
+      (AudioNode.prototype as any).connect = function (this: AudioNode, to: any, ...more: any[]) { if (to instanceof DynamicsCompressorNode) (window as any).lift ??= [this, to]; return plug.call(this, to, ...more); };
+    });
+    await signIn(page); await playLab(page);
+    await page.evaluate(() => { const f = (window as any).flacie; f.userVolume(1); f.loud(2); });
+    await expect.poll(() => page.evaluate(() => (window as any).lift?.[0].gain.value ?? 0), 'the gain before the limiter').toBeGreaterThan(1.7);
+    const [full, quiet] = await page.evaluate(async () => {
+      const [before, lim] = (window as any).lift as [GainNode, DynamicsCompressorNode], gain = before.gain.value;
+      const figures = (['threshold', 'knee', 'ratio', 'attack', 'release'] as const).map((k) => [k, lim[k].value] as const);
+      return Promise.all([1, 0.3].map(async (amp) => {
+        const c = new OfflineAudioContext(1, 44100, 44100), tone = c.createOscillator(), g = c.createGain(), l = c.createDynamicsCompressor();
+        for (const [k, v] of figures) l[k].value = v;
+        tone.frequency.value = 440; g.gain.value = amp * gain; tone.connect(g).connect(l).connect(c.destination); tone.start();
+        return (await c.startRendering()).getChannelData(0).subarray(22050).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      }));
+    });
+    expect(full).toBeLessThan(1); expect(full, 'still loud').toBeGreaterThan(0.8); expect(quiet).toBeGreaterThan(0.57); expect(quiet).toBeLessThan(0.63);
+  });
+
   test('fade between songs fades the start of the first track of an album and is off by default', async ({ page }) => {
     test.setTimeout(120_000);
     await loopSong(page);   // (the album's first song has to stay on while the menu is gone through)

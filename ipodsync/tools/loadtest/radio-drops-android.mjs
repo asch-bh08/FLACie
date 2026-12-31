@@ -99,6 +99,13 @@ await listen('station held 10 s', 30, 2.5, () => station.hold(10));
 await listen('station held 20 s', 42, 13, () => station.hold(20), /the station sent nothing for/);
 await listen('station frozen', 25, 0.5, () => station.freeze());
 await listen('station hung up', 25, 0.5, () => station.hangUp());
+// 4t6 (31 Dec): it stops again and again; each stop took some of the sound in hand for good, until every next one was a silence
+const again = async (times, every, wrong) => { for (let i = 0; i < times; i++) { wrong(); await sleep(every * 1000); } station.old = 10; };
+await listen('station held 15 s', 38, 8, () => station.hold(15));
+await listen('station held 30 s', 54, 23, () => station.hold(30));
+await listen('station ends every 8 s', 52, 0.5, () => again(6, 8, () => station.hangUp()));
+await listen('station pauses 4 s again and again', 52, 0.5, () => { station.old = 0; return again(5, 9, () => station.pause(4)); });
+await listen('station freezes again and again', 55, 0.5, () => { station.old = 0; return again(4, 12, () => station.freeze()); });
 await listen('line held 5 s', 25, 0.5, () => line.hold(5));
 await listen('line held 10 s', 30, 2.5, () => line.hold(10));
 await listen('line held 20 s', 42, 13, () => line.hold(20), /the line to the listener/);

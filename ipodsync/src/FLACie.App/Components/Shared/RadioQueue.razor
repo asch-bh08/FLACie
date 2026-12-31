@@ -1,0 +1,126 @@
+@inherits UserComponent
+@using FLACie.Core
+@* Up next while a station is on (4l9, mockup radio-dial-2 A), under the dial: what is on air, your songs over the adverts, and what the station had on
+   before. A song of these stops the station, so it is asked first, in plain words. The phone's is player/RadioUpNext.kt. *@
+@if (Session is not null)
+{
+    var over = Player.Over.Count > 0 ? Player.Over : Player.BreakOn is not null ? [Now] : [];
+    <ol class="upnext radio-q" data-testid="radio-queue">
+        @if (Player.BreakOn is null)
+        {
+            <li class="q-divider q-now-head">On air now</li>
+            <li class="now"><div class="q-row radio-q-row"><span class="radio-q-logo">@Logo(Now)</span><span><b>@Now.Title <span class="bar-live"><i></i>LIVE</span></b><small>@(Song.Length > 0 ? Song : Now.Artist)</small></span></div></li>
+        }
+        @if (over.Count > 0)
+        {
+            <li class="rq-head"><h3>Over the <i>adverts</i></h3></li>
+            @foreach (var t in over)
+            {
+                var one = t; var on = Player.Current?.Path == t.Path;
+                <li @key="@("o" + t.Path)" class="q-item @(on ? "now" : "")" data-testid="over-song">@Row(Lib.DisplayTitle(t), t.Artist + (on ? " · on now" : " · from your library"), Art.KeyFor(t), () => Ask(new(t.Artist, t.Title, null), one))</li>
+            }
+        }
+        @if (Player.BreakOn is { } bn)
+        {
+            <li class="q-divider">Then back to</li>
+            <li class="q-item"><button class="q-row radio-q-row" @onclick="() => OnBack.InvokeAsync(bn)" aria-label="@("Back to " + bn.Title)"><span class="radio-q-logo">@Logo(bn)</span><span><b>@bn.Title</b><small><span class="bar-live ad-break">AD BREAK</span>@(Player.BreakEnding ? "Its music is back" : "When its music is back")</small></span><Icon Name="radio" Size="20" /></button></li>
+        }
+        @* the other stations are on the dial above, not listed a second time (4v4, drawn with 4l9) *@
+        @if (was.Count > 0)
+        {
+            <li class="rq-head"><h3>Was <i>on</i></h3></li>
+            @foreach (var w in was)
+            {
+                var song = w;
+                <li @key="@("w" + w.Artist + "|" + w.Title)" class="q-item" data-testid="was-song">@Row(w.Title, w.Artist + " · " + StationHistory.AgoWords(w.Ago), LiveRadio.AirArt((w.Artist, w.Title), w.Art, Lib) ?? Art.KeyFor(LiveRadio.OnAirSong((w.Artist, w.Title))), Lib.Find(w.Title, w.Artist) is not null || Tap is not null ? () => Ask(song, null) : null)</li>
+            }
+        }
+    </ol>
+    @if (asked is { } a)
+    {
+        @* (a dialog of the browser's own, over everything: Up next's box fades and cuts what is in it) *@
+        <dialog class="inv-pop shr rq-ask" @ref="box" role="alertdialog" aria-labelledby="rq-ask-h" aria-describedby="rq-ask-p" data-testid="radio-ask" @onclose="() => asked = null">
+            <h2 id="rq-ask-h">Play @a.Song.Title?</h2>
+            <p id="rq-ask-p">@((Player.BreakOn ?? Now).Title) stops. After this song your queue goes on as always.</p>
+            <div><button type="button" class="k-btn primary" disabled="@getting" autofocus @onclick="PlayIt"><Icon Name="play" Size="18" />@(getting ? "Finding the song…" : "Play the song")</button><button type="button" class="k-btn" @onclick="() => asked = null">Keep the radio</button></div>
+        </dialog>
+    }
+}
+@code {
+    /// <summary>What plays: the station, or your song over its adverts.</summary>
+    [Parameter, EditorRequired] public Track Now { get; set; } = default!;
+    /// <summary>The song on air, in words; "" when none is named.</summary>
+    [Parameter] public string Song { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment<Track> Logo { get; set; } = default!;
+    [Parameter] public EventCallback<Track> OnBack { get; set; }
+    [Inject] IServiceProvider Provider { get; set; } = default!;
+    [Inject] IDownloads Downloads { get; set; } = default!;
+    [Inject] WebCatalog Catalog { get; set; } = default!;
+    [Inject] IJSRuntime Js { get; set; } = default!;
+    [Inject] Toasts Toast { get; set; } = default!;
+    ITapToEar? Tap => Downloads.Allowed && Session.Services.Any ? Provider.GetService(typeof(ITapToEar)) as ITapToEar : null;
+
+    IReadOnlyList<StationSong> was = []; string? wasOf; Timer? timer;
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        timer = new Timer(_ => { try { _ = InvokeAsync(() => { if (Look()) StateHasChanged(); }); } catch (ObjectDisposedException) { } }, null, 3000, 3000);
+    }
+    protected override void OnParametersSet() { base.OnParametersSet(); if (Session is not null && Station()?.Path != wasOf) Look(); }
+    public override void Dispose() { timer?.Dispose(); base.Dispose(); }
+    Track? Station() => Player.BreakOn ?? (LiveRadio.IsLive(Now) ? Now : null);
+    /// <summary>True when the list is another one than is shown.</summary>
+    bool Look()
+    {
+        if (Session is null || Station() is not { } st) return false;
+        var l = AppHost.Radio?.WasOn(Session, Uri.UnescapeDataString(st.Path[LiveRadio.Prefix.Length..]), Player.LiveKey, Player.Position) ?? [];
+        if (wasOf == st.Path && l.SequenceEqual(was)) return false;
+        (was, wasOf) = (l, st.Path); return true;
+    }
+    RenderFragment Row(string title, string sub, string? art, Action? press) => @<text>
+        @if (press is null) { <div class="q-row radio-q-row"><span class="radio-q-logo"><Cover ArtKey="@art" Size="52" /></span><span><b>@title</b><small>@sub</small></span></div> }
+        else { <button type="button" class="q-row radio-q-row" aria-label="@($"Play {title}: {sub}. The station stops")" @onclick="press"><span class="radio-q-logo"><Cover ArtKey="@art" Size="52" /></span><span><b>@title</b><small>@sub</small></span></button> }
+    </text>;
+
+    (StationSong Song, Track? Mine)? asked; bool getting, show; ElementReference box;
+    void Ask(StationSong s, Track? mine) { asked = (s, mine); getting = false; show = true; }
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        await base.OnAfterRenderAsync(first);
+        if (!show || asked is null) return;
+        show = false; try { await Js.InvokeVoidAsync("flacie.askOver", box); } catch (Exception) { }
+    }
+    /// <summary>The station goes on until the song can play: one that can't be had stops nothing.</summary>
+    async Task PlayIt()
+    {
+        if (asked is not { } a || getting) return;
+        const string from = "From the radio";
+        if ((a.Mine ?? Lib.Find(a.Song.Title, a.Song.Artist)) is { } mine)
+        {
+            asked = null;
+            // the one on over the adverts goes on from where it is
+            var at = Player.Current?.Path == mine.Path ? Player.Position : 0;
+            await Player.Play([mine], 0, from);
+            if (at > 0) await Player.Seek(at);
+            return;
+        }
+        if (Tap is not { } tap) return;
+        getting = true;
+        string? url = null; var s = new CatalogSong(a.Song.Artist, a.Song.Title, "", a.Song.Art is { } k ? Art.ExternalUrl(k) : null, 0, 0, 0);
+        try
+        {
+            using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            try { s = (await Catalog.SongsAsync(s.Artist + " " + s.Title, 8, soon.Token)).FirstOrDefault(x => LiveRadio.SameSong((x.Artist, x.Title), (s.Artist, s.Title))) ?? s; } catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { }
+            url = await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs);
+        }
+        catch (Exception) { }
+        if (asked is not { } still || still != a) return;   // (kept the radio meanwhile)
+        asked = null; getting = false;
+        if (url is null) { Toast.Show($"“{a.Song.Title}” can't be played right now, so the radio stays on", warn: true); return; }
+        // saved to the library as it plays, as from Search
+        if (Downloads.JobFor(Session, s.Artist, s.Title) is null or { Stage: DownloadStage.Failed }) Downloads.Song(Session, s, kind: "Radio");
+        var stream = new Track(url, s.Title, s.Artist, s.Album, s.Artist, s.TrackNo, s.DiscNo, s.DurationMs, 0, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud);
+        await Player.Play([stream], 0, from);
+        _ = Components.Pages.Search.SwapWhenHere(tap, s.Artist, s.Title, s.DurationMs, "", stream, Player, Session, InvokeAsync);
+    }
+}

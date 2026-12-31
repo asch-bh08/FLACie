@@ -49,7 +49,7 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         {
             if (end == 0 && b.Length >= 44 && b[..4].SequenceEqual("RIFF"u8)) head = b[..44].ToArray();
             var now = DateTime.UtcNow; if ((now - cameAt).TotalSeconds >= LiveGap.PauseSecs) { pauses.Add((cameAt, now)); if (pauses.Count > 50) pauses.RemoveAt(0); }
-            cameAt = now; sound.Add((end, b.ToArray())); end += b.Length;
+            cameAt = now; Clock(b); sound.Add((end, b.ToArray())); end += b.Length;
             // all of [most] only while a song of the listener's own covers a break; else the last five minutes, and whatever a listener has yet to be sent
             var keep = LeftAt is not null ? most : Math.Clamp(end - (readers.Count > 0 ? readers.Min(x => x.At) : end), Math.Min(most, (long)(AlwaysSecs * perSec)), most);
             var old = 0; while (old < sound.Count - 1 && end - sound[old + 1].At >= keep) old++;
@@ -62,6 +62,52 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
                 metas.Add((at, meta)); said.Add(meta, at / perSec); OnName?.Invoke(name);
             }
             Wake();
+        }
+    }
+    // How long the sound really lasts, counted by its frames: [clock] says at which byte which second begins. The rate a station gives for itself may be a few percent off, and a
+    // player counts in real seconds: after some minutes its place then lay at the very end of the recording, with nothing in hand (31 Dec, 4t6)
+    readonly List<(long At, double Secs)> clock = [(0, 0)]; byte[] rest = []; double real; long framed; bool inStep;
+    void Clock(ReadOnlySpan<byte> b)
+    {
+        if (ogg is not null || head.Length > 0) return;
+        byte[] all = [.. rest, .. b]; var at = end - rest.Length; var i = 0;
+        while (i + 8 < all.Length)
+        {
+            var len = LiveEdge.Length(all, i);
+            if (len > 0 && i + len + 8 >= all.Length) break;   // (the rest of it is still to come)
+            if (len == 0 || !inStep && LiveEdge.Length(all, i + len) == 0) { inStep = false; i++; continue; }
+            inStep = true; real += LiveEdge.FrameSecs(all, i); framed += len; i += len;
+            if (real - clock[^1].Secs >= 2) clock.Add((at + i, real));
+        }
+        rest = all[i..];
+    }
+    /// <summary>The second of this recording that lies [secs] real seconds after its second [began].</summary>
+    public double After(double began, double secs)
+    {
+        secs = Math.Max(0, secs);
+        lock (gate)
+        {
+            // (another kind of sound, or a rate so far off that the frames were not understood: by the station's own rate)
+            var (bytes, all) = clock[^1]; if (all < 10 || framed < end * 0.9 || bytes / all / perSec is < 0.5 or > 2) return began + secs;
+            var i = clock.FindLastIndex(x => x.At <= began * perSec); var goal = Line(began * perSec, x => x.At, x => x.Secs, Math.Max(0, i)) + secs;
+            return Line(goal, x => x.Secs, x => x.At, Math.Max(0, clock.FindLastIndex(x => x.Secs <= goal))) / perSec;
+        }
+        // between two of the clock's points, and past the last at the rate up to there
+        double Line(double x, Func<(long At, double Secs), double> of, Func<(long At, double Secs), double> to, int i)
+        {
+            var (a, b) = i + 1 < clock.Count ? (clock[i], clock[i + 1]) : (clock[0], clock[^1]); var from = i + 1 < clock.Count ? a : b;
+            return to(from) + (x - of(from)) * (to(b) - to(a)) / (of(b) - of(a));
+        }
+    }
+    /// <summary>The last [secs] seconds once more, from a whole frame on, in place of as much sound that never came. Nothing for a kind of sound that can't be begun there.</summary>
+    public void Repeat(double secs)
+    {
+        if (secs < 0.2) return;
+        lock (gate)
+        {
+            if (ogg is not null || head.Length > 0 || sound.Count == 0) return;
+            var at = Math.Max(sound[0].At, end - (long)(secs * perSec)); var b = Slice(at, (int)(end - at));
+            if (LiveEdge.FrameFrom(b) is >= 0 and var i) Add(b.AsSpan(i));
         }
     }
     /// <summary>Where in [b], the start of a new connection to the same station, this recording left off: every connection is sent the same bytes. Null when it isn't in there.</summary>
@@ -132,7 +178,7 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
     /// <summary>The second of this recording that was heard: [at] seconds into [line], the connection that last gave the listener sound. That is not always the newest
     /// one: while a line is held several tries wait in it and all arrive at once, and counted from the newest, the place was too far on and nothing was left in hand
     /// (23 Dec, 5 s of silence at the next drop). Null when that connection had none of this recording.</summary>
-    public double? HeardAt(string line, double at) { lock (gate) { var i = lines.FindLastIndex(x => x.Line == line); return i < 0 ? null : lines[i].Began + Math.Max(0, at); } }
+    public double? HeardAt(string line, double at) { lock (gate) { var i = lines.FindLastIndex(x => x.Line == line); return i < 0 ? null : After(lines[i].Began, at); } }
     byte[] Slice(long at, int n)
     {
         var o = new MemoryStream();

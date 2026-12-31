@@ -203,9 +203,10 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     await tabTo('Library'); await tabTo('Home');
     let row = null, head = null, near = [];
     // (4v0: the stations stand under the Radio choice over Home's half circle since 29 Dec, no longer in a row further down)
-    const chip = await waitUi((n) => n.some((x) => label(x) === 'Radio' && x.cy < 1500), 20000, 1000); if (chip) { tapNode(chip.find((x) => label(x) === 'Radio' && x.cy < 1500)); await sleep(3000); }
+    const chip = await waitUi((n) => n.some((x) => label(x) === 'Radio' && x.cy < 1500), 20000, 1000); try { fs.mkdirSync(SHOTS, { recursive: true }); shot(path.join(SHOTS, 'radio-home-first.png')); } catch { }
+    if (chip) { tapNode(chip.find((x) => label(x) === 'Radio' && x.cy < 1500)); await sleep(3000); try { shot(path.join(SHOTS, 'radio-home-pressed.png')); } catch { } }
     for (let i = 0; i < 8 && !row?.length; i++) { near = dump() ?? []; head = near.find((x) => label(x) === 'Radio stations'); if (head) row = near.filter((x) => /^Play /.test(x.desc || '') && x.cy > head.cy).sort((p, q) => p.cy - q.cy); if (!row?.length) { sh('input swipe 540 1500 540 1000 500'); await sleep(900); } }
-    step('home-radio'); if (!row) extra.homeSaid = `no Radio stations; ${onScreen()}`;
+    step('home-radio'); if (!row) { extra.homeSaid = `no Radio stations (${chip ? 'the Radio choice was pressed' : 'no Radio choice'}); ${onScreen()}`; try { shot(path.join(SHOTS, 'radio-home.png')); } catch { } }
     // a card whose own node carries no words is named by what stands in it (25 Dec: three cards without a name, and no way to tell what they were)
     const named1 = (x) => label(x) || near.filter((y) => label(y) && y.x1 >= x.x1 && y.x2 <= x.x2 && y.y1 >= x.y1 && y.y2 <= x.y2).map(label).join(' + ') || `no name at ${x.x1},${x.y1} ${x.w}x${x.h}`;
     extra.home = (row ?? []).map(named1);
@@ -234,6 +235,31 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     sh('cmd statusbar collapse'); await sleep(1500);   // (Next station was pressed in the shade: it still stood open over the bar, 26 Dec)
     await openNp();
     await fitsEverywhere({ name: 'on-air-now-playing', there: new RegExp(`^(${A.title}|${B.title})$`), before: openNp, check: fitCheck, shots: SHOTS });
+    // 4l9: Up next on a station: the dial with what each station plays, the songs that were on, and a press that says the station stops before it does
+    try {
+      await openNp(); const upTab = async () => { for (let i = 0; i < 4; i++) { const u = dump() ?? []; if (u.some((n) => /^(Was on|Info about the station|INFO)$/.test(label(n)) || /The station stops$/.test(label(n)))) return;
+        // (a button of its own on a wide player, else under the three dots)
+        const t = u.find((n) => label(n) === 'Up next') ?? u.find((n) => /^Player options/.test(label(n))) ?? u.find((n) => /^More options$/.test(label(n))); if (t) tapNode(t); await sleep(2500); } };
+      const wasRow = (u) => u.find((n) => /^Play .*The station stops$/.test(label(n))), down = async () => { for (let i = 0; i < 4 && !wasRow(dump() ?? []); i++) { sh('input swipe 540 1600 540 1100 500'); await sleep(1200); } };
+      await upTab(); await down(); step('up-next-radio'); try { shot(path.join(SHOTS, 'radio-up-next.png')); } catch { }
+      let u = dump() ?? []; const row = wasRow(u); fitCheck('4l9: Up next on a station lists the songs that were on', !!row, row ? label(row) : u.map(label).filter(Boolean).slice(0, 25).join(' | '));
+      if (row) {
+        tapNode(row); u = await waitUi((n) => has(n, 'Keep the radio'), 8000, 700) ?? []; try { shot(path.join(SHOTS, 'radio-song-ask.png')); } catch { }
+        fitCheck('4l9: a press says first that the station stops', has(u, 'Keep the radio') && u.some((n) => /stops\. After this song your queue goes on as always/.test(label(n))), u.map(label).filter(Boolean).slice(0, 12).join(' | '));
+        const keep = find(u, 'Keep the radio'); if (keep) tapNode(keep); await sleep(2500);
+        fitCheck('4l9: Keep the radio keeps it', /LAB DANCE/.test(mediaSession().description ?? ''), mediaSession().description ?? '');
+        await fitsEverywhere({ name: 'radio-up-next', there: /The station stops$/, before: async () => { await openNp(); await upTab(); }, check: fitCheck, shots: SHOTS });
+        await openNp(); await upTab(); await down(); const again = wasRow(dump() ?? []), name = again ? /^Play (.*?): /.exec(label(again))?.[1] ?? '' : ''; if (again) tapNode(again);
+        const play = find(await waitUi((n) => has(n, 'Play the song'), 8000, 700) ?? [], 'Play the song'); if (play) tapNode(play);
+        let now = ''; for (let i = 0; i < 24 && !(name && now.startsWith(name + ',') && !/LAB /.test(now)); i++) { await sleep(500); now = mediaSession().description ?? ''; }
+        fitCheck('4l9: Play the song plays it and the station is off', !!name && now.startsWith(name + ',') && !/LAB /.test(now), `${name}: ${now}`);
+        // back to the station for what follows
+        for (let i = 0; i < 4 && isOpen(); i++) { key('KEYCODE_BACK'); await sleep(1300); }
+        const h = (dump() ?? []).find((x) => label(x) === 'Home' && x.cy >= 1900); if (h) { tapNode(h); await sleep(2500); }
+        let c = null; for (let i = 0; i < 6 && !c; i++) { c = (dump() ?? []).find((x) => /^Play .*LAB DANCE/.test(x.desc || '')); if (!c) { sh('input swipe 540 1500 540 1100 500'); await sleep(900); } } if (c) tapNode(c);
+        for (let i = 0; i < 40 && !onB(); i++) await sleep(1000);
+      }
+    } catch (e) { fitCheck('4l9: Up next on a station was looked at', false, String(e).slice(0, 200)); }
     // 4t7: the page wears the cover's own colours, not the fallback ones (seen green beside a red cover, 28 Dec)
     { const l = String(sh('logcat -d', { quiet: true }) ?? '').split('\n').filter((x) => /FLACieColour|FLACieCover/.test(x)); const last = l.filter((x) => /now-playing (cover|last|default|none)/.test(x)).pop() ?? '';
       console.log(l.slice(-20).join('\n')); fitCheck("4t7: on radio the page has the cover's colours", /now-playing cover/.test(last), last.slice(-90)); }

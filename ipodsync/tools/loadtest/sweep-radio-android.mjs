@@ -161,14 +161,14 @@ async function main() {
   // and a short list with Show more (here, with FLACie Web beside it and a song playing, the dial has its quick picks)
   { await go('Home'); await sleep(2500); await putAwayCards();
     let v = await dumpSure();
-    // (4b1, 22 Dec: the name between the song list and Shuffle, then two short songs; Play is the big cover itself)
-    const row = (u) => { const l = u.find((x) => label(x) === 'Its songs' && x.cy < 1880), p = l && u.find((x) => label(x) === 'Shuffle' && Math.abs(x.cy - l.cy) < 12); return p ? [l, p] : null; };
+    // (4y8, 31 Dec: the name, then Shuffle and Show all on its line, then its first two songs; a pick of one song has no Show all. What plays is in the bar)
+    const row = (u) => { const p = u.find((x) => label(x) === 'Shuffle' && x.cy < 1880), l = u.find((x) => /^Show all \d+$/.test(label(x)) && x.cy < 1880); return !p ? null : !l ? [p] : Math.abs(p.cy - l.cy) < 12 ? [p, l] : null; };
     const dial = v.some((x) => /^QUICK PICKS/i.test(label(x)) || /^Quick picks$/.test(label(x)));
     snapAt('s20-home-pick');
     const btns = row(v) ?? [];
     log('S20 Home:', v.map(label).filter(Boolean).slice(0, 40).join(' | '));
     check('S20: Home has the dial', dial);
-    check('S20: under it, the song\'s name between the song list and Shuffle', btns.length === 2 && v.some((x) => /^Playing now/i.test(label(x))), btns.map((b) => `${label(b)}@${b.cx},${b.cy}`).join(' | '));
+    check('S20: under it, the pick\'s name with Shuffle (and Show all from three songs on), and nothing about what plays', btns.length > 0 && v.some((x) => /^(Playlist|Quick pick) · /.test(label(x))) && !v.some((x) => /^Playing now/i.test(label(x))), btns.map((b) => `${label(b)}@${b.cx},${b.cy}`).join(' | '));
     const by = btns[0]?.cy ?? 0, picks = v.find((x) => label(x) === 'Random picks');
     const rows = v.filter((x) => /Song \d+/.test(label(x)) && x.cy > by && x.cy < (picks?.cy ?? 1880) && x.w > 60);
     check('S20: ...then two short songs, then the row of picks', new Set(rows.map((r) => Math.round(r.cy / 100))).size <= 3 && rows.length > 0 && !!picks, `${rows.length} rows, picks at ${picks?.cy}`);
@@ -195,15 +195,14 @@ async function main() {
     await go('Home'); await sleep(2500);
     await putAwayCards();
     const u = await dumpSure(); snapAt('s11-home-carry-on');
-    const words = u.filter((x) => x.text && x.cy < 1920).map((x) => x.text);   // (Home's carry on is under the dial, just above the player bar)
+    const words = u.filter((x) => x.text && x.y1 > 1700).map((x) => x.text);   // (Home shows what is picked, 4y8: the player bar carries on what played)
     const coverTitle = cover.split(',')[0];
     log('Home after the restart:', words.slice(0, 30).join(' | '));
-    check('S11: back after leaving during the song over the adverts, Home carries on with the station', words.some((w) => STATION.test(w)) && !words.slice(0, words.indexOf('Random picks') < 0 ? undefined : words.indexOf('Random picks')).includes(coverTitle), `cover song ${coverTitle}; ${words.filter((w) => /Paused|Played last|LAB|Song/.test(w)).slice(0, 8).join(' | ')}`);
+    check('S11: back after leaving during the song over the adverts, the bar on Home carries on with the station', words.some((w) => STATION.test(w)) && !words.includes(coverTitle), `cover song ${coverTitle}; ${words.filter((w) => /Paused|Played last|LAB|Song/.test(w)).slice(0, 8).join(' | ')}`);
     // and Play there plays the station
-    // its Play: the big cover (4b1)
     const w = await dumpSure();
-    const play = w.find((x) => /^(Play|Pause) /.test(x.desc || '') && x.w > 180 && x.cy < 1500); if (play) { tapNode(play); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); await sleep(2500); }
-    check('S11: ...and its Play plays the station', !!play && playing() && (STATION.test(desc()) || desc().startsWith(B.title + ',') || /^Ad break/.test(desc())), `${play ? 'Play tapped' : 'no Play on Home'}; state ${mediaSession().state}; ${desc().slice(0, 80)}`);
+    const play = w.find((x) => /^(Play|Pause)$/.test(x.desc || '') && x.cy > 1700); if (play) { tapNode(play); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); await sleep(2500); }
+    check('S11: ...and its Play plays the station', !!play && playing() && (STATION.test(desc()) || desc().startsWith(B.title + ',') || /^Ad break/.test(desc())), `${play ? 'Play tapped' : 'no Play in the bar'}; state ${mediaSession().state}; ${desc().slice(0, 80)}`);
     if (!playing()) { key('KEYCODE_MEDIA_PLAY'); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); }
   }
   // song B named on the station (from a minute in), for the rest
@@ -239,7 +238,7 @@ async function main() {
       check('S10: on radio, Add to playlist is for the song on air', sheet.includes(B.title) && !sheet.some((w) => STATION.test(w)) && sheet.some((w) => /^New playlist/.test(w)), sheet.slice(0, 14).join(' | '));
       const np = u.find((x) => /^New playlist/.test(label(x)));
       if (np) { tapNode(np); await sleep(1200); typeText('SweepS10'); await sleep(800);
-        const v = await dumpSure(); const c = v.find((x) => label(x) === 'Create'); if (c) tapNode(c); await sleep(900);
+        const v = await dumpSure(); const c = v.find((x) => label(x) === 'Create'); if (c) tapNode(c); await sleep(250);
         const w = await dumpSure(); snapAt('s10-added'); const said = w.map(label).find((x) => /^Added /.test(x));
         check('S10: ...and the new playlist gets that song, not the station', !!said && said.includes(B.title) && !STATION.test(said), said ?? w.map(label).filter(Boolean).slice(0, 12).join(' | ')); }
     } }

@@ -13,7 +13,7 @@
   {
    "name": "Now Playing: the same one label",
    "web": "1w-np-quality-row.spec.ts: the source mark level with the quality chip at every size",
-   "phone": null
+   "phone": "Test phone 31 Dec: Now Playing shows one label, HI-RES 24-BIT / 96.0 KHZ, the same mark as in the rows"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -23,7 +23,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at the rows, the player bar and the album page at three sizes, 31 Dec",
-   "phone": null
+   "phone": "Looked at Songs and Now Playing on the test phone, 31 Dec: one label per row, one on Now Playing"
   }
  ]
 }

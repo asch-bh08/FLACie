@@ -28,3 +28,21 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844], [320, 640]] as const
       await box.getByRole('button', { name: 'Close', exact: true }).click(); await expect(box).toHaveCount(0);
     }
   });
+
+test('This computer sends the sound a tab plays, not silence and not the microphone', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
+  await page.goto('/'); await page.waitForTimeout(1500);
+  // a shared tab that plays a note; the browser's own question can't be answered from here. The microphone is only noted
+  await page.evaluate(() => { const w = window as any; w.asked = []; w.sent = [];
+    navigator.mediaDevices.getDisplayMedia = async () => { w.asked.push('tab'); const c = new AudioContext(), o = c.createOscillator(), d = c.createMediaStreamDestination(); o.frequency.value = 440; o.connect(d); o.start(); return d.stream; };
+    navigator.mediaDevices.getUserMedia = async () => { w.asked.push('mic'); return new Promise<MediaStream>(() => {}); };
+    const real = window.fetch; window.fetch = async (u: any, i?: any) => { if (!String(u).includes('/api/recognise')) return real(u, i); w.sent.push(i.body); return new Response('{"ok":false}', { headers: { 'content-type': 'application/json' } }); }; });
+  await page.getByRole('button', { name: "What's this song?" }).first().click();
+  const box = page.getByRole('dialog', { name: "What's this song?" });
+  await box.getByRole('button', { name: 'This computer' }).click();
+  await expect(box.getByRole('button', { name: 'This computer' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForFunction(() => (window as any).sent.length > 0, null, { timeout: 15_000 });
+  const heard = await page.evaluate(async () => { const w = window as any, a = await new AudioContext().decodeAudioData(await w.sent[0].arrayBuffer()); let m = 0; for (const v of a.getChannelData(0)) m = Math.max(m, Math.abs(v)); return { asked: w.asked.at(-1), loud: m > 0.2, long: a.duration > 1.5 }; });
+  expect(heard).toEqual({ asked: 'tab', loud: true, long: true });
+});

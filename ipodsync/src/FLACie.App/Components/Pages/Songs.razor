@@ -37,7 +37,7 @@
             }
         </div>;
     /// <summary>One song pressed: not followed by its own other versions, which stand beside it here (4j7).</summary>
-    Task PlayOne(IReadOnlyList<Track> list, int i) { var (after, at) = AutoplaySpread.Pressed(list, i, found: true); return Player.Play(after, at, "Songs"); }
+    Task PlayOne(IReadOnlyList<Track> list, int i) { var (after, at) = AutoplaySpread.Pressed(list, i, found: true); return Player.Play(after, at, "Songs", pressed: true); }
     record Row(Track T, int I);
     int menu = -1;
     List<Track> list = [];

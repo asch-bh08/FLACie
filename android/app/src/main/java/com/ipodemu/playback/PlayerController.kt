@@ -131,8 +131,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         }
         override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = bandwidth.onTransferEnd(source, dataSpec, isNetwork)
     })
-    /** Where the time from a press to the sound goes ([TapClock]). */
-    val tapClock = TapClock { android.util.Log.i("FLACieTap", it) }
+    /** Where the time from a press to the sound goes ([TapClock]): in logcat, and for FLACie Web beside the playback problems, as the phone plays
+     *  straight from Jellyfin and the server never sees its presses (4w9). */
+    val tapClock = TapClock { android.util.Log.i("FLACieTap", it); Diag.add("tap", it) }
     private fun tapStep(s: TapClock.Step, net: Boolean = false) = tapClock.step(s, android.os.SystemClock.uptimeMillis(), net)
     /** Bytes streamed so far: until there are enough, the meter's figure is a guess, not the line ([StreamQuality.MIN_MEASURED_BYTES]). */
     private val measuredBytes = java.util.concurrent.atomic.AtomicLong()
@@ -1937,7 +1938,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     @Volatile var plays = 0
         private set
 
-    fun play(list: List<Track>, index: Int, shuffle: Boolean? = null, context: String? = null, contextId: String? = null, from: String? = null) {
+    fun play(list: List<Track>, index: Int, shuffle: Boolean? = null, context: String? = null, contextId: String? = null, from: String? = null, pressed: Boolean = false) {
         val lastContext = contextName
         contextName = context; listenFrom = from; tapClock.asked("tap", android.os.SystemClock.uptimeMillis())
         // counted so a closed mini bar comes back when another song is picked (MiniDock)
@@ -1946,14 +1947,14 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (!carryingOut) askGate.cancel()
         leftByNext = false
         // a song pressed in a list: the songs before it still come, after it (4z9). In the list that is playing already, what has played stays played and the order
-        // still to come stands, shuffled or not (shuffle = true is a Shuffle button: nobody pressed that song). The web's Play
-        if (index > 0 && index < list.size && shuffle != true && keepsNoPlace(list[index])) {
+        // still to come stands, shuffled or not (shuffle = true is a Shuffle button: nobody pressed that song; the first song counts only when its row was [pressed], Play on a page starts the list over, 5a1). The web's Play
+        if ((index > 0 || pressed && index == 0) && index < list.size && shuffle != true && keepsNoPlace(list[index])) {
             if (interceptor == null && hasQueue && contextName == lastContext && contextId == this.contextId && (shuffle == null || shuffle == exo.shuffleModeEnabled)) {
                 settleBurst()
                 val at = QueueEdit.inThisQueue(queueTracks(), playOrderNow(), exo.currentMediaItemIndex, list, index, { it.path }, { it.path in autoplayPaths })
                 if (at != null) { ensureService(); ensurePrepared(); skipTo(at); return }
             }
-            if (interceptor != null || !(shuffle ?: exo.shuffleModeEnabled)) { play(QueueEdit.pressedFirst(list, index), 0, shuffle, context, contextId, from); return }
+            if (index > 0 && (interceptor != null || !(shuffle ?: exo.shuffleModeEnabled))) { play(QueueEdit.pressedFirst(list, index), 0, shuffle, context, contextId, from); return }
         }
         if (interceptor?.play(list, index) == true) return
         if (list.isEmpty()) return
@@ -1966,7 +1967,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // Next presses still settling belong to the old queue: they would land in the middle of this one (the car's Next then a playlist)
         dropBurst()
         // a new queue: the DJ's "this queue" switch goes back to untouched, and nothing from the old queue is said
-        this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); putBack.clear(); pressed.clear(); queueGen++
+        this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); putBack.clear(); this.pressed.clear(); queueGen++
         if (shuffle != null) { prefs.shuffle = shuffle; applyModes() }
         val gen = queueGen
         // on a weak line or none, what is on the phone plays first (owner, 9 Dec: "…" played songs that weren't downloaded, which then
@@ -2343,6 +2344,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** The station whose adverts the playing song covers, while it does: every screen says so (owner, 17 Dec, 1y0: "…"); [breakEnding]: its music is back. */
     val breakOn: Track? get() = adBreak.back?.takeIf { adBreakGen == queueGen && current?.let(LiveRadio::isLive) != true }
     val breakEnding: Boolean get() = adBreak.ending
+    /** Your songs over this station's adverts, for Up next (4l9): on now, or ready for the break. */
+    val overAdverts: List<Track> get() = if (breakOn != null || adBreak.plan?.station?.path == current?.path) adBreak.over else emptyList()
+    /** The station heard, or left for its adverts: its id, this phone's name there, and the seconds into its stream. */
+    fun stationHeard(): Triple<String, String, Double>? = (breakOn ?: current?.takeIf(LiveRadio::isLive))?.let { LiveRadio.idOf(it.path) }?.let { Triple(it, liveKey, exo.currentPosition / 1000.0) }
     /** Back to the station now, adverts or not. */
     fun backToRadio() { val st = breakOn ?: return; stationNext(st); exo.seekTo(exo.currentMediaItemIndex + 1, 0L); exo.playWhenReady = true }
     private fun stationNext(station: Track) {

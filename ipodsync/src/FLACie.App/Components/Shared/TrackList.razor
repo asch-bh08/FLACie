@@ -140,6 +140,8 @@
     [Parameter] public string? PlayContextId { get; set; }
     /// <summary>A list FLACie put together (a genre, a mix), not a person: one song pressed in it is not followed by its own other versions (4j7).</summary>
     [Parameter] public bool Found { get; set; }
+    /// <summary>A press on a song that was not already the current one, before it plays.</summary>
+    [Parameter] public Action<Track>? OnPlay { get; set; }
     [Parameter] public bool ShowAlbum { get; set; } = true;
     /// <summary>A small word before the artist saying what the row is ("Song"), for search results that mix kinds (owner, 7 Nov: "…").</summary>
     [Parameter] public string? KindTag { get; set; }
@@ -184,12 +186,13 @@
     Task Go(int i)
     {
         if (Player.Current?.Path == Tracks[i].Path) { if (!Player.Playing) return Player.Toggle(); Player.RequestFullScreen(); return Task.CompletedTask; }
+        OnPlay?.Invoke(Tracks[i]);
         if (Single) return Player.Play([Tracks[i]], 0, PlayContext, PlayContextId);
         // songs thumbed down here are not queued behind the one pressed
         var whole = All ?? Tracks;
         var list = gone.Count == 0 ? whole : whole.Where(x => !gone.Contains(x.Path)).ToList();
         // one song of an album or single: its own other versions do not come after it (4j7); Play on the page plays them all
         var (after, at) = AutoplaySpread.Pressed(list, gone.Count == 0 ? i : list.ToList().IndexOf(Tracks[i]), found: Found);
-        return Player.Play(after, at, PlayContext, PlayContextId);
+        return Player.Play(after, at, PlayContext, PlayContextId, pressed: true);
     }
 }

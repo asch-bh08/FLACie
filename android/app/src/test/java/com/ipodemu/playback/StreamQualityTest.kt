@@ -84,4 +84,13 @@ class StreamQualityTest {
         assertNull(JellyfinPaths.opusUrl("http://nas/music/a.flac", "u1", "d"))
         assertNull(JellyfinPaths.opusUrl("https://jf.example/Audio/0123456789abcdef0123456789abcdef/stream", "", "d"))
     }
+
+    // 31 Dec: on a weak line a live station went back to its first seconds again and again, and a drag on the seek line began the song anew
+    @Test fun aJumpInTheSmallCopyNeedsAnotherVersion() {
+        val copy = JellyfinPaths.opusUrl("https://jf.example/Audio/0123456789abcdef0123456789abcdef/stream?static=true", "u1", "d")!!
+        assertTrue(StreamQuality.jumpNeedsOther(copy, seekable = false, whole = false))
+        assertFalse(StreamQuality.jumpNeedsOther(copy, seekable = false, whole = true))
+        assertFalse(StreamQuality.jumpNeedsOther(copy, seekable = true, whole = false))
+        assertFalse(StreamQuality.jumpNeedsOther("https://jf.example/Audio/0123456789abcdef0123456789abcdef/stream?static=true", seekable = false, whole = false))
+    }
 }

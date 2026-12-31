@@ -27,6 +27,11 @@ object StreamQuality {
     /** Whether [uri] is the Opus conversion ([com.ipodemu.library.JellyfinPaths.opusUrl]). */
     fun isOpusUri(uri: String) = uri.contains("/universal") && uri.contains("AudioCodec=opus")
 
+    /** The small copy is made while it is sent, so its length is not known and there is no jumping in it: every seek began the song again, and a live station
+     *  went back to its first seconds up to four times (seen 31 Dec on a weak line). Only the copy that is whole on the phone, or one the player says it can
+     *  jump in, is left as it is. */
+    fun jumpNeedsOther(uri: String, seekable: Boolean, whole: Boolean) = isOpusUri(uri) && !seekable && !whole
+
     /** A song on the Opus copy that failed to load or play is tried once more on the original stream; the copy is only a saving, never a reason to go silent. */
     fun retryOnFlac(uri: String, alreadyRetried: Boolean) = isOpusUri(uri) && !alreadyRetried
 

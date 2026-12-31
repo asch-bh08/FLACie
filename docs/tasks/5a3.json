@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "A song shows the cover of the album it belongs to; every song of one album the same",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "A single or a remix with a release of its own shows that release's cover",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Compilations are not the album; the file's picture only when it is that cover or nothing better is known",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

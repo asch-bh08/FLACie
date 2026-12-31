@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Home on a wide window: the half circle a little smaller",
+   "web": "Seen at 1920, 1536, 1440, 2560: half circle 588 px at 1920 instead of 730",
+   "phone": "Seen at 900 dp: the half circle's column is narrower than the list's"
+  },
+  {
+   "name": "Three random picks side by side on the left, where the window has the room",
+   "web": "Seen: three side by side at 1920 with the menu open and from 1536 with it folded; no hole in 3 deals at 1680, 1920, 1536",
+   "phone": "none: the picks are one sliding row under the half circle there, nothing stands on its left"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Seen 1280 to 2560, menu open and folded: nothing cut",
+   "phone": "Only windows from 840 dp change; seen at 900 dp, nothing cut"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Pictures home-radio before and after, seen",
+   "phone": "Pictures home-wide before and after, seen"
+  }
+ ]
+}

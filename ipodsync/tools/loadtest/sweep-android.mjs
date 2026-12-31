@@ -167,9 +167,10 @@ for (const n of [0, 1, 2]) await playSong(n);
 // ---- S16 (queue 1k5): the chip pulled down: the bar comes out under the finger, in the middle, and settles straight down ----
 {
   let u = await dumpSure(); const b = hideBtn(u);
-  if (b) { sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`); await sleep(2500); }
-  u = await dumpSure(); const chip = cover(u);
-  if (!chip) check('S16: the chip at the top', false);
+  // (140 ms was a swipe with hardly a move in it on a slow machine; a second one is said, and a bar that still stands is a picture)
+  for (let i = 0; b && i < 2 && !cover(u); i++) { if (i) console.log('S16: the bar stood after the first swipe'); sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 300`); await sleep(2500); u = await dumpSure(); }
+  const chip = cover(u);
+  if (!chip) { snap('s16-no-chip'); check('S16: the chip at the top', false, b ? 'the bar was swiped twice' : 'no bar to swipe: ' + u.map(label).filter(Boolean).slice(0, 12).join(' | ')); }
   else {
     // the chip held with a finger, moved down step by step; at each stop the bar's place is read while the finger is still down
     const seen = [];

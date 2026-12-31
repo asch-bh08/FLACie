@@ -84,6 +84,8 @@ async function main() {
   for (let i = 0; i < 8 && !way; i++) { way = (dump() ?? []).find((x) => /^Stations from your music/.test(label(x)) && x.cy > 250 && x.cy < 1850); if (!way) { sh('input swipe 540 1500 540 900 400'); await sleep(900); } }
   check('the Library has Radio (3s5)', !!way); shot(path.join(SHOTS, '0-library.png')); if (way) tapNode(way); await sleep(5000); step('1-radio');
   check('Radio has the live stations', texts().includes('Live stations'));
+  // (the tuner with its presets and the picked kind's own list stand over the live stations: their row is further down)
+  for (let i = 0; i < 10 && !texts().some((x) => /^See all \d+$/.test(x)); i++) { sh('input swipe 540 1500 540 800 500'); await sleep(900); }
   check('See all opens the wall', await tapWord(/^See all \d+$/)); await sleep(3500); step('2-wall');
   const tiles = (dump() ?? []).filter((x) => /On now: /.test(label(x)) || /On now: /.test(x.desc || ''));
   check('big tiles say what is on now', tiles.length >= 3, (tiles[0]?.desc || label(tiles[0] ?? {})) + ' x' + tiles.length);

@@ -59,13 +59,13 @@ u = await dumpSure();
 const more = u.find((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1800);
 if (more) { tapNode(more); await sleep(2500); }
 u = await dumpSure(); shot(S('2-song-menu'));
-{ // the row the Play next tile is in: every tile there (their spoken names differ by state: Like / Remove from liked songs ...)
+{ // the row the Play next tile is in: every tile there (three since the short menu, 4d7: Like is a row of its own under them)
   const pn = u.filter((x) => label(x) === 'Play next' || label(x).startsWith('Play next,')).sort((a, b) => b.w * b.h - a.w * a.h)[0];
   const tiles = pn ? u.filter((x) => Math.abs(x.cy - pn.cy) < 12 && x.w > 150 && x.w < 400 && x.h > 100 && label(x)).filter((x, i, a) => a.findIndex((y) => Math.abs(y.cx - x.cx) < 20) === i).sort((a, b) => a.cx - b.cx) : [];
   console.log('tiles: ' + tiles.map((t) => label(t)).join(' | '));
   const sizes = tiles.map((t) => t ? `${t.w}x${t.h}` : 'missing');
-  const ok = tiles.length === 4 && tiles.every((t) => Math.abs(t.w - tiles[0].w) <= 4 && Math.abs(t.h - tiles[0].h) <= 4);
-  check('1o2: the four top tiles are one size', ok, sizes.join(' ')); }
+  const ok = tiles.length === 3 && tiles.every((t) => Math.abs(t.w - tiles[0].w) <= 4 && Math.abs(t.h - tiles[0].h) <= 4);
+  check('1o2: the top tiles are one size', ok, sizes.join(' ')); }
 key('KEYCODE_BACK'); await sleep(1200);
 
 // 1o5: with songs playing, no Downloading bar over the player, on Home and in Library
@@ -96,8 +96,10 @@ print(round(max(abs(a[i] - b[i]) for i in range(3)), 1), [round(v) for v in a], 
   check('1n8: no hard band behind the status bar on Lyrics', !!ly && diff < 18, out.trim()); }
 
 // 1o8 (owner, 15 Dec: "…"): while a playlist is
-// being saved offline, the account menu's Downloads says how many are coming in
-for (let i = 0; i < 3 && (await dumpSure()).some((x) => /^Close Now Playing/.test(label(x))); i++) { key('KEYCODE_BACK'); await sleep(1200); }
+// being saved offline, Downloads in Settings says how many are coming in
+// (paused: a screen that moves with the music often reads as empty, and an empty one was taken for a closed player; closed is when the tabs are there, 31 Dec)
+key('KEYCODE_MEDIA_PAUSE'); await sleep(1500);
+for (let i = 0; i < 6 && !(await dumpSure()).some((x) => label(x) === 'Library' && x.cy >= 2000); i++) { if ((await dumpSure()).some((x) => /^Close Now Playing/.test(label(x)))) key('KEYCODE_BACK'); await sleep(1200); }
 await fetch(`${MOCK}/__profile?name=slow`);
 tapNav('Library'); await sleep(2500);
 for (let i = 0; i < 3; i++) { sh('input swipe 540 700 540 1600 300'); await sleep(600); }   // back to the top of Library
@@ -112,11 +114,11 @@ for (let i = 0; i < 3; i++) { sh('input swipe 540 700 540 1600 300'); await slee
   if (!once && q) { tapNode(q); await sleep(800); }
   // the quality picker ends with a "Save N songs" button (offline-android does the same for one song)
   for (let i = 0; i < 4; i++) { const w = await dumpSure(); const go = w.find((x) => /^Save \d+ songs?$/.test(label(x))); if (go) { tapNode(go); await sleep(1000); break; } sh('input swipe 540 1800 540 1000 300'); await sleep(700); }
-  let acct = null;
-  for (let i = 0; i < 4 && !acct; i++) { v = await dumpSure(); acct = v.find((x) => /^Account/.test(label(x)) && x.cy < 400); if (!acct) { key('KEYCODE_BACK'); await sleep(1200); } } if (acct) { tapNode(acct); await sleep(1500); }
-  v = await dumpSure(); shot(S('5-account-downloads'));
-  const dl = v.find((x) => /^Downloads, \d+ coming in$/.test(label(x)));
-  check('1o8: the account menu says the downloads coming in', !!dl, dl ? label(dl) : v.map(label).filter((t) => /Download/.test(t)).join(' | ') || `playlist ${!!pl}, save ${!!save}, account ${!!acct}`); }
+  // (Downloads left the account menu for the Settings page, 3r8; its row is spoken as its name, then the number)
+  tapNav('Settings'); await sleep(2500); let dl = null;
+  for (let i = 0; i < 5 && !dl; i++) { v = await dumpSure(); dl = v.find((x) => /^Downloads\b.*\d+ coming in$/.test(label(x)) || /^\d+ coming in$/.test(label(x))); if (!dl) { sh('input swipe 540 1500 540 800 400'); await sleep(900); } }
+  shot(S('5-settings-downloads'));
+  check('1o8: Settings says the downloads coming in', !!dl, dl ? label(dl) : v.map(label).filter((t) => /Download/.test(t)).join(' | ') || `playlist ${!!pl}, save ${!!save}`); }
 await fetch(`${MOCK}/__profile?name=fast`);
 // 2i6 (owner, 19 Dec: "…"): the web Home's grid of random picks, square covers with the words under them
 key('KEYCODE_BACK'); await sleep(800); tapNav('Home'); await sleep(3000);
@@ -126,7 +128,8 @@ key('KEYCODE_BACK'); await sleep(800); tapNav('Home'); await sleep(3000);
   shot(S('6-home-random-picks'));
   const fullest = (ts) => ts.reduce((best, t) => { const r = ts.filter((x) => Math.abs(x.cy - t.cy) < 150); return r.length > best.length ? r : best; }, []);
   const row = fullest(tiles);
-  check('2i6: Home has the Random picks cards, three across as on the web', !!head && row.length === 3, head ? `${row.length} in a row: ` + tiles.slice(0, 6).map(label).join(' | ') : 'no Random picks heading after 10 swipes');
+  // (one row that slides since 4b1: a wider screen shows more than three)
+  check('2i6: Home has the Random picks cards, three or more in sight', !!head && row.length >= 3, head ? `${row.length} in a row: ` + tiles.slice(0, 6).map(label).join(' | ') : 'no Random picks heading after 10 swipes');
   for (const [w, d] of [[360, 450], [320, 400]]) {   // 1080 px wide at these densities = 384 / 432... set the size to the narrow phones
     sh(`wm size ${w * 3}x${Math.round(w * 3 * 2.22)}`); sh('wm density 480'); await sleep(2500);
     let v = await dumpSure(); let h2 = null; for (let i = 0; i < 12 && !h2; i++) { v = await dumpSure(); h2 = v.find((x) => /^Random picks/.test(label(x))); if (!h2) { sh('input swipe 540 1500 540 700 450'); await sleep(800); } }
@@ -134,7 +137,7 @@ key('KEYCODE_BACK'); await sleep(800); tapNav('Home'); await sleep(3000);
     shot(S(`6-home-random-picks-${w}`));
     const t2 = v.filter((x) => /^(Random song|Mood|Mix|Artist mix|Album|Playlist|Radio station|Quick pick|Random album|Artist): /i.test(label(x)));
     const r2 = fullest(t2);
-    check(`2i6: three across at ${w} dp too`, r2.length === 3, `${r2.length}: ` + r2.map(label).join(' | '));
+    check(`2i6: three or more in sight at ${w} dp too`, r2.length >= 3, `${r2.length}: ` + r2.map(label).join(' | '));
   }
   sh('wm size reset'); sh('wm density reset'); await sleep(1500); }
 done();

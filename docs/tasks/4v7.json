@@ -3,7 +3,7 @@
   {
    "name": "One drawn picture for every station and mix",
    "web": "4v7-station-art.spec.ts: mix and popular station cards wear the drawn picture",
-   "phone": null
+   "phone": "Picture walk 31 Dec: DAB, live stations, mixes and the player bar all show the drawn pictures"
   },
   {
    "name": "A DAB station's own only when square and large",
@@ -18,7 +18,7 @@
   {
    "name": "Looks as picked (station-art B)",
    "web": "Every station has its drawn sign in its own colour on the dial, in the list and on the cards, seen 31 Dec at 1440 and 320",
-   "phone": null
+   "phone": "Picture walk 31 Dec: colour ground, white sign in a disc and the name, as picked"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -28,7 +28,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Radio page looked at on 31 Dec: DAB list, dial keys and Live stations carry one family of pictures",
-   "phone": null
+   "phone": "Looked at Radio, a mix's page and the player bar in the picture walk of 31 Dec"
   }
  ]
 }

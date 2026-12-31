@@ -129,12 +129,12 @@ class CarListsTest {
     }
     // the server away while the phone has signal: every search and every opening of Radio stood still for the whole wait again
     @Test fun a_server_that_is_away_is_waited_for_once_and_fully_again_when_it_is_back() {
-        val hold = CountDownLatch(1); var t = 0L; val told = CountDownLatch(1); val w = web<String>(wait = 1200, now = { t }, late = { told.countDown() })
+        val hold = CountDownLatch(1); var t = 0L; val told = CountDownLatch(1); val w = web<String>(wait = 5000, now = { t }, late = { told.countDown() })
         fun ms(run: () -> Unit): Long { val a = System.nanoTime(); run(); return (System.nanoTime() - a) / 1_000_000 }
         val first = ms { w.get("popular") { hold.await(); listOf("Radio 1") } }
         val rest = ms { w.get("a") { hold.await(); emptyList() }; w.get("b") { hold.await(); emptyList() } }
-        println("car: server away: first list $first ms, the next two $rest ms together"); assertTrue("first $first", first >= 1100); assertTrue("next two $rest ms", rest < 1100)
-        hold.countDown(); assertTrue("it came late: the car is told", told.await(2, TimeUnit.SECONDS))
+        println("car: server away: first list $first ms, the next two $rest ms together"); assertTrue("first $first", first >= 4900); assertTrue("next two $rest ms", rest < 4900)   // (a wait of 1.2 s was too near to what a busy PC stands still for: 2.7 s, 31 Dec)
+        hold.countDown(); assertTrue("it came late: the car is told", told.await(30, TimeUnit.SECONDS))
         assertEquals("back: a list that takes a moment is waited for again", listOf("c"), w.get("c") { Thread.sleep(500); listOf("c") })
         // and after a while it is given its whole time again, also when nothing came
         val never = CountDownLatch(1); w.get("d") { never.await(); emptyList() }; t += com.ipodemu.playback.WebLists.AWAY_MS

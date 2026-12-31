@@ -30,6 +30,11 @@ class SignInOnceTest {
         s.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${out.length}\r\nConnection: close\r\n\r\n$out".toByteArray()); flush() }
         Thread.sleep(50)
     } } catch (_: Exception) { } }.start() } catch (_: Exception) { } }.start() }
+    // the door to Jellyfin is one for the whole test run: tests with a server that is away leave its breaker open for up to a minute, and then the sign-in is refused without being asked (beta 149.124)
+    @org.junit.Before fun aDoorNobodyHasClosed() {
+        fun put(name: String, v: Any) = JellyfinGate::class.java.getDeclaredField(name).run { isAccessible = true; set(JellyfinNet.gate, v) }
+        put("breaker", BreakerState.CLOSED); put("consecutiveFailures", 0); put("openUntil", 0L); put("probing", false)
+    }
     @After fun close() { app.account.stopWatching(); socket.close() }
     private fun signIns() = asked.count { "AuthenticateByName" in it }
     private fun rest(ms: Long) { val end = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < end) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10) } }

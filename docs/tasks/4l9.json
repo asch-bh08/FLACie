@@ -1,0 +1,39 @@
+{
+ "parts": [
+  {
+   "name": "One digital dial on Radio and in Up next",
+   "web": "4w1-radio-dial.spec.ts: dial on Radio and in Up next, no reel, cover page without it",
+   "phone": null
+  },
+  {
+   "name": "No station change by accident",
+   "web": "4w1-radio-dial.spec.ts: a swipe says what it would do and changes on release only",
+   "phone": "RadioTunerTest.aSwipeOverTheDisplayChangesOnlyWhenLongEnough"
+  },
+  {
+   "name": "Up next: the dial, no second station list",
+   "web": "4w1-radio-dial.spec.ts: Up next has the dial and no station list head",
+   "phone": null
+  },
+  {
+   "name": "Songs that were on; a press plays and says the station stops",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "While choosing: what each station plays",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

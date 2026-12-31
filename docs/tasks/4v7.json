@@ -1,0 +1,34 @@
+{
+ "parts": [
+  {
+   "name": "One drawn picture for every station and mix",
+   "web": "4v7-station-art.spec.ts: mix and popular station cards wear the drawn picture",
+   "phone": null
+  },
+  {
+   "name": "A DAB station's own only when square and large",
+   "web": "4v7-station-art.spec.ts + StationPictureTests: square shown, wide banner hidden",
+   "phone": "StationPictureTest.ownPictureOnlyWhenSquareAndLargeEnough"
+  },
+  {
+   "name": "Same shapes and colours on web and phone",
+   "web": "StationPictureTests (same cases as the phone's)",
+   "phone": "StationPictureTest.shapeAndColoursAsTheWeb"
+  },
+  {
+   "name": "Looks as picked (station-art B)",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

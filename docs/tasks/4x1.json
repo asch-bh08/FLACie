@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "Busy: few at a time, the most wanted first",
+   "web": "ListTurnsTests: busy two at a time, most wanted first; Well_known_songs_and_own_artists",
+   "phone": "none: the server's queue"
+  },
+  {
+   "name": "A pressed song goes before all",
+   "web": "ListTurnsTests.A_pressed_song_goes_at_once_and_one_given_up_leaves_the_line",
+   "phone": null
+  },
+  {
+   "name": "A swapped song plays at once",
+   "web": "1z-swapped-song.spec.ts: a moved song plays by the same press",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

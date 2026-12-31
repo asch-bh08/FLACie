@@ -17,12 +17,12 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "One label per row at 1440 and 390, left out at 320 so the name fits; the layout check finds nothing new",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Looked at the rows, the player bar and the album page at three sizes, 31 Dec",
    "phone": null
   }
  ]

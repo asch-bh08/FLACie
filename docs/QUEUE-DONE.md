@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4z3** [DONE: by a2, b1ec89404] (owner, 29 Dec ~20:21): So: Phone Now Playing: what the DJ says shows in the new talk area while it speaks, without the delay (measure it); while words are shown, the like button moves into the same row or turns into that area, so nothing is pushed up.
 - [x] **4u9** [DONE: by a2, f0e55442f] (owner, 27 Dec ~22:06): So: Now Playing, web and phone: a choice for a simple view for casual listeners: the cover, the song's name and artist, the main buttons and the queue, without graphs, quality labels and the rest. A switch in Settings and one near at hand in Now Playing; the full view stays as it is and stays the default. Mockups first
 - [x] **5a6** [DONE: by a2, b1ec89404] (owner, 31 Dec ~12:10): So: Found by a2 in a test, not asked by the owner: on Home at 1280x720 about one deal of random picks in thirty is taller than its place, and only 14 to 36 px of the next row's heading is seen where 48 is meant (4a1-home-hard counts them)
 - [x] **4y4** [DONE: by a2, b1ec89404] (owner, 29 Dec ~20:20): So: Simple Now Playing on a wide screen: columns side by side (about three: song, Up next, lyrics and the rest), each scrolling by itself, instead of one long scroll. List what Full has that Simple lacks and add it. A radio button nobody asked for stands beside Up next: explain it with words or take it out. A mockup first. Pictures: docs/private/asks-2026-12-29/80, 81, 83

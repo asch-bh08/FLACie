@@ -290,7 +290,7 @@ class ArtCache(private val dir: File) {
     fun has(key: String) = file(key).exists()
 
     fun save(key: String, bytes: ByteArray) {
-        if (has(key)) return
+        if (has(key) || !CoverFiles.complete(bytes)) return   // (a cut-off picture is never kept)
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
         var sample = 1
@@ -298,7 +298,8 @@ class ArtCache(private val dir: File) {
         val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: return
         val scaled = if (bmp.width > MAX_PX) Bitmap.createScaledBitmap(bmp, MAX_PX, MAX_PX * bmp.height / bmp.width, true) else bmp
-        file(key).outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        // in one step: two pages may ask for one cover at the same moment, and the second read the file while the first still wrote it: its top strip alone, for as long as it was on (31 Dec)
+        val out = java.io.ByteArrayOutputStream(); if (scaled.compress(Bitmap.CompressFormat.JPEG, 88, out)) CoverFiles.saveAtomically(file(key), out.toByteArray())
     }
 
     /** A saved picture, sent on to the graphics chip straight away: else that is done in the very frame it first shows, a late one while a list scrolls (3g0, 3g1). */

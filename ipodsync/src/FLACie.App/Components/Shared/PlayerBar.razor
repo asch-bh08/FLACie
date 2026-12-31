@@ -449,6 +449,8 @@
                 AppHost.DjLine?.Invoke(LiveRadio.BackLine(cur.Title));
                 // the same song at the same place as everyone else on the station (owner, 17 Dec, 2a4)
                 var at = AppHost.Radio?.BreakSongAt(Session, id, plan.Song.Title, plan.Song.Artist) ?? 0;
+                // said before the song is there, not at the next tick: for that second Up next was an ordinary queue, and a question open in it was gone (4l9)
+                Player.SetBreak(cur);
                 await Player.Next();
                 if (at > 0 && Player.Current?.Path == plan.Song.Path) await Player.Seek(at);
             });

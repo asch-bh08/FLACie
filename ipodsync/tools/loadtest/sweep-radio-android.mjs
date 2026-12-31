@@ -133,7 +133,7 @@ async function main() {
   const isNp = (u) => !!u && (has(u, 'Lyrics') || has(u, 'Up next') || u.some((x) => /Close Now Playing|Collapse|Close player/.test(label(x))));
   const nextBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
   const barBox = (u) => { const nx = nextBtn(u); if (!nx) return null; return (u.filter((x) => x.x1 <= nx.x1 && x.x2 >= nx.x2 && x.y1 <= nx.y1 && x.y2 >= nx.y2 && x.w > 700 && x.h < 400).sort((a, b) => a.h - b.h)[0]) ?? null; };
-  const barTitle = (u, b) => u.filter((x) => x.text && x.y1 >= b.y1 && x.y2 <= b.y2 && x.x1 < b.cx && !/^\d+:\d\d/.test(x.text)).sort((a, c) => a.y1 - c.y1)[0];
+  const barTitle = (u, b) => u.filter((x) => x.text && x.y1 >= b.y1 && x.y2 <= b.y2 && x.x1 < b.cx && !/^(\d+:\d\d|Swipe the bar )/.test(x.text)).sort((a, c) => a.y1 - c.y1)[0];
   const desc = () => mediaSession().description ?? '';
   const STATION = /LAB DANCE/;
   // a fresh install's Home starts with the Welcome card and, for the server's admin, the Setting up card: both put away (Got it, Done) first

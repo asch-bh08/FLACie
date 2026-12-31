@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Simple in columns on a wide screen, each scrolling by itself",
+   "web": "4u9-simple-np at 1440: three columns, each its own scroll",
+   "phone": null
+  },
+  {
+   "name": "What Full has is in Simple too; Autoplay says so in words",
+   "web": "pictures of 31 Dec at 1440, 390, 320 looked at: lyrics, graphs, sound with timer, fade and equaliser, play it, this song, more; the button says Autoplay on",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "4u9-simple-np at 1440, 390, 320: nothing cut",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "the same pictures; the Full view beside them",
+   "phone": null
+  }
+ ]
+}

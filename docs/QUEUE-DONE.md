@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4u7** [DONE: by a2, b1ec89404] (owner, 27 Dec ~22:05): So: Song rows, web and phone: the song that plays is no longer a whole green row with an outline and a bar; a small moving visualiser beside the song, with at most a slight tint. Its colour is the colour of the song that plays, never one left over from another cover. Mockups first
 - [x] **4u6** [DONE: by a2, b1ec89404] (owner, 27 Dec ~22:05): So: Song rows, web and phone: where a song comes from and its quality are ONE label, the source's icon and the quality in the same shape (Jellyfin's mark + Hi-Res or FLAC), not two beside each other; the same everywhere the two stand together. A song that is not in the library has no logo, and shows its state instead (Streaming, Downloading); a song that plays from somewhere other than Jellyfin has a streaming or NAS icon. Partly decided before: join it with those rules, no second set
 - [x] **4v7** [DONE: by a2, b1ec89404] (owner, 28 Dec ~00:13): So: Better cover art for every station: DAB radio, live stations and the mixes, one family, web and phone. Mockups first
 - [x] **4w4** [DONE: by a2, b1ec89404] (owner, 28 Dec ~18:16): So: Goes with 4v2 (picked: A) and 4n3: the words of the person and the DJ show only while one of them is speaking; they come in and leave with a smooth animation, the Up next line making room and coming back after; web and phone.

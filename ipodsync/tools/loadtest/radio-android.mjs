@@ -237,9 +237,9 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     await fitsEverywhere({ name: 'on-air-now-playing', there: new RegExp(`^(${A.title}|${B.title})$`), before: openNp, check: fitCheck, shots: SHOTS });
     // 4l9: Up next on a station: the dial with what each station plays, the songs that were on, and a press that says the station stops before it does
     try {
-      await openNp(); const upTab = async () => { for (let i = 0; i < 3; i++) { const u = dump() ?? []; if (u.some((n) => /^(Was on|Info about the station|INFO)$/.test(label(n)) || /The station stops$/.test(label(n)))) return;
+      await openNp(); const upTab = async () => { for (let i = 0; i < 4; i++) { const u = dump() ?? []; if (u.some((n) => /^(Was on|Info about the station|INFO)$/.test(label(n)) || /The station stops$/.test(label(n)))) return;
         // (a button of its own on a wide player, else under the three dots)
-        const t = u.find((n) => label(n) === 'Up next') ?? u.find((n) => /^More options$/.test(label(n))); if (t) tapNode(t); await sleep(2500); } };
+        const t = u.find((n) => label(n) === 'Up next') ?? u.find((n) => /^Player options/.test(label(n))) ?? u.find((n) => /^More options$/.test(label(n))); if (t) tapNode(t); await sleep(2500); } };
       const wasRow = (u) => u.find((n) => /^Play .*The station stops$/.test(label(n))), down = async () => { for (let i = 0; i < 4 && !wasRow(dump() ?? []); i++) { sh('input swipe 540 1600 540 1100 500'); await sleep(1200); } };
       await upTab(); await down(); step('up-next-radio'); try { shot(path.join(SHOTS, 'radio-up-next.png')); } catch { }
       let u = dump() ?? []; const row = wasRow(u); fitCheck('4l9: Up next on a station lists the songs that were on', !!row, row ? label(row) : u.map(label).filter(Boolean).slice(0, 25).join(' | '));

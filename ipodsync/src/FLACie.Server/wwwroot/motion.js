@@ -536,7 +536,12 @@
     };
     requestAnimationFrame(step);
   };
-  addEventListener("touchstart", e => { if (e.touches.length === 1) pullStart(e.target, e.touches[0].clientX, e.touches[0].clientY); else if (pull && !pull.live) pullEnd(); }, { passive: true });
+  addEventListener("touchstart", e => {
+    if (e.touches.length === 1) pullStart(e.target, e.touches[0].clientX, e.touches[0].clientY); else if (pull && !pull.live) pullEnd();
+    // the next song puts another cover in place of the one under the finger: a finger's events go on to the old one alone, and the player stayed where it was pulled to (31 Dec)
+    if (pull && e.touches.length === 1) { const t = e.target, off = () => { t.removeEventListener("touchmove", lost); t.removeEventListener("touchend", off); t.removeEventListener("touchcancel", off); if (!t.isConnected) pullEnd(); };
+      const lost = m => { if (!t.isConnected) pulled(m); }; t.addEventListener("touchmove", lost, { passive: false }); t.addEventListener("touchend", off); t.addEventListener("touchcancel", off); }
+  }, { passive: true });
   // (on the player itself, there before the finger is: on the whole page every scroll by finger waited for this, 4t4)
   const pulled = e => { if (pull) pullMove(e.touches[0].clientX, e.touches[0].clientY, e); }, players = document.getElementsByClassName("np");
   const pullable = () => { for (const np of players) np.addEventListener("touchmove", pulled, { passive: false }); };   // (the same one twice counts once)

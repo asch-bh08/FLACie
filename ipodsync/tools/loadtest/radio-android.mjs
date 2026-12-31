@@ -203,9 +203,10 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     await tabTo('Library'); await tabTo('Home');
     let row = null, head = null, near = [];
     // (4v0: the stations stand under the Radio choice over Home's half circle since 29 Dec, no longer in a row further down)
-    const chip = await waitUi((n) => n.some((x) => label(x) === 'Radio' && x.cy < 1500), 20000, 1000); if (chip) { tapNode(chip.find((x) => label(x) === 'Radio' && x.cy < 1500)); await sleep(3000); }
+    const chip = await waitUi((n) => n.some((x) => label(x) === 'Radio' && x.cy < 1500), 20000, 1000); try { fs.mkdirSync(SHOTS, { recursive: true }); shot(path.join(SHOTS, 'radio-home-first.png')); } catch { }
+    if (chip) { tapNode(chip.find((x) => label(x) === 'Radio' && x.cy < 1500)); await sleep(3000); try { shot(path.join(SHOTS, 'radio-home-pressed.png')); } catch { } }
     for (let i = 0; i < 8 && !row?.length; i++) { near = dump() ?? []; head = near.find((x) => label(x) === 'Radio stations'); if (head) row = near.filter((x) => /^Play /.test(x.desc || '') && x.cy > head.cy).sort((p, q) => p.cy - q.cy); if (!row?.length) { sh('input swipe 540 1500 540 1000 500'); await sleep(900); } }
-    step('home-radio'); if (!row) extra.homeSaid = `no Radio stations; ${onScreen()}`;
+    step('home-radio'); if (!row) { extra.homeSaid = `no Radio stations (${chip ? 'the Radio choice was pressed' : 'no Radio choice'}); ${onScreen()}`; try { shot(path.join(SHOTS, 'radio-home.png')); } catch { } }
     // a card whose own node carries no words is named by what stands in it (25 Dec: three cards without a name, and no way to tell what they were)
     const named1 = (x) => label(x) || near.filter((y) => label(y) && y.x1 >= x.x1 && y.x2 <= x.x2 && y.y1 >= x.y1 && y.y2 <= x.y2).map(label).join(' + ') || `no name at ${x.x1},${x.y1} ${x.w}x${x.h}`;
     extra.home = (row ?? []).map(named1);
@@ -236,7 +237,9 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     await fitsEverywhere({ name: 'on-air-now-playing', there: new RegExp(`^(${A.title}|${B.title})$`), before: openNp, check: fitCheck, shots: SHOTS });
     // 4l9: Up next on a station: the dial with what each station plays, the songs that were on, and a press that says the station stops before it does
     try {
-      await openNp(); const upTab = async () => { for (let i = 0; i < 3; i++) { const u = dump() ?? []; if (u.some((n) => /^(On air now|Was on)$/.test(label(n)))) return; const t = u.find((n) => label(n) === 'Up next'); if (t) tapNode(t); await sleep(2500); } };
+      await openNp(); const upTab = async () => { for (let i = 0; i < 3; i++) { const u = dump() ?? []; if (u.some((n) => /^(Was on|Info about the station|INFO)$/.test(label(n)) || /The station stops$/.test(label(n)))) return;
+        // (a button of its own on a wide player, else under the three dots)
+        const t = u.find((n) => label(n) === 'Up next') ?? u.find((n) => /^More options$/.test(label(n))); if (t) tapNode(t); await sleep(2500); } };
       const wasRow = (u) => u.find((n) => /^Play .*The station stops$/.test(label(n))), down = async () => { for (let i = 0; i < 4 && !wasRow(dump() ?? []); i++) { sh('input swipe 540 1600 540 1100 500'); await sleep(1200); } };
       await upTab(); await down(); step('up-next-radio'); try { shot(path.join(SHOTS, 'radio-up-next.png')); } catch { }
       let u = dump() ?? []; const row = wasRow(u); fitCheck('4l9: Up next on a station lists the songs that were on', !!row, row ? label(row) : u.map(label).filter(Boolean).slice(0, 25).join(' | '));

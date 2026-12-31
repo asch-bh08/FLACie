@@ -134,7 +134,7 @@ test('a graph on a station listens along: the station is asked for once, and the
 // 4t6 (31 Dec): the way back from a break, with songs as long as real ones (240 s; the mock's own last 3 s, and end before the break does). The adverts are short, so the song
 // over them has barely begun when the station's music is back, and gives way at once
 for (const [what, when] of [['nothing goes wrong', ''], ['the station holds its sound back for 5 s as it is come back to', 'back'], ['the station holds its sound back for 5 s as its music begins', 'music'],
-  ['the station cannot be reached for 12 s as it is come back to', 'away'], ['paused while the station cannot be reached', 'pause']] as const)
+  ['the station takes 2 s to answer as it is come back to', 'slow'], ['the station cannot be reached for 12 s as it is come back to', 'away'], ['paused while the station cannot be reached', 'pause']] as const)
   test(`back from a short break: ${what}`, async () => {
     test.setTimeout(180_000); await fetch(`${MOCK}/__long?secs=240`);
     try {
@@ -144,6 +144,7 @@ for (const [what, when] of [['nothing goes wrong', ''], ['the station holds its 
       const song = () => page.evaluate(() => Math.max(0, ...[...((window as any).__played ?? [])].filter((a: HTMLAudioElement) => !a.paused && !a.muted && a.currentTime > 0.5 && !/\/api\/radio\/live\//.test(a.currentSrc)).map((a: HTMLAudioElement) => a.duration)));
       await expect.poll(song, { message: 'a song of real length goes over the adverts', timeout: 60_000, intervals: [100] }).toBeGreaterThan(90); covered = true; did.push(`${secs().toFixed(1)} your song on`);
       if (gone) await page.route(LIVE, (r) => r.abort());
+      if (when === 'slow') await page.route(LIVE, async (r) => { await sl(2000); await r.continue().catch(() => { }); });
       // every tenth of a second: is any of the page's players heard, and has its sound moved on?
       await page.evaluate(() => { const w = window as any, at = new Map<HTMLAudioElement, number>(); w.__gaps = []; w.__late = []; w.__both = []; let since = 0, due = Date.now() + 100;
         setInterval(() => { const l = Date.now() - due; if (l > 200) w.__late.push([Date.now(), l]); due = Date.now() + 100; let heard = false; const loud: number[] = []; for (const a of w.__played as Set<HTMLAudioElement>) { if (!a.paused && !a.muted && a.volume > 0 && a.playbackRate >= .5 && a.currentTime !== at.get(a)) { heard = true; loud.push(a.volume); } at.set(a, a.currentTime); }

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4y4** [DONE: by a2, b1ec89404] (owner, 29 Dec ~20:20): So: Simple Now Playing on a wide screen: columns side by side (about three: song, Up next, lyrics and the rest), each scrolling by itself, instead of one long scroll. List what Full has that Simple lacks and add it. A radio button nobody asked for stands beside Up next: explain it with words or take it out. A mockup first. Pictures: docs/private/asks-2026-12-29/80, 81, 83
 - [x] **5a5** [DONE: by a2, b1ec89404] (owner, 31 Dec ~10:32): So: Found by a2 on the test phone, not asked by the owner: the app could stop at its start with an error page, when a cover was shown while old saved pictures were being cleaned up. It should never stop there.
 - [x] **5a4** [DONE: by a2, website 31 Dec 12:27 (cd47cb408), beta b149.125] (owner, 31 Dec ~09:44): So: Found by a2 in a test, not asked by the owner: after the server was away, the phone refuses a sign-in by itself for up to a minute, without asking the server again. It should ask as soon as somebody presses Sign in.
 - [x] **4y9** [DONE: by a2, f0e55442f on ui/living-sleeve, goes out with website and beta 149.125] (owner, 29 Dec ~20:21): So: Web Library: the first playlist's card uses its empty room (more of the next songs, or a smaller card). Playlists say they are from another account although nobody shared them: find out why, and show only what is true. Pictures: docs/private/asks-2026-12-29/86, 87

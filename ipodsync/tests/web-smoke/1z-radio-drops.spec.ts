@@ -31,7 +31,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await browser?.close(); line?.close(); station?.close(); await stopWeb(); fs.rmSync(data, { recursive: true, force: true }); });
 
 test.beforeEach(async () => {
-  said = []; station.heldUntil = 0;
+  said = []; station.heldUntil = 0; station.old = 10;
   const own = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB', baseURL: `http://127.0.0.1:${line.port}` }); page = await own.newPage();
   // (the player's own audio element is not on the page: remember each one that is told to play)
   await page.addInitScript(() => { const play = HTMLMediaElement.prototype.play; (window as any).__played = new Set(); HTMLMediaElement.prototype.play = function () { (window as any).__played.add(this); return play.call(this); };
@@ -84,10 +84,15 @@ test('how far behind the station the sound is', async () => {
   const s = await look(), behind = (Date.now() - station.joinedAt) / 1000 + 10 - s.at;
   console.log(`behind the station's own sound: ${behind.toFixed(1)} s, 10 s of it the cushion`); expect(behind).toBeLessThan(15);
 });
-for (const secs of [5, 10, 20])
+for (const secs of [5, 10, 15, 20, 30])
   test(`the station holds its sound back for ${secs} s`, async () => { test.setTimeout(150_000); const r = await listen(`station held ${secs} s`, secs + 25, () => held(secs)); if (secs < 8) within(r, 0); else soonBack(r, 1.5); if (secs === 20) await cause(/in the browser, \d+ s in: the station sent nothing for (1[5-9]|2\d)/); });
 test('the station freezes on this listener and answers a new one', async () => { test.setTimeout(150_000); within(await listen('station frozen', 25, () => station.freeze()), 0); });
 test('the station hangs up', async () => { test.setTimeout(150_000); within(await listen('station hung up', 25, () => station.hangUp()), 0); });
+// 4t6 (31 Dec): a station's line that stops again and again. Each stop took some of the sound in hand for good, until every next one was a silence
+const again = async (times: number, every: number, wrong: () => void) => { for (let i = 0; i < times; i++) { wrong(); await sl(every * 1000); } };
+test('the station ends every line after 8 s', async () => { test.setTimeout(180_000); within(await listen('ended every 8 s', 52, () => again(6, 8, () => station.hangUp())), 0); });
+test('the station pauses for 4 s again and again, and hands a new listener no old sound', async () => { test.setTimeout(180_000); within(await listen('paused every 9 s', 52, () => { station.old = 0; return again(5, 9, () => station.pause(4)); }), 0); });
+test('the station freezes again and again, and hands a new listener no old sound', async () => { test.setTimeout(180_000); within(await listen('frozen every 12 s', 55, () => { station.old = 0; return again(4, 12, () => station.freeze()); }), 0); });
 for (const secs of [5, 10, 20])
   test(`the line to FLACie is held back for ${secs} s`, async () => { test.setTimeout(150_000); const r = await listen(`line held ${secs} s`, secs + 25, () => line.hold(secs)); if (secs < 8) within(r, 0); else soonBack(r, 1.5); if (secs === 20) await cause(/: the line to the listener/); });
 test('the line dies without a word, a new one works (another network)', async () => { test.setTimeout(150_000); within(await listen('line dead', 30, () => line.die()), 1.5); });

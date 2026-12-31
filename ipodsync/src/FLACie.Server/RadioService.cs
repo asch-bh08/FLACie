@@ -194,7 +194,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     (LiveTape, LiveTape.Reader)? Rejoin(string user, string id, string player, double at, string? of, Action<string, double> say)
     {
         if (player.Length == 0 || !double.IsFinite(at) || !tapes.TryGetValue((user, id, player), out var t) || t.Tape.LeftAt is not null) return null;
-        return t.Tape.Rejoin(say, of is null ? t.Began + Math.Max(0, at) : t.Tape.HeardAt(of, at) ?? 0) is { } r ? (t.Tape, r) : null;
+        return t.Tape.Rejoin(say, of is null ? t.Tape.After(t.Began, at) : t.Tape.HeardAt(of, at) ?? 0) is { } r ? (t.Tape, r) : null;
     }
     /// <summary>[player] leaves the station at [pos] seconds for a song of its own; false when the station can't be kept for it.</summary>
     public bool Leave(UserSession s, string id, string player, double pos)

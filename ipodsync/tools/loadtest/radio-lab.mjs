@@ -9,6 +9,8 @@ export const freePort = () => new Promise((ok) => { const s = net.createServer()
 export class Station {
   /** What the station names at a second of its sound: "Artist - Song", or null while it has adverts. Not set: it names nothing at all. (4m7) */
   show = null;
+  /** The seconds of old sound a new listener is handed at once. */
+  old = 10;
   t0 = Date.now() - 20_000; heldUntil = 0; joins = 0; joinedAt = 0; on = new Set(); server = null; port = 0;
   /** [ffmpeg]: the program that makes the sound. [country]: where the station is; Search on the phone names only those of the phone's own country. [names]: more than one station, all with the same sound. */
   constructor(ffmpeg = 'ffmpeg', country = 'GB', names = ['Lab Drops FM']) {
@@ -20,7 +22,7 @@ export class Station {
   /** Bytes [from] to [to] of a sound that goes round and round. */
   piece(from, to) { const o = []; for (let a = from; a < to;) { const i = a % this.sound.length, n = Math.min(to - a, this.sound.length - i); o.push(this.sound.subarray(i, i + n)); a += n; } return Buffer.concat(o); }
   send(l) {
-    if (l.frozen || Date.now() < this.heldUntil) return;
+    if (l.frozen || Date.now() < Math.max(this.heldUntil, l.pausedUntil)) return;
     const to = this.now(); if (to > l.at) { l.res.write(l.named ? this.named(l, to) : this.piece(l.at, to)); l.at = to; }
   }
   /** The same sound with the station's words between it, after every 16000 bytes, as Icecast sends them; adverts marked as Bauer's stations do. */
@@ -43,12 +45,14 @@ export class Station {
       }
       this.joins++; this.joinedAt = Date.now(); const named = !!this.show && req.headers['icy-metadata'] === '1';
       res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-br': '128', ...(named ? { 'icy-metaint': String(PER) } : {}) }); res.flushHeaders();
-      const l = { res, at: Math.max(0, this.now() - 10 * PER), frozen: false, named, since: 0 }; this.on.add(l); req.on('close', () => this.on.delete(l)); this.send(l);
+      const l = { res, at: Math.max(0, this.now() - this.old * PER), frozen: false, pausedUntil: 0, named, since: 0 }; this.on.add(l); req.on('close', () => this.on.delete(l)); this.send(l);
     }).listen(this.port, '127.0.0.1');
     const t = setInterval(() => { for (const l of this.on) this.send(l); }, 100); this.server.on('close', () => clearInterval(t));
   }
   hold(secs) { this.heldUntil = Date.now() + secs * 1000; }
   freeze() { for (const l of this.on) l.frozen = true; }
+  /** Who listens now gets nothing for [secs], then all of it at once; a new listener is served meanwhile. */
+  pause(secs) { for (const l of this.on) l.pausedUntil = Date.now() + secs * 1000; }
   hangUp() { for (const l of this.on) l.res.destroy(); }
   close() { this.hangUp(); this.server.close(); this.server.closeAllConnections(); }
 }

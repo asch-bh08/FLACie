@@ -11,7 +11,7 @@ for (const go of [1, 2, 3, 4]) test(go + ' adverts after a station that names no
   await expect(async () => { await page.locator('.radio-find').fill(''); await page.locator('.radio-find').pressSequentially('lab stop'); await expect(play).toBeVisible({ timeout: 6000 }); }).toPass({ timeout: 40_000 });
   await play.click();
   const t0 = Date.now(); let key = ''; page.on('request', (r) => { const m = /radio\/live\/lab-gb-stop\?p=([^&]+)/.exec(r.url()); if (m) { key = m[1]; console.log('ASK', go, ((Date.now() - t0) / 1000).toFixed(1), r.url().slice(-70)); } });
-  const watch = setInterval(async () => { try { const r = await page.request.get(`/api/radio/live/lab-gb-stop/break?p=${key}`); console.log('BRK', go, ((Date.now() - t0) / 1000).toFixed(1), r.status(), (await r.text()).slice(0, 90), (await page.locator('.player .bar-text b').first().textContent({ timeout: 500 }))); } catch { } }, 2000); page.on('close', () => clearInterval(watch));
+  const watch = setInterval(async () => { try { const r = await page.request.get(`/api/radio/live/lab-gb-stop/waiting?p=${key}`); console.log('BRK', go, ((Date.now() - t0) / 1000).toFixed(1), r.status(), (await r.text()).slice(0, 90), (await page.locator('.player .bar-text b').first().textContent({ timeout: 500 }))); } catch { } }, 2000); page.on('close', () => clearInterval(watch));
   const bar = page.locator('.player .bar-text'), badge = bar.locator('.ad-break');
   await expect(badge).toContainText('Ad break', { timeout: 60_000 });
   // the adverts are over: the station itself, no advert said

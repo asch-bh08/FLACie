@@ -16,6 +16,11 @@ class ForYouMixesTest {
         assertEquals(0.12556746043264866, ForYouMixes.noise("dreamer|livin joy", 20443, "discover"), 1e-12)
         assertEquals(0.8426771515514702, ForYouMixes.noise("sigur rós", 20500, "genre:rock"), 1e-12)
     }
+    /** The processor time this thread has used, ns: with a release building beside the test the clock said 8 s for work of under one (31 Dec). */
+    private fun spent(): Long {
+        val bean = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
+        return Class.forName("java.lang.management.ThreadMXBean").getMethod("getCurrentThreadCpuTime").invoke(bean) as Long
+    }
     @Test fun fourteenThousandSongsAreMixedInAMoment() {
         // (made off the screen's thread once a day, when there is no server to ask; the bound is wide, for a busy test machine)
         val tags = listOf("Rock", "Hip-Hop", "Rap", "Trance", "Pop", "Indie Rock", "Jazz", "")
@@ -23,7 +28,7 @@ class ForYouMixesTest {
         val lib = List(14_000) { one.copy(path = "p$it", title = "Song $it", artist = "Artist ${it % 1500}", album = "Album ${it % 3000}", albumArtist = "Artist ${it % 1500}", genre = tags[it % 1500 % tags.size], year = 1980 + it % 40) }
         val plays = lib.filterIndexed { i, _ -> i % 9 == 0 }.associate { it.path to 1 + it.title.length % 5 }
         ForYouMixes.build(lib, plays, emptyList(), emptyList(), 20442)
-        val t = System.nanoTime(); val got = ForYouMixes.build(lib, plays, emptyList(), lib.take(40).map { it.path }, 20443); val ms = (System.nanoTime() - t) / 1_000_000
+        val t = spent(); val got = ForYouMixes.build(lib, plays, emptyList(), lib.take(40).map { it.path }, 20443); val ms = (spent() - t) / 1_000_000
         println("14,000 songs mixed in $ms ms"); assertTrue("$ms ms", ms < 3000); assertTrue(got.size >= 10)
     }
     @Test fun thePhoneMakesTheSameMixesAsTheWeb() {

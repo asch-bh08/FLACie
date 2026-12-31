@@ -3,27 +3,27 @@
   {
    "name": "Every song row, card and queue row has one label",
    "web": "1z-row-label.spec.ts at PC and phone width; song rows, cards and queue rows seen",
-   "phone": null
+   "phone": "EverySongListHasTheLabelTest (RowLabelTest.kt) + SongTagUiTest + SongLabelsTest"
   },
   {
    "name": "A song not in the library says its state, no Jellyfin logo",
    "web": "SongLabelsTests (12 pass): a song not in the library has no library mark but its state",
-   "phone": null
+   "phone": "SongLabelsTest.a_song_that_is_not_in_the_library_has_no_library_mark_but_its_state"
   },
   {
    "name": "Now Playing: the same one label",
-   "web": null,
-   "phone": null
+   "web": "1w-np-quality-row.spec.ts: the source mark level with the quality chip at every size",
+   "phone": "Test phone 31 Dec: Now Playing shows one label, HI-RES 24-BIT / 96.0 KHZ, the same mark as in the rows"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "One label per row at 1440 and 390, left out at 320 so the name fits; the layout check finds nothing new",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "Looked at the rows, the player bar and the album page at three sizes, 31 Dec",
+   "phone": "Looked at Songs and Now Playing on the test phone, 31 Dec: one label per row, one on Now Playing"
   }
  ]
 }

@@ -73,7 +73,7 @@ class AccountSync(private val app: App) {
         val mine = Any(); asking = mine
         run("Signing in…") { try {
             val body = JSONObject().put("Username", user).put("Pw", password)
-            val (code, text) = http("POST", "$base/Users/AuthenticateByName", null, body.toString())
+            val (code, text) = http("POST", "$base/Users/AuthenticateByName", null, body.toString(), pressed = true)
             if (code == 401) throw IOException("Wrong username or password")
             if (code !in 200..299) throw IOException("HTTP $code")
             synchronized(this) { if (asking !== mine) return@run; asking = null }
@@ -89,10 +89,10 @@ class AccountSync(private val app: App) {
         qcJob = scope.launch {
             try {
                 busy = true; status = "Asking the server for a code…"
-                val (ec, et) = http("GET", "$base/QuickConnect/Enabled", null, null)
+                val (ec, et) = http("GET", "$base/QuickConnect/Enabled", null, null, pressed = true)
                 if (ec !in 200..299) throw IOException("Can't reach server (HTTP $ec)")
                 if (!et.trim().equals("true", true)) throw IOException("Quick Connect is turned off on this server. Sign in with a password instead.")
-                val (ic, it) = http("POST", "$base/QuickConnect/Initiate", null, null)
+                val (ic, it) = http("POST", "$base/QuickConnect/Initiate", null, null, pressed = true)
                 if (ic !in 200..299) throw IOException("HTTP $ic")
                 val init = JSONObject(it)
                 val secret = init.getString("Secret")
@@ -808,10 +808,11 @@ class AccountSync(private val app: App) {
         "MediaBrowser Client=\"$CLIENT\", Device=\"${android.os.Build.MODEL.replace("\"", "")}\", DeviceId=\"${prefs.deviceId}\", Version=\"$VERSION\"" +
             (token?.let { ", Token=\"$it\"" } ?: "")
 
-    /** Every request to the Jellyfin server goes through the one gate ([JellyfinNet]): shared slots, back-off on 5xx/429 (GET only, twice at most), a breaker. */
-    private suspend fun http(method: String, url: String, token: String?, body: String?): Pair<Int, String> {
+    /** Every request to the Jellyfin server goes through the one gate ([JellyfinNet]): shared slots, back-off on 5xx/429 (GET only, twice at most), a breaker.
+     *  [pressed]: a sign-in somebody waits for is really asked, also just after the server was away (5a4). */
+    private suspend fun http(method: String, url: String, token: String?, body: String?, pressed: Boolean = false): Pair<Int, String> {
         val headers = mapOf("Authorization" to authHeader(token))
-        val prio = if (kotlin.coroutines.coroutineContext[BackgroundWork.Key] != null) Priority.BACKGROUND else Priority.VISIBLE
+        val prio = if (pressed) Priority.PLAYING else if (kotlin.coroutines.coroutineContext[BackgroundWork.Key] != null) Priority.BACKGROUND else Priority.VISIBLE
         val r = if (method == "GET") JellyfinNet.gate.execute(GateRequest("GET", url, headers, kind = "account"), prio)
         else JellyfinNet.send(method, url, headers, body?.toByteArray(Charsets.UTF_8), if (body != null) "application/json" else null, prio, "account")
         return r.code to r.text

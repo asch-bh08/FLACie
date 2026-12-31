@@ -28,6 +28,13 @@ class MissingPlacesTest {
         assertEquals(have, wholeAlbum(have, listOf(c(1, "Give Life Back to Music"))) { null })
     }
 
+    /** 4w6: what the catalog says fills in the missing songs; the songs here keep their own numbers. */
+    @Test fun aSongHereIsNeverRenumberedByTheCatalog() {
+        val have = listOf(t(9, "Giorgio by Moroder").copy(discNo = 2))
+        val whole = wholeAlbum(have, listOf(c(1, "Give Life Back to Music"))) { s -> t(0, s.title).copy(path = "stream:" + s.title) }
+        assertEquals(listOf(1 to 1, 9 to 2), whole.map { it.trackNo to it.discNo })
+    }
+
     /** 4l0, 3h9: an album that is not in the library is a page like any other: its songs in the catalogue's order, a file of yours where you have it. */
     @Test fun anOnlineAlbumIsSongsThatPlay() {
         val album = WebCatalog.Album(1, "Daft Punk", "RAM - EP", null, 3, "2013")

@@ -454,6 +454,26 @@ public class GateTests
         }
     }
 
+    /// <summary>A Jellyfin that is away, and comes back.</summary>
+    sealed class Away : HttpMessageHandler
+    {
+        public bool Gone = true;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) => Gone ? throw new HttpRequestException("Connection refused")
+            : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"Code\":\"123456\",\"Secret\":\"s\"}") });
+    }
+
+    [Fact]
+    public async Task The_sign_in_code_is_asked_for_at_once_after_the_server_was_away()
+    {
+        var net = new Away(); var gate = new JellyfinGate(new GateOptions { BaseBackoff = TimeSpan.FromMilliseconds(1) });
+        var jf = new JellyfinClient(new HttpClient(net), "dev", gate: gate); var a = new JellyfinAccount("http://home.test", "u1", "Dad", "t");
+        for (var i = 0; i < 6; i++) await Assert.ThrowsAnyAsync<HttpRequestException>(() => jf.GetAsync(a, "/Items/" + i));
+        net.Gone = false;
+        await Assert.ThrowsAsync<JellyfinUnavailableException>(() => jf.GetAsync(a, "/Items/x"));   // (anything else still leaves it in peace)
+        Assert.Equal("123456", (await jf.QuickConnectStartAsync("http://home.test")).Code);
+        await jf.GetAsync(a, "/Items/x");   // and its answer opened the door for the rest
+    }
+
     [Fact]
     public async Task One_server_that_is_off_never_stops_another()
     {

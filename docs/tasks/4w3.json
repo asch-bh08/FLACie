@@ -1,0 +1,39 @@
+{
+ "parts": [
+  {
+   "name": "An album page no longer stops while songs come in",
+   "web": "ServiceStartTests.A_row_without_a_key_never_stops_the_page + 3u8-theme-colour.spec.ts",
+   "phone": "none: the fault was the web page's"
+  },
+  {
+   "name": "Its colours are the cover's",
+   "web": "3u8-theme-colour.spec.ts: album's own colour, bar keeps the song's, grey stays grey",
+   "phone": null
+  },
+  {
+   "name": "Near-same names are one album, missing songs shown",
+   "web": "AlbumRowsTests: Albums_that_are_one, editions, songs found whatever stands behind",
+   "phone": "AlbumGroupTest: albums_that_are_one, an_albums_songs_are_found"
+  },
+  {
+   "name": "Streaming and progress in the format label",
+   "web": "SongLabelsTests: Streaming and the download percent stand in the one label",
+   "phone": "SongLabelsTest: state of a song not in the library, the percent"
+  },
+  {
+   "name": "No network question from the browser",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Layout check of the album page at every width 300 to 2000: nothing new; pictures at 1440, 390 and 320 whole",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Looked at an album page at 1440, 390 and 320 on 31 Dec: colours from its cover, one label per song",
+   "phone": null
+  }
+ ]
+}

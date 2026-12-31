@@ -1,0 +1,39 @@
+{
+ "parts": [
+  {
+   "name": "The listening panel is whole, not a cut strip",
+   "web": "4v1-listen-window.spec.ts: whole on Home and a scrolled page, no cut button or text",
+   "phone": null
+  },
+  {
+   "name": "A panel under Search, as picked",
+   "web": "4v1-listen-window.spec.ts: opens right under Search",
+   "phone": null
+  },
+  {
+   "name": "Clear choice: microphone or the PC's sound",
+   "web": "Three named choices at the panel's top: Microphone, This computer, Hum it; the chosen one is lit",
+   "phone": null
+  },
+  {
+   "name": "It hears a tab or the computer",
+   "web": "Test: a shared tab playing a note is what gets sent (loud, over 1.5 s), the microphone is not asked",
+   "phone": null
+  },
+  {
+   "name": "Listening is visible",
+   "web": "The panel shows Listening, a moving line and Stop while it listens; seen at 1440, 390 and 320",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Spec 4v1-listen-window: whole and nothing cut at 1440, 1024, 390 and 320 on Home and a scrolled page",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Looked at in pictures at 1440, 390 and 320, 31 Dec",
+   "phone": null
+  }
+ ]
+}

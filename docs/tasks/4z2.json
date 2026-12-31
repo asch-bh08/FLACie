@@ -2,23 +2,24 @@
  "parts": [
   {
    "name": "A station stands there once, short English name and kind, its own logo without the name",
-   "web": null,
-   "phone": null
+   "web": "seen on Home's Radio at 1440x900: each station once, short name",
+   "phone": "seen on the test phone"
   },
   {
    "name": "The row under the half circle has its buttons and does not push the page down",
-   "web": null,
-   "phone": null
+   "web": "seen at 1440x900: its buttons under its name; 4v0-radio-home.spec.ts, GitHub's full round 52877005030 green",
+   "phone": "seen on the test phone: previous, next and the Radio page under it"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "release's layout check 31 Dec: every page at every width 300 to 2000, two heights, every player state, 0 new problems",
+   "phone": "Layout walk on the emulator, 31 Dec: green at every size, big text and wide"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "On the live website, 31 Dec 02:15 to 02:35, test account, beside the owner's pictures of before: each station once, its buttons on one row",
+   "phone": "Test phone (real library, live website), 31 Dec: Home's Radio, each station once with its picture and name, picture sent"
   }
- ]
+ ],
+ "done": true
 }

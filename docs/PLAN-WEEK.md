@@ -204,3 +204,8 @@ Nothing is tested or polished that is about to be replaced. Entries of one job a
 - **28 Dec 08:20, no helper agents while one account carries the work:** the limit went from 9 to 72 percent in 40 minutes with three of them running. Tests go to GitHub, HS-1 and the NUC instead.
 - **4m4, next step:** find what KISSTORY sends in a stretch without a song name (08:15 to 08:16, 88 s heard before the cover began: a presenter, jingles, or adverts it does not mark?). Log h.On and QuietFrom beside the sound. Tool: C:/wt/b121/ipodsync/tests/web-smoke/zz-adverts.mjs, 45 s songs.
 - **4t6, next step:** none of the real listens (56 minutes, two stations) had a silence over half a second once the station played, and it came back from adverts within 0.3 s. Left: the lab's 5 s hold as a break ends. No second player before a real listen shows it is needed.
+
+## Written at the end of 31 Dec, a2: website of 31 Dec and beta b149.124
+- Closed with that release: 4y6 4y1 4y2 4y3 4y5 4z0 4z1 4z2 4z9 5a0 5a2 5a3 4z5 4v0.
+- Open, with the part that is missing in its checklist: 4y7 (phone 1, 4), 4z4 (phone 1, 3), 4z3 (part 3), 4y9 (web 1, 4), 4v1, 4v2, 4v7, 4w2, 4w3.
+- Built and going out next, on work/a2-picks: 4y4 4y8 4l9 5a1 4x0 4x2 4x8 4t6 4w9 4z7 and part of 4t4.

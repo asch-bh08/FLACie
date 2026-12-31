@@ -15,7 +15,7 @@ class SavedFilesSpeedTest {
     private val n = 14_000
     private fun path(i: Int) = "http://server.test/Audio/%032x/stream?static=true".format(i)
     private fun ms(what: () -> Unit): Long { val t = System.nanoTime(); what(); return (System.nanoTime() - t) / 1_000_000 }
-    private fun until(done: () -> Boolean) { val end = System.currentTimeMillis() + 30_000; while (!done() && System.currentTimeMillis() < end) Thread.sleep(20); assertTrue(done()) }
+    private fun until(done: () -> Boolean) { val end = System.currentTimeMillis() + 30_000; while (!done() && System.currentTimeMillis() < end) Thread.sleep(250); assertTrue(done()) }
 
     @Test fun likesPlaylistsAndPlaysOfALargeLibrary() {
         val q = '"'

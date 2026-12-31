@@ -1301,6 +1301,8 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-col .track .dl-tag { margin-top: 0; white-space: nowrap; overflow: hidden; }
 .htri-col .track .pills, .htri-col .track .k-plus { display: none; }
 .htri-col .track-main { gap: 10px; }
+/* a window under 1280: the time takes only its own width, so the artist's name isn't cut */
+@media (min-width: 761px) and (max-width: 1279px) { .htri-col .track-time { width: auto; } .htri-col .track-main { gap: 8px; padding-right: 0; } .htri-col .track { gap: 2px; } }
 /* the songs that fit; Show all beside the heading opens the rest in the page (flacie.js marks them, 4a1) */
 .htri-sel ol.tracks > [data-over] { display: none; }
 /* songs that go with a short pick, down to the line the picks end on (4f0) */

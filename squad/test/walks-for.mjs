@@ -52,7 +52,7 @@ export const SCREENS = [
   [/\/player\/DjHelperUi\.kt$|\/playback\/DjAsk\w*\.kt$|\/library\/DjPlaylistEdits\.kt$/, 'dj-hold np-small dj-helper dial'],
   [/\/(player|playback)\/(Dj\w*|MicTurn|MicTiming|VoicePlay|PopLook)\.kt$/, 'dj dj-helper dj-hold'],
   [/\/(StationsUi|Stations|StationPlayer)\.kt$/, 'stations invites'],
-  [/\/(RadioUi|RadioTuner|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-places radio-drops sweep-radio'],
+  [/\/(RadioUi|RadioTuner|RadioUpNext|DabDial|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-places radio-drops sweep-radio'],
   [/\/(TogetherUi|JamUi|Jam)\.kt$/, 'jam-line sweep-jam'],
   [/\/(InviteUi|InviteLine|Invites|InvitePace)\.kt$/, 'invites sweep-jam'],
   [/\/library\/(ShareLinks|ListsLate)\.kt$|\/player\/SharedPageUi\.kt$/, 'share'],
@@ -65,6 +65,7 @@ export const SCREENS = [
   [/\/(Offline\w*|Download\w*|SmartDownload|OnPhone|DownloadsView)\.kt$|\/library\/offline\//, 'offline pages'],
   [/\/(SignalUi|Signal|WeakSignal|NextBuffer|StreamQuality|LosslessSwap|WebRetry|SyncRetry)\.kt$/, 'weak offline'],
   [/\/player\/(LoginUi|JellyfinMark|JellyfinSetup|IpodPicker)\.kt$|\/library\/Jellyfin(Auth|Discovery)\.kt$/, 'signin-steps first-tap first-songs'],
+  [/\/library\/(AccountSync|JellyfinGate|JellyfinNet)\.kt$/, 'signin-away signin-steps smoke'],
   [/\/(AccountUi|AccountCatcher|PermissionUi|PermissionPlan)\.kt$/, 'night phone-bits'],
   [/\/player\/SettingsUi\.kt$/, 'offline night a11y'],
   [/\/playback\/(CarActions|CarRadio|PlaybackService)\.kt$/, 'radio-places car'],   // the buttons on the notification

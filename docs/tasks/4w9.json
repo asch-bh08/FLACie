@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "Downloads, swaps and lyrics timing wait while someone plays; Jellyfin refreshed once for many",
+   "web": "UpgradeWorkerTests and UpgradeLosslessTests: no swap while someone plays; one refresh for many. 4343 unit tests passed, run 52907559349",
+   "phone": null
+  },
+  {
+   "name": "A swapped song plays by its new id at once",
+   "web": "LibraryTaggedCopyTests: the queue's old id is answered with the swapped copy; passed, run 52907559349",
+   "phone": null
+  },
+  {
+   "name": "Each press on play is logged with what it waited for",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

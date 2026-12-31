@@ -2,23 +2,24 @@
  "parts": [
   {
    "name": "The first playlist's card uses its room",
-   "web": null,
-   "phone": null
+   "web": "At 1440 the card names the next three songs under its buttons, at 1600 beside them; pictures of 31 Dec from the next release",
+   "phone": "seen on the test phone: cover, name and buttons fill the card"
   },
   {
    "name": "A playlist names another account only when it was shared",
-   "web": null,
-   "phone": null
+   "web": "3d2-public-playlists.spec.ts, GitHub's full round 52877005030 green",
+   "phone": "Test phone (real library, live website), 31 Dec: Library and a playlist name no other account"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "release's layout check 31 Dec: every page at every width 300 to 2000, two heights, every player state, 0 new problems",
+   "phone": "Layout walk on the emulator, 31 Dec: green at every size, big text and wide"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "Library looked at on 31 Dec at 1440 and beside the live version, which leaves that room empty",
+   "phone": "Test phone (real library, live website), 31 Dec: Library's first card seen: four covers, name, first song and buttons fill it, picture sent"
   }
- ]
+ ],
+ "done": true
 }

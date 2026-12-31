@@ -75,7 +75,12 @@ public sealed class FilmWatch(JellyfinClient jf)
     public static bool? Watching(JsonNode? sessions) => sessions is not JsonArray list ? null
         : list.Any(s => (s as JsonObject)?["NowPlayingItem"] is JsonObject o && ((string?)o["MediaType"] is { Length: > 0 } m ? m == "Video" : (string?)o["Type"] is not ("Audio" or "AudioBook")));
 
-    public async Task<bool?> PlayingAsync(IReadOnlyList<UserSession> people, CancellationToken ct)
+    /// <summary>Music is playing, not paused, on one of Jellyfin's [sessions]; null when this is not a list of sessions.</summary>
+    public static bool? Listening(JsonNode? sessions) => sessions is not JsonArray list ? null
+        : list.Any(s => (s as JsonObject)?["NowPlayingItem"] is JsonObject o && ((string?)o["MediaType"] ?? (string?)o["Type"]) is "Audio" or "AudioBook" && (bool?)s["PlayState"]?["IsPaused"] != true);
+
+    /// <summary>[what] is looked for in each list of sessions: a film or video unless said otherwise.</summary>
+    public async Task<bool?> PlayingAsync(IReadOnlyList<UserSession> people, CancellationToken ct, Func<JsonNode?, bool?>? what = null)
     {
         var due = DateTime.UtcNow - adminsAt > AskAdmins;
         using var prio = JellyfinGate.Use(GatePriority.Background);
@@ -94,7 +99,7 @@ public sealed class FilmWatch(JellyfinClient jf)
             foreach (var p in ask)
                 try
                 {
-                    if (Watching(await jf.GetAsync(p.Jellyfin!, "/Sessions", ct)) is not { } w) { missed = true; continue; }
+                    if ((what ?? Watching)(await jf.GetAsync(p.Jellyfin!, "/Sessions", ct)) is not { } w) { missed = true; continue; }
                     if (w) return true;
                     answered = true;
                 }
@@ -104,6 +109,34 @@ public sealed class FilmWatch(JellyfinClient jf)
             if (missed || !answered) all = null;
         }
         return all;
+    }
+}
+
+/// <summary>
+/// The phone and Jellyfin's own players play straight from Jellyfin, past this server, so swaps, downloads and lyrics timing did not wait for them (4w9).
+/// Jellyfin's sessions are asked often enough that <see cref="PlaybackActivity.Busy"/> stays true while music plays on one.
+/// </summary>
+public sealed class ListenWatch(SessionStore sessions, JellyfinClient jf, PlaybackActivity activity) : BackgroundService
+{
+    public static readonly TimeSpan Every = TimeSpan.FromSeconds(20);   // (under PlaybackActivity.Recent)
+    readonly FilmWatch ask = new(jf);
+
+    public async Task LookAsync(IReadOnlyList<UserSession> people, CancellationToken ct)
+    {
+        if (await ask.PlayingAsync(people, ct, FilmWatch.Listening) == true) activity.Heartbeat();
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                try { await LookAsync(sessions.Active.ToList(), stop); } catch (Exception e) when (e is not OperationCanceledException) { }
+                await Task.Delay(Every, stop);
+            }
+        }
+        catch (OperationCanceledException) { }
     }
 }
 

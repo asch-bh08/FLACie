@@ -33,9 +33,11 @@ test('4i0: the three columns of a wide Home end on one line, and Play is there o
   for (const [w, h] of [[1280, 800], [1440, 900], [1280, 720]]) {
     await page.setViewportSize({ width: w, height: h }); await page.locator('.htri-dial').waitFor();
     await page.evaluate(() => { document.querySelector('.htri-mid .htri-rest')?.remove(); const l = document.querySelector('.htri-sel > ol.tracks')!; while (l.children.length > 4) l.lastElementChild!.remove(); });
-    await page.waitForTimeout(900); const a = await ends(page); expect(a.rows, `${w}x${h}`).toBe(4); expect(a.over, `${w}x${h}: ${JSON.stringify(a)}`).toBeLessThanOrEqual(0);
+    await page.waitForTimeout(900); const a = await ends(page); expect(a.rows, `${w}x${h}`).toBeGreaterThanOrEqual(3); expect(a.rows, `${w}x${h}`).toBeLessThanOrEqual(4);   // (what was dealt may be three)
+    expect(a.over, `${w}x${h}: ${JSON.stringify(a)}`).toBeLessThanOrEqual(0);
   }
   await page.goto('/'); await expect(page.locator('.htri-acts.under .htri-shuf')).toBeVisible({ timeout: 20_000 });   // (the list was cut by hand)
   await page.setViewportSize({ width: 1440, height: 900 }); await page.locator('.htri-dial .odial-play').click(); await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.locator('.np')).toBeVisible(); await page.waitForTimeout(1000); await page.keyboard.press('Escape'); await expect(page.locator('.np')).toHaveCount(0, { timeout: 15_000 });   // (Play opens the player over the page)
   await page.setViewportSize({ width: 390, height: 844 }); await expect(page.locator('.odial-play-mark')).toBeVisible();
 });

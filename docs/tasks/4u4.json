@@ -1,0 +1,39 @@
+{
+ "parts": [
+  {
+   "name": "Liked songs: the newest like first",
+   "web": "FavoriteSyncTests.The_newest_like_comes_first_however_the_list_is_kept",
+   "phone": "FavoriteSyncTest.kt: the newest like first and one without a time last"
+  },
+  {
+   "name": "Likes from before the date go below",
+   "web": "FavoriteSyncTests.The_newest_like_comes_first: one without a time stands last",
+   "phone": "FavoriteSyncTest.kt: one without a time last"
+  },
+  {
+   "name": "A like counts for every copy of the song",
+   "web": "FavouriteCopiesTests: a like from another copy counts for Autoplay and the DJ",
+   "phone": "FavoriteMatchTest.a_like_given_to_another_copy_counts_for_the_one_in_the_library"
+  },
+  {
+   "name": "Clean-up removes only copied likes never played",
+   "web": "FavouriteCopiesTests: copies go, own and played hearts stay, removals marked",
+   "phone": "none: the clean-up is the server's"
+  },
+  {
+   "name": "The copied likes are out on the server (owner's press)",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

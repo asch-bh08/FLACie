@@ -2,23 +2,24 @@
  "parts": [
   {
    "name": "The half circle and its covers grow until they fill the middle, on Quick picks and on Radio",
-   "web": null,
-   "phone": null
+   "web": "seen from 1280x720 to 2560x1300 on Quick picks and Radio",
+   "phone": "seen on the test phone and at 900 dp"
   },
   {
    "name": "The side columns use their width: larger covers, even gaps, no empty room between the three parts",
-   "web": null,
-   "phone": null
+   "web": "seen from 1280x720 to 2560x1300, no hole in 3 deals",
+   "phone": "seen at 900 dp: both columns used, the picks one sliding row"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "release's layout check 31 Dec: every page at every width 300 to 2000, two heights, every player state, 0 new problems",
+   "phone": "Layout walk on the emulator, 31 Dec: green at every size, big text and wide"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "On the live website, 31 Dec 02:15 to 02:35, test account, beside the owner's pictures of before: Radio in the half circle",
+   "phone": "Test phone (real library, live website), 31 Dec: Home's half circle fills the middle on Playlists and Radio, picture sent"
   }
- ]
+ ],
+ "done": true
 }

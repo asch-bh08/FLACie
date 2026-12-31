@@ -1,6 +1,9 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
 // 4z7: what is dragged past its end gives a little and springs back to where it was; a seek past the end still seeks to the end.
+// (the stations near you: the test catalog has six for the United Kingdom, one for America)
+test.use({ locale: 'en-GB' });
+
 async function signIn(page: Page, w = 1440, h = 900) {
   await page.setViewportSize({ width: w, height: h });
   await page.goto('/login');

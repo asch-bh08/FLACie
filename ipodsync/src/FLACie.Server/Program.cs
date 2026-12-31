@@ -187,6 +187,7 @@ builder.Services.AddHostedService<PreMatchService>();
 builder.Services.AddSingleton(sp => InfoService.Current = new InfoService(sp.GetRequiredService<JellyfinClient>(), sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<DownloadLog>()));
 builder.Services.AddSingleton<FormatIndex>();
 builder.Services.AddSingleton<PlaybackActivity>();
+builder.Services.AddHostedService<ListenWatch>();   // music playing straight from Jellyfin counts too (4w9)
 // the start of the next few songs, so Next starts at once (SongHeadCache)
 builder.Services.AddSingleton<SongHeadCache>();
 builder.Services.AddHostedService<MemoryKeeper>();

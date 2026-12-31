@@ -174,6 +174,18 @@ public class PlayerListenTests : IDisposable
         Assert.Contains(p.AutoplayNext, t => t.Path == "/m/98.flac");
     }
 
+    // 31 Dec: a list of suggestions begun before the dislike and ready after it brought the song back
+    [Fact] public async Task A_list_begun_before_the_dislike_does_not_bring_the_song_back()
+    {
+        var p = Player(); p.SetLibrary(() => new Library([T(98), T(99)]));
+        using var began = new ManualResetEventSlim(); using var go = new ManualResetEventSlim(); var hold = false;
+        p.SetRelated(_ => { if (hold) { began.Set(); go.Wait(5000); } return [T(98), T(99)]; });
+        await p.Play(Songs(0, 1), 0); hold = true;
+        var late = Task.Run(() => p.LoadAutoplayAsync()); Assert.True(began.Wait(5000));
+        await p.Dislike("/m/99.flac"); go.Set(); await late;
+        Assert.DoesNotContain(p.AutoplayNext, t => t.Path == "/m/99.flac"); Assert.Contains(p.AutoplayNext, t => t.Path == "/m/98.flac");
+    }
+
     [Fact] public async Task A_listening_log_that_fails_never_stops_the_next_song_or_the_stop()
     {
         var p = Player();

@@ -2,18 +2,19 @@
  "parts": [
   {
    "name": "A song already heard from this queue does not come again by itself",
-   "web": null,
-   "phone": null
+   "web": "PressedSongTests: a pressed song does not come again by itself, GitHub's full round 52877005030 green",
+   "phone": "PressedSongTest: a pressed song does not come again by itself, GitHub's full round 52877005030 green"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "release's layout check 31 Dec: every page at every width 300 to 2000, two heights, every player state, 0 new problems",
+   "phone": "Layout walk on the emulator, 31 Dec: green at every size, big text and wide"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "Seen 31 Dec: song 5 pressed, then 1, then on: Up next goes 2 3 4 6 7 8, song 5 stands under Played",
+   "phone": "Test phone (real library, live website), 31 Dec: the song already heard did not come again in Up next"
   }
- ]
+ ],
+ "done": true
 }

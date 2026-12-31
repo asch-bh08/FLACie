@@ -130,6 +130,9 @@ interface StorageInfo {
     fun totalBytes(): Long
 }
 
+/** The files oldest first, each one's date read once: a picture shown meanwhile gets a new date, and a sort that saw two dates for one file stopped the app at its start (31 Dec). */
+fun List<File>.oldestFirst(): List<File> = map { it to it.lastModified() }.sortedBy { it.second }.map { it.first }
+
 /** F3: the saved row tiles stay under a size cap (default 100 MB): over it, the oldest are deleted first until they fit. */
 object TileCap {
     const val DEFAULT_BYTES = 100L * 1024 * 1024
@@ -138,7 +141,7 @@ object TileCap {
     fun trim(tiles: List<File>, cap: Long): List<File> {
         var total = tiles.sumOf { it.length() }
         val out = ArrayList<File>()
-        for (f in tiles.sortedBy { it.lastModified() }) {
+        for (f in tiles.oldestFirst()) {
             if (total <= cap) break
             val len = f.length()
             if (f.delete()) { total -= len; out += f }
@@ -173,7 +176,7 @@ object CacheEvictor {
         val goal = short + (maxOf((info.totalBytes() * MIN_FREE_FRACTION).toLong(), MIN_FREE_BYTES) / 20)
         var freed = 0L
         val out = ArrayList<File>()
-        for (f in files.sortedBy { it.lastModified() }) {
+        for (f in files.oldestFirst()) {
             if (freed >= goal) break
             if (now - f.lastModified() < PROTECT_MS) break   // sorted oldest first: everything after this is newer still
             val len = f.length()

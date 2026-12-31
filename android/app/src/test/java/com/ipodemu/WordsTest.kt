@@ -25,6 +25,9 @@ class WordsTest {
     // an import's own page and a version that was just kept are about files, as on the web
     private val ABOUT_FILES = listOf("ImportUi.kt", "MakeVersionUi.kt")
 
+    // the DJ's command is called "undo" there, nobody reads it (4q8)
+    private val COMMANDS = listOf("DjUndo.kt", "PlayerController.kt")
+
     private fun wrong(text: String) = rules.firstOrNull { it.second.containsMatchIn(text) }?.first
 
     @Test fun the_rules_catch_the_old_words() {
@@ -36,7 +39,7 @@ class WordsTest {
         val src = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
         val found = src.walk().filter { it.extension == "kt" }.flatMap { f ->
             f.readLines().asSequence().filterNot { it.trimStart().startsWith("/") || it.trimStart().startsWith("*") }.flatMapIndexed { i, line ->
-                Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(line).mapNotNull { m -> wrong(m.groupValues[1])?.takeUnless { r -> r == LABEL && f.name in ABOUT_FILES }?.let { "${f.name}:${i + 1} \"${m.groupValues[1]}\": $it" } }
+                Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(line).mapNotNull { m -> wrong(m.groupValues[1])?.takeUnless { r -> r == LABEL && f.name in ABOUT_FILES }?.takeUnless { m.groupValues[1] == "undo" && f.name in COMMANDS }?.let { "${f.name}:${i + 1} \"${m.groupValues[1]}\": $it" } }
             }
         }.toList()
         assertEquals("", found.joinToString("\n"))

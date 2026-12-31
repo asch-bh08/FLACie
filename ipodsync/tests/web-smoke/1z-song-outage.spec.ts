@@ -44,3 +44,22 @@ test('a song pressed just after Jellyfin failed for a few seconds starts at once
   // and it is the song pressed, not one further down the queue reached by silent skips
   await expect(page.locator('.player')).toContainText(await rows.nth(2).locator('.track-title').innerText());
 });
+
+// 5a4: the failures of an outage closed the door for a sign-in too, for up to a minute after Jellyfin was back
+test('a sign-in pressed just after Jellyfin was away is asked at once', async ({ page, request, browser }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  await page.goto('/songs'); await page.locator('[data-song]').nth(7).waitFor();
+  const songs = await page.locator('[data-song]').evaluateAll((l) => [...new Set(l.map((e) => (e as HTMLElement).dataset.song!))].slice(0, 8));
+  await request.get(`${MOCK}/__outage?ms=60000`);
+  // eight songs fail, more than the door bears
+  const said = await page.evaluate((l) => Promise.all(l.map((p) => fetch(`/stream?p=${encodeURIComponent(p)}`).then((r) => r.status))), songs);
+  console.log(`while it was away: ${said.join(' ')}`);
+  expect(said.every((c) => c >= 500)).toBe(true);
+  await request.get(`${MOCK}/__outage?ms=0`);
+  const ctx = await browser.newContext(), fresh = await ctx.newPage();
+  const t0 = Date.now(); await signIn(fresh);
+  console.log(`signed in ${Date.now() - t0} ms after it was back`);
+  await expect(fresh).not.toHaveURL(/\/login/);
+  await ctx.close();
+});

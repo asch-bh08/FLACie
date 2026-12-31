@@ -1,0 +1,34 @@
+{
+ "parts": [
+  {
+   "name": "Your words shown live as you say them",
+   "web": "1z-talk-bar.spec.ts: the words appear while the stand-in recogniser hears them",
+   "phone": "TalkBarTest.yoursWhileYouTalkThenTheAnswer"
+  },
+  {
+   "name": "Then what the DJ says, then it closes",
+   "web": "1z-talk-bar.spec.ts: the DJ answers in the same place, then it closes",
+   "phone": "TalkBarTest: yoursWhileYouTalkThenTheAnswer, aNewTurnDropsTheLastAnswer"
+  },
+  {
+   "name": "Stands in the player bar as picked (4w8)",
+   "web": "1z-talk-bar.spec.ts: PC, narrow and phone width, between the buttons",
+   "phone": null
+  },
+  {
+   "name": "Heard with a real voice",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "Spec 1z-talk-bar: 1900 to 320 wide, a narrow window puts the words above the bar; nothing cut or moved",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Looked at the words in the bar at 1440, 1000, 390 and 320, 31 Dec",
+   "phone": null
+  }
+ ]
+}

@@ -41,7 +41,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 700]] as const) {
     await uncut(page, '.htri-station b, .htri-station small, .htri-list-bar .htri-sel-text .htri-title');
     // nothing lies over anything: name, buttons and list are clear of the half circle
     const low = await tri.locator('.odial-stage').evaluate(e => e.getBoundingClientRect().bottom), head = await tri.locator('.htri-list-bar .htri-sel-text').evaluate(e => e.getBoundingClientRect().top);
-    expect(head).toBeGreaterThanOrEqual(low - 2);
+    if (width <= 760) expect(head).toBeGreaterThanOrEqual(low - 2);   // (wider: the name stands over the stations, beside the half circle, 4y8)
     // name and line start at the same edge, over the stations (4y8)
     const mids = await tri.locator('.htri-list-bar .htri-sel-text > :is(.htri-title, small)').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return r.left; }));
     expect(Math.max(...mids) - Math.min(...mids)).toBeLessThan(3);

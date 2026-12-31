@@ -852,8 +852,8 @@ private fun rememberWaveShape(t: Track): State<IntArray?> {
 
 /** 10 seconds back or on, in the row of the big buttons (Simple, 4y4). */
 @Composable
-private fun SleeveJump(secs: Int, k: Float, onClick: () -> Unit) = Box(
-    Modifier.lively().size((40 * k.coerceAtMost(1f)).dp, 48.dp).clip(RoundedCornerShape(12.dp))
+private fun SleeveJump(secs: Int, onClick: () -> Unit) = Box(
+    Modifier.lively().size(44.dp, 48.dp).clip(RoundedCornerShape(12.dp))
         .semantics { contentDescription = if (secs < 0) "Back 10 seconds" else "Forward 10 seconds"; role = Role.Button }.clickable(onClick = onClick),
     contentAlignment = Alignment.Center,
 ) { KitTxt(if (secs < 0) "−10" else "+10", KitStyle.SMALL, ipod = 14f, color = Ink, weight = FontWeight.Bold) }
@@ -869,8 +869,12 @@ internal fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifi
     BoxWithConstraints(modifier.fillMaxWidth().widthIn(max = 520.dp)) {
         // fixed sizes from design/tokens.json, the web's too (owner, 29 Nov: the phone's shuffle was a stretched bar, the web's a square: "ONE APP");
         // only a screen too narrow for the five shrinks them all together
-        val base = Kit.transport(!big, short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < KitTokens.SHORT_BELOW_H)
-        val need = (base.toggleW * 2 + base.skipW * 2 + base.playW).value + 4 * 10f + (if (jumps) 2 * 50f else 0f)
+        val own = Kit.transport(!big, short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < KitTokens.SHORT_BELOW_H)
+        fun five(t: TransportSizes) = (t.toggleW * 2 + t.skipW * 2 + t.playW).value
+        // seven in the row: in the largest of the shared sizes that leaves each a finger's width; a phone too narrow for that has the 10 seconds under the five (4y4)
+        val seven = if (jumps) listOf(own, KitTokens.transportTight, KitTokens.transportShort).firstOrNull { five(it) + 2 * 44f + 6 * 4f <= maxWidth.value } else null
+        val base = seven ?: own
+        val need = five(base) + (if (seven != null) 2 * 44f + 6 * 4f else 4 * 10f)
         // [tall] > 1 when the Up next line isn't there: the buttons take its room, taller always, wider as far as the row allows (owner, 6 Dec)
         val kw = (maxWidth.value / need).coerceAtMost(tall)
         val kh = if (tall > 1f) tall else kw
@@ -885,11 +889,11 @@ internal fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifi
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !noOrder, p, ts.toggleH.value * k, ts.icon, usable = !noOrder) { app.shuffleTap() } }
-            if (jumps) SleeveJump(-10, kw) { app.player.skipBy(-10_000L) }
+            if (seven != null) SleeveJump(-10) { app.player.skipBy(-10_000L) }
             Box(if (onStation) Modifier.graphicsLayer { alpha = .4f } else Modifier) { SleevePillButton(Glyph.PREV, "Previous", p, sized = ts, k = k) { app.player.prev() } }
             SleevePlay(snap.playing, p, focus = true, sized = ts, k = k) { app.player.toggle() }
             SleevePillButton(Glyph.NEXT, if (onStation) "Ask to skip" else "Next", p, sized = ts, k = k) { app.player.next() }
-            if (jumps) SleeveJump(10, kw) { app.player.skipBy(10_000L) }
+            if (seven != null) SleeveJump(10) { app.player.skipBy(10_000L) }
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) {
                 SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !noOrder, p, ts.toggleH.value * k, ts.icon, usable = !noOrder) { repeatTap(app) }
             }
@@ -897,7 +901,7 @@ internal fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifi
         // an audiobook, a podcast or a long item, or a changed speed: back 10 / forward 10 under the play row (owner, 19 Dec, 3c1: "…"), as the web's (it had only the
         // screen reader's actions; found in the 19 Dec audit, 3b5)
         val t = snap.track
-        if (!jumps && t != null && !com.ipodemu.library.LiveRadio.isLive(t) && com.ipodemu.playback.SpeedPolicy.showLongItemControls(t.genre, t.durationMs, snap.speed))
+        if (seven == null && t != null && !com.ipodemu.library.LiveRadio.isLive(t) && (jumps || com.ipodemu.playback.SpeedPolicy.showLongItemControls(t.genre, t.durationMs, snap.speed)))
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallButton("−10 s", { app.player.skipBy(-10_000L) }, Modifier.semantics { contentDescription = "Back 10 seconds" })
                 SmallButton("+10 s", { app.player.skipBy(10_000L) }, Modifier.semantics { contentDescription = "Forward 10 seconds" })

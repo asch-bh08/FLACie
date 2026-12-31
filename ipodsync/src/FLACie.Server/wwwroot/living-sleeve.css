@@ -2001,7 +2001,7 @@ body.np-open .dj-bar { display: none; }
 .np-s-queue > *, .np-s-side > *, .np-s-parts > * { flex: none; }
 .np-s-go { display: flex; flex-wrap: wrap; gap: 6px; }
 .np-s-go button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; cursor: pointer; }
-.ls .np-s .np-s-auto { min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; white-space: nowrap; cursor: pointer; }
+.ls .np-s .np-s-auto { min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; cursor: pointer; }
 .ls .np-s .np-s-auto.on { background: var(--np-accent); color: #1a120c; }
 .np-s-jump { flex: none; min-width: 40px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 650 14px/1 Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; }
 .np-s-vol { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }

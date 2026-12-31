@@ -146,8 +146,8 @@ test('going back during the adverts says Ad break and gives the song back', asyn
   await expect(notice).toContainText('Back', { timeout: 20_000 });
 });
 
-// Home shows the station's own logo, and the song on air with its cover, never a blank note (17 Dec, 2a2)
-test('Home shows the station playing with its logo', async ({ page }) => {
+// the bar on Home shows the station's own logo, and the song on air with its cover, never a blank note (17 Dec, 2a2)
+test('on Home the bar shows the station playing with its logo', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
@@ -156,9 +156,9 @@ test('Home shows the station playing with its logo', async ({ page }) => {
   await expect(page.locator('section.player')).toBeVisible({ timeout: 20_000 });
   await page.locator('a[href="/"]').first().click();
   await setupDone(page);   // Home's top waits for the setup guide's Done
-  // (a new account's Home has the cover behind the title, one with plays has the card beside the dial as well)
-  await expect(page.locator('.odial-mid .cover-station').first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('.odial-mid .cover-ph')).toHaveCount(0);
+  // (Home itself shows what is picked, not what plays, 4y8: the bar carries the station)
+  await expect(page.locator('section.player .cover-station').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('section.player .cover-ph')).toHaveCount(0);
   await page.waitForTimeout(800); await page.screenshot({ path: 'test-results/shots/home-station.png' });
 });
 

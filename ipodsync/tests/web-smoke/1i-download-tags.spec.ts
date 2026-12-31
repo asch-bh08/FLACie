@@ -521,7 +521,7 @@ test.describe.serial('download tags', () => {
     await expect(pending).toHaveCount(3, { timeout: 60_000 });
     await expect(page.locator('.upnext .q-divider', { hasText: 'Autoplay · up next after this' })).toBeVisible();
     for (const t of FETCH_ALL.slice(0, 3)) await expect(pending.filter({ has: page.locator('b', { hasText: new RegExp(`^${t}$`) }) }).locator('.dl-tag')).toHaveText(/^Downloading/);
-    for (let i = 0; i < 3; i++) await expect(pending.nth(i).locator('.dl-tag')).toHaveText('Downloading · Waiting for a peer…', { timeout: 60_000 });
+    for (let i = 0; i < 3; i++) await expect(pending.nth(i).locator('.dl-tag')).toHaveText(/^Downloading · (Waiting for a peer|Searching Soulseek)…$/, { timeout: 60_000 });   // (a transfer that gets no bytes is searched for again after a while, so the three stand at different steps; the steps one by one are the test of a running download above)
     // a transfer's own "Downloading 33%…" is shown as it is
     state.bytes = 10_000_000;
     for (let i = 0; i < 3; i++) await expect(pending.nth(i).locator('.dl-tag')).toHaveText('Downloading 33%…', { timeout: 30_000 });

@@ -155,9 +155,12 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   let lyricsSeen = null;
   let backUi = null;
   // (75 s of adverts: with 35 a slow emulator was still reading the screen when the next song came on, 24 Dec)
+  // (also noted while the words are looked at: on a slow emulator that took over a minute and the whole "Ad break" went by unseen, 31 Dec)
+  const note = () => { const d = mediaSession().description ?? '', at = tunes[0] ? (Date.now() - tunes[0]) / 1000 : 0; if (d && seen[seen.length - 1]?.d !== d) { seen.push({ at, d }); log(at.toFixed(1), d); } return d; };
+  let looked = '';
   while (Date.now() - t0 < 240000) {
-    const d = mediaSession().description ?? ''; const at = tunes[0] ? (Date.now() - tunes[0]) / 1000 : 0;
-    if (d && seen[seen.length - 1]?.d !== d) { seen.push({ at, d }); log(at.toFixed(1), d);
+    const d = note();
+    if (d && looked !== d) { looked = d;
       if (np) { await sleep(700); const k = 'np-' + seen.length; if (!shots.has(k)) { shots.add(k); step(k); }
         // 1y2 (owner, 17 Dec: "…"): during the adverts Now Playing says Ad break; since 22 Dec (3s5) in the chip under the artist, as every short message
         // (the phone may already be playing one of your songs over the break, so the screen is read, not only the name the player gives)
@@ -170,12 +173,12 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
       // (the page opens with a movement and the cover comes in with it: read again until it stands, 25 Dec)
       coverRgb = await readCover(); for (let i = 0; i < 5 && !red(coverRgb); i++) { await sleep(1200); step('np-song'); coverRgb = await readCover(); }
       // 1s7: the station is 10 s into song A plus however long it has been on: its lyrics open on that line, not the first
-      const ly = (dump() ?? []).find((n) => label(n) === 'Lyrics'); if (ly) { tapNode(ly); for (let i = 0; i < 25 && !/Radio: lyrics lined up by sound/.test(webLog.join('')); i++) await sleep(1000);
+      const ly = (dump() ?? []).find((n) => label(n) === 'Lyrics'); if (ly) { tapNode(ly); for (let i = 0; i < 25 && !/Radio: lyrics lined up by sound/.test(webLog.join('')); i++) { note(); await sleep(1000); }
         // (the phone asks every 3 s while it waits for the place: looked at until the first line is gone, 15 s at most; one look right after 3 s was a race, 30 Dec)
-        for (let i = 0; i < 6; i++) { await sleep(2500); lyricsSeen = { at: (Date.now() - tunes[0]) / 1000, ui: (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, sel: n.selected, desc: n.desc })).filter((n) => n.t) }; if (lyricsSeen.ui.length && !lyricsSeen.ui.some((n) => n.t === 'Under the city lights we run')) break; }
+        for (let i = 0; i < 6; i++) { note(); await sleep(2500); note(); lyricsSeen = { at: (Date.now() - tunes[0]) / 1000, ui: (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, sel: n.selected, desc: n.desc })).filter((n) => n.t) }; if (lyricsSeen.ui.length && !lyricsSeen.ui.some((n) => n.t === 'Under the city lights we run')) break; }
         step('np-lyrics');
         // the words are closed again for the steps after this, seen to be closed: they stayed open and hid the time line and the chip (30 Dec)
-        for (let i = 0; i < 4; i++) { const u = dump() ?? [], b = u.find((n) => label(n) === 'Back to the cover'); if (u.length && !b) break; if (b) tapNode(b); await sleep(1500); } } } }
+        for (let i = 0; i < 4; i++) { note(); const u = dump() ?? [], b = u.find((n) => label(n) === 'Back to the cover'); if (u.length && !b) break; if (b) tapNode(b); await sleep(1500); } } } }
     if (d.startsWith(B.title + ',') && /LAB DANCE/.test(d)) break;
     await sleep(500);
   }
@@ -221,7 +224,8 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   // 1g2: the song on air is one of the library's and wears its cover: Now Playing and the bar fit every size, with pictures of both (said with the other checks below).
   // Last of all: run before the heart, everything after it went red (runs 51828045083, 51862280042). Next station, round your two, tunes the song's station in again
   const fits = []; const fitCheck = (...a) => fits.push(a); fs.mkdirSync(SHOTS, { recursive: true });
-  const isOpen = () => (dump() ?? []).some((n) => /^Close Now Playing/.test(label(n)));
+  // (a list scrolled up has only its own way back in sight, not the player's: taken for closed, 31 Dec)
+  const isOpen = () => (dump() ?? []).some((n) => /^(Close Now Playing|Back to the cover)/.test(label(n)));
   const openNp = async () => { for (let i = 0; i < 4 && !isOpen(); i++) { const u = dump() ?? [], b = u.find((n) => /Open Now Playing/.test(label(n)));
     // (on the bar's cover: its middle can be the DJ button, whose sheet then lay over every size, 26 Dec)
     if (u.some((n) => label(n) === 'Drag to close')) key('KEYCODE_BACK'); else if (b) tapNode({ cx: b.x1 + Math.round((b.y2 - b.y1) / 2), cy: b.cy }); await sleep(2000); } };
@@ -256,8 +260,10 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
         // back to the station for what follows
         for (let i = 0; i < 4 && isOpen(); i++) { key('KEYCODE_BACK'); await sleep(1300); }
         const h = (dump() ?? []).find((x) => label(x) === 'Home' && x.cy >= 1900); if (h) { tapNode(h); await sleep(2500); }
+        const chip = (dump() ?? []).find((x) => label(x) === 'Radio' && x.cy < 1500); if (chip) { tapNode(chip); await sleep(3000); }   // (4v0: the stations stand under this choice)
         let c = null; for (let i = 0; i < 6 && !c; i++) { c = (dump() ?? []).find((x) => /^Play .*LAB DANCE/.test(x.desc || '')); if (!c) { sh('input swipe 540 1500 540 1100 500'); await sleep(900); } } if (c) tapNode(c);
         for (let i = 0; i < 40 && !onB(); i++) await sleep(1000);
+        fitCheck('4l9: the station plays again when it is pressed', /LAB DANCE/.test(mediaSession().description ?? ''), mediaSession().description ?? '');
       }
     } catch (e) { fitCheck('4l9: Up next on a station was looked at', false, String(e).slice(0, 200)); }
     // 4t7: the page wears the cover's own colours, not the fallback ones (seen green beside a red cover, 28 Dec)

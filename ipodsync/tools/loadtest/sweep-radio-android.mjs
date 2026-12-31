@@ -195,15 +195,14 @@ async function main() {
     await go('Home'); await sleep(2500);
     await putAwayCards();
     const u = await dumpSure(); snapAt('s11-home-carry-on');
-    const words = u.filter((x) => x.text && x.cy < 1920).map((x) => x.text);   // (Home's carry on is under the dial, just above the player bar)
+    const words = u.filter((x) => x.text && x.y1 > 1700).map((x) => x.text);   // (Home shows what is picked, 4y8: the player bar carries on what played)
     const coverTitle = cover.split(',')[0];
     log('Home after the restart:', words.slice(0, 30).join(' | '));
-    check('S11: back after leaving during the song over the adverts, Home carries on with the station', words.some((w) => STATION.test(w)) && !words.slice(0, words.indexOf('Random picks') < 0 ? undefined : words.indexOf('Random picks')).includes(coverTitle), `cover song ${coverTitle}; ${words.filter((w) => /Paused|Played last|LAB|Song/.test(w)).slice(0, 8).join(' | ')}`);
+    check('S11: back after leaving during the song over the adverts, the bar on Home carries on with the station', words.some((w) => STATION.test(w)) && !words.includes(coverTitle), `cover song ${coverTitle}; ${words.filter((w) => /Paused|Played last|LAB|Song/.test(w)).slice(0, 8).join(' | ')}`);
     // and Play there plays the station
-    // its Play: the big cover (4b1)
     const w = await dumpSure();
-    const play = w.find((x) => /^(Play|Pause) /.test(x.desc || '') && x.w > 180 && x.cy < 1500); if (play) { tapNode(play); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); await sleep(2500); }
-    check('S11: ...and its Play plays the station', !!play && playing() && (STATION.test(desc()) || desc().startsWith(B.title + ',') || /^Ad break/.test(desc())), `${play ? 'Play tapped' : 'no Play on Home'}; state ${mediaSession().state}; ${desc().slice(0, 80)}`);
+    const play = w.find((x) => /^(Play|Pause)$/.test(x.desc || '') && x.cy > 1700); if (play) { tapNode(play); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); await sleep(2500); }
+    check('S11: ...and its Play plays the station', !!play && playing() && (STATION.test(desc()) || desc().startsWith(B.title + ',') || /^Ad break/.test(desc())), `${play ? 'Play tapped' : 'no Play in the bar'}; state ${mediaSession().state}; ${desc().slice(0, 80)}`);
     if (!playing()) { key('KEYCODE_MEDIA_PLAY'); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); }
   }
   // song B named on the station (from a minute in), for the rest

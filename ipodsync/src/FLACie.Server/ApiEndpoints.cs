@@ -460,7 +460,7 @@ public static class ApiEndpoints
             _ = Task.Run(async () =>
             {
                 foreach (var t in songs)
-                    try { if (await lyrics.GetAsync(t, s.Jellyfin) is { } l) sync.OffsetFor(s, t, l); } catch (Exception) { }
+                    try { if (await lyrics.GetAsync(t, s.Jellyfin) is { } l) sync.OffsetFor(s, t, l, played: false, sweep: true); } catch (Exception) { }
             });
             return Results.Json(new { songs = songs.Count });
         });

@@ -339,19 +339,18 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) { ctx.Response.StatusCode = 401; return; }
             string a = artist ?? "", t = title ?? "", u = url ?? "";
             var http = hf.CreateClient("tapstream");
-            var sw = Stopwatch.StartNew();
+            // a press on play is timed to its first bytes (4w9)
+            var timing = PlayTiming.ForPress(ctx, s.Id + "|" + a + "|" + t + "|" + u);
+            timing?.Watch(ctx, log, $"{a} - {t}");
             for (var attempt = 0; attempt < 2; attempt++)
             {
+                timing?.Begin("looking up the link");
                 if (await links.Get(s.Id, a, t, u, Finder(hf, s, a, t, u, dur ?? 0), ctx.RequestAborted) is not { } l) break;
+                timing?.Begin("the source");
                 int code;
                 try { code = await Proxy(http, l, ctx.Request.Headers.Range, ctx.Response, ctx.RequestAborted); }
                 catch (HttpRequestException e) { log.LogInformation("Stream: upstream failed: {Msg}", e.Message); code = 502; }
-                if (code is 200 or 206)
-                {
-                    log.LogInformation("Stream timing: {Ms} ms total for {Artist} - {Title}", sw.ElapsedMilliseconds, a, t);
-                    TapTimingLog.Write($"first bytes {sw.ElapsedMilliseconds} ms for {a} - {t}");
-                    return;
-                }
+                if (code is 200 or 206) return;
                 if (ctx.Response.HasStarted) return;
                 links.Forget(s.Id, a, t, u);   // stale link: one fresh try
             }

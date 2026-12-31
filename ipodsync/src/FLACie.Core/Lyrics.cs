@@ -161,6 +161,9 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         try { return File.Exists(file) && !File.ReadAllText(file).StartsWith("#none"); } catch (IOException) { return false; }
     }
 
+    /// <summary>When the saved lyrics of [t] were written (UTC), or null when none are saved.</summary>
+    public DateTime? SavedAt(Track t) => HasSaved(t) ? File.GetLastWriteTimeUtc(Path.Combine(cacheDir, Key(t) + ".lrc")) : null;
+
     /// <summary>How much later this song's lyrics are shown (negative: earlier), in ms, set with "Lyrics early" / "Lyrics late"; kept per song on the
     /// server, for every account (the timing belongs to the song).</summary>
     public long Nudge(Track t)

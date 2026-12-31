@@ -34,10 +34,15 @@ public static class MediaEndpoints
         // someone's data for every song, and on a slow line Next waited up to 4 s: the start counted as kept only once the browser had taken all of it.
         app.MapGet("/stream", async (HttpContext ctx, string p, string? pre, string? none, string? wave, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, AlacCache alac, PlayTracker plays, Notifier notify, PlaybackActivity activity, SongHeadCache heads, StreamStalls stalls, ConvertedSongs converted) =>
         {
+            var early = pre is "1" or "true";
+            // a press on play is timed from here to its first bytes (4w9); early reads, the seek bar's read and jumps are not presses
+            var timing = early || wave is "1" ? null : PlayTiming.ForPress(ctx, ctx.User.Identity?.Name + "|" + p);
+            timing?.Begin("finding the song");
             var s = store.For(ctx.User);
             var t = s.FindByPath(p);
+            timing?.End();
             if (t is null) return Results.NotFound();
-            var early = pre is "1" or "true";
+            timing?.Watch(ctx, app.Logger, $"{t.Artist} - {t.Title}");
             var silent = early && none is "1";
             if (silent && (t.Source != TrackSource.Jellyfin || heads.HasOrReads(s.Id, t.Path))) return Results.NoContent();
             var quiet = wave is "1";   // the seek bar's shape being worked out: the whole file, but not a play and behind any song someone is listening to
@@ -45,7 +50,9 @@ public static class MediaEndpoints
             // which would hold that early read back
             // (a jump past that start has nothing to wait for)
             var asksFrom = ctx.Request.GetTypedHeaders().Range?.Ranges.FirstOrDefault()?.From ?? 0;
+            timing?.Begin("the early read");
             var kept = early || quiet || asksFrom >= MaxAheadBytes ? null : await heads.GetAsync(s.Id, t.Path, AheadWait);
+            timing?.End();
             using var busy = early || quiet ? null : activity.BeginStream();   // background jobs wait while a song is being served
             if (busy is not null && !AdminAccess.Is(s, app.Configuration)) activity.GuestPlays(TimeSpan.FromMilliseconds(t.DurationMs));
             using var prio = JellyfinGate.Use(early || quiet ? GatePriority.Prefetch : GatePriority.Playing);   // and the song being played goes to the front of every queue
@@ -91,17 +98,22 @@ public static class MediaEndpoints
                     // (a passing error from Jellyfin, a 503 or a refused connection, is asked again at once for a song someone waits for: SendSongAsync)
                     Task<HttpResponseMessage> Ask() => early || quiet ? http.SendAsync(Ranged(), HttpCompletionOption.ResponseHeadersRead, upstream)
                         : JellyfinFirstReply.SendSongAsync(http, Ranged, JellyfinFirstReply.Limit, upstream);
+                    var from = t.Source == TrackSource.Jellyfin ? "Jellyfin" : "the downloader";
+                    timing?.Begin(from);
                     var said = await Ask();
                     // Jellyfin says the song is not there: its file was swapped and this library hasn't heard yet. Its new entry is looked up and played, never a
                     // dead press (4x1). Only from the start: the middle of another file can't be joined on to what was heard
                     if (said.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Gone && t.Source == TrackSource.Jellyfin && s.Jellyfin is { } at && asksFrom == 0
-                        && await jf.NewCopyAsync(at, t, upstream) is { } now)
+                        && await NewCopy(at) is { } now)
                     {
                         said.Dispose();
                         s.Moved(p, now); s.Moved(t.Path, now); t = now; copyKey = $"whole|{at.Server}|{now.JellyfinId}";
                         if (!early && !quiet) Heard[s.Id] = now.Path;
+                        timing?.Begin(from);
                         said = await Ask();
                     }
+                    timing?.End();
+                    Task<Track?> NewCopy(JellyfinAccount account) { timing?.Begin("the swapped song's new id"); return jf.NewCopyAsync(account, t, upstream); }
                     using var res = said;
                     if (!early && !quiet) stalls.Clear(s.Id, t.Path);
                     if (res.IsSuccessStatusCode) _ = CopyBehind(res.Content.Headers.ContentType?.MediaType, TotalOf(res));
@@ -174,7 +186,9 @@ public static class MediaEndpoints
                 return Results.Empty;
             }
             // Apple Lossless: browsers cannot decode it, so the server decodes it itself and sends WAV (any other .m4a goes on as it is)
+            timing?.Begin("Apple Lossless decoding");
             if (await AlacServe.TryServeAsync(ctx, s, t, jf, hf, alac)) return Results.Empty;
+            timing?.End();
             if (t.Source == TrackSource.Jellyfin && s.Jellyfin is { } a)
             {
                 // formats a browser cannot decode (WMA, APE ...) are converted to MP3 by Jellyfin on the way (no seeking inside them, but they play)
@@ -210,6 +224,7 @@ public static class MediaEndpoints
                 {
                     using var want = converted.Want($"{a.Server}|{t.JellyfinId}", t.DurationMs, stop => JellyfinFirstReply.SendSongAsync(hf.CreateClient("media"), () => jf.Authorized(a, Url()), JellyfinFirstReply.Limit, stop));
                     var job = want.Job;
+                    timing?.Begin("conversion to start");
                     // read ahead: converted whole now. Safari (it said what it cannot play) wants a song it can ask for in parts: worth a short wait
                     var wait = early ? 30 : ctx.Request.Cookies.ContainsKey("flacie.cant") ? 15 : 0;
                     if (wait > 0) try { await job.Done.WaitAsync(TimeSpan.FromSeconds(wait), early ? CancellationToken.None : ctx.RequestAborted); } catch (TimeoutException) { } catch (OperationCanceledException) { return Results.Empty; }
@@ -241,6 +256,7 @@ public static class MediaEndpoints
             {
                 var rel = NasClient.RelPath(n, t.Path);
                 long size;
+                timing?.Begin("the NAS");
                 try { size = await Task.Run(() => NasClient.Size(n, rel)); } catch (FileNotFoundException) { return Results.NotFound(); }
                 var (satisfiable, partial, from, to) = ByteRanges.Resolve(ctx.Request.Headers.Range.ToString(), size);
                 if (!satisfiable) { ctx.Response.Headers.ContentRange = $"bytes */{size}"; return Results.StatusCode(416); }

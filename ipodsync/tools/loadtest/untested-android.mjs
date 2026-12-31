@@ -97,7 +97,9 @@ print(round(max(abs(a[i] - b[i]) for i in range(3)), 1), [round(v) for v in a], 
 
 // 1o8 (owner, 15 Dec: "…"): while a playlist is
 // being saved offline, Downloads in Settings says how many are coming in
-for (let i = 0; i < 3 && (await dumpSure()).some((x) => /^Close Now Playing/.test(label(x))); i++) { key('KEYCODE_BACK'); await sleep(1200); }
+// (paused: a screen that moves with the music often reads as empty, and an empty one was taken for a closed player; closed is when the tabs are there, 31 Dec)
+key('KEYCODE_MEDIA_PAUSE'); await sleep(1500);
+for (let i = 0; i < 6 && !(await dumpSure()).some((x) => label(x) === 'Library' && x.cy >= 2000); i++) { if ((await dumpSure()).some((x) => /^Close Now Playing/.test(label(x)))) key('KEYCODE_BACK'); await sleep(1200); }
 await fetch(`${MOCK}/__profile?name=slow`);
 tapNav('Library'); await sleep(2500);
 for (let i = 0; i < 3; i++) { sh('input swipe 540 700 540 1600 300'); await sleep(600); }   // back to the top of Library

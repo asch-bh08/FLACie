@@ -12,8 +12,8 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "none: these are the checks themselves, no page",
+   "phone": "none: these are the checks themselves, no page"
   }
  ]
 }

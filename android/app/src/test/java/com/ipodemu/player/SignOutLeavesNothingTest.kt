@@ -68,7 +68,7 @@ class SignOutLeavesNothingTest {
         app.prefs.accountUserId = "three"
         val file = java.io.File(app.filesDir, "radio-saved-three.json"); file.writeText(LiveRadio.toJson(listOf(station("s1"))))
         SavedStations.forget(); SavedStations.toggle(app, station("s2"))
-        val end = System.currentTimeMillis() + 5_000; while ("\"s2\"" !in file.readText() && System.currentTimeMillis() < end) Thread.sleep(20)
+        val end = System.currentTimeMillis() + 5_000; while ("\"s2\"" !in file.readText() && System.currentTimeMillis() < end) Thread.sleep(250)
         assertEquals(listOf("s1", "s2"), LiveRadio.parseStations(file.readText()).map { it.id })
         runBlocking { SavedStations.load(app) }
         assertEquals(listOf("s1", "s2"), SavedStations.list.map { it.id })

@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "The app never stops at its start while old pictures are cleaned up",
+   "web": null,
+   "phone": "Found as a real crash on the test phone; test: 20 clean-ups of 3000 pictures whose dates change meanwhile all finish"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

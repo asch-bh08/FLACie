@@ -85,6 +85,27 @@ class CoverStoreTest {
         assertEquals(2, again.size())
     }
 
+    /** 5a3: a wrong cover kept its tag, so it stayed on the phone for good after the server had put the right one back. */
+    @Test fun picturesSavedUnderOlderRulesAreAskedForOnceMoreEachSizeAndOnlyOnce() {
+        val old = """{"jfA":["t1","t1","\"e1\"",0,""],"FjfA":["t1","t1","\"f1\"",0,""],"jfB":["","t2","",5,"t2"],"jfC":["t3","t3","\"e3\"",0,""]}"""
+        val ix = CoverIndex().apply { load(old) }
+        assertEquals(4, ix.size())
+        assertEquals("the saved one shows meanwhile", CoverPlan.SHOW_THEN_REFRESH, CoverPlan.forLoad(ix, "jfA", true))
+        assertTrue(ix.needsFetch("FjfA", true))
+        assertEquals("an unchanged one costs a 304", "\"e1\"", ix.entry("jfA")!!.etag)
+        assertFalse("nothing was saved: the remembered miss holds", ix.needsFetch("jfB", false, 6L))
+        ix.saved("jfA", "t1", null); ix.saved("FjfA", "t1", "\"f2\"")
+        assertFalse(ix.needsFetch("jfA", true)); assertFalse(ix.needsFetch("FjfA", true))
+
+        // after a restart: what was answered is not asked again, what was not shown yet still is
+        val again = CoverIndex().apply { load(ix.toJson()) }
+        assertEquals("the rules' number is no cover", 4, again.size())
+        assertFalse(again.needsFetch("jfA", true)); assertFalse(again.needsFetch("FjfA", true))
+        assertTrue(again.needsFetch("jfC", true))
+        again.saved("jfC", "t3", null)
+        assertFalse(CoverIndex().apply { load(again.toJson()) }.needsFetch("jfC", true))
+    }
+
     @Test fun clearForgetsEverything() {
         val ix = CoverIndex()
         ix.noteWanted(mapOf("jfA" to "t1")); ix.saved("jfA", "t1", "\"e\"")

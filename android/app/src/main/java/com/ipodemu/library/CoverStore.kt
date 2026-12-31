@@ -13,7 +13,7 @@ import java.io.File
 class CoverIndex {
     /** [missAt] / [missTag]: the server said it has no picture (404) at that time while the listing's tag was [missTag]: not asked again until the tag changes or [MISS_TTL_MS] passes. */
     class Entry(var stored: String?, var want: String?, var etag: String?, var missAt: Long = 0L, var missTag: String? = null) {
-        /** The server is asked once whether the saved picture is still its own ([askAgain]); an unchanged one costs a 304. Not kept over a restart. */
+        /** The server is asked once whether the saved picture is still its own ([askAgain]); an unchanged one costs a 304. Kept over a restart. */
         var ask = false
     }
 
@@ -78,17 +78,32 @@ class CoverIndex {
 
     @Synchronized fun toJson(): String {
         val o = JSONObject()
-        for ((k, e) in map) o.put(k, org.json.JSONArray().put(e.stored ?: "").put(e.want ?: "").put(e.etag ?: "").put(e.missAt).put(e.missTag ?: ""))
+        for ((k, e) in map) o.put(k, org.json.JSONArray().put(e.stored ?: "").put(e.want ?: "").put(e.etag ?: "").put(e.missAt).put(e.missTag ?: "").put(if (e.ask) 1 else 0))
+        o.put(RULES_KEY, org.json.JSONArray().put("").put("").put("").put(COVER_RULES))
         dirty = false
         return o.toString()
     }
 
     @Synchronized fun load(raw: String) {
         val o = JSONObject(raw)
+        // saved under older rules for which cover a song has: a wrong picture kept its tag, so nothing would ever fetch it again (5a3)
+        val older = (o.optJSONArray(RULES_KEY)?.optInt(3, 0) ?: 0) < COVER_RULES
         for (k in o.keys()) {
+            if (k == RULES_KEY) continue
             val a = o.getJSONArray(k)
-            map[k] = Entry(a.optString(0).ifEmpty { null }, a.optString(1).ifEmpty { null }, a.optString(2).ifEmpty { null }, a.optLong(3, 0L), a.optString(4).ifEmpty { null })
+            val e = Entry(a.optString(0).ifEmpty { null }, a.optString(1).ifEmpty { null }, a.optString(2).ifEmpty { null }, a.optLong(3, 0L), a.optString(4).ifEmpty { null })
+            e.ask = a.optInt(5, 0) == 1 || (older && (e.stored != null || e.etag != null))
+            map[k] = e
         }
+        if (older) dirty = true
+    }
+
+    companion object {
+        /** Which cover a song has, as a number: raise it when the server's rules changed, and every saved picture is asked for once more when it is next
+         *  shown (the saved one shows meanwhile; an unchanged one costs a 304). */
+        const val COVER_RULES = 1
+        /** The rules' number in the index file, written like an entry so that an older app reads past it. */
+        internal const val RULES_KEY = "*rules"
     }
 }
 

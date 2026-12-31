@@ -160,8 +160,8 @@ sh(`appops set ${PKG} SYSTEM_ALERT_WINDOW deny`, { quiet: true });
 goes = 0; sh('logcat -c', { quiet: true });
 await home();
 sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
-await sleep(3000);
-const listeningNote = notes();
+// (asked until it is there: a slow emulator starts the service later than three seconds)
+let listeningNote = ''; for (let i = 0; i < 20 && !/Listening[\s\S]*Stop|Stop[\s\S]*Listening/.test(listeningNote); i++) { await sleep(500); listeningNote = notes(); }
 check('the listening notification says it is listening, with Stop', /Listening/.test(listeningNote) && /Stop/.test(listeningNote));
 check('background: the answer comes after it listened again', await waitFor(() => /Song 5/.test(answerNote()), 45000), `goes ${goes}`);
 check('background: it asked twice, not stopping at the 24% guess', goes === 2, `goes ${goes}`);

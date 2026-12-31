@@ -17,8 +17,9 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": "none: loudness only, no page or control changed",
-   "phone": "none: loudness only, no page or control changed"
+   "web": "none: sound only; the level is proven by tests, not listened to beside Spotify",
+   "phone": "none: sound only; the level is proven by tests, not listened to beside Spotify"
   }
- ]
+ ],
+ "done": true
 }

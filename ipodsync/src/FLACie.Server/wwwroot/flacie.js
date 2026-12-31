@@ -1631,22 +1631,25 @@ window.flacie = (() => {
   (() => {
     const KEY = "flacie.scroll";
     const read = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || "{}"); } catch { return {}; } };
-    const here = () => location.pathname + location.search;
+    const here = () => location.pathname + location.search, END = "#end", left = () => document.documentElement.scrollHeight - innerHeight - scrollY;
     let restoring = 0, saveTimer = 0;
     addEventListener("scroll", () => {
       if (restoring || saveTimer) return;
-      saveTimer = setTimeout(() => { saveTimer = 0; if (restoring) return; const m = read(); m[here()] = scrollY; try { sessionStorage.setItem(KEY, JSON.stringify(m)); } catch { } }, 200);
+      saveTimer = setTimeout(() => { saveTimer = 0; if (restoring) return; const m = read(), k = here(); m[k] = scrollY; if (left() < 4) m[k + END] = 1; else delete m[k + END]; try { sessionStorage.setItem(KEY, JSON.stringify(m)); } catch { } }, 200);
     }, { passive: true });
     // the person scrolls while it waits: their scroll wins
     for (const ev of ["wheel", "touchstart", "keydown"]) addEventListener(ev, () => { restoring = 0; }, { passive: true });
     addEventListener("popstate", () => {
-      const y = read()[here()];
+      const m = read(), y = m[here()], end = m[here() + END];
       if (!(y > 0)) return;
+      // left at its very end, it is back at its very end: a long list knows how high its last rows are only once they are drawn, and with names on two lines
+      // it stopped short of the end (4l1). More than half a screen is not that, but a page with more on it now: it stays where it was
+      const foot = (id, till) => { if (id !== restoring) return; const more = left(); if (more > 0 && more < innerHeight * 0.5) scrollTo(0, scrollY + more + 1); if (Date.now() < till) setTimeout(foot, 80, id, till); else restoring = 0; };
       // up to 8 s for the list to grow back (3 s was too short on a busy PC or a slow line: Back landed half way, 3 Dec); then as far as it goes
       const until = Date.now() + 8000, id = ++restoring;
       const go = () => {
         if (id !== restoring) return;
-        if (document.documentElement.scrollHeight >= y + innerHeight * 0.5) { scrollTo(0, y); setTimeout(() => { if (id === restoring) { scrollTo(0, y); restoring = 0; } }, 250); return; }
+        if (document.documentElement.scrollHeight >= y + innerHeight * 0.5) { scrollTo(0, y); setTimeout(() => { if (id !== restoring) return; scrollTo(0, y); if (end) foot(id, Date.now() + 1500); else restoring = 0; }, 250); return; }
         if (Date.now() < until) setTimeout(go, 100); else { scrollTo(0, Math.min(y, document.documentElement.scrollHeight - innerHeight)); restoring = 0; }
       };
       setTimeout(go, 60);

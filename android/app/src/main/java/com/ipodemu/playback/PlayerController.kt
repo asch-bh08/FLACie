@@ -2132,10 +2132,21 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         goOnAsked()
     }
     // the listener's seeks (the seek bar, the wheel, the car, a headset, a remote): never taken for the player's own, so they stop a line the DJ is saying
-    fun seekBy(ms: Long) { if (interceptor?.seek((exo.currentPosition + ms).coerceAtLeast(0)) == true) return; if (liveNow) return; ensurePrepared(); seekOrigin.clear(); exo.seekTo((exo.currentPosition + ms).coerceIn(0, (durationMs - 500).coerceAtLeast(0))) }
+    fun seekBy(ms: Long) { if (interceptor?.seek((exo.currentPosition + ms).coerceAtLeast(0)) == true) return; if (liveNow) return; ensurePrepared(); seekOrigin.clear(); jumpTo((exo.currentPosition + ms).coerceIn(0, (durationMs - 500).coerceAtLeast(0))) }
     fun seekTo(ms: Long) { if (interceptor?.seek(ms) == true) return; if (liveNow) return; rawSeek(ms) }
     /** Seeks without going through a Jam (the Jam itself uses this). */
-    fun rawSeek(ms: Long) { ensurePrepared(); seekOrigin.clear(); exo.seekTo(ms.coerceIn(0, (durationMs - 250).coerceAtLeast(0))) }
+    fun rawSeek(ms: Long) { ensurePrepared(); seekOrigin.clear(); jumpTo(ms.coerceIn(0, (durationMs - 250).coerceAtLeast(0))) }
+
+    /** A jump within the song. The small copy of a weak line can't be jumped in ([StreamQuality.jumpNeedsOther]): the song then goes on from there in the
+     *  server's version in parts, which can. */
+    private fun jumpTo(ms: Long) {
+        val t = current; val idx = exo.currentMediaItemIndex
+        val uri = exo.currentMediaItem?.localConfiguration?.uri?.toString()
+        if (ms <= 0 || t == null || uri == null || !StreamQuality.jumpNeedsOther(uri, exo.isCurrentMediaItemSeekable, wholeCached(uri)) || hlsUri(t) == null) { exo.seekTo(ms); return }
+        forceHls.add(t.path)
+        exo.replaceMediaItem(idx, item(t)); exo.seekTo(idx, ms); exo.prepare()
+        Diag.add("quality", "\"${t.title}\" goes on at ${ms / 1000}s in parts: its small copy can't be jumped in")
+    }
 
     /** Plays a single audio file opened from another app (file manager, browser, chat...). */
     fun playUri(uri: Uri) {

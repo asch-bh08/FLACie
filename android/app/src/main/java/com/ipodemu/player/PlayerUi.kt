@@ -2970,7 +2970,8 @@ private fun MadeScreen(d: Screen.Made, nav: PlayerNav, snap: PlayerSnap) {
             val (actions, more) = pageActions(DetailKind.MIX, title, tracks, nav, null, null)
                 FullPageScaffold(art, title, kindWord, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), rememberPagePlay(tracks, title, null, snap), actions, more, fold = true,
                     under = {
-                        full?.subtitle?.takeIf { it.isNotEmpty() }?.let { Body(it, weight = FontWeight.Bold, maxLines = 2) }
+                        // (a list from outside says its songs once, as on the web: its own line named the service and another count, 4x8)
+                        full?.subtitle?.takeIf { it.isNotEmpty() && !outside }?.let { Body(it, weight = FontWeight.Bold, maxLines = 2) }
                         KindFacts(kindWord, info, size = 13f, upper = false, maxLines = 3, mono = false)
                         addChip()
                     },
@@ -2987,7 +2988,7 @@ private fun MadeScreen(d: Screen.Made, nav: PlayerNav, snap: PlayerSnap) {
         }
         SongList(tracks, nav, snap, showArt = false, numbered = true, missing = missing, header = {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                DetailHeader(art, title, full?.subtitle.orEmpty(), info, tracks, nav, null, kindWord, null)
+                DetailHeader(art, title, if (outside) "" else full?.subtitle.orEmpty(), info, tracks, nav, null, kindWord, null)
                 addChip()
             }
         })

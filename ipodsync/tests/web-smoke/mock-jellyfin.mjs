@@ -419,6 +419,24 @@ http
       x.DateLastSaved = new Date().toISOString();
       return json(res, 200, { id: x.Id, saved: x.DateLastSaved });
     }
+    // Hearts (4u8): /__hearts?on=1 makes this Jellyfin keep them, from none; ?give=Lab 1 or ?take=Lab 1 is one given or taken away in another Jellyfin app, told over the socket;
+    // always answers their titles. Off (the default) a heart is taken and forgotten, so no spec finds another's in the liked songs
+    if (p === '/__hearts') {
+      if (q.has('on')) globalThis.__hearts = q.get('on') === '1' ? new Set() : null;
+      const x = songs.find((s) => s.Name === (q.get('give') ?? q.get('take')));
+      if (x && globalThis.__hearts) {
+        if (q.has('give')) globalThis.__hearts.add(x.Id); else globalThis.__hearts.delete(x.Id);
+        const told = wsFrame(JSON.stringify({ MessageType: 'UserDataChanged', Data: { UserId: 'u1', UserDataList: [{ ItemId: x.Id, IsFavorite: q.has('give') }] } }));
+        for (const s of jamSocks.get('mock-token') ?? []) try { s.write(told); } catch { }
+      }
+      return json(res, 200, [...(globalThis.__hearts ?? [])].map((id) => songs.find((s) => s.Id === id)?.Name).sort());
+    }
+    const heartM = /^\/(?:UserFavoriteItems|Users\/u1\/FavoriteItems)\/([^/]+)$/.exec(p);
+    if (heartM && (m === 'POST' || m === 'DELETE')) {
+      if (!songs.some((s) => s.Id === heartM[1])) return json(res, 404, {});
+      if (m === 'POST') globalThis.__hearts?.add(heartM[1]); else globalThis.__hearts?.delete(heartM[1]);
+      return json(res, 200, { IsFavorite: m === 'POST', ItemId: heartM[1] });
+    }
     // the ratings (UserData.Rating) the app wrote: /__userdata lists them
     if (m === 'POST' && (/^\/UserItems\/[^/]+\/UserData$/.test(p) || /^\/Users\/u1\/Items\/[^/]+\/UserData$/.test(p))) {
       const id = p.split('/').filter(Boolean).at(-2); const body = await readBody(req).catch(() => '');
@@ -530,7 +548,12 @@ http
         const played = songs.filter((x) => ['s2', 's3', 's5'].includes(x.Id)).map((x, i) => ({ ...x, UserData: { PlayCount: 9 - i, LastPlayedDate: new Date(Date.now() - (20 + i) * 86400000).toISOString(), IsFavorite: false } }));
         return json(res, 200, { Items: played, TotalRecordCount: played.length });
       }
-      if (q.get('Filters') === 'IsFavorite') return json(res, 200, { Items: [], TotalRecordCount: 0 });
+      const hearted = (x) => ({ ...x, UserData: { PlayCount: 0, Played: false, IsFavorite: !!globalThis.__hearts?.has(x.Id) } });
+      if (q.get('Filters') === 'IsFavorite') {
+        const on = songs.filter((x) => globalThis.__hearts?.has(x.Id)), from = Number(q.get('StartIndex') || 0);
+        return json(res, 200, { Items: on.slice(from, from + Number(q.get('Limit') || 1500)).map(hearted), TotalRecordCount: on.length });
+      }
+      if (q.has('Ids') && q.get('EnableUserData') === 'true') { const ids = q.get('Ids').split(','), l = songs.filter((x) => ids.includes(x.Id)).map(hearted); return json(res, 200, { Items: l, TotalRecordCount: l.length }); }
       if (q.get('IncludeItemTypes') === 'Playlist') return json(res, 200, { Items: (theirs ?? []).map((t) => ({ Id: t.Id, Name: t.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: (theirs ?? []).length });
       if (q.get('IncludeItemTypes') === 'Audio') {
         const start = Number(q.get('StartIndex') || 0), limit = Number(q.get('Limit') || 1500);

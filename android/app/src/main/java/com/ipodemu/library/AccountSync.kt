@@ -58,11 +58,30 @@ class AccountSync(private val app: App) {
     /** The account's copy on Jellyfin as this phone last read or wrote it, and the looks it had turned back then: a copy that differs was saved by another device. */
     @Volatile private var seenProfile: String? = null
     @Volatile private var seenLooks: Set<String>? = null
-    private fun forgetAccountCopy() { lastRemote = null; seenProfile = null; seenLooks = null; readDto = null; there.clear() }
+    private fun forgetAccountCopy() { lastRemote = null; seenProfile = null; seenLooks = null; readDto = null; there.clear(); hearts.forget() }
     /** The settings record the account's copy came in, as last read: a save goes back in it, instead of the whole of it being read once more for that (4q2). */
     @Volatile private var readDto: JSONObject? = null
     /** Each Jellyfin playlist as Jellyfin last said it is, or took it from here: nothing is asked or sent about one that is the same here (4q2). Read afresh by every full sync. */
     private val there = java.util.concurrent.ConcurrentHashMap<String, PlaylistMerge.Copy>()
+
+    // ---- the likes and Jellyfin's hearts (4u8) ---
+
+    private val hearts = HeartsMirror(app) { method, url, token -> http(method, url, token, null) }
+    private var heartsJob: Job? = null
+    fun onServerMessage(type: String, data: JSONObject?) { if (prefs.signedIn && hearts.heard(type, data)) heartsSoon() }
+    /** In a moment; many changes together go once. A failure is no failed sync: it goes with the next change, the next sync or the next message. */
+    private fun heartsSoon() {
+        if (!prefs.signedIn || !prefs.hasJellyfinAccount) return
+        heartsJob?.cancel()
+        heartsJob = scope.launch {
+            delay(1_500)
+            var waited = 0; while (hearts.waitsForSongs() && waited++ < 60) delay(5_000)
+            // (not stopped half way by the next change: what was written to Jellyfin is noted)
+            kotlinx.coroutines.withContext(BackgroundWork + kotlinx.coroutines.NonCancellable) {
+                try { lock.withLock { if (hearts.due()) { foldIn(); if (hearts.sync()) push() } } } catch (_: Exception) { }
+            }
+        }
+    }
 
     // ---- sign in / out ------------------------------------------------------------------------------------------
 
@@ -255,7 +274,7 @@ class AccountSync(private val app: App) {
                 SyncRetry.attempt(listOf(15_000L, 30_000L, 60_000L, 180_000L), thenEvery = 300_000L) {
                     if (!prefs.signedIn) return@attempt
                     val again = !first; first = false
-                    try { lock.withLock { if (again) syncNow() else push() }; if (listsLeft) throw IOException("a playlist did not reach the server") }
+                    try { lock.withLock { if (again) syncNow() else push() }; heartsSoon(); if (listsLeft) throw IOException("a playlist did not reach the server") }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e }
                     catch (e: Exception) { status = FriendlyError.of(e, "Sync failed"); throw e }
                 }
@@ -271,7 +290,7 @@ class AccountSync(private val app: App) {
         val nas = if (prefs.hasNasAccount) try { pullNas() } catch (_: Exception) { null } else null
         // the NAS copy is shared by everyone with the same NAS login: another account's copy is never merged in (ProfileOwner)
         val remote = ProfileOwner.choose(own, nas, if (prefs.hasJellyfinAccount) prefs.accountUserId else null)
-        if (remote != null) lastRemote = remote
+        if (remote != null) { lastRemote = remote; hearts.take(remote) }
         val restored = if (remote != null) apply(remote) else 0
         if (own != null && remote === own) { seenProfile = own.toString(); seenLooks = looksOf(own) }
         // the server unreachable is a failed sync (tried again); anything else about its playlists is not worth failing the sync for
@@ -282,6 +301,7 @@ class AccountSync(private val app: App) {
             mirrorPlaylists()   // (says how each playlist stands; none of them has anything to send)
             prefs.accountSyncedAt = System.currentTimeMillis()
         } else push()
+        heartsSoon()
         status = "Synced" + if (restored > 0) ", restored $restored service connection${if (restored == 1) "" else "s"}" else ""
         // a sign-in (or a Jellyfin account restored from the NAS copy) brings Connect up
         kotlinx.coroutines.withContext(Dispatchers.Main) { app.connect.refresh(); if (onScreen) startWatching() }
@@ -347,7 +367,7 @@ class AccountSync(private val app: App) {
         val now = pull() ?: return
         val text = now.toString()
         if (text == seenProfile) return
-        lastRemote = now
+        lastRemote = now; hearts.take(now)
         takeLists(now)
         val looks = looksOf(now)
         // a switch set here since the last read, and only now being saved, stays
@@ -457,6 +477,7 @@ class AccountSync(private val app: App) {
                 val remote = lastRemote?.optJSONArray("history")?.let { h -> List(h.length()) { h.optJSONObject(it) }.filterNotNull().map { HistorySync.Entry(it.optString("p"), it.optString("t"), it.optString("a"), it.optLong("w")) } } ?: emptyList()
                 HistorySync.merge(ud.history(), remote).forEach { e -> a.put(JSONObject().put("p", e.p).put("t", e.t).put("a", e.a).put("w", e.w)) }
             })
+        hearts.put(built)
         // anything else in the shared profile (FLACie Web keeps the play history there) goes back as it was
         lastRemote?.let { r -> r.keys().forEach { k -> if (!built.has(k)) built.put(k, r.get(k)) } }
         return built

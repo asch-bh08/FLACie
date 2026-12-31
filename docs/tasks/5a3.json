@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "A song shows the cover of the album it belongs to; every song of one album the same",
-   "web": null,
-   "phone": null
+   "web": "CoverOwnAlbumTests, GitHub's full round 52877005030 green",
+   "phone": "CoverOwnAlbumTest, GitHub's full round 52877005030 green"
   },
   {
    "name": "A single or a remix with a release of its own shows that release's cover",
-   "web": null,
-   "phone": null
+   "web": "CoverOwnAlbumTests, GitHub's full round 52877005030 green",
+   "phone": "CoverOwnAlbumTest, GitHub's full round 52877005030 green"
   },
   {
    "name": "Compilations are not the album; the file's picture only when it is that cover or nothing better is known",
-   "web": null,
-   "phone": null
+   "web": "CoverOwnAlbumTests, GitHub's full round 52877005030 green",
+   "phone": "CoverOwnAlbumTest, GitHub's full round 52877005030 green"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "release's layout check 31 Dec: every page at every width 300 to 2000, two heights, every player state, 0 new problems",
    "phone": null
   },
   {

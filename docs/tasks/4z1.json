@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "The label of source and quality on one line on Home's cards",
-   "web": null,
-   "phone": null
+   "web": "1z-row-label.spec.ts: one label, one line, GitHub's full round 52877005030 green",
+   "phone": "seen on the test phone's Home, 31 Dec 01:56: source and quality in one label, one line, on every song card"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "release's layout check 31 Dec: every page at every width 300 to 2000, two heights, every player state, 0 new problems",
    "phone": null
   },
   {

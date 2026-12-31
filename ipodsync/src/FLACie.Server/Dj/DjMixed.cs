@@ -67,10 +67,7 @@ public sealed partial class DjAskEngine
         {
             var name = del.Groups[1].Success ? del.Groups[1].Value : del.Groups[2].Value;
             if (Regex.IsMatch(name, @"\b(?:from|this|it|that)\b")) return null;   // a song out of a playlist
-            if (LoosePlaylist(u, name) is not { } gone) return DjAskAnswer.Said($"I can't find a playlist called {name}.", "Control");
-            var q = $"Delete {gone.Name}, with its {gone.Entries.Count} songs? The songs stay in your library. Say yes to delete it.";
-            Talk.Confirm(u.Account, new(DjAskDo.Control, $"{gone.Name} is gone.", Intent: "Control") { Steps = [new(DjAskDo.Control, Title: "deleteplaylist", Playlist: gone.Name)] });
-            return new(DjAskDo.None, q, Intent: "Clarify") { Steps = [DjAskStep.Question(q)] };
+            return DeleteList(u, name);
         }
         if (LikeRx().IsMatch(plain) && cur is not null) return new(DjAskDo.Favourite, $"{cur.Title} is in your liked songs.", [cur.Path], Intent: "Control");
         if (NextUpRx().Match(plain) is { Success: true } nu && nu.Groups.Values.Skip(1).First(g => g.Success).Value is var what

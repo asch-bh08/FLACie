@@ -7,8 +7,10 @@ namespace FLACie.Server.Dj;
 
 /// <summary>One signed-in person's FLACie for the DJ's request reader: their library, playlists, favourites, plays and downloads (the same download path as Alexa's).</summary>
 public sealed class SessionAskUser(UserSession s, SessionAlexaUser alexa, Func<RecommendApi.Inputs?> inputs, Func<Track, Vibe?> vibe, MusicBrainzClient? mb = null, ListenLogStore? listens = null,
-    DjPickPopularity? popularity = null, RadioService? radio = null) : IDjAskUser
+    DjPickPopularity? popularity = null, RadioService? radio = null, WebCatalog? catalog = null, LyricsService? lyrics = null) : IDjAskUser
 {
+    public async Task<Lyrics?> LyricsAsync(Track t, CancellationToken ct) => lyrics is null ? null : await lyrics.GetAsync(t, s.Jellyfin, ct);
+    public async Task<IReadOnlyList<(string Artist, string Title)>> SearchOnlineAsync(string words, CancellationToken ct) => catalog is null ? [] : (await catalog.SongsAsync(words, 5, ct)).Select(x => (x.Artist, x.Title)).ToList();
     public string Name => s.DisplayName ?? "";
     public IReadOnlyList<Person> People => FLACie.Core.People.Of(s);
     public OnNow.Spot? Joined => OnNow.Of(s.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -115,7 +117,7 @@ public sealed class SessionAskUser(UserSession s, SessionAlexaUser alexa, Func<R
 /// once a song fetched for a request can be played. Only the recognised words come here, never sound; they are not kept (a short debug log line at most).
 /// </summary>
 public sealed class DjAskService(DjAskEngine engine, DjService dj, DjClips clips, JellyfinClient jf, DownloadManager downloads, WebCatalog catalog,
-    ListenLogStore log, VibeIndex vibes, RelatedCache related, ILogger<DjAskService> logger, MusicBrainzClient? mb = null, DjPickPopularity? popularity = null, RadioService? radio = null)
+    ListenLogStore log, VibeIndex vibes, RelatedCache related, ILogger<DjAskService> logger, MusicBrainzClient? mb = null, DjPickPopularity? popularity = null, RadioService? radio = null, LyricsService? lyrics = null)
 {
     readonly ConditionalWeakTable<UserSession, SessionAskUser> users = new();
 
@@ -125,16 +127,16 @@ public sealed class DjAskService(DjAskEngine engine, DjService dj, DjClips clips
         {
             if (users.TryGetValue(s, out var have)) return have;
             var alexa = new SessionAlexaUser(s, jf, downloads, catalog, (_, _, _, _) => { });
-            var u = new SessionAskUser(s, alexa, () => RecommendApi.InputsOf(s, log, vibes, related), vibes.Of, mb, log, popularity, radio);
+            var u = new SessionAskUser(s, alexa, () => RecommendApi.InputsOf(s, log, vibes, related), vibes.Of, mb, log, popularity, radio, catalog, lyrics);
             users.Add(s, u);
             return u;
         }
     }
 
-    public async Task<DjAskAnswer> AskAsync(UserSession s, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct, int? localHour = null, DjSurface? surface = null)
+    public async Task<DjAskAnswer> AskAsync(UserSession s, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct, int? localHour = null, DjSurface? surface = null, DjScene? scene = null)
     {
         if (surface is { } sf) engine.Contexts.For(s.Id).Seen(sf, DateTime.UtcNow);
-        var a = await engine.AnswerAsync(UserOf(s), text, current, recent, ct, localHour);
+        var a = await engine.AnswerAsync(UserOf(s), text, current, recent, ct, localHour, scene);
         if (logger.IsEnabled(LogLevel.Debug)) logger.LogDebug("DJ ask: {Intent} ({Words})", a.Intent ?? "none", text.Length > 40 ? text[..40] + "…" : text);
         return Voice(s, a);
     }
@@ -212,6 +214,7 @@ public static class DjAskEndpoints
         services.AddSingleton(sp => new DjAskEngine(sp.GetRequiredService<IDjAskModel>(), sp.GetRequiredService<DjContexts>())
         {
             Limits = sp.GetService<RateLimits>(),
+            Mode = DjAskEngine.ModeOf(sp.GetRequiredService<IConfiguration>()["FLACIE_DJ_TOOLS"]),
             // the shuffle rules each person told the DJ, kept across restarts
             ShuffleBook = new ShuffleRuleBook(Path.Combine(sp.GetRequiredService<DataPaths>().Root, "dj", "shuffle-rules.json")),
         });
@@ -223,6 +226,14 @@ public static class DjAskEndpoints
     /// picks nothing (24 Dec, 4i7). By path, else by the Jellyfin item in the address; the ones not known here are left out.</summary>
     public static List<string> Known(IEnumerable<string> paths, Func<string, Track?> byPath, Func<string, Track?> byItem) =>
         paths.Select(p => (byPath(p) ?? (Matching.JellyfinIdIn(p) is { } id ? byItem(id) : null))?.Path).OfType<string>().ToList();
+
+    /// <summary>The songs coming up ("queue"), the page open ("page"), "paused" and "hands" (it can move, take out and undo) as a player sends them; every one may be left out (4q8).</summary>
+    public static DjScene SceneOf(JsonObject body, Func<IEnumerable<string>, List<string>> known)
+    {
+        static bool Yes(JsonNode? n) => n is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+        var next = body["queue"] is JsonArray q ? known(q.OfType<JsonValue>().Select(v => v.TryGetValue<string>(out var x) ? x : null).OfType<string>().Take(DjScene.Most)) : null;
+        return new(next, body["page"] is JsonValue pv && pv.TryGetValue<string>(out var page) ? DjScene.PageOf(page) : null, Yes(body["hands"]), Yes(body["paused"]));
+    }
 
     public static void MapDjAsk(this WebApplication app)
     {
@@ -249,7 +260,7 @@ public static class DjAskEndpoints
                 return Results.Text("{\"do\":\"search\",\"say\":\"\"}", "application/json");
             int? hour = body["hour"] is JsonValue hv && hv.TryGetValue<int>(out var h) && h is >= 0 and <= 23 ? h : null;
             DjSurface? surface = body["surface"] is JsonValue sv && sv.TryGetValue<string>(out var sn) && Enum.TryParse<DjSurface>(sn, true, out var su) ? su : null;
-            var a = await ask.AskAsync(s, text, current, recent, ctx.RequestAborted, hour, surface);
+            var a = await ask.AskAsync(s, text, current, recent, ctx.RequestAborted, hour, surface, SceneOf(body, p => Known(p, s.FindByPath, s.Library.ByJellyfinId)));
             var u = ask.UserOf(s);
             return Results.Text(DjAskService.Json(a, u.Find).ToJsonString(), "application/json");
         }).DisableAntiforgery();

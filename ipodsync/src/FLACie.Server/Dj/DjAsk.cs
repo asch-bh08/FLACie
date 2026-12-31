@@ -312,6 +312,8 @@ public enum MoodEnergy { Any, Low, High }
 public interface IDjAskModel
 {
     Task<string?> AskAsync(string system, string user, CancellationToken ct);
+    /// <summary>Which of the app's tools to use (<see cref="DjToolPrompt"/>): the most likely words, and room for a dozen calls.</summary>
+    Task<string?> DecideAsync(string system, string user, int maxTokens, CancellationToken ct) => AskAsync(system, user, ct);
 }
 
 /// <summary>The DJ's own text model (the owner's free Cloudflare account, the same calls and daily cap as the DJ's lines).</summary>
@@ -320,6 +322,7 @@ public sealed class CloudflareAskModel(CloudflareVoice voice) : IDjAskModel
     /// <summary>Room for a 35-word answer wrapped in JSON (a line between songs needs fewer).</summary>
     public const int AnswerTokens = 110;
     public Task<string?> AskAsync(string system, string user, CancellationToken ct) => voice.Ready ? voice.WriteAsync(system, user, 0, ct, AnswerTokens) : Task.FromResult<string?>(null);
+    public Task<string?> DecideAsync(string system, string user, int maxTokens, CancellationToken ct) => voice.Ready ? voice.WriteAsync(system, user, 0, ct, maxTokens, 0) : Task.FromResult<string?>(null);
 }
 
 /// <summary>What the text model made of something said: an action (with what it is about), or a short answer in the DJ's voice. Both null: not understood.</summary>
@@ -513,6 +516,10 @@ public interface IDjAskUser
     Task LookUpPopularityAsync(IReadOnlyList<Track> songs, CancellationToken ct) => Task.CompletedTask;
     /// <summary>More that FLACie holds for certain about a song (how often it was played, what the MusicBrainz cache says), as "key: value" lines; "" when nothing.</summary>
     string About(Track t) => "";
+    /// <summary>The song's lyrics, for "go to the bit where they sing ..."; null where there are none.</summary>
+    Task<Lyrics?> LyricsAsync(Track t, CancellationToken ct) => Task.FromResult<Lyrics?>(null);
+    /// <summary>Songs of the public catalog for some words: looked at only, nothing is fetched.</summary>
+    Task<IReadOnlyList<(string Artist, string Title)>> SearchOnlineAsync(string words, CancellationToken ct) => Task.FromResult<IReadOnlyList<(string, string)>>([]);
 }
 
 /// <summary>
@@ -582,9 +589,11 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     /// playing ("…" from the first song): nothing added or taken away. "…", "…",
     /// "…": the ask without the shuffle words, played shuffled.
     /// </summary>
-    public async Task<DjAskAnswer> AnswerAsync(IDjAskUser u, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct = default, int? localHour = null)
+    public async Task<DjAskAnswer> AnswerAsync(IDjAskUser u, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct = default, int? localHour = null, DjScene? scene = null)
     {
         began.Value ??= Environment.TickCount64;
+        // "undo that": the player puts back what the DJ did last, and says so (4q8). Nothing to understand
+        if (scene?.Hands == true && DjQueueWords.IsUndo(text)) { Contexts.For(u.Account).Asked(text, "(put back)", now()); return Controlled(u, new(DjQueueWords.Undo, "", "")); }
         // lower case, no punctuation, every word kept (Normalise drops a trailing "again", the word that matters here)
         var said = Regex.Replace(Regex.Replace(DjAskRules.Uncensor(text ?? "").ToLowerInvariant().Replace("’", "'").Replace("'", ""), @"[^\p{L}\p{N}&\- ]+", " "), @"\s+", " ").Trim();
         said = Regex.Replace(said, @"^(?:hey |ok |okay )?(?:dj )?(?:please |can you |could you )*", "").Trim();
@@ -592,6 +601,16 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         if (InviteRx().Match(said) is { Success: true } inv) { var ia = Invited(u, inv.Groups["who"].Value); Contexts.For(u.Account).Asked(text ?? "", ia.Say, now()); return ia; }
         // the answer to "what should go in it?" or "what should I call it?" for a playlist asked for with nothing else (owner, 17 Dec, 2c7)
         if (await MakingAnswerAsync(u, said, current, recent, ct, localHour) is { } making) { Contexts.For(u.Account).Asked(text ?? "", making.Say, now()); return making; }
+        // the model with the app's tools (4q8, DjLoop.cs): anything but a plain command. When it gives nothing the rules below answer, and no model is asked twice
+        if (Mode != DjToolsMode.Off && model is not null && !tooling.Value && !string.IsNullOrWhiteSpace(text) && !Plain(u, text, said))
+        {
+            if (Talk.Waiting(u.Account) && Talk.Answer(u.Account, text) is { } replied) { Contexts.For(u.Account).Asked(text, replied.Say, now()); return replied; }
+            if (Limits is null || Limits.TryTake("dj-ask", RateKey.Of(u.Account), out _))
+            {
+                if (await LoopFirstAsync(u, DjAskRules.Uncensor(text), said, current, recent, ct, localHour, scene) is { } looped) return looped;
+                tooling.Value = true;
+            }
+        }
         if (await EverydayAsync(u, said, current, recent, ct, localHour) is { } everyday) { Contexts.For(u.Account).Asked(text ?? "", everyday.Say.Length > 0 ? everyday.Say : "(done)", now()); return everyday; }
         // a control ("stop in half an hour", "more bass", "show me the lyrics"), alone or mixed into a longer ask (DjMixed.cs)
         if (await MixedAsync(u, text ?? "", current, recent, ct, localHour) is { } mixed) { Contexts.For(u.Account).Asked(text ?? "", mixed.Say, now()); return mixed; }
@@ -705,7 +724,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         string? clarify = null;
         // past the account's "dj-ask" limit a minute (far beyond anyone talking to it) the model, a paid call, is left out as if it were not set up: the
         // quick rules still answer, so "next", "pause" and plain requests keep working, and a runaway client cannot spend the day's allowance
-        if (parse is null && model is not null && (Limits is null || Limits.TryTake("dj-ask", RateKey.Of(u.Account), out _)))
+        if (parse is null && model is not null && !tooling.Value && (Limits is null || Limits.TryTake("dj-ask", RateKey.Of(u.Account), out _)))
         {
             var question = DjAskAi.LooksLikeQuestion(text);
             var ai = await DjAskAi.AskAsync(model, text, Facts(u, ctx, cur, text, localHour), ct, question ? QuestionTimeout : AiTimeout);
@@ -1482,7 +1501,8 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
 
     [GeneratedRegex(@"^(?:invite|send an invite to|send (?:a )?invite to) (?<who>.+?)(?: (?:to|into|in to|onto|on to|to join|in on) (?:this|the|my|our)? ?(?:live station|station|radio|jam|session|music|one|this))?(?: (?:to join|too|as well|please|now))?$")] private static partial Regex InviteRx();
 
-    DjAskAnswer Invited(IDjAskUser u, string who)
+    /// <summary>[askFirst]: the model chose this, not the listener's own plain words, so nothing is sent before a yes.</summary>
+    DjAskAnswer Invited(IDjAskUser u, string who, bool askFirst = false)
     {
         if (u.Joined is not { } at) return DjAskAnswer.Said("You're not in a Jam or on a live station right now. Join one and I'll invite them.", "Invite");
         var people = u.People;
@@ -1504,6 +1524,11 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
                 case { } g: ask ??= (n, g.Person); break;
                 default: unknown.Add(n); break;
             }
+        if (askFirst && sure.Count > 0)
+        {
+            Talk.Confirm(u.Account, DjAskAnswer.Said(Sent(sure), "Invite"), () => { foreach (var p in sure) u.Invite(p, at); });
+            return Asking($"Invite {Names(sure.Select(p => p.Name))} to {where}?");
+        }
         foreach (var p in sure) u.Invite(p, at);
         var start = sure.Count > 0 ? Sent(sure) + " " : "";
         if (ask is { } q)

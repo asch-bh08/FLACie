@@ -330,10 +330,10 @@ var app = builder.Build();
     // web Autoplay asks the engine first (songs in the library only; the player keeps its own list when this fails or is empty)
     // "talk to the DJ" from the web player's mic button, in process
     var djAsk = app.Services.GetRequiredService<FLACie.Server.Dj.DjAskService>();
-    RetroHost.DjAsk = (s, text, current, recent, place, ct) => djAsk.AskAsync(s, text, current, recent, ct, place.Hour, place.Surface);
+    RetroHost.DjAsk = (s, text, current, recent, place, ct) => djAsk.AskAsync(s, text, current, recent, ct, place.Hour, place.Surface, place.Scene);
     RetroHost.DjVoice = (s, a) => djAsk.Voice(s, a with { Clip = null });
     RetroHost.DjLanded = (s, artist, title) => djAsk.Landed(s, artist, title);
-    RetroHost.DjIsRequest = text => StationAsks.Read(text) is not null || DjControls.Read(text) is not null || FLACie.Server.Dj.DjAskRules.Parse(text) is not null;
+    RetroHost.DjIsRequest = text => DjQueueWords.IsUndo(text) || StationAsks.Read(text) is not null || DjControls.Read(text) is not null || FLACie.Server.Dj.DjAskRules.Parse(text) is not null;
     RetroHost.Station = StationPlayer.Tune;
     StationPlayer.Stations.Made = new MadeStations(Path.Combine(dataDir, "stations-made.json"));
     RetroHost.VibeOf = vibes.Of;

@@ -4,7 +4,7 @@ name: Look
 
 on:
   push:
-    branches: ["look/**"]
+    branches: ["look/**", "look-phone/**"]   # look-phone: the phone's part alone
 
 permissions:
   contents: read
@@ -13,6 +13,7 @@ concurrency: { group: "look-${{ github.ref }}", cancel-in-progress: true }
 
 jobs:
   walk:
+    if: startsWith(github.ref, 'refs/heads/look/')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -40,7 +41,7 @@ jobs:
   phone:
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    env: { GH_TOKEN: "${{ github.token }}", ANDROID_AVD_HOME: /tmp/avd, PAGES: "home,library,search,settings,songs,albums,album,artist,playlists,liked,radio,playing" }
+    env: { GH_TOKEN: "${{ github.token }}", ANDROID_AVD_HOME: /tmp/avd, PAGES: "home,library,search,settings,songs,albums,album,artist,playlists,liked,radio,waits-bar,waits-playing,playing" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,15 +72,22 @@ jobs:
         run: |
           A=$ANDROID_HOME/platform-tools/adb
           for w in old old2 new; do mkdir -p /tmp/$w; $A uninstall app.flacie > /dev/null 2>&1 || true; $A install -r /tmp/apk/${w%2}.apk | tail -1; sleep 8
-            timeout 900 node ipodsync/tools/loadtest/phone-pages-android.mjs --adb "$A" --shots /tmp/$w --pages "$PAGES" --name 1-phone-1080x2400 2>&1 | cut -c1-300 || true; done
-          code=0; node ipodsync/tools/fit/look-diff.mjs --old /tmp/old --old2 /tmp/old2 --new /tmp/new --out /tmp/look --side phone > /tmp/look.txt 2>&1 || code=$?
+            timeout 900 node ipodsync/tools/loadtest/phone-pages-android.mjs --adb "$A" --shots /tmp/$w --pages "$PAGES" --name 1-phone-1080x2400 2>&1 | cut -c1-300 | tee /tmp/$w.txt || true; done
+          # a page that did not open has no picture, and nothing to compare is no pass
+          code=0; bad=0; if grep '^FAIL' /tmp/new.txt; then grep '^FAIL' /tmp/new.txt | cut -c1-240 | sed 's/^/::error title=look, phone::/'; bad=1; fi
+          node ipodsync/tools/fit/look-diff.mjs --old /tmp/old --old2 /tmp/old2 --new /tmp/new --out /tmp/look --side phone > /tmp/look.txt 2>&1 || code=$?
           cat /tmp/look.txt; grep -E 'NOBODY ASKED|^FAILED' /tmp/look.txt | head -20 | cut -c1-240 | sed 's/^/::error title=look, phone::/' || true; echo "::notice title=look, phone::$(tail -1 /tmp/look.txt | cut -c1-200)"
-          exit $code
+          [ $bad = 0 ] || exit 1; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: look-phone, path: /tmp/look, retention-days: 7 }
+  # the phone's buttons beside the last release, and an hour of radio pressed into ten minutes (each says in its first lines how)
+  phone-walks:
+    uses: ./.github/workflows/phone-walk.yml
+    with: { walks: '["presses-android.mjs --part one", "presses-android.mjs --part two", "presses-android.mjs --part three", "radio-drops-android.mjs --part hour"]' }
   # every button of every page pressed on the last release and on today's code, on the same slow line; busy = on a slow PC too, with songs coming down and others at the server
   press:
+    if: startsWith(github.ref, 'refs/heads/look/')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -117,6 +125,7 @@ jobs:
           exit $code
   # an hour of real radio, two stations side by side: a stop, a lost cover or a lost name is red
   radio:
+    if: startsWith(github.ref, 'refs/heads/look/')
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4z7** [DONE: by a2, b1ec89404] (owner, 29 Dec ~22:42): So: A TikTok about why a list on the iPhone bounces at its end: a screen always shows it is alive. For FLACie, web and phone: whatever is dragged past its end (circle selector, station dial, seek bar, Now Playing pulled, the lists) gives a little and springs back, never stands dead; Android's own stretch where a list has it. Small, goes with 4t4.
 - [x] **4w3** [DONE: by a2, b1ec89404] (owner, 28 Dec ~18:01): So: Album pages: the page stopped while an album's songs were coming in; its colours were not always the cover's; some albums show one song and no missing ones; near-same names are the same album; streaming quality and progress belong where the format label is; a network question from the browser.
 - [x] **4w2** [DONE: by a2, b1ec89404] (owner, 28 Dec ~17:54): So: Side menu on the web, and the same order on the phone: Settings stands among the main pages while everything of its kind is under More. A small mockup with Settings under More and a better order and grouping of the whole menu, to pick from
 - [x] **4u7** [DONE: by a2, b1ec89404] (owner, 27 Dec ~22:05): So: Song rows, web and phone: the song that plays is no longer a whole green row with an outline and a bar; a small moving visualiser beside the song, with at most a slight tint. Its colour is the colour of the song that plays, never one left over from another cover. Mockups first

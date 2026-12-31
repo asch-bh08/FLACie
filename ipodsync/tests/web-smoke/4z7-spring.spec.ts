@@ -30,10 +30,10 @@ test('the seek bar gives past both ends, springs back, and seeks to the end', as
   const seek = page.locator('.player .seek input[type=range]'), b = (await seek.boundingBox())!, y = b.y + b.height / 2;
   await page.mouse.move(b.x + b.width / 2, y); await page.mouse.down();
   await page.mouse.move(b.x - 60, y, { steps: 6 });
-  let v = await moved(seek); expect(v).toBeLessThan(-3); expect(v).toBeGreaterThan(-14);
-  await page.mouse.move(b.x + b.width / 2, y, { steps: 6 }); expect(await moved(seek)).toBe(0);
+  await expect.poll(() => moved(seek)).toBeLessThan(-3); expect(await moved(seek)).toBeGreaterThan(-14);   // (the move is drawn in the next frame, a slow machine's comes late)
+  await page.mouse.move(b.x + b.width / 2, y, { steps: 6 }); await expect.poll(() => moved(seek)).toBe(0);
   await page.mouse.move(b.x + b.width + 60, y, { steps: 6 });
-  v = await moved(seek); expect(v).toBeGreaterThan(3); expect(v).toBeLessThan(14);
+  await expect.poll(() => moved(seek)).toBeGreaterThan(3); expect(await moved(seek)).toBeLessThan(14);
   await page.mouse.up();
   await expect.poll(() => sought(page)).toBe(1);
   await expect.poll(() => moved(seek)).toBe(0);

@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "Simple in columns on a wide screen, each scrolling by itself",
-   "web": null,
+   "web": "4u9-simple-np at 1440: three columns, each its own scroll",
    "phone": null
   },
   {
@@ -12,7 +12,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "4u9-simple-np at 1440, 390, 320: nothing cut",
    "phone": null
   },
   {

@@ -3,7 +3,7 @@
   {
    "name": "Liked songs has the page of a playlist",
    "web": "seen at 1440, 390 and 320; 4x6-list-page.spec.ts, GitHub's full round 52877005030 green",
-   "phone": null
+   "phone": "Picture walk 31 Dec, 9 liked songs: same head, buttons and song rows as a playlist's page"
   },
   {
    "name": "Every list on the phone has the web's rows",
@@ -18,7 +18,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "On the live website, 31 Dec 02:15 to 02:35, test account, beside the owner's pictures of before: Liked has a playlist's top",
-   "phone": null
+   "phone": "Looked at Liked songs beside a playlist in the picture walk of 31 Dec"
   }
  ]
 }

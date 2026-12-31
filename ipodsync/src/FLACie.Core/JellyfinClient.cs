@@ -126,6 +126,7 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
     public async Task<JellyfinAccount> SignInAsync(string server, string user, string password, CancellationToken ct = default)
     {
         var s = Normalise(server);
+        using var pressed = JellyfinGate.Use(GatePriority.Playing);   // somebody waits for it: really asked, also just after Jellyfin was away (5a4)
         Task<JsonNode?> Ask() => Send(HttpMethod.Post, $"{s}/Users/AuthenticateByName", null, new JsonObject { ["Username"] = user, ["Pw"] = password }, ct);
         JsonNode? said;
         // the kept connection was closed by the other side (Jellyfin, a proxy) just as this went out: asked again once on a new one, instead of

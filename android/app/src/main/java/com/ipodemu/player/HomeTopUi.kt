@@ -274,7 +274,7 @@ internal fun HomeStrip(page: androidx.compose.foundation.lazy.LazyListState, mod
     if (!there || all.isEmpty() || pick < 0) return
     val sc = LocalScheme.current; val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun index() = page.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "infinity" }?.index
-    Row(modifier.fillMaxWidth().background(sc.bg.copy(alpha = .94f)).statusBarsPadding().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().background(sc.top.copy(alpha = .94f)).statusBarsPadding().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         for (k in HomeTop.strip(pick, all.size)) { val i = all[k]; val on = k == pick; val shape = RoundedCornerShape(10.dp)
             DialCover(i, Modifier.lively().size(if (on) 52.dp else 44.dp).border(if (on) 2.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                 .clickable { val at = index(); if (on) { if (at != null) scope.launch { page.animateScrollToItem(at) } } else { HomeTopState.turnTo.value = i.key; if (at != null) scope.launch { page.scrollToItem(at, dial + 1) } } }

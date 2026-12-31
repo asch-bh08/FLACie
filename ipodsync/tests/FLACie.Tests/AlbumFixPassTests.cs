@@ -4,6 +4,7 @@ using System.Reflection;
 using FLACie.Core;
 using FLACie.Server;
 using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
 
 namespace FLACie.Tests;
 

@@ -444,6 +444,8 @@ test.describe.serial('download tags', () => {
     // and the list row (a different component instance on another page) says the same after a fresh load
     await expect(await found('Lantern 12')).toHaveText(RECENT);
     await expect(await found('Harbour 11')).toHaveText(/min ago$/);
+    // the usual 3 s songs again for the tests after this one
+    await fetch(`${MOCK_TUNES}/__tunes?on=0`); await freshSongs(page, false);
   });
 
 

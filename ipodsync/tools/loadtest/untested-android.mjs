@@ -59,13 +59,13 @@ u = await dumpSure();
 const more = u.find((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1800);
 if (more) { tapNode(more); await sleep(2500); }
 u = await dumpSure(); shot(S('2-song-menu'));
-{ // the row the Play next tile is in: every tile there (their spoken names differ by state: Like / Remove from liked songs ...)
+{ // the row the Play next tile is in: every tile there (three since the short menu, 4d7: Like is a row of its own under them)
   const pn = u.filter((x) => label(x) === 'Play next' || label(x).startsWith('Play next,')).sort((a, b) => b.w * b.h - a.w * a.h)[0];
   const tiles = pn ? u.filter((x) => Math.abs(x.cy - pn.cy) < 12 && x.w > 150 && x.w < 400 && x.h > 100 && label(x)).filter((x, i, a) => a.findIndex((y) => Math.abs(y.cx - x.cx) < 20) === i).sort((a, b) => a.cx - b.cx) : [];
   console.log('tiles: ' + tiles.map((t) => label(t)).join(' | '));
   const sizes = tiles.map((t) => t ? `${t.w}x${t.h}` : 'missing');
-  const ok = tiles.length === 4 && tiles.every((t) => Math.abs(t.w - tiles[0].w) <= 4 && Math.abs(t.h - tiles[0].h) <= 4);
-  check('1o2: the four top tiles are one size', ok, sizes.join(' ')); }
+  const ok = tiles.length === 3 && tiles.every((t) => Math.abs(t.w - tiles[0].w) <= 4 && Math.abs(t.h - tiles[0].h) <= 4);
+  check('1o2: the top tiles are one size', ok, sizes.join(' ')); }
 key('KEYCODE_BACK'); await sleep(1200);
 
 // 1o5: with songs playing, no Downloading bar over the player, on Home and in Library
@@ -96,7 +96,7 @@ print(round(max(abs(a[i] - b[i]) for i in range(3)), 1), [round(v) for v in a], 
   check('1n8: no hard band behind the status bar on Lyrics', !!ly && diff < 18, out.trim()); }
 
 // 1o8 (owner, 15 Dec: "…"): while a playlist is
-// being saved offline, the account menu's Downloads says how many are coming in
+// being saved offline, Downloads in Settings says how many are coming in
 for (let i = 0; i < 3 && (await dumpSure()).some((x) => /^Close Now Playing/.test(label(x))); i++) { key('KEYCODE_BACK'); await sleep(1200); }
 await fetch(`${MOCK}/__profile?name=slow`);
 tapNav('Library'); await sleep(2500);
@@ -112,11 +112,11 @@ for (let i = 0; i < 3; i++) { sh('input swipe 540 700 540 1600 300'); await slee
   if (!once && q) { tapNode(q); await sleep(800); }
   // the quality picker ends with a "Save N songs" button (offline-android does the same for one song)
   for (let i = 0; i < 4; i++) { const w = await dumpSure(); const go = w.find((x) => /^Save \d+ songs?$/.test(label(x))); if (go) { tapNode(go); await sleep(1000); break; } sh('input swipe 540 1800 540 1000 300'); await sleep(700); }
-  let acct = null;
-  for (let i = 0; i < 4 && !acct; i++) { v = await dumpSure(); acct = v.find((x) => /^Account/.test(label(x)) && x.cy < 400); if (!acct) { key('KEYCODE_BACK'); await sleep(1200); } } if (acct) { tapNode(acct); await sleep(1500); }
-  v = await dumpSure(); shot(S('5-account-downloads'));
-  const dl = v.find((x) => /^Downloads, \d+ coming in$/.test(label(x)));
-  check('1o8: the account menu says the downloads coming in', !!dl, dl ? label(dl) : v.map(label).filter((t) => /Download/.test(t)).join(' | ') || `playlist ${!!pl}, save ${!!save}, account ${!!acct}`); }
+  // (Downloads left the account menu for the Settings page, 3r8; its row is spoken as its name, then the number)
+  tapNav('Settings'); await sleep(2500); let dl = null;
+  for (let i = 0; i < 5 && !dl; i++) { v = await dumpSure(); dl = v.find((x) => /^Downloads\b.*\d+ coming in$/.test(label(x)) || /^\d+ coming in$/.test(label(x))); if (!dl) { sh('input swipe 540 1500 540 800 400'); await sleep(900); } }
+  shot(S('5-settings-downloads'));
+  check('1o8: Settings says the downloads coming in', !!dl, dl ? label(dl) : v.map(label).filter((t) => /Download/.test(t)).join(' | ') || `playlist ${!!pl}, save ${!!save}`); }
 await fetch(`${MOCK}/__profile?name=fast`);
 // 2i6 (owner, 19 Dec: "…"): the web Home's grid of random picks, square covers with the words under them
 key('KEYCODE_BACK'); await sleep(800); tapNav('Home'); await sleep(3000);

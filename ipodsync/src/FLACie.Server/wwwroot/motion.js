@@ -159,7 +159,7 @@
     if (n < 12 || n > BIG || m.querySelector("[data-testid=page-problem], [aria-busy=true].page-wait, canvas, video, iframe, input[type=password], .menu")) { pages.delete(url); return; }
     const c = m.cloneNode(true), h = m.offsetHeight; c.classList.add("kept-page"); c.removeAttribute("id");
     for (const e of c.querySelectorAll("[id], .m-ghost, .m-pill")) if (e.id) e.removeAttribute("id"); else e.remove();
-    for (const e of [c, ...c.getElementsByTagName("*")]) for (const a of [...e.attributes]) if (a.name.startsWith("_bl_")) e.removeAttribute(a.name);
+    for (const e of [c, ...c.getElementsByTagName("*")]) for (const a of e.getAttributeNames()) if (a.startsWith("_bl_")) e.removeAttribute(a);
     pages.delete(url); pages.set(url, { copy: c, h, y, when: Date.now() }); if (pages.size > KEEP) pages.delete(pages.keys().next().value);
   };
   // ---- a page not seen before (4l1, 26 Dec): an album or artist pressed on a slow line stood still for 0.2 to 0.3 s. Its frame is there first: the head of the
@@ -537,7 +537,10 @@
     requestAnimationFrame(step);
   };
   addEventListener("touchstart", e => { if (e.touches.length === 1) pullStart(e.target, e.touches[0].clientX, e.touches[0].clientY); else if (pull && !pull.live) pullEnd(); }, { passive: true });
-  addEventListener("touchmove", e => { if (pull) pullMove(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+  // (on the player itself, there before the finger is: on the whole page every scroll by finger waited for this, 4t4)
+  const pulled = e => { if (pull) pullMove(e.touches[0].clientX, e.touches[0].clientY, e); }, players = document.getElementsByClassName("np");
+  const pullable = () => { for (const np of players) np.addEventListener("touchmove", pulled, { passive: false }); };   // (the same one twice counts once)
+  pullable(); new MutationObserver(pullable).observe(document.documentElement, { childList: true, subtree: true });
   addEventListener("touchend", pullEnd); addEventListener("touchcancel", pullEnd);
   addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) pullStart(e.target, e.clientX, e.clientY); });
   addEventListener("pointermove", e => { if (pull && e.pointerType === "mouse") pullMove(e.clientX, e.clientY, e); });

@@ -49,7 +49,9 @@ window.retro = (() => {
     const val = Math.min(hi, Math.max(lo, Math.round((lo + v * (hi - lo)) / st) * st));
     if (String(val) !== f.i.value) { f.i.value = String(val); f.i.dispatchEvent(new Event('input', { bubbles: true })); }
   };
-  document.addEventListener('touchstart', (e) => { if (e.target instanceof Element && e.target.closest('[data-fader]')) e.preventDefault(); }, { passive: false, capture: true });
+  // (on each fader itself, there before the finger is: on the whole page every scroll by finger waited for this, 4t4)
+  const faders = () => { for (const i of document.querySelectorAll('[data-fader]')) i.addEventListener('touchstart', held, { passive: false, capture: true }); };
+  faders(); new MutationObserver(faders).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('pointerdown', (e) => {
     const i = e.pointerType !== 'mouse' && e.target instanceof Element && e.target.closest('[data-fader]'); if (!i) return;
     fing = { i, id: e.pointerId }; try { i.setPointerCapture(e.pointerId); } catch { } faderAt(fing, e);

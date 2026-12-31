@@ -427,7 +427,7 @@ http
       if (x && globalThis.__hearts) {
         if (q.has('give')) globalThis.__hearts.add(x.Id); else globalThis.__hearts.delete(x.Id);
         const told = wsFrame(JSON.stringify({ MessageType: 'UserDataChanged', Data: { UserId: 'u1', UserDataList: [{ ItemId: x.Id, IsFavorite: q.has('give') }] } }));
-        for (const s of jamSocks.get('mock-token') ?? []) try { s.write(told); } catch { }
+        for (const [t, l] of jamSocks) if (!t.includes('listener')) for (const s of l) try { s.write(told); } catch { }
       }
       return json(res, 200, [...(globalThis.__hearts ?? [])].map((id) => songs.find((s) => s.Id === id)?.Name).sort());
     }
@@ -592,7 +592,7 @@ http
     return json(res, 204);
   })
   .on('upgrade', (req, sock) => {
-    if (!jamOn || !/^\/socket/i.test(req.url)) return sock.destroy();
+    if (!(jamOn || globalThis.__hearts) || !/^\/socket/i.test(req.url)) return sock.destroy();
     const token = new URL(req.url, 'http://x').searchParams.get('ApiKey') || new URL(req.url, 'http://x').searchParams.get('api_key') || 'mock-token';
     if ((jamShut.get(token) ?? 0) > Date.now()) return sock.destroy();
     const accept = crypto.createHash('sha1').update((req.headers['sec-websocket-key'] || '') + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');

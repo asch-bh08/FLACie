@@ -40,6 +40,8 @@ public sealed partial class UserSession
         if (news) heartsAsked = true;
         return news;
     }
+    /// <summary>Jellyfin was out of hearing for a while: its hearts are asked for again.</summary>
+    public void HeartsMissed() => heartsAsked = true;
     JsonNode? HeartsKept() { lock (listLock) return Profile[HeartSync.Field]?.DeepClone(); }
 
     /// <summary>In a moment, in the background; many changes together go once.</summary>

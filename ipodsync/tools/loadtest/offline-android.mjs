@@ -5,7 +5,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, mediaSession, openSongs, drag, openSignIn } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, key, shot, waitUi, mediaSession, openSongs, drag } from './adbui.mjs';
+import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -24,25 +25,10 @@ const results = [];
 const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
 const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`offline: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 
-requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
-sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+requireEmulator(); await requireMock(MOCK);
 
-// sign in (smoke-android.mjs's steps)
-let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
-ui = await openSignIn(ui);
-const field = ui?.find((n) => /EditText/.test(n.cls));
-for (let i = 0; i < 4; i++) {
-  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-  typeText(DEVICE_MOCK); await sleep(1000);
-  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
-}
-await keysAway(800);
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-tapNode(find(ui, 'Sign in with Quick Connect'));
+// (the shared steps: this walk had its own, and pressed Continue with the address still empty, twice on 31 Dec)
+await signIn(DEVICE_MOCK).catch((e) => console.log(`sign in: ${e.message}`));
 check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
 await sleep(5000);
 { const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }

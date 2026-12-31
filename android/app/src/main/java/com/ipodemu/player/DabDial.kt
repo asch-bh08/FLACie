@@ -152,13 +152,15 @@ internal fun DabMeter(playing: Boolean, modifier: Modifier = Modifier, color: Co
  */
 @Composable
 internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing: Boolean, air: String, words: String, pills: List<String>, facts: List<Pair<String, String>>,
-    busy: String?, modifier: Modifier = Modifier, mini: Boolean = false, onTuned: (String) -> Unit) {
+    busy: String?, modifier: Modifier = Modifier, mini: Boolean = false, /** what a station plays now, by its stop's id (4l9) */ now: (String) -> com.ipodemu.library.StationSong? = { null }, onTuned: (String) -> Unit) {
     if (stops.isEmpty()) return
     val index = stops.indexOfFirst { it.id == (on ?: start) }.coerceAtLeast(0); val s = stops[index]
     val down = stops[DabKnown.at(index, -1, stops.size)]; val up = stops[DabKnown.at(index, 1, stops.size)]
     var info by remember { mutableStateOf(false) }
     var dx by remember { mutableStateOf(0f) }; var held by remember { mutableStateOf(false) }
-    val now by rememberUpdatedState(s); val prev by rememberUpdatedState(down); val next by rememberUpdatedState(up)
+    fun song(x: DialStop) = if (x.id == on) null else now(x.id)
+    fun said(x: DialStop) = song(x)?.let { "${x.name}, now ${it.words}" } ?: x.name
+    val prev by rememberUpdatedState(down); val next by rememberUpdatedState(up)
     val tune by rememberUpdatedState { id: String -> if (id != on) onTuned(id) }
     val enough = with(LocalDensity.current) { 56.dp.toPx() }
     BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(if (mini) 22.dp else 26.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2A2F32), Color(0xFF181C1E)))).padding(if (mini) 12.dp else 16.dp)) {
@@ -200,14 +202,21 @@ internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing
                 }
                 val will = if (held) DabKnown.swipe(dx, enough).let { if (stops.size < 2 || it == 0) "Slide further to change" else "Let go for ${if (it > 0) up.name else down.name}" }
                     else busy?.takeIf { it.isNotEmpty() && !(it == s.name && playing) }?.let { "Changing to $it" }
-                if (will != null) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Amber).padding(horizontal = 12.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                    KitTxt(will, KitStyle.SMALL, ipod = 14f, color = Color(0xFF17100A), weight = FontWeight.Bold, maxLines = 4)
+                // held far enough: also what that station plays now, where it is known
+                val would = if (held && stops.size > 1) DabKnown.swipe(dx, enough).let { if (it == 0) null else song(if (it > 0) up else down) } else null
+                if (will != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Amber).padding(horizontal = 12.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (would != null) AirCover(would)
+                    Column(Modifier.weight(1f)) {
+                        KitTxt(will, KitStyle.SMALL, ipod = 14f, color = Color(0xFF17100A), weight = FontWeight.Bold, maxLines = 4)
+                        if (would != null) KitTxt(would.words, KitStyle.SMALL, ipod = 13f, color = Color(0xFF17100A), maxLines = 4)
+                    }
                 }
             }
             val step: @Composable (Boolean, Modifier) -> Unit = { isUp, m ->
                 val to = if (isUp) up else down
                 Box(m.lively().heightIn(min = if (narrow) 48.dp else 58.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF))
-                    .semantics { contentDescription = (if (isUp) "Station up: " else "Station down: ") + to.name; role = Role.Button }.clickable(enabled = stops.size > 1) { tune(to.id) }, contentAlignment = Alignment.Center) {
+                    .semantics { contentDescription = (if (isUp) "Station up: " else "Station down: ") + said(to); role = Role.Button }.clickable(enabled = stops.size > 1) { tune(to.id) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(if (isUp) Glyph.CHEVRON else Glyph.BACK, Modifier.size(24.dp), Color.White)
                 }
             }
@@ -216,7 +225,7 @@ internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing
                     for (row in stops.take(6).withIndex().chunked(if (small) 3 else 6)) Row(horizontalArrangement = Arrangement.spacedBy(if (narrow) 6.dp else 8.dp)) {
                         for ((i, p) in row) Column(Modifier.lively().weight(1f).heightIn(min = 58.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF))
                             .then(if (p.id == on) Modifier.border(2.dp, Color(0xFFFF6259), RoundedCornerShape(14.dp)) else Modifier)
-                            .semantics(mergeDescendants = true) { contentDescription = "Preset ${i + 1}: ${p.name}"; role = Role.Button; selected = p.id == on }.clickable { tune(p.id) }.padding(4.dp),
+                            .semantics(mergeDescendants = true) { contentDescription = "Preset ${i + 1}: ${said(p)}"; role = Role.Button; selected = p.id == on }.clickable { tune(p.id) }.padding(4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
                             StationPictureBox(p.name, Modifier.widthIn(max = 34.dp), logo = p.logo, corner = 6.dp)
                             KitTxt("${i + 1}", KitStyle.SMALL, ipod = 12f, color = Color.White, weight = FontWeight.ExtraBold)

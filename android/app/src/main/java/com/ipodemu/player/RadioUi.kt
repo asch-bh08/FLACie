@@ -325,13 +325,15 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
 internal fun PopularStationCard(st: LiveRadio.Station, snap: PlayerSnap, modifier: Modifier, onPlay: () -> Unit) {
     val sc = LocalScheme.current
     val on = stationOn(snap.track, snap.breakOn)?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
-    Column(modifier.lively().semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val song = rememberPlaying(st.id, skip = on)
+    Column(modifier.lively().semantics { contentDescription = "Play ${st.name}" + (song?.let { ", now ${it.words}" } ?: "") }.clickable { onPlay() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.fillMaxWidth()) {
             StationPictureBox(st.name, Modifier.fillMaxWidth(), logo = st.favicon, corner = 16.dp)
             if (on) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { LiveTag() }
+            else if (song != null) AirCover(song, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp))
         }
         KitTxt(st.name, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 2)
-        KitTxt(listOf(st.country, st.tags.firstOrNull() ?: "").filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
+        KitTxt(song?.words ?: listOf(st.country, st.tags.firstOrNull() ?: "").filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = if (song != null) 4 else 2)
     }
 }
 
@@ -341,15 +343,16 @@ private fun LiveStationRow(st: LiveRadio.Station, snap: PlayerSnap, onPlay: () -
     val sc = LocalScheme.current
     // the station playing, whether it plays through the server or from its own address
     val on = stationOn(snap.track, snap.breakOn)?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
+    val song = rememberPlaying(st.id, skip = on)
     Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = .16f) else Color.Transparent)
-        .semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+        .semantics { contentDescription = "Play ${st.name}" + (song?.let { ", now ${it.words}" } ?: "") }.clickable { onPlay() }.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         StationPictureBox(st.name, Modifier.size(46.dp), logo = st.favicon, corner = 12.dp)
         Column(Modifier.weight(1f)) {
             KitTxt(st.name, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2)
-            KitTxt(listOf(st.country, st.tags.take(3).joinToString(", "), st.quality).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
+            KitTxt(song?.words ?: listOf(st.country, st.tags.take(3).joinToString(", "), st.quality).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = if (song != null) 4 else 2)
         }
-        if (on) MonoLabel("ON AIR", size = 11f, color = sc.accent) else GlyphIcon(Glyph.PLAY, Modifier.size(20.dp), sc.onBgDim)
+        if (song != null) AirCover(song) else if (on) MonoLabel("ON AIR", size = 11f, color = sc.accent) else GlyphIcon(Glyph.PLAY, Modifier.size(20.dp), sc.onBgDim)
         StationStar(st, sc.onBgDim)
     }
 }

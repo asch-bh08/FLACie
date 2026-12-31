@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy: { fail-fast: false, matrix: { size: [390x844, 820x1180, 1440x900] } }
-    env: { SMOOTH_BEFORE: 449a0dd79 }
+    env: { SMOOTH_BEFORE: 58e79c6e6 }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -52,10 +52,10 @@ jobs:
           (cd /tmp/old && dotnet publish ipodsync/src/FLACie.Server -c Release -o /tmp/pub-before --nologo -v q | grep -E "error" || true)
       - run: cd ipodsync/tests/web-smoke && npm ci && npx playwright install --with-deps chromium
       - run: node ipodsync/tools/perf/smooth.mjs --before /tmp/pub-before --after /tmp/pub-after --size ${{ matrix.size }} --rounds 5 --out smooth.json
-      - run: node ipodsync/tools/perf/smooth.mjs --after /tmp/pub-after --size ${{ matrix.size }} --rounds 2 --top
+      - run: mkdir -p /tmp/traces && SMOOTH_TRACE=/tmp/traces node ipodsync/tools/perf/smooth.mjs --after /tmp/pub-after --size ${{ matrix.size }} --rounds 2 --top
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "smooth-${{ matrix.size }}", path: smooth.json, retention-days: 7 }
+        with: { name: "smooth-${{ matrix.size }}", path: "smooth.json\n/tmp/traces/*Scroll*\n/tmp/traces/*to-Home*", retention-days: 7 }
   web:
     if: "!startsWith(github.ref_name, 'bench/line-') && !startsWith(github.ref_name, 'bench/smooth-')"
     runs-on: ubuntu-latest

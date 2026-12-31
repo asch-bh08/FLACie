@@ -2548,7 +2548,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             CoverBand(bandCovers(d.kind, art, tracks, listLook), FullPage.bandHeight(cfgD.screenHeightDp.toFloat()).dp, songsOver = true) { 0 }
         Column(Modifier.fillMaxSize()) {
         // (its name stands large in the page itself: said once, as on an album; an empty page has only the bar to say it)
-        if (!fullPage) TopBar(if (heroPage || LocalStyle.current.modern && !(tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty())) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
+        val bare = tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()
+        if (!fullPage) TopBar(if (heroPage && !(bare && userId == null) || LocalStyle.current.modern && !bare) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
         if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) {
             // an emptied playlist keeps its Play / Rename / Delete buttons (the only way to rename or delete it from its own page)
             if (userId != null) Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) { DetailHeader(art, title, subtitle, facts, tracks, nav, userId, kindLabel, djKey, since = entrance, whole = whole) }

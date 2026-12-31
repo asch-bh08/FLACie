@@ -46,7 +46,7 @@ async function signIn(page: Page) {
 }
 
 // by the label, not by role: with Now Playing over it on a phone the bar is hidden, and a hidden button has no role to be found by. Both press only when there is
-// something to press, and pause() makes sure it took: a press while the song is still loading can be overtaken by the load, which then plays
+// something to press, and pause() presses again until it has taken: after one press the song was sometimes still playing
 const press = (page: Page, label: 'Play' | 'Pause') => page.evaluate((label) => (document.querySelector(`.player [aria-label="${label}"]`) as HTMLElement | null)?.click(), label);
 const pause = (page: Page) => expect(async () => {
   await press(page, 'Pause');
@@ -58,7 +58,6 @@ async function openLyrics(page: Page, nth: number) {
   await page.goto('/albums');
   await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 2' }).first().click();
   await page.locator('.tracks > .track:not(.coming) .track-main').nth(nth).click();
-  // held on this song at once: a test song lasts 3 s
   // the song pressed here last time comes back paused after the page is loaded anew, and the press can come before it is ready: then Play is pressed
   await expect(async () => {
     await play(page);

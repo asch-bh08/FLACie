@@ -69,7 +69,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
   expect(bad.join('\n')).toBe('');
   // Show all opens every song in the page, Show less closes it, another pick starts short again
   await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(500);
-  const all = page.locator('.htri-all'), rows = page.locator('.htri-sel li.track:visible'), few = await rows.count(); let total = Number((await page.locator('.htri-list-bar .htri-kind').innerText()).replace(/\D+/g, ''));
+  const all = page.locator('.htri-all'), rows = page.locator('.htri-sel li.track:visible'), few = await rows.count(); let total = Number((await page.locator('.htri-list-bar small').innerText()).replace(/\D+/g, ''));
   expect(total).toBeGreaterThan(20);
   // 4v9 (28 Dec): only the first songs are sent until Show all asks for the rest
   expect(await page.locator('.htri-sel li.track').count()).toBe(Math.min(24, total));
@@ -103,7 +103,7 @@ test('4a1: cards, half circle and songs side by side, level, no scroll boxes, ro
         tiles: new Set([...document.querySelectorAll('.htri-tile')].filter((e) => (e as HTMLElement).offsetParent).map((e) => (e as HTMLElement).offsetTop)).size, shelf: b('.home-hero ~ .shelf').top }; });
     console.log(w, JSON.stringify(top)); expect([w, top.sides, top.plays, top.tiles, top.tap >= 44]).toEqual([w, true, 1, 1, true]);
     // (the half circle may have turned to another list since the wide window: its own number)
-    total = Number((await page.locator('.htri-list-bar .htri-kind').innerText()).replace(/\D+/g, '')); expect(total).toBeGreaterThan(2);
+    total = Number((await page.locator('.htri-list-bar small').innerText()).replace(/\D+/g, '')); expect(total).toBeGreaterThan(2);
     const songs = page.locator('.htri-all'); await songs.click(); await expect(rows).toHaveCount(total);
     await songs.click(); await expect(rows).toHaveCount(2);
     await page.screenshot({ path: `test-results/shots/4a1-${w}.png` });

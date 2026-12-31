@@ -33,7 +33,7 @@ const cuts = (page: Page) => page.evaluate(() => {
     const h = e as HTMLElement; if (!h.offsetParent) continue;
     if (getComputedStyle(h).textOverflow === 'ellipsis') out.push('ellipsis ' + h.className);
   }
-  for (const e of document.querySelectorAll('.htri-tile :is(.htri-tile-kind, .htri-tile-title, .htri-tile-sub), .htri-dial :is(.htri-kind, .htri-title)')) {
+  for (const e of document.querySelectorAll('.htri-tile :is(.htri-tile-kind, .htri-tile-title, .htri-tile-sub), .htri-list-bar :is(.htri-kind, .htri-title)')) {
     const h = e as HTMLElement; if (h.offsetParent && h.scrollWidth > h.clientWidth + 1) out.push('overflow ' + h.className + ' ' + h.textContent);
   }
   return out;
@@ -94,7 +94,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await expect.poll(() => dial.locator('.odial-item').evaluateAll((xs) => xs.map((x) => x.getAttribute('aria-label')).join('|')), { timeout: 5000 }).not.toBe(before);
   expect(await dial.locator('.odial-item.pl').count()).toBe(0);
   // the middle shows the tab's pick after a switch
-  await expect(tri.locator('.htri-dial .htri-kind')).toHaveText(/quick pick/i, { timeout: 5000 });
+  await expect(tri.locator('.htri-kind')).toHaveText(/quick pick/i, { timeout: 5000 });
   // a sideways swipe on the tabs goes back to Playlists
   await page.waitForTimeout(1000);
   const tb = (await tri.locator('.htri-tabs').boundingBox())!;

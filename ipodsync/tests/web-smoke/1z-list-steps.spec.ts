@@ -33,7 +33,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await playThenHome(page, async () => { await page.goto('/songs'); await page.locator('.tracks .track-main').nth(4).click(); });
     const rows = page.locator('.htri-sel > ol.tracks li.track');
     await expect(rows.first()).toBeVisible({ timeout: 10_000 });
-    const total = Number((await page.locator('.htri-list-bar .htri-kind').innerText()).replace(/\D+/g, ''));
+    const total = Number((await page.locator('.htri-list-bar small').innerText()).replace(/\D+/g, ''));
     expect(total).toBeGreaterThan(12);
     await expect(rows).toHaveCount(Math.min(total, 24));   // (the page is sent the first ones only, the rest with Show all: 1q4, 30 Dec)
     const seen = page.locator('.htri-sel > ol.tracks li.track:visible');

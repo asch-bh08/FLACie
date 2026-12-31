@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "PC menu: Listen, Play it, Set up, Settings with its kind",
-   "web": null,
+   "web": "Seen on the live website, 31 Dec, 1440 px: Listen, Play it, Set up, with Settings in Set up",
    "phone": null
   },
   {
    "name": "One order on web and phone, Radio moved up",
-   "web": null,
-   "phone": null
+   "web": "Seen on the live website at 360 px, 31 Dec: Home, Search, Library, Devices, Settings, as in the app's bar",
+   "phone": "Seen in the app, 31 Dec: Home, Search, Library, Devices, Settings, the same order as the website's bar"
   },
   {
    "name": "Settings keeps its own place on a phone",
    "web": null,
-   "phone": null
+   "phone": "Seen in the app, 31 Dec: Settings is the last of the five tabs"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

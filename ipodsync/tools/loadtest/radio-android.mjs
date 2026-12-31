@@ -52,7 +52,8 @@ async function main() {
 
   // the station directory and one station: "icy" names in the sound, as Bauer's send them. 8 s of sound at once (real stations send a burst), then live
   const STN = Number(arg('station', 5397 + Number(process.env.FLACIE_PORT_SHIFT || 0))), tunes = [];
-  const list = [{ stationuuid: 'lab-ads', name: 'LAB DANCE UK: The biggest anthems 24/7 - London', url_resolved: `http://127.0.0.1:${STN}/live`, favicon: '', tags: 'dance', country: 'The United States Of America',
+  // (a name that fits the line over the cover: a longer one glides there without end, and uiautomator can only read a screen that rests, so half the looks came back empty, 30 Dec)
+  const list = [{ stationuuid: 'lab-ads', name: 'LAB DANCE UK: 24/7', url_resolved: `http://127.0.0.1:${STN}/live`, favicon: '', tags: 'dance', country: 'The United States Of America',
     countrycode: 'US', language: 'english', codec: 'MP3', bitrate: 128, votes: 900, lastcheckok: 1 }];
   list.push({ ...list[0], stationuuid: 'lab-night', name: 'LAB NIGHT', url_resolved: `http://127.0.0.1:${STN}/live-night`, votes: 5 });   // (1d0: where Next station goes)
   const songs = await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=30`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
@@ -189,7 +190,7 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   const infoTab = (dump() ?? []).find((n) => label(n) === 'Song info' || label(n) === 'Info');
   if (infoTab) { tapNode(infoTab); await sleep(3500); info = lab(); step('info'); for (let i = 0; i < 9 && !info.some((t) => /^station$/i.test(t)); i++) { sh('input swipe 540 1200 540 450 400'); await sleep(900); info = info.concat(lab()); } step('info-down'); }
   // 1d0: the notification's own buttons on a live station: Save station keeps it, Next station goes to the next of your stations. 1g9: your stations and what you play often
-  // show where the web shows them: first in Home's radio row, and under Frequently played on the Radio page
+  // show where the web shows them: among Home's radio stations (that they lead from the next start on is radio-places-android.mjs's), and under Frequently played on the Radio page
   const extra = {};
   const saved = async () => (await (await fetch(`${WEBURL}/api/radio/saved`, { headers: TOKEN })).json()).map((x) => x.id);
   const inShade = async (re) => { sh('cmd statusbar expand-notifications'); await sleep(2000); const n = await waitUi((x) => x.some((y) => re.test(label(y))), 10000, 700); const b = n?.find((y) => re.test(label(y))); try { shot(path.join(here, `radio-shot-shade-${/Next/.test(re.source) ? 'next' : 'save'}.png`)); } catch { }
@@ -201,14 +202,16 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     const tabTo = async (name) => { const t = (dump() ?? []).find((x) => label(x) === name && x.cy >= 1900); if (t) { tapNode(t); await sleep(2500); } };
     await tabTo('Library'); await tabTo('Home');
     let row = null, head = null, near = [];
-    for (let i = 0; i < 14 && !row; i++) { const n = dump() ?? []; head = n.find((x) => label(x) === 'Radio' && x.cy > 300 && x.cy < 1500); if (head) { await sleep(1500); near = dump() ?? []; row = near.filter((x) => x.clickable && x.cy > head.cy + 60 && x.cy < head.cy + 700 && x.w > 250 && x.x1 >= 0).sort((p, q) => p.x1 - q.x1); break; } sh('input swipe 540 1500 540 900 500'); await sleep(900); }
-    step('home-radio'); if (!row) extra.homeSaid = `no Radio row; ${onScreen()}`;
+    // (4v0: the stations stand under the Radio choice over Home's half circle since 29 Dec, no longer in a row further down)
+    const chip = await waitUi((n) => n.some((x) => label(x) === 'Radio' && x.cy < 1500), 20000, 1000); if (chip) { tapNode(chip.find((x) => label(x) === 'Radio' && x.cy < 1500)); await sleep(3000); }
+    for (let i = 0; i < 8 && !row?.length; i++) { near = dump() ?? []; head = near.find((x) => label(x) === 'Radio stations'); if (head) row = near.filter((x) => /^Play /.test(x.desc || '') && x.cy > head.cy).sort((p, q) => p.cy - q.cy); if (!row?.length) { sh('input swipe 540 1500 540 1000 500'); await sleep(900); } }
+    step('home-radio'); if (!row) extra.homeSaid = `no Radio stations; ${onScreen()}`;
     // a card whose own node carries no words is named by what stands in it (25 Dec: three cards without a name, and no way to tell what they were)
     const named1 = (x) => label(x) || near.filter((y) => label(y) && y.x1 >= x.x1 && y.x2 <= x.x2 && y.y1 >= x.y1 && y.y2 <= x.y2).map(label).join(' + ') || `no name at ${x.x1},${x.y1} ${x.w}x${x.h}`;
-    extra.home = (row ?? []).slice(0, 3).map(named1);
+    extra.home = (row ?? []).map(named1);
     const card = (row ?? []).find((x) => /LAB DANCE/.test(named1(x))); if (card) tapNode(card); await sleep(6000);
     extra.nextSeen = await inShade(/^Next station$/); for (let i = 0; i < 24 && !/LAB NIGHT/.test(extra.next ?? ''); i++) { extra.next = mediaSession().description ?? ''; await sleep(500); }
-    const all = (dump() ?? []).filter((x) => /^See all/.test(label(x))).sort((p, q) => Math.abs(p.cy - (head?.cy ?? 0)) - Math.abs(q.cy - (head?.cy ?? 0)))[0] ?? head; if (all) { tapNode(all); await sleep(4000); }
+    let all = null; for (let i = 0; i < 6 && !all; i++) { all = (dump() ?? []).find((x) => label(x) === 'The Radio page'); if (!all) { sh('input swipe 540 900 540 1500 500'); await sleep(900); } } if (all) { tapNode(all); await sleep(4000); }
     for (let i = 0; i < 8 && !extra.often; i++) { const n = dump() ?? [], h = n.find((x) => label(x) === 'Frequently played'); const under = h && n.find((x) => /LAB DANCE/.test(label(x)) && x.cy > h.cy && x.cy < h.cy + 700); if (under) { extra.often = label(under); break; } sh('input swipe 540 1500 540 1050 500'); await sleep(900); }
     step('radio-often');
   } catch (e) { extra.broke = String(e).slice(0, 200); }
@@ -226,7 +229,7 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     if (!/LAB DANCE/.test(mediaSession().description ?? '')) await inShade(/^Next station$/);
     for (let i = 0; i < 60 && !onB(); i++) await sleep(1000);
     fitCheck('1g2: the song on air is back for the size pictures', onB(), mediaSession().description ?? '');
-    // still while it is only looked at: with the station's name gliding by the screen never came to rest and could not be read (30 Dec)
+    // still while it is only looked at
     sh('settings put global animator_duration_scale 0'); key('KEYCODE_HOME'); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(2500);
     sh('cmd statusbar collapse'); await sleep(1500);   // (Next station was pressed in the shade: it still stood open over the bar, 26 Dec)
     await openNp();
@@ -276,7 +279,7 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   check('1d0: Next station in the notification goes to the next of your stations', !!extra.nextSeen && /LAB NIGHT/.test(extra.next ?? ''), JSON.stringify({ next: extra.next, home: extra.home, saved: extra.saved, broke: extra.broke }));
   check('1d0: nothing from the library is queued behind a station (Next station goes round your stations)', !lc.split('\n').some((l) => /Autoplay added \d+ after "LAB /.test(l)), (/Autoplay added[^\n]*after "LAB [^\n]*/.exec(lc) ?? [''])[0].slice(0, 160));
   check('1g9: Search finds a station by its name', !!st, 'typed "lab dance"');
-  check('1g9: your stations lead Home\'s radio row', /LAB (DANCE|NIGHT)/.test(extra.home?.[0] ?? ''), extra.homeSaid ?? (extra.home ?? []).join(' | '));
+  check('1g9: your stations stand among Home\'s radio stations', (extra.home ?? []).some((x) => /LAB (DANCE|NIGHT)/.test(x)), extra.homeSaid ?? (extra.home ?? []).join(' | '));
   check('1g9: a station you play stands under Frequently played', !!extra.often, extra.often ?? extra.broke ?? 'not found');
   // who asked FLACie Web for the station's sound, and why each listen ended (the reconnects, 2c9)
   for (const l of webLog.join('').split(/\r?\n/)) if (/Radio: |Recognise: |Fingerprinting|\/api\/radio\/[^ ]*(stream|live|play)/i.test(l)) log('web:', l.trim().slice(0, 260));

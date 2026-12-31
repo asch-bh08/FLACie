@@ -77,6 +77,8 @@ export function dump() {
   for (let i = 0; i < 3; i++) {
     const r = adb(['shell', 'uiautomator dump /sdcard/ui.xml'], { quiet: true, timeout: 40000 });
     dumpSaid = /dumped to/i.test(r) ? '' : r.replace(/\s+/g, ' ').trim().slice(0, 120) || 'uiautomator said nothing in 40 s';
+    // (the phone's own bars hung: then nothing can be read and their box lies over the app to the end, 18 reds in the radio walk of 31 Dec. Only an emulator has the su that starts them again)
+    if (dumpSaid && /Not Responding: com\.android\.systemui/.test(adb(['shell', 'dumpsys window windows'], { quiet: true }))) { anrCount++; adb(['shell', 'su 0 killall com.android.systemui'], { quiet: true }); spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 8000)']); continue; }
     if (!dumpSaid) {
       const x = adb(['shell', 'cat /sdcard/ui.xml'], { quiet: true });
       if (x.startsWith('<?xml')) {

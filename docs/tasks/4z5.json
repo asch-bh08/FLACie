@@ -15,5 +15,6 @@
    "web": "none: these are the checks themselves, no page",
    "phone": "none: these are the checks themselves, no page"
   }
- ]
+ ],
+ "done": true
 }

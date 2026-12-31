@@ -15,5 +15,6 @@
    "web": "none: nothing of it is on a page; the tests read what is saved as skipped",
    "phone": "none: nothing of it is on a page; the tests read what is saved as skipped"
   }
- ]
+ ],
+ "done": true
 }

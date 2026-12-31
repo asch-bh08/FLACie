@@ -19,14 +19,18 @@ const whisper = http.createServer((req, res) => {
 
 const dir = () => path.join('.pub-smoke', process.env.SMOKE_DATA || '.data-smoke', 'lyrics');
 const kept = () => fs.existsSync(dir()) ? fs.readdirSync(dir()).filter((f) => /\.(sync|fit|made)$/.test(f)) : [];
-let before: string[] = [];
+// songs of 45 s (/__tunes), not the usual 3 s: the steps below took longer than a song, and it moved on under them
+const tunes = (on: number) => fetch(`http://127.0.0.1:${process.env.MOCK_PORT || 8196}/__tunes?on=${on}`);
 test.beforeAll(async () => {
-  before = kept();
+  await tunes(1);
+  // what an earlier run that was cut off left behind would answer for the server: it goes first
+  for (const f of kept()) fs.rmSync(path.join(dir(), f), { force: true });
   await new Promise<void>((ok) => whisper.listen(Number(process.env.WHISPER_PORT || 8201), '127.0.0.1', ok));
 });
 test.afterAll(async () => {
+  await tunes(0);
   // what the server kept about these songs goes again: other specs show their lyrics as they come
-  for (const f of kept()) if (!before.includes(f)) fs.rmSync(path.join(dir(), f), { force: true });
+  for (const f of kept()) fs.rmSync(path.join(dir(), f), { force: true });
   await new Promise<void>((ok) => whisper.close(() => ok()));
 });
 
@@ -41,18 +45,30 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-const pause = (page: Page) => page.locator('.player').getByRole('button', { name: 'Pause', exact: true }).first().evaluate((b) => (b as HTMLElement).click());   // (Now Playing may lie over the bar)
+// by the label, not by role: with Now Playing over it on a phone the bar is hidden, and a hidden button has no role to be found by. Both press only when there is
+// something to press, and pause() makes sure it took: a press while the song is still loading can be overtaken by the load, which then plays
+const press = (page: Page, label: 'Play' | 'Pause') => page.evaluate((label) => (document.querySelector(`.player [aria-label="${label}"]`) as HTMLElement | null)?.click(), label);
+const pause = (page: Page) => expect(async () => {
+  await press(page, 'Pause');
+  await page.waitForTimeout(700);
+  await expect(page.locator('.player [aria-label="Play"]').first()).toBeAttached({ timeout: 100 });
+}).toPass({ timeout: 20_000 });
 async function openLyrics(page: Page, nth: number) {
-  await page.goto('/artist/Brass%20Monkeys');
-  await page.locator('main a[href*="/album/"]').first().click();
-  await page.locator('.tracks .track-main').nth(nth).click();
+  // an album by its name, and only the library's own songs: another spec gives Brass Album 1 songs on their way, which have no words
+  await page.goto('/albums');
+  await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 2' }).first().click();
+  await page.locator('.tracks > .track:not(.coming) .track-main').nth(nth).click();
   // held on this song at once: a test song lasts 3 s
-  await expect(page.locator('.player').getByRole('button', { name: 'Pause', exact: true }).first()).toBeAttached({ timeout: 20_000 });
+  // the song pressed here last time comes back paused after the page is loaded anew, and the press can come before it is ready: then Play is pressed
+  await expect(async () => {
+    await play(page);
+    await expect(page.locator('.player [aria-label="Pause"]').first()).toBeAttached({ timeout: 4000 });
+  }).toPass({ timeout: 30_000, intervals: [1000] });
   await pause(page);
   await page.locator('.player .bar-song:visible, .player [aria-label="Open Now Playing"]:visible').first().click();
   await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();
 }
-const play = (page: Page) => page.locator('.player').getByRole('button', { name: 'Play', exact: true }).first().evaluate((b) => (b as HTMLElement).click());
+const play = (page: Page) => press(page, 'Play');
 
 for (const [name, words, nth] of [['a few made-up words', ['keep it out', 'keep it out'], 1], ['not one word', [] as string[], 2]] as const) {
   test(`lyrics still follow a song in which Whisper heard ${name}`, async ({ page }) => {
@@ -81,7 +97,7 @@ for (const [name, words, nth] of [['a few made-up words', ['keep it out', 'keep 
       await page.evaluate((text) => { document.documentElement.style.fontSize = text === 100 ? '' : text + '%'; }, text);
       await play(page);
       await expect(cur.first()).toBeVisible({ timeout: 10_000 });
-      await page.waitForTimeout(1300);
+      await page.waitForTimeout(300);
       await pause(page);
       await page.waitForTimeout(900);
       const m = await cur.first().evaluate((li: HTMLElement) => {

@@ -2,18 +2,19 @@
  "parts": [
   {
    "name": "Pressing another song is no skip; only Next is",
-   "web": null,
-   "phone": null
+   "web": "PressedSongTests: only Next is a skip, GitHub's full round 52877005030 green",
+   "phone": "PressedSongTest: only Next is a skip, GitHub's full round 52877005030 green"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "release's layout check 31 Dec: every page at every width 300 to 2000, two heights, every player state, 0 new problems",
+   "phone": "Layout walk on the emulator, 31 Dec: green at every size, big text and wide"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "none: nothing of it is on a page; the tests read what is saved as skipped",
+   "phone": "none: nothing of it is on a page; the tests read what is saved as skipped"
   }
- ]
+ ],
+ "done": true
 }

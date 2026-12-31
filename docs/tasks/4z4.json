@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "One mark for a song kept on the phone, in the place of the source's; no tick anywhere else",
-   "web": null,
+   "web": "Live website, 31 Dec: no tick on any cover or label in Home, a playlist and Up next; 1z-row-label green",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "release's layout check 31 Dec: every page at every width 300 to 2000, two heights, every player state, 0 new problems",
+   "phone": "Layout walk on the emulator, 31 Dec: green at every size, big text and wide"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "On the live website, 31 Dec 02:15 to 02:35, test account, beside the owner's pictures of before",
    "phone": null
   }
  ]

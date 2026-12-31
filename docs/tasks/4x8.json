@@ -1,0 +1,39 @@
+{
+ "parts": [
+  {
+   "name": "Opens at once with all songs in order",
+   "web": "4x8-online-list.spec.ts: whole list in order; an unread list never says no songs",
+   "phone": "MadeListsTest.anOutsideListIsWholeAndInItsOrder"
+  },
+  {
+   "name": "Rows like ours, counts agree",
+   "web": "4x8-online-list.spec.ts: no Download, service name or status; count is the list's",
+   "phone": null
+  },
+  {
+   "name": "Songs you have are matched",
+   "web": "UploadNamesTests + 4x8-online-list.spec.ts: the two owned songs are the library's",
+   "phone": null
+  },
+  {
+   "name": "Missing ones come from the top, faster",
+   "web": "ListTurnsTests.A_list_on_someones_screen_fills_from_its_top (speed not timed)",
+   "phone": "none: the server's queue"
+  },
+  {
+   "name": "An album found online the same, with its cover",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

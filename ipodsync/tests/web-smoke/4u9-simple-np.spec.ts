@@ -26,7 +26,7 @@ const view = (page: Page, name: 'Simple' | 'Full') => page.getByTestId('np-view'
 const cut = (page: Page) => page.evaluate(() => {
   const bad: string[] = [];
   for (const e of document.querySelectorAll<HTMLElement>('.np-s h2, .np-s h3, .np-s p, .np-s b, .np-s small, .np-s button, .np-s a, .np-s span, .np-view button, .ls-top button')) {
-    const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).visibility === 'hidden' || e.closest('.sr-only, .np-s-viz, .eq-inline')) continue;
+    const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).visibility === 'hidden' || e.closest('.sr-only, .np-s-viz, .eq-inline') || innerWidth <= 760 && e.closest('.np-s-go')) continue;   // (on a phone the row of parts slides)
     const s = getComputedStyle(e);
     const off = r.left < -1 || r.right > innerWidth + 1, clipped = s.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1;
     if (off || clipped) bad.push(`${e.tagName} ${e.className} "${(e.textContent || '').trim().slice(0, 40)}"`);

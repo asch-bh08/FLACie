@@ -1999,7 +1999,7 @@ body.np-open .dj-bar { display: none; }
 .np-s-queue, .np-s-side, .np-s-parts { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .np-s-queue { gap: 4px; }
 .np-s-queue > *, .np-s-side > *, .np-s-parts > * { flex: none; }
-.np-s-go { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.np-s-go { display: flex; flex-wrap: wrap; gap: 6px; }
 .np-s-go button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; cursor: pointer; }
 .ls .np-s .np-s-auto { min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; white-space: nowrap; cursor: pointer; }
 .ls .np-s .np-s-auto.on { background: var(--np-accent); color: #1a120c; }
@@ -2049,6 +2049,7 @@ body.np-open .dj-bar { display: none; }
   .np-s-name .ls-names { flex: 1; min-width: 0; align-items: flex-start; text-align: left; order: -1; }
   .ls .np-s .np-s-name h2, .ls .np-s .np-s-name h2.long { font-size: 23px; line-height: 1.05; }
   .np-s-says { flex-direction: row; flex-wrap: wrap; justify-content: center; margin-top: 0; padding-top: 0; }
+  .np-s-go { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .np-s-vol { display: none; }   /* a phone has its own volume keys; the slider is under Sound */
   .np-s-tr > * { flex: 1 1 0; min-width: 0 !important; }
   .ls .np-s .np-s-tr .np-s-play { flex: 0 0 60px; height: 52px; }

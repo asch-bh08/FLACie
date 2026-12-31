@@ -38,6 +38,8 @@ class SongMovedTest {
                 return when {
                     "SearchTerm=" in p -> MockResponse().setBody("""{"Items":[{"Id":"$new","Name":"Paper Boats","Artists":["Mira Vale"],"Album":"Harbour","RunTimeTicks":2000000000}]}""")
                     p.startsWith("/api/library/fixes") -> MockResponse().setBody("""{"fixes":[{"id":"$old","album":"Lanterns","albumArtist":"Mira Vale"}],"hidden":[]}""")
+                    // the new file is there and still coming: refused too, the player goes back to the old one, and the look every 100 ms could miss the moment between
+                    p.startsWith("/Audio/$new/stream") -> MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.NO_RESPONSE)
                     else -> MockResponse().setResponseCode(404)   // the old address too: the file was swapped
                 }
             }

@@ -22,7 +22,7 @@
   },
   {
    "name": "No network question from the browser",
-   "web": null,
+   "web": "All 110 requests of an album page and Now Playing went to FLACie's own address (4x1-4w3-album-seen.spec.ts, run 53024824334)",
    "phone": "none: a browser's question, a phone app has none"
   },
   {

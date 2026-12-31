@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "The words show only while the person or the DJ speaks",
+   "web": "1z-talk-bar.spec.ts: the box opens for each and closes after",
+   "phone": "TalkBarTest (4 tests); filmed on the S10, 31 Dec: open only while the DJ spoke"
+  },
+  {
+   "name": "They come in and leave smoothly, and Up next makes room and comes back",
+   "web": "1z-talk-bar.spec.ts: the buttons slide, both sides stay equal, back to rest after",
+   "phone": "S10 film at 10 pictures a second, 31 Dec: grows from the label and goes back into it; the line of the artist and label makes room"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "1z-talk-bar.spec.ts: 1900 to 320 wide",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Looked at the words in the bar at 1440, 1000, 390 and 320, 31 Dec (with 4v2)",
+   "phone": "S10 film, 31 Dec"
+  }
+ ]
+}

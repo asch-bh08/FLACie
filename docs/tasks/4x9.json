@@ -12,13 +12,13 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: loudness only, no page or control changed",
+   "phone": "none: loudness only, no page or control changed"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "none: loudness only, no page or control changed",
+   "phone": "none: loudness only, no page or control changed"
   }
  ]
 }

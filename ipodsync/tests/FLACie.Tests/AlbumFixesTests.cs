@@ -108,7 +108,7 @@ public class AlbumFixesTests
             var file = Path.Combine(dir, "album-fixes.json");
             File.WriteAllText(file, """{"/m/1.flac":{"Album":"Lanterns","AlbumArtist":"Mira Vale","ArtUrl":null,"Year":0},"/m/2.flac":null}""");
             var got = new Dictionary<string, AlbumFix?>();
-            new FLACie.Server.KeptFile<Dictionary<string, AlbumFix?>>(file).Load(d => { foreach (var (k, v) in d) got[k] = v; });
+            new KeptFile<Dictionary<string, AlbumFix?>>(file).Load(d => { foreach (var (k, v) in d) got[k] = v; });
             Assert.Equal(2, got.Count); Assert.Null(got["/m/2.flac"]); Assert.Equal(new AlbumFix("Lanterns", "Mira Vale", null, 0), got["/m/1.flac"]);
         }
         finally { Directory.Delete(dir, true); }

@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "The first playlist's card uses its room",
-   "web": null,
+   "web": "At 1440 the card names the next three songs under its buttons, at 1600 beside them; pictures of 31 Dec from the next release",
    "phone": "seen on the test phone: cover, name and buttons fill the card"
   },
   {
@@ -17,7 +17,7 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "Library looked at on 31 Dec at 1440 and beside the live version, which leaves that room empty",
    "phone": "Test phone (real library, live website), 31 Dec: Library's first card seen: four covers, name, first song and buttons fill it, picture sent"
   }
  ]

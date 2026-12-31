@@ -18,70 +18,118 @@ public static class LiveFeed
     /// in hand (it plays whole blocks of 32 kB only), so from 9 s on; it was 15, and a station away for ten came back a second and a half late.</summary>
     public static readonly TimeSpan Beyond = TimeSpan.FromSeconds(9);
 
+    /// <summary>A connection that fell quiet is kept this much longer than [Silence] beside the new one, when the new one does not hold the place the sound stopped at: half of
+    /// what a listener has in hand is still there then. A station that only paused sends all of it over the old line, with nothing missing (31 Dec, 4t6).</summary>
+    static readonly TimeSpan Patient = TimeSpan.FromSeconds(2.4);
+    /// <summary>The most that is heard twice to make up for sound that was lost: what a player wants in hand before it plays again.</summary>
+    public const double MakeUpSecs = 4;
+
+    /// <summary>One connection to the station. [Early]: the station's words while its old sound is still being compared, null once it is the one listened to.</summary>
+    sealed class Line : IDisposable
+    {
+        readonly IcyStream.Opened opened;
+        public readonly IcyMetaReader Body; public readonly byte[] Buf = new byte[16 * 1024]; public List<(long At, string Meta)>? Early; public Task<int>? Next;
+        public Line(IcyStream.Opened o, bool again, LiveTape tape, Action<string, string> onTitle)
+        {
+            opened = o; Early = again ? [] : null; IcyMetaReader? b = null;
+            b = new IcyMetaReader(o.Body, o.MetaInt, t => onTitle(t, b!.LastUrl), m => { if (Early is { } e) e.Add((b!.AudioBytes, m)); else tape.Say(m); }); Body = b;
+        }
+        public Task<int> Read(CancellationToken ct) => Next ??= Body.ReadAsync(Buf, ct).AsTask();
+        public void Dispose() { _ = Next?.ContinueWith(x => _ = x.Exception, TaskScheduler.Default); opened.Owner.Dispose(); }
+    }
+
     /// <summary>Takes [first] into [tape] until [ct] ends it or the station can't be had again for a minute. [again] asks the station once more.</summary>
     public static async Task RunAsync(LiveTape tape, IcyStream.Opened first, Func<CancellationToken, Task<IcyStream.Opened?>> again, Action<string, string> onTitle, Action<string>? log, CancellationToken ct,
         TimeSpan? silence = null, TimeSpan? beyond = null)
     {
         tape.OnName = t => onTitle(t, "");
-        var ogg = tape.ContentType.Contains("ogg", StringComparison.OrdinalIgnoreCase); var over = false;
-        var limit = silence ?? Silence; IcyStream.Opened? now = first; DateTime? lost = null; var tries = 0; var buf = new byte[16 * 1024];
-        while (!ct.IsCancellationRequested)
+        var ogg = tape.ContentType.Contains("ogg", StringComparison.OrdinalIgnoreCase); var over = false; var limit = silence ?? Silence; var tries = 0;
+        // [cameAt]: when sound last came; [lost]: since when the station is asked for. [old]: a connection that fell quiet and may yet go on
+        var cameAt = DateTime.UtcNow; DateTime? lost = null; Line? on = new(first, false, tape, onTitle), old = null;
+        try
         {
-            if (now is null)
+            while (!ct.IsCancellationRequested)
             {
-                lost ??= DateTime.UtcNow;
-                if (DateTime.UtcNow - lost > TimeSpan.FromSeconds(60)) return;
-                now = await AskAsync(again, ct);
-                if (now is null) { await Task.Delay(Math.Min(4000, 250 << Math.Min(4, tries++)), ct); continue; }
-            }
-            using (now.Owner)
-            {
-                IcyMetaReader? body = null; List<(long At, string Meta)>? early = lost is null ? null : []; var held = new MemoryStream(); DateTime? since = null;
-                var (longest, quiet) = (LiveEdge.Longest, LiveEdge.Quiet);
-                body = new IcyMetaReader(now.Body, now.MetaInt, t => onTitle(t, body!.LastUrl), m => { if (early is not null) early.Add((body!.AudioBytes, m)); else tape.Say(m); });
+                if (on is null)
+                {
+                    lost ??= DateTime.UtcNow;
+                    if (DateTime.UtcNow - lost > TimeSpan.FromSeconds(60)) return;
+                    using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct); var ask = AskAsync(again, stop.Token); var went = false;
+                    while (!went && !ask.IsCompleted) went = await WentOnAsync(ask);
+                    if (went) { stop.Cancel(); _ = ask.ContinueWith(x => { if (x.Status == TaskStatus.RanToCompletion) x.Result?.Owner.Dispose(); else _ = x.Exception; }, TaskScheduler.Default); GoOn(); continue; }
+                    if (await ask is { } o) on = new(o, true, tape, onTitle);
+                    // (a second at most: it was up to four, all of it silence once the station was there again)
+                    else { if (await WentOnAsync(Task.Delay(Math.Min(1000, 250 << Math.Min(2, tries++)), ct))) GoOn(); ct.ThrowIfCancellationRequested(); continue; }
+                }
+                var line = on; var held = new MemoryStream(); DateTime? since = null; var (longest, quiet) = (LiveEdge.Longest, LiveEdge.Quiet); var (late, resumed, silent) = (false, false, false);
                 try
                 {
                     while (true)
                     {
-                        var read = body.ReadAsync(buf, ct).AsTask();
+                        var read = line.Read(ct); var now = DateTime.UtcNow;
                         // while the old stretch comes in, a short pause says it is all here, or the time a first listener waits for it: a station that
                         // sends its pieces close together never pauses, and the sound stayed away for 15 s with 10 in hand (22 Dec, 2c9)
-                        var left = since is { } s0 ? s0 + longest - DateTime.UtcNow : TimeSpan.Zero;
-                        if (await Task.WhenAny(read, Task.Delay(early is null || held.Length == 0 ? limit : left < TimeSpan.Zero ? TimeSpan.Zero : left < quiet ? left : quiet, ct)) != read)
+                        var wait = line.Early is null || held.Length == 0 ? limit : late && old is not null ? cameAt + limit + Patient - now : since!.Value + longest - now is var left && left < quiet ? left : quiet;
+                        using var enough = CancellationTokenSource.CreateLinkedTokenSource(ct); var pause = Task.Delay(wait < TimeSpan.Zero ? TimeSpan.Zero : wait, enough.Token);
+                        if (await WentOnAsync(Task.WhenAny(read, pause))) { resumed = true; break; }
+                        if (!read.IsCompleted)
                         {
-                            _ = read.ContinueWith(x => _ = x.Exception, TaskScheduler.Default);
                             ct.ThrowIfCancellationRequested();
-                            if (early is null || held.Length == 0) break;
-                            Join(held, early); early = null; if (over) return;
-                            var n0 = await Within(read, limit); if (n0 <= 0) break;
-                            tape.Add(buf.AsSpan(0, n0)); continue;
+                            if (!pause.IsCompleted) continue;   // (only the old connection ended)
+                            if (line.Early is null) { silent = true; break; }
+                            if (held.Length == 0) break;
+                            // the place is not in it: a little longer for the old connection, unless what was in hand is gone by now
+                            if (!late && old is not null && since - cameAt <= (beyond ?? Beyond) && DateTime.UtcNow < cameAt + limit + Patient) { late = true; continue; }
+                            Join(); if (over) return;
+                            continue;
                         }
+                        enough.Cancel(); line.Next = null;
                         var n = await read;
                         if (n <= 0) break;
-                        if (early is null) { tape.Add(buf.AsSpan(0, n)); continue; }
-                        held.Write(buf, 0, n);
-                        if (since is null) { since = DateTime.UtcNow; if (since - lost + limit > (beyond ?? Beyond)) (longest, quiet) = (TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(200)); }
+                        if (line.Early is null) { tape.Add(line.Buf.AsSpan(0, n)); cameAt = DateTime.UtcNow; lost = null; tries = 0; continue; }
+                        held.Write(line.Buf, 0, n);
+                        if (since is null) { since = DateTime.UtcNow; if (since - cameAt > (beyond ?? Beyond)) (longest, quiet) = (TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(200)); }
                         // the very place is in it already: on from there at once
-                        if (held.Length > 25 * tape.PerSec || tape.Follows(held.ToArray()) is not null) { Join(held, early); early = null; if (over) return; }
+                        if (held.Length > 25 * tape.PerSec || tape.Follows(held.ToArray()) is not null) { Join(); if (over) return; }
                     }
-                    if (early is not null && held.Length > 0) Join(held, early);
+                    if (!resumed && line.Early is not null && held.Length > 0) Join();
                 }
                 catch (Exception e) when (!ct.IsCancellationRequested && e is IOException or SocketException or ObjectDisposedException) { }
-                void Join(MemoryStream sound, List<(long At, string Meta)> words)
+                if (over) return;
+                on = null;
+                if (silent) old = line; else line.Dispose();
+                if (resumed) GoOn(); else lost ??= DateTime.UtcNow;
+
+                void Join()
                 {
-                    var all = sound.ToArray(); var gap = (DateTime.UtcNow - lost!.Value).TotalSeconds; var at = tape.Follows(all);
+                    var all = held.ToArray(); var words = line.Early!; var away = (DateTime.UtcNow - cameAt).TotalSeconds; var at = tape.Follows(all);
                     // (Ogg goes on only from the very place: else it ends here, and the player joins the station again)
                     if (ogg && at is null) { over = true; return; }
-                    var from = at ?? LiveEdge.Cut(all, (int)Math.Min(all.Length, (gap + limit.TotalSeconds) * tape.PerSec));
-                    log?.Invoke($"stopped sending; taken up again after {gap + limit.TotalSeconds:0.0} s, " + (at is null ? "as near as could be" : "at the very place"));
+                    line.Early = null; old?.Dispose(); old = null;
+                    var from = at ?? LiveEdge.Cut(all, (int)Math.Min(all.Length, Math.Max(1, away) * tape.PerSec));
+                    // what was lost for good is made up for with the last sound again: skipped, each drop took that much from what the listener has in hand, and after a
+                    // few of them, half a minute apart, nothing was left and every next one was a silence (31 Dec, 4t6)
+                    if (at is null && (all.Length - from) / tape.PerSec is var got) tape.Repeat(Math.Min(away - got, away > Beyond.TotalSeconds ? MakeUpSecs - got : MakeUpSecs));
+                    log?.Invoke($"stopped sending; taken up again after {away:0.0} s, " + (at is null ? "as near as could be" : "at the very place"));
                     // the words said before that place were said already; the last of them still holds
                     var i = words.FindLastIndex(w => w.At <= from); var p = from;
                     foreach (var (wa, m) in words.Skip(Math.Max(0, i))) { if (wa > p) { tape.Add(all.AsSpan(p, (int)wa - p)); p = (int)wa; } tape.Say(m); }
-                    tape.Add(all.AsSpan(p)); lost = null; tries = 0;
+                    tape.Add(all.AsSpan(p)); if (all.Length > from) cameAt = DateTime.UtcNow; lost = null; tries = 0;
                 }
             }
-            if (over) return;
-            now = null; lost ??= DateTime.UtcNow;
+        }
+        finally { on?.Dispose(); old?.Dispose(); }
+
+        // the quiet connection sends again: on with it, nothing is missing
+        void GoOn() { on = old; old = null; log?.Invoke($"paused for {(DateTime.UtcNow - cameAt).TotalSeconds:0.0} s, and went on"); }
+        // waits for [other]; true when the connection that fell quiet gave sound before it, false too when that one ended
+        async Task<bool> WentOnAsync(Task other)
+        {
+            if (old is not { } o) { await Task.WhenAny(other); return false; }
+            var read = o.Read(ct);
+            if (await Task.WhenAny(read, other) != read) return false;
+            if (read.Status == TaskStatus.RanToCompletion && read.Result > 0) return true;
+            o.Dispose(); old = null; return false;
         }
     }
     /// <summary>The station once more: asked again every [Next] until one of the calls gives sound, the first that does is the one. In a bad spell its servers leave
@@ -138,5 +186,4 @@ public static class LiveFeed
         public override void Write(byte[] b, int o, int c) => throw new NotSupportedException();
         protected override void Dispose(bool all) { if (all) rest.Dispose(); base.Dispose(all); }
     }
-    static async Task<int> Within(Task<int> read, TimeSpan limit) => await Task.WhenAny(read, Task.Delay(limit)) == read ? await read : 0;
 }

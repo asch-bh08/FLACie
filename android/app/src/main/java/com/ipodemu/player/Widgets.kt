@@ -779,6 +779,7 @@ fun SeekBar(fraction: Float, onSeek: (Float) -> Unit, onNudge: (Float) -> Unit, 
     androidx.compose.runtime.LaunchedEffect(drag, pending) { scrub(drag ?: pending) }
     // pointerInput(Unit) outlives recompositions: call the latest onSeek, not the one captured before the track had a duration.
     val seek by androidx.compose.runtime.rememberUpdatedState(onSeek)
+    val give = rememberGive()
     // the track and the knob grow under the finger (settle at once when animations are off)
     val dragging = drag != null
     val trackTarget = if (big) (if (dragging) 10f else 8f) else if (style.modern) 4f else 8f
@@ -805,17 +806,19 @@ fun SeekBar(fraction: Float, onSeek: (Float) -> Unit, onNudge: (Float) -> Unit, 
                         val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                         val prev = drag ?: 0f
                         drag = ((c.position.x - 12.dp.toPx()) / (size.width - 24.dp.toPx()).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        give.pull(GiveCurve.past(c.position.x, 12.dp.toPx(), size.width - 12.dp.toPx()))
                         if (ScrubModel.tickCrossed(prev, drag ?: prev)) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                         c.consume()
                         if (!c.pressed) { lifted = true; break }
                     }
+                    give.home()
                     if (lifted) drag?.let { pending = it; seek(it) }
                     drag = null
                 }
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Canvas(Modifier.fillMaxWidth().height(if (big) 40.dp else 36.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(if (big) 40.dp else 36.dp).graphicsLayer { translationX = give.px }) {
             val modern = style.modern
             val th = trackDp.dp.toPx(); val cy = size.height / 2
             val pad = 12.dp.toPx(); val tw = size.width - 2 * pad   // the knob's radius of room at each end: it is never cut off at the start or the end

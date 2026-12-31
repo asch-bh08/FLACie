@@ -5,6 +5,51 @@ const flacieSaysSeen = () => [...document.querySelectorAll("[data-says]")].some(
   const r = e.getBoundingClientRect(); if (r.width < 40 || r.height < 12) return false;
   const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2); return !!hit && (e.contains(hit) || hit.contains(e));
 });
+// What is dragged past its end gives a little and springs back (4z7): the one rule for every control, the phone's Give.kt has the same numbers.
+// at(): how far it moves for [over] px past the end, never as much as [most]. pull() holds it there, home() lets it go. An animation carries it and not the
+// style attribute, which the server writes anew while a song plays; only translate and scale move. With less motion nothing moves.
+window.flacieGive = (() => {
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
+  const at = (over, most = 14) => Math.sign(over) * most * (1 - 1 / (Math.abs(over) * .55 / most + 1));
+  const past = (x, from, to) => x < from ? x - from : x > to ? x - to : 0;
+  const slide = (v) => ({ translate: v.toFixed(2) + "px 0px" });
+  // held at its foot and drawn out upwards, as Android stretches a list: no gap opens under it. The numbers are for a box that scales from its middle
+  const stretch = (h) => (v) => ({ translate: `0px ${(v / 2).toFixed(2)}px`, scale: `1 ${(1 - v / h).toFixed(5)}` });
+  const held = new WeakMap();
+  const pull = (el, v, as = slide) => {
+    if (!el || (still() && v)) return;
+    let g = held.get(el); if (!v && !g) return;
+    if (!g || g.going) { g?.a.cancel(); g = { a: el.animate([as(v), as(v)], { duration: 1, fill: "forwards" }) }; held.set(el, g); }
+    else if (g.v !== v) g.a.effect.setKeyframes([as(v), as(v)]);
+    g.v = v; g.as = as;
+  };
+  const home = (el) => {
+    const g = el && held.get(el); if (!g || g.going) return;
+    const N = 20, S = .42, z = 14, w = 17, frames = Array.from({ length: N + 1 }, (_, i) => { const t = S * i / N; return g.as(i === N ? 0 : g.v * Math.exp(-z * t) * (Math.cos(w * t) + z / w * Math.sin(w * t))); });
+    g.going = true; const a = el.animate(frames, { duration: S * 1000 }); g.a.cancel(); g.a = a;
+    a.onfinish = () => { if (held.get(el) === g) held.delete(el); };
+  };
+  // a seek line, wherever it stands: the thumb is at its end, the finger goes on (the browser still sets the value)
+  let line = null;
+  const drop = (e) => { if (line && e.pointerId === line.id) { home(line.el); line = null; } };
+  addEventListener("pointerdown", (e) => {
+    const el = e.button > 0 ? null : e.target.closest?.('input[type=range][aria-label="Seek"]'); if (!el || el.disabled) return;
+    const r = el.getBoundingClientRect(); line = { el, id: e.pointerId, from: r.left, to: r.right };
+  }, true);
+  addEventListener("pointermove", (e) => { if (line && e.pointerId === line.id) pull(line.el, at(past(e.clientX, line.from, line.to))); }, { capture: true, passive: true });
+  addEventListener("pointerup", drop, true); addEventListener("pointercancel", drop, true);
+  // the ring and the frame of bars have their two ends side by side at 12 o'clock: a drag over that seam is past the end and stays there, not at the other end,
+  // until it comes back or is half way round. A press right on the seam goes either way
+  const ends = (f0) => {
+    let last = f0, side = 0; const seam = f0 < .03 || f0 > .97;
+    return (f) => {
+      if (side) { if (side > 0 ? f > .5 : f < .5) side = 0; }
+      else if (!seam) side = last > .75 && f < .25 ? 1 : last < .25 && f > .75 ? -1 : 0;
+      last = f; return side > 0 ? { f: 1, over: f } : side < 0 ? { f: 0, over: f - 1 } : { f, over: 0 };
+    };
+  };
+  return { at, past, pull, home, stretch, ends };
+})();
 customElements.define("flacie-said", class extends HTMLElement {
   connectedCallback() { this.closest(".toast")?.toggleAttribute("data-quiet", flacieSaysSeen()); }
 });
@@ -2142,17 +2187,18 @@ window.flacie = (() => {
       let x0 = null, y0 = 0;
       // over a graph a swipe goes to the next graph, not the next page, also when it starts on the seek line under it: there only the thumb, or a tap, seeks (4s3, 4s4)
       const step = d => el.querySelector(".graph-box.gs .gs-step." + (d < 0 ? "next" : "prev"))?.click();
-      let seek = null, grab = false, sx = 0;
-      const seekTo = (x, done) => { const r = seek.getBoundingClientRect(), v = Math.round(Math.min(1, Math.max(0, (x - r.left) / r.width)) * seek.max); seek.value = v; seek.dispatchEvent(new Event(done ? "change" : "input", { bubbles: true })); };
+      let seek = null, grab = false, sx = 0, box = null;
+      const seekTo = (x, done) => { const r = seek.getBoundingClientRect(), give = window.flacieGive; if (done) give.home(seek); else give.pull(seek, give.at(give.past(x, box.left, box.right)));
+        const v = Math.round(Math.min(1, Math.max(0, (x - r.left) / r.width)) * seek.max); seek.value = v; seek.dispatchEvent(new Event(done ? "change" : "input", { bubbles: true })); };
       el.addEventListener("pointerdown", e => {
         const line = e.pointerType === "mouse" || !el.querySelector(".graph-box.gs") || !matchMedia("(hover: none) and (pointer: coarse)").matches ? null : e.target.closest(".ls-side-seek");
         seek = line && !e.target.closest("button") ? line.querySelector("input") : null; if (!seek) return;
-        const r = seek.getBoundingClientRect(); sx = e.clientX; grab = Math.abs(e.clientX - (r.left + r.width * seek.value / seek.max)) <= 28;
+        const r = box = seek.getBoundingClientRect(); sx = e.clientX; grab = Math.abs(e.clientX - (r.left + r.width * seek.value / seek.max)) <= 28;
         line.setPointerCapture?.(e.pointerId);
       });
       el.addEventListener("pointermove", e => { if (seek && grab) seekTo(e.clientX, false); });
       el.addEventListener("pointerup", e => { if (!seek) return; const dx = e.clientX - sx; if (grab || Math.abs(dx) < 10) seekTo(e.clientX, true); else if (Math.abs(dx) > 40) step(dx); seek = null; x0 = null; });
-      el.addEventListener("pointercancel", () => { seek = null; });
+      el.addEventListener("pointercancel", () => { if (seek) window.flacieGive.home(seek); seek = null; });
       let graph = false;
       el.addEventListener("pointerdown", e => { graph = !!e.target.closest(".graph-box.gs"); x0 = (e.pointerType === "mouse" || e.target.closest("input[type=range],button.play,.seek")) ? null : e.clientX; y0 = e.clientY; });
       el.addEventListener("pointerup", e => {
@@ -2221,14 +2267,14 @@ window.flacie = (() => {
             return best;
         };
         const put = (f, type) => { if (!input) return; drag = f; input.value = String(Math.round(f * Number(input.max || 1))); input.dispatchEvent(new Event(type, { bubbles: true })); lastPlayed = -1; };
-        const hook = (el, frac) => {
-            if (!el || el.dataset.ring) return; el.dataset.ring = '1';
-            el.addEventListener('pointerdown', e => { if (e.target.closest('button') || e.button > 0) return; const f = frac(e); if (f === null) return; el.setPointerCapture(e.pointerId); put(f, 'input'); e.preventDefault(); });
-            el.addEventListener('pointermove', e => { if (drag !== null && el.hasPointerCapture(e.pointerId)) { const f = frac(e); if (f !== null) put(f, 'input'); } });
-            el.addEventListener('pointerup', e => { if (drag === null) return; put(frac(e) ?? drag, 'change'); drag = null; });
-            el.addEventListener('pointercancel', () => { drag = null; });
+        const hook = (el, frac, bars) => {
+            if (!el || el.dataset.ring) return; el.dataset.ring = '1'; let ends = null, wide = 0; const give = window.flacieGive;
+            el.addEventListener('pointerdown', e => { if (e.target.closest('button') || e.button > 0) return; const f = frac(e); if (f === null) return; el.setPointerCapture(e.pointerId); ends = give.ends(f); wide = el.clientWidth * 3; put(f, 'input'); e.preventDefault(); });
+            el.addEventListener('pointermove', e => { if (drag !== null && el.hasPointerCapture(e.pointerId)) { const f = frac(e); if (f !== null) { const g = ends(f); give.pull(bars, give.at(g.over * wide, 6)); put(g.f, 'input'); } } });
+            el.addEventListener('pointerup', e => { if (drag === null) return; const f = frac(e); put(f === null ? drag : ends(f).f, 'change'); drag = null; give.home(bars); });
+            el.addEventListener('pointercancel', () => { drag = null; give.home(bars); });
         };
-        hook(box, ringFrac); if (fcv && fbox) hook(fbox, frameFrac);
+        hook(box, ringFrac, cv); if (fcv && fbox) hook(fbox, frameFrac, fcv);
         const size = (c, dpr) => { const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return [w, h]; };
         // the place Listen carried the song on from (data-mark on the ring and the frame): three full-height gold bars
         const marked = (el, i, n) => { const m = parseFloat(el?.dataset.mark); return m >= 0 && Math.abs(i - Math.min(n - 1, Math.floor(m * n))) <= 1; };
@@ -3818,13 +3864,14 @@ addEventListener("dragstart", (e) => {
     if (!moved && Math.abs(dx) < 6) return;
     if (!moved) { moved = true; snap = box.style.scrollSnapType; box.style.scrollSnapType = "none"; box.style.scrollBehavior = "auto"; document.body.classList.add("drag-scrolling"); }
     box.scrollLeft = left0 - dx;
+    const over = box.scrollLeft - left0 + dx; window.flacieGive.pull(box, Math.abs(over) > 1 ? window.flacieGive.at(over) : 0);   // (what the row did not take: it is at its end)
     const t = performance.now(); v = (e.clientX - lastX) / Math.max(1, t - lastT); lastX = e.clientX; lastT = t;
     e.preventDefault();
   }, true);
   const end = () => {
     if (!box) return;
     const b = box; box = null;
-    document.body.classList.remove("drag-scrolling");
+    document.body.classList.remove("drag-scrolling"); window.flacieGive.home(b);
     if (!moved) return;
     // the glide: the drag's speed (px per ms), slowing each frame; then the row's own snapping takes over again
     let speed = performance.now() - lastT > 80 ? 0 : -v * 16;   // (held still before it was let go: it stays there)
@@ -4135,6 +4182,8 @@ addEventListener("dragstart", (e) => {
         // it goes from where it is, not from where the finger came down: those first pixels were a jump (3o4)
         st.x0 = e.clientX; st.a = ang(e); st.round = false; return;
       }
+      // one cover has nowhere to turn to (more of them go round without an end): it gives, and springs back
+      if (d.n === 1) { window.flacieGive.pull(d.items[0], window.flacieGive.at(dx)); return; }
       const a = ang(e); let da = a - st.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; st.a = a; st.acc += da;
       const before = Math.round(d.p);
       // round the ring, or a straight swipe sideways (owner, 6 Dec: "…"): whichever turns it further
@@ -4151,7 +4200,7 @@ addEventListener("dragstart", (e) => {
       if (!st || e.pointerId !== st.id) return;
       const s = st; st = null;
       if (!d.drag) { d.idle = performance.now(); return; }
-      d.drag = null;
+      d.drag = null; if (d.n === 1) window.flacieGive.home(d.items[0]);
       // only the moves of the last 100 ms count: dragged, held still, then let go, it settles where it is (the phone's review, 8 Dec: it coasted
       // up to five covers on old speed)
       const now = performance.now(); while (s.samples.length > 1 && now - s.samples[0][0] > 100) s.samples.shift();
@@ -5172,7 +5221,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const move = () => el.querySelector(".dab-move"), say = () => el.querySelector(".dab-say");
     let x0 = null, y0 = 0, by = 0;
     const drop = () => {
-      x0 = null; by = 0; el.classList.remove("held"); const m = move(); if (m) m.style.transform = "";
+      x0 = null; by = 0; el.classList.remove("held"); window.flacieGive.home(move());
       const s = say(); if (s) delete s.dataset.will;
     };
     el.addEventListener("pointerdown", (e) => { if (e.button > 0 || e.target.closest("button")) return; x0 = e.clientX; y0 = e.clientY; by = 0; });
@@ -5180,7 +5229,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       if (x0 === null) return; const dx = e.clientX - x0;
       if (!el.classList.contains("held")) { if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; el.classList.add("held"); try { el.setPointerCapture(e.pointerId); } catch { } }
       const was = by; by = Math.abs(dx) < 56 ? 0 : dx < 0 ? 1 : -1;
-      const m = move(); if (m && !still()) m.style.transform = `translateX(${Math.max(-60, Math.min(60, dx * .35))}px)`;
+      // (it follows at a third of the way, then gives less and less: it stood dead at 60 px)
+      const go = dx * .35, give = window.flacieGive; give.pull(move(), Math.max(-44, Math.min(44, go)) + give.at(give.past(go, -44, 44), 24));
       const s = say(); if (s) s.dataset.will = by ? `Let go for ${by > 0 ? el.dataset.next : el.dataset.prev}` : "Slide further to change";
       if (by !== was && by && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
     });

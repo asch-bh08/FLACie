@@ -1,6 +1,6 @@
 // Live radio's other places on the phone, pressed by a finger (25 Dec):
 //   1d0 the notification of a live station has Next station and Save station: the one changes the station, the other keeps it under Your stations
-//   1g9 a station that was played is found again: under Frequently played on Radio, first in Home's radio row, and in Search by its name before the station list answers
+//   1g9 a station that was played is found again: under Frequently played on Radio, first of Home's radio stations at the next start, and in Search by its name before the station list answers
 //   node squad/test/check.mjs --walk "radio-places-android.mjs"      FLACie Web is .pub-dj (dotnet publish src/FLACie.Server)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
 import { Station, freePort } from './radio-lab.mjs';
 import { drag, sh, sleep, setAdb, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, requireEmulator } from './adbui.mjs';
-import { signIn, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
+import { PKG, signIn, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
 import { fitsEverywhere, SIZES } from './sizes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -60,19 +60,20 @@ await dismissGuide(); await sleep(12000);
 const row = await search(FM); if (!check('Search finds the station', !!row, words(dump()))) done(); tapNode(row);
 if (!check('it plays', await plays(FM), on())) done();
 
-/** Home's radio row: its head [radio] and the station cards on screen, from the left. */
+/** Home with Radio chosen over its half circle (4v0: the stations stand there since 29 Dec, no longer in a row further down): the rows under it, from the top. */
 async function homeRadio() {
   tapNav('Home'); await sleep(2500);
-  const radio = await down(/^Radio$/); if (!radio) return { radio, cards: [] };
-  let u = radio.u; const cards = () => u.filter((x) => /^Play (Lab Drops|.+ Radio)|Radio$/.test(x.desc || '') && x.cy > radio.x.cy + 40).sort((p, q) => p.cx - q.cx);
-  if (!cards().length) { drag(540, 1500, 540, 1000); await sleep(1500); u = await dumpSure(); radio.x.cy = 0; }
-  return { radio, cards: cards() };
+  const chip = await down(/^Radio$/); if (!chip) return { radio: null, cards: [] };
+  tapNode(chip.x); await sleep(3000);
+  const radio = await down(/^Radio stations$/, { here: true, most: 4 }); if (!radio) return { radio, cards: [] };
+  await pull(1500, 1100); const u = await dumpSure(), h = u.find((x) => label(x) === 'Radio stations');
+  return { radio, cards: u.filter((x) => /^Play Lab Drops/.test(x.desc || '') && x.cy > (h?.cy ?? 0)).sort((p, q) => p.cy - q.cy) };
 }
 const first = (cards, name) => !!cards[0] && (cards[0].desc || '').includes(name), named = (cards) => cards.map((x) => x.desc).join(' | ');
 
 // ---- 1g9: a station only played (nothing saved yet) is first in Home's radio row ----
 key('KEYCODE_BACK'); await sleep(1200);
-const played = await homeRadio(); check('a played station stands first in Home\'s radio row', first(played.cards, FM), named(played.cards) || words(dump())); shot(path.join(SHOTS, 'home-row-played.png'));
+const played = await homeRadio(); check('a played station stands among Home\'s radio stations', played.cards.some((x) => x.desc.includes(FM)), named(played.cards) || words(dump())); shot(path.join(SHOTS, 'home-row-played.png'));
 
 // ---- 1d0: the notification ----
 let b = await shade(/^Next station$/); check('the notification has Next station', !!b, words(dump())); shot(path.join(SHOTS, 'shade.png'));
@@ -82,10 +83,12 @@ if (b) { const kept = on(); tapNode(b); await sleep(2500); check('and then says 
 await shut();
 
 // ---- 1g9: where a played station is found again ----
-const { radio, cards } = await homeRadio(); check("Home's radio row", !!radio, words(dump()));
+// (the order stays as it was while one plays, so a pressed row does not jump: the saved one leads from the next start on)
+sh(`am force-stop ${PKG}`); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(9000);
+const { radio, cards } = await homeRadio(); check("Home's radio stations", !!radio, words(dump()));
 if (radio) {
-  check('the saved station stands first in it', first(cards, GOLD), named(cards)); shot(path.join(SHOTS, 'home-row.png'));
-  const h = (await down(/^Radio$/))?.x; if (h) { tapNode(h); await sleep(3500); }
+  check('the saved station stands first, the played one after it', first(cards, GOLD) && first(cards.slice(1), FM), named(cards)); shot(path.join(SHOTS, 'home-row.png'));
+  const all = (await down(/^The Radio page$/))?.x; if (all) { tapNode(all); await sleep(3500); }
 }
 const yours = await down(/^Your stations$/); check('Radio: Your stations, with the one saved from the notification', !!yours && !!(await down(new RegExp(`^${GOLD}`), { here: true, most: 3 })), words(dump()));
 check('scrolling Home and Radio starts no station by itself', !scrolledInto, scrolledInto);
@@ -103,8 +106,8 @@ if (again) { tapNode(again); check('and it plays', await plays(FM), on()); }
 // ---- the smallest phone, big text, unfolded: Home's row and Radio's Frequently played. Last, so a size change disturbs nothing above ----
 // (the shade was found open over every size at GitHub, 26 Dec: who pulled it is not known, so it is shut before each look)
 const top = async (n) => { await shut(); const [, w, h] = SIZES.find((s) => s[0] === n); for (let i = 0; i < 5; i++) { drag(w / 2, h * .35, w / 2, h * .8, 4); await sleep(400); } };
-key('KEYCODE_BACK'); await sleep(1200); tapNav('Home'); await sleep(2500);
+key('KEYCODE_BACK'); await sleep(1200); await homeRadio();
 await fitsEverywhere({ name: 'home-radio-row', there: new RegExp(`^Play ${GOLD}`), check, shots: SHOTS, before: top, most: 16 });
-const head = (await down(/^Radio$/))?.x; if (head) { tapNode(head); await sleep(3500); }
+const head = (await down(/^The Radio page$/))?.x; if (head) { tapNode(head); await sleep(3500); }
 await fitsEverywhere({ name: 'radio-frequently-played', there: /^Frequently played$/, check, shots: SHOTS, before: top, most: 16 });
 done();

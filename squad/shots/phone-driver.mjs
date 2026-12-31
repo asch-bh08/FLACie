@@ -406,12 +406,12 @@ const go = {
           check(`${page}, ${what}: Share and More are there too, whole`, ['Share', 'More'].every((b) => small.some((x) => label(x) === b && dp(x.h) >= 40)), u.map(label).filter(Boolean).slice(0, 30).join(' | ').slice(0, 300)); }
         else {
           const says = `${play ? `Play ${dp(play.w)}x${dp(play.h)} dp at ${dp(play.x1)},${dp(play.y1)}` : 'no Play'}, small ${small.map((x) => `${dp(x.w)} at ${dp(x.x1)},${dp(x.y1)}`).join('; ')}`;
-          // 4e9: Play is round on the corner of the cover, left of the name, and clear of the first song
-          check(`${page}, ${what}: a round Play on the cover, left of the name, clear of the songs`, !!play && Math.abs(play.w - play.h) <= 2 && dp(play.w) >= 48 && !!name && play.x2 <= name.x1 + 1 && (!first || play.y2 <= first.y1), says);
+          // 4x6: the cover lies behind the top; Play is round at the right end of the icons' row, under the name, clear of the icons and of the first song
+          check(`${page}, ${what}: a round Play at the right under the name, clear of the icons and the songs`, !!play && Math.abs(play.w - play.h) <= 2 && dp(play.w) >= 48 && !!name && play.y1 >= name.y2 - 2 && play.x2 <= w && small.every((x) => x.x2 <= play.x1) && (!first || play.y2 <= first.y1), says);
           check(`${page}, ${what}: three icons in one row under the name, whole`, small.length >= 2 && small.every((x) => dp(x.w) >= 47 && x.x2 <= w && Math.abs(x.cy - small[0].cy) < 4) && small[0].y1 >= (name?.y2 ?? 0) - 2, says);
-          // a tap on the far corner of the cover plays, the next pauses
-          if (what === '412 dp' && play) { const side = 150 * px, x = Math.round(play.x2 - 13 * px - side + 20 * px), y = Math.round(play.y2 - 13 * px - side + 20 * px), now = (w0) => waitUi((n) => n.some((q) => label(q) === w0 && Math.abs(q.cx - play.cx) < 20 * px && Math.abs(q.cy - play.cy) < 20 * px), 12000, 700);
-            sh(`input tap ${x} ${y}`); check(`${page}: a tap on the cover plays, and it says Pause`, await now('Pause')); pic(`${page}-on`); sh(`input tap ${x} ${y}`); check(`${page}: the next one pauses`, await now('Play')); }
+          // a tap on it plays, the next pauses
+          if (what === '412 dp' && play) { const x = Math.round(play.cx), y = Math.round(play.cy), now = (w0) => waitUi((n) => n.some((q) => label(q) === w0 && Math.abs(q.cx - play.cx) < 20 * px && Math.abs(q.cy - play.cy) < 20 * px), 12000, 700);
+            sh(`input tap ${x} ${y}`); check(`${page}: a tap on Play plays, and it says Pause`, await now('Pause')); pic(`${page}-on`); sh(`input tap ${x} ${y}`); check(`${page}: the next one pauses`, await now('Play')); }
           const back = at(/^Back$/); check(`${page}, ${what}: nothing stands on Back`, !!back && [name, play, ...small].filter(Boolean).every((x) => x.x1 >= back.x2 || x.y1 >= back.y2), back ? `Back to ${dp(back.x2)},${dp(back.y2)}` : 'no Back');
         }
         if (what !== '412 dp') await reset();

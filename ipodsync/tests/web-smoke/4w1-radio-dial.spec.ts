@@ -96,8 +96,8 @@ test('what the stations play now, and Up next on a station', async ({ page, brow
   const before = await opened();
   await them.locator('.dab-list .tuner-stop', { hasText: 'Lab Two Songs UK' }).click();
   await expect(row).toContainText(/Velvet (1 · Aurora Vale|9 · Brass Monkeys)/, { timeout: 30_000 });   // (each is on for five seconds and the page looks every five)
-  await expect(row.getByTestId('on-now-cover')).toBeVisible();
-  await expect(page.locator('.dab-key[aria-label*="Lab Two Songs UK, now Velvet "]')).toHaveCount(1);
+  // (row, cover and key in one look: asked one after the other, the song could be over and the adverts on by the last)
+  await expect.poll(() => page.evaluate(() => { const r = [...document.querySelectorAll('.dab-list .tuner-stop')].find((x) => x.textContent!.includes('Lab Two Songs UK')); return [/Velvet [19] /.test(r?.textContent ?? ''), !!r?.querySelector('[data-testid=on-now-cover]'), document.querySelectorAll('.dab-key[aria-label*="Lab Two Songs UK, now Velvet "]').length].join(' '); }), { timeout: 90_000, intervals: [250] }).toBe('true true 1');
   await expect(rest).not.toContainText('Velvet'); await expect(rest.getByTestId('on-now-cover')).toHaveCount(0);   // (nobody has it on: nothing is said)
   expect(await opened()).toBe(before + 1);
   for (const w of [320, 390, 1440]) {

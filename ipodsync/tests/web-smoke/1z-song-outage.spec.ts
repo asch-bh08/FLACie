@@ -50,12 +50,12 @@ test('a sign-in pressed just after Jellyfin was away is asked at once', async ({
   test.setTimeout(90_000);
   await signIn(page);
   await page.goto('/songs'); await page.locator('[data-song]').nth(7).waitFor();
-  const songs = await page.locator('[data-song]').evaluateAll((l) => [...new Set(l.map((e) => (e as HTMLElement).dataset.song!))].slice(0, 8));
+  const songs = await page.locator('[data-song]').evaluateAll((l) => [...new Set(l.map((e) => (e as HTMLElement).dataset.song!))].slice(0, 30));
   await request.get(`${MOCK}/__outage?ms=60000`);
-  // eight songs fail, more than the door bears
+  // enough songs fail, more than the door bears (6); one an earlier test played is on the server already and still comes
   const said = await page.evaluate((l) => Promise.all(l.map((p) => fetch(`/stream?p=${encodeURIComponent(p)}`).then((r) => r.status))), songs);
   console.log(`while it was away: ${said.join(' ')}`);
-  expect(said.every((c) => c >= 500)).toBe(true);
+  expect(said.filter((c) => c >= 500).length, said.join(' ')).toBeGreaterThanOrEqual(8);
   await request.get(`${MOCK}/__outage?ms=0`);
   const ctx = await browser.newContext(), fresh = await ctx.newPage();
   const t0 = Date.now(); await signIn(fresh);

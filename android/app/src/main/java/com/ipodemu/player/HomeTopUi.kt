@@ -185,6 +185,9 @@ private fun shuffleTile(app: App, tile: HomeTop.Tile) {
     tile.shuffle?.let { it(); return }
     val l = tile.songs(); if (l.isNotEmpty()) app.player.shuffleAll(l)
 }
+private fun albumOf(app: App, t: Track): List<Track> =
+    if (t.album.isBlank()) listOf(t) else app.library.albums().firstOrNull { g -> g.tracks.firstOrNull()?.albumKey == t.albumKey }?.tracks?.takeIf { it.isNotEmpty() } ?: listOf(t)
+
 /** Where a tile's See all goes: the album, playlist, station or artist page. */
 private fun openOf(tile: HomeTop.Tile, nav: PlayerNav): (() -> Unit)? {
     val k = tile.key; val rest = k.substringAfter(':')

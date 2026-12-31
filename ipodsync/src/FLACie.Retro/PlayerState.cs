@@ -59,6 +59,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public IReadOnlyList<Track> AutoplayNext => autoplayNext;
     public int AutoplayFrom { get; private set; } = -1;
     List<Track> autoplayNext = [];
+    /// <summary>Songs disliked here, with the last list of suggestions that was begun before that.</summary>
+    readonly Dictionary<string, long> dislikedAt = new(StringComparer.Ordinal);
+    bool Gone(Track t, long turn) => dislikedAt.TryGetValue(t.Path, out var at) && turn <= at;   // refreshGate held
     long refreshTurn, refreshShown; readonly object refreshGate = new();   // which making of that list came last
     /// <summary>Suggestions for the song playing that are being downloaded right now and are not in the library yet: the queue lists them as "Downloading · ..." rows
     /// and they turn into ordinary rows (tagged "Recently downloaded") when they land.</summary>
@@ -91,7 +94,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         // (songs that land together each make the list again, on their own task: one that began before the last song was in the library and ended after the
         // others put its older list in place of theirs, and that song was in no list any more, 28 Dec)
         var turn = Interlocked.Increment(ref refreshTurn);
-        void Put(List<Track> next, Dictionary<string, string>? why) { lock (refreshGate) { if (turn < refreshShown) return; refreshShown = turn; if (why is not null) autoplayWhy = why; autoplayNext = next; } }
+        void Put(List<Track> next, Dictionary<string, string>? why) { lock (refreshGate) { if (turn < refreshShown) return; refreshShown = turn; if (why is not null) autoplayWhy = why; autoplayNext = next.Any(t => Gone(t, turn)) ? next.Where(t => !Gone(t, turn)).ToList() : next; } }
         if (!Autoplay || Current is not { } cur || library?.Invoke() is not { } lib) { Put([], null); return; }
         var seen = Queue.Select(Matching.MatchKey).ToHashSet();
         seen.Add(Matching.MatchKey(cur)); seen.UnionWith(Never());
@@ -592,7 +595,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>The person does not want this song: it leaves Up next and the Autoplay list, and if it is playing now the next song starts.</summary>
     public async Task Dislike(string path)
     {
-        autoplayNext = autoplayNext.Where(t => t.Path != path).ToList();
+        // (a list being made on another task right now may still hold it: it is taken out of that one too, 31 Dec)
+        lock (refreshGate) { dislikedAt[path] = Volatile.Read(ref refreshTurn); autoplayNext = autoplayNext.Where(t => t.Path != path).ToList(); }
         enginePicks = enginePicks?.Where(p => p.Track.Path != path).ToList();
         autoplayWhy.Remove(path);
         if (Queue.FirstOrDefault(t => t.Path == path) is { } gone) fetchedKeys.TryRemove(Matching.MatchKey(gone), out _);

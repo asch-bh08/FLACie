@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "The app never stops at its start while old pictures are cleaned up",
-   "web": null,
+   "web": "none: only the phone app keeps and cleans its own picture files",
    "phone": "Found as a real crash on the test phone; test: 20 clean-ups of 3000 pictures whose dates change meanwhile all finish"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: nothing on the screen changed",
+   "phone": "none: nothing on the screen changed"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "none: phone only",
    "phone": null
   }
  ]

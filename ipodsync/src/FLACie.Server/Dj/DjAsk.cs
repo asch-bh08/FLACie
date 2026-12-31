@@ -501,6 +501,8 @@ public interface IDjAskUser
     Task<AlexaRequested?> RequestDownloadAsync(string words, CancellationToken ct);
     /// <summary>The account's listening log (for what they play in the car, at night, after a phrase of their own).</summary>
     IReadOnlyList<ListenEvent> Listens => [];
+    /// <summary>Writes one thing down in it: "never pick this song", or that it may be picked again.</summary>
+    void NoteListen(ListenKind kind, Track t) { }
     /// <summary>The account's learned requests, oldest first.</summary>
     IReadOnlyList<PhraseAsk> Phrases => [];
     void NotePhrase(PhraseAsk p) { }
@@ -589,11 +591,9 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     /// playing ("…" from the first song): nothing added or taken away. "…", "…",
     /// "…": the ask without the shuffle words, played shuffled.
     /// </summary>
-    public async Task<DjAskAnswer> AnswerAsync(IDjAskUser u, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct = default, int? localHour = null, DjScene? scene = null)
+    async Task<DjAskAnswer> AnsweringAsync(IDjAskUser u, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct, int? localHour, DjScene? scene)
     {
         began.Value ??= Environment.TickCount64;
-        // "undo that": the player puts back what the DJ did last, and says so (4q8). Nothing to understand
-        if (scene?.Hands == true && DjQueueWords.IsUndo(text)) { Contexts.For(u.Account).Asked(text, "(put back)", now()); return Controlled(u, new(DjQueueWords.Undo, "", "")); }
         // lower case, no punctuation, every word kept (Normalise drops a trailing "again", the word that matters here)
         var said = Regex.Replace(Regex.Replace(DjAskRules.Uncensor(text ?? "").ToLowerInvariant().Replace("’", "'").Replace("'", ""), @"[^\p{L}\p{N}&\- ]+", " "), @"\s+", " ").Trim();
         said = Regex.Replace(said, @"^(?:hey |ok |okay )?(?:dj )?(?:please |can you |could you )*", "").Trim();

@@ -78,6 +78,7 @@ public sealed partial class DjAskEngine
         }
         var name = w.Name ?? (mine && u.Name.Length > 0 ? $"{u.Name}’s {char.ToLowerInvariant(of[0])}{of[1..]}" : of);
         if (u.MakeStation(name, songs) is not { } id) return Said("I can’t make a live station here.");
+        CanTakeBack(() => u.RemoveStation(name) ? $"{name} is off air again." : null);
         return Tune("live", id, $"{name} is on air, with {songs.Count} songs. It’s on the Live stations page, and everyone who joins hears the same second.");
     }
 }

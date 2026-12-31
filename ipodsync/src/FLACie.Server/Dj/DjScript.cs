@@ -39,11 +39,12 @@ public sealed partial class DjScript
     public static DjScript? Parse(string? reply)
     {
         if (string.IsNullOrWhiteSpace(reply) || reply.Length > MostChars) return null;
+        reply = reply.Replace("\r", "");
         if (Regex.Match(reply, @"```\w*\n(.*?)```", RegexOptions.Singleline) is { Success: true } fence) reply = fence.Groups[1].Value;
         try
         {
             var rows = new List<(int Indent, List<(char Kind, string Text)> Words)>();
-            foreach (var raw in reply.Replace("\r", "").Replace("\t", "    ").Split('\n'))
+            foreach (var raw in reply.Replace("\t", "    ").Split('\n'))
                 if (Words(raw) is { Count: > 0 } w) rows.Add((raw.Length - raw.TrimStart().Length, w));
             if (rows.Count is 0 or > MostLines) return null;
             var i = 0; var all = Block(rows, ref i, rows[0].Indent, 0);

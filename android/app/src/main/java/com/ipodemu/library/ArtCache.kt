@@ -225,7 +225,7 @@ class ArtCache(private val dir: File) {
     /** Only the last few Now Playing pictures are kept. */
     private fun trimFull() {
         try {
-            val fulls = jfDir.listFiles { x -> x.name.endsWith(".f") }?.sortedByDescending { it.lastModified() } ?: return
+            val fulls = jfDir.listFiles { x -> x.name.endsWith(".f") }?.toList()?.oldestFirst()?.asReversed() ?: return
             for (x in fulls.drop(FULL_KEEP)) { x.delete(); index.forgetFile("Fjf" + x.name.removeSuffix(".f")); synchronized(this) { mem.remove("Fjf" + x.name.removeSuffix(".f")) } }
         } catch (_: Exception) {}
     }

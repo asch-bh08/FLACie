@@ -245,6 +245,12 @@ class UserData(dir: File) {
         return removed
     }
 
+    /** The playlist's songs as given, in that order (the DJ's undo puts them back). */
+    fun setPaths(id: String, paths: List<String>) {
+        commitPending()
+        own(id)?.let { it.paths.clear(); it.paths.addAll(paths); it.mtime = System.currentTimeMillis(); changed() }
+    }
+
     fun removeFromPlaylist(id: String, path: String) {
         commitPending()
         own(id)?.let { if (it.paths.remove(path)) listened(ListenKind.PLAYLIST_REMOVE, path, it.jfId ?: it.id); it.mtime = System.currentTimeMillis(); changed() }

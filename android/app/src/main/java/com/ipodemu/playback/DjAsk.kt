@@ -78,12 +78,21 @@ data class DjAskAnswer(
         }
 
         /** The request body: the words, the song playing (by title and artist: the server's paths are not the phone's), where, and the hour. */
-        fun body(text: String, title: String?, artist: String?, surface: DjSurface, hour: Int, search: Boolean = false, recent: List<String> = emptyList()): String = JSONObject()
-            .put("text", text.take(300)).apply { if (search) put("search", true) }
+        fun body(text: String, title: String?, artist: String?, surface: DjSurface, hour: Int, search: Boolean = false, recent: List<String> = emptyList(), scene: DjPhoneScene? = null): String = JSONObject()
+            .put("text", text.take(600)).apply { if (search) put("search", true) }
             .apply { if (recent.isNotEmpty()) put("recent", org.json.JSONArray(recent)) }
             .apply { if (title != null && artist != null) put("currentSong", JSONObject().put("title", title).put("artist", artist)) }
+            .apply { if (scene != null) { put("queue", org.json.JSONArray(scene.queue())); scene.page?.let { put("page", it) }; put("paused", scene.paused); put("hands", true) } }
             .put("surface", surface.name).put("hour", hour).toString()
     }
+}
+
+/** What is on the phone as something is said to the DJ (4q8), sent as the web sends it: what is coming up ([next]: Jellyfin's ids, as this phone's paths mean
+ *  nothing to the server), the page open and whether the music is paused. With it the server knows this player can change its queue and undo ("hands"). */
+class DjPhoneScene(private val next: List<String>, val page: String?, val paused: Boolean) {
+    /** The ids in the short form the server knows a song by; no more than it reads. */
+    fun queue(): List<String> = next.take(MOST).map { "/Audio/$it/" }
+    companion object { const val MOST = 100 }
 }
 
 /** The player an answer is carried out on (PlayerController; a fake in the tests). */
@@ -108,6 +117,8 @@ interface DjAskPlayer<T> {
     fun station(kind: String, id: String, name: String) {}
     /** One of the player's controls; the answer is what to say besides the DJ's own line (the next song, a device it can't see), or null. */
     fun control(what: String, arg: String): String? = null
+    /** The same with the step's songs and name at hand, for the controls about one song or one page (a queue move, "open the playlist X"). */
+    fun control(step: DjAskStep): String? = control(step.title, step.playlist)
     /** "all", "one" or "off". */
     fun setRepeat(mode: String) {}
     fun reshuffle(fromStart: Boolean) { setShuffle(true) }
@@ -158,7 +169,7 @@ object DjAskRunner {
             DjAskDo.FAVOURITE, DjAskDo.UNFAVOURITE -> found().takeIf { it.isNotEmpty() }?.let { p.favourite(it, a.doThis == DjAskDo.FAVOURITE); true } ?: false
             DjAskDo.REPEAT -> { p.setRepeat(a.title); true }
             DjAskDo.STATION -> if (a.title.isBlank() || a.playlist.isBlank()) false else { p.station(a.title, a.playlist, a.say); true }
-            DjAskDo.CONTROL -> if (a.title.isBlank()) false else { p.control(a.title, a.playlist)?.takeIf { it.isNotBlank() }?.let(p::ask); true }
+            DjAskDo.CONTROL -> if (a.title.isBlank()) false else { p.control(a)?.takeIf { it.isNotBlank() }?.let(p::ask); true }
             DjAskDo.NEXT -> { p.next(); true }
             DjAskDo.PAUSE -> { p.pause(); true }
             DjAskDo.RESUME -> { p.resume(); true }

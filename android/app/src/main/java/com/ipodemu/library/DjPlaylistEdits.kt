@@ -30,4 +30,29 @@ class DjPlaylistEdits(private val ud: UserData) {
         if (to.isBlank()) return
         find(name)?.let { ud.rename(it.id, to) }
     }
+
+    /** A playlist as it was: its name and songs. */
+    data class Was(val name: String, val paths: List<String>)
+    /** The playlists that can be changed here, by id. */
+    fun now(): Map<String, Was> = SharedWithYou.editable(ud.playlists).associate { it.id to Was(it.name, it.paths.toList()) }
+
+    /** Undo (4q8, as the web's PlayerUndo): what the DJ changed between [before] and [after] is put back, unless it was changed again since. What was done, in words. */
+    fun putBack(before: Map<String, Was>, after: Map<String, Was>): List<String> {
+        val said = ArrayList<String>(); val on = now()
+        for (id in before.keys + after.keys) {
+            val was = before[id]; val left = after[id]
+            if (was == left) continue
+            if (left != null && on[id] != left) { said += "${left.name} was changed since, so I left it."; continue }
+            if (was == null) { ud.deletePlaylist(id); said += "${left!!.name} is gone again." }
+            else if (left == null) {
+                if (find(was.name) != null) continue
+                ud.setPaths(ud.createPlaylist(was.name).id, was.paths); said += "${was.name} is back."
+            } else {
+                if (was.name != left.name) ud.rename(id, was.name)
+                if (was.paths != left.paths) ud.setPaths(id, was.paths)
+                said += "${was.name} is how it was."
+            }
+        }
+        return said
+    }
 }

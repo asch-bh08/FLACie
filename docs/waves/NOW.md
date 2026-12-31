@@ -2,4 +2,4 @@
 # Remove your line when you hand off. A line over 2 hours old with no commit since is stale.
 
 FREEZE a2 since 31 Dec 10:43: website and beta 149.125. No app code on the shared branch until OPEN; commit to your own branch.
-a2 | 4t6 | radio gaps after a break | since 31 Dec 14:37
+a2 | 4x2 | web proofs: 4x2 4x9 4x1 4w3 | since 31 Dec 14:37

@@ -24,7 +24,7 @@ const pic = (n) => shot(path.join(SHOTS, `${n}.png`));
 const look = async () => { for (let i = 0; i < 6; i++) { const u = dump(); if (u?.length) return u; await sleep(800); } return []; };
 const big = (u) => u.find((x) => /^(Play|Pause) /.test(x.desc || '') && x.h < x.w + 12 && x.h >= x.w * .5 && x.w > 180 && x.cy < 1500);   // (on the smallest phone the bar lies over the grown cover's foot: what is seen of it is not square, 4v0)
 const ring = (u, m) => u.filter((x) => /^Playlist .*, /.test(x.desc || '') && x.w < m.w * .8);
-const all = (u) => u.find((x) => /^Show (all \d+|less)$/.test(label(x)) && x.clickable !== false);
+const all = (u) => u.find((x) => /^Show (all \d+|less)$/.test(label(x)));
 const by = (u, w) => u.find((x) => label(x) === w);
 const playing = () => mediaSession().state === 3;
 const gap = (m, x) => Math.max(Math.abs(x.cx - m.cx) - (x.w + m.w) / 2, Math.abs(x.cy - m.cy) - (x.h + m.h) / 2);

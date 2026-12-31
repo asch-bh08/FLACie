@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4v7** [DONE: by a2, b1ec89404] (owner, 28 Dec ~00:13): So: Better cover art for every station: DAB radio, live stations and the mixes, one family, web and phone. Mockups first
 - [x] **4w4** [DONE: by a2, b1ec89404] (owner, 28 Dec ~18:16): So: Goes with 4v2 (picked: A) and 4n3: the words of the person and the DJ show only while one of them is speaking; they come in and leave with a smooth animation, the Up next line making room and coming back after; web and phone.
 - [x] **4x9** [DONE: by a2, b1ec89404] (owner, 29 Dec ~00:19): So: FLACie still plays slightly quieter than Spotify, after songs were already made louder: measure both the same way, find the difference and close it, on web and phone, songs staying even with each other and never distorting
 - [x] **4z3** [DONE: by a2, b1ec89404] (owner, 29 Dec ~20:21): So: Phone Now Playing: what the DJ says shows in the new talk area while it speaks, without the delay (measure it); while words are shown, the like button moves into the same row or turns into that area, so nothing is pushed up.

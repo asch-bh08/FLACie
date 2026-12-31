@@ -53,7 +53,9 @@ class KeptTextTest {
         val until = System.currentTimeMillis() + 30_000   // written beside the main thread
         while ("/m/a.flac" !in ud.favorites && System.currentTimeMillis() < until) Thread.sleep(20)
         assertEquals(setOf("/m/a.flac", "/m/b.flac", "/m/c.flac"), ud.favorites.toSet()); assertEquals("pop", ud.playlists.single().name)
-        while (UserData(dir).favorites.size < 3 && System.currentTimeMillis() < until) Thread.sleep(20)
+        // (its size first, and read seldom: a file open for reading can't be swapped on Windows, and the test held up the save it waited for, 31 Dec)
+        val kept = File(dir, "userdata.json.bak"); until { f.length() != saved.length.toLong() && kept.length() == f.length() }
+        until(500) { UserData(dir).favorites.size == 3 }
         assertEquals("and saved so", 3, UserData(dir).favorites.size)
     }
 
@@ -88,7 +90,7 @@ class KeptTextTest {
         val saved = """{"fav":["/m/a.flac"],"lists":[]}"""; val f = File(dir, "userdata.json"); f.mkdir()   // it can't be read
         val ud = UserData(dir); f.delete(); f.writeText(saved); File(dir, "userdata.json.bak").writeText(saved)
         ud.clearPersonal(); assertFalse("gone at once, not with a later save", f.exists() && "a.flac" in f.readText())
-        ud.toggleFavorite("/m/b.flac"); until { f.exists() && "b.flac" in f.readText() }
+        ud.toggleFavorite("/m/b.flac"); until(500) { f.exists() && "b.flac" in f.readText() }
         assertEquals(setOf("/m/b.flac"), ud.favorites.toSet()); assertEquals(setOf("/m/b.flac"), UserData(dir).favorites.toSet())
     }
 
@@ -104,7 +106,7 @@ class KeptTextTest {
         assertTrue(k.write(two)); assertFalse(copy.exists()); assertEquals(two, kept().read())
     }
 
-    private fun until(done: () -> Boolean) { val end = System.currentTimeMillis() + 30_000; while (!done() && System.currentTimeMillis() < end) Thread.sleep(20) }
+    private fun until(every: Long = 20, done: () -> Boolean) { val end = System.currentTimeMillis() + 30_000; while (!done() && System.currentTimeMillis() < end) Thread.sleep(every) }
 
     private companion object { const val MINUTE = 60_000L }
 }

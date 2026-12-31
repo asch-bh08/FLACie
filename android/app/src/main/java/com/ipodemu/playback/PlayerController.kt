@@ -1937,7 +1937,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     @Volatile var plays = 0
         private set
 
-    fun play(list: List<Track>, index: Int, shuffle: Boolean? = null, context: String? = null, contextId: String? = null, from: String? = null) {
+    fun play(list: List<Track>, index: Int, shuffle: Boolean? = null, context: String? = null, contextId: String? = null, from: String? = null, pressed: Boolean = false) {
         val lastContext = contextName
         contextName = context; listenFrom = from; tapClock.asked("tap", android.os.SystemClock.uptimeMillis())
         // counted so a closed mini bar comes back when another song is picked (MiniDock)
@@ -1946,8 +1946,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (!carryingOut) askGate.cancel()
         leftByNext = false
         // a song pressed in a list: the songs before it still come, after it (4z9). In the list that is playing already, what has played stays played and the order
-        // still to come stands, shuffled or not (shuffle = true is a Shuffle button: nobody pressed that song). The web's Play
-        if (index >= 0 && index < list.size && shuffle != true && keepsNoPlace(list[index])) {
+        // still to come stands, shuffled or not (shuffle = true is a Shuffle button: nobody pressed that song; the first song counts only when its row was [pressed], Play on a page starts the list over, 5a1). The web's Play
+        if ((index > 0 || pressed && index == 0) && index < list.size && shuffle != true && keepsNoPlace(list[index])) {
             if (interceptor == null && hasQueue && contextName == lastContext && contextId == this.contextId && (shuffle == null || shuffle == exo.shuffleModeEnabled)) {
                 settleBurst()
                 val at = QueueEdit.inThisQueue(queueTracks(), playOrderNow(), exo.currentMediaItemIndex, list, index, { it.path }, { it.path in autoplayPaths })

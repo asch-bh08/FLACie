@@ -173,7 +173,7 @@ private fun tileOf(i: InfinityItem, lists: List<InfinityItem>): HomeTop.Tile {
 /** One song pressed: its album goes on after it, without that song's own other versions (4j7); an album's own tile plays all of it. */
 private fun pressSong(app: App, list: List<Track>, i: Int, title: String, found: Boolean = false) {
     val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(list, i, found)
-    app.player.play(after, at, null, title, from = "home")
+    app.player.play(after, at, null, title, from = "home", pressed = true)
 }
 private fun playTile(app: App, tile: HomeTop.Tile) {
     tile.play?.let { it(); return }
@@ -351,7 +351,7 @@ private fun WideSongs(key: String, like: Track?, has: List<Track>, count: Int, f
     val rest = found.value ?: run { Spacer(Modifier.layoutId(Part.WAIT)); return }
     if (rest.songs.isEmpty()) return
     Box(Modifier.layoutId(Part.HEAD)) { ListHead(rest.head) }
-    rest.songs.take(most - count).forEachIndexed { i, t -> ShortSong(i, t, nav, snap, { app.player.play(rest.songs, it, null, rest.head, from = "home") }, Modifier.layoutId(Part.MORE)) }
+    rest.songs.take(most - count).forEachIndexed { i, t -> ShortSong(i, t, nav, snap, { app.player.play(rest.songs, it, null, rest.head, from = "home", pressed = true) }, Modifier.layoutId(Part.MORE)) }
 }
 
 /** Under the half circle on a wide screen (4e8): Play is on the big cover, the other ways are quiet icons as on the playlist, album and artist pages (4m3). */

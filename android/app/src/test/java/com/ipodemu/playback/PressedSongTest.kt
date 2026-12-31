@@ -84,9 +84,9 @@ class PressedSongTest {
     @Test fun theFirstSongOfTheListPressedDoesNotBringBackWhatWasHeard() {
         val l = songs(6); app.library.fitShow(l); app.prefs.shuffle = false; p.exo.shuffleModeEnabled = false
         p.play(l, 2, null, "Pop"); p.pause(); idle(); assertEquals("|3|1 2 4 5 6", say())
-        p.play(l, 0, null, "Pop"); p.pause(); idle(); assertEquals("3|1|2 4 5 6", say())
+        p.play(l, 0, null, "Pop", pressed = true); p.pause(); idle(); assertEquals("3|1|2 4 5 6", say())
         p.play(l, 3, null, "Pop"); p.pause(); idle(); assertEquals("3 1|4|2 5 6", say())
-        p.play(l, 0, null, "Pop"); p.pause(); idle(); assertEquals("|1|2 3 4 5 6", say())   // heard already and pressed again: the list from its start
+        p.play(l, 0, null, "Pop", pressed = true); p.pause(); idle(); assertEquals("|1|2 3 4 5 6", say())   // heard already and pressed again: the list from its start
         p.clearQueue()
     }
 

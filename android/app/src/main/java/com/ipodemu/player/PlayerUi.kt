@@ -1431,7 +1431,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 }
                 item {
                     SideRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(ts) { i, t -> TrackCard(t, Modifier.width(122.dp)) { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(ts, i, found = true); app.player.play(after, at, null, mname, from = "home") } }
+                        itemsIndexed(ts) { i, t -> TrackCard(t, Modifier.width(122.dp)) { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(ts, i, found = true); app.player.play(after, at, null, mname, from = "home", pressed = true) } }
                     }
                 }
             }
@@ -1927,7 +1927,7 @@ fun SongList(
             val stream = { (mt, ma): Pair<String, String> -> other?.invoke(com.ipodemu.library.RadioStations.Song(mt, ma, 0)) }
             // an album goes on in its own order, its missing songs in their places
             val (queue, at) = if (other == null) emptyList<Track>() to 0 else if (from >= 0) missing.drop(from).mapNotNull(stream) to 0 else albumWhole(tracks, missingBefore, t to a, stream)
-            if (queue.isEmpty()) app.library.requestDownload(a, t, "", 0) else app.player.play(queue, at, context = nav.playContext)
+            if (queue.isEmpty()) app.library.requestDownload(a, t, "", 0) else app.player.play(queue, at, context = nav.playContext, pressed = true)
         }, height = 56.dp, trailing = { heard?.let { SongTag(com.ipodemu.library.SongLabels.of(com.ipodemu.library.TrackSource.CLOUD, "", stream = true, heard = com.ipodemu.library.TapToEar.quality(it), album = true)!!, wide = !RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)) } }) {
             Column {
                 KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = if (full) 2 else 1)
@@ -1946,7 +1946,7 @@ fun SongList(
         Box((if (LocalFullPage.current) Modifier.landsSong(entrance, i) else Modifier.entranceRise(entrance, i, cascade)).tipsIn(i)) {
         TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
             val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(tracks, i, found = !nav.playMade)
-            app.player.play(after, at, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
+            app.player.play(after, at, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second, pressed = true)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
         }
     }
@@ -4155,7 +4155,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.ArtistResults(
         item { SectionHeader("Songs") }
         itemsIndexed(songs, key = { i, t -> "at$i${t.path}" }) { i, t ->
             val app = LocalApp.current
-            TrackRow(t, nav, snap, onPlay = { unfocus(); app.player.play(songs, i, null, from = "search") }, kind = "Song", owned = true)
+            TrackRow(t, nav, snap, onPlay = { unfocus(); app.player.play(songs, i, null, from = "search", pressed = true) }, kind = "Song", owned = true)
         }
     }
 }
@@ -4903,7 +4903,7 @@ internal fun playShelf(app: App, tracks: List<Track>, t: Track, title: String) {
         return
     }
     val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(start.queue, start.index, found = true)   // (4j7) not followed by its own other versions
-    app.player.play(after, at, null, title, from = "home")
+    app.player.play(after, at, null, title, from = "home", pressed = true)
 }
 
 internal class HomeData(val shelves: List<com.ipodemu.library.HomeShelf>, val moods: List<String>)
@@ -4973,7 +4973,7 @@ private fun SearchIdle(nav: PlayerNav) {
         if (newSongs.isNotEmpty()) item(key = "songs") { Column(Modifier.fillMaxWidth()) {
             SectionHeader("Recently added songs")
             val snap = rememberSnap(app.player, app.prefs)
-            newSongs.forEachIndexed { i, t -> TrackRow(t, nav, snap, { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(newSongs, i, found = true); app.player.play(after, at, null, "Recently added") }) }
+            newSongs.forEachIndexed { i, t -> TrackRow(t, nav, snap, { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(newSongs, i, found = true); app.player.play(after, at, null, "Recently added", pressed = true) }) }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { SmallButton("See all songs", { nav.push(Screen.Lib(LibKind.SONGS)) }) }
         } }
         if (newAlbums.isNotEmpty()) item(key = "albums") { Column(Modifier.fillMaxWidth()) {

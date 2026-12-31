@@ -670,7 +670,7 @@
     void SetTab(int i) { tab = i; levels.Clear(); limit = 80; from = 0; }
 
     /// <summary>One song pressed: not followed by its own other versions (4j7).</summary>
-    Task PlayOne(IReadOnlyList<Track> list, int i) { var (after, at) = AutoplaySpread.Pressed(list, i); return Player.Play(after, at, "iPod"); }
+    Task PlayOne(IReadOnlyList<Track> list, int i) { var (after, at) = AutoplaySpread.Pressed(list, i); return Player.Play(after, at, "iPod", pressed: true); }
     async Task Tap(IpodRow row)
     {
         var cur = Cur.L;

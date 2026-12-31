@@ -401,8 +401,8 @@ else
     // the song's address, for flacie.js to fetch its start when the pointer rests on it (so it starts at once when pressed, not after the server's first byte)
     static string Warm(Track t) => "/stream?p=" + Uri.EscapeDataString(t.Path);
     /// <summary>One song pressed on a shelf: not followed by its own other versions (4j7).</summary>
-    Task PlayOne(IReadOnlyList<Track> list, int i, string? context) { var (after, at) = AutoplaySpread.Pressed(list, i, found: true); return PlayFull(after, at, context); }
-    async Task PlayFull(IReadOnlyList<Track> list, int index, string? context) { if (list.Count == 0) return; var on = Player.Play(list, index, context, listenContext: "home"); Player.RequestFullScreen(); await on; }   // (the player opens with the song on its way: it waited until all of it was set, four trips to the browser and back, 4i2)
+    Task PlayOne(IReadOnlyList<Track> list, int i, string? context) { var (after, at) = AutoplaySpread.Pressed(list, i, found: true); return PlayFull(after, at, context, pressed: true); }
+    async Task PlayFull(IReadOnlyList<Track> list, int index, string? context, bool pressed = false) { if (list.Count == 0) return; var on = Player.Play(list, index, context, listenContext: "home", pressed: pressed); Player.RequestFullScreen(); await on; }   // (the player opens with the song on its way: it waited until all of it was set, four trips to the browser and back, 4i2)
     // a shelf's one round Play (3u2): the whole row, one after another; pressed again while it plays, it pauses
     bool ShelfOn(string name) => Player.Playing && Player.Context == name;
     async Task PlayShelf(IEnumerable<Track> songs, string name)
@@ -797,7 +797,7 @@ else
         {
             Func<IReadOnlyList<Track>> songs = () => AlbumOf(t);
             return new Sel(kind + ":" + t.Path, kind, Lib.DisplayTitle(t), t.Artist, t.ArtKey, songs,
-                () => { var l = songs(); var i = Math.Max(0, l.ToList().FindIndex(x => x.Path == t.Path)); var (after, at) = AutoplaySpread.Pressed(l, i); return PlayFull(after, at, kind); },
+                () => { var l = songs(); var i = Math.Max(0, l.ToList().FindIndex(x => x.Path == t.Path)); var (after, at) = AutoplaySpread.Pressed(l, i); return PlayFull(after, at, kind, pressed: true); },
                 () => ShuffleFull(songs(), kind), Warm: Warm(t));
         }
         Sel Many(string key, string kind, string title, string sub, IReadOnlyList<Track> l, string? href = null, Func<IReadOnlyList<Track>>? later = null)
@@ -956,7 +956,7 @@ else
     // the strong Quick picks, however many (owner, 8 Dec: "…");
     // a pick plays from itself on through the dial's picks; Shuffle shuffles every Quick pick
     List<Orbit.Item> QuickItems(Shelf qp) { var dial = qp.ForDial(); return dial.Select((t, i) => new Orbit.Item(t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist,
-        () => Player.Current?.Path == t.Path ? Player.Toggle() : PlayFull(dial, i, qp.Title), Now: Player.Current?.Path == t.Path, Warm: Warm(t), Shuffle: () => ShuffleFull(qp.Tracks, qp.Title),
+        () => Player.Current?.Path == t.Path ? Player.Toggle() : PlayFull(dial, i, qp.Title, pressed: true), Now: Player.Current?.Path == t.Path, Warm: Warm(t), Shuffle: () => ShuffleFull(qp.Tracks, qp.Title),
         Songs: () => Lib.AlbumOf(t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t])).ToList(); }
     bool ListOn(string name) => Player.Current is not null && Player.Context == name;
     // every playlist (no fixed ten: the full ring takes them all, as the phone's, owner 7 Dec)

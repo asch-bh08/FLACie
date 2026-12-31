@@ -3,6 +3,15 @@ import { setupDone } from './setup-done';
 
 // Every list inside a page opens a bit at a time (owner, 14 Dec: "…"),
 // except Home's list, which shows what fits and opens whole (4a1, 22 Dec).
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
+/** One long playlist: what stands in the half circle, and so in Home's list. */
+async function longList() {
+  const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=40`, { headers: AUTH })).json()).Items as any[];
+  const tracks = items.slice(0, 30).map((x) => ({ p: `${MOCK}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
+  const profile = { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [{ id: 'long1', n: 'Long One', m: Date.now(), jf: null, tracks }], adminGuided: true, welcomed: true };
+  expect((await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: AUTH, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) })).ok).toBeTruthy();
+}
+
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
@@ -15,26 +24,17 @@ async function signIn(page: Page) {
   if (new URL(page.url()).pathname === '/') await setupDone(page);
 }
 
-async function playThenHome(page: Page, play: () => Promise<void>) {
-  await play();
-  await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
-  const close = page.getByRole('button', { name: 'Close Now Playing' });
-  if (await close.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) { await close.click(); await expect(close).toBeHidden(); await page.waitForTimeout(400); }   // (closing steps back in the history: let that finish)
-  await page.goto('/');
-  await page.waitForTimeout(2500);
-}
-
 // Home's list is the exception (4a1, 22 Dec; it scrolled in a box of its own before): the songs that fit, every one behind Show all, nothing scrolls inside the page
 for (const [w, h] of [[1440, 900], [390, 844]] as const) {
   test(`Home's list shows what fits, every song behind one button (${w}x${h})`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
-    await signIn(page);
-    await playThenHome(page, async () => { await page.goto('/songs'); await page.locator('.tracks .track-main').nth(4).click(); });
+    await longList(); await signIn(page); await page.goto('/');
+    await expect(page.locator('.htri-title')).toHaveText('Long One', { timeout: 20_000 });
     const rows = page.locator('.htri-sel > ol.tracks li.track');
     await expect(rows.first()).toBeVisible({ timeout: 10_000 });
     const total = Number((await page.locator('.htri-list-bar small').innerText()).replace(/\D+/g, ''));
-    expect(total).toBeGreaterThan(12);
+    expect(total).toBe(30);
     await expect(rows).toHaveCount(Math.min(total, 24));   // (the page is sent the first ones only, the rest with Show all: 1q4, 30 Dec)
     const seen = page.locator('.htri-sel > ol.tracks li.track:visible');
     expect(await seen.count()).toBeLessThan(12);

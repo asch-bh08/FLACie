@@ -140,6 +140,11 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 @media (min-width: 1600px) {
   .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) { grid-template-columns: minmax(0, calc(var(--big) - 32px)) minmax(0, 1fr) minmax(0, 1fr); } .lib-shelf:has(.lib-covers) .lib-lead-next { display: block; }
 }
+/* no room for a third column yet: the next songs stand under its name and buttons, the cover beside both (4y9) */
+@media (min-width: 1280px) and (max-width: 1599px) {
+  .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) { align-content: center; row-gap: 10px; } .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) .lib-lead-cover { grid-row: 1 / span 2; }
+  .lib-shelf:has(.lib-covers) .lib-lead-next { display: block; margin-left: -8px; }
+}
 /* the fourth and fifth song after it, where the card is high enough for them (4y9) */
 .lib-lead-next > button:nth-of-type(n+4) { display: none; }
 @media (min-width: 1600px) and (min-height: 900px) { .lib-shelf:has(.lib-covers) .lib-lead-next > button:nth-of-type(n+4) { display: grid; } }

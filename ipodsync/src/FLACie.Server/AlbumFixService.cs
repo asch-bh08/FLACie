@@ -54,10 +54,9 @@ public sealed class AlbumFixService(SessionStore sessions, WebCatalog catalog, D
                 var away = catalog.Unanswered;
                 var known = lone && (await catalog.SongsOfAsync(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist, t.Album, [t.Title], ct)).Songs.Count > 0;
                 if (lone) wait = known ? 2 : 12;   // (an unknown album asked iTunes several times, which answers about twenty a minute)
-                var releases = known ? [] : await catalog.ReleasesAsync(t.Artist, t.Title, ct);
-                if (known || releases.Count > 0 && (!lone || catalog.Unanswered == away))   // (no answer at all may be the catalog away: asked again next time)
+                var (has, fix) = known ? (true, null) : await catalog.OwnAlbumAsync(t, ct);
+                if (known || has && (catalog.Unanswered == away || !lone && fix is not null))   // (no answer at all may be the catalog away: asked again next time)
                 {
-                    var fix = AlbumFixes.Own(t, releases);
                     lock (gate) fixes[key] = fix;
                     if (fix is not null) found++;
                 }

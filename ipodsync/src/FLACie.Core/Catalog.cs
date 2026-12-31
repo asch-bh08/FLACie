@@ -60,18 +60,21 @@ public sealed class WebCatalog(HttpClient http)
     /// <summary>
     /// The songs of an album of the library (its artist, its name, the titles here), in order; [Own]: the artist's own album, not a compilation. Asked by its name as it is,
     /// then without what stands behind it ("[24/44]", "(SHM-CD ...)": the catalog matches every word, so such an album had no more songs than the ones here, 4w3, 28 Dec), then,
-    /// for a compilation under one of its artists, by its name alone: only one that has the songs here on it counts.
+    /// for a compilation under one of its artists, by its name alone: only one that has the songs here on it counts. "Various Artists" is no artist: many albums share such a
+    /// name, so one of those counts only with the songs here on it, and is never someone's own (31 Dec).
     /// </summary>
     public async Task<(List<CatalogSong> Songs, bool Own)> SongsOfAsync(string artist, string album, IReadOnlyList<string> titles, CancellationToken ct = default)
     {
         var bare = BaseTitle(Regex.Replace(album, @"\s*-\s*(Single|EP)$", "", RegexOptions.IgnoreCase)); var name = Matching.NormTitle(bare); var lead = Matching.PrimaryArtist(artist);
         if (name.Length == 0) return ([], true);
+        var mixed = Mixed(lead); var here = titles.Select(t => Matching.NormTitle(BaseTitle(t))).Where(t => t.Length > 0).ToHashSet();
         bool Named(CatalogAlbum a) => Matching.NormTitle(BaseTitle(a.CleanTitle)) == name;
         // (the edition with exactly this name first, else the one with the most songs: an album of 13 was shown with the 22 of its anniversary edition, 30 Dec)
         var whole = Norm(Regex.Replace(album, @"\s*-\s*(Single|EP)$", "", RegexOptions.IgnoreCase));
         foreach (var q in new[] { artist + " " + album, lead + " " + name }.Distinct(StringComparer.OrdinalIgnoreCase))
-            if ((await AlbumsAsync(q, 10, ct)).Where(a => Named(a) && Matching.PrimaryArtist(a.Artist) == lead).OrderByDescending(a => Norm(a.CleanTitle) == whole).ThenByDescending(a => a.TrackCount).FirstOrDefault() is { } hit)
-                return (await TracksAsync(hit, ct), true);
+            foreach (var hit in (await AlbumsAsync(q, 10, ct)).Where(a => Named(a) && Matching.PrimaryArtist(a.Artist) == lead).OrderByDescending(a => Norm(a.CleanTitle) == whole).ThenByDescending(a => a.TrackCount).Take(3))
+                if (await TracksAsync(hit, ct) is { Count: > 0 } list && (!mixed || here.Count > 0 && here.IsSubsetOf(list.Select(s => Matching.NormTitle(BaseTitle(s.Title))))))
+                    return (list, !mixed);   // (a list that came back empty is no answer: the next one is asked)
         foreach (var a in (await AlbumsAsync(name, 10, ct)).Where(a => Named(a) && a.TrackCount > titles.Count).Take(3))
         {
             var songs = await TracksAsync(a, ct);
@@ -83,30 +86,32 @@ public sealed class WebCatalog(HttpClient http)
 
     /// <summary>
     /// An album the catalog doesn't know by that name (4w6, 28 Dec): asked for by up to three of its songs, whose album counts when one name holds the other ("Circus" and
-    /// "Circus (Special Edition Bonus Tracks)"), in Deezer, then iTunes, then by name in MusicBrainz. Whatever is found must have at least half of the songs here on it.
+    /// "Circus (Special Edition Bonus Tracks)"), in Deezer, then iTunes, then by name in MusicBrainz. Whatever is found must have at least half of the songs here on it; when that is a single song,
+    /// it must be by this very artist (not "Anna Maria" for "Anna"), or for a compilation the album must have this very name (31 Dec).
     /// </summary>
     async Task<(List<CatalogSong> Songs, bool Own)> ByItsSongsAsync(string lead, string bare, string name, IReadOnlyList<string> titles, CancellationToken ct)
     {
         static string T(string s) => Matching.NormTitle(BaseTitle(s));
-        var mixed = lead is "" or "various artists" or "various"; var here = titles.Select(T).Where(t => t.Length > 0).Distinct().ToList();
+        var mixed = Mixed(lead); var here = titles.Select(T).Where(t => t.Length > 0).Distinct().ToList();
         if (here.Count == 0) return ([], true);
         bool By(string artist) => mixed || Holds(Matching.PrimaryArtist(artist), lead);
-        (List<CatalogSong>, bool)? Right(List<CatalogSong> songs)
+        (List<CatalogSong>, bool)? Right(List<CatalogSong> songs, string title)
         {
-            var on = songs.Where(s => By(s.Artist)).Select(s => T(s.Title)).ToHashSet();
-            return here.Count(on.Contains) * 2 >= here.Count ? (songs, !mixed && songs.Count(s => By(s.Artist)) * 2 > songs.Count) : null;
+            var on = songs.Where(s => By(s.Artist)).Select(s => T(s.Title)).ToHashSet(); var hits = here.Count(on.Contains);
+            var sure = hits > 1 || (mixed ? T(title) == name : songs.Any(s => Matching.PrimaryArtist(s.Artist) == lead && here.Contains(T(s.Title))));
+            return sure && hits * 2 >= here.Count ? (songs, !mixed && songs.Count(s => By(s.Artist)) * 2 > songs.Count) : null;
         }
         foreach (var itunes in new[] { false, true })
         {
             if (itunes)
                 foreach (var a in (await ItunesAlbums($"{(mixed ? "" : lead)} {bare}", ct) ?? []).Where(a => Holds(T(a.CleanTitle), name) && (mixed || By(a.Artist))).OrderByDescending(a => T(a.CleanTitle) == name).ThenByDescending(a => a.TrackCount).Take(2))
-                    if (Right(await TracksAsync(a, ct)) is { } hit) return hit;
+                    if (Right(await TracksAsync(a, ct), a.CleanTitle) is { } hit) return hit;
             foreach (var title in titles.DistinctBy(T).Take(3))
             {
                 var q = $"{(mixed ? bare : lead)} {BaseTitle(title)}";
                 var on = ((itunes ? await ItunesSongs(q, ct) : await DeezerSongs(q, ct)) ?? []).Where(s => s.AlbumId > 0 && T(s.Title) == T(title) && By(s.Artist) && Holds(T(s.Album), name));
                 foreach (var s in on.OrderByDescending(s => T(s.Album) == name).DistinctBy(s => s.AlbumId).Take(2))
-                    if (Right(await TracksAsync(new CatalogAlbum(s.AlbumId, s.Artist, s.Album, s.ArtUrl, 0, "", Itunes: itunes), ct)) is { } hit) return hit;
+                    if (Right(await TracksAsync(new CatalogAlbum(s.AlbumId, s.Artist, s.Album, s.ArtUrl, 0, "", Itunes: itunes), ct), s.Album) is { } hit) return hit;
             }
         }
         static string Q(string s) => Enc("\"" + s.Replace("\"", "").Replace("\\", "") + "\"");
@@ -118,17 +123,35 @@ public sealed class WebCatalog(HttpClient http)
             var songs = (whole?["media"] as JsonArray ?? []).OfType<JsonObject>().SelectMany(m => (m["tracks"] as JsonArray ?? []).OfType<JsonObject>().Select(t => new CatalogSong(
                 S((t["artist-credit"] as JsonArray)?.FirstOrDefault(), "name") is { Length: > 0 } n ? n : lead, S(t, "title"), S(r, "title"), null, L(t, "length"), (int)L(t, "position"), Math.Max(1, (int)L(m, "position")))))
                 .Where(s => s.Title.Length > 0).ToList();
-            if (Right(songs) is { } hit) return hit;
+            if (Right(songs, S(r, "title")) is { } hit) return hit;
         }
         return ([], true);
     }
 
+    static bool Mixed(string lead) => lead is "" or "various artists" or "various";
+
     /// <summary>The same name, or one that has the other whole in it, word for word ("mira vale x the band" and "mira vale"; never "now 10" in "now 102").</summary>
     public static bool Holds(string a, string b) => a.Length > 0 && b.Length > 0 && (a == b || Math.Min(a.Length, b.Length) >= 4 && ($" {a} ".Contains($" {b} ") || $" {b} ".Contains($" {a} ")));
 
-    /// <summary>Every release of a song the catalog has, best known first: <see cref="SongsAsync"/> keeps one of each, which may be the one on a best-of.</summary>
-    public async Task<List<CatalogSong>> ReleasesAsync(string artist, string title, CancellationToken ct = default) =>
-        await DeezerSongs($"{artist} {BaseTitle(title)}", ct) is { Count: > 0 } d ? d : await ItunesSongs($"{artist} {BaseTitle(title)}", ct) ?? [];
+    /// <summary>
+    /// A song's own album (4w7): of every release of it the catalog has, best known first, the first one <see cref="AlbumFixes.Own"/> takes whose list has the song on it and is
+    /// mostly by its artist: a compilation often has a name that doesn't say so. [Known]: the catalog has the song at all.
+    /// </summary>
+    public async Task<(bool Known, AlbumFix? Fix)> OwnAlbumAsync(Track t, CancellationToken ct = default)
+    {
+        var q = $"{t.Artist} {BaseTitle(t.Title)}"; var itunes = false; var lead = Matching.PrimaryArtist(t.Artist); var core = Matching.NormTitle(BaseTitle(t.Title));
+        var releases = await DeezerSongs(q, ct) ?? [];
+        if (releases.Count == 0) { itunes = true; releases = await ItunesSongs(q, ct) ?? []; }
+        foreach (var c in AlbumFixes.Releases(t, releases).DistinctBy(c => c.AlbumId).Take(3))
+        {
+            if (AlbumFixes.Own(t, [c]) is not { } fix) return (true, null);   // (it is on its own album already)
+            if (c.AlbumId <= 0) continue;
+            var its = await TracksAsync(new CatalogAlbum(c.AlbumId, c.Artist, c.Album, c.ArtUrl, 0, "", Itunes: itunes), ct);
+            var by = its.Where(s => Matching.PrimaryArtist(s.Artist) == lead).ToList();
+            if (by.Count * 2 > its.Count && by.Any(s => Matching.NormTitle(BaseTitle(s.Title)) == core)) return (true, fix);
+        }
+        return (releases.Count > 0, null);
+    }
 
     /// <summary>An album's songs in disc/track order.</summary>
     public async Task<List<CatalogSong>> TracksAsync(CatalogAlbum album, CancellationToken ct = default)

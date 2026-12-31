@@ -1289,22 +1289,23 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 // worked out once per library, history or playlist change, not on every redraw (Home redraws as the song plays: resolving the
                 // playlists' covers each time froze a slow phone)
                 val picks = remember(qp, homeData, nowPath) { com.ipodemu.library.QuickPicks.forDial((qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }).map { t ->   // (the strong ones, however many: owner 7-8 Dec, no hard caps but not 22)
-                    InfinityItem(t.path, t.artKey, t.title, t.artist, play = { playShelf(app, qp!!.tracks, t, qp.title) },
+                    InfinityItem(t.path, t.artKey, t.title, t.artist, play = { if (t.path == nowPath) app.player.toggle() else playShelf(app, qp!!.tracks, t, qp.title) },
                         rows = { songsOf.filter { it.album == t.album && it.album.isNotBlank() && (it.albumArtist.ifEmpty { it.artist } == t.albumArtist.ifEmpty { t.artist }) }.sortedWith(compareBy({ it.discNo }, { it.trackNo })).ifEmpty { listOf(t) } },
                         open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath, first = { t },
                         shuffle = { val all = qp!!.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
-                val pls = remember(lists.size, lists.firstOrNull()?.id, homeData, app.userData.rev) { lists.take(40).map { pl ->
+                val onNow = if (snap.track != null) app.player.contextName else null   // (the playlist that plays: the same press pauses it, 4y8)
+                val pls = remember(lists.size, lists.firstOrNull()?.id, homeData, app.userData.rev, onNow) { lists.take(40).map { pl ->
                     val four = com.ipodemu.library.SearchLayout.listCovers(app.userData.visiblePaths(pl.id).asSequence().mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) })
-                    InfinityItem(pl.id, four.firstOrNull(), pl.name, four = four, sub = "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}",
-                        play = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) },
+                    InfinityItem(pl.id, four.firstOrNull(), pl.name, four = four, sub = "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}", now = pl.name == onNow,
+                        play = { if (pl.name == onNow) app.player.toggle() else { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) } },
                         rows = { pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) } },
                         open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) },
                         shuffle = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
                 // the new top (owner, 12 Dec, 0t; Radio 27 Dec, 4m1): Playlists | Quick picks | Radio, the pick in the dial's centre, its songs or the queue under it
                 Box(Modifier.onPlaced { HomeCoverSpot.item = it }.entranceRise(entrance, 1)) { Column {
-                    HomeTopDial(picks, pls, nav, snap)
+                    HomeTopDial(picks, pls, nav, snap, homeList)
                 } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
@@ -1500,6 +1501,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 }
             }
         }
+        if (modern) HomeStrip(homeList, Modifier.align(Alignment.TopCenter))
         }
     }
 }

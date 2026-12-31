@@ -122,7 +122,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                  onChosen: (String?) -> Unit = {},
                  /** in the middle instead of the half circle's pick: a random pick or the song playing */
                  centre: InfinityItem? = null,
-                 /** the middle is playing: a tap pauses it (of the half circle's own, only a station that is on) */
+                 /** the middle is playing: a tap pauses it (of the half circle's own, the one that is on) */
                  playing: Boolean = false,
                  /** a cover to turn to, chosen elsewhere (a station in the list), and that it was done */
                  turnTo: String? = null, onTurned: () -> Unit = {},
@@ -142,7 +142,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
     val nowAt = all.indexOfFirst { it.now }.coerceAtLeast(0)
     // the pick in each set, by key, so it survives the lists being rebuilt (a new song played, the hour moving on)
     var pickKeyQ by rememberSaveable { mutableStateOf(picks.getOrNull(picks.indexOfFirst { it.now }.coerceAtLeast(0))?.key) }
-    var pickKeyL by rememberSaveable { mutableStateOf(lists.firstOrNull()?.key) }
+    var pickKeyL by rememberSaveable { mutableStateOf((lists.firstOrNull { it.now } ?: lists.firstOrNull())?.key) }
     var pickKeyR by rememberSaveable { mutableStateOf(stations.firstOrNull { it.now }?.key) }
     fun keyIn(t: HomeTop.Tab) = when (t) { HomeTop.Tab.PLAYLISTS -> pickKeyL; HomeTop.Tab.PICKS -> pickKeyQ; HomeTop.Tab.RADIO -> pickKeyR }
     val pickKey = keyIn(tab)
@@ -286,7 +286,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                         corner = (d * .2f).dp, thumb = true)
                 }
                 // the chosen one, big in the middle, a rounded square; one tap plays it, two spin (its name is under it, never cut on the cover)
-                BigCover(mid, playing && (centre != null || mid.station != null && mid.now), arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp),
+                BigCover(mid, playing && (centre != null || mid.now), arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp),
                     onSpin = if (n > 1) ({ spin() }) else null, stops = { stopped[0].also { stopped[0] = false } })
             }
             }
@@ -337,7 +337,7 @@ internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifie
 
 /** A cover of the half circle: the song's or playlist's own, or a radio station's picture. */
 @Composable
-private fun DialCover(item: InfinityItem, modifier: Modifier, corner: androidx.compose.ui.unit.Dp, thumb: Boolean = false) {
+internal fun DialCover(item: InfinityItem, modifier: Modifier, corner: androidx.compose.ui.unit.Dp, thumb: Boolean = false) {
     if (item.station != null) StationPictureBox(item.station, modifier, logo = item.artKey.orEmpty(), corner = corner, named = false)
     else ListCover(item.four, item.artKey, modifier, corner, thumb)
 }

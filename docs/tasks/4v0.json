@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "The half circle and its covers grow until they fill the middle, on Quick picks and on Radio",
-   "web": null,
-   "phone": null
+   "web": "seen from 1280x720 to 2560x1300 on Quick picks and Radio",
+   "phone": "seen on the test phone and at 900 dp"
   },
   {
    "name": "The side columns use their width: larger covers, even gaps, no empty room between the three parts",
-   "web": null,
-   "phone": null
+   "web": "seen from 1280x720 to 2560x1300, no hole in 3 deals",
+   "phone": "seen at 900 dp: both columns used, the picks one sliding row"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

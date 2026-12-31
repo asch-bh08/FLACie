@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "Up next's card ends with a button that opens the whole queue",
-   "web": null,
+   "web": "seen at 1440 and phone width: the card ends with the queue's sign",
    "phone": null
   },
   {
    "name": "The box of what was said is there only while the microphone writes",
-   "web": null,
-   "phone": null
+   "web": "seen: no such box while nobody speaks; 1z-talk-bar.spec.ts, GitHub's full round 52877005030 green",
+   "phone": "TalkBarTest, GitHub's full round 52877005030 green"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

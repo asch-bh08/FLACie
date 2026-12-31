@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "A station stands there once, short English name and kind, its own logo without the name",
-   "web": null,
-   "phone": null
+   "web": "seen on Home's Radio at 1440x900: each station once, short name",
+   "phone": "seen on the test phone"
   },
   {
    "name": "The row under the half circle has its buttons and does not push the page down",
-   "web": null,
-   "phone": null
+   "web": "seen at 1440x900: its buttons under its name; 4v0-radio-home.spec.ts, GitHub's full round 52877005030 green",
+   "phone": "seen on the test phone: previous, next and the Radio page under it"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

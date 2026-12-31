@@ -2,8 +2,8 @@
  "parts": [
   {
    "name": "The buttons under the half circle: centred, even sizes and gaps, whatever their number",
-   "web": null,
-   "phone": null
+   "web": "seen at 1920 and 1440: four buttons centred under the half circle",
+   "phone": "seen on the test phone: list and Shuffle even beside the name"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

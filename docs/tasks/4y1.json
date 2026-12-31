@@ -2,8 +2,8 @@
  "parts": [
   {
    "name": "Folded, the side menu keeps the same three boxes; the open one is as narrow as its words need",
-   "web": null,
-   "phone": null
+   "web": "seen: three boxes folded (1920x950) and open (1440x900)",
+   "phone": "the phone has no side menu"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

@@ -2,8 +2,8 @@
  "parts": [
   {
    "name": "Pressing another song is no skip; only Next is",
-   "web": null,
-   "phone": null
+   "web": "PressedSongTests: only Next is a skip, GitHub's full round 52877005030 green",
+   "phone": "PressedSongTest: only Next is a skip, GitHub's full round 52877005030 green"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

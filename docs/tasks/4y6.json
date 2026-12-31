@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "Covers no longer change by themselves; one song, one cover everywhere",
-   "web": null,
-   "phone": null
+   "web": "CoverOwnAlbumTests (judged again the covers stay the same), GitHub's full round 52877005030 green",
+   "phone": "CoverOwnAlbumTest and CoverStoreTest, GitHub's full round 52877005030 green"
   },
   {
    "name": "A playlist shows four covers in a square everywhere",
-   "web": null,
-   "phone": null
+   "web": "seen in Library and on a playlist's page",
+   "phone": "seen on the test phone: Home, Library, a playlist's page"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

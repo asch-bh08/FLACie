@@ -2,8 +2,8 @@
  "parts": [
   {
    "name": "With the menu folded the three columns share Home evenly; the right column stands off the edge",
-   "web": null,
-   "phone": null
+   "web": "seen folded at 1920x950: three even columns, the right one off the edge",
+   "phone": "seen at 900 dp: both columns, nothing cut; a phone has no menu to fold"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

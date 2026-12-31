@@ -3,11 +3,11 @@
   {
    "name": "The first playlist's card uses its room",
    "web": null,
-   "phone": null
+   "phone": "seen on the test phone: cover, name and buttons fill the card"
   },
   {
    "name": "A playlist names another account only when it was shared",
-   "web": null,
+   "web": "3d2-public-playlists.spec.ts, GitHub's full round 52877005030 green",
    "phone": null
   },
   {

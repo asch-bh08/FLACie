@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "Paper Planes keeps its times and marks the line being sung; how many other songs had it",
-   "web": null,
+   "web": "Live website, 31 Dec: Paper Planes' lyrics move with the song and the sung line is lit at three moments; the count is in LyricsSoundAlikeTests' note",
    "phone": null
   },
   {
@@ -12,7 +12,7 @@
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "On the live website, 31 Dec 02:15 to 02:35, test account, beside the owner's pictures of before: lyrics",
    "phone": null
   }
  ]

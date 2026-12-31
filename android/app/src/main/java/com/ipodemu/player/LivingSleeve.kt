@@ -1044,6 +1044,7 @@ private fun CoverFrame(
     val n = remember(geo, bw) { geo.bars(bw) }
     val heights = remember(shape, n) { WaveBars.heights(shape, n) }
     fun fraction() = if (scrub.floatValue >= 0f) scrub.floatValue else if (dur.value > 0) (pos.value.toFloat() / dur.value).coerceIn(0f, 1f) else 0f
+    val give = rememberGive()
     fun seek(f: Float) { val d = dur.value; if (d > 0) seekNow((f.coerceIn(0f, 1f) * d).toLong()) }
     // how many bars are played: only a change in this whole number repaints the frame (not every 250 ms tick)
     val played by remember(n) { derivedStateOf { (0 until n).count { RingSeek.isPlayed(it, n, fraction()) } } }
@@ -1133,15 +1134,16 @@ private fun CoverFrame(
                         SeekIntent.Kind.TAP -> { currentEvent.changes.forEach { it.consume() }; seek(f0); return@awaitEachGesture }
                         else -> {}
                     }
-                    scrub.floatValue = geo.nearest(at.x - cx, at.y - cy)
+                    scrub.floatValue = geo.nearest(at.x - cx, at.y - cy); val ends = SeekEnds(scrub.floatValue)
                     currentEvent.changes.forEach { it.consume() }
                     while (true) {
                         val ev = awaitPointerEvent()
                         val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                         if (!c.pressed) { c.consume(); break }
                         c.consume()
-                        scrub.floatValue = geo.nearest(c.position.x - cx, c.position.y - cy)
+                        scrub.floatValue = ends.to(geo.nearest(c.position.x - cx, c.position.y - cy)); give.pull(ends.over * geo.perimeter, 6f)
                     }
+                    give.home()
                     if (scrub.floatValue >= 0f) seek(scrub.floatValue)
                     scrub.floatValue = -1f
                 }
@@ -1149,7 +1151,7 @@ private fun CoverFrame(
         contentAlignment = Alignment.Center,
     ) {
         val rest = Color(0x38F4EFE6)
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { translationX = give.px }) {
             val maxL = (frameW - gap - 4.dp).toPx()
             val inset = 1.5.dp.toPx(); val minL = 3.dp.toPx()
             val on = p.main.value
@@ -1164,7 +1166,7 @@ private fun CoverFrame(
                 drawLine(if (marked) ListenGold else if (i < upTo) on else rest, Offset(x + w[2] * inset, y + w[3] * inset), Offset(x + w[2] * (len - inset), y + w[3] * (len - inset)), bw, StrokeCap.Round)
             }
         }
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { translationX = give.px }) {
             val (i, full) = filling
             val gold = mark?.takeIf { dur.value > 0 }?.let { minOf(n - 1, (it.toFloat() / dur.value * n).toInt().coerceAtLeast(0)) } ?: -9
             if (i !in 0 until n || kotlin.math.abs(i - gold) <= 1) return@Canvas
@@ -1292,6 +1294,7 @@ internal fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette
     val graphs by androidx.compose.runtime.rememberUpdatedState(viz)
     var drag by remember { mutableFloatStateOf(-1f) }
     // where it was let go, held until the song gets there (or 1.5 s), so the thumb does not jump back to the old place first (owner, 30 Nov)
+    val give = rememberGive()
     var held by remember { mutableFloatStateOf(-1f) }
     var heldAt by remember { mutableLongStateOf(0L) }
     val d = dur.value.coerceAtLeast(1)
@@ -1331,9 +1334,10 @@ internal fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette
                             val ev = awaitPointerEvent()
                             val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                             c.consume()
-                            drag = (c.position.x / size.width).coerceIn(0f, 1f)
+                            drag = (c.position.x / size.width).coerceIn(0f, 1f); give.pull(GiveCurve.past(c.position.x, 0f, size.width.toFloat()))
                             if (!c.pressed) break
                         }
+                        give.home()
                         if (drag >= 0f) {
                             held = drag; heldAt = System.currentTimeMillis()
                             app.player.seekTo((drag * app.player.durationMs).toLong())
@@ -1341,6 +1345,7 @@ internal fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette
                         drag = -1f
                     }
                 }
+                .graphicsLayer { translationX = give.px }
                 .drawBehind {
                     // a little bolder than a hairline, and a tall rounded-rectangle thumb, the kit's button shape (owner, 26 Nov: "too plain")
                     val y = size.height / 2; val h = 6.dp.toPx()

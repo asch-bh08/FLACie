@@ -198,12 +198,15 @@ fun NowPlayingScreen(snap: PlayerSnap, nav: PlayerNav) {
     val sc = LocalScheme.current
     val t = snap.track
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val give = rememberGive()
     Box(
         Modifier.fillMaxSize()
+            // pulled up it is at its end: it stretches a little from its foot, as a list does, and springs back (4z7)
+            .graphicsLayer { transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 1f); scaleY = 1f - give.px / size.height.coerceAtLeast(1f) }
             .drawBehind { if (!nav.grounds.playerCovers) drawRect(Brush.verticalGradient(listOf(sc.top, sc.bottom))) }   // (the Living Sleeve paints its own over it)
             .pointerInput(Unit) {
                 // pulled down, it shrinks into the bar with the finger ([NpPull]; npReveal draws it), the bar already there under it
-                var dragged = 0f
+                var dragged = 0f; var over = 0f
                 val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 fun letGo(v: Float) {
                     val from = NpPull.at(dragged, size.height.toFloat()); dragged = 0f
@@ -218,12 +221,13 @@ fun NowPlayingScreen(snap: PlayerSnap, nav: PlayerNav) {
                     }
                 }
                 detectVerticalDragGestures(
-                    onDragStart = { speed.resetTracking(); dragged = 0f },
-                    onDragEnd = { letGo(speed.calculateVelocity().y) },
-                    onDragCancel = { letGo(0f) },
+                    onDragStart = { speed.resetTracking(); dragged = 0f; over = 0f },
+                    onDragEnd = { give.home(); letGo(speed.calculateVelocity().y) },
+                    onDragCancel = { give.home(); letGo(0f) },
                 ) { c, dy ->
                     speed.addPosition(c.uptimeMillis, c.position)
-                    if (dy > 0f || dragged > 0f) {
+                    if (dragged == 0f && (dy < 0f || over < 0f)) { c.consume(); over = (over + dy).coerceAtMost(0f); give.pull(over, 16f) }
+                    else if (dy > 0f || dragged > 0f) {
                         c.consume(); dragged = (dragged + dy).coerceAtLeast(0f)
                         if (Tweaks.motion) { nav.npPulling = true; nav.npPull = NpPull.at(dragged, size.height.toFloat()) }
                     }

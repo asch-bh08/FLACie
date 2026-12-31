@@ -154,6 +154,8 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
     val cur = all[pick]
     val mid = centre ?: cur
     LaunchedEffect(mid.key, mid.artKey) { onChosen(mid.artKey) }   // (a live station stays the same one while its songs change)
+    // one cover has nowhere to turn to (more of them go round without an end): it gives, and springs back
+    val give = rememberGive()
     val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = .82f, stiffness = 380f)
     // the newest lists: the ring's touch handler lives across recompositions, and Quick picks are rebuilt when the song changes (same count, other songs)
     val allNow = androidx.compose.runtime.rememberUpdatedState(all)
@@ -242,6 +244,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                             turning = true; p0 = pos.value; x0 = ch.position.x
                         }
                         ch.consume()
+                        if (n == 1) { give.pull(ch.position.x - x0); continue }
                         val to = p0 - (ch.position.x - x0) / per
                         scope.launch { pos.snapTo(to) }
                         hist.addLast(ch.uptimeMillis to to); while (hist.size > 6) hist.removeFirst()
@@ -249,6 +252,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                         // the middle follows the cover at the top as it passes, with a tick
                         if (top != lastTop) { lastTop = top; tick(); setPick(top) }
                     }
+                    if (n == 1) give.home()
                     // (stopped between two covers: it settles on the nearest, and that is the pick)
                     if (!turning) { if (pos.value != kotlin.math.round(pos.value)) { setPick(DialLayout.index(pos.value, n)); scope.launch { pos.animateTo(kotlin.math.round(pos.value), spring) } }; return@awaitEachGesture }
                     // only the moves of the last 100 ms count: dragged, held still, then let go, it settles where it is
@@ -279,7 +283,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                             val o = DialLayout.offset(k, pos.value, n); val x = DialLayout.x(arc, o); val y = DialLayout.y(arc, o)
                             androidx.compose.ui.unit.IntOffset((x - d / 2).dp.roundToPx(), (y - d / 2).dp.roundToPx())
                         }.lively().size(d.dp)
-                        .graphicsLayer { val o = DialLayout.offset(k, pos.value, n); val s = DialLayout.scale(o); alpha = DialLayout.alpha(o, out); scaleX = s; scaleY = s }
+                        .graphicsLayer { val o = DialLayout.offset(k, pos.value, n); val s = DialLayout.scale(o); alpha = DialLayout.alpha(o, out); scaleX = s; scaleY = s; if (n == 1) translationX = give.px }
                         .border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                         .clickable { choose(k) }
                         .semantics { contentDescription = (when (tab) { HomeTop.Tab.PLAYLISTS -> "Playlist "; HomeTop.Tab.RADIO -> "Station "; else -> "" }) + it.title + ", " + it.sub; selected = on; role = Role.Button },

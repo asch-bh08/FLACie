@@ -160,17 +160,17 @@ internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing
     var dx by remember { mutableStateOf(0f) }; var held by remember { mutableStateOf(false) }
     val now by rememberUpdatedState(s); val prev by rememberUpdatedState(down); val next by rememberUpdatedState(up)
     val tune by rememberUpdatedState { id: String -> if (id != on) onTuned(id) }
-    val enough = with(LocalDensity.current) { 56.dp.toPx() }
+    val enough = with(LocalDensity.current) { 56.dp.toPx() }; val give = rememberGive(); val free = enough * .75f
     BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(if (mini) 22.dp else 26.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2A2F32), Color(0xFF181C1E)))).padding(if (mini) 12.dp else 16.dp)) {
         val narrow = maxWidth < 460.dp; val small = maxWidth < 300.dp
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF0B0806)).border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(16.dp))
                 .pointerInput(stops.size) {
-                    detectHorizontalDragGestures(onDragStart = { held = true; dx = 0f }, onDragCancel = { held = false; dx = 0f },
-                        onDragEnd = { val by = DabKnown.swipe(dx, enough); held = false; dx = 0f; if (stops.size > 1) { if (by > 0) tune(next.id) else if (by < 0) tune(prev.id) } }) { change, d -> change.consume(); dx += d }
+                    detectHorizontalDragGestures(onDragStart = { held = true; dx = 0f }, onDragCancel = { held = false; dx = 0f; give.home() },
+                        onDragEnd = { val by = DabKnown.swipe(dx, enough); held = false; dx = 0f; give.home(); if (stops.size > 1) { if (by > 0) tune(next.id) else if (by < 0) tune(prev.id) } }) { change, d -> change.consume(); dx += d; val go = dx * .35f; give.hold(go.coerceIn(-free, free), GiveCurve.past(go, -free, free), 24f) }   // (it stood dead once it was far enough)
                 }
                 .padding(if (narrow) 13.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.graphicsLayer { translationX = if (Tweaks.motion) (dx * .35f).coerceIn(-enough, enough) else 0f }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.graphicsLayer { translationX = give.px }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 12.dp else 16.dp)) {
                         StationPictureBox(s.name, Modifier.width(if (narrow) 62.dp else 92.dp), logo = s.logo, corner = 10.dp)
                         DotName(com.ipodemu.playback.CarText.station(s.name), Modifier.weight(1f))

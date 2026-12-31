@@ -489,16 +489,19 @@
     np.style.transform = np.style.borderRadius = np.style.overflow = np.style.opacity = np.style.animation = "";
     for (const c of np.children) c.style.opacity = "";
   };
+  const scrolls = (t, top) => { for (let e = t; e && e !== top.parentElement; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return true; return false; };
   const pullStart = (t, x, y) => {
     const np = t.closest?.(".np.ls:not(.closing)");
     if (!np || !on() || pull || t.closest(NO_PULL)) return;
-    pull = { np, x, y, p: 0, live: false, at: performance.now() };
+    pull = { np, t, x, y, p: 0, live: false, at: performance.now() };
   };
   const pullMove = (x, y, e) => {
     if (!pull || pull.ending) return;
     const dx = x - pull.x, dy = y - pull.y;
     if (!pull.live) {
       if (Math.hypot(dx, dy) < 12) return;
+      // pulled up it is at its end: it stretches a little and springs back (4z7), unless what is under the finger scrolls
+      if (pull.up || (-dy > Math.abs(dx) * 1.3 && !scrolls(pull.t, pull.np))) { pull.up ??= window.flacieGive.stretch(innerHeight); window.flacieGive.pull(pull.np, Math.min(0, window.flacieGive.at(dy + 12, 16)), pull.up); return; }
       if (dy <= 0 || dy < Math.abs(dx) * 1.3) { pull = null; return; }
       // (on a phone the bar is out of the page while the player is open: back in, under it, for as long as this lasts)
       document.body.classList.remove("np-open");
@@ -514,7 +517,7 @@
   };
   const pullEnd = () => {
     if (!pull || pull.ending) return;
-    if (!pull.live) { pull = null; return; }
+    if (!pull.live) { if (pull.up) window.flacieGive.home(pull.np); pull = null; return; }
     const me = pull, from = me.p, goal = from > 1 / 3 ? 1 : 0, t0 = performance.now(); me.ending = true;
     const eat = c => { c.stopPropagation(); c.preventDefault(); };   // the click that ends a pull is not a press on the cover
     addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60);
@@ -533,7 +536,7 @@
     };
     requestAnimationFrame(step);
   };
-  addEventListener("touchstart", e => { if (e.touches.length === 1) pullStart(e.target, e.touches[0].clientX, e.touches[0].clientY); else if (pull && !pull.live) pull = null; }, { passive: true });
+  addEventListener("touchstart", e => { if (e.touches.length === 1) pullStart(e.target, e.touches[0].clientX, e.touches[0].clientY); else if (pull && !pull.live) pullEnd(); }, { passive: true });
   addEventListener("touchmove", e => { if (pull) pullMove(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
   addEventListener("touchend", pullEnd); addEventListener("touchcancel", pullEnd);
   addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) pullStart(e.target, e.clientX, e.clientY); });

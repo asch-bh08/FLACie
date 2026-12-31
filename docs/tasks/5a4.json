@@ -15,5 +15,6 @@
    "web": "browser test on this PC, 31 Dec: 20 songs refused while the server was away, then signed in 2.5 s after it was back; the page itself looks as before",
    "phone": "walk signin-away at GitHub, 31 Dec: error said while the server was away, signed in 419 ms after the press; both pictures looked at"
   }
- ]
+ ],
+ "done": true
 }

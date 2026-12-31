@@ -161,14 +161,14 @@ async function main() {
   // and a short list with Show more (here, with FLACie Web beside it and a song playing, the dial has its quick picks)
   { await go('Home'); await sleep(2500); await putAwayCards();
     let v = await dumpSure();
-    // (4b1, 22 Dec: the name between the song list and Shuffle, then two short songs; Play is the big cover itself)
-    const row = (u) => { const l = u.find((x) => label(x) === 'Its songs' && x.cy < 1880), p = l && u.find((x) => label(x) === 'Shuffle' && Math.abs(x.cy - l.cy) < 12); return p ? [l, p] : null; };
+    // (4y8, 31 Dec: the name, then Shuffle and Show all on its line, then two short songs; Play is the big cover itself, and what plays is in the bar)
+    const row = (u) => { const l = u.find((x) => /^Show all \d+$/.test(label(x)) && x.cy < 1880), p = l && u.find((x) => label(x) === 'Shuffle' && Math.abs(x.cy - l.cy) < 12); return p ? [l, p] : null; };
     const dial = v.some((x) => /^QUICK PICKS/i.test(label(x)) || /^Quick picks$/.test(label(x)));
     snapAt('s20-home-pick');
     const btns = row(v) ?? [];
     log('S20 Home:', v.map(label).filter(Boolean).slice(0, 40).join(' | '));
     check('S20: Home has the dial', dial);
-    check('S20: under it, the song\'s name between the song list and Shuffle', btns.length === 2 && v.some((x) => /^Playing now/i.test(label(x))), btns.map((b) => `${label(b)}@${b.cx},${b.cy}`).join(' | '));
+    check('S20: under it, the pick\'s name with Shuffle and Show all, and nothing about what plays', btns.length === 2 && v.some((x) => /^(Playlist|Quick pick) · /.test(label(x))) && !v.some((x) => /^Playing now/i.test(label(x))), btns.map((b) => `${label(b)}@${b.cx},${b.cy}`).join(' | '));
     const by = btns[0]?.cy ?? 0, picks = v.find((x) => label(x) === 'Random picks');
     const rows = v.filter((x) => /Song \d+/.test(label(x)) && x.cy > by && x.cy < (picks?.cy ?? 1880) && x.w > 60);
     check('S20: ...then two short songs, then the row of picks', new Set(rows.map((r) => Math.round(r.cy / 100))).size <= 3 && rows.length > 0 && !!picks, `${rows.length} rows, picks at ${picks?.cy}`);

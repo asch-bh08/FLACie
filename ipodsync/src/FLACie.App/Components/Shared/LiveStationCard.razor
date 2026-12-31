@@ -1,13 +1,15 @@
 @inherits UserComponent
 @* A live station's card: the Radio page's own, also in Search and on Home (owner, 14 Dec: "…") *@
+@using FLACie.Core
 @{ var on = Player.Current?.Path == LiveRadio.AsTrack(Station).Path; }
-<button class="radio-pop-card @(on ? "on" : "")" @onclick="Play" aria-label="Play @Station.Name">
+<button class="radio-pop-card @(on ? "on" : "")" @onclick="Play" aria-label="@($"Play {Station.Name}{(now is { } s0 && !on ? ", now " + AirCover.Words(s0) : "")}")">
     <span class="radio-pop-art" style="--rt-h:@Hue(Station.Name)">
         <StationPictureView Name="@Station.Name" Logo="@Station.Favicon" />
         @if (on) { <span class="radio-pop-live">● ON AIR</span> }
+        else if (Session is not null) { <AirCover Song="now" Lib="Lib" Class="on-now-corner" /> }
     </span>
     <span class="radio-pop-name">@Station.Name</span>
-    <span class="radio-pop-sub">@string.Join(" · ", new[] { Station.Country, Station.Tags.FirstOrDefault() ?? "" }.Where(x => x.Length > 0))</span>
+    <span class="radio-pop-sub">@(now is { } s1 ? AirCover.Words(s1) : string.Join(" · ", new[] { Station.Country, Station.Tags.FirstOrDefault() ?? "" }.Where(x => x.Length > 0)))</span>
 </button>
 
 @code {
@@ -16,6 +18,17 @@
     [Parameter] public IReadOnlyList<LiveRadio.Station>? From { get; set; }
     /// <summary>Plays it some other way (the Radio page fills Up next with stations near you).</summary>
     [Parameter] public EventCallback OnPlay { get; set; }
+
+    // what it plays now, where that can be told without opening it (4l9)
+    StationSong? now; Timer? timer;
+    void Look() { var n = AppHost.Radio?.PlayingNow(Station.Id); if (n == now) return; now = n; StateHasChanged(); }
+    protected override void OnParametersSet() { base.OnParametersSet(); now = AppHost.Radio?.PlayingNow(Station.Id); }
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        await base.OnAfterRenderAsync(first);
+        if (first) timer = new Timer(_ => { try { _ = InvokeAsync(Look); } catch (ObjectDisposedException) { } }, null, 3000, 10_000);
+    }
+    public override void Dispose() { timer?.Dispose(); base.Dispose(); }
 
     // the same steady colour per name as the Radio page's
     static int Hue(string s) { var h = 0; foreach (var c in s.ToLowerInvariant()) h = (h * 31 + c) % 360; return h; }

@@ -783,6 +783,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>The station heard now is on adverts and one of your songs can go over them (you went back to it early; owner, 17 Dec, 2a3); null otherwise.</summary>
     public Track? AdvertsOn { get; private set; }
     public void SetAdverts(Track? station) { if (station?.Path == AdvertsOn?.Path) return; AdvertsOn = station; Changed?.Invoke(); }
+    /// <summary>Your songs over the station's adverts, the one on or about to be first; the second only when the break leaves time for it (4l9).</summary>
+    public IReadOnlyList<Track> Over { get; private set; } = [];
+    public void SetOver(IReadOnlyList<Track> songs) { if (songs.Select(x => x.Path).SequenceEqual(Over.Select(x => x.Path))) return; Over = songs; Changed?.Invoke(); }
     /// <summary>"Play a song instead" was pressed: the bar puts the break's song on again.</summary>
     public event Action? CoverAsked;
     public void AskCover() => CoverAsked?.Invoke();

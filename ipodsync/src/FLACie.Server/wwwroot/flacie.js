@@ -5163,7 +5163,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     let x0 = null, y0 = 0, by = 0;
     const drop = () => {
       x0 = null; by = 0; el.classList.remove("held"); const m = move(); if (m) m.style.transform = "";
-      const s = say(); if (s) delete s.dataset.will;
+      const s = say(); if (s) { delete s.dataset.will; delete s.dataset.by; }
     };
     el.addEventListener("pointerdown", (e) => { if (e.button > 0 || e.target.closest("button")) return; x0 = e.clientX; y0 = e.clientY; by = 0; });
     el.addEventListener("pointermove", (e) => {
@@ -5171,7 +5171,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       if (!el.classList.contains("held")) { if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; el.classList.add("held"); try { el.setPointerCapture(e.pointerId); } catch { } }
       const was = by; by = Math.abs(dx) < 56 ? 0 : dx < 0 ? 1 : -1;
       const m = move(); if (m && !still()) m.style.transform = `translateX(${Math.max(-60, Math.min(60, dx * .35))}px)`;
-      const s = say(); if (s) s.dataset.will = by ? `Let go for ${by > 0 ? el.dataset.next : el.dataset.prev}` : "Slide further to change";
+      const s = say(); if (s) s.dataset.will = by ? `Let go for ${by > 0 ? el.dataset.next : el.dataset.prev}` : "Slide further to change"; if (s) s.dataset.by = by > 0 ? 1 : by < 0 ? -1 : 0;
       if (by !== was && by && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
     });
     el.addEventListener("pointerup", () => { const go = x0 === null ? 0 : by; drop(); if (go) d.net.invokeMethodAsync("Step", go).catch(() => { }); });
@@ -5184,6 +5184,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     document.fonts?.ready.then(() => { for (const x of el.querySelectorAll(".dab-big, .dab-ticker")) x._key = null; words(el); });
   }
   window.flacie.dab = (el, net) => { if (!el || !el.isConnected) return; if (!el._dab) bind(el); el._dab.net = net; words(el); };
+  // a question over everything (4l9): the browser's own dialog; Escape or a press beside it is no
+  window.flacie.askOver = (d) => { if (!d || d.open) return; d.addEventListener("click", (e) => { if (e.target !== d) return; const b = d.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) d.close(); }); d.addEventListener("keydown", (e) => { if (e.key === "Escape") e.stopPropagation(); }); d.showModal(); };
   window.flacie.dabGone = (el) => { if (el && el._dab) { el._dab.size.disconnect(); el._dab = null; } };
 })();
 

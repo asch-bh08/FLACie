@@ -34,20 +34,23 @@
                     @if (Facts.Count > 0) { <button type="button" class="dab-info @(info ? "on" : "")" aria-pressed="@(info ? "true" : "false")" @onclick="() => info = !info">INFO</button> }
                 </div>
             }
-            <div class="dab-say" role="status">@if (Busy is { Length: > 0 } && !(Busy == s.Name && Playing)) { <span>Changing to @Busy</span> }</div>
+            <div class="dab-say" role="status">@if (Busy is { Length: > 0 } && !(Busy == s.Name && Playing)) { <span>Changing to @Busy</span> }
+                @* what the station a swipe would change to plays now, shown while it is held (flacie.js) *@
+                @foreach (var (by, to) in new[] { (-1, prev), (1, next) }) { @if (Stops.Count > 1 && Song(to) is { } on) { <div class="dab-would" data-by="@by" @key="@by"><AirCover Song="on" Lib="Lib!" /><b>Let go for @to.Name<small>@AirCover.Words(on)</small></b></div> } }
+            </div>
         </div>
         <div class="dab-keys">
-            <button type="button" class="dab-step dab-down" aria-label="Station down: @prev.Name" title="Station down" disabled="@(Stops.Count < 2)" @onclick="() => Tune(prev.Id)"><Icon Name="chevron-left" Size="24" /></button>
+            <button type="button" class="dab-step dab-down" aria-label="Station down: @Said(prev)" title="@Tip("Station down", prev)" disabled="@(Stops.Count < 2)" @onclick="() => Tune(prev.Id)"><Icon Name="chevron-left" Size="24" /></button>
             <div class="dab-pre">
                 @for (var k = 0; k < Math.Min(6, Stops.Count); k++)
                 {
                     var p = Stops[k]; var n = k + 1;
-                    <button type="button" class="dab-key @(p.Id == On ? "on" : "")" data-key-stop="@p.Id" aria-label="Preset @n: @p.Name" aria-pressed="@(p.Id == On ? "true" : "false")" @onclick="() => Tune(p.Id)">
+                    <button type="button" class="dab-key @(p.Id == On ? "on" : "")" data-key-stop="@p.Id" aria-label="Preset @n: @Said(p)" title="@Said(p)" aria-pressed="@(p.Id == On ? "true" : "false")" @onclick="() => Tune(p.Id)">
                         <StationPictureView Name="@p.Name" Logo="@p.Logo" /><span>@n</span>
                     </button>
                 }
             </div>
-            <button type="button" class="dab-step dab-up" aria-label="Station up: @next.Name" title="Station up" disabled="@(Stops.Count < 2)" @onclick="() => Tune(next.Id)"><Icon Name="chevron-right" Size="24" /></button>
+            <button type="button" class="dab-step dab-up" aria-label="Station up: @Said(next)" title="@Tip("Station up", next)" disabled="@(Stops.Count < 2)" @onclick="() => Tune(next.Id)"><Icon Name="chevron-right" Size="24" /></button>
         </div>
     </div>
 }
@@ -71,6 +74,13 @@
     [Parameter] public string? Busy { get; set; }
     [Parameter] public bool Mini { get; set; }
     [Parameter] public EventCallback<string> OnTuned { get; set; }
+
+    /// <summary>What a station plays now, by its id; null when that is not known.</summary>
+    [Parameter] public Func<string, StationSong?>? Now { get; set; }
+    [Parameter] public Library? Lib { get; set; }
+    StationSong? Song(Stop x) => x.Id == On || Lib is null ? null : Now?.Invoke(x.Id);
+    string Said(Stop x) => Song(x) is { } s ? $"{x.Name}, now {AirCover.Words(s)}" : x.Name;
+    string Tip(string what, Stop x) => Song(x) is null ? what : $"{what}: {Said(x)}";
 
     bool info;
     ElementReference screen;

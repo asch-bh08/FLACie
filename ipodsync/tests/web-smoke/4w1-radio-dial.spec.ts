@@ -83,3 +83,48 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 700]] as const) {
     await page.screenshot({ path: `test-results/shots/4w1-upnext-${w}.png` });
   });
 }
+
+// While choosing: what a station plays now is on its row and its key when someone here has it on, and no station is opened to find out. Up next: your
+// song over the adverts, then what was on; a press asks first, in words, and then the song plays and the station has stopped.
+test('what the stations play now, and Up next on a station', async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const mock = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`, opened = async () => ((await (await page.request.get(`${mock}/__radio/plays`)).json()) as string[]).length;
+  const other = await browser.newContext({ locale: 'en-GB' }), them = await other.newPage();
+  await open(them, 1440, 900); await open(page, 390, 844);
+  const row = page.locator('.dab-list .tuner-stop', { hasText: 'Lab Two Songs UK' }), rest = page.locator('.dab-list .tuner-stop', { hasText: 'Lab Jazz UK' });
+  await expect(row).toBeVisible(); await expect(row).not.toContainText('Velvet'); await expect(row.getByTestId('on-now-cover')).toHaveCount(0);
+  const before = await opened();
+  await them.locator('.dab-list .tuner-stop', { hasText: 'Lab Two Songs UK' }).click();
+  await expect(row).toContainText('Velvet 1 · Aurora Vale', { timeout: 30_000 });
+  await expect(row.getByTestId('on-now-cover')).toBeVisible();
+  await expect(page.locator('.dab-key[aria-label*="Lab Two Songs UK, now Velvet 1 · Aurora Vale"]')).toHaveCount(1);
+  await expect(rest).not.toContainText('Velvet'); await expect(rest.getByTestId('on-now-cover')).toHaveCount(0);   // (nobody has it on: nothing is said)
+  expect(await opened()).toBe(before + 1);
+  for (const w of [320, 390, 1440]) {
+    await page.setViewportSize({ width: w, height: 844 }); await row.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400);
+    expect(await cut(page, '.radio-tune')).toEqual([]); await page.screenshot({ path: `test-results/shots/4l9-now-${w}.png` });
+  }
+  await expect(row).not.toContainText('Velvet 1', { timeout: 60_000 });   // (its adverts: no song is on)
+  // theirs: Up next over the adverts
+  await them.locator('.player .bar-song').click();
+  await them.locator('.ls-stage > .ls-peek:visible').or(them.getByRole('tab', { name: 'Up next' })).first().click();
+  const q = them.getByTestId('radio-queue');
+  await expect(q.getByTestId('over-song').first()).toBeVisible({ timeout: 60_000 }); await expect(q).toContainText('Over the adverts');
+  await them.screenshot({ path: 'test-results/shots/4l9-over.png' });
+  const past = q.getByTestId('was-song').filter({ hasText: 'Velvet 1' });
+  await expect(past).toHaveCount(1, { timeout: 90_000 }); await expect(past).toContainText(/Aurora Vale · (just now|\d+ minutes? ago)/);
+  await expect(them.locator('.player .bar-text')).toContainText('Velvet 2', { timeout: 90_000 });
+  await expect(q.getByTestId('was-song').filter({ hasText: 'Velvet 2' })).toHaveCount(0);   // (on now)
+  const ask = them.getByTestId('radio-ask');
+  for (const w of [360, 1440]) {
+    await them.setViewportSize({ width: w, height: 844 }); await them.waitForTimeout(500); await them.screenshot({ path: `test-results/shots/4l9-was-${w}.png` });
+    await past.getByRole('button').click(); await expect(ask).toContainText('Lab Two Songs UK stops.'); await expect(ask).toBeInViewport({ ratio: 1 });
+    await them.waitForTimeout(400); await them.screenshot({ path: `test-results/shots/4l9-ask-${w}.png` });
+    if (w === 360) await them.keyboard.press('Escape'); else await ask.getByRole('button', { name: 'Keep the radio' }).click(); await expect(ask).toHaveCount(0); await expect(q).toBeVisible();
+  }
+  await past.getByRole('button').click(); await ask.getByRole('button', { name: 'Play the song' }).click();
+  await expect(q).toHaveCount(0, { timeout: 15_000 });   // (the station has stopped: Up next is the queue's again)
+  await expect.poll(() => them.evaluate(() => navigator.mediaSession.metadata?.artist)).toBe('Aurora Vale');
+  await expect(page.locator('.dab-list .tuner-stop', { hasText: 'Lab Two Songs UK' })).not.toContainText('Velvet', { timeout: 60_000 });
+  await other.close();
+});

@@ -86,6 +86,7 @@ public sealed class LibrarySyncService(SessionStore sessions, JellyfinClient jf,
                         st.Connection = live.Connect;
                         live.Connect.Message += (type, data) =>
                         {
+                            if (type == "UserDataChanged" && s.HeartHeard(data)) s.HeartsSoon(jf);   // (a heart given in another Jellyfin app: 4u8)
                             if (Note(type, data, st.Removed.Add)) Interlocked.CompareExchange(ref st.DirtySince, DateTime.UtcNow.Ticks, 0);
                         };
                     }

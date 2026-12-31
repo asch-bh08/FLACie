@@ -20,6 +20,10 @@ public sealed class ProfileSyncService(SessionStore sessions, ClientRegistry pag
                 try { if (await s.RefreshProfileAsync(jf, ct)) { s.NotifyAccountChanged(); log.LogInformation("profile of {user} updated from another device", s.DisplayName); } }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception e) { log.LogDebug(e, "profile refresh failed"); }
+            // the likes and Jellyfin's hearts: what was not carried across when it changed (4u8)
+            foreach (var s in sessions.Active.Where(s => s.HeartsDue).ToList())
+                try { await s.SyncHeartsAsync(jf, ct); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; } catch (Exception e) { log.LogDebug(e, "likes and hearts not held together"); }
             // playlists that could not be carried to Jellyfin when they were changed (2d1)
             foreach (var s in sessions.Active.Where(s => s.CarryDue).ToList())
                 try { await s.CarryAgainAsync(jf, ct); } catch (OperationCanceledException) { throw; } catch (Exception e) { log.LogDebug(e, "carrying playlists failed"); }

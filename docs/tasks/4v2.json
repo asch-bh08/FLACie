@@ -13,7 +13,7 @@
   {
    "name": "Stands in the player bar as picked (4w8)",
    "web": "1z-talk-bar.spec.ts: PC, narrow and phone width, between the buttons",
-   "phone": null
+   "phone": "S10 film, 31 Dec: the box over the quality label as picked"
   },
   {
    "name": "Heard with a real voice",
@@ -23,12 +23,12 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "Spec 1z-talk-bar: 1900 to 320 wide, a narrow window puts the words above the bar; nothing cut or moved",
-   "phone": null
+   "phone": "PhoneFitTest, every size from 320x569 with doubled text to a tablet on its side, green 31 Dec 19:55: Now Playing with the talk box open"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at the words in the bar at 1440, 1000, 390 and 320, 31 Dec",
-   "phone": null
+   "phone": "S10 film of the DJ's words, 31 Dec"
   }
  ]
 }

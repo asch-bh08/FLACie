@@ -302,6 +302,8 @@ class PhoneFitTest {
                 "np" to { go(Screen.Home); FitHooks.nav?.nowPlaying = true },
                 // the same with no signal, whatever the machine's own line is: its chip stands right under the artist (26 Dec)
                 "np-no-signal" to { FitHooks.signal = com.ipodemu.playback.SignalState.OFFLINE; app.player.refreshSignal(); go(Screen.Home); FitHooks.nav?.nowPlaying = true },
+                // the words of the DJ in the box over the quality label (4w4)
+                "np-talk" to { go(Screen.Home); FitHooks.nav?.nowPlaying = true; com.ipodemu.player.DjStatus.now.speaks("Good evening, starting with a long song by somebody with quite a long name") },
                 // the Simple view (4u9): its top, then as it goes to the words and to the song's own buttons when the DJ is asked for them
                 "np-simple" to { com.ipodemu.player.NpView.set(app.prefs, true); go(Screen.Home); FitHooks.nav?.nowPlaying = true },
                 "np-simple-lyrics" to { com.ipodemu.player.NpView.set(app.prefs, true); go(Screen.Home); FitHooks.nav?.nowPlaying = true; app.ui.djPart = "lyrics" },
@@ -317,7 +319,7 @@ class PhoneFitTest {
             else run {
                 val d = app.resources.displayMetrics
                 for ((page, open) in pages) {
-                    rule.runOnUiThread { com.ipodemu.player.NpView.set(app.prefs, false); FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.ui.recogniseOpen = false; app.connect.fitShow(emptyList()); if (FitHooks.signal != null) { FitHooks.signal = null; app.player.refreshSignal() } }
+                    rule.runOnUiThread { com.ipodemu.player.NpView.set(app.prefs, false); com.ipodemu.player.DjStatus.now.speaks(null); FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.ui.recogniseOpen = false; app.connect.fitShow(emptyList()); if (FitHooks.signal != null) { FitHooks.signal = null; app.player.refreshSignal() } }
                     rule.waitForIdle()
                     rule.runOnUiThread { open() }
                     rule.mainClock.advanceTimeBy(1500)

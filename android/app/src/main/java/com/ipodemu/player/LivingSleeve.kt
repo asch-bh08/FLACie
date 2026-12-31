@@ -179,6 +179,7 @@ internal val SleeveFonts = DesignFonts
 internal fun SText(
     text: AnnotatedString, modifier: Modifier = Modifier, family: FontFamily = SleeveFonts.sans, size: Float = 13f, weight: FontWeight = FontWeight.Medium,
     color: Color = Ink, maxLines: Int = 1, spacing: Float = 0f, lineHeight: Float = 0f, align: TextAlign = TextAlign.Start, glow: Boolean = false,
+    /** a colour that moves, read only where the words are drawn */ moving: androidx.compose.ui.graphics.ColorProducer? = null,
 ) {
     NoCutText(
         text, modifier,
@@ -188,7 +189,7 @@ internal fun SText(
             // the web's 0 0 34px #96beff80 around the sung lyric line
             shadow = if (glow) androidx.compose.ui.graphics.Shadow(Color(0x8096BEFF), blurRadius = 44f) else null,
         ),
-        maxLines = maxLines,
+        maxLines = maxLines, colour = moving,
     )
 }
 
@@ -1662,14 +1663,17 @@ internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     // owner, 9 Dec (Apple Music's look, as on the web): the sung line bright, the next two fading out under it, the rest dim,
                     // the sung ones dimmer; no growing
                     // (700 ms, as the list glides: owner's pick, 10 Dec night)
-                    val color by androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced, i, current, Ink, words != null),
+                    // (both read only where the line is drawn: read here, every line in sight was composed and measured again in every frame of the 700 ms, 4t4)
+                    val color = androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced, i, current, Ink, words != null),
                         tween(if (Tweaks.motion) 700 else 0), label = "lyricColour")
-                    val soft by androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion) LyricLook.blur(l.synced, i, current, words != null) else 0f,
+                    val soft = androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion) LyricLook.blur(l.synced, i, current, words != null) else 0f,
                         tween(if (Tweaks.motion) 700 else 0), label = "lyricSoft")
                     val text = line.text.ifEmpty { "♪" }
                     val sungWords = if (cur) words?.getOrNull(i)?.words else null
                     val look = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .then(if (soft > .05f && android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(soft.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
+                            .then(if (l.synced && words == null && Tweaks.motion && android.os.Build.VERSION.SDK_INT >= 31) Modifier.graphicsLayer {   // (as Modifier.blur, unbounded)
+                                val r = soft.value.dp.toPx(); renderEffect = if (soft.value > .05f) androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Decal) else null
+                            } else Modifier)
                             .then(if (l.synced && !live) Modifier.lively().clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
                             .semantics { if (cur) stateDescription = "Now singing" }
                             .padding(vertical = 8.dp)
@@ -1680,7 +1684,7 @@ internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                         AnnotatedString(text), look,
                         // kept under 40 / 32 sp as drawn at big text, so a line is more than eight letters (LyricsFit)
                         size = size, weight = FontWeight.ExtraBold,   // the lyrics role's one weight (item 26, tokens: 800)
-                        color = color, maxLines = 8, lineHeight = 1.16f, glow = words == null && LyricLook.glow(l.synced, i, current),
+                        moving = { color.value }, maxLines = 8, lineHeight = 1.16f, glow = words == null && LyricLook.glow(l.synced, i, current),
                     )
                 }
                 item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }

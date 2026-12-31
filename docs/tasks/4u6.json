@@ -18,12 +18,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "One label per row at 1440 and 390, left out at 320 so the name fits; the layout check finds nothing new",
-   "phone": null
+   "phone": "PhoneFitTest, every size from 320x569 with doubled text to a tablet on its side, green 31 Dec 19:55: songs, album, playlist, liked"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at the rows, the player bar and the album page at three sizes, 31 Dec",
    "phone": "Looked at Songs and Now Playing on the test phone, 31 Dec: one label per row, one on Now Playing"
   }
- ]
+ ],
+ "done": true
 }

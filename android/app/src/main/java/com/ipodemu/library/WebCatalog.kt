@@ -87,11 +87,16 @@ object WebCatalog {
                 itunesFound: (String) -> List<Song> = { itunesSongs(it).orEmpty() }, brainz: (String) -> JSONObject? = ::musicBrainz, pause: () -> Unit = { Thread.sleep(1000) }): Pair<List<Song>, Boolean> {
         val bare = baseTitle(album.replace(Regex("\\s*-\\s*(Single|EP)$", RegexOption.IGNORE_CASE), "")); val name = normTitle(bare); val lead = primaryArtist(artist)
         if (name.isEmpty()) return emptyList<Song>() to true
+        val mixed = isMixed(lead); val here = titles.map { normTitle(baseTitle(it)) }.filter { it.isNotEmpty() }.toHashSet()
         fun named(a: Album) = normTitle(baseTitle(a.cleanTitle)) == name
         // (the edition with exactly this name first, else the one with the most songs: an album of 13 was shown with the 22 of its anniversary edition, 30 Dec)
         val whole = norm(album.replace(Regex("\\s*-\\s*(Single|EP)$", RegexOption.IGNORE_CASE), ""))
         for (q in listOf("$artist $album", "$lead $name").distinctBy { it.lowercase() })
-            find(q).filter { named(it) && primaryArtist(it.artist) == lead }.maxWithOrNull(compareBy<Album> { norm(it.cleanTitle) == whole }.thenBy { it.trackCount })?.let { return read(it) to true }
+            for (hit in find(q).filter { named(it) && primaryArtist(it.artist) == lead }.sortedWith(compareByDescending<Album> { norm(it.cleanTitle) == whole }.thenByDescending { it.trackCount }).take(3)) {
+                // (a list that came back empty is no answer: the next one is asked. "Various Artists" is no artist: such an album counts only with the songs here on it, 31 Dec)
+                val list = read(hit)
+                if (list.isNotEmpty() && (!mixed || here.isNotEmpty() && list.map { normTitle(baseTitle(it.title)) }.containsAll(here))) return list to !mixed
+            }
         for (a in find(name).filter { named(it) && it.trackCount > titles.size }.take(3)) {
             val songs = read(a); val on = songs.filter { primaryArtist(it.artist) == lead }.map { normTitle(baseTitle(it.title)) }.toHashSet()
             if (titles.isNotEmpty() && titles.all { normTitle(baseTitle(it)) in on }) return songs to false
@@ -103,23 +108,25 @@ object WebCatalog {
     private fun byItsSongs(lead: String, bare: String, name: String, titles: List<String>, read: (Album) -> List<Song>, itunesFind: (String) -> List<Album>,
                            deezerFound: (String) -> List<Song>, itunesFound: (String) -> List<Song>, brainz: (String) -> JSONObject?, pause: () -> Unit): Pair<List<Song>, Boolean> {
         fun t(s: String) = normTitle(baseTitle(s))
-        val mixed = lead in listOf("", "various artists", "various"); val here = titles.map(::t).filter { it.isNotEmpty() }.distinct()
+        val mixed = isMixed(lead); val here = titles.map(::t).filter { it.isNotEmpty() }.distinct()
         if (here.isEmpty()) return emptyList<Song>() to true
         fun by(artist: String) = mixed || holds(primaryArtist(artist), lead)
-        fun right(songs: List<Song>): Pair<List<Song>, Boolean>? {
-            val on = songs.filter { by(it.artist) }.map { t(it.title) }.toHashSet()
-            return if (here.count { it in on } * 2 >= here.size) songs to (!mixed && songs.count { by(it.artist) } * 2 > songs.size) else null
+        fun right(songs: List<Song>, title: String): Pair<List<Song>, Boolean>? {
+            val on = songs.filter { by(it.artist) }.map { t(it.title) }.toHashSet(); val hits = here.count { it in on }
+            // one song alone proves little: it must be by this very artist, or for a compilation the album must have this very name
+            val sure = hits > 1 || (if (mixed) t(title) == name else songs.any { primaryArtist(it.artist) == lead && t(it.title) in here })
+            return if (sure && hits * 2 >= here.size) songs to (!mixed && songs.count { by(it.artist) } * 2 > songs.size) else null
         }
         for (itunes in listOf(false, true)) {
             if (itunes)
                 for (a in itunesFind("${if (mixed) "" else lead} $bare").filter { holds(t(it.cleanTitle), name) && (mixed || by(it.artist)) }
                         .sortedWith(compareByDescending<Album> { t(it.cleanTitle) == name }.thenByDescending { it.trackCount }).take(2))
-                    right(read(a))?.let { return it }
+                    right(read(a), a.cleanTitle)?.let { return it }
             for (title in titles.distinctBy(::t).take(3)) {
                 val q = "${if (mixed) bare else lead} ${baseTitle(title)}"
                 val on = (if (itunes) itunesFound(q) else deezerFound(q)).filter { it.albumId > 0 && t(it.title) == t(title) && by(it.artist) && holds(t(it.album), name) }
                 for (s in on.sortedByDescending { t(it.album) == name }.distinctBy { it.albumId }.take(2))
-                    right(read(Album(s.albumId, s.artist, s.album, s.artUrl, 0, "", itunes = itunes)))?.let { return it }
+                    right(read(Album(s.albumId, s.artist, s.album, s.artUrl, 0, "", itunes = itunes)), s.album)?.let { return it }
             }
         }
         fun q(s: String) = enc("\"" + s.replace("\"", "").replace("\\", "") + "\"")
@@ -133,10 +140,12 @@ object WebCatalog {
                         o.optLong("length"), o.optInt("position"), m.optInt("position").coerceAtLeast(1))
                 }
             }.filter { it.title.isNotEmpty() }
-            right(songs)?.let { return it }
+            right(songs, r.optString("title"))?.let { return it }
         }
         return emptyList<Song>() to true
     }
+
+    private fun isMixed(lead: String) = lead in listOf("", "various artists", "various")
 
     /** The same name, or one that has the other whole in it, word for word ("mira vale x the band" and "mira vale"; never "now 10" in "now 102"). */
     fun holds(a: String, b: String) = a.isNotEmpty() && b.isNotEmpty() && (a == b || minOf(a.length, b.length) >= 4 && (" $a ".contains(" $b ") || " $b ".contains(" $a ")))

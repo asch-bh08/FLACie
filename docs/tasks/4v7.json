@@ -23,12 +23,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "Radio at 320 and 1440 looked at, nothing cut; the size check of 31 Dec found nothing new",
-   "phone": null
+   "phone": "PhoneFitTest, every size from 320x569 with doubled text to a tablet on its side, green 31 Dec 19:55: Radio, a station, all stations"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Radio page looked at on 31 Dec: DAB list, dial keys and Live stations carry one family of pictures",
    "phone": "Looked at Radio, a mix's page and the player bar in the picture walk of 31 Dec"
   }
- ]
+ ],
+ "done": true
 }

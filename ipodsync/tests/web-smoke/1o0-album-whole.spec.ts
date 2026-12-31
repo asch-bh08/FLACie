@@ -8,6 +8,8 @@ const FM = Number(process.env.FM_PORT || 8197), asked: string[] = []; let away =
 const AAC = () => `http://127.0.0.1:${FM}/song.m4a`;      // away: the catalogue answers nothing
 const song = (n: number, title: string) => ({ id: 8800 + n, title, duration: 200, track_position: n, disk_number: 1, artist: { name: 'Brass Monkeys' }, album: { id: 8800, title: 'Brass Album 1' } });
 const SONGS = ['Velvet 9', 'Copper Rain', 'Orbit 10', 'Harbour 11', 'Lantern 12', 'Tin Parade'].map((t, i) => song(i + 1, t));
+// 4w6: "Brass Album 2" is known only under a longer name, so only its songs lead to it
+const TAPES = ['Paper 13', 'Static 14', 'Glasswork', 'Meridian 15', 'Sunrise 16', 'Tin Roof'].map((t, i) => ({ ...song(i + 1, t), id: 8900 + i, album: { id: 8900, title: 'Brass Album 2: The Harbour Tapes' } }));
 const server = http.createServer((req, res) => {
   let body = ''; req.on('data', (c) => (body += c)); req.on('end', () => {
     const u = new URL(req.url!, 'http://x'), p = u.pathname, json = (o: unknown) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
@@ -17,6 +19,8 @@ const server = http.createServer((req, res) => {
     if (away && !p.startsWith('/slskd')) { res.writeHead(503); return res.end(); }
     if (p === '/api.deezer.com/search/album' && /brass album/i.test(u.searchParams.get('q') ?? '')) return json({ data: [{ id: 8800, title: 'Brass Album 1', artist: { name: 'Brass Monkeys' }, nb_tracks: 6, record_type: 'album', cover_xl: '' }] });
     if (p === '/api.deezer.com/album/8800/tracks') return json({ data: SONGS });
+    if (p === '/api.deezer.com/search') return json({ data: TAPES.filter((t) => (u.searchParams.get('q') ?? '').toLowerCase().endsWith(t.title.toLowerCase())) });
+    if (p === '/api.deezer.com/album/8900/tracks') return json({ data: TAPES });
     if (p.startsWith('/itunes.apple.com/')) return json({ results: [] });
     return json({ data: [] });
   });
@@ -81,4 +85,17 @@ test('a missing song of an album says Streaming with its format once it can be h
     const played = page.waitForRequest((r) => r.url().includes('/api/stream?') && r.url().includes('Copper'), { timeout: 20_000 });
     await coming.nth(0).locator('.track-main').click(); await played;
   } finally { streams = false; }
+});
+
+// 4w6 (31 Dec): the rest of an album the catalogue has under another name; each row says its place on the album, as in the test above
+test('an album known under another name is found by its songs', async ({ page }) => {
+  test.setTimeout(90_000); await signIn(page); await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 2' }).first().click();
+  const rows = page.locator('.tracks > .track'), coming = page.getByTestId('coming-song'); await expect(coming).toHaveCount(2, { timeout: 30_000 });
+  await expect(rows.locator('.track-title')).toHaveText(TAPES.map((t) => t.title)); await expect(coming.locator('.track-title')).toHaveText(['Glasswork', 'Tin Roof']);
+  await expect(rows.locator('.track-no')).toHaveText(['1', '2', '3', '4', '5', '6']); await expect(page.locator('main h1')).toContainText('Brass Album 2');
+  for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${w} too wide`).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/shots/4w6-${w}.png` });
+  }
 });

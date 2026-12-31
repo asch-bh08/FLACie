@@ -515,13 +515,14 @@ fun EmptyState(
 fun Switch(on: Boolean, modifier: Modifier = Modifier, accent: Color? = null) {
     val sc = LocalScheme.current
     // the knob springs across with the one spring (a touch over, then rest) and the track eases to its colour (the overhaul, 10 Dec)
-    val x by animateDpAsState(if (on) 20.dp else 2.dp, if (Tweaks.motion) moveSpring(androidx.compose.ui.unit.Dp.VisibilityThreshold) else snap(), label = "knob")
-    val track by androidx.compose.animation.animateColorAsState(if (on) accent ?: sc.accent else Color.Transparent, tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "track")
+    // (all three read only where they are placed and drawn, 4t4)
+    val x = animateDpAsState(if (on) 20.dp else 2.dp, if (Tweaks.motion) moveSpring(androidx.compose.ui.unit.Dp.VisibilityThreshold) else snap(), label = "knob")
+    val track = androidx.compose.animation.animateColorAsState(if (on) accent ?: sc.accent else Color.Transparent, tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "track")
     // clearly on or off (owner, 13 Dec, plan D8): on is the accent with a white knob; off is an outlined track with a dim knob
-    val knob by androidx.compose.animation.animateColorAsState(if (on) Color.White else sc.onBgDim, tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "knob-c")
-    Box(modifier.sparksOn(on).size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).background(track)
+    val knob = androidx.compose.animation.animateColorAsState(if (on) Color.White else sc.onBgDim, tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "knob-c")
+    Box(modifier.sparksOn(on).size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).drawBehind { drawRect(track.value) }
         .border(2.dp, if (on) Color.Transparent else sc.onBgDim.copy(alpha = .6f), RoundedCornerShape(13.dp))) {
-        Box(Modifier.padding(start = x, top = 2.dp).size(22.dp).padding(if (on) 0.dp else 3.dp).clip(CircleShape).background(knob))
+        Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(x.value.roundToPx(), 0) }.padding(top = 2.dp).size(22.dp).padding(if (on) 0.dp else 3.dp).clip(CircleShape).drawBehind { drawRect(knob.value) })
     }
 }
 

@@ -210,9 +210,22 @@
 .dab-pill { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 10px; border-radius: 9px; background: #ffb35c1f; color: #ffd6a3; font: 600 var(--k-type-meta)/1.3 var(--k-mono); overflow-wrap: anywhere; }
 .dab-info { margin-left: auto; min-height: 44px; min-width: 60px; padding: 0 13px; border-radius: 12px; border: 1.5px solid #ffb35c80; background: none; color: #ffd6a3; font: 750 var(--k-type-meta)/1 var(--k-sans); letter-spacing: .05em; cursor: pointer; }
 .dab-info.on { background: #ffb35c; color: #17100a; }
-.dab-say:empty { display: none; }
+.dab-say:not([data-will]):not(:has(> span)) { display: none; }
 .dab-say > span, .dab-say[data-will]::after { display: block; padding: 8px 12px; border-radius: 12px; background: #ffb35c; color: #17100a; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .dab-say[data-will] { display: block; } .dab-say[data-will] > span { display: none; } .dab-say[data-will]::after { content: attr(data-will); }
+/* (what that station plays now: its song and cover in the same words' place) */
+.dab-would { display: none; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; background: #ffb35c; color: #17100a; line-height: 1.25; overflow-wrap: anywhere; }
+.dab-would b { min-width: 0; font-weight: 700; } .dab-would small { display: block; font-size: var(--k-type-meta); font-weight: 600; }
+.dab-say[data-by="1"] > .dab-would[data-by="1"], .dab-say[data-by="-1"] > .dab-would[data-by="-1"] { display: flex; }
+.dab-say[data-by="1"]:has(> .dab-would[data-by="1"])::after, .dab-say[data-by="-1"]:has(> .dab-would[data-by="-1"])::after { display: none; }
+/* the cover of what a station plays now, in the lists */
+.on-now-cover { flex: none; display: block; width: 40px; height: 40px; border-radius: 12px; overflow: hidden; } .on-now-cover .cover { border-radius: inherit; }
+.on-now-corner { position: absolute; right: 8px; bottom: 8px; z-index: 2; box-shadow: 0 4px 14px #0008; }
+/* Up next on a station: your songs over the adverts, and what was on */
+.rq-head { margin: 20px 8px 6px; } .rq-head h3 { margin: 0; font: 400 var(--k-type-section)/1.1 var(--k-serif); color: inherit; }
+.rq-ask { margin: 0; padding: 22px; border: 0; color: #f4efe6; } .rq-ask::backdrop { background: rgba(0,0,0,.6); }
+.rq-ask h2 { margin: 0; font: 400 var(--k-type-section)/1.15 var(--k-serif); overflow-wrap: anywhere; } .rq-ask p { margin: 8px 0 18px; font-size: var(--k-type-body); line-height: 1.45; overflow-wrap: anywhere; }
+.rq-ask > div { display: grid; gap: 10px; } .rq-ask .k-btn { width: 100%; height: auto; min-height: 48px; padding: 8px 14px; white-space: normal; }
 .dab-keys { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 10px; margin-top: 14px; }
 .dab-step { grid-row: 1; min-height: 58px; border: 0; border-radius: 14px; background: #ffffff14; color: inherit; display: grid; place-items: center; cursor: pointer; }
 .dab-down { grid-column: 1; } .dab-up { grid-column: 3; } .dab-step:disabled { opacity: var(--k-disabled); }

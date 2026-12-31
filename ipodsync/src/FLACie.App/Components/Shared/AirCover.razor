@@ -1,0 +1,10 @@
+@* The cover of what a station plays now, in a list of stations (4l9, mockup radio-dial-2 A); nothing when it is not known. *@
+@if (Song is { } s && FLACie.Core.LiveRadio.AirArt((s.Artist, s.Title), s.Art, Lib) is { } art) { <span class="on-now-cover @Class" data-testid="on-now-cover"><Cover ArtKey="@art" Size="@Size" /></span> }
+@code {
+    [Parameter] public FLACie.Core.StationSong? Song { get; set; }
+    [Parameter, EditorRequired] public Library Lib { get; set; } = default!;
+    [Parameter] public int Size { get; set; } = 40;
+    [Parameter] public string Class { get; set; } = "";
+    /// <summary>"Song · Artist", as a row's small line has it.</summary>
+    public static string Words(FLACie.Core.StationSong s) => s.Title + " · " + s.Artist;
+}

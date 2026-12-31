@@ -377,21 +377,7 @@
                         @* live radio (owner, 13 Dec: "…"): stations, not songs *@
                         @if (LiveRadio.IsLive(t) || Player.BreakOn is not null)
                         {
-                            <ol class="upnext radio-q">
-                                @if (Player.BreakOn is { } bn)
-                                {
-                                <li class="q-divider q-now-head">Your song during the adverts</li>
-                                <li class="now"><div class="q-row radio-q-row"><span class="radio-q-logo"><Cover ArtKey="@(Art.KeyFor(t))" Size="52" /></span><span><b>@Lib.DisplayTitle(t)</b><small>@t.Artist</small></span></div></li>
-                                <li class="q-divider">Then back to</li>
-                                <li class="q-item"><button class="q-row radio-q-row" @onclick="() => BackToStation(bn)" aria-label="@("Back to " + bn.Title)"><span class="radio-q-logo">@StationLogo(bn)</span><span><b>@bn.Title</b><small><span class="bar-live ad-break">AD BREAK</span>@(Player.BreakEnding ? "Its music is back" : "When its music is back")</small></span><Icon Name="radio" Size="20" /></button></li>
-                                }
-                                else
-                                {
-                                <li class="q-divider q-now-head">On air now</li>
-                                <li class="now"><div class="q-row radio-q-row"><span class="radio-q-logo">@StationLogo(t)</span><span><b>@t.Title <span class="bar-live"><i></i>LIVE</span></b><small>@(onAir is { Title.Length: > 0 } oq ? (oq.Artist.Length > 0 ? oq.Artist + " – " : "") + oq.Title : t.Artist)</small></span></div></li>
-                                }
-                                @* the other stations are on the dial above, not listed a second time (4v4, drawn with 4l9) *@
-                            </ol>
+                            <RadioQueue Now="t" Song="@(onAir is { Title.Length: > 0 } oq ? (oq.Artist.Length > 0 ? oq.Artist + " – " : "") + oq.Title : "")" Logo="StationLogo" OnBack="BackToStation" />
                         }
                         else
                         {

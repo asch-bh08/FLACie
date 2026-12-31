@@ -162,4 +162,14 @@ class AdBreakTest {
         assertEquals(182.0, to, 240 / 128.0)
         assertEquals("no steady beat: as it was", 182.0, (covering().tick(100.0, 200.0, true, bpm = 0.0) as AdBreak.Tick.Cut).toSecs, .01)
     }
+
+    // 4l9: Up next says which one or two songs go over the adverts
+    @Test fun the_second_song_is_named_early_when_the_adverts_last_long_enough() {
+        val short = covering(); short.tick(100.0, 200.0, false); assertEquals("no time for a second", listOf(short.cover), short.over)
+        val b = covering(); b.usualSecs = 300.0
+        assertEquals(AdBreak.Tick.None, b.tick(100.0, 200.0, false)); assertEquals(2, b.over.size); assertEquals(b.cover, b.over[0])
+        val named = b.over[1]
+        assertEquals("the one named is the one that plays", named, (b.tick(190.0, 200.0, false) as AdBreak.Tick.More).song); assertEquals(named, b.over[1])
+        b.tick(191.0, 200.0, true); assertEquals("its music is back: no second song", listOf(b.cover), b.over)
+    }
 }

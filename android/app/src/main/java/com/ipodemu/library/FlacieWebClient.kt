@@ -508,6 +508,12 @@ class FlacieWebClient(private val prefs: Prefs) {
     /** What the player named [key] hears [pos] seconds into its stream; with [words] (its lyrics are on show) the server finds its place in the song by ear. */
     fun radioNow(id: String, key: String, pos: Double, words: Boolean = false): LiveRadio.OnAir? =
         LiveRadio.parseNow(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/now?p=$key&pos=" + String.format(java.util.Locale.ROOT, "%.2f", pos) + (if (words) "&words=1" else ""), "GET", null))
+    /** What each of these stations plays now, by id, where the server knows it without opening one; at most [LiveRadio.PLAYING_MAX]. */
+    fun radioPlaying(ids: List<String>): Map<String, com.ipodemu.library.StationSong> =
+        LiveRadio.parsePlaying(once("/api/radio/playing?ids=" + ids.joinToString(",") { java.net.URLEncoder.encode(it, "UTF-8") }, "GET", null))
+    /** What the station had on before what the player named [key] hears [pos] seconds into its stream. */
+    fun radioWas(id: String, key: String, pos: Double): List<com.ipodemu.library.StationSong> =
+        LiveRadio.parseWas(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/was?p=$key&pos=" + String.format(java.util.Locale.ROOT, "%.2f", pos), "GET", null))
     /** This player goes off to cover adverts that began at [pos] of its stream: the station is recorded for it. Whether it is, and how long its breaks usually are. */
     fun radioLeave(id: String, key: String, pos: Double): Pair<Boolean, Double> {
         val o = JSONObject(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/leave?p=$key&pos=" + String.format(java.util.Locale.ROOT, "%.2f", pos), "POST", ""))

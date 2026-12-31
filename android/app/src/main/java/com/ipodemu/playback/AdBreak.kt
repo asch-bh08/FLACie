@@ -26,6 +26,11 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
     private var radioFrom: Double? = null
     private var settled = false
     private var more: Track? = null
+    /** The second song, chosen early when this one can't fill the break, so Up next can say it (4l9); [gone]: the seconds covered by the songs before this one. */
+    private var ahead: Track? = null
+    private var gone = 0.0
+    /** Your songs over the adverts, as Up next lists them: the one on and the one after it when there is time, else the one ready for the break. */
+    val over: List<Track> get() = cover?.let { listOfNotNull(it, if (settled) null else more ?: ahead) } ?: listOfNotNull(plan?.song)
     /** How long this station's breaks usually are, in seconds (the server's word, once it has one). */
     var usualSecs = 210.0
     var plan: Plan? = null; private set
@@ -95,7 +100,7 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
     }
 
     /** The planned song goes on now. */
-    fun covering() { plan?.let { used += matchKey(it.song.title, it.song.artist); cover = it.song; lastCover = it.song; back = it.station }; advertsOn = null; plan = null; settled = false; more = null; ending = false }
+    fun covering() { plan?.let { used += matchKey(it.song.title, it.song.artist); cover = it.song; lastCover = it.song; back = it.station }; advertsOn = null; plan = null; settled = false; more = null; ahead = null; gone = 0.0; ending = false }
 
     /** The song over the adverts, [at] seconds into its [length]; [over]: the station's next song has begun (null: the server doesn't know). [bpm]: its beat, so what is left out is whole bars (0: no steady one). */
     fun tick(at: Double, length: Double, over: Boolean?, bpm: Double = 0.0): Tick {
@@ -109,7 +114,8 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
             if (bpm > 50 && bpm < 220) { val bar = 240 / bpm; by = Math.rint(by / bar) * bar }
             return if (by < 8) Tick.StationNext else Tick.Cut(at + by)
         }
-        if (!settled && over == false && left < 12 && more == null) song(90.0, back)?.let { used += matchKey(it.title, it.artist); more = it; return Tick.More(it) }
+        if (!settled && over == false && left >= 12 && more == null && ahead == null && gone + length + AHEAD < usualSecs) ahead = song(90.0, back)
+        if (!settled && over == false && left < 12 && more == null) (ahead ?: song(90.0, back))?.let { ahead = null; used += matchKey(it.title, it.artist); more = it; return Tick.More(it) }
         return Tick.None
     }
     /** Cut or not, the station is next once this is true. */
@@ -122,13 +128,13 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
         return when {
             t.path == cover?.path -> Then.NONE
             t.path == b.path -> { val early = !settled; cancel(); done = true; if (early) advertsOn = t; Then.IS_BACK }
-            m != null && t.path == m.path -> { cover = m; lastCover = m; more = null; Then.NONE }
+            m != null && t.path == m.path -> { gone += (cover?.durationMs ?: 0L) / 1000.0; cover = m; lastCover = m; more = null; Then.NONE }
             else -> Then.GO_BACK
         }
     }
 
     /** The person chose something else to play: nothing to go back to. */
-    fun cancel() { cover = null; back = null; plan = null; more = null; settled = false; ending = false }
+    fun cancel() { cover = null; back = null; plan = null; more = null; ahead = null; settled = false; ending = false }
 
     companion object {
         private const val KEEP = 60
@@ -142,6 +148,8 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
         const val PLAYS_OUT = 22.0
         /** Less than this in, it just gives way to the station. */
         const val BARELY = 35.0
+        /** Seconds of adverts that must be left, by the station's habit, for a second song to be named early. */
+        private const val AHEAD = 45.0
         private const val LOOK_MS = 4_000L
         private const val FRESH_MS = 8_000L
         private const val RADIO_AGAIN = 6.0

@@ -71,8 +71,9 @@ class KeptTextTest {
     }
 
     @Test fun theDeletedPlaylistsKeptForRecoveryComeBackFromTheCopy() {
-        val f = File(dir, "playlist-backups.json")
-        fun delete(name: String) { val ud = UserData(dir); val p = ud.createPlaylist(name); ud.deletePlaylist(p.id); until { f.exists() && name in f.readText() && File(dir, "playlist-backups.json.bak").let { it.exists() && name in it.readText() } } }
+        val f = File(dir, "playlist-backups.json"); val copy = File(dir, "playlist-backups.json.bak")
+        // (looked at by size only until both are written: on Windows a file that is open for reading can't be swapped, and the test held up the save it waited for, 31 Dec)
+        fun delete(name: String) { val before = f.length(); val ud = UserData(dir); val p = ud.createPlaylist(name); ud.deletePlaylist(p.id); until { f.length() != before && copy.length() == f.length() }; assertTrue(name in f.readText() && name in copy.readText()) }
         delete("first"); f.writeText(f.readText().take(20)); delete("second")
         assertEquals(listOf("second", "first"), org.json.JSONArray(f.readText()).let { a -> List(a.length()) { a.getJSONObject(it).getString("n") } })
     }

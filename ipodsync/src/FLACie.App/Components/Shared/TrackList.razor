@@ -140,6 +140,8 @@
     [Parameter] public string? PlayContextId { get; set; }
     /// <summary>A list FLACie put together (a genre, a mix), not a person: one song pressed in it is not followed by its own other versions (4j7).</summary>
     [Parameter] public bool Found { get; set; }
+    /// <summary>A press on a song that was not already the current one, before it plays.</summary>
+    [Parameter] public Action<Track>? OnPlay { get; set; }
     [Parameter] public bool ShowAlbum { get; set; } = true;
     /// <summary>A small word before the artist saying what the row is ("Song"), for search results that mix kinds (owner, 7 Nov: "…").</summary>
     [Parameter] public string? KindTag { get; set; }
@@ -184,6 +186,7 @@
     Task Go(int i)
     {
         if (Player.Current?.Path == Tracks[i].Path) { if (!Player.Playing) return Player.Toggle(); Player.RequestFullScreen(); return Task.CompletedTask; }
+        OnPlay?.Invoke(Tracks[i]);
         if (Single) return Player.Play([Tracks[i]], 0, PlayContext, PlayContextId);
         // songs thumbed down here are not queued behind the one pressed
         var whole = All ?? Tracks;

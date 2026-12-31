@@ -126,7 +126,8 @@ key('KEYCODE_BACK'); await sleep(800); tapNav('Home'); await sleep(3000);
   shot(S('6-home-random-picks'));
   const fullest = (ts) => ts.reduce((best, t) => { const r = ts.filter((x) => Math.abs(x.cy - t.cy) < 150); return r.length > best.length ? r : best; }, []);
   const row = fullest(tiles);
-  check('2i6: Home has the Random picks cards, three across as on the web', !!head && row.length === 3, head ? `${row.length} in a row: ` + tiles.slice(0, 6).map(label).join(' | ') : 'no Random picks heading after 10 swipes');
+  // (one row that slides since 4b1: a wider screen shows more than three)
+  check('2i6: Home has the Random picks cards, three or more in sight', !!head && row.length >= 3, head ? `${row.length} in a row: ` + tiles.slice(0, 6).map(label).join(' | ') : 'no Random picks heading after 10 swipes');
   for (const [w, d] of [[360, 450], [320, 400]]) {   // 1080 px wide at these densities = 384 / 432... set the size to the narrow phones
     sh(`wm size ${w * 3}x${Math.round(w * 3 * 2.22)}`); sh('wm density 480'); await sleep(2500);
     let v = await dumpSure(); let h2 = null; for (let i = 0; i < 12 && !h2; i++) { v = await dumpSure(); h2 = v.find((x) => /^Random picks/.test(label(x))); if (!h2) { sh('input swipe 540 1500 540 700 450'); await sleep(800); } }
@@ -134,7 +135,7 @@ key('KEYCODE_BACK'); await sleep(800); tapNav('Home'); await sleep(3000);
     shot(S(`6-home-random-picks-${w}`));
     const t2 = v.filter((x) => /^(Random song|Mood|Mix|Artist mix|Album|Playlist|Radio station|Quick pick|Random album|Artist): /i.test(label(x)));
     const r2 = fullest(t2);
-    check(`2i6: three across at ${w} dp too`, r2.length === 3, `${r2.length}: ` + r2.map(label).join(' | '));
+    check(`2i6: three or more in sight at ${w} dp too`, r2.length >= 3, `${r2.length}: ` + r2.map(label).join(' | '));
   }
   sh('wm size reset'); sh('wm density reset'); await sleep(1500); }
 done();

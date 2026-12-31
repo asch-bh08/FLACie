@@ -1994,15 +1994,43 @@ body.np-open .dj-bar { display: none; }
 .ls .np-s .np-s-sound .switch-row { margin: 0; }
 .np-s-eq { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 
-/* a PC: the song stands on the left, the rest scrolls on the right */
+/* 4y4 (31 Dec, docs/mockups/simple-np-3, A and D together): Up next and the rest each scroll by themselves and the page never does. Three columns where there is room,
+   else two halves (the song, Up next above the words); on a phone a small player on top and the same two under it. */
+.np-s-queue, .np-s-side, .np-s-parts { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.np-s-queue { gap: 4px; }
+.np-s-queue > *, .np-s-side > *, .np-s-parts > * { flex: none; }
+.np-s-go { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.np-s-go button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; cursor: pointer; }
+.ls .np-s .np-s-auto { min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; white-space: nowrap; cursor: pointer; }
+.ls .np-s .np-s-auto.on { background: var(--np-accent); color: #1a120c; }
+.np-s-jump { flex: none; min-width: 40px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 650 14px/1 Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; }
+.np-s-vol { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
+.ls .np-s .np-s-ly { overscroll-behavior: auto; }
+@media (min-height: 560px) {
+  .np-s-rest { min-height: 0; display: grid; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); gap: 14px; overflow: hidden; }
+  .np-s-queue, .np-s-side { min-height: 0; }
+  .np-s-list, .np-s-parts { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .np-s-parts { container-type: size; }
+  .ls .np-s .np-s-ly { max-height: max(110px, calc(100cqh - 104px)); }
+}
+/* too low for two lists (a phone on its side): the parts scroll as one, Up next in a box of its own */
+@media (max-height: 559.98px) { .np-s-list { max-height: 60dvh; overflow-y: auto; scrollbar-width: none; } }
+
+/* a PC: the song on the left */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
-  .np-s { --np-s-w: max(220px, min(100%, 432px, calc(100dvh - 380px))); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 48px; padding: 0 56px; }
+  .np-s { --np-s-w: max(220px, min(100%, 432px, calc(100dvh - 440px))); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: minmax(0, 1fr); gap: 48px; padding: 0 56px; }
   .np-s > * { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   .np-s-face { justify-content: safe center; padding: 12px 0 24px; }
-  .np-s-rest { max-width: 560px; width: 100%; padding: 4px 0 32px; }
-  .np-s-rest > * { flex: none; }
+  .np-s-rest { width: 100%; padding: 4px 0 24px; }
   .np-s.swapped .np-s-face { order: 2; }
   .np-s-face .ls-onrepeat { justify-content: center; }
+}
+@media (min-width: 1240px) and (min-height: 560px) {
+  .np-s { grid-template-columns: minmax(0, 1.05fr) minmax(0, 2fr); gap: 40px; padding: 0 40px; }
+  .np-s-rest { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
+  .ls .np-s .np-s-ly { max-height: 62cqh; }
+}
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   /* the switch in the middle of the top, the same place in both views */
   .ls-top .np-view { position: absolute; left: 50%; transform: translateX(-50%); }
   .ls-top .ls-where { margin-right: auto; max-width: calc(50% - 150px); white-space: normal; line-height: 1.2; }
@@ -2011,9 +2039,19 @@ body.np-open .dj-bar { display: none; }
   .ls.simple .ls-top > .ls-icon { margin-right: auto; }
 }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  .np-s { --np-s-w: min(100%, 440px); display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 40px); }
+  .np-s { --np-s-w: 100%; display: flex; flex-direction: column; gap: 10px; padding: 4px 14px calc(env(safe-area-inset-bottom, 0px) + 8px); }
   .np-s > * { flex: none; width: 100%; max-width: 520px; margin-inline: auto; }
-  .np-s-art { width: min(100%, 40dvh) !important; }
+  .np-s-face { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 6px 10px; }
+  .np-s-face > :not(.np-s-art, .np-s-name) { grid-column: 1 / -1; }
+  .np-s .np-s-rest { flex: 1; }
+  .ls .np-s .np-s-cover, .ls .np-s .np-s-cover .np-cover { border-radius: 14px; }
+  .np-s-name { gap: 2px; }
+  .np-s-name .ls-names { flex: 1; min-width: 0; align-items: flex-start; text-align: left; order: -1; }
+  .ls .np-s .np-s-name h2, .ls .np-s .np-s-name h2.long { font-size: 23px; line-height: 1.05; }
+  .np-s-says { flex-direction: row; flex-wrap: wrap; justify-content: center; margin-top: 0; padding-top: 0; }
+  .np-s-vol { display: none; }   /* a phone has its own volume keys; the slider is under Sound */
+  .np-s-tr > * { flex: 1 1 0; min-width: 0 !important; }
+  .ls .np-s .np-s-tr .np-s-play { flex: 0 0 60px; height: 52px; }
   .np-s-swap { display: none !important; }
   .ls-top { flex-wrap: nowrap; gap: 6px; }
   .ls .ls-top:has(> .np-live-top) { flex-wrap: wrap; row-gap: 0; }

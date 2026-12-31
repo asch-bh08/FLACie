@@ -55,15 +55,25 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]] as const) {
     await expect(page.locator('.ls-body, .ls-dock')).toHaveCount(0);
     await oneRow();
     for (const sel of ['.np-s-cover', '.np-s-name h2', '.np-s-name .ls-artist', '.np-s-heart', '.np-s-name .ls-more-btn', '.np-s-seek input', '.np-s-qhead h3']) await expect(s.locator(sel)).toBeVisible();
-    await expect(s.locator('.np-s-tr button')).toHaveCount(5);
+    await expect(s.locator('.np-s-tr button')).toHaveCount(7);   // with 10 seconds back and on (4y4)
     for (const name of [/Autoplay when the queue ends/, 'Save the queue as a playlist', "Save these songs' files to this computer"]) await expect(s.locator('.np-s-qhead').getByRole('button', { name })).toBeVisible();
-    expect(await s.locator('.np-s-rest > section').evaluateAll((a) => a.map((x) => (x as HTMLElement).dataset.sec))).toEqual(['queue', 'lyrics', 'viz', 'sound', 'play', 'song', 'more']);
+    expect(await s.locator('.np-s-rest section[data-sec]').evaluateAll((a) => a.map((x) => (x as HTMLElement).dataset.sec))).toEqual(['queue', 'lyrics', 'viz', 'sound', 'play', 'song', 'more']);
     await expect(s.locator('.np-s-viz .ls-viz')).toBeAttached();
     // beside the song on a PC, under it on a phone
     const face = (await s.locator('.np-s-face').boundingBox())!, rest = (await s.locator('.np-s-rest').boundingBox())!;
     if (w > 760) expect(rest.x).toBeGreaterThanOrEqual(face.x + face.width - 1); else expect(rest.y).toBeGreaterThanOrEqual(face.y + face.height - 1);
     const playBox = (await s.locator('.np-s-play').boundingBox())!;
     expect(playBox.y + playBox.height, 'play is on screen without scrolling').toBeLessThanOrEqual(h);
+    // 4y4: Up next and the parts each have a place of their own, in sight without scrolling; three beside each other on a wide window, else one above the other
+    const up = (await s.locator('.np-s-queue').boundingBox())!, side = (await s.locator('.np-s-side').boundingBox())!;
+    if (w >= 1240) { expect(side.x).toBeGreaterThanOrEqual(up.x + up.width); expect(Math.abs(side.y - up.y)).toBeLessThan(2); } else expect(side.y).toBeGreaterThanOrEqual(up.y + up.height);
+    expect(up.height, 'Up next has room').toBeGreaterThan(120); expect(side.height, 'the words have room').toBeGreaterThan(120);
+    expect(side.y + side.height).toBeLessThanOrEqual(h);
+    // a part is one press away, and only its own column moves
+    await s.locator('.np-s-go').getByRole('button', { name: 'Sound' }).click();
+    await expect.poll(async () => (await s.locator('[data-sec="sound"]').boundingBox())!.y - (await s.locator('.np-s-parts').boundingBox())!.y).toBeLessThan(6);
+    expect((await s.locator('.np-s-queue').boundingBox())!.y).toBe(up.y);
+    await s.locator('.np-s-parts').evaluate((e) => e.scrollTo(0, 0));
     await page.waitForTimeout(500);
     await page.screenshot({ path: `test-results/4u9-${w}-simple.png` });
     expect(await cut(page)).toEqual([]);

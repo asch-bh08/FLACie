@@ -133,30 +133,43 @@ test('a graph on a station listens along: the station is asked for once, and the
 });
 // 4t6 (31 Dec): the way back from a break, with songs as long as real ones (240 s; the mock's own last 3 s, and end before the break does). The adverts are short, so the song
 // over them has barely begun when the station's music is back, and gives way at once
-for (const [what, when] of [['nothing goes wrong', ''], ['the station holds its sound back for 5 s as it is come back to', 'back'], ['the station holds its sound back for 5 s as its music begins', 'music']] as const)
+for (const [what, when] of [['nothing goes wrong', ''], ['the station holds its sound back for 5 s as it is come back to', 'back'], ['the station holds its sound back for 5 s as its music begins', 'music'],
+  ['the station cannot be reached for 12 s as it is come back to', 'away'], ['paused while the station cannot be reached', 'pause']] as const)
   test(`back from a short break: ${what}`, async () => {
     test.setTimeout(180_000); await fetch(`${MOCK}/__long?secs=240`);
     try {
       const start = station.now() / 16000, t0 = Date.now(), secs = () => (Date.now() - t0) / 1000; station.show = (s: number) => s < start + 14 ? SONGS[0] : s < start + 32 ? null : SONGS[1]; station.hangUp();   // (joined again, now with names)
-      let covered = false, back = 0; const did: string[] = [], hold = () => { did.push(`${secs().toFixed(1)} held 5 s`); station.hold(5); };
+      let covered = false, back = 0; const LIVE = /\/api\/radio\/live\/[^/?]+\?/, gone = when === 'away' || when === 'pause'; const did: string[] = [], hold = () => { did.push(`${secs().toFixed(1)} held 5 s`); station.hold(5); };
       page.on('request', (q) => { if (covered && !back && /\/api\/radio\/live\/[^/?]+\?/.test(q.url())) { back = Date.now(); did.push(`${secs().toFixed(1)} the station asked for`); if (when === 'back') hold(); } });
       const song = () => page.evaluate(() => Math.max(0, ...[...((window as any).__played ?? [])].filter((a: HTMLAudioElement) => !a.paused && !a.muted && a.currentTime > 0.5 && !/\/api\/radio\/live\//.test(a.currentSrc)).map((a: HTMLAudioElement) => a.duration)));
       await expect.poll(song, { message: 'a song of real length goes over the adverts', timeout: 60_000, intervals: [100] }).toBeGreaterThan(90); covered = true; did.push(`${secs().toFixed(1)} your song on`);
+      if (gone) await page.route(LIVE, (r) => r.abort());
       // every tenth of a second: is any of the page's players heard, and has its sound moved on?
-      await page.evaluate(() => { const w = window as any, at = new Map<HTMLAudioElement, number>(); w.__gaps = []; w.__late = []; let since = 0, due = Date.now() + 100;
-        setInterval(() => { const l = Date.now() - due; if (l > 200) w.__late.push([Date.now(), l]); due = Date.now() + 100; let heard = false; for (const a of w.__played as Set<HTMLAudioElement>) { if (!a.paused && !a.muted && a.volume > 0 && a.playbackRate >= .5 && a.currentTime !== at.get(a)) heard = true; at.set(a, a.currentTime); }
+      await page.evaluate(() => { const w = window as any, at = new Map<HTMLAudioElement, number>(); w.__gaps = []; w.__late = []; w.__both = []; let since = 0, due = Date.now() + 100;
+        setInterval(() => { const l = Date.now() - due; if (l > 200) w.__late.push([Date.now(), l]); due = Date.now() + 100; let heard = false; const loud: number[] = []; for (const a of w.__played as Set<HTMLAudioElement>) { if (!a.paused && !a.muted && a.volume > 0 && a.playbackRate >= .5 && a.currentTime !== at.get(a)) { heard = true; loud.push(a.volume); } at.set(a, a.currentTime); }
+          if (loud.length > 1) w.__both.push(loud.map((v) => Math.round(v * 100) / 100));   // (fading into each other: the squares make one full sound between them)
           const now = Date.now(); if (!heard) since ||= now; else if (since) { w.__gaps.push([since, now - since]); since = 0; } w.__since = since; }, 100); });
       // how slow this machine is meanwhile: FLACie past the browser, and the page's own clock (a starved PC makes silences no listener has)
       const slow: string[] = []; let asking = true; const probe = (async () => { while (asking) { const q = Date.now(); await fetch(`http://127.0.0.1:${webPort}/healthz`, { signal: AbortSignal.timeout(20_000) }).catch(() => { }); if (Date.now() - q > 200) slow.push(`${((q - t0) / 1000).toFixed(1)} FLACie ${Date.now() - q} ms`); const z = Date.now(); await sl(100); if (Date.now() - z > 300) slow.push(`${((z - t0) / 1000).toFixed(1)} the test ${Date.now() - z - 100} ms late`); } })();
       if (when === 'music') { while (station.now() / 16000 < start + 33) await sl(50); hold(); }
-      await expect.poll(() => back, { message: 'the station is come back to', timeout: 60_000, intervals: [100] }).toBeGreaterThan(0); await sl(25_000); asking = false; await probe;
+      await expect.poll(() => back, { message: 'the station is come back to', timeout: 60_000, intervals: [100] }).toBeGreaterThan(0);
+      if (when === 'pause') {
+        await sl(3000); expect(await page.evaluate(() => (window as any).__since), 'your song goes on while the station is away').toBe(0);
+        await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
+        await expect.poll(() => page.evaluate(() => { const s = (window as any).__since; return s ? Date.now() - s : 0; }), { message: 'paused is silent, and stays it', timeout: 15_000 }).toBeGreaterThan(4000);
+        asking = false; await probe; return;
+      }
+      if (when === 'away') { await sl(12_000); await page.unroute(LIVE); did.push(`${secs().toFixed(1)} the station can be reached`); }
+      await sl(25_000); asking = false; await probe;
       for (const [a, l] of await page.evaluate(() => (window as any).__late as [number, number][])) slow.push(`${((a - t0) / 1000).toFixed(1)} the page ${l} ms late`);
       const { gaps, since, deeds } = await page.evaluate(() => ({ gaps: (window as any).__gaps as [number, number][], since: (window as any).__since as number, deeds: (window as any).__did as [number, string][] })); if (since) gaps.push([since, Date.now() - since]);
       const told = `back from a break, ${what}: silences [${gaps.filter((g) => g[1] > 200).map(([a, l]) => `${(l / 1000).toFixed(1)} s at ${((a - t0) / 1000).toFixed(1)}`).join(', ')}]; slow: ${slow.join(', ') || 'nothing'}; ${did.join(', ')}; the player did (s): ${deeds.map((d) => `${((d[0] - t0) / 1000).toFixed(1)} ${d[1]}`).join(', ')}\n${said.join('\n')}`;
       console.log(told); test.info().annotations.push({ type: 'silence', description: told }); if (process.env.DROPS_LOG) fs.appendFileSync(process.env.DROPS_LOG, told + '\n');
-      expect(Number(/back after a break, .* (\d+) s behind/.exec(said.join(' '))?.[1]), `your song had barely begun, so little of the station waits: ${told}`).toBeLessThan(16);
+      const both = await page.evaluate(() => (window as any).__both as number[][]); console.log(`two at once: ${JSON.stringify(both)}`);
+      expect(both.filter((v) => v.reduce((n, x) => n + x * x, 0) > 1.1), `never two sounds at full level: ${told}`).toEqual([]);
+      if (when !== 'away') expect(Number(/back after a break, .* (\d+) s behind/.exec(said.join(' '))?.[1]), `your song had barely begun, so little of the station waits: ${told}`).toBeLessThan(16);
       expect((await look()).quiet, `the station plays: ${told}`).toBe(false); expect(gaps.filter(([, l]) => l > 700), `no silence is heard: ${told}`).toEqual([]);
-    } finally { station.show = null; await fetch(`${MOCK}/__long?secs=0`); }
+    } finally { station.show = null; await page.unrouteAll({ behavior: 'ignoreErrors' }); await fetch(`${MOCK}/__long?secs=0`); }
   });
 // 4m7 (27 Dec): the faults a listener notices at once, in one long listen: a station that stalls, freezes and hangs up between songs and adverts. No gap, and the name,
 // the cover, the lyrics and the graph go with it. Ten minutes in the daily run of everything only; FLACIE_LONG=<seconds> anywhere else.

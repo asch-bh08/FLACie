@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4z1** [DONE: by a2, live on the website 31 Dec and in beta b149.124] (owner, 29 Dec ~20:21): So: Phone Home: the quality label and the source mark stand on one line on the song cards. squad/a1's one label (4u6, 4u7) may do it already: check after its merge. Pictures: docs/private/asks-2026-12-29/89
 - [x] **4z0** [DONE: by a2, live on the website 31 Dec and in beta b149.124] (owner, 29 Dec ~20:21): So: Phone bug: the lyrics of Paper Planes are not in time and no line is marked as the one being sung: find out why (untimed words, or a different version of the song), time them, and check how many other songs have it. Pictures: docs/private/asks-2026-12-29/88
 - [x] **4y5** [DONE: by a2, live on the website 31 Dec and in beta b149.124] (owner, 29 Dec ~20:20): So: Web Home: the row of buttons under the circle selector: centred under the cover with Play in the middle, even sizes and gaps, easy to press, whatever the number of buttons (now three stand right of Play and two left). A mockup first. Pictures: docs/private/asks-2026-12-29/82, 85
 - [x] **4y3** [DONE: by a2, live on the website 31 Dec and in beta b149.124] (owner, 29 Dec ~20:20): So: Web Now Playing's bar: the Up next card gets the queue button at its end that opens the whole queue, as on the phone; the box with what was said is there only while the microphone is writing. Pictures: docs/private/asks-2026-12-29/79, 88

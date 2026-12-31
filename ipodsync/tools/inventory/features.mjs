@@ -63,7 +63,7 @@ export const FEATURES = {
   ],
   'Search and explore': [
     ['Search', 'Songs, artists, albums and playlists while you type; forgives typing mistakes', 'page:/search + SearchBox:Clear search', 'screen:Search'],
-    ['Music you do not have yet', 'Search also finds songs outside your library and plays or fetches them', 'CatalogPreview:Download the rest + job:PreMatchService', 'screen:CatalogSong + screen:CatalogAlbum'],
+    ['Music you do not have yet', 'Search also finds songs outside your library and plays or fetches them', 'CatalogPreview:Find on YouTube + job:PreMatchService', 'screen:CatalogSong + screen:CatalogAlbum'],
     ['Paste a link', 'A Spotify, YouTube, Tidal or other link in the search field opens that song or list', 'Search:PlaylistLinks.Recognise + api:/api/link', 'LinkAnswers:api/link + LinkImportUi:"Import'],
     ['Explore', 'Filter by genre, codec, bit rate, bit depth, sample rate, first letter', 'page:/explore + ExploreBar:Custom audio specs', 'ExploreUi:"Custom audio specs'],
     ['Recent searches', '', 'SearchBox:recent', 'PlayerUi:"Clear recent searches'],
@@ -147,7 +147,7 @@ export const FEATURES = {
 // Files with controls that no proof above points at: the feature they belong to, or 'shared' for a piece many pages use.
 export const PARTS = {
   AdminGuide: 'Setup guide', AlbumGrid: 'Albums', ArtistGrid: 'Artists', ChipMenu: 'shared', DownloadActivity: 'Fetch missing music', Dropdown: 'shared', InviteButton: 'Invites', LibraryStatus: 'Error pages',
-  DabDial: 'Live radio', HomeRadio: 'The carousel', LeadPlaylist: 'Library page', FoldPageUi: 'shared', LiveStationCard: 'Live radio', OnAirStrip: 'Live radio', RadioTuner: 'Live radio', MusicTabs: 'Library page', NotFoundPanel: 'Error pages', PageGuard: 'Error pages', OrbitCaption: 'The carousel', OrbitPair: 'The carousel', PageButtons: 'shared', ResultSections: 'Search', Slot: 'shared',
+  DabDial: 'Live radio', RadioQueue: 'Live radio', RadioUpNext: 'Live radio', HomeRadio: 'The carousel', LeadPlaylist: 'Library page', FoldPageUi: 'shared', LiveStationCard: 'Live radio', OnAirStrip: 'Live radio', RadioTuner: 'Live radio', MusicTabs: 'Library page', NotFoundPanel: 'Error pages', PageGuard: 'Error pages', OrbitCaption: 'The carousel', OrbitPair: 'The carousel', PageButtons: 'shared', ResultSections: 'Search', Slot: 'shared',
   StationStrip: 'Stations from your music', StationTile: 'Stations from your music', ToastHost: 'shared', VolumeControl: 'Volume dial', App: 'Error pages', CacheLine: 'Settings', ServerSettings: 'Server admin', DeskCds: 'Retro',
   DeskPreamp: 'Retro', IpodTouchOs: 'Retro',
   AccountUi: 'Account', AccountCatcher: 'Account', DesignI: 'shared', DeviceFrame: 'Retro', DownloadsUi: 'Fetch missing music', ExploreChips: 'Explore', Focus: 'shared', FullPageUi: 'shared', Gestures: 'Swipes', HeadphoneTestUi: 'Audio test', HoldBar: 'Player at the top',

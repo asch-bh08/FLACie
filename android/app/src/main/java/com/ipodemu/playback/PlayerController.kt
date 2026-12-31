@@ -1966,7 +1966,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // Next presses still settling belong to the old queue: they would land in the middle of this one (the car's Next then a playlist)
         dropBurst()
         // a new queue: the DJ's "this queue" switch goes back to untouched, and nothing from the old queue is said
-        this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); putBack.clear(); pressed.clear(); queueGen++
+        this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); putBack.clear(); this.pressed.clear(); queueGen++
         if (shuffle != null) { prefs.shuffle = shuffle; applyModes() }
         val gen = queueGen
         // on a weak line or none, what is on the phone plays first (owner, 9 Dec: "…" played songs that weren't downloaded, which then

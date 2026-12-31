@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4y5** [DONE: by a2, live on the website 31 Dec and in beta b149.124] (owner, 29 Dec ~20:20): So: Web Home: the row of buttons under the circle selector: centred under the cover with Play in the middle, even sizes and gaps, easy to press, whatever the number of buttons (now three stand right of Play and two left). A mockup first. Pictures: docs/private/asks-2026-12-29/82, 85
 - [x] **4y3** [DONE: by a2, live on the website 31 Dec and in beta b149.124] (owner, 29 Dec ~20:20): So: Web Now Playing's bar: the Up next card gets the queue button at its end that opens the whole queue, as on the phone; the box with what was said is there only while the microphone is writing. Pictures: docs/private/asks-2026-12-29/79, 88
 - [x] **4y2** [DONE: by a2, live on the website 31 Dec and in beta b149.124] (owner, 29 Dec ~20:20): So: Web Home: with the menu folded the three columns share the page evenly: no odd hole round the circle selector, and the right column (greeting, song list) stands off the edge. Look at squad/a1's 4m1, 4m3, 4m6, 4v0 first: part of it is built there. Pictures: docs/private/asks-2026-12-29/76, 77
 - [x] **4y1** [DONE: by a2, live on the website 31 Dec and in beta b149.124] (owner, 29 Dec ~20:20): So: Web side menu: folded, it keeps the same three grouped boxes as open; find out whether the open one grew wider, and make it as narrow as its words need. Pictures: docs/private/asks-2026-12-29/76-78

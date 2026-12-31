@@ -131,8 +131,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         }
         override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = bandwidth.onTransferEnd(source, dataSpec, isNetwork)
     })
-    /** Where the time from a press to the sound goes ([TapClock]). */
-    val tapClock = TapClock { android.util.Log.i("FLACieTap", it) }
+    /** Where the time from a press to the sound goes ([TapClock]): in logcat, and for FLACie Web beside the playback problems, as the phone plays
+     *  straight from Jellyfin and the server never sees its presses (4w9). */
+    val tapClock = TapClock { android.util.Log.i("FLACieTap", it); Diag.add("tap", it) }
     private fun tapStep(s: TapClock.Step, net: Boolean = false) = tapClock.step(s, android.os.SystemClock.uptimeMillis(), net)
     /** Bytes streamed so far: until there are enough, the meter's figure is a guess, not the line ([StreamQuality.MIN_MEASURED_BYTES]). */
     private val measuredBytes = java.util.concurrent.atomic.AtomicLong()

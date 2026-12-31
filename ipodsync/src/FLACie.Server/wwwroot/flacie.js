@@ -4908,7 +4908,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, characterData: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] });
       // and once more when its covers and words have come in: measured while they rise, the letters read up to 12 px off on a slow PC (a low window, 26 Dec)
       Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; anew = true; soon(); } }); }
-    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t);
+    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t); longTitles(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
     const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
@@ -4960,6 +4960,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
     t.toggleAttribute("data-cut", songs > Math.min(rows, drawn));
   };
+  // a song's name longer than its two lines is marked, so the stylesheet can fade where it is cut (names that fit look as ever)
+  const longTitles = t => { for (const x of t.querySelectorAll(".htri-col .track-title")) x.toggleAttribute("data-long", x.scrollHeight > x.clientHeight + 4); };
   // where the words of an element end, as laid out: the covers and rows rise and turn into their places, and that is not counted
   const low = e => { let y = e.offsetHeight; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };
   // ... and where the letters themselves end: their boxes leave another 1 to 3 px under them in each column, so lines that ended together looked uneven (1280x720, 25 Dec)
@@ -5239,7 +5241,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     let x0 = null, y0 = 0, by = 0;
     const drop = () => {
       x0 = null; by = 0; el.classList.remove("held"); window.flacieGive.home(move());
-      const s = say(); if (s) delete s.dataset.will;
+      const s = say(); if (s) { delete s.dataset.will; delete s.dataset.by; }
     };
     el.addEventListener("pointerdown", (e) => { if (e.button > 0 || e.target.closest("button")) return; x0 = e.clientX; y0 = e.clientY; by = 0; });
     el.addEventListener("pointermove", (e) => {
@@ -5248,7 +5250,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       const was = by; by = Math.abs(dx) < 56 ? 0 : dx < 0 ? 1 : -1;
       // (it follows at a third of the way, then gives less and less: it stood dead at 60 px)
       const go = dx * .35, give = window.flacieGive; give.pull(move(), Math.max(-44, Math.min(44, go)) + give.at(give.past(go, -44, 44), 24));
-      const s = say(); if (s) s.dataset.will = by ? `Let go for ${by > 0 ? el.dataset.next : el.dataset.prev}` : "Slide further to change";
+      const s = say(); if (s) s.dataset.by = by > 0 ? 1 : by < 0 ? -1 : 0; if (s) s.dataset.will = by ? `Let go for ${by > 0 ? el.dataset.next : el.dataset.prev}` : "Slide further to change";
       if (by !== was && by && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
     });
     el.addEventListener("pointerup", () => { const go = x0 === null ? 0 : by; drop(); if (go) d.net.invokeMethodAsync("Step", go).catch(() => { }); });
@@ -5261,6 +5263,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     document.fonts?.ready.then(() => { for (const x of el.querySelectorAll(".dab-big, .dab-ticker")) x._key = null; words(el); });
   }
   window.flacie.dab = (el, net) => { if (!el || !el.isConnected) return; if (!el._dab) bind(el); el._dab.net = net; words(el); };
+  // a question over everything (4l9): the browser's own dialog; Escape or a press beside it is no
+  window.flacie.askOver = (d) => { if (!d || d.open) return; d.addEventListener("click", (e) => { if (e.target !== d) return; const b = d.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) d.close(); }); d.addEventListener("keydown", (e) => { if (e.key === "Escape") e.stopPropagation(); }); d.showModal(); };
   window.flacie.dabGone = (el) => { if (el && el._dab) { el._dab.size.disconnect(); el._dab = null; } };
 })();
 

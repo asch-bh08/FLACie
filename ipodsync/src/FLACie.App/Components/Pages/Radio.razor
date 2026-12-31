@@ -56,7 +56,7 @@
             else
             {
                 var now = DialNow(on);
-                <DabDial @key="kind" Stops="stops" On="@on" Start="@Under()?.Id" Playing="@(on is not null && Player.Playing)" Air="@now.Air" Words="@now.Words" Pills="@now.Pills" Facts="@now.Facts" Busy="@busy" OnTuned="Tune" />
+                <DabDial @key="kind" Stops="stops" On="@on" Start="@Under()?.Id" Playing="@(on is not null && Player.Playing)" Air="@now.Air" Words="@now.Words" Pills="@now.Pills" Facts="@now.Facts" Busy="@busy" OnTuned="Tune" Now="NowOf" Lib="Lib" />
                 <div class="tuner-now" role="status">
                     <div>
                         @if (on is null) { <b>@Lead(busy ?? Under()?.Name ?? "")<i>@Last(busy ?? Under()?.Name ?? "")</i></b> <small>@(busy is null ? "Press Play, or pick a station" : "Tuning in…")</small> }
@@ -72,10 +72,11 @@
                 <ul class="dab-list" aria-label="Stations on the dial">
                     @foreach (var x in stops)
                     {
+                        var song = x.Id == on ? null : NowOf(x.Id);
                         <li @key="x.Id"><button type="button" class="tuner-stop @(x.Id == on ? "on" : "")" data-stop="@x.Id" aria-pressed="@(x.Id == on ? "true" : "false")" @onclick="() => Pressed(x.Id)">
                             <StationPictureView Name="@x.Name" Logo="@x.Logo" />
-                            <span class="dab-row"><span class="tuner-name">@x.Name</span>@if (Sub(x) is { Length: > 0 } sub) { <small>@sub</small> }</span>
-                            @if (x.Id == on && Player.Playing) { <span class="dab-air"><i aria-hidden="true"></i>ON AIR</span> }
+                            <span class="dab-row"><span class="tuner-name">@x.Name</span>@if ((song is { } s1 ? AirCover.Words(s1) : Sub(x)) is { Length: > 0 } sub) { <small>@sub</small> }</span>
+                            @if (x.Id == on && Player.Playing) { <span class="dab-air"><i aria-hidden="true"></i>ON AIR</span> } else { <AirCover Song="song" Lib="Lib" /> }
                         </button></li>
                     }
                 </ul>
@@ -225,10 +226,19 @@
     {
         var (air, title, line) = NowLine(on);
         var (pills, facts) = kind == "dab" && (on ?? Under()?.Id) is { } id ? DabDial.Known(Known(id)) : ([], []);
-        if (on is null) return ("STOPPED", Under()?.Name ?? "", pills, facts);
+        if (on is null) return ("STOPPED", Under() is { } u && NowOf(u.Id) is { } plays ? "On air now: " + plays.Title + " – " + plays.Artist : Under()?.Name ?? "", pills, facts);
         var song = kind == "dab" ? (Player.BreakOn is not null ? Player.Current : Player.Air) : kind == "own" ? StationPlayer.For(Player).Now?.Song : Player.Current;
         var words = song is { Title.Length: > 0 } ? "On air now: " + song.Title + (song.Artist.Length > 0 ? " – " + song.Artist : "") : kind == "dab" ? "DAB radio" : title;
         return (air == "LIVE" || air == "MIX" ? (Player.Playing ? "ON AIR" : "STOPPED") : air, words, pills, facts);
+    }
+    /// <summary>What a DAB station plays now, where that can be told without opening it (4l9).</summary>
+    StationSong? NowOf(string id) => kind == "dab" ? AppHost.Radio?.PlayingNow(id) : null;
+    Timer? nowTimer; string nowShown = "";
+    void LookNow()
+    {
+        if (kind != "dab" || Session is null) return;
+        var sig = string.Join('\n', Dial().Concat(live ?? []).Select(x => AppHost.Radio?.PlayingNow(x.Id) is { } s ? s.Title + "|" + s.Artist + "|" + s.Art : ""));
+        if (sig != nowShown) { nowShown = sig; StateHasChanged(); }
     }
     Task Pressed(string id) => id == OnId() ? Task.CompletedTask : Tune(id);
     List<LiveRadio.Station> Dial()
@@ -342,6 +352,7 @@
         try { AppHost.Radio?.Warm(Session, Lib, Seeds().Select(x => x.Query)); } catch (Exception) { }
         saved = AppHost.Radio?.SavedFor(Session) ?? [];
         frequent = AppHost.Radio?.FrequentFor(Session, 10) ?? [];
+        nowTimer = new Timer(_ => { try { _ = InvokeAsync(LookNow); } catch (ObjectDisposedException) { } }, null, 3000, 5000);
         Session.Changed += SavedChanged;
         // near you: the clock's time zone first, then the browser's language (a UK PC set to US English got US stations; owner, 14 Dec)
         try { country = LiveRadio.HomeCountry(await Js.InvokeAsync<string>("flacie.deviceZone"), await Js.InvokeAsync<string>("flacie.deviceLocale")); } catch (Exception) { }
@@ -442,15 +453,15 @@
     RenderFragment Row(LiveRadio.Station st, IReadOnlyList<LiveRadio.Station> from)
     {
         var on = Station()?.Path == LiveRadio.AsTrack(st).Path;
-        var isSaved = saved.Any(x => x.Id == st.Id);
+        var isSaved = saved.Any(x => x.Id == st.Id); var song = on ? null : AppHost.Radio?.PlayingNow(st.Id);
         return @<li class="radio-row @(on ? "on" : "")">
             <button class="radio-row-btn" @onclick="() => PlayLive(st, from)" aria-label="Play @st.Name">
                 <span class="radio-logo"><StationPictureView Name="@st.Name" Logo="@st.Favicon" /></span>
                 <span class="radio-row-text">
                     <span class="radio-row-name">@st.Name</span>
-                    <span class="radio-row-sub">@string.Join(" · ", new[] { st.Country, string.Join(", ", st.Tags.Take(3)), st.Quality }.Where(x => x.Length > 0))</span>
+                    <span class="radio-row-sub">@(song is { } s2 ? AirCover.Words(s2) : string.Join(" · ", new[] { st.Country, string.Join(", ", st.Tags.Take(3)), st.Quality }.Where(x => x.Length > 0)))</span>
                 </span>
-                @if (on) { <span class="radio-live-dot" role="status">On air</span> } else { <Icon Name="play" Size="20" /> }
+                @if (on) { <span class="radio-live-dot" role="status">On air</span> } else { <AirCover Song="song" Lib="Lib" /> <Icon Name="play" Size="20" /> }
             </button>
             <button class="radio-star @(isSaved ? "on" : "")" @onclick="() => Star(st)" aria-pressed="@(isSaved ? "true" : "false")"
                     aria-label="@((isSaved ? "Remove " : "Save ") + st.Name + (isSaved ? " from your stations" : " to your stations"))">@(isSaved ? "★" : "☆")</button>
@@ -466,5 +477,5 @@
 
     // a station saved or taken off elsewhere (the player's heart): Your stations follows
     void SavedChanged() => saved = AppHost.Radio?.SavedFor(Session) ?? [];
-    public override void Dispose() { cts?.Cancel(); Session.Changed -= SavedChanged; base.Dispose(); }
+    public override void Dispose() { cts?.Cancel(); nowTimer?.Dispose(); Session.Changed -= SavedChanged; base.Dispose(); }
 }

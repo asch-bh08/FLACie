@@ -152,6 +152,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             finally
             {
                 tape.Finish();
+                if (!Received(id)) had.Quiet(id, DateTime.UtcNow);   // (nobody has it on any more: what was on is known up to here)
                 // (one left for a song is kept till then: what it holds is still heard, and the station asked again after it)
                 if (tape.LeftAt is null) foreach (var (k, v) in tapes) if (v.Tape == tape) tapes.TryRemove(new(k, v));
             }
@@ -338,12 +339,13 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         if (LiveTimeline.NoName(raw)) return;
         if (raw.Length == 0 || LiveTimeline.IsAd(raw))
         {
-            quietSince.TryAdd(id, DateTime.UtcNow);
+            quietSince.TryAdd(id, DateTime.UtcNow); had.Quiet(id, DateTime.UtcNow);
             // a break can have its event too: what it is (an advert, talk), for "Ad break" and the rest
             if (PlanetRadio.IsEventUrl(url) && !events.ContainsKey(url)) _ = Task.Run(() => EventAsync(url));
             return;
         }
         if (quietSince.TryRemove(id, out var since)) Quiets.Ended(id, (DateTime.UtcNow - since).TotalSeconds, songInQuiet.TryGetValue(id, out var by) && by >= since);
+        had.Named(id, raw, url, DateTime.UtcNow);
         if (onAir.TryGetValue(id, out var was) && was.Raw == raw) { onAir[id] = was with { At = DateTime.UtcNow }; return; }
         // a new song only when the one before was heard here moments ago: the first name at tuning in is a song already playing
         var named = DateTime.UtcNow; var changed = was.Raw is not null && named - was.At < TimeSpan.FromSeconds(60);
@@ -403,7 +405,9 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         // the stream's words, turned round when the station's network names the same song the other way (KISS sends "Title - Artist"; owner, 14 Dec)
         if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15))
             return LiveRadio.ByNetwork((v.Artist, v.Title), Network(id) is { } nw ? (nw.Artist, nw.Title) : null);
-        return Network(id) is { } n ? (n.Artist, n.Title) : null;
+        if (Network(id) is not { } n) return null;
+        NetworkNamed(id, n);
+        return (n.Artist, n.Title);
     }
     /// <summary>The catalog's own address of that cover (the phone's lock screen and notification load it).</summary>
     public string? NowArtUrl(string id)
@@ -416,6 +420,49 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     }
     /// <summary>The cover of the song on air (an /art key); null until found.</summary>
     public string? NowArt(string id) => NowArtUrl(id) is { } u ? Art.ExternalKey(u) : null;
+
+    // ---- what each station plays, for whoever is choosing one, and what it had on (4l9) ----
+    readonly StationHistory had = new();
+    bool Received(string id) => tapes.Any(x => x.Key.Id == id && !x.Value.Tape.Done);
+    // a name that is a song: with an artist, and not what the network calls a jingle, talk or an advert
+    StationSong? AsSong(StationHistory.Entry e, DateTime now)
+    {
+        if (e.Url.Length > 0 && events.TryGetValue(e.Url, out var ev) && LiveTimeline.Kind(ev?.Type ?? "") is not ("" or "song")) return null;
+        var (artist, title, art) = Song(e.Raw);
+        return artist.Length == 0 || title.Length == 0 ? null : new(artist, title, art is { Length: > 0 } u ? Art.ExternalKey(u) : null, e.Open ? 0 : (int)Math.Max(0, (now - e.Until).TotalMinutes));
+    }
+    StationSong? OfNetwork(string id) => Network(id) is { Artist.Length: > 0, Title.Length: > 0 } n ? new(n.Artist, n.Title, n.Image.Length > 0 ? Art.ExternalKey(n.Image) : null) : null;
+    // a station heard whose stream names nothing: its network's list says what it has on, so that is what it had on later
+    void NetworkNamed(string id, PlanetRadio.Song n)
+    {
+        if (n.Artist.Length == 0 || n.Title.Length == 0) return;
+        var raw = n.Artist + " - " + n.Title;
+        oriented.TryAdd(raw, (n.Artist, n.Title, n.Image.Length > 0 ? n.Image : null));
+        had.Named(id, raw, "", DateTime.UtcNow, live: false);
+    }
+    /// <summary>What a station plays now, told without opening it: someone here has it on, or its network lists it. Null for every other one.</summary>
+    public StationSong? PlayingNow(string id)
+    {
+        if (!Received(id)) return OfNetwork(id);
+        if (had.On(id) is { } on) return AsSong(on, DateTime.UtcNow);
+        return quietSince.ContainsKey(id) ? null : OfNetwork(id);   // (its adverts: the list is a minute behind and still has the song before them)
+    }
+    /// <summary>What [player]'s station had on before what it hears at [pos], the latest first, each song once.</summary>
+    public IReadOnlyList<StationSong> WasOn(UserSession s, string id, string player, double pos)
+    {
+        var now = DateTime.UtcNow; var heard = now;
+        // the player is behind what has come in: a song it has not got to the end of is not over for it
+        if (tapes.TryGetValue((s.Id, id, player), out var t)) heard = now.AddSeconds(-Math.Max(0, t.Tape.Secs - (t.Tape.LeftAt ?? t.Began + pos)));
+        var on = Heard(s.Id, id, player, t.Tape?.LeftAt is { } left ? left - t.Began : pos)?.Song;
+        var list = new List<StationSong>();
+        foreach (var e in had.Was(id, heard, now))
+        {
+            if (AsSong(e, now) is not { } x || LiveRadio.SameSong((x.Artist, x.Title), on) || list.Any(y => LiveRadio.SameSong((x.Artist, x.Title), (y.Artist, y.Title)))) continue;
+            list.Add(x);
+            if (list.Count == 8) break;
+        }
+        return list;
+    }
 
     // the network's list of every station's song on air (one answer for all of them), asked at most every 30 s and only while someone asks
     (DateTime At, IReadOnlyList<PlanetRadio.Station> List) planet = (DateTime.MinValue, []);
@@ -521,6 +568,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     }
 
     /// <summary>GET /api/radio/live?country&amp;tag&amp;q (the stations, for the phone); GET /api/radio/live/{id} (a station's sound, through this server).</summary>
+    static object Told(StationSong x) => new { artist = x.Artist, title = x.Title, art = x.Art is { } k ? "/art/" + k : null, artUrl = x.Art is { } u ? Art.ExternalUrl(u) : null, ago = x.Ago };
     public static void Map(WebApplication app)
     {
         // a country's regions for local radio, and which one a place is in (for the phone; the place is not kept)
@@ -563,6 +611,13 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 return Results.Json(new { artist = h.Artist, title = h.Title, art = h.Art is { } hk ? "/art/" + hk : null, artUrl = h.Art is { } hu ? Art.ExternalUrl(hu) : null, on = h.On == "live" ? "talk" : h.On, songAt = h.SongAt, quietAt = h.QuietFrom, adNext = h.AdNext, nextAt = h.NextAt, wait = radio.AdWait(id) });
             return (pos is null or >= RadioService.FirstWordSecs) && radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title, art = radio.NowArt(id) is { } k ? "/art/" + k : null, artUrl = radio.NowArtUrl(id) }) : Results.NoContent();
         });
+        // what these stations play now (4l9), those that can be told without opening one; the others are left out
+        app.MapGet("/api/radio/playing", async (HttpContext ctx, string? ids, SessionStore store, JellyfinClient jf, RadioService radio) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is null ? Results.Unauthorized() : Results.Json((ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Distinct().Take(80)
+                .Select(x => (Id: x, On: radio.PlayingNow(x))).Where(x => x.On is not null).ToDictionary(x => x.Id, x => Told(x.On!))));
+        // what the player's station had on before what it hears now, the latest first
+        app.MapGet("/api/radio/live/{id}/was", async (HttpContext ctx, string id, string? p, double? pos, SessionStore store, JellyfinClient jf, RadioService radio) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : Results.Json(radio.WasOn(who, id, p ?? "", pos is { } at && double.IsFinite(at) ? at : 0).Select(Told)));
         // the phone's ad break: the DJ's words over it and for the way back, with their clips (asked for now, so they are ready when the break is heard)
         app.MapGet("/api/radio/live/{id}/break", async (HttpContext ctx, string id, string? title, string? artist, SessionStore store, JellyfinClient jf, RadioService radio) =>
         {

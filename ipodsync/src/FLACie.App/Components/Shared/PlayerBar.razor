@@ -382,6 +382,14 @@
     static string IdOf(Track station) => Uri.UnescapeDataString(station.Path[LiveRadio.Prefix.Length..]);
     void AdBreak(Track? cur, LiveHeard? h)
     {
+        AdBreakNow(cur, h);
+        // your songs over the adverts, for Up next (4l9): the one on and the one after it, else the one that is about to go on
+        if (coverReturn is not null && coverSong is { } on && cur?.Path == on.Path) Player.SetOver((coverNext ?? (musicBack ? null : coverAhead)) is { } second ? [on, second] : [on]);
+        else Player.SetOver(cur is not null && LiveRadio.IsLive(cur) && (coverSoon ?? coverPlan?.Song) is { } soon ? [soon] : []);
+    }
+    Track? coverAhead, coverSoon;   // (the second song, when the break is to last beyond the first; the first one while the DJ speaks)
+    void AdBreakNow(Track? cur, LiveHeard? h)
+    {
         if (coverReturn is { } back && cur?.Path == back.Path && Player.Playing)
         {
             coverReturn = null; coverSong = coverNext = null;
@@ -423,7 +431,7 @@
         // a little behind the station already (the last break's song ran over it): these adverts may be past, and its next song waiting
         if (kept && AppHost.Radio?.BreakNow(Session, id, Player.LiveKey) is { Over: true }) { coverPlan = null; coverReturn = cur; musicBack = true; _ = Reload(cur); return; }
         if (coverPlan is not { } plan) return;
-        coverPlan = null; stillOn = false;
+        coverPlan = null; stillOn = false; coverAhead = null; coverSoon = plan.Song;
         covered.Add(Matching.MatchKey(plan.Song)); hadCover = plan.Song;
         _ = Task.Run(async () =>
         {
@@ -432,6 +440,7 @@
             try { if (plan.Url is { } url) await PageJs.InvokeAsync<bool>("flacie.djLine", TimeSpan.FromSeconds(30), url, 6000); } catch (Exception) { }
             await InvokeAsync(async () =>
             {
+                coverSoon = null;
                 if (Player.Current?.Path != cur.Path || !Player.Playing) return;
                 coverReturn = cur; coverSong = plan.Song; coverNext = null; shortened = false; breakContext = Player.Context;
                 Player.PlayNext(cur);
@@ -467,8 +476,11 @@
             if (now) _ = Player.Next();
             else if (to is { } t) _ = InvokeAsync(async () => { try { await PageJs.InvokeVoidAsync("flacie.cutTo", t); } catch (Exception) { } });
         }
-        else if (!b.Over && left < 6 && coverNext is null && Shared(station, PickCover(station, 90), song) is { } more)
+        // time for a second one, as this station's breaks usually go: chosen now, so Up next can say it
+        else if (!b.Over && coverNext is null && coverAhead is null && left >= 6 && left + 45 < (AppHost.Radio?.UsualBreak(IdOf(station)) ?? 210) - b.Length) coverAhead = Shared(station, PickCover(station, 90), song);
+        else if (!b.Over && left < 6 && coverNext is null && Shared(station, coverAhead ?? PickCover(station, 90), song) is { } more)
         {
+            coverAhead = null;
             coverNext = hadCover = more; covered.Add(Matching.MatchKey(more));
             Player.PlayNext(more);
             // (no pop-up: the cover, the bar and Up next say it, and it lay over the buttons)

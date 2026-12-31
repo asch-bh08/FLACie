@@ -1966,7 +1966,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // Next presses still settling belong to the old queue: they would land in the middle of this one (the car's Next then a playlist)
         dropBurst()
         // a new queue: the DJ's "this queue" switch goes back to untouched, and nothing from the old queue is said
-        this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); putBack.clear(); pressed.clear(); queueGen++
+        this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); putBack.clear(); this.pressed.clear(); queueGen++
         if (shuffle != null) { prefs.shuffle = shuffle; applyModes() }
         val gen = queueGen
         // on a weak line or none, what is on the phone plays first (owner, 9 Dec: "…" played songs that weren't downloaded, which then
@@ -2343,6 +2343,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** The station whose adverts the playing song covers, while it does: every screen says so (owner, 17 Dec, 1y0: "…"); [breakEnding]: its music is back. */
     val breakOn: Track? get() = adBreak.back?.takeIf { adBreakGen == queueGen && current?.let(LiveRadio::isLive) != true }
     val breakEnding: Boolean get() = adBreak.ending
+    /** Your songs over this station's adverts, for Up next (4l9): on now, or ready for the break. */
+    val overAdverts: List<Track> get() = if (breakOn != null || adBreak.plan?.station?.path == current?.path) adBreak.over else emptyList()
+    /** The station heard, or left for its adverts: its id, this phone's name there, and the seconds into its stream. */
+    fun stationHeard(): Triple<String, String, Double>? = (breakOn ?: current?.takeIf(LiveRadio::isLive))?.let { LiveRadio.idOf(it.path) }?.let { Triple(it, liveKey, exo.currentPosition / 1000.0) }
     /** Back to the station now, adverts or not. */
     fun backToRadio() { val st = breakOn ?: return; stationNext(st); exo.seekTo(exo.currentMediaItemIndex + 1, 0L); exo.playWhenReady = true }
     private fun stationNext(station: Track) {

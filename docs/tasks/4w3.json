@@ -28,12 +28,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "Layout check of the album page at every width 300 to 2000: nothing new; pictures at 1440, 390 and 320 whole",
-   "phone": null
+   "phone": "PhoneFitTest, every size from 320x569 with doubled text to a tablet on its side, green 31 Dec 19:55: album, also with nothing in it"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at an album page at 1440, 390 and 320 on 31 Dec: colours from its cover, one label per song",
    "phone": "S10, beta 149.125, 31 Dec 19:30: album of 19 songs looked at, top and scrolled"
   }
- ]
+ ],
+ "done": true
 }

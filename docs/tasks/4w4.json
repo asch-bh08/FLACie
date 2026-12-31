@@ -13,12 +13,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "1z-talk-bar.spec.ts: 1900 to 320 wide",
-   "phone": null
+   "phone": "PhoneFitTest, every size from 320x569 with doubled text to a tablet on its side, green 31 Dec 19:55: Now Playing with the talk box open"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at the words in the bar at 1440, 1000, 390 and 320, 31 Dec (with 4v2)",
    "phone": "S10 film, 31 Dec"
   }
- ]
+ ],
+ "done": true
 }

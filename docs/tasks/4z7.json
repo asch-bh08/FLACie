@@ -18,12 +18,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "held while dragged past the end at 320, 390, 768 and 1920, 31 Dec: nothing sideways, nothing under the player, back to its place",
-   "phone": null
+   "phone": "PhoneFitTest, every size from 320x569 with doubled text to a tablet on its side, green 31 Dec 19:55: home, lists, player, radio"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "held while dragged past the end at 320, 390, 768 and 1920, 31 Dec: nothing sideways, nothing under the player, back to its place; the eight pictures looked at",
    "phone": "S10, beta 149.125, 31 Dec 19:27: the held and let-go pictures looked at"
   }
- ]
+ ],
+ "done": true
 }

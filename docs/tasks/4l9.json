@@ -28,12 +28,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "local test 31 Dec 12:20 on cd47cb408, pictures at 320, 360, 390 and 1440 looked at: nothing cut",
-   "phone": null
+   "phone": "Tuner walk on the emulator at 320 with big text, run 52985165663: Home, Radio and the player"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "local test 31 Dec 12:20 on cd47cb408, pictures at 320, 360, 390 and 1440 looked at",
    "phone": "S10, beta 149.125, 31 Dec 19:20: dial, Up next, the question and the held dial looked at"
   }
- ]
+ ],
+ "done": true
 }

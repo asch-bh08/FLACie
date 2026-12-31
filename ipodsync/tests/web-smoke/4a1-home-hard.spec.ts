@@ -127,7 +127,7 @@ test('a random pick: one click shows it and plays nothing, a double click plays 
 });
 
 test('whatever is dealt, the random picks end level with the block, on a small laptop too', async ({ page }) => {
-  test.setTimeout(120_000); await page.setViewportSize({ width: 1440, height: 900 }); await open(page); const bad: string[] = [], low: string[] = [];   // (low: about one deal in thirty is a row of words too tall at 1280x720, before and after 31 Dec; its repair is on the list, more than that is a new fault)
+  test.setTimeout(120_000); await page.setViewportSize({ width: 1440, height: 900 }); await open(page); const bad: string[] = [], low: string[] = [];   // (low: about one deal in thirty is a row of words too tall at 1280x720, measured 31 Dec; its repair is on the list, more than that is a new fault)
   for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h });
     for (let i = 0; i < 6; i++) {

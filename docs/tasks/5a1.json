@@ -8,7 +8,7 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "release's layout check 31 Dec: every page at every width 300 to 2000, two heights, every player state, 0 new problems",
-   "phone": null
+   "phone": "Layout walk on the emulator, 31 Dec: green at every size, big text and wide"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

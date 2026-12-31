@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "Each fault of 4y1 to 4z4 has a check that finds it",
-   "web": null,
-   "phone": null
+   "web": "Every fault has its check: 4z5-seen-first, 4n1, 4x6, 2d1, 1z-row-label, 4v0-radio-home, 1z-talk-bar and the unit tests; all green in the full round of 31 Dec",
+   "phone": "Every fault has its check: 4z5-seen-first, 4n1, 4x6, 2d1, 1z-row-label, 4v0-radio-home, 1z-talk-bar and the unit tests; all green in the full round of 31 Dec"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "The release's layout check, 31 Dec: 0 new problems at every width",
+   "phone": "Layout walk on the emulator, 31 Dec: green at every size, big text and wide"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

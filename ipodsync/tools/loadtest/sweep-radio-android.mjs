@@ -238,7 +238,7 @@ async function main() {
       check('S10: on radio, Add to playlist is for the song on air', sheet.includes(B.title) && !sheet.some((w) => STATION.test(w)) && sheet.some((w) => /^New playlist/.test(w)), sheet.slice(0, 14).join(' | '));
       const np = u.find((x) => /^New playlist/.test(label(x)));
       if (np) { tapNode(np); await sleep(1200); typeText('SweepS10'); await sleep(800);
-        const v = await dumpSure(); const c = v.find((x) => label(x) === 'Create'); if (c) tapNode(c); await sleep(900);
+        const v = await dumpSure(); const c = v.find((x) => label(x) === 'Create'); if (c) tapNode(c); await sleep(250);
         const w = await dumpSure(); snapAt('s10-added'); const said = w.map(label).find((x) => /^Added /.test(x));
         check('S10: ...and the new playlist gets that song, not the station', !!said && said.includes(B.title) && !STATION.test(said), said ?? w.map(label).filter(Boolean).slice(0, 12).join(' | ')); }
     } }

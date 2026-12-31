@@ -4104,7 +4104,7 @@ addEventListener("dragstart", (e) => {
     for (const el of d.items) { el.style.width = d.cd + "px"; el.style.height = d.cd + "px"; }
     d.stage.style.setProperty("--odial-s", d.S + "px");
     d.stage.style.setProperty("--odial-top", y0.toFixed(1) + "px");
-    d.dirty = true;
+    d.dirty = true; start();
   }
   // (fuller than a circle: the covers go round the big one's corners)
   const bend = (v) => Math.sign(v) * Math.pow(Math.abs(v) < 1e-9 ? 0 : Math.abs(v), .55);
@@ -4120,10 +4120,10 @@ addEventListener("dragstart", (e) => {
     });
   }
   const idx = (d) => ((Math.round(d.p) % d.n) + d.n) % d.n;
-  function goTo(d, k) { if (!d.n) return; d.v = 0; d.target = Math.round(d.p + wrap(k - d.p, d.n)); d.idle = performance.now(); }
+  function goTo(d, k) { if (!d.n) return; d.v = 0; d.target = Math.round(d.p + wrap(k - d.p, d.n)); d.idle = performance.now(); start(); }
   let last = performance.now(), running = false;
   function frame(t) {
-    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; let moves = false;
     for (const d of [...dials]) {
       if (!d.stage.isConnected) { dials.delete(d); continue; }
       if (d.drag) { /* the pointer has it */ }
@@ -4143,10 +4143,12 @@ addEventListener("dragstart", (e) => {
       }
       // (no drift on its own any more: owner, 6 Dec, of the phone's: "…"; the web does the same)
       if (d.dirty) { d.dirty = false; draw(d); }
+      moves ||= !!(d.spin || d.target != null || d.v);
     }
-    if (dials.size) requestAnimationFrame(frame); else running = false;
+    // (only while a dial turns: it ran 60 times a second for as long as Home was open, 4t4)
+    if (moves) requestAnimationFrame(frame); else running = false;
   }
-  function start() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+  function start() { if (!running) { running = true; last = performance.now() - 16; requestAnimationFrame(frame); } }
   function bind(stage, net, at) {
     const d = { stage, net, p: at, v: 0, target: null, idle: performance.now(), drag: null, visible: true, tell: false };
     stage._odial = d; dials.add(d); lay(d); draw(d); start();
@@ -4195,7 +4197,7 @@ addEventListener("dragstart", (e) => {
       // circle sprang from one side to the other under the finger; 3o4)
       if (Math.abs(other) > Math.abs(by) && other * by >= 0) { st.round = !st.round; st.p0 += other - by; d.p = st.p0 - other; }
       else d.p = st.p0 - by;
-      d.dirty = true;
+      d.dirty = true; start();
       st.samples.push([performance.now(), d.p]); if (st.samples.length > 6) st.samples.shift();
       if (Math.round(d.p) !== before && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
     });
@@ -4212,7 +4214,7 @@ addEventListener("dragstart", (e) => {
       if (a && b && b[0] > a[0]) v = (b[1] - a[1]) / ((b[0] - a[0]) / 1000);
       d.v = still() ? 0 : Math.max(-9, Math.min(9, v));
       if (Math.abs(d.v) < .9) { d.v = 0; d.target = Math.round(d.p); }
-      d.tell = true; d.idle = performance.now();
+      d.tell = true; d.idle = performance.now(); start();
     };
     stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
     // a drag is not a click: the cover under the pointer at its end is not picked
@@ -4915,13 +4917,17 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     left = look(t);
   };
   // what the fitting goes by and what it wrote: the window, every part of the block with its place and size, and where the next row's heading stands
+  // (not a song's menu, which hangs in the block but takes no room in it: opened and closed, it had the columns laid out again five times, 60 to 75 ms each. And the
+  // place on the page, not in whatever holds it: a row that moves, or has a menu open, holds its own words for that while and nothing had moved, 4t4)
   const look = t => {
-    const head = [...document.querySelectorAll(".home-hero ~ .shelf .shelf-head")].find(x => x.offsetParent), out = [innerWidth, innerHeight, Math.round(t.getBoundingClientRect().top + window.scrollY), t.textContent, head, head?.offsetTop, head?.offsetHeight];
-    for (const x of [t, ...t.getElementsByTagName("*")]) out.push(x, x.offsetTop, x.offsetWidth, x.offsetHeight, x.className?.baseVal ?? x.className, x.hasAttribute("data-over"));
+    const open = [...t.querySelectorAll(".menu, .m-ghost")], tops = new Map(), top = x => { if (!x) return 0; let y = tops.get(x); if (y === undefined) tops.set(x, y = (x.offsetTop ?? 0) + top(x.offsetParent) + (x.offsetParent?.clientTop ?? 0)); return y; };
+    const words = open.reduce((w, m) => w.replace(m.textContent, ""), t.textContent), parts = [t, ...t.getElementsByTagName("*")].filter(x => !open.some(m => m.contains(x)));
+    const head = [...document.querySelectorAll(".home-hero ~ .shelf .shelf-head")].find(x => x.offsetParent), out = [innerWidth, innerHeight, Math.round(t.getBoundingClientRect().top + window.scrollY), words, head, [top(head)], head?.offsetHeight];
+    for (const x of parts) out.push(x, [top(x)], x.offsetWidth, x.offsetHeight, x.className?.baseVal ?? x.className, x.hasAttribute("data-over"));
     for (const x of [t, ...t.querySelectorAll("ol.tracks, .htri-tiles")]) out.push(x.getAttribute("style"));
     return out;
   };
-  const same = t => { const now = look(t); return !!left && now.length === left.length && now.every((v, i) => v === left[i]); };
+  const same = t => { const now = look(t); return !!left && now.length === left.length && now.every((v, i) => v === left[i] || Array.isArray(v) && Array.isArray(left[i]) && Math.abs(v[0] - left[i][0]) <= 1); };   // (a place is a sum of rounded ones: a pixel either way is the same)
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
   let left = null, anew = false;   // (left: how the last fitting left the block; anew: its covers and words have come in, or the letters: once more whatever it looks like)

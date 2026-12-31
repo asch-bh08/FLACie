@@ -65,6 +65,7 @@ export const SCREENS = [
   [/\/(Offline\w*|Download\w*|SmartDownload|OnPhone|DownloadsView)\.kt$|\/library\/offline\//, 'offline pages'],
   [/\/(SignalUi|Signal|WeakSignal|NextBuffer|StreamQuality|LosslessSwap|WebRetry|SyncRetry)\.kt$/, 'weak offline'],
   [/\/player\/(LoginUi|JellyfinMark|JellyfinSetup|IpodPicker)\.kt$|\/library\/Jellyfin(Auth|Discovery)\.kt$/, 'signin-steps first-tap first-songs'],
+  [/\/library\/(AccountSync|JellyfinGate|JellyfinNet)\.kt$/, 'signin-away signin-steps smoke'],
   [/\/(AccountUi|AccountCatcher|PermissionUi|PermissionPlan)\.kt$/, 'night phone-bits'],
   [/\/player\/SettingsUi\.kt$/, 'offline night a11y'],
   [/\/playback\/(CarActions|CarRadio|PlaybackService)\.kt$/, 'radio-places car'],   // the buttons on the notification

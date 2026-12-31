@@ -92,7 +92,7 @@ class AccountSync(private val app: App) {
                 val (ec, et) = http("GET", "$base/QuickConnect/Enabled", null, null, pressed = true)
                 if (ec !in 200..299) throw IOException("Can't reach server (HTTP $ec)")
                 if (!et.trim().equals("true", true)) throw IOException("Quick Connect is turned off on this server. Sign in with a password instead.")
-                val (ic, it) = http("POST", "$base/QuickConnect/Initiate", null, null)
+                val (ic, it) = http("POST", "$base/QuickConnect/Initiate", null, null, pressed = true)
                 if (ic !in 200..299) throw IOException("HTTP $ic")
                 val init = JSONObject(it)
                 val secret = init.getString("Secret")

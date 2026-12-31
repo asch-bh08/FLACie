@@ -111,7 +111,7 @@ async function main() {
   // The dial (4l9): a display with the station's name and ON AIR or STOPPED, keys "Preset n: ..", arrows "Station up: .." and "Station down: ..". A swipe over the display changes station.
   const WORD = /^(ON AIR|AD BREAK|MUSIC.S BACK|STOPPED)$/;
   const airY = () => (dump() ?? []).filter((x) => WORD.test(label(x))).sort((a, b) => a.cy - b.cy)[0]?.cy ?? 900;
-  const onRadio = (n) => has(n, 'Mixes') && has(n, 'Live stations') && (n ?? []).some((x) => /^(Station up: |Preset 1: )|^(ON AIR|STOPPED)$/.test(label(x)));
+  const onRadio = (n) => has(n, 'Mixes') && has(n, 'Live stations') && (n ?? []).some((x) => /^(Station up: |Preset 1: |On air now: |Real stations with presenters)|^(ON AIR|STOPPED)$/.test(label(x)));
   const down = () => drag(60, 1600, 60, 900);
 
   // Home: Radio is there before anything was played, and nothing plays by looking

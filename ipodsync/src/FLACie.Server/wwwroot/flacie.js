@@ -5007,15 +5007,19 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     // while enough others were dealt. The same when such a name leaves one row only, with a hole under it
     const hole = () => { const t = all.filter(x => !x.hasAttribute("data-over")); return h - Math.max(...t.map(x => x.offsetTop + x.offsetHeight)) + t[0].offsetTop; };
     let all = every, over = layout(tiles, all, h);
-    for (let i = 0; i < 4 && (over > 16 || hole() > 8) && all.length > 6; i++) {
+    for (let i = 0; i < 6 && (over > 16 || hole() > 8) && all.length > 6; i++) {
       // (the row after the last one shown counts too: a long name just there is what kept that row out, and taking a shown one away left the hole, 23 Dec)
-      const near = all.slice(0, shown.n + shown.c), tallest = near.reduce((a, b) => shown.tall.get(b) > shown.tall.get(a) ? b : a);
+      const near = all.slice(0, shown.n + shown.c);
+      // (a block that grew: the line under a name is cut to one line anyway, so only the names count. Going by the whole height it took away picks that would have been as
+      // low as any, left two names of two lines in rows of their own, and the next heading stood 14 to 36 px in the window, 5a6)
+      const high = shown.over ? shown.names : shown.tall, tallest = near.reduce((a, b) => high.get(b) > high.get(a) ? b : a);
+      if (shown.over && hole() <= 8 && near.slice(0, shown.n).every(x => high.get(x) < 20)) break;   // (nothing left to win)
       all = all.filter(x => x !== tallest); over = layout(tiles, all, h);
       for (const x of every) if (!all.includes(x)) x.setAttribute("data-over", "");
     }
     return extra = over;
   };
-  let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick is at that width
+  let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick and its name are at that width
   const layout = (tiles, all, h) => {
     const w = tiles.clientWidth;
     for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
@@ -5024,13 +5028,13 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const most = Math.max(2, Math.floor((w + 12) / 132));
     for (let c = Math.min(3, most); c <= most; c++) {   // (a third column only where every cover stays 120 px or more: at 95 px they were small in a big room, 4v0; where three fit there are never only two, 5a2)
       tiles.style.setProperty("--cols", c);
-      const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
+      const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]])), names = new Map(all.map(x => [x, x.querySelector(".htri-tile-title")?.offsetHeight ?? 0]));
       for (let r = 1, used = 0; r * c <= all.length; r++) {
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
         // too tall: the block grows by what is missing. The covers were made smaller than their columns, down to 92 px with 55 between them (4m6, 26 Dec)
         const spare = h - used, over = Math.max(0, -spare);
         const cost = (spare < 0 ? over : r === 1 ? spare * 4 :   /* one row over a hole is the last choice (1280x720, 4v0) */ wider(spare / (r - 1))) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
-        if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over };
+        if (!best || cost < best.cost - 2) best = { c, tall: each, names, n: r * c, cost, over };
         if (spare < 0) break;
       }
     }

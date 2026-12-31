@@ -4849,7 +4849,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] });
       // and once more when its covers and words have come in: measured while they rise, the letters read up to 12 px off on a slow PC (a low window, 26 Dec)
       Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; soon(); } }); }
-    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t);
+    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
     const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
@@ -4885,7 +4885,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       more.style.setProperty("--row", r + "px"); [...more.children].forEach((x, i) => x.toggleAttribute("data-over", i >= n));
       t.setAttribute("data-rest", ""); return r;
     };
-    if (!ol) { t.removeAttribute("data-cut"); if (wide && more) { const box = more.closest(".htri-sel"), above = more.parentElement.previousElementSibling; fill(box.clientHeight - (above ? above.offsetTop + above.offsetHeight - (above.offsetParent === box ? 0 : box.offsetTop) : 0), 0); } return; }   // (an empty list, or a song with nothing after it)
+    if (!ol) { const st = t.querySelector(".htri-radio-rows"); t.toggleAttribute("data-cut", !!st && [...st.children].some(x => !x.offsetHeight || x.offsetLeft > st.offsetLeft + st.clientWidth - 8)); if (wide && more) { const box = more.closest(".htri-sel"), above = more.parentElement.previousElementSibling; fill(box.clientHeight - (above ? above.offsetTop + above.offsetHeight - (above.offsetParent === box ? 0 : box.offsetTop) : 0), 0); } return; }   // (an empty list, or a song with nothing after it)
     if (wide && !whole) { const high = ol.clientHeight; rows = Math.max(1, Math.floor(high / 54)); row = songs >= rows ? Math.min(68, Math.floor(high / rows * 100) / 100) : fill(high, songs) || Math.min(84, Math.floor(high / songs * 100) / 100); }
     ol.style.setProperty("--row", row + "px");
     [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
@@ -4973,6 +4973,16 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     return Math.max(0, end - first - h);
   };
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
+  // a narrow window (4y8): the half circle scrolled away stands at the top as a small row, as long as the songs of the pick are there
+  let looks = null, looked = null; const gone = new Map();
+  const strip = t => {
+    const ring = t.querySelector(".htri-spin"), list = t.querySelector(".htri-mid"), key = innerWidth <= 760 && ring && list ? ring : null; if (looked === key && (!key || gone.has(list))) return;
+    looks?.disconnect(); gone.clear(); looked = key; t.removeAttribute("data-strip"); if (!key) return;
+    const top = parseFloat(getComputedStyle(t.querySelector(".htri-strip") ?? t).top) || 64;
+    looks = new IntersectionObserver(all => { for (const e of all) gone.set(e.target, !e.isIntersecting && e.boundingClientRect.top < top); t.toggleAttribute("data-strip", gone.get(ring) === true && gone.get(list) === false); }, { rootMargin: `-${Math.round(top + 40)}px 0px 100000px 0px` });
+    gone.set(list, false); looks.observe(ring); looks.observe(list);
+  };
+  document.addEventListener("click", e => { if (e.target.closest?.(".htri-strip .on")) window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); });
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
   window.flacie && (window.flacie.homeLevel = soon);   // Home.razor, once it is drawn: the block can be put in again without the page changing size
   window.addEventListener("resize", soon);

@@ -1191,7 +1191,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @keyframes htri-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
 :root.pref-calm :is(.htri-sel, .htri-sel-text) { animation: none; }
 /* (the title keeps room round it: the cover behind fades out there, 3z7) */
-.htri-sel-text { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; width: 100%; padding: 14px 0 6px; text-align: center; animation: htri-in .45s var(--m-ease) backwards; }
+.htri-sel-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; flex: 1; text-align: left; animation: htri-in .45s var(--m-ease) backwards; }
 .htri-kind { color: var(--accent-text, var(--accent)); }   /* after the name, in the same line: no small words above big ones */
 .htri-title { margin: 0; max-width: 100%; font: 400 clamp(28px, 2.1vw, 34px)/1.08 var(--serif, serif); overflow-wrap: anywhere; text-wrap: balance; }
 .htri-sel-text small { font-size: 14px; color: var(--dim); overflow-wrap: anywhere; }
@@ -1252,11 +1252,12 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .home-hero ~ .shelf:not(.shelf ~ .shelf) { margin-top: 26px; }
   .htri-mid { height: calc(var(--h) - var(--trim, 0px) + var(--sink, 0px)); margin-bottom: calc(var(--past, 0px) - var(--sink, 0px)); }   /* (--sink: the last song's words end on the line, the rest of its row under it, 4i0; --past: what of that the gap to the next row has no room for) */
   .home-tri.whole .htri-mid { height: auto; min-height: var(--h); margin-bottom: 0; }
+  .home-tri.whole .htri-dial { position: sticky; top: calc(var(--top, 64px) + 24px); align-self: start; height: var(--h); }   /* (4y8: the list grows, the half circle stays beside it) */
   .htri-sel { height: 100%; }
   .htri-sel > :not(ol) { flex: none; }
   .htri-sel > ol.tracks { flex: 1 1 0; min-height: 0; overflow: visible; }
   .home-tri.whole .htri-sel > ol.tracks { flex: none; }
-  .htri-sel-text { padding: 0; gap: 4px; } .htri-sel-text .htri-title { font-size: clamp(24px, 1.9vw, 32px); }   /* (4i5: over its buttons, in the middle, as on the phone) */
+  .htri-sel-text .htri-title { font-size: clamp(24px, 1.9vw, 32px); }   /* (4i5: over its buttons, in the middle, as on the phone) */
   .htri-acts { justify-content: flex-start; margin-left: -6px; width: calc(100% + 6px); }
   .htri-grid { grid-column: 1 / -1; }
   .htri-tiles { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); align-content: space-between; }
@@ -1308,10 +1309,9 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .home-tri[data-rest]:not(.whole) .htri-sel > ol.tracks { flex: none; }
   .htri-rest .htri-list-head { display: flex; align-items: center; height: 44px; margin: 0; }
 }
-.htri-list-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: -10px; }
-.htri-list-bar .htri-list-head { margin: 0; }
+.htri-list-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .htri-none { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
-.htri-all { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent-text, var(--accent)); font: 600 13px var(--k-sans, system-ui, sans-serif); cursor: pointer; }
+.htri-all { flex: none; white-space: nowrap; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent-text, var(--accent)); font: 600 13px var(--k-sans, system-ui, sans-serif); cursor: pointer; }
 .home-tri:not([data-cut]):not(.whole) .htri-all { display: none; }
 .htri-all:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 8px; }
 
@@ -1402,12 +1402,22 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (hover: hover) { .htri-grid-head .k-btn-sm:hover { color: var(--ink); } }
 @media (min-width: 761px) {
   .htri-acts { gap: 6px; margin: 10px 0 0; width: 100%; }
-  .htri-acts .htri-queue-btn { display: none; }   /* (Show all, and the player's own) */
   /* 4e8: the picked one's buttons stand in one row under the half circle; beside it only its name and its songs */
-  .htri-sel-text .htri-acts { display: none; }
   .htri-acts.under { align-items: center; justify-content: center; margin-top: 8px; } .htri-acts.under .ocap-act > span { display: none; }
 }
-@media (max-width: 760px) { .htri-acts.under { display: none; } }
+@media (max-width: 760px) { .htri-acts.under { align-items: center; justify-content: center; margin: 0; } .htri-acts.under .ocap-act > span { display: none; } }
+/* 4y8: a narrow window has the half circle over the songs; scrolled away it is a small row at the top, under the search */
+.htri-strip { display: none; }
+@media (max-width: 760px) {
+  .htri-strip { display: flex; justify-content: center; align-items: center; gap: 8px; position: fixed; z-index: 30; left: 0; right: 0; top: var(--top, 64px); height: 68px; background: color-mix(in srgb, var(--bg, #0b0c10) 94%, transparent);
+    opacity: 0; visibility: hidden; transform: translateY(-10px); transition: opacity .18s, transform .18s, visibility 0s .18s; }
+  .home-tri[data-strip] .htri-strip { opacity: 1; visibility: visible; transform: none; transition: opacity .18s, transform .18s; }
+  .htri-strip button { flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 10px; background: none; overflow: hidden; cursor: pointer; }
+  .htri-strip button.on { width: 58px; height: 58px; box-shadow: 0 0 0 2px var(--accent); }
+  .htri-strip :is(.cover, .lib-mosaic) { width: 100% !important; height: 100% !important; border-radius: inherit; } .htri-strip .cover img { width: 100% !important; height: 100% !important; object-fit: cover; }
+  .htri-strip button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .htri-strip { transition: none !important; } }
 /* 4p0 (27 Dec): on a PC the half circle stands in the middle of the window, over the bar's Play, with the side menu open or shut. The page starts beside the
    menu, so its own middle is half a menu too far right; the bar's Play is 2 px left of the window's middle (12 where its right side needs the room). The half
    circle gives way until two picks fit beside it; under 1280 px they stand below, and the songs alone beside it */
@@ -1427,44 +1437,21 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .htri-col .track:not(:hover, :focus-within) > .icon-btn:not(.on, [aria-pressed="true"], [aria-expanded="true"]) { opacity: .6; }
 }
 
-/* ==== Home's top in a narrow window (23 Dec, 4a1), as the phone's: Play is on the big cover, so only the songs and Shuffle, either side of the name; two
-   short songs, the rest behind the songs button with the other ways (Spin, See all, Playing now); the random picks are one row, so Home's rows come sooner */
+/* ==== Home's top in a narrow window (23 Dec, 4a1; 4y8), as the phone's: Play is on the big cover, the quiet buttons under it, then the name of what is picked over
+   two short songs, the rest behind Show all; the random picks are one row, so Home's rows come sooner */
 @media (max-width: 760px) {
-  .htri-sel-text { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; column-gap: 10px; row-gap: 4px; align-items: center; padding: 0; }
-  .htri-mid { margin-top: -6px; }
-  .htri-sel-text > .htri-title { grid-area: 1 / 2; align-self: end; } .htri-sel-text > small { grid-area: 2 / 2; align-self: start; }
-  .htri-acts { display: contents; }
-  .home-tri:not(.whole) .htri-more { display: none; }
-  .htri-acts :is(.htri-queue-btn, .htri-shuf) { grid-row: 1 / 3; width: 48px; }
-  .htri-acts .htri-queue-btn { grid-column: 1; } .htri-acts .htri-shuf { grid-column: 3; }
-  .htri-acts :is(.htri-queue-btn, .htri-shuf) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .htri-acts .htri-queue-btn[aria-expanded="true"] > svg { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-  .htri-acts .htri-more { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 48px; font-size: 14px; text-align: left; }
-  .home-tri:not(.whole) .htri-list-bar { display: none; }
   .htri-sel { gap: 6px; }
   .htri-tiles { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
   .htri-tiles::-webkit-scrollbar { display: none; }
   .htri-tile { flex: 0 0 112px; scroll-snap-align: start; }
 }
 
-/* the radio in the half circle (4v0, mockup radio-home A): the picked station's name with Save and the Radio page under it, its stations where the songs are.
+/* the radio in the half circle (4v0, mockup radio-home A): Save, the station before and after and the Radio page under it, its stations where the songs are.
    The rows that don't fit are not cut: they wrap out of sight */
-.htri-sel-text.radio { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; text-align: center; }
-.htri-sel-text.radio > :is(.htri-title, small) { grid-column: 1 / -1; justify-self: center; }
-.htri-radio-acts { display: flex; gap: 8px; margin-top: 6px; } .htri-radio-acts.before { justify-content: flex-end; }
-/* a phone: the buttons on either side of the name, so they push nothing down (4z2) */
-@media (max-width: 760px) {
-  .htri-sel-text.radio { grid-template-columns: 92px minmax(0, 1fr) 92px; column-gap: 4px; align-items: center; }
-  .htri-sel-text.radio > .htri-title { grid-area: 1 / 2; align-self: end; font-size: 24px; } .htri-sel-text.radio > small { grid-area: 2 / 2; align-self: start; }
-  .htri-radio-acts { grid-row: 1 / 3; gap: 4px; margin-top: 0; } .htri-radio-acts.before { grid-column: 1; } .htri-radio-acts.after { grid-column: 3; } .htri-sel-text.radio .htri-radio-acts .ocap-act { flex-basis: 44px; }
-}
-.htri-radio-acts .ocap-act { flex: 0 0 48px; min-width: 0; min-height: 48px; padding: 0; justify-content: center; border-radius: 14px; background: none; text-decoration: none; }   /* (quiet icons, as the songs' own; 4m3) */
-@media (hover: hover) { .htri-radio-acts .ocap-act:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } }
-/* a station's name stands under the half circle: on the pictures it lay under the Play button and the big cover */
+.htri-acts.radio { gap: 8px; } .htri-acts.radio .ocap-act.on { color: var(--accent); }
+/* a station's name heads its list: on the pictures it lay under the Play button and the big cover */
 :is(.odial, .htri-station) .cover-station text { display: none; } :is(.odial, .htri-station) .cover-station > svg > g { transform: translateY(6px); }
-.htri-radio-acts .ocap-act.on { color: var(--accent); }
 .htri-radio { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.htri-all-radio { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--accent); font-weight: 650; text-decoration: none; }
 .htri-radio-rows { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .htri-station { flex: none; width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 8px; border: 0; border-radius: 14px; background: none; color: var(--ink); font: inherit; text-align: left; }
 .htri-station.on { background: color-mix(in srgb, var(--ink) 10%, transparent); }
@@ -1473,8 +1460,9 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-station b, .htri-station small { overflow-wrap: anywhere; line-height: 1.25; } .htri-station small { font-size: 13px; color: var(--dim); }
 .htri-onair { flex: none; display: inline-flex; align-items: center; gap: 5px; color: #ff6259; font-size: 11px; font-weight: 800; letter-spacing: .06em; white-space: nowrap; /* fit: ok, two short words */ }
 .htri-onair i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-@media (max-width: 760px) { .htri-radio-rows > :nth-child(n+7) { display: none; } }
+@media (max-width: 760px) { .home-tri:not(.whole) .htri-radio-rows > :nth-child(n+7) { display: none; } }
 @media (min-width: 761px) {
   .htri-mid > .htri-radio { flex: 1 1 0; min-height: 0; }
   .htri-radio-rows { flex: 1 1 0; min-height: 0; flex-wrap: wrap; overflow: hidden; }
+  .home-tri.whole :is(.htri-mid > .htri-radio, .htri-radio-rows) { flex: none; flex-wrap: nowrap; }
 }

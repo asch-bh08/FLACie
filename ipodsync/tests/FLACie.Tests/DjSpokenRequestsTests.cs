@@ -156,11 +156,13 @@ public class DjSpokenRequestsTests(ITestOutputHelper output)
             p.Heard.Clear(); p.Asked.Clear();
             var before = p.State(); var first = p.Next.FirstOrDefault(); var vol = p.Vol; var fetched = u.Fetched.Count;
             // each request comes alone, as it does over the wire: nothing of the last one is left in the flow
+            // (a playlist by its name: its id is the phone's own; DjPages.pathOf)
+            string? PhonePage() => page is { } g && g.StartsWith("/playlist/") && u.Playlists.FirstOrDefault(x => x.Id == Uri.UnescapeDataString(g[10..])) is { } pl ? "/playlist/" + Uri.EscapeDataString(pl.Name) : page;
             DjScene Scene()
             {
                 if (!phone) return new(p.Next.Select(x => x.Path).ToList(), page, true, p.Paused);
                 // as the phone sends it (DjAskAnswer.body): its queue by Jellyfin's ids, for its paths are its own
-                var body = new JsonObject { ["text"] = say, ["queue"] = new JsonArray(p.Next.Select(x => (JsonNode)$"/Audio/{x.JellyfinId}/").ToArray()), ["page"] = page, ["paused"] = p.Paused, ["hands"] = true };
+                var body = new JsonObject { ["text"] = say, ["queue"] = new JsonArray(p.Next.Select(x => (JsonNode)$"/Audio/{x.JellyfinId}/").ToArray()), ["page"] = PhonePage(), ["paused"] = p.Paused, ["hands"] = true };
                 return DjAskEndpoints.SceneOf(body, q => DjAskEndpoints.Known(q, u.Find, id => u.Library.FirstOrDefault(x => x.JellyfinId == id)));
             }
             Task<DjAskAnswer> asked;

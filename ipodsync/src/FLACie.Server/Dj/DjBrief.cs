@@ -59,9 +59,10 @@ public sealed partial class DjAskEngine
         try { id = parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : ""; } catch (Exception) { return null; }
         return parts[0] switch
         {
-            "playlist" => u.Playlists.FirstOrDefault(p => p.Id == id) is { } pl ? $"the playlist {DjData.Of(pl.Name)}" : "a playlist",
+            "playlist" => (u.Playlists.FirstOrDefault(p => p.Id == id) ?? u.Playlists.FirstOrDefault(p => p.Name.Equals(id, StringComparison.OrdinalIgnoreCase))) is { } pl ? $"the playlist {DjData.Of(pl.Name)}" : "a playlist",
             "album" => u.Songs.FirstOrDefault(t => t.AlbumKey == id) is { } t ? $"the album {DjData.Of(t.Album)} by {DjData.Of(t.Artist, 40)}" : "an album",
             "artist" => $"the artist {DjData.Of(id)}",
+            "genre" when id.Length > 0 => $"the genre {DjData.Of(id, 40)}",
             var other => DjData.Of(other, 30),
         };
     }

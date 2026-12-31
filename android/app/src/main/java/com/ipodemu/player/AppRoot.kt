@@ -62,7 +62,7 @@ fun AppRoot(activity: MainActivity) {
     val app = App.of(activity)
     val ui = app.ui
     ui.rev
-    val nav = remember { PlayerNav().also { FitHooks.nav = it } }
+    val nav = remember { PlayerNav().also { n -> FitHooks.nav = n; ui.pageNow = { DjPages.pathOf(n.top) { id -> app.userData.playlists.firstOrNull { it.id == id }?.name } } } }
     LaunchedEffect(ui.djPage) { ui.djPage?.let { p -> ui.djPage = null; openForDj(app, nav, p) } }
     val model = Themes.model(ui.model)
     val wheel = ui.wheelActive

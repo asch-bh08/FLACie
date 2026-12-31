@@ -28,6 +28,20 @@ class DjPlaylistEditsTest {
         u.addToPlaylist(id, emptyList()); assertEquals(1, synced)
     }
 
+    /** 4q8, "undo that": what the DJ did to the playlists is put back, and what the person changed since is left. */
+    @Test fun anUndoPutsThePlaylistsBack() {
+        val u = ud(); val e = DjPlaylistEdits(u)
+        e.add("Pop", listOf("a", "b", "c")); e.add("Old", listOf("x"))
+        val before = e.now()
+        e.remove("Pop", listOf("b")); e.create("New", listOf("q")); u.deletePlaylist(u.playlists.first { it.name == "Old" }.id)
+        val after = e.now()
+        assertEquals(3, e.putBack(before, after).size)
+        assertEquals(listOf("a", "b", "c"), u.playlists.first { it.name == "Pop" }.paths)
+        assertEquals(listOf("x"), u.playlists.first { it.name == "Old" }.paths); assertTrue(u.playlists.none { it.name == "New" })
+        val was = e.now(); e.add("Pop", listOf("d")); val left = e.now(); e.add("Pop", listOf("mine"))
+        assertEquals(listOf("Pop was changed since, so I left it."), e.putBack(was, left)); assertTrue("mine" in u.playlists.first { it.name == "Pop" }.paths)
+    }
+
     @Test fun removingTakesOnlyThoseSongsAndIgnoresAMissingPlaylist() {
         val u = ud(); val e = DjPlaylistEdits(u)
         e.add("Pop", listOf("a", "b", "c"))

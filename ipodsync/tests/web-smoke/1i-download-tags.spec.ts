@@ -537,7 +537,8 @@ test.describe.serial('download tags', () => {
     await page.getByRole('button', { name: 'Next', exact: true }).first().click();
     await pause();
     await expect(page.locator('.upnext .q-divider', { hasText: 'Autoplay · similar to what you were playing' })).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('.upnext li.q-item:not(.q-played):not(.q-pending) .dl-tag').first()).toHaveText(RECENT);
+    // (played or still to come: the test's songs last three seconds, on a slow machine the three have already been on, 31 Dec)
+    await expect(page.locator('.upnext li.q-item:not(.q-pending) .dl-tag').first()).toHaveText(RECENT);
     await page.waitForTimeout(3000);
     await expect(pending).toHaveCount(0);
     state.release = true;

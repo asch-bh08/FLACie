@@ -150,6 +150,7 @@ internal fun DabMeter(playing: Boolean, modifier: Modifier = Modifier, color: Co
  * The station dial (4l9, 4w1; the web's DabDial): a radio with a display and six keys, on the Radio page and, [mini], in Up next. A key or an arrow
  * changes station at once; a swipe over the display says which one it would be and changes on release only.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing: Boolean, air: String, words: String, pills: List<String>, facts: List<Pair<String, String>>,
     busy: String?, modifier: Modifier = Modifier, mini: Boolean = false, /** what a station plays now, by its stop's id (4l9) */ now: (String) -> com.ipodemu.library.StationSong? = { null }, onTuned: (String) -> Unit) {

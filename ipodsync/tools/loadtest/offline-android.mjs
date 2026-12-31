@@ -128,4 +128,7 @@ row = await scrollTo(/^Offline music/); if (row) tapNode(row); await sleep(2500)
   mock.kill('SIGKILL'); await sleep(1500);
   if (r) { tapAt(400, r.cy); for (let i = 0; i < 40; i++) { if (mediaSession().state === 3) break; await sleep(250); }
     check('it plays with the server gone', mediaSession().state === 3); await sleep(1500); snapAt('5-playing'); } }
+// a song kept on the phone has the one mark for that in its label, in the list as well (4z4)
+{ key('KEYCODE_BACK'); await sleep(1200); tapNav('Library'); await sleep(1800); await openSongs(); await sleep(1500); const u = await dumpSure(); snapAt('6-songs-kept');
+  const kept = u.filter((x) => /^(On|Kept on) this phone\b/i.test(x.desc || '')); check('Songs marks the kept song in its label', kept.length >= 1, u.map((x) => x.desc).filter((x) => /phone|FLAC/i.test(x || '')).slice(0, 6).join(' | ')); }
 done();

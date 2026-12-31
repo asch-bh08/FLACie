@@ -296,7 +296,7 @@ internal fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null,
             NowTitle(ink, app.player.wantsToPlay) { Txt(t.title, size = 15f, weight = FontWeight.SemiBold, color = ink ?: sc.onBg, maxLines = 2) }
             // two lines even in the Fold's narrow panel: one line cut the album off mid-word (fit check, 21 Dec; the owner's no-cut rule)
             Txt(queueRowSubtitle(t.artist, t.album), size = KitTokens.SMALL, color = sc.onBgDim, maxLines = 2)
-            // the song lists' label (codec, Hi-Res, ✓ kept offline), as on every list (3k9)
+            // the song lists' label (codec, Hi-Res), as on every list (3k9)
             if (tag) SongTag(t)
             DownloadTagLine(t, compact = RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp))
         }

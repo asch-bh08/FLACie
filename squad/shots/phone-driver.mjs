@@ -407,7 +407,10 @@ const go = {
         else {
           const says = `${play ? `Play ${dp(play.w)}x${dp(play.h)} dp at ${dp(play.x1)},${dp(play.y1)}` : 'no Play'}, small ${small.map((x) => `${dp(x.w)} at ${dp(x.x1)},${dp(x.y1)}`).join('; ')}`;
           // 4x6: the cover lies behind the top; Play is round at the right end of the icons' row, under the name, clear of the icons and of the first song
-          check(`${page}, ${what}: a round Play at the right under the name, clear of the icons and the songs`, !!play && Math.abs(play.w - play.h) <= 2 && dp(play.w) >= 48 && !!name && play.y1 >= name.y2 - 2 && play.x2 <= w && small.every((x) => x.x2 <= play.x1) && (!first || play.y2 <= first.y1), says);
+          // (an artist's page keeps its round picture with Play on its corner, left of the name: 4e9)
+          const round = !!play && Math.abs(play.w - play.h) <= 2 && dp(play.w) >= 48 && !!name && (!first || play.y2 <= first.y1);
+          if (page === 'artist') check(`${page}, ${what}: a round Play on the picture's corner, left of the name, clear of the icons and the songs`, round && play.x2 <= name.x1 + 1 && small.every((x) => x.x1 >= play.x2 - 1), says);
+          else check(`${page}, ${what}: a round Play at the right under the name, clear of the icons and the songs`, round && play.y1 >= name.y2 - 2 && play.x2 <= w && small.every((x) => x.x2 <= play.x1), says);
           check(`${page}, ${what}: three icons in one row under the name, whole`, small.length >= 2 && small.every((x) => dp(x.w) >= 47 && x.x2 <= w && Math.abs(x.cy - small[0].cy) < 4) && small[0].y1 >= (name?.y2 ?? 0) - 2, says);
           // a tap on it plays, the next pauses
           if (what === '412 dp' && play) { const x = Math.round(play.cx), y = Math.round(play.cy), now = (w0) => waitUi((n) => n.some((q) => label(q) === w0 && Math.abs(q.cx - play.cx) < 20 * px && Math.abs(q.cy - play.cy) < 20 * px), 12000, 700);

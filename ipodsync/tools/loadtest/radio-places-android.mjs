@@ -65,15 +65,22 @@ async function homeRadio() {
   tapNav('Home'); await sleep(2500);
   const chip = await down(/^Radio$/); if (!chip) return { radio: null, cards: [] };
   tapNode(chip.x); await sleep(3000);
-  const radio = await down(/^Radio stations$/, { here: true, most: 4 }); if (!radio) return { radio, cards: [] };
-  await pull(1500, 1100); const u = await dumpSure(), h = u.find((x) => label(x) === 'Radio stations');
-  return { radio, cards: u.filter((x) => /^Play Lab Drops/.test(x.desc || '') && x.cy > (h?.cy ?? 0)).sort((p, q) => p.cy - q.cy) };
+  // the half circle, then its list: the heading is a text ("Radio stations" is said by the Radio button above it too, which was taken for it: 31 Dec), pulled up until its first rows are in sight
+  const circle = new Set(); let u = [], h = null;
+  for (let i = 0; i < 6; i++) {
+    u = await dumpSure(); for (const x of u) if (/^Station /.test(x.desc || '')) circle.add(x.desc);
+    h = u.find((x) => x.text === 'Radio stations' && !x.desc); if (h && h.cy < 1100) break;
+    await pull(1500, 1000); await sleep(800);
+  }
+  if (!h) return { radio: null, cards: [], circle: [...circle] };
+  return { radio: h, circle: [...circle], cards: u.filter((x) => /^Play /.test(x.desc || '') && x.cy > h.cy).sort((p, q) => p.cy - q.cy) };
 }
 const first = (cards, name) => !!cards[0] && (cards[0].desc || '').includes(name), named = (cards) => cards.map((x) => x.desc).join(' | ');
 
 // ---- 1g9: a station only played (nothing saved yet) is first in Home's radio row ----
 key('KEYCODE_BACK'); await sleep(1200);
-const played = await homeRadio(); check('a played station stands among Home\'s radio stations', played.cards.some((x) => x.desc.includes(FM)), named(played.cards) || words(dump())); shot(path.join(SHOTS, 'home-row-played.png'));
+// (it came in while Home had its order already, so it stands after the others: in the half circle, not always among the few rows of the list)
+const played = await homeRadio(); check('a played station stands among Home\'s radio stations', [...(played.circle ?? []), ...played.cards.map((x) => x.desc)].some((x) => x.includes(FM)), [...(played.circle ?? []), named(played.cards)].join(' | ') || words(dump())); shot(path.join(SHOTS, 'home-row-played.png'));
 
 // ---- 1d0: the notification ----
 let b = await shade(/^Next station$/); check('the notification has Next station', !!b, words(dump())); shot(path.join(SHOTS, 'shade.png'));

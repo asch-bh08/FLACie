@@ -1,6 +1,7 @@
 import { test, expect, Page, BrowserContext, request as pwRequest } from '@playwright/test';
 import http from 'node:http';
 import { menuUp } from './menu-up';
+import { freshSongs } from './fresh-songs';
 
 // Timing- and load-sensitive (stream counts, skips, clocks): late in a 45-minute run the same server is still busy with earlier specs' prefetches and
 // downloads, which can tip one measurement over. One retry; a real failure fails twice.
@@ -14,6 +15,7 @@ test.describe.configure({ retries: 1 });
 // Finished downloads of known ages (5 minutes before the run, 2 hours, a week) are written into the account's log by global-setup.ts before the server is asked anything.
 // The mock Jellyfin's songs: Brass Monkeys "Brass Album 1" = Velvet 9, Orbit 10, Harbour 11, Lantern 12.
 
+const MOCK_TUNES = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 const FM = Number(process.env.FM_PORT || 8197);
 const ORIGIN = `http://127.0.0.1:${FM}`;
 const TOKEN = { 'X-Emby-Token': 'mock-token' };
@@ -174,6 +176,7 @@ test.describe.serial('download tags', () => {
     await page.request.post('/api/settings', { headers: JSONH, data: '{"prefetch":false,"chartsEnabled":false,"forYou":false}' });
   });
   test.afterAll(async () => {
+    await fetch(`${MOCK_TUNES}/__tunes?on=0`);
     // put the account back as it was: no download services, look-ahead on
     try {
       await live('/dashboard');
@@ -383,6 +386,8 @@ test.describe.serial('download tags', () => {
   test('a running download shows its stage live in the list, the queue and the player card, then turns into "Recently downloaded"', async () => {
     test.setTimeout(150_000);
     state.release = false; state.queued.length = 0;
+    // songs of 45 s here: the usual ones are 3 s long, and on a slow machine Pause came when the next one was on already (30 Dec)
+    await fetch(`${MOCK_TUNES}/__tunes?on=1`); await freshSongs(page);
     // a tall window: on a short page the last row's menu opens behind the player bar
     await page.setViewportSize({ width: 1280, height: 1000 });
     await openAlbum();
@@ -403,9 +408,9 @@ test.describe.serial('download tags', () => {
     await pause();
     await openNowPlaying();
     await expect(qrow('Lantern 12').locator('.dl-tag')).toHaveText('Downloading · Waiting for a peer…');
-    // the mock's songs are 3 seconds long: on a slow machine Pause came when the next one was on already, so the song is pressed again (30 Dec)
-    await expect(async () => { await qrow('Lantern 12').locator('.q-row').first().click({ timeout: 3_000 }); await expect(page.locator('.ls-names h2')).toHaveText('Lantern 12', { timeout: 2_500 }); await pause();
-      await expect(page.locator('.ls-names h2')).toHaveText('Lantern 12', { timeout: 1_000 }); }).toPass({ timeout: 40_000 });
+    await qrow('Lantern 12').locator('.q-row').first().click();
+    await expect(page.locator('.ls-names h2')).toHaveText('Lantern 12', { timeout: 10_000 });
+    await pause();
     await expect(page.locator('.ls-names .dl-tag')).toHaveText('Downloading · Waiting for a peer…');
     await closeNowPlaying();
     await expect(page.locator('.bar-text b')).toHaveText('Lantern 12');

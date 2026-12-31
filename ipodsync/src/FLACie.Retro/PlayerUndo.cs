@@ -21,8 +21,8 @@ public sealed partial class PlayerState
     }
 
     /// <summary>Everything about the player that is one value: put back only where the answer changed it and nobody did since.</summary>
-    sealed record Dials(int Repeat, double Volume, double Speed, bool Autoplay, bool Level, bool Private, bool Captions, bool? Dj, SleepMode Sleep, DateTime SleepEnds, bool Shuffle);
-    Dials DialsNow(UserSession s) => new(Repeat, Volume, Speed, Autoplay, LevelVolume, s.IsPrivate(), dj?.Settings(s).Captions == true, QueueDj, SleepMode, SleepMode == SleepMode.Minutes ? sleepEndsUtc : default, Shuffle);
+    sealed record Dials(int Repeat, double Volume, double Speed, bool Autoplay, bool Level, bool Private, bool Captions, bool? Dj, SleepMode Sleep, DateTime SleepEnds, bool Shuffle, int Fade);
+    Dials DialsNow(UserSession s) => new(Repeat, Volume, Speed, Autoplay, LevelVolume, s.IsPrivate(), dj?.Settings(s).Captions == true, QueueDj, SleepMode, SleepMode == SleepMode.Minutes ? sleepEndsUtc : default, Shuffle, FadeSecs);
 
     static Dictionary<string, Playlist> Copy(UserSession s) => s.Playlists.ToDictionary(p => p.Id, p => p with { Entries = [.. p.Entries] });
     static bool SameList(Playlist a, Playlist b) => a.Name == b.Name && a.Entries.Select(e => e.Path).SequenceEqual(b.Entries.Select(e => e.Path));
@@ -102,6 +102,7 @@ public sealed partial class PlayerState
         if (Mine(x => x.Speed)) { await SetSpeedAsync(were.Speed); did = true; }
         if (Mine(x => x.Autoplay)) { await SetAutoplayAsync(were.Autoplay); did = true; }
         if (Mine(x => x.Level)) { await SetLevelVolumeAsync(were.Level); did = true; }
+        if (Mine(x => x.Fade)) { await SetFadeSecsAsync(were.Fade); did = true; }
         if (Mine(x => x.Private)) { s.GoPrivate(were.Private); did = true; }
         if (Mine(x => x.Captions)) { await ControlAsync(s, "captions", were.Captions ? "on" : "off"); did = true; }
         if (Mine(x => (x.Sleep, x.SleepEnds)))

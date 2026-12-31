@@ -105,6 +105,7 @@ public sealed class SessionAskUser(UserSession s, SessionAlexaUser alexa, Func<R
     }
     public Task<AlexaRequested?> RequestDownloadAsync(string words, CancellationToken ct) => alexa.RequestDownloadAsync(words, ct);
     public IReadOnlyList<ListenEvent> Listens => listens?.Read(s) ?? [];
+    public void NoteListen(ListenKind kind, Track t) => RetroHost.Listen?.Invoke(s, ListenEvent.Of(kind, t));
     public IReadOnlyList<PhraseAsk> Phrases => listens?.Phrases(s) ?? [];
     public void NotePhrase(PhraseAsk p) => listens?.AddPhrase(s, p);
     public IReadOnlyDictionary<string, string> Chosen => listens?.Chosen(s) ?? new Dictionary<string, string>();

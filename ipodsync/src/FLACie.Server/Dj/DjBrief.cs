@@ -9,7 +9,7 @@ namespace FLACie.Server.Dj;
 public sealed partial class DjAskEngine
 {
     /// <summary>The longest it gets; the lines that matter most come first and what does not fit is left out.</summary>
-    public const int BriefMost = 2000;
+    public const int BriefMost = 2200;
 
     public string Brief(IDjAskUser u, string text, Track? cur, IReadOnlyList<string> recent, DjScene scene, int? hour)
     {
@@ -26,7 +26,8 @@ public sealed partial class DjAskEngine
         Line("NOW", cur is null ? "nothing is playing" : Song(cur) + (cur.Album.Length > 0 ? $", album {DjData.Of(cur.Album)}" : "") + (cur.Year is >= 1900 and <= 2100 ? $", {cur.Year}" : "") + (cur.Genre.Length > 0 ? $", {DjData.Of(cur.Genre, 30)}" : "") + (scene.Paused ? " (paused)" : ""));
         if (scene.UpNext is { } next) Line("NEXT", next.Count == 0 ? "nothing" : Join("; ", next.Take(8).Select(u.Find).OfType<Track>().Select(Song)) + (next.Count > 8 ? $"; and {next.Count - 8} more" : ""), 640);
         Line("BEFORE", Join("; ", recent.Where(p => p != cur?.Path).Reverse().Distinct().Take(4).Select(u.Find).OfType<Track>().Select(Song)), 320);
-        Line("TALK", Join(" / ", ctx.Conversation(at).TakeLast(3).Select(t => $"they said: {DjData.Of(t.Asked, 120)} - you: {DjData.Of(t.Answered, 120)}")), 640);
+        Line("TALK", Join(" / ", ctx.Conversation(at).TakeLast(4).Select(t => $"they said: {DjData.Of(t.Asked, 120)} - you: {DjData.Of(t.Answered, 120)}")), 800);
+        Line("TOOK BACK", DjData.Of(ctx.Undone(at), 120));
         Line("PAGE", PageWords(u, scene.Page), 120);
         Line("TURNED DOWN", Join("; ", TurnedDown(u, ctx, at).Select(x => DjData.Of(x))), 320);
         foreach (var a in ArtistsIn(u, text).Take(2))

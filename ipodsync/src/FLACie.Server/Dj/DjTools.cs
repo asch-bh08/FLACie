@@ -103,7 +103,11 @@ public sealed class DjToolRun(IDjAskUser u, string text, string? current, IReadO
     /// <summary>A song was looked for outside the library: once a request, however many songs it names.</summary>
     public bool Fetched { get; set; }
     public bool Asked { get; private set; }
+    /// <summary>More was asked than one answer carries out; said once.</summary>
+    public bool Full { get; set; }
 
+    /// <summary>The playlists this request made or added to, with what is in them now: the player has them, the library not yet.</summary>
+    public Dictionary<string, List<string>> Lists { get; } = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, Track> named = new(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<DjToolResult> handled = new(ReferenceEqualityComparer.Instance);
     /// <summary>A song as a look-up names it; given back to a tool it is that very song.</summary>
@@ -122,6 +126,10 @@ public sealed class DjToolRun(IDjAskUser u, string text, string? current, IReadO
             switch (s.Do)
             {
                 case DjAskDo.Ask: Asked = true; break;
+                case DjAskDo.CreatePlaylist when s.Playlist is { } made: Lists[made] = [.. s.Paths ?? []]; break;
+                case DjAskDo.AddToPlaylist when s.Playlist is { } to:
+                    if (!Lists.TryGetValue(to, out var had)) Lists[to] = had = u.Playlists.FirstOrDefault(p => p.Name.Equals(to, StringComparison.OrdinalIgnoreCase))?.Entries.Select(e => e.Path).ToList() ?? [];
+                    had.AddRange((s.Paths ?? []).Except(had).ToList()); break;
                 case DjAskDo.Play when s.Paths is { Count: > 0 } ps:
                     Unsure = s.Shuffle && ps.Count > 1; Cur = Unsure ? null : u.Find(ps[0]); UpNext = ps.Skip(Unsure ? 0 : 1).Take(DjScene.Most).Select(u.Find).OfType<Track>().ToList(); break;
                 case DjAskDo.UpNext when s.Paths is { } ns: var more = ns.Select(u.Find).OfType<Track>().ToList(); UpNext = s.Replace ? more : [.. more, .. UpNext]; break;
@@ -165,7 +173,7 @@ public sealed partial class DjAskEngine
 
     static readonly string[] MusicKinds = ["song", "artist", "album", "playlist", "mood", "best_of", "liked", "loved", "most_played", "unheard", "library", "situation"];
     public static readonly string[] Pages = ["home", "library", "playlists", "albums", "artists", "songs", "genres", "devices", "downloads", "recent", "liked", "radio", "stations", "settings", "dj", "jam",
-        "search", "charts", "account", "import", "headphones", "lyrics", "visualisers", "queue", "info", "player", "eq", "artist", "album", "share", "remix", "mini", "car", "playlist"];
+        "search", "charts", "account", "import", "headphones", "lyrics", "visualisers", "queue", "info", "player", "eq", "artist", "album", "genre", "share", "remix", "mini", "car", "playlist"];
 
     public static readonly IReadOnlyList<DjTool> Tools =
     [
@@ -177,10 +185,12 @@ public sealed partial class DjAskEngine
         new("playback", "Pause, go on, skip, go back, shuffle, repeat",
             [One("do", "", true, "pause", "resume", "next", "previous", "restart", "shuffle_on", "shuffle_off", "shuffle_again", "repeat_all", "repeat_one", "repeat_off"), Num("times", "songs to skip", 1, 10)], (e, r, a) => e.PlaybackTool(r, a)),
         new("volume", "Louder, quieter, mute, or to a level", [One("change", "", false, "up", "down", "mute", "unmute"), Num("to", "0 to 100", 0, 100)], (e, r, a) => e.VolumeTool(r, a)),
-        new("sound", "The equaliser and the speed. preset, or band with way, or speed (1 is normal)",
-            [One("preset", "", false, "flat", "rock", "pop", "jazz", "classic", "vocal", "bass"), One("band", "", false, "bass", "mids", "treble"), One("way", "", false, "more", "less"), Num("speed", "", 0.5, 3)], (e, r, a) => e.SoundTool(r, a)),
+        new("sound", "The equaliser and the speed. preset, or band with way, or speed (1 is normal), or fade",
+            [One("preset", "", false, "flat", "rock", "pop", "jazz", "classic", "vocal", "bass"), One("band", "", false, "bass", "mids", "treble"), One("way", "", false, "more", "less"), Num("speed", "", 0.5, 3), Num("fade", "seconds songs blend into each other, 0 is off", 0, 12)], (e, r, a) => e.SoundTool(r, a)),
         new("jump", "Move within the song: to a second, by seconds (minus is back), or to words of its lyrics", [Num("to", "seconds from the start", 0, 86400), Num("by", "seconds", -3600, 3600), Txt("words", "words that are sung")], (e, r, a) => e.JumpToolAsync(r, a)),
         new("queue_next", "Say what comes next", [], (e, r, a) => Done(e.Controlled(r.U, new("whatsnext", "", "")))),
+        new("queue_list", "Say what is coming up, how many songs and how long it lasts", [], (e, r, a) => Done(QueueList(r))),
+        new("queue_jump", "Go straight to a song that is coming up", [Txt("what", "the song or artist", true)], (e, r, a) => Done(QueueJump(r, a.Text("what")!)), Hands: true),
         new("queue_clear", "Empty the queue; this song plays on", [], (e, r, a) => Done(e.Controlled(r.U, new("clearqueue", "", "The queue is clear. This song plays on.")))),
         new("queue_remove", "Take a song, or an artist's songs, out of the queue", [Txt("what", "the song or artist coming up", true)], (e, r, a) => e.QueueRemoveTool(r, a), Hands: true),
         new("queue_move", "Move a song that is coming up", [Txt("what", "the song", true), One("place", "", true, DjQueueWords.Places)], (e, r, a) => e.QueueMoveTool(r, a), Hands: true),
@@ -188,16 +198,19 @@ public sealed partial class DjAskEngine
             One("then", "also play it", false, "now", "next", "shuffle")], (e, r, a) => e.PlaylistAddToolAsync(r, a)),
         new("playlist_remove", "Take a song out of a playlist (asks first)", [Txt("what", "the song, or 'this'"), Txt("playlist", "")], (e, r, a) => Done(e.RemoveFrom(r.U, new(AskIntent.RemoveFromPlaylist, IsThis(a.Text("what")) ? null : a.Text("what"), Playlist: a.Text("playlist")), r.Cur)), Asks: true),
         new("playlist_make", "Make a playlist. of: what goes in it, like for play; 'queue' for what is playing and coming up", [Txt("name", ""), Txt("of", ""), One("kind", "", false, MusicKinds), Num("count", "", 1, 200), Yes("play", "also play it")], (e, r, a) => e.PlaylistMakeToolAsync(r, a)),
+        new("playlist_info", "Say what is in a playlist, or which playlists a song is in", [Txt("playlist", ""), Txt("song", "the song, or 'this'")], (e, r, a) => Done(e.PlaylistInfo(r, a))),
         new("playlist_rename", "Rename a playlist", [Txt("playlist", "", true), Txt("name", "the new name", true)], (e, r, a) => e.PlaylistRenameTool(r, a)),
         new("playlist_delete", "Delete a playlist (asks first)", [Txt("playlist", "", true)], (e, r, a) => Done(e.DeleteList(r.U, a.Text("playlist")!)), Asks: true),
         new("station", "Tune in to a station: live (one of FLACie's own), mix (endless radio about an artist, game or style), dab (a real broadcaster)", [Txt("name", "", true), One("kind", "", false, "live", "mix", "dab")], (e, r, a) => e.StationToolAsync(r, a)),
         new("station_make", "Put a live station of their songs on air", [Txt("of", "which songs", true), Txt("name", "")], (e, r, a) => e.StationMakeToolAsync(r, a)),
         new("station_remove", "Take their live station down (asks first)", [Txt("name", "", true)], (e, r, a) => e.StationRemoveTool(r, a), Asks: true),
         new("station_save", "Save the DAB station playing", [], (e, r, a) => Done(e.Controlled(r.U, new("savestation", "", "")))),
-        new("open", "Show a page or a part of the player", [One("page", "", true, Pages), Txt("name", "the playlist's name, for page playlist")], (e, r, a) => e.OpenTool(r, a)),
+        new("open", "Show a page or a part of the player", [One("page", "", true, Pages), Txt("name", "of the playlist, artist, album or genre; for page search the words")], (e, r, a) => e.OpenTool(r, a)),
         new("like", "Put a song in their liked songs, or take it out", [Txt("what", "the song; leave out for this one"), Yes("on", "no takes it out")], (e, r, a) => e.LikeTool(r, a)),
         new("rate", "Give this song stars", [Num("stars", "", 0, 5, true)], (e, r, a) => r.Cur is null ? Done(Nothing(r)) : Done(e.Controlled(r.U, new("rate", Whole(a.Number("stars")!.Value), a.Number("stars") is 0 ? "Its stars are gone." : a.Number("stars") is 1 ? "One star." : $"{Whole(a.Number("stars")!.Value)} stars.")))),
         new("dislike", "They do not like this song: play it less and move on", [], (e, r, a) => e.DislikeToolAsync(r)),
+        new("never_pick", "Never choose this song for them again, or with on=no allow it again", [Txt("what", "leave out for this one"), Yes("on", "")], (e, r, a) => Done(e.NeverAgain(r, a))),
+        new("song_get", "Fetch a song into their library without playing it", [Txt("what", "", true), Txt("by", "the artist")], (e, r, a) => e.GetToolAsync(r, a)),
         new("device", "Play on another device, or bring the music here", [Txt("name", "the device, or 'here'", true)], (e, r, a) => a.Text("name")!.Length is < 2 or > 40 ? Done(DjToolResult.No("I don't know that device.")) : Done(e.Controlled(r.U, new("device", a.Text("name")!.ToLowerInvariant(), "")))),
         new("jam", "Start or leave a Jam (listening together)", [One("do", "", true, "start", "leave")], (e, r, a) => Done(e.Controlled(r.U, a.Text("do") == "start" ? new("jam", "start", "Starting a Jam.") : new("jam", "leave", "You’ve left the Jam.")))),
         new("invite", "Invite people on this server to the Jam or station (asks first)", [Txt("who", "", true)], (e, r, a) => Done(e.Invited(r.U, a.Text("who")!.ToLowerInvariant(), askFirst: true)), Asks: true),
@@ -210,7 +223,9 @@ public sealed partial class DjAskEngine
         new("my_music", "Answer about their collection: how_many songs (of an artist), have (is it in their library), most_played (what: song, artist or album; time: today, this week, this month, this year)",
             [One("about", "", true, "how_many", "have", "most_played"), Txt("of", "the artist or song"), One("what", "", false, "song", "artist", "album"), One("time", "", false, "today", "this_week", "last_week", "this_month", "last_month", "this_year")], (e, r, a) => e.MyMusicToolAsync(r, a)),
         new("find", "Look for songs when you are not sure what is there; you get a list and are asked again", [Txt("query", "", true), One("where", "", false, "library", "online")], (e, r, a) => e.FindToolAsync(r, a), Looks: true),
-        new("undo", "Put back the last thing you did", [], (e, r, a) => Done(e.Controlled(r.U, new(DjQueueWords.Undo, "", ""))), Hands: true),
+        new("undo", "Put back the last thing you did", [], (e, r, a) => Done(e.TakeBack(r.U, true)!), Hands: true),
+        new("forget", "Forget something in TURNED DOWN (they want it again), or with nothing named all that was said", [Txt("what", "")], (e, r, a) => Done(e.Forget(r, a.Text("what")))),
+        new("cannot", "Say which part of the request no tool here can do", [Txt("part", "in a few words", true)], (e, r, a) => Done(DjToolResult.No($"I can't do this part: {DjData.Of(a.Text("part"))}."))),
     ];
     static readonly Dictionary<string, DjTool> toolByName = Tools.ToDictionary(t => t.Name, StringComparer.Ordinal);
 
@@ -221,7 +236,12 @@ public sealed partial class DjAskEngine
     public async Task<DjToolResult> UseAsync(DjToolRun r, string name, IReadOnlyDictionary<string, object?> args)
     {
         DjToolResult done;
-        if (r.Done.Count >= DjToolRun.MostTools) return DjToolResult.No("");
+        if (r.Done.Count >= DjToolRun.MostTools)
+        {
+            done = DjToolResult.No(r.Full ? "" : "That was a lot at once, so ask me again for the rest.");
+            if (!r.Full) { r.Full = true; r.Add(name, done); }
+            return done;
+        }
         if (!toolByName.TryGetValue(name, out var tool) || tool.Hands && !r.Scene.Hands) done = DjToolResult.Mistake("there is no such tool");
         else if (tool.Asks && r.Asked) done = DjToolResult.No("One thing at a time: ask me for the other after this.");
         else if (DjArgs.Read(tool, args) is var (a, wrong) && a is null) done = DjToolResult.Mistake(wrong ?? "wrong arguments");
@@ -270,6 +290,7 @@ public sealed partial class DjAskEngine
             case "most_played": return await RunAsync(u, new(AskIntent.MostPlayed), cur, r.Recent, r.Ct, r.Text);
             case "unheard": return await RunAsync(u, new(AskIntent.Unheard), cur, r.Recent, r.Ct);
             case "library": return await RunAsync(u, new(AskIntent.ShuffleLibrary), cur, r.Recent, r.Ct);
+            case "playlist" when r.Lists.TryGetValue(w, out var fresh) && fresh.Count > 0: return new(DjAskDo.Play, $"Here's {Capital(w)}.", [.. fresh], r.Lists.Keys.First(n => n.Equals(w, StringComparison.OrdinalIgnoreCase)));
             case "playlist": return Playlist(u, w);
             case "best_of": return await FavouritesOfAsync(u, w, r.Ct);
             case "mood": return Mood(u, w, cur, r.Recent);
@@ -308,7 +329,7 @@ public sealed partial class DjAskEngine
         var last = when == "last" && r.Scene.Hands && few.Count <= 25;
         var place = last ? "at the end of the queue" : "next";
         List<DjAskStep> steps = [new(DjAskDo.UpNext, few, got.Title)];
-        if (last) steps.AddRange(few.Select(p => new DjAskStep(DjAskDo.Control, Title: DjQueueWords.Move, Playlist: "last " + p)));
+        if (last) steps.AddRange(few.Select(p => new DjAskStep(DjAskDo.Control, [p], DjQueueWords.Move, Playlist: "last " + p)));
         return Result(new(DjAskDo.UpNext, few.Count == 1 && one is not null ? $"{T(one.Title)} by {one.Artist} is {place}." : $"{few.Count} songs are {place}: {got.Title}.", few, got.Title, Intent: "Control") { Steps = steps });
     }
 
@@ -358,6 +379,12 @@ public sealed partial class DjAskEngine
     {
         if (a.Text("preset") is { } p) return Done(Controlled(r.U, new("eq", p.ToUpperInvariant(), p == "flat" ? "The equaliser is flat." : $"The equaliser is on {p}.")));
         if (a.Text("band") is { } b) { var less = a.Text("way") == "less"; return Done(Controlled(r.U, new("eq", b + (less ? "-" : "+"), $"{(less ? "Less" : "More")} {(b == "mids" ? "voices" : b)}."))); }
+        if (a.Number("fade") is { } f)
+        {
+            if (!r.Scene.Hands) return Done(DjToolResult.No("I can't change the fade from here. It's in Settings."));
+            var secs = FadeBetween.Choices.MinBy(c => Math.Abs(c - f));
+            return Done(Controlled(r.U, new("fade", Whole(secs), secs == 0 ? "Songs don't fade into each other any more." : $"Songs fade into each other over {secs} seconds.")));
+        }
         if (a.Number("speed") is { } v) return Done(Controlled(r.U, new("speed", v.ToString("0.##", CultureInfo.InvariantCulture), v == 1 ? "Back to normal speed." : $"Playing at {v.ToString("0.##", CultureInfo.InvariantCulture)} times the speed.")));
         return Done(DjToolResult.No("What should I change about the sound?"));
     }
@@ -400,7 +427,7 @@ public sealed partial class DjAskEngine
         var gone = Coming(r, a.Text("what")!).Take(50).ToList();
         if (gone.Count == 0) return Done(DjToolResult.No($"{Capital(a.Text("what")!)} isn't coming up."));
         return Done(new DjAskAnswer(DjAskDo.Control, gone.Count == 1 ? $"{T(gone[0].Title)} is out of the queue." : $"{gone.Count} songs are out of the queue.", Intent: "Control")
-            { Steps = gone.Select(t => new DjAskStep(DjAskDo.Control, Title: DjQueueWords.Remove, Playlist: t.Path)).ToList() });
+            { Steps = gone.Select(t => new DjAskStep(DjAskDo.Control, [t.Path], DjQueueWords.Remove, Playlist: t.Path)).ToList() });
     }
 
     Task<DjToolResult> QueueMoveTool(DjToolRun r, DjArgs a)
@@ -410,7 +437,74 @@ public sealed partial class DjAskEngine
         if (place == "top") songs.Reverse();   // the first of them ends up on top
         var where = place switch { "top" => "next", "last" => "last", "up" => "one earlier", _ => "one later" };
         return Done(new DjAskAnswer(DjAskDo.Control, songs.Count == 1 ? $"{T(songs[0].Title)} is {where}." : $"{songs.Count} songs are {where}.", Intent: "Control")
-            { Steps = songs.Select(t => new DjAskStep(DjAskDo.Control, Title: DjQueueWords.Move, Playlist: place + " " + t.Path)).ToList() });
+            { Steps = songs.Select(t => new DjAskStep(DjAskDo.Control, [t.Path], DjQueueWords.Move, Playlist: place + " " + t.Path)).ToList() });
+    }
+
+    static string Lasting(IEnumerable<Track> songs) => songs.Sum(t => t.DurationMs) is var ms && ms >= 5_400_000 ? $"{Math.Round(ms / 3_600_000.0, 1).ToString("0.#", CultureInfo.InvariantCulture)} hours" : $"{Math.Max(1, (int)Math.Round(ms / 60_000.0))} minutes";
+    static string Count(int n) => n == 1 ? "1 song" : $"{n} songs";
+    static string Names(IReadOnlyList<Track> songs, int most = 5) => string.Join("; ", songs.Take(most).Select(t => $"{T(t.Title)} by {t.Artist}")) + (songs.Count > most ? $"; and {songs.Count - most} more" : "");
+
+    static DjToolResult QueueList(DjToolRun r)
+    {
+        if (r.Unsure) return Nothing(r);
+        if (r.UpNext.Count == 0) return r.Scene.UpNext is null ? DjToolResult.No("I can't see the queue from here.") : DjToolResult.Fact("Nothing's lined up after this.");
+        return DjToolResult.Fact($"{(r.UpNext.Count >= DjScene.Most ? "More than " : "")}{Count(r.UpNext.Count)} coming up, about {Lasting(r.UpNext)}: {Names(r.UpNext)}.");
+    }
+
+    static DjToolResult QueueJump(DjToolRun r, string what)
+    {
+        if (Coming(r, what).FirstOrDefault() is not { } t) return DjToolResult.No($"{Capital(what)} isn't coming up.");
+        List<DjAskStep> steps = r.UpNext[0].Path == t.Path ? [] : [new(DjAskDo.Control, [t.Path], DjQueueWords.Move, Playlist: "top " + t.Path)];
+        return Result(new(DjAskDo.Next, $"Here's {T(t.Title)}, by {t.Artist}.", Intent: "Control") { Steps = [.. steps, new(DjAskDo.Next)] });
+    }
+
+    DjToolResult PlaylistInfo(DjToolRun r, DjArgs a)
+    {
+        if (a.Text("playlist") is { } name)
+        {
+            if (LoosePlaylist(r.U, name) is not { } pl) return DjToolResult.No($"I can't find a playlist called {name}.");
+            var songs = pl.Entries.Select(x => r.U.Find(x.Path)).OfType<Track>().ToList();
+            return DjToolResult.Fact(songs.Count == 0 ? $"{pl.Name} is empty." : $"{pl.Name} has {Count(pl.Entries.Count)}, about {Lasting(songs)}: {Names(songs)}.");
+        }
+        if (IsThis(a.Text("song")) && r.Cur is null) return Nothing(r);
+        if (SongOf(r, a.Text("song")) is not { } t) return DjToolResult.No($"I can't find {a.Text("song")} in your library.");
+        var key = Matching.MatchKey(t); var lists = r.U.Playlists.Where(p => p.Entries.Any(x => x.Path == t.Path || Matching.MatchKey(x.Title, x.Artist) == key)).Select(p => p.Name).ToList();
+        return DjToolResult.Fact(lists.Count == 0 ? $"{T(t.Title)} isn't in any of your playlists." : $"{T(t.Title)} is in {string.Join(", ", lists.Take(6))}{(lists.Count > 6 ? $" and {lists.Count - 6} more" : "")}.");
+    }
+
+    DjToolResult NeverAgain(DjToolRun r, DjArgs a)
+    {
+        if (IsThis(a.Text("what")) && r.Cur is null) return Nothing(r);
+        if (SongOf(r, a.Text("what")) is not { } t) return DjToolResult.No($"I can't find {a.Text("what")} in your library.");
+        var u = r.U; var ctx = Contexts.For(u.Account); var name = $"{T(t.Title)} by {t.Artist}";
+        // a heart after a "never" allows it again; one it did not have is taken away with it
+        void Allow() { u.NoteListen(ListenKind.Heart, t); if (u.Favourites.All(f => f.Path != t.Path)) u.NoteListen(ListenKind.Unheart, t); ctx.Wanted(name); }
+        if (a.Yes("on") == false) { Allow(); return DjToolResult.Fact($"{T(t.Title)} can be picked again."); }
+        u.NoteListen(ListenKind.ThumbDown, t); ctx.TurnedDown(name, now());
+        CanTakeBack(() => { Allow(); return $"{T(t.Title)} can be picked again."; });
+        var say = $"{T(t.Title)} won't be picked for you again.";
+        return t.Path == r.Cur?.Path ? Result(new(DjAskDo.Next, say, Intent: "Control")) : DjToolResult.Fact(say);
+    }
+
+    DjToolResult Forget(DjToolRun r, string? what)
+    {
+        var ctx = Contexts.For(r.U.Account);
+        if (what is null) { ctx.Forget(); return DjToolResult.Fact("Okay, that's forgotten."); }
+        var k = Key(what);
+        var hit = ctx.Unwanted(now()).Where(x => k.Length > 2 && (Key(x).Contains(k, StringComparison.Ordinal) || k.Contains(Key(x), StringComparison.Ordinal))).ToList();
+        foreach (var x in hit) ctx.Wanted(x);
+        return hit.Count > 0 ? DjToolResult.Fact($"Okay, {what} is fine again.") : DjToolResult.No($"I wasn't keeping {what} away.");
+    }
+
+    async Task<DjToolResult> GetToolAsync(DjToolRun r, DjArgs a)
+    {
+        var what = a.Text("what")!; var by = a.Text("by"); var full = by is null ? what : $"{what} by {by}";
+        if (r.U.Songs.FirstOrDefault(t => Playable(t) && Key(DjPick.Plain(t.Title)) == Key(what) && ArtistFits(by, t)) is { } have) return DjToolResult.Fact($"You have {T(have.Title)}, by {have.Artist}, already.");
+        if (r.Fetched) return DjToolResult.No("One new song at a time: ask me for the other after this.");
+        var (got, slow) = await SearchAsync(r.U, full, r.Ct);
+        if (got is null) return DjToolResult.No(slow ? TooSlow : $"I can't find {full} anywhere.");
+        r.Fetched = true;
+        return DjToolResult.Fact(got.InLibrary ? $"You have {got.Title}, by {got.Artist}, already." : $"{got.Title}, by {got.Artist}, is on its way to your library.");
     }
 
     static List<string> Queued(DjToolRun r) => (r.Cur is null ? [] : new[] { r.Cur }).Concat(r.UpNext).Where(Playable).Select(t => t.Path).Distinct().ToList();
@@ -497,9 +591,22 @@ public sealed partial class DjAskEngine
         {
             if (a.Text("name") is not { } n) page = "playlists";
             else if (LoosePlaylist(r.U, n) is not { } pl) return Done(DjToolResult.No($"I can't find a playlist called {n}."));
-            else if (r.Scene.Hands) return Done(Controlled(r.U, new("open", "playlist/" + Uri.EscapeDataString(pl.Id), $"Here's {pl.Name}.")));
+            else if (r.Scene.Hands) return Done(Controlled(r.U, new("open", "playlist/" + Uri.EscapeDataString(pl.Id), $"Here's {pl.Name}.")) is var shown ? shown with { Steps = [shown.Steps![0] with { Say = pl.Name }] } : shown);
             else page = "playlists";
         }
+        // one they named, not the one of the song playing. A song of it goes along, so a phone finds its own copy of the album
+        if (page is "artist" or "album" or "genre" or "search" && a.Text("name") is { } called)
+        {
+            if (!r.Scene.Hands) return Done(DjToolResult.No($"I can't open that one from here. Search for {called}."));
+            DjAskAnswer Page(string arg, string say, Track? of = null) => new(DjAskDo.Control, say, Intent: "Control") { Steps = [new(DjAskDo.Control, of is null ? null : [of.Path], "open", Playlist: page + "/" + Uri.EscapeDataString(arg))] };
+            if (page == "search") return Done(Page(called, $"Here's what I find for {called}."));
+            var k = Key(called);
+            if (page == "genre") return Done(r.U.Songs.FirstOrDefault(t => k.Length > 0 && Key(t.Genre) == k) is { } g ? Result(Page(g.Genre, $"Here's {g.Genre}.", g)) : DjToolResult.No($"I can't find {called} in your library."));
+            var song = page == "album" ? r.U.Songs.FirstOrDefault(t => k.Length > 0 && Key(t.Album) == k) : ArtistCalled(r.U, called) is { } who ? r.U.Songs.FirstOrDefault(t => Key(Matching.PrimaryArtist(t.Artist)) == Key(who)) : null;
+            if (song is null) return Done(DjToolResult.No($"I can't find {called} in your library."));
+            return Done(page == "album" ? Page(song.AlbumKey, $"Here's {song.Album}.", song) : Page(song.PageArtist, $"Here's {song.PageArtist}.", song));
+        }
+        if (page == "genre") page = "genres";
         var say = DjControls.Read("show me the " + page switch { "recent" => "recently played", "liked" => "liked songs", "dj" => "dj settings", "info" => "info", _ => page }) is { What: "open" } c && c.Arg == page ? c.Say : $"Here’s {page}.";
         return Done(Controlled(r.U, new("open", page, say)));
     }

@@ -3942,13 +3942,16 @@ addEventListener("dragstart", (e) => {
     const fast = dt < 80 ? Math.min(3, 80 / Math.max(dt, 1)) : 1;
     return (e.deltaY < 0 || e.deltaX < 0 ? 1 : -1) * 0.02 * fast;
   };
-  document.addEventListener("wheel", (e) => {
-    const r = e.target.closest && e.target.closest('input[type=range][aria-label="Volume"]');
-    if (!r || r.disabled || (!e.deltaY && !e.deltaX)) return;
+  // (on the bar itself, from the moment the mouse meets it: on the whole page every notch of every scroll waited for the page's own thread to say that it was not
+  // for a volume bar, and a frame was late for each, 4t4)
+  const turned = (e) => {
+    const r = e.currentTarget;
+    if (r.disabled || (!e.deltaY && !e.deltaX)) return;
     e.preventDefault();
     r.value = String(Math.round(clamp(Number(r.value) / 100 + wheelStep(r, e)) * 100)); fire(r, "input");
     clearTimeout(r._wheelT); r._wheelT = setTimeout(() => fire(r, "change"), 250);
-  }, { capture: true, passive: false });
+  };
+  document.addEventListener("pointerover", (e) => { const r = e.target; if (r.matches?.('input[type=range][aria-label="Volume"]')) r.addEventListener("wheel", turned, { passive: false }); }, { capture: true, passive: true });   // (the same one twice counts once)
 
   // the dial: drag round it (faster turns go further), the wheel, the arrow keys; it clicks every 5% (a buzz on phones that have one)
   const paint = (d, level) => {
@@ -4847,18 +4850,32 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const fit = () => {
     queued = false;
     const t = document.querySelector(".home-hero .home-tri, .home-tri"); if (!t) return;
+    // (everything stands as the last time left it: nothing to work out. The columns were laid out from nothing, 30 to 60 ms, each time something else on the page changed
+    // its size, also in the middle of a scroll, and once more for the room this itself had given, 4t4)
+    if (watched === t && !anew && same(t)) { strip(t); return; }
+    anew = false;
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] });
       // and once more when its covers and words have come in: measured while they rise, the letters read up to 12 px off on a slow PC (a low window, 26 Dec)
-      Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; soon(); } }); }
+      Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; anew = true; soon(); } }); }
     for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
     const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
+    left = look(t);
   };
+  // what the fitting goes by and what it wrote: the window, every part of the block with its place and size, and where the next row's heading stands
+  const look = t => {
+    const head = [...document.querySelectorAll(".home-hero ~ .shelf .shelf-head")].find(x => x.offsetParent), out = [innerWidth, innerHeight, Math.round(t.getBoundingClientRect().top + window.scrollY), t.textContent, head, head?.offsetTop, head?.offsetHeight];
+    for (const x of [t, ...t.getElementsByTagName("*")]) out.push(x, x.offsetTop, x.offsetWidth, x.offsetHeight, x.className?.baseVal ?? x.className, x.hasAttribute("data-over"));
+    for (const x of [t, ...t.querySelectorAll("ol.tracks, .htri-tiles")]) out.push(x.getAttribute("style"));
+    return out;
+  };
+  const same = t => { const now = look(t); return !!left && now.length === left.length && now.every((v, i) => v === left[i]); };
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
+  let left = null, anew = false;   // (left: how the last fitting left the block; anew: its covers and words have come in, or the letters: once more whatever it looks like)
   let watched = null, fitted = "", extra = 0, sized = null, chosenFor = 0;   // (chosenFor: the height the picks were laid out for)
   const room = new ResizeObserver(() => soon());
   const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
@@ -4989,7 +5006,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
   window.flacie && (window.flacie.homeLevel = soon);   // Home.razor, once it is drawn: the block can be put in again without the page changing size
   window.addEventListener("resize", soon);
-  document.fonts?.ready.then(() => { fitted = ""; soon(); });
+  document.fonts?.ready.then(() => { fitted = ""; anew = true; soon(); });
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 

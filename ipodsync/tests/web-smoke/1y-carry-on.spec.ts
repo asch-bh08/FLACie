@@ -29,14 +29,11 @@ test('Carry on plays what was playing last', async ({ page }) => {
   await page.goto('/');
   await setupDone(page);   // (an admin's first Home has the setup guide over the columns: it relied on an earlier run having closed it)
   await expect(page.locator('.carry-on')).toHaveCount(0);
-  const mid = page.locator('.htri-mid');
-  await expect(page.locator('.htri-title')).toContainText('Lab', { timeout: 20_000 });
-  await expect(page.locator('.htri-kind')).toHaveText(/paused|played last/i);
-  await mid.screenshot({ path: 'test-results/shots/web-carry-on.png' });
-  await page.locator('.htri-dial .odial-play').click();
-  await expect(page.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible({ timeout: 15_000 });
-  // while it plays it is the one in the middle of the half circle, and a tap there pauses it
-  await expect(page.locator('.htri-kind')).toHaveText(/playing now/i, { timeout: 10_000 });
-  await expect(page.locator('.odial-play')).toHaveAttribute('aria-label', /^Pause .*Lab/);
-  await page.locator('.home-hero').screenshot({ path: 'test-results/shots/web-playing-now.png' });
+  // 4y8 (31 Dec): the song is in the bar, once; Home's half circle and list are for picking
+  const bar = page.locator('.player');
+  await expect(bar).toContainText('Lab', { timeout: 20_000 });
+  await expect(page.locator('.htri-mid')).not.toContainText(/playing now|played last/i);
+  await bar.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await expect(bar.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.htri-mid')).not.toContainText(/playing now|played last/i);
 });

@@ -125,7 +125,7 @@ test('the half circle with the pick under it, a labelled grid beside them; tabs 
   await expect.poll(() => page.evaluate(() => (window as any).flacie.playing()), { timeout: 15_000 }).toBe(true);
 });
 
-test('what is playing fills the middle until something is picked', async ({ page }) => {
+test('a pick that plays stays the pick, its songs stay under it, and the song is in the bar', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 900 });
   await signIn(page);
@@ -139,11 +139,10 @@ test('what is playing fills the middle until something is picked', async ({ page
   await expect.poll(() => page.evaluate(() => (window as any).flacie.playing()), { timeout: 15_000 }).toBe(true);
   const close = page.getByRole('button', { name: 'Close Now Playing' });
   if (await close.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) { await close.click(); await page.waitForTimeout(1000); }
-  // back to what's playing: the song, who sings it, and the queue under it
-  await tri.locator('.htri-back-now:visible').click();
-  await expect(tri.locator('.htri-dial .htri-kind')).toHaveText(/playing now|paused/i, { timeout: 5000 });
-  await expect(tri.locator('.htri-mid .htri-queue li.track').first()).toBeVisible({ timeout: 5000 });
-  await page.screenshot({ path: 'test-results/home-three-now.png' });
+  // 4y8 (31 Dec): what plays doesn't take the middle: the picked one's name and songs stay
+  await expect(tri.locator('.htri-kind').first()).toHaveText(/album|playlist|mix|mood/i, { timeout: 5000 });
+  await expect(tri.locator('.htri-sel li.track').first()).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('.player')).toBeVisible();
 });
 
 for (const w of [360, 390]) {

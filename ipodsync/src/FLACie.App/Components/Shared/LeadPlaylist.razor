@@ -16,7 +16,7 @@
     @if (songs.Count > 1)
     {
         <div class="lib-lead-next"><small>Next</small>
-            @foreach (var (t, i) in songs.Skip(1).Take(5).Select((t, i) => (t, i + 1))) { <button type="button" @key="t.Path" @onclick="() => Start(i)" aria-label="Play @t.Title from here"><Cover ArtKey="@t.ArtKey" Class="square" /><span><b>@t.Title</b><small>@t.Artist</small></span></button> }
+            @foreach (var (t, i) in songs.Skip(1).Take(5).Select((t, i) => (t, i + 1))) { <button type="button" @key="(t.Path, i)" @onclick="() => Start(i)" aria-label="Play @t.Title from here"><Cover ArtKey="@t.ArtKey" Class="square" /><span><b>@t.Title</b><small>@t.Artist</small></span></button> }
         </div>
     }
 </article>

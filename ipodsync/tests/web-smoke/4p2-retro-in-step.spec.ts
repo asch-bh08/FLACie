@@ -35,8 +35,13 @@ const late = (page: Page, sel: string, seconds: number) => page.evaluate(async (
 }, [sel, seconds, EVERY] as const);
 const middle = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 async function inStep(page: Page, sel: string, what: string, from = 0) {
-  await page.evaluate((s) => (window as any).flacie.seek(s), from);   // (a jump, each time: the twelve lines are over in seven seconds)
-  await page.waitForTimeout(700); const l = await late(page, sel, 5 - from); console.log(what, l.join(' '));
+  // (words that are really out of step are so every time; on a slow machine the page itself stands still for a moment and one look came out up to 325 ms off both ways, 30 Dec: looked at three times at most)
+  let l: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate((s) => (window as any).flacie.seek(s), from);   // (a jump, each time: the twelve lines are over in seven seconds)
+    await page.waitForTimeout(700); l = await late(page, sel, 5 - from); console.log(what, l.join(' '));
+    if (l.length > 1 && middle(l) < 50 && middle(l) > -450) break;
+  }
   expect(l.length, `${what}: the lines move on: ${await page.evaluate(() => (window as any).seen)}`).toBeGreaterThan(1);
   expect(middle(l), `${what}: ms after its turn, ${l}`).toBeLessThan(50); expect(middle(l), `${what}: not long before it`).toBeGreaterThan(-450);
 }

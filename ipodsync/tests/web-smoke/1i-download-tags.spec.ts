@@ -403,9 +403,9 @@ test.describe.serial('download tags', () => {
     await pause();
     await openNowPlaying();
     await expect(qrow('Lantern 12').locator('.dl-tag')).toHaveText('Downloading · Waiting for a peer…');
-    await qrow('Lantern 12').locator('.q-row').click();
-    await pause();                                                       // the mock's songs are 3 seconds long
-    await expect(page.locator('.ls-names h2')).toHaveText('Lantern 12', { timeout: 20_000 });
+    // the mock's songs are 3 seconds long: on a slow machine Pause came when the next one was on already, so the song is pressed again (30 Dec)
+    await expect(async () => { await qrow('Lantern 12').locator('.q-row').first().click({ timeout: 3_000 }); await expect(page.locator('.ls-names h2')).toHaveText('Lantern 12', { timeout: 2_500 }); await pause();
+      await expect(page.locator('.ls-names h2')).toHaveText('Lantern 12', { timeout: 1_000 }); }).toPass({ timeout: 40_000 });
     await expect(page.locator('.ls-names .dl-tag')).toHaveText('Downloading · Waiting for a peer…');
     await closeNowPlaying();
     await expect(page.locator('.bar-text b')).toHaveText('Lantern 12');

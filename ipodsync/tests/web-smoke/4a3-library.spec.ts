@@ -64,6 +64,18 @@ test('4n5: the first playlist plays what its card shows, in order and shuffled',
   const second = await next.first().innerText(); await next.first().click(); await expect.poll(playing).toBe(second);
 });
 
+// 31 Dec: a playlist that holds a song twice, both among the next ones on the card: Shuffle broke the page off, and again at every load, since the order is kept with the account
+test('4n5: Shuffle on a playlist with the same songs in it twice', async ({ page }) => {
+  await seed(true, ['Twice']); const r = await (await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { headers: AUTH })).json(), prof = JSON.parse(r.CustomPrefs['ipodplayer.profile']);
+  prof.playlists[0].tracks = [0, 1, 0, 1, 0, 1, 0].map((i) => prof.playlists[0].tracks[i]);
+  await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { method: 'POST', headers: AUTH, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(prof) }, Client: 'ipodplayer' }) });
+  const broke: string[] = []; page.on('console', (m) => { if (/unhandled exception/.test(m.text())) broke.push(m.text().slice(0, 120)); });
+  await page.setViewportSize({ width: 1680, height: 900 }); await open(page); const card = page.locator('main:not(.kept-page) .lib-lead'), mix = card.getByRole('button', { name: /^Shuffle/ });
+  await expect(card.locator('.lib-lead-next b')).toHaveCount(5, { timeout: 20_000 });
+  for (const on of ['true', 'false', 'true']) { await mix.click(); await expect(mix).toHaveAttribute('aria-pressed', on); }
+  await expect(card.locator('.lib-lead-next b')).toHaveCount(5); expect(broke).toEqual([]);
+});
+
 test('4a3: an account with nothing yet: words and icons, no empty covers', async ({ page }) => {
   await seed(false); await page.setViewportSize({ width: 1440, height: 900 }); await open(page);
   await expect(page.locator('.lib-liked')).toContainText('Give a song a heart'); await expect(page.locator('.lib-liked .cover')).toHaveCount(0); await page.waitForTimeout(900);   // (the boxes have risen into place)

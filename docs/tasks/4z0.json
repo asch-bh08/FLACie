@@ -3,7 +3,7 @@
   {
    "name": "Paper Planes keeps its times and marks the line being sung; how many other songs had it",
    "web": "Live website, 31 Dec: Paper Planes' lyrics move with the song and the sung line is lit at three moments; the count is in LyricsSoundAlikeTests' note",
-   "phone": null
+   "phone": "Test phone (real library, live website), 31 Dec: Paper Planes played silently, the lyrics move with it and the sung line is lit. How many other songs had it was not counted"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -13,7 +13,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "On the live website, 31 Dec 02:15 to 02:35, test account, beside the owner's pictures of before: lyrics",
-   "phone": null
+   "phone": "Test phone (real library, live website), 31 Dec: lyrics of Paper Planes seen moving, picture sent"
   }
  ]
 }

@@ -8,7 +8,7 @@
   {
    "name": "A playlist names another account only when it was shared",
    "web": "3d2-public-playlists.spec.ts, GitHub's full round 52877005030 green",
-   "phone": null
+   "phone": "Test phone (real library, live website), 31 Dec: Library and a playlist name no other account"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -18,7 +18,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": null,
-   "phone": null
+   "phone": "Test phone (real library, live website), 31 Dec: Library's first card seen: four covers, name, first song and buttons fill it, picture sent"
   }
  ]
 }

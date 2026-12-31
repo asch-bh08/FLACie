@@ -3,7 +3,7 @@
   {
    "name": "Up next's card ends with a button that opens the whole queue",
    "web": "seen at 1440 and phone width: the card ends with the queue's sign",
-   "phone": null
+   "phone": "Test phone, 31 Dec: Now Playing's Up next card ends with the queue button; pressed, the whole queue opened"
   },
   {
    "name": "The box of what was said is there only while the microphone writes",
@@ -18,7 +18,7 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "On the live website, 31 Dec 02:15 to 02:35, test account, beside the owner's pictures of before: Up next's card ends with the queue button",
-   "phone": null
+   "phone": "Test phone (real library, live website), 31 Dec: Now Playing with and without the card, picture sent"
   }
  ]
 }

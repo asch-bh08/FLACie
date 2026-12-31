@@ -1183,7 +1183,8 @@
         await InvokeAsync(StateHasChanged);
         var got = await LyricsSvc.GetAsync(t, Session.Jellyfin);
         // no source has words for it: the ones made by ear (asked for once; shown when Done says they are ready)
-        got ??= Timing?.Made(Session, t);
+        // words that are known but have no times: the same words at the moments heard, as on the phone (4p6, 4x2); plain until the song was heard
+        got = got is { Synced: false, Lines.Count: > 0 } ? Timing.ByEar(Session, t, got) ?? got : got ?? Timing?.Made(Session, t);
         // the song was heard and doesn't follow these lines' timing (3k3 / 3k6): the lines lined up to it by ear (3l3), plain words until then
         // every word's own moment, heard to be right in this recording (3t1): those times need no offset. Lyrics moved by hand stay as they were set
         if (got is { Synced: true } && LyricsSvc.Nudge(t) == 0 && Timing?.Worded(Session, t, got) is { } worded) got = worded;
@@ -1216,6 +1217,7 @@
         if (!LiveRadio.IsLive(t) && nudge != LyricsSvc.Nudge(t)) { nudge = LyricsSvc.Nudge(t); lyricsPushed = null; StateHasChanged(); }
         // lyrics made by ear just now for the song open with none
         if (lyrics is null && !lyricsLoading && Timing?.Made(Session, t) is { } made) { lyrics = made; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
+        if (!LiveRadio.IsLive(t) && lyrics is { Synced: false, Lines.Count: > 0 } plain && plain.Lines.All(x => x.TimeMs < 0) && Timing.ByEar(Session, t, plain) is { } timed) { lyrics = timed; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
         if (lyrics is null or { Words: not null }) return;
         // the words' own times were just found right (the fetched lyrics are asked for again: the ones shown may be moved or plain by now)
         if (nudge == 0 && !LiveRadio.IsLive(t) && lyrics.Source != MadeLyrics.Source && lyrics.Lines.All(x => x.TimeMs >= 0) && Timing?.Worded(Session, t, lyrics with { Synced = true }) is { } worded)

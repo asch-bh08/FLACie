@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4w2** [DONE: by a2, b1ec89404] (owner, 28 Dec ~17:54): So: Side menu on the web, and the same order on the phone: Settings stands among the main pages while everything of its kind is under More. A small mockup with Settings under More and a better order and grouping of the whole menu, to pick from
 - [x] **4u7** [DONE: by a2, b1ec89404] (owner, 27 Dec ~22:05): So: Song rows, web and phone: the song that plays is no longer a whole green row with an outline and a bar; a small moving visualiser beside the song, with at most a slight tint. Its colour is the colour of the song that plays, never one left over from another cover. Mockups first
 - [x] **4u6** [DONE: by a2, b1ec89404] (owner, 27 Dec ~22:05): So: Song rows, web and phone: where a song comes from and its quality are ONE label, the source's icon and the quality in the same shape (Jellyfin's mark + Hi-Res or FLAC), not two beside each other; the same everywhere the two stand together. A song that is not in the library has no logo, and shows its state instead (Streaming, Downloading); a song that plays from somewhere other than Jellyfin has a streaming or NAS icon. Partly decided before: join it with those rules, no second set
 - [x] **4v7** [DONE: by a2, b1ec89404] (owner, 28 Dec ~00:13): So: Better cover art for every station: DAB radio, live stations and the mixes, one family, web and phone. Mockups first

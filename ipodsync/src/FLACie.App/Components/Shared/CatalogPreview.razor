@@ -6,43 +6,37 @@
     @if (Album is { } a)
     {
         var ja = Downloads.JobFor(Session, a.Artist, a.CleanTitle);
-        // once its songs are in the library (owner, 10 Dec: "…": it still said Not in your library and Download after the download)
-        // the page says so and plays them: Play, and a tap on a song
-        var owned = tracks?.Select(x => Lib.Find(x.Title, x.Artist)).OfType<Track>().ToList() ?? [];
-        var allIn = tracks is { Count: > 0 } && owned.Count == tracks.Count;
-        <header class="detail-head" @ref="headEl" data-ahead-key="@(tracks is { Count: > 0 } && Lib.Find(tracks[0].Title, tracks[0].Artist) is null ? StreamAhead.Key(tracks[0].Artist, tracks[0].Title) : null)">
+        // as any album of ours (4x8): every song in its order, the library's own where it has it, the others just songs that play; no Download, no status
+        var whole = tracks?.Select(s => Shown(a, s)).ToList() ?? [];
+        <header class="detail-head" @ref="headEl" data-ahead-key="@(tracks is { Count: > 0 } && Mine(tracks[0]) is null ? StreamAhead.Key(tracks[0].Artist, tracks[0].Title) : null)">
             <Cover ArtKey="@(a.ArtUrl is null ? null : Art.ExternalKey(a.ArtUrl))" Class="detail-cover" />
             <div class="detail-text">
                 <h1>@a.CleanTitle</h1>
                 <p class="detail-artist">@a.Artist</p>
-                <p class="detail-facts"><KindMark Kind="Album" Mark="albums" />@Facts(a)</p>
-                @if (ja is not null) { <p class="track-dl @(ja.Stage == DownloadStage.Failed ? "bad" : ja.Stage == DownloadStage.Done ? "ok" : "")"><i aria-hidden="true"></i>@DownloadWords.For(ja.Stage, ja.Message, AdminAccess.Is(Session, Conf))</p> }
-                @if (owned.Count > 0)
+                <p class="detail-facts"><KindMark Kind="Album" Mark="albums" />@Facts(a, tracks?.Count is > 0 and var n ? n : a.TrackCount)</p>
+                @if (tracks is not { Count: 0 })
                 {
                     <div class="detail-actions">
-                        <button class="detail-play" @onclick="() => Player.Play(owned, 0, a.CleanTitle)"><Icon Name="play" Size="20" />Play</button>
-                        @if (!allIn && Downloads.Allowed) { <button class="detail-shuffle dl-morph" data-dl="@MorphState(ja, false)" style="--dl-p:@Progress(ja)" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><span class="dl-fill" aria-hidden="true"></span><Icon Name="download" Size="20" />@(ja is { Finished: false } ? "Downloading…" : "Download the rest")</button> }
+                        <button class="detail-play" disabled="@(tracks is null)" @onclick="() => PlayAlbum(a, whole)"><Icon Name="play" Size="20" />Play</button>
                     </div>
                 }
-                else if (tracks is { Count: > 0 })
+                else
                 {
-                    @* nothing to download first (owner, 10 Dec): Play streams its first song at once and saves the album as it plays *@
-                    <div class="detail-actions">
-                        <button class="detail-play" @onclick="() => PlayAlbum(a)"><Icon Name="play" Size="20" />Play</button>
-                    </div>
-                }
-                else if (Downloads.Allowed)
-                {
-                    <div class="detail-actions">
-                        <button class="detail-play dl-morph" data-dl="@MorphState(ja, false)" style="--dl-p:@Progress(ja)" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><span class="dl-fill" aria-hidden="true"></span><Icon Name="download" Size="20" />@(ja is { Finished: false } ? "Downloading…" : ja is { Stage: DownloadStage.Failed } ? "Try again" : "Download " + a.Kind.ToLowerInvariant())</button>
-                    </div>
+                    @* the catalog names no songs: the album can still be asked for by its name *@
+                    @if (ja is not null) { <p class="track-dl @(ja.Stage == DownloadStage.Failed ? "bad" : ja.Stage == DownloadStage.Done ? "ok" : "")"><i aria-hidden="true"></i>@DownloadWords.For(ja.Stage, ja.Message, AdminAccess.Is(Session, Conf))</p> }
+                    @if (Downloads.Allowed)
+                    {
+                        <div class="detail-actions">
+                            <button class="detail-play dl-morph" data-dl="@MorphState(ja, false)" style="--dl-p:@Progress(ja)" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><span class="dl-fill" aria-hidden="true"></span><Icon Name="download" Size="20" />Download</button>
+                        </div>
+                    }
                 }
             </div>
         </header>
         <h2 class="section">Songs</h2>
         @if (tracks is null) { <Skeleton Label="Loading the songs…" /> }
         else if (tracks.Count == 0) { <p class="status">The catalog didn't list this album's songs.</p> }
-        else { <ul class="tracks">@foreach (var s in tracks) { @Row(s) }</ul> }
+        else { <TrackList Tracks="whole" QuietWaiting="true" Numbered="true" ShowAlbum="false" ArtFor="@(t => a.ArtUrl is null ? Art.KeyFor(t) : Art.ExternalKey(a.ArtUrl))" StreamOf="@(t => heard.GetValueOrDefault(StreamAhead.Key(t.Artist, t.Title)))" AheadGroup="@Ahead.Group" PlayContext="@a.CleanTitle" OnPlay="Keep" /> }
     }
     else if (Song is { } so)
     {
@@ -82,7 +76,7 @@
     protected override async Task OnParametersSetAsync()
     {
         if (Album is not { } a || ReferenceEquals(a, loadedFor)) return;
-        loadedFor = a; tracks = null;
+        loadedFor = a; tracks = null; askedAhead = "";
         List<CatalogSong> got; try { got = await Catalog.TracksAsync(a); } catch (Exception e) when (e is not OperationCanceledException) { got = []; }
         if (ReferenceEquals(a, loadedFor)) tracks = got;
     }
@@ -105,11 +99,16 @@
     void LookAhead()
     {
         if (!Downloads.Allowed || !Session.Services.Any || Provider.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
-        var rows = (Album is not null ? tracks ?? [] : Song is { } s ? [s, .. Versions.Where(v => v != s)] : []).Where(x => Lib.Find(x.Title, x.Artist) is null).DistinctBy(x => StreamAhead.Key(x.Artist, x.Title)).ToList();
+        var rows = (Album is not null ? tracks ?? [] : Song is { } s ? [s, .. Versions.Where(v => v != s)] : []).Where(x => Mine(x) is null).DistinctBy(x => StreamAhead.Key(x.Artist, x.Title)).ToList();
         var asked = string.Join('\n', rows.Select(x => StreamAhead.Key(x.Artist, x.Title)));
         if (asked == askedAhead) return;
         askedAhead = asked;
-        Ahead.Rows(rows.Select(x => (StreamAhead.Key(x.Artist, x.Title), (Func<CancellationToken, Task>)(ct => tap.StreamUrl(Session, x.Artist, x.Title, x.DurationMs, "", ct)))));
+        Ahead.Rows(rows.Select(x => (StreamAhead.Key(x.Artist, x.Title), (Func<CancellationToken, Task>)(async ct =>
+        {
+            if (await tap.StreamUrl(Session, x.Artist, x.Title, x.DurationMs, "", ct) is not { } url) return;
+            heard[StreamAhead.Key(x.Artist, x.Title)] = url;
+            await InvokeAsync(StateHasChanged);
+        }))));
     }
     public override void Dispose() { _ = ahead?.DisposeAsync().AsTask(); base.Dispose(); }
 
@@ -130,11 +129,22 @@
         }
         catch (Exception) { }
     }
-    /// <summary>The album: saved as it plays, its first song streamed at once.</summary>
-    async Task PlayAlbum(CatalogAlbum a)
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> heard = new();
+    Track? Mine(CatalogSong s) => Lib.Find(s.Title, s.Artist) ?? Lib.FindLoose(s.Title, s.Artist);
+    /// <summary>The library's file where it has the song, else a song streamed as it comes up (as a list found online, RadioStations.Queue).</summary>
+    Track Shown(CatalogAlbum a, CatalogSong s) => Mine(s) ?? RadioStations.Queue([new WebTrack(s.Title, s.Artist, s.DurationMs)], (_, _) => null)[0] with { Album = a.CleanTitle, TrackNo = s.TrackNo, DiscNo = s.DiscNo };
+    /// <summary>The album: saved as it plays, from its first song.</summary>
+    async Task PlayAlbum(CatalogAlbum a, List<Track> whole)
     {
-        if (Downloads.Allowed && Session.Services.Any && Downloads.JobFor(Session, a.Artist, a.CleanTitle) is null or { Stage: DownloadStage.Failed }) Downloads.Album(Session, a);
-        if (tracks is { Count: > 0 }) await PlaySong(tracks[0], Lib.Find(tracks[0].Title, tracks[0].Artist));
+        if (whole.Count == 0) return;
+        if (Downloads.Allowed && Session.Services.Any && whole.Any(t => t.Path.StartsWith(StreamLabel.Prefix)) && Downloads.JobFor(Session, a.Artist, a.CleanTitle) is null or { Stage: DownloadStage.Failed }) Downloads.Album(Session, a);
+        await Player.Play(whole, 0, a.CleanTitle);
+    }
+    /// <summary>A song of the album that was pressed and is not here: saved as it plays.</summary>
+    void Keep(Track t)
+    {
+        if (!t.Path.StartsWith(StreamLabel.Prefix) || !Downloads.Allowed || !Session.Services.Any) return;
+        if (tracks?.FirstOrDefault(x => x.Title == t.Title && x.Artist == t.Artist) is { } s && Downloads.JobFor(Session, s.Artist, s.Title) is null or { Stage: DownloadStage.Failed }) Downloads.Song(Session, s);
     }
 
     // the Download button morphs through its states as one button (owner, 10 Dec night: the upload button that "changes"): idle, busy (its fill grows with
@@ -145,7 +155,7 @@
         DownloadStage.Requested => 0.1, DownloadStage.Searching => 0.3, DownloadStage.Downloading => 0.6, DownloadStage.Importing => 0.8,
         DownloadStage.Scanning => 0.92, DownloadStage.Done => 1.0, _ => 0.0,
     }).ToString(System.Globalization.CultureInfo.InvariantCulture);
-    static string Facts(CatalogAlbum a) => string.Join(" · ", new[] { a.Kind, a.Year, a.TrackCount > 0 ? $"{a.TrackCount} {(a.TrackCount == 1 ? "song" : "songs")}" : "" }.Where(x => x.Length > 0));
+    static string Facts(CatalogAlbum a, int songs) => string.Join(" · ", new[] { a.Kind, a.Year, songs > 0 ? $"{songs} {(songs == 1 ? "song" : "songs")}" : "" }.Where(x => x.Length > 0));
     static string Time(long ms) => ms <= 0 ? "" : TimeSpan.FromMilliseconds(ms).ToString(ms >= 3_600_000 ? @"h\:mm\:ss" : @"m\:ss");
 
     RenderFragment Row(CatalogSong s) => __builder =>

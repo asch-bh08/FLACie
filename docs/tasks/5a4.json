@@ -1,0 +1,19 @@
+{
+ "parts": [
+  {
+   "name": "A pressed sign-in always asks the server, also right after it was away",
+   "web": "Server test: a sign-in goes ahead of background requests and is asked while the gate is shut (32 green)",
+   "phone": "Test: after the server was away the breaker is open, a pressed sign-in still asks and a good answer closes it (27 green)"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "none: nothing on the screen changed",
+   "phone": "none: nothing on the screen changed"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

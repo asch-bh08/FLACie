@@ -4,7 +4,7 @@
 //   late      frames the screen should have had while something moved and did not get (the compositor's own count, "cc" in the trace)
 //   longest   the longest time between two pictures on the screen while something was to move (0: no frame was late)
 //   script, style, layout, paint   ms the page's own thread worked (its processor time, so another program on the PC adds nothing); gpu: ms the graphics card's process worked; busy: the longest single piece of work of the page's thread; pc: how busy the whole PC was, %
-//   --top     the costliest pieces of work of each scene by name, for finding what to repair          --shots  a picture of every scene at rest
+//   --top     the costliest pieces of work of each scene by name, and what moved in the late frames (1000 each), for finding what to repair          --shots  a picture of every scene at rest
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -52,7 +52,7 @@ function read(events, from, to) {
   const shown = [], late = new Set(), lateAt = [], seqs = new Set();
   for (const [b, e] of fr) {
     const f = b.args?.frame_reporter ?? b.args?.chrome_frame_reporter ?? {}; if (b.ts < from || b.ts > to) continue;
-    if (/DROPPED/.test(f.state)) { if (f.affects_smoothness) { late.add(f.frame_sequence); lateAt.push(b.ts); } } else if (/PRESENTED/.test(f.state) && !seqs.has(f.frame_sequence)) { seqs.add(f.frame_sequence); shown.push(e.ts); }
+    if (/DROPPED/.test(f.state)) { if (f.affects_smoothness) { late.add(f.frame_sequence); lateAt.push(b.ts); if (TOP) (by[`late: ${f.scroll_state ?? '?'}, main ${f.has_main_animation ? 'moves' : 'still'}, compositor ${f.has_compositor_animation ? 'moves' : 'still'}, wheel or finger ${f.has_smooth_input_main ? 'waited for main' : '-'}`] ??= []).push(1000); } } else if (/PRESENTED/.test(f.state) && !seqs.has(f.frame_sequence)) { seqs.add(f.frame_sequence); shown.push(e.ts); }
   }
   shown.sort((a, b) => a - b); let long = 0; for (let i = 1; i < shown.length; i++) if (lateAt.some((t) => t > shown[i - 1] - 20000 && t < shown[i])) long = Math.max(long, shown[i] - shown[i - 1]);
   return { late: late.size, shown: shown.length, longest: long / 1000, ...r, by };
@@ -81,7 +81,7 @@ async function build(which, i) {
         const done = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); await done; cdp.off('Tracing.dataCollected', on);
         const a = events.find((e) => e.name === 'smooth:start'), b = events.find((e) => e.name === 'smooth:end'), { by, ...r } = read(events, a.ts, b.ts); r.pc = pc * 100;
         for (const k in r) (((got[name] ??= {})[which] ??= {})[k] ??= []).push(r[k]);
-        if (process.env.SMOOTH_TRACE) fs.writeFileSync(path.join(process.env.SMOOTH_TRACE, `${which}-${name.replace(/\W+/g, '-')}-${round}.json`), JSON.stringify({ traceEvents: events }));
+        if (process.env.SMOOTH_TRACE && !round) fs.writeFileSync(path.join(process.env.SMOOTH_TRACE, `${which}-${name.replace(/\W+/g, '-')}-${round}.json`), JSON.stringify({ traceEvents: events }));
         for (const k in by) (((tops[name] ??= {})[which] ??= {})[k] ??= []).push(...by[k]);
         if (SHOTS && !round) await page.screenshot({ path: path.join(SHOTS, `${which}-${W}-${name.replace(/\W+/g, '-')}.png`), animations: 'disabled' }).catch(() => { });
       };

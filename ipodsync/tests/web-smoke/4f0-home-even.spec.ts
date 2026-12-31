@@ -58,9 +58,9 @@ test('4f0: the songs end level with the picks, however few there are', async ({ 
   await page.locator('.htri-tabs button', { hasText: 'Playlists' }).click(); await page.locator('.htri-dial .odial-item[aria-label*="One"]').first().evaluate((b) => (b as HTMLElement).click()); await expect(page.locator('.htri-title')).toHaveText('One');
   await page.locator('.htri-rest .track-main:visible').first().click();
   await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
-  // the last song of a list: nothing after it
+  // the last song of a list, playing: it is in the bar, the pick and its songs stay as they were (4y8)
   await page.goto('/playlist/ev1'); await page.locator('.tracks .track-main').first().click(); await page.waitForTimeout(1500);
-  await page.goto('/'); await expect(page.locator('.htri-sel.now')).toBeVisible({ timeout: 20_000 });
+  await page.goto('/'); await expect(page.locator('.htri-sel')).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => ends(page).then((a) => a.rows), 'songs beside it').toBeGreaterThan(3);
   await check(page, 'playing', bad); expect(bad.join('\n')).toBe('');
 });

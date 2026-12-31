@@ -18,6 +18,13 @@ class SimpleNpTest {
         assertTrue(NpView.columns(851f, 384f))
     }
 
+    @Test fun `Up next and the parts stand apart wherever the screen is high enough for both`() {
+        val s = NpView.Shape.entries.associateBy { it.name }
+        assertEquals(s["SMALL"], NpView.shape(360f, 700f)); assertEquals(s["SMALL"], NpView.shape(320f, 560f)); assertEquals(s["SMALL"], NpView.shape(800f, 1100f))
+        assertEquals(s["HALVES"], NpView.shape(840f, 640f)); assertEquals(s["THREE"], NpView.shape(1100f, 700f))
+        assertEquals("a phone on its side", s["BESIDE"], NpView.shape(851f, 324f)); assertEquals("a small phone with very big text", s["ONE"], NpView.shape(320f, 560f, 2f))
+        assertEquals(0, NpView.ownPlace("lyrics")); assertEquals(1, NpView.ownPlace("viz")); assertEquals(4, NpView.ownPlace("info")); assertEquals(null, NpView.ownPlace("queue"))
+    }
     @Test fun `Up next is short enough that the parts under it stay near`() = assertTrue(NpView.ROWS in 5..12)
 
     @Test fun `a part the DJ is asked for is where the page puts it`() {

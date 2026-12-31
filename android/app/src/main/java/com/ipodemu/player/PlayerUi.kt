@@ -1289,22 +1289,23 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 // worked out once per library, history or playlist change, not on every redraw (Home redraws as the song plays: resolving the
                 // playlists' covers each time froze a slow phone)
                 val picks = remember(qp, homeData, nowPath) { com.ipodemu.library.QuickPicks.forDial((qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }).map { t ->   // (the strong ones, however many: owner 7-8 Dec, no hard caps but not 22)
-                    InfinityItem(t.path, t.artKey, t.title, t.artist, play = { playShelf(app, qp!!.tracks, t, qp.title) },
+                    InfinityItem(t.path, t.artKey, t.title, t.artist, play = { if (t.path == nowPath) app.player.toggle() else playShelf(app, qp!!.tracks, t, qp.title) },
                         rows = { songsOf.filter { it.album == t.album && it.album.isNotBlank() && (it.albumArtist.ifEmpty { it.artist } == t.albumArtist.ifEmpty { t.artist }) }.sortedWith(compareBy({ it.discNo }, { it.trackNo })).ifEmpty { listOf(t) } },
                         open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath, first = { t },
                         shuffle = { val all = qp!!.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
-                val pls = remember(lists.size, lists.firstOrNull()?.id, homeData, app.userData.rev) { lists.take(40).map { pl ->
+                val onNow = if (snap.track != null) app.player.contextName else null   // (the playlist that plays: the same press pauses it, 4y8)
+                val pls = remember(lists.size, lists.firstOrNull()?.id, homeData, app.userData.rev, onNow) { lists.take(40).map { pl ->
                     val four = com.ipodemu.library.SearchLayout.listCovers(app.userData.visiblePaths(pl.id).asSequence().mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) })
-                    InfinityItem(pl.id, four.firstOrNull(), pl.name, four = four, sub = "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}",
-                        play = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) },
+                    InfinityItem(pl.id, four.firstOrNull(), pl.name, four = four, sub = "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}", now = pl.name == onNow,
+                        play = { if (pl.name == onNow) app.player.toggle() else { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) } },
                         rows = { pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) } },
                         open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) },
                         shuffle = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
                 // the new top (owner, 12 Dec, 0t; Radio 27 Dec, 4m1): Playlists | Quick picks | Radio, the pick in the dial's centre, its songs or the queue under it
                 Box(Modifier.onPlaced { HomeCoverSpot.item = it }.entranceRise(entrance, 1)) { Column {
-                    HomeTopDial(picks, pls, nav, snap)
+                    HomeTopDial(picks, pls, nav, snap, homeList)
                 } }
             }
             // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
@@ -1430,7 +1431,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 }
                 item {
                     SideRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(ts) { i, t -> TrackCard(t, Modifier.width(122.dp)) { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(ts, i, found = true); app.player.play(after, at, null, mname, from = "home") } }
+                        itemsIndexed(ts) { i, t -> TrackCard(t, Modifier.width(122.dp)) { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(ts, i, found = true); app.player.play(after, at, null, mname, from = "home", pressed = true) } }
                     }
                 }
             }
@@ -1500,6 +1501,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 }
             }
         }
+        if (modern) HomeStrip(homeList, Modifier.align(Alignment.TopCenter))
         }
     }
 }
@@ -1925,7 +1927,7 @@ fun SongList(
             val stream = { (mt, ma): Pair<String, String> -> other?.invoke(com.ipodemu.library.RadioStations.Song(mt, ma, 0)) }
             // an album goes on in its own order, its missing songs in their places
             val (queue, at) = if (other == null) emptyList<Track>() to 0 else if (from >= 0) missing.drop(from).mapNotNull(stream) to 0 else albumWhole(tracks, missingBefore, t to a, stream)
-            if (queue.isEmpty()) app.library.requestDownload(a, t, "", 0) else app.player.play(queue, at, context = nav.playContext)
+            if (queue.isEmpty()) app.library.requestDownload(a, t, "", 0) else app.player.play(queue, at, context = nav.playContext, pressed = true)
         }, height = 56.dp, trailing = { heard?.let { SongTag(com.ipodemu.library.SongLabels.of(com.ipodemu.library.TrackSource.CLOUD, "", stream = true, heard = com.ipodemu.library.TapToEar.quality(it), album = true)!!, wide = !RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)) } }) {
             Column {
                 KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = if (full) 2 else 1)
@@ -1944,7 +1946,7 @@ fun SongList(
         Box((if (LocalFullPage.current) Modifier.landsSong(entrance, i) else Modifier.entranceRise(entrance, i, cascade)).tipsIn(i)) {
         TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
             val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(tracks, i, found = !nav.playMade)
-            app.player.play(after, at, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
+            app.player.play(after, at, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second, pressed = true)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
         }
     }
@@ -2546,7 +2548,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             CoverBand(bandCovers(d.kind, art, tracks, listLook), FullPage.bandHeight(cfgD.screenHeightDp.toFloat()).dp, songsOver = true) { 0 }
         Column(Modifier.fillMaxSize()) {
         // (its name stands large in the page itself: said once, as on an album; an empty page has only the bar to say it)
-        if (!fullPage) TopBar(if (heroPage || LocalStyle.current.modern && !(tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty())) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
+        val bare = tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()
+        if (!fullPage) TopBar(if (heroPage && !(bare && userId == null) || LocalStyle.current.modern && !bare) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
         if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) {
             // an emptied playlist keeps its Play / Rename / Delete buttons (the only way to rename or delete it from its own page)
             if (userId != null) Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) { DetailHeader(art, title, subtitle, facts, tracks, nav, userId, kindLabel, djKey, since = entrance, whole = whole) }
@@ -4152,7 +4155,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.ArtistResults(
         item { SectionHeader("Songs") }
         itemsIndexed(songs, key = { i, t -> "at$i${t.path}" }) { i, t ->
             val app = LocalApp.current
-            TrackRow(t, nav, snap, onPlay = { unfocus(); app.player.play(songs, i, null, from = "search") }, kind = "Song", owned = true)
+            TrackRow(t, nav, snap, onPlay = { unfocus(); app.player.play(songs, i, null, from = "search", pressed = true) }, kind = "Song", owned = true)
         }
     }
 }
@@ -4900,7 +4903,7 @@ internal fun playShelf(app: App, tracks: List<Track>, t: Track, title: String) {
         return
     }
     val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(start.queue, start.index, found = true)   // (4j7) not followed by its own other versions
-    app.player.play(after, at, null, title, from = "home")
+    app.player.play(after, at, null, title, from = "home", pressed = true)
 }
 
 internal class HomeData(val shelves: List<com.ipodemu.library.HomeShelf>, val moods: List<String>)
@@ -4970,7 +4973,7 @@ private fun SearchIdle(nav: PlayerNav) {
         if (newSongs.isNotEmpty()) item(key = "songs") { Column(Modifier.fillMaxWidth()) {
             SectionHeader("Recently added songs")
             val snap = rememberSnap(app.player, app.prefs)
-            newSongs.forEachIndexed { i, t -> TrackRow(t, nav, snap, { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(newSongs, i, found = true); app.player.play(after, at, null, "Recently added") }) }
+            newSongs.forEachIndexed { i, t -> TrackRow(t, nav, snap, { val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(newSongs, i, found = true); app.player.play(after, at, null, "Recently added", pressed = true) }) }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { SmallButton("See all songs", { nav.push(Screen.Lib(LibKind.SONGS)) }) }
         } }
         if (newAlbums.isNotEmpty()) item(key = "albums") { Column(Modifier.fillMaxWidth()) {

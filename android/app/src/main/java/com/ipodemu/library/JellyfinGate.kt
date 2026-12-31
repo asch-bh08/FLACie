@@ -302,7 +302,8 @@ class JellyfinGate(
     private fun breakerCheck(priority: Priority): Boolean = synchronized(lock) {
         when (breakerStateLocked()) {
             BreakerState.CLOSED -> false
-            BreakerState.OPEN -> if (priority == Priority.PLAYING) false else { rejected.incrementAndGet(); throw GateOpenException() }
+            // (somebody presses Play or Sign in: asked now, and its answer tells whether the server is back, 5a4)
+            BreakerState.OPEN -> if (priority == Priority.PLAYING) { if (probing) false else { probing = true; true } } else { rejected.incrementAndGet(); throw GateOpenException() }
             BreakerState.HALF_OPEN -> {
                 breaker = BreakerState.HALF_OPEN
                 if (!probing) { probing = true; true }
@@ -332,7 +333,7 @@ class JellyfinGate(
             }
         } else {
             consecutiveFailures = 0
-            if (breaker != BreakerState.CLOSED && breakerStateLocked() == BreakerState.HALF_OPEN) { breaker = BreakerState.CLOSED; cooldown = cfg.breakerCooldownMs }
+            if (breaker != BreakerState.CLOSED && (probe || breakerStateLocked() == BreakerState.HALF_OPEN)) { breaker = BreakerState.CLOSED; cooldown = cfg.breakerCooldownMs }
             if (!heavy && !cover) { avgMs = if (lastSampleAt == 0L || avgMs == 0.0) ms.toDouble() else avgMs * 0.8 + ms * 0.2; lastSampleAt = t }
             if (cover) { /* the time a picture takes says nothing about the server's load */ }
             else if (ms > (if (heavy) cfg.heavySlowMs else cfg.slowMs)) { limit = maxOf(cfg.minLimit, limit / 2); fastRun = 0 }

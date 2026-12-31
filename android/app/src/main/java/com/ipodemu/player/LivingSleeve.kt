@@ -850,8 +850,16 @@ private fun rememberWaveShape(t: Track): State<IntArray?> {
     }
 }
 
+/** 10 seconds back or on, in the row of the big buttons (Simple, 4y4). */
 @Composable
-internal fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifier, big: Boolean, grow: Float = 1f, tall: Float = 1f) {
+private fun SleeveJump(secs: Int, onClick: () -> Unit) = Box(
+    Modifier.lively().size(44.dp, 48.dp).clip(RoundedCornerShape(12.dp))
+        .semantics { contentDescription = if (secs < 0) "Back 10 seconds" else "Forward 10 seconds"; role = Role.Button }.clickable(onClick = onClick),
+    contentAlignment = Alignment.Center,
+) { KitTxt(if (secs < 0) "−10" else "+10", KitStyle.SMALL, ipod = 14f, color = Ink, weight = FontWeight.Bold) }
+
+@Composable
+internal fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifier, big: Boolean, grow: Float = 1f, tall: Float = 1f, jumps: Boolean = false) {
     val app = LocalApp.current
     // shuffle | previous | play | next | repeat, big (owner, 26 Nov: car mode's feel), play the biggest.
     // NowPlayingFit says big or a step down; only a very narrow screen shrinks them further, gaps too, so the three always fit
@@ -861,8 +869,12 @@ internal fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifi
     BoxWithConstraints(modifier.fillMaxWidth().widthIn(max = 520.dp)) {
         // fixed sizes from design/tokens.json, the web's too (owner, 29 Nov: the phone's shuffle was a stretched bar, the web's a square: "ONE APP");
         // only a screen too narrow for the five shrinks them all together
-        val base = Kit.transport(!big, short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < KitTokens.SHORT_BELOW_H)
-        val need = (base.toggleW * 2 + base.skipW * 2 + base.playW).value + 4 * 10f
+        val own = Kit.transport(!big, short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < KitTokens.SHORT_BELOW_H)
+        fun five(t: TransportSizes) = (t.toggleW * 2 + t.skipW * 2 + t.playW).value
+        // seven in the row: in the largest of the shared sizes that leaves each a finger's width; a phone too narrow for that has the 10 seconds under the five (4y4)
+        val seven = if (jumps) listOf(own, KitTokens.transportTight, KitTokens.transportShort).firstOrNull { five(it) + 2 * 44f + 6 * 4f <= maxWidth.value } else null
+        val base = seven ?: own
+        val need = five(base) + (if (seven != null) 2 * 44f + 6 * 4f else 4 * 10f)
         // [tall] > 1 when the Up next line isn't there: the buttons take its room, taller always, wider as far as the row allows (owner, 6 Dec)
         val kw = (maxWidth.value / need).coerceAtMost(tall)
         val kh = if (tall > 1f) tall else kw
@@ -877,9 +889,11 @@ internal fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifi
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !noOrder, p, ts.toggleH.value * k, ts.icon, usable = !noOrder) { app.shuffleTap() } }
+            if (seven != null) SleeveJump(-10) { app.player.skipBy(-10_000L) }
             Box(if (onStation) Modifier.graphicsLayer { alpha = .4f } else Modifier) { SleevePillButton(Glyph.PREV, "Previous", p, sized = ts, k = k) { app.player.prev() } }
             SleevePlay(snap.playing, p, focus = true, sized = ts, k = k) { app.player.toggle() }
             SleevePillButton(Glyph.NEXT, if (onStation) "Ask to skip" else "Next", p, sized = ts, k = k) { app.player.next() }
+            if (seven != null) SleeveJump(10) { app.player.skipBy(10_000L) }
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) {
                 SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !noOrder, p, ts.toggleH.value * k, ts.icon, usable = !noOrder) { repeatTap(app) }
             }
@@ -887,7 +901,7 @@ internal fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifi
         // an audiobook, a podcast or a long item, or a changed speed: back 10 / forward 10 under the play row (owner, 19 Dec, 3c1: "…"), as the web's (it had only the
         // screen reader's actions; found in the 19 Dec audit, 3b5)
         val t = snap.track
-        if (t != null && !com.ipodemu.library.LiveRadio.isLive(t) && com.ipodemu.playback.SpeedPolicy.showLongItemControls(t.genre, t.durationMs, snap.speed))
+        if (seven == null && t != null && !com.ipodemu.library.LiveRadio.isLive(t) && (jumps || com.ipodemu.playback.SpeedPolicy.showLongItemControls(t.genre, t.durationMs, snap.speed)))
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallButton("−10 s", { app.player.skipBy(-10_000L) }, Modifier.semantics { contentDescription = "Back 10 seconds" })
                 SmallButton("+10 s", { app.player.skipBy(10_000L) }, Modifier.semantics { contentDescription = "Forward 10 seconds" })
@@ -1030,6 +1044,7 @@ private fun CoverFrame(
     val n = remember(geo, bw) { geo.bars(bw) }
     val heights = remember(shape, n) { WaveBars.heights(shape, n) }
     fun fraction() = if (scrub.floatValue >= 0f) scrub.floatValue else if (dur.value > 0) (pos.value.toFloat() / dur.value).coerceIn(0f, 1f) else 0f
+    val give = rememberGive()
     fun seek(f: Float) { val d = dur.value; if (d > 0) seekNow((f.coerceIn(0f, 1f) * d).toLong()) }
     // how many bars are played: only a change in this whole number repaints the frame (not every 250 ms tick)
     val played by remember(n) { derivedStateOf { (0 until n).count { RingSeek.isPlayed(it, n, fraction()) } } }
@@ -1119,15 +1134,16 @@ private fun CoverFrame(
                         SeekIntent.Kind.TAP -> { currentEvent.changes.forEach { it.consume() }; seek(f0); return@awaitEachGesture }
                         else -> {}
                     }
-                    scrub.floatValue = geo.nearest(at.x - cx, at.y - cy)
+                    scrub.floatValue = geo.nearest(at.x - cx, at.y - cy); val ends = SeekEnds(scrub.floatValue)
                     currentEvent.changes.forEach { it.consume() }
                     while (true) {
                         val ev = awaitPointerEvent()
                         val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                         if (!c.pressed) { c.consume(); break }
                         c.consume()
-                        scrub.floatValue = geo.nearest(c.position.x - cx, c.position.y - cy)
+                        scrub.floatValue = ends.to(geo.nearest(c.position.x - cx, c.position.y - cy)); give.pull(ends.over * geo.perimeter, 6f)
                     }
+                    give.home()
                     if (scrub.floatValue >= 0f) seek(scrub.floatValue)
                     scrub.floatValue = -1f
                 }
@@ -1135,7 +1151,7 @@ private fun CoverFrame(
         contentAlignment = Alignment.Center,
     ) {
         val rest = Color(0x38F4EFE6)
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { translationX = give.px }) {
             val maxL = (frameW - gap - 4.dp).toPx()
             val inset = 1.5.dp.toPx(); val minL = 3.dp.toPx()
             val on = p.main.value
@@ -1150,7 +1166,7 @@ private fun CoverFrame(
                 drawLine(if (marked) ListenGold else if (i < upTo) on else rest, Offset(x + w[2] * inset, y + w[3] * inset), Offset(x + w[2] * (len - inset), y + w[3] * (len - inset)), bw, StrokeCap.Round)
             }
         }
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { translationX = give.px }) {
             val (i, full) = filling
             val gold = mark?.takeIf { dur.value > 0 }?.let { minOf(n - 1, (it.toFloat() / dur.value * n).toInt().coerceAtLeast(0)) } ?: -9
             if (i !in 0 until n || kotlin.math.abs(i - gold) <= 1) return@Canvas
@@ -1278,6 +1294,7 @@ internal fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette
     val graphs by androidx.compose.runtime.rememberUpdatedState(viz)
     var drag by remember { mutableFloatStateOf(-1f) }
     // where it was let go, held until the song gets there (or 1.5 s), so the thumb does not jump back to the old place first (owner, 30 Nov)
+    val give = rememberGive()
     var held by remember { mutableFloatStateOf(-1f) }
     var heldAt by remember { mutableLongStateOf(0L) }
     val d = dur.value.coerceAtLeast(1)
@@ -1317,9 +1334,10 @@ internal fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette
                             val ev = awaitPointerEvent()
                             val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                             c.consume()
-                            drag = (c.position.x / size.width).coerceIn(0f, 1f)
+                            drag = (c.position.x / size.width).coerceIn(0f, 1f); give.pull(GiveCurve.past(c.position.x, 0f, size.width.toFloat()))
                             if (!c.pressed) break
                         }
+                        give.home()
                         if (drag >= 0f) {
                             held = drag; heldAt = System.currentTimeMillis()
                             app.player.seekTo((drag * app.player.durationMs).toLong())
@@ -1327,6 +1345,7 @@ internal fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette
                         drag = -1f
                     }
                 }
+                .graphicsLayer { translationX = give.px }
                 .drawBehind {
                     // a little bolder than a hairline, and a tall rounded-rectangle thumb, the kit's button shape (owner, 26 Nov: "too plain")
                     val y = size.height / 2; val h = 6.dp.toPx()

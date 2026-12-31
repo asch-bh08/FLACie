@@ -83,7 +83,7 @@ test('a song over the adverts: Radio and Home still say the station', async ({ p
   await page.screenshot({ path: 'test-results/shots/4i4-break-radio.png' });
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click(); await setupDone(page);
   await page.locator('.home-tri').getByRole('tab', { name: 'Radio' }).click();
-  await expect(page.locator('.htri-sel-text.radio .htri-title')).toHaveText('Lab Break UK', { timeout: 20_000 });
+  await expect(page.locator('.htri-radio .htri-sel-text .htri-title')).toHaveText('Lab Break UK', { timeout: 20_000 });
 });
 
 test('Mixes: the third kind says what it is and one plays; the page opens on it again', async ({ page }) => {
@@ -154,8 +154,8 @@ test.describe('very long names', () => {
       for (const b of document.querySelectorAll<HTMLElement>(q)) { const m = b.getBoundingClientRect(); if (!m.width) continue; if (m.left < -1 || m.right > innerWidth + 1) o.push(`${b.className} leaves the screen`);
         const keys = [...b.querySelectorAll('button, a')].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 2); for (const r of keys) if (r.right > m.right + 1 || r.width < 40) o.push(`a button in ${b.className} is pushed out or squeezed (${Math.round(r.width)})`); } return o; }, css);
     for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); await expect.poll(() => out('.tuner-now, .player'), { message: `Radio ${w} (asked again: the bar moves a little for its own swipe tip)` }).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-${w}.png` }); }
-    await page.goto('/'); await setupDone(page); await page.locator('.home-tri').getByRole('tab', { name: 'Radio' }).click(); await expect(page.locator('.htri-sel-text.radio .htri-title')).toContainText('Oberammergau', { timeout: 20_000 });
-    for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600); await expect.poll(() => out('.htri-sel-text.radio, .player'), { message: `Home ${w}` }).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-home-${w}.png` }); }
+    await page.goto('/'); await setupDone(page); await page.locator('.home-tri').getByRole('tab', { name: 'Radio' }).click(); await expect(page.locator('.htri-radio .htri-sel-text .htri-title')).toContainText('Oberammergau', { timeout: 20_000 });
+    for (const [w, h] of [[320, 568], [390, 844], [1440, 900]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600); await expect.poll(() => out('.htri-radio .htri-list-bar, .player'), { message: `Home ${w}` }).toEqual([]); await page.screenshot({ path: `test-results/4i4-long-home-${w}.png` }); }
   });
 });
 

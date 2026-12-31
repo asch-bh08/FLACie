@@ -5,6 +5,51 @@ const flacieSaysSeen = () => [...document.querySelectorAll("[data-says]")].some(
   const r = e.getBoundingClientRect(); if (r.width < 40 || r.height < 12) return false;
   const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2); return !!hit && (e.contains(hit) || hit.contains(e));
 });
+// What is dragged past its end gives a little and springs back (4z7): the one rule for every control, the phone's Give.kt has the same numbers.
+// at(): how far it moves for [over] px past the end, never as much as [most]. pull() holds it there, home() lets it go. An animation carries it and not the
+// style attribute, which the server writes anew while a song plays; only translate and scale move. With less motion nothing moves.
+window.flacieGive = (() => {
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
+  const at = (over, most = 14) => Math.sign(over) * most * (1 - 1 / (Math.abs(over) * .55 / most + 1));
+  const past = (x, from, to) => x < from ? x - from : x > to ? x - to : 0;
+  const slide = (v) => ({ translate: v.toFixed(2) + "px 0px" });
+  // held at its foot and drawn out upwards, as Android stretches a list: no gap opens under it. The numbers are for a box that scales from its middle
+  const stretch = (h) => (v) => ({ translate: `0px ${(v / 2).toFixed(2)}px`, scale: `1 ${(1 - v / h).toFixed(5)}` });
+  const held = new WeakMap();
+  const pull = (el, v, as = slide) => {
+    if (!el || (still() && v)) return;
+    let g = held.get(el); if (!v && !g) return;
+    if (!g || g.going) { g?.a.cancel(); g = { a: el.animate([as(v), as(v)], { duration: 1, fill: "forwards" }) }; held.set(el, g); }
+    else if (g.v !== v) g.a.effect.setKeyframes([as(v), as(v)]);
+    g.v = v; g.as = as;
+  };
+  const home = (el) => {
+    const g = el && held.get(el); if (!g || g.going) return;
+    const N = 20, S = .42, z = 14, w = 17, frames = Array.from({ length: N + 1 }, (_, i) => { const t = S * i / N; return g.as(i === N ? 0 : g.v * Math.exp(-z * t) * (Math.cos(w * t) + z / w * Math.sin(w * t))); });
+    g.going = true; const a = el.animate(frames, { duration: S * 1000 }); g.a.cancel(); g.a = a;
+    a.onfinish = () => { if (held.get(el) === g) held.delete(el); };
+  };
+  // a seek line, wherever it stands: the thumb is at its end, the finger goes on (the browser still sets the value)
+  let line = null;
+  const drop = (e) => { if (line && e.pointerId === line.id) { home(line.el); line = null; } };
+  addEventListener("pointerdown", (e) => {
+    const el = e.button > 0 ? null : e.target.closest?.('input[type=range][aria-label="Seek"]'); if (!el || el.disabled) return;
+    const r = el.getBoundingClientRect(); line = { el, id: e.pointerId, from: r.left, to: r.right };
+  }, true);
+  addEventListener("pointermove", (e) => { if (line && e.pointerId === line.id) pull(line.el, at(past(e.clientX, line.from, line.to))); }, { capture: true, passive: true });
+  addEventListener("pointerup", drop, true); addEventListener("pointercancel", drop, true);
+  // the ring and the frame of bars have their two ends side by side at 12 o'clock: a drag over that seam is past the end and stays there, not at the other end,
+  // until it comes back or is half way round. A press right on the seam goes either way
+  const ends = (f0) => {
+    let last = f0, side = 0; const seam = f0 < .03 || f0 > .97;
+    return (f) => {
+      if (side) { if (side > 0 ? f > .5 : f < .5) side = 0; }
+      else if (!seam) side = last > .75 && f < .25 ? 1 : last < .25 && f > .75 ? -1 : 0;
+      last = f; return side > 0 ? { f: 1, over: f } : side < 0 ? { f: 0, over: f - 1 } : { f, over: 0 };
+    };
+  };
+  return { at, past, pull, home, stretch, ends };
+})();
 customElements.define("flacie-said", class extends HTMLElement {
   connectedCallback() { this.closest(".toast")?.toggleAttribute("data-quiet", flacieSaysSeen()); }
 });
@@ -2088,7 +2133,7 @@ window.flacie = (() => {
       return { ip: who.ip || "", ua, browser, os, screen: `${screen.width}×${screen.height}`, language: navigator.language || "" };
     },
     // the Simple view is one page: a part asked for by name (by the DJ) is scrolled to
-    npSection(id) { document.querySelector(`.np-s [data-sec="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm") ? "auto" : "smooth" }); },
+    npSection(id) { const el = document.querySelector(`.np-s [data-sec="${id}"]`); el?.scrollIntoView({ block: id === "queue" ? "nearest" : "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm") ? "auto" : "smooth" }); },
     // a tab in the full-screen player starts at its top, not wherever the last tab was scrolled to
     panelTop() {
       const p = document.querySelector(".ls-panel, .np-panel"); if (!p) return;
@@ -2142,17 +2187,18 @@ window.flacie = (() => {
       let x0 = null, y0 = 0;
       // over a graph a swipe goes to the next graph, not the next page, also when it starts on the seek line under it: there only the thumb, or a tap, seeks (4s3, 4s4)
       const step = d => el.querySelector(".graph-box.gs .gs-step." + (d < 0 ? "next" : "prev"))?.click();
-      let seek = null, grab = false, sx = 0;
-      const seekTo = (x, done) => { const r = seek.getBoundingClientRect(), v = Math.round(Math.min(1, Math.max(0, (x - r.left) / r.width)) * seek.max); seek.value = v; seek.dispatchEvent(new Event(done ? "change" : "input", { bubbles: true })); };
+      let seek = null, grab = false, sx = 0, box = null;
+      const seekTo = (x, done) => { const r = seek.getBoundingClientRect(), give = window.flacieGive; if (done) give.home(seek); else give.pull(seek, give.at(give.past(x, box.left, box.right)));
+        const v = Math.round(Math.min(1, Math.max(0, (x - r.left) / r.width)) * seek.max); seek.value = v; seek.dispatchEvent(new Event(done ? "change" : "input", { bubbles: true })); };
       el.addEventListener("pointerdown", e => {
         const line = e.pointerType === "mouse" || !el.querySelector(".graph-box.gs") || !matchMedia("(hover: none) and (pointer: coarse)").matches ? null : e.target.closest(".ls-side-seek");
         seek = line && !e.target.closest("button") ? line.querySelector("input") : null; if (!seek) return;
-        const r = seek.getBoundingClientRect(); sx = e.clientX; grab = Math.abs(e.clientX - (r.left + r.width * seek.value / seek.max)) <= 28;
+        const r = box = seek.getBoundingClientRect(); sx = e.clientX; grab = Math.abs(e.clientX - (r.left + r.width * seek.value / seek.max)) <= 28;
         line.setPointerCapture?.(e.pointerId);
       });
       el.addEventListener("pointermove", e => { if (seek && grab) seekTo(e.clientX, false); });
       el.addEventListener("pointerup", e => { if (!seek) return; const dx = e.clientX - sx; if (grab || Math.abs(dx) < 10) seekTo(e.clientX, true); else if (Math.abs(dx) > 40) step(dx); seek = null; x0 = null; });
-      el.addEventListener("pointercancel", () => { seek = null; });
+      el.addEventListener("pointercancel", () => { if (seek) window.flacieGive.home(seek); seek = null; });
       let graph = false;
       el.addEventListener("pointerdown", e => { graph = !!e.target.closest(".graph-box.gs"); x0 = (e.pointerType === "mouse" || e.target.closest("input[type=range],button.play,.seek")) ? null : e.clientX; y0 = e.clientY; });
       el.addEventListener("pointerup", e => {
@@ -2221,14 +2267,14 @@ window.flacie = (() => {
             return best;
         };
         const put = (f, type) => { if (!input) return; drag = f; input.value = String(Math.round(f * Number(input.max || 1))); input.dispatchEvent(new Event(type, { bubbles: true })); lastPlayed = -1; };
-        const hook = (el, frac) => {
-            if (!el || el.dataset.ring) return; el.dataset.ring = '1';
-            el.addEventListener('pointerdown', e => { if (e.target.closest('button') || e.button > 0) return; const f = frac(e); if (f === null) return; el.setPointerCapture(e.pointerId); put(f, 'input'); e.preventDefault(); });
-            el.addEventListener('pointermove', e => { if (drag !== null && el.hasPointerCapture(e.pointerId)) { const f = frac(e); if (f !== null) put(f, 'input'); } });
-            el.addEventListener('pointerup', e => { if (drag === null) return; put(frac(e) ?? drag, 'change'); drag = null; });
-            el.addEventListener('pointercancel', () => { drag = null; });
+        const hook = (el, frac, bars) => {
+            if (!el || el.dataset.ring) return; el.dataset.ring = '1'; let ends = null, wide = 0; const give = window.flacieGive;
+            el.addEventListener('pointerdown', e => { if (e.target.closest('button') || e.button > 0) return; const f = frac(e); if (f === null) return; el.setPointerCapture(e.pointerId); ends = give.ends(f); wide = el.clientWidth * 3; put(f, 'input'); e.preventDefault(); });
+            el.addEventListener('pointermove', e => { if (drag !== null && el.hasPointerCapture(e.pointerId)) { const f = frac(e); if (f !== null) { const g = ends(f); give.pull(bars, give.at(g.over * wide, 6)); put(g.f, 'input'); } } });
+            el.addEventListener('pointerup', e => { if (drag === null) return; const f = frac(e); put(f === null ? drag : ends(f).f, 'change'); drag = null; give.home(bars); });
+            el.addEventListener('pointercancel', () => { drag = null; give.home(bars); });
         };
-        hook(box, ringFrac); if (fcv && fbox) hook(fbox, frameFrac);
+        hook(box, ringFrac, cv); if (fcv && fbox) hook(fbox, frameFrac, fcv);
         const size = (c, dpr) => { const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return [w, h]; };
         // the place Listen carried the song on from (data-mark on the ring and the frame): three full-height gold bars
         const marked = (el, i, n) => { const m = parseFloat(el?.dataset.mark); return m >= 0 && Math.abs(i - Math.min(n - 1, Math.floor(m * n))) <= 1; };
@@ -3818,13 +3864,14 @@ addEventListener("dragstart", (e) => {
     if (!moved && Math.abs(dx) < 6) return;
     if (!moved) { moved = true; snap = box.style.scrollSnapType; box.style.scrollSnapType = "none"; box.style.scrollBehavior = "auto"; document.body.classList.add("drag-scrolling"); }
     box.scrollLeft = left0 - dx;
+    const over = box.scrollLeft - left0 + dx; window.flacieGive.pull(box, Math.abs(over) > 1 ? window.flacieGive.at(over) : 0);   // (what the row did not take: it is at its end)
     const t = performance.now(); v = (e.clientX - lastX) / Math.max(1, t - lastT); lastX = e.clientX; lastT = t;
     e.preventDefault();
   }, true);
   const end = () => {
     if (!box) return;
     const b = box; box = null;
-    document.body.classList.remove("drag-scrolling");
+    document.body.classList.remove("drag-scrolling"); window.flacieGive.home(b);
     if (!moved) return;
     // the glide: the drag's speed (px per ms), slowing each frame; then the row's own snapping takes over again
     let speed = performance.now() - lastT > 80 ? 0 : -v * 16;   // (held still before it was let go: it stays there)
@@ -3942,13 +3989,16 @@ addEventListener("dragstart", (e) => {
     const fast = dt < 80 ? Math.min(3, 80 / Math.max(dt, 1)) : 1;
     return (e.deltaY < 0 || e.deltaX < 0 ? 1 : -1) * 0.02 * fast;
   };
-  document.addEventListener("wheel", (e) => {
-    const r = e.target.closest && e.target.closest('input[type=range][aria-label="Volume"]');
-    if (!r || r.disabled || (!e.deltaY && !e.deltaX)) return;
+  // (on the bar itself, from the moment the mouse meets it: on the whole page every notch of every scroll waited for the page's own thread to say that it was not
+  // for a volume bar, and a frame was late for each, 4t4)
+  const turned = (e) => {
+    const r = e.currentTarget;
+    if (r.disabled || (!e.deltaY && !e.deltaX)) return;
     e.preventDefault();
     r.value = String(Math.round(clamp(Number(r.value) / 100 + wheelStep(r, e)) * 100)); fire(r, "input");
     clearTimeout(r._wheelT); r._wheelT = setTimeout(() => fire(r, "change"), 250);
-  }, { capture: true, passive: false });
+  };
+  document.addEventListener("pointerover", (e) => { const r = e.target; if (r.matches?.('input[type=range][aria-label="Volume"]')) r.addEventListener("wheel", turned, { passive: false }); }, { capture: true, passive: true });   // (the same one twice counts once)
 
   // the dial: drag round it (faster turns go further), the wheel, the arrow keys; it clicks every 5% (a buzz on phones that have one)
   const paint = (d, level) => {
@@ -4135,6 +4185,8 @@ addEventListener("dragstart", (e) => {
         // it goes from where it is, not from where the finger came down: those first pixels were a jump (3o4)
         st.x0 = e.clientX; st.a = ang(e); st.round = false; return;
       }
+      // one cover has nowhere to turn to (more of them go round without an end): it gives, and springs back
+      if (d.n === 1) { window.flacieGive.pull(d.items[0], window.flacieGive.at(dx)); return; }
       const a = ang(e); let da = a - st.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; st.a = a; st.acc += da;
       const before = Math.round(d.p);
       // round the ring, or a straight swipe sideways (owner, 6 Dec: "…"): whichever turns it further
@@ -4151,7 +4203,7 @@ addEventListener("dragstart", (e) => {
       if (!st || e.pointerId !== st.id) return;
       const s = st; st = null;
       if (!d.drag) { d.idle = performance.now(); return; }
-      d.drag = null;
+      d.drag = null; if (d.n === 1) window.flacieGive.home(d.items[0]);
       // only the moves of the last 100 ms count: dragged, held still, then let go, it settles where it is (the phone's review, 8 Dec: it coasted
       // up to five covers on old speed)
       const now = performance.now(); while (s.samples.length > 1 && now - s.samples[0][0] > 100) s.samples.shift();
@@ -4847,18 +4899,32 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const fit = () => {
     queued = false;
     const t = document.querySelector(".home-hero .home-tri, .home-tri"); if (!t) return;
+    // (everything stands as the last time left it: nothing to work out. The columns were laid out from nothing, 30 to 60 ms, each time something else on the page changed
+    // its size, also in the middle of a scroll, and once more for the room this itself had given, 4t4)
+    if (watched === t && !anew && same(t)) { strip(t); return; }
+    anew = false;
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
-    if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] });
+    if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, characterData: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] });
       // and once more when its covers and words have come in: measured while they rise, the letters read up to 12 px off on a slow PC (a low window, 26 Dec)
-      Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; soon(); } }); }
-    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t);
+      Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; anew = true; soon(); } }); }
+    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t); longTitles(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
     const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
+    left = look(t);
   };
+  // what the fitting goes by and what it wrote: the window, every part of the block with its place and size, and where the next row's heading stands
+  const look = t => {
+    const head = [...document.querySelectorAll(".home-hero ~ .shelf .shelf-head")].find(x => x.offsetParent), out = [innerWidth, innerHeight, Math.round(t.getBoundingClientRect().top + window.scrollY), t.textContent, head, head?.offsetTop, head?.offsetHeight];
+    for (const x of [t, ...t.getElementsByTagName("*")]) out.push(x, x.offsetTop, x.offsetWidth, x.offsetHeight, x.className?.baseVal ?? x.className, x.hasAttribute("data-over"));
+    for (const x of [t, ...t.querySelectorAll("ol.tracks, .htri-tiles")]) out.push(x.getAttribute("style"));
+    return out;
+  };
+  const same = t => { const now = look(t); return !!left && now.length === left.length && now.every((v, i) => v === left[i]); };
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
+  let left = null, anew = false;   // (left: how the last fitting left the block; anew: its covers and words have come in, or the letters: once more whatever it looks like)
   let watched = null, fitted = "", extra = 0, sized = null, chosenFor = 0;   // (chosenFor: the height the picks were laid out for)
   const room = new ResizeObserver(() => soon());
   const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
@@ -4888,12 +4954,14 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       more.style.setProperty("--row", r + "px"); [...more.children].forEach((x, i) => x.toggleAttribute("data-over", i >= n));
       t.setAttribute("data-rest", ""); return r;
     };
-    if (!ol) { t.removeAttribute("data-cut"); if (wide && more) { const box = more.closest(".htri-sel"), above = more.parentElement.previousElementSibling; fill(box.clientHeight - (above ? above.offsetTop + above.offsetHeight - (above.offsetParent === box ? 0 : box.offsetTop) : 0), 0); } return; }   // (an empty list, or a song with nothing after it)
+    if (!ol) { const st = t.querySelector(".htri-radio-rows"); t.toggleAttribute("data-cut", !!st && [...st.children].some(x => !x.offsetHeight || x.offsetLeft > st.offsetLeft + st.clientWidth - 8)); if (wide && more) { const box = more.closest(".htri-sel"), above = more.parentElement.previousElementSibling; fill(box.clientHeight - (above ? above.offsetTop + above.offsetHeight - (above.offsetParent === box ? 0 : box.offsetTop) : 0), 0); } return; }   // (an empty list, or a song with nothing after it)
     if (wide && !whole) { const high = ol.clientHeight; rows = Math.max(1, Math.floor(high / 54)); row = songs >= rows ? Math.min(68, Math.floor(high / rows * 100) / 100) : fill(high, songs) || Math.min(84, Math.floor(high / songs * 100) / 100); }
     ol.style.setProperty("--row", row + "px");
     [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
     t.toggleAttribute("data-cut", songs > Math.min(rows, drawn));
   };
+  // a song's name longer than its two lines is marked, so the stylesheet can fade where it is cut (names that fit look as ever)
+  const longTitles = t => { for (const x of t.querySelectorAll(".htri-col .track-title")) x.toggleAttribute("data-long", x.scrollHeight > x.clientHeight + 4); };
   // where the words of an element end, as laid out: the covers and rows rise and turn into their places, and that is not counted
   const low = e => { let y = e.offsetHeight; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };
   // ... and where the letters themselves end: their boxes leave another 1 to 3 px under them in each column, so lines that ended together looked uneven (1280x720, 25 Dec)
@@ -4976,10 +5044,20 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     return Math.max(0, end - first - h);
   };
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
+  // a narrow window (4y8): the half circle scrolled away stands at the top as a small row, as long as the songs of the pick are there
+  let looks = null, looked = null; const gone = new Map();
+  const strip = t => {
+    const ring = t.querySelector(".htri-spin"), list = t.querySelector(".htri-mid"), key = innerWidth <= 760 && ring && list ? ring : null; if (looked === key && (!key || gone.has(list))) return;
+    looks?.disconnect(); gone.clear(); looked = key; t.removeAttribute("data-strip"); if (!key) return;
+    const top = parseFloat(getComputedStyle(t.querySelector(".htri-strip") ?? t).top) || 64;
+    looks = new IntersectionObserver(all => { for (const e of all) gone.set(e.target, !e.isIntersecting && e.boundingClientRect.top < top); t.toggleAttribute("data-strip", gone.get(ring) === true && gone.get(list) === false); }, { rootMargin: `-${Math.round(top + 40)}px 0px 100000px 0px` });
+    gone.set(list, false); looks.observe(ring); looks.observe(list);
+  };
+  document.addEventListener("click", e => { if (e.target.closest?.(".htri-strip .on")) window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); });
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
   window.flacie && (window.flacie.homeLevel = soon);   // Home.razor, once it is drawn: the block can be put in again without the page changing size
   window.addEventListener("resize", soon);
-  document.fonts?.ready.then(() => { fitted = ""; soon(); });
+  document.fonts?.ready.then(() => { fitted = ""; anew = true; soon(); });
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 
@@ -5162,16 +5240,17 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const move = () => el.querySelector(".dab-move"), say = () => el.querySelector(".dab-say");
     let x0 = null, y0 = 0, by = 0;
     const drop = () => {
-      x0 = null; by = 0; el.classList.remove("held"); const m = move(); if (m) m.style.transform = "";
-      const s = say(); if (s) delete s.dataset.will;
+      x0 = null; by = 0; el.classList.remove("held"); window.flacieGive.home(move());
+      const s = say(); if (s) { delete s.dataset.will; delete s.dataset.by; }
     };
     el.addEventListener("pointerdown", (e) => { if (e.button > 0 || e.target.closest("button")) return; x0 = e.clientX; y0 = e.clientY; by = 0; });
     el.addEventListener("pointermove", (e) => {
       if (x0 === null) return; const dx = e.clientX - x0;
       if (!el.classList.contains("held")) { if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; el.classList.add("held"); try { el.setPointerCapture(e.pointerId); } catch { } }
       const was = by; by = Math.abs(dx) < 56 ? 0 : dx < 0 ? 1 : -1;
-      const m = move(); if (m && !still()) m.style.transform = `translateX(${Math.max(-60, Math.min(60, dx * .35))}px)`;
-      const s = say(); if (s) s.dataset.will = by ? `Let go for ${by > 0 ? el.dataset.next : el.dataset.prev}` : "Slide further to change";
+      // (it follows at a third of the way, then gives less and less: it stood dead at 60 px)
+      const go = dx * .35, give = window.flacieGive; give.pull(move(), Math.max(-44, Math.min(44, go)) + give.at(give.past(go, -44, 44), 24));
+      const s = say(); if (s) s.dataset.by = by > 0 ? 1 : by < 0 ? -1 : 0; if (s) s.dataset.will = by ? `Let go for ${by > 0 ? el.dataset.next : el.dataset.prev}` : "Slide further to change";
       if (by !== was && by && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
     });
     el.addEventListener("pointerup", () => { const go = x0 === null ? 0 : by; drop(); if (go) d.net.invokeMethodAsync("Step", go).catch(() => { }); });
@@ -5184,6 +5263,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     document.fonts?.ready.then(() => { for (const x of el.querySelectorAll(".dab-big, .dab-ticker")) x._key = null; words(el); });
   }
   window.flacie.dab = (el, net) => { if (!el || !el.isConnected) return; if (!el._dab) bind(el); el._dab.net = net; words(el); };
+  // a question over everything (4l9): the browser's own dialog; Escape or a press beside it is no
+  window.flacie.askOver = (d) => { if (!d || d.open) return; d.addEventListener("click", (e) => { if (e.target !== d) return; const b = d.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) d.close(); }); d.addEventListener("keydown", (e) => { if (e.key === "Escape") e.stopPropagation(); }); d.showModal(); };
   window.flacie.dabGone = (el) => { if (el && el._dab) { el._dab.size.disconnect(); el._dab = null; } };
 })();
 

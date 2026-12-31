@@ -42,6 +42,13 @@ class LibraryStoreTest {
         } finally { dir.deleteRecursively() }
     }
 
+    /** 31 Dec, on a real phone: pictures shown while the clean-up sorted them changed their dates, and the sort stopped the app at its start. */
+    @Test fun aPictureShownWhileTheCleanUpSortsDoesNotStopIt() {
+        val dice = java.util.Random(4)
+        class Moving(name: String) : File(name) { override fun lastModified() = dice.nextInt(1000).toLong() }
+        repeat(20) { assertEquals(3000, (0 until 3000).map { Moving("t$it.r") as File }.oldestFirst().size) }
+    }
+
     @Test fun tilesUnderTheCapAreLeftAlone() {
         val dir = createTempDir()
         try {

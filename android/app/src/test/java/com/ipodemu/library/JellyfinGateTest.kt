@@ -176,6 +176,19 @@ class JellyfinGateTest {
         assertEquals(200, r.gate.execute(req("http://x/song"), Priority.PLAYING).code)
     }
 
+    @Test fun aPressedSignInIsAskedWhileTheBreakerIsOpenAndItsAnswerLetsTheRestThrough() = runTest {
+        var failing = true; var calls = 0
+        val r = rig(GateConfig(maxRetries = 0, breakerFailures = 2)) { calls++; if (failing) resp(503) else resp() }
+        repeat(2) { r.gate.execute(req("http://x/$it"), Priority.VISIBLE) }
+        assertEquals(503, r.gate.execute(req("http://x/signin"), Priority.PLAYING).code)
+        assertEquals("still away: the rest goes on waiting", BreakerState.OPEN, r.gate.stats().breaker)
+        failing = false; val before = calls
+        assertEquals(200, r.gate.execute(req("http://x/signin2"), Priority.PLAYING).code)
+        assertEquals(BreakerState.CLOSED, r.gate.stats().breaker)
+        assertEquals("what the sign-in reads next is not refused", 200, r.gate.execute(req("http://x/songs"), Priority.VISIBLE).code)
+        assertEquals(before + 2, calls)
+    }
+
     @Test fun cancellingWhileQueuedRemovesTheEntry() = runTest {
         val hold = CompletableDeferred<Unit>(); var calls = 0
         val r = rig(one) { calls++; hold.await(); resp() }

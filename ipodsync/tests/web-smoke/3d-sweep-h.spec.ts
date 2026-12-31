@@ -70,7 +70,7 @@ test('S10: on live radio, Add to playlist puts in the song on air, not the stati
 });
 
 // S11 (queue 2a8): left during one of your songs over a station's adverts, Home's Carry on is the STATION again, and Play plays it
-test('S11: left during the song over an ad break, Carry on on Home is the station', async ({ page }) => {
+test('S11: left during the song over an ad break, the bar carries on with the station', async ({ page }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
@@ -83,12 +83,12 @@ test('S11: left during the song over an ad break, Carry on on Home is the statio
   // gone, and back later
   await page.goto('about:blank'); await page.waitForTimeout(800);
   await page.goto('/');
-  const mid = page.locator('.htri-mid');
-  await expect(page.locator('.htri-title')).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('.htri-title')).toContainText('Lab Break UK');
-  await expect(page.locator('.htri-title')).not.toContainText(song);
-  await mid.screenshot({ path: SHOTS + '/s11-carry-on-station.png' });
-  await page.locator('.htri-dial .odial-play').click();
+  // (Home shows what is picked, 4y8: the bar carries on what played)
+  const bar = page.locator('.player');
+  await expect(bar).toContainText('Lab Break UK', { timeout: 20_000 });
+  await expect(bar.locator('.bar-text b')).not.toHaveText(song);
+  await bar.screenshot({ path: SHOTS + '/s11-carry-on-station.png' });
+  await bar.getByRole('button', { name: 'Play', exact: true }).click();
   // (its adverts can still be on, or on again: then a song of yours is over them at once, and the bar says Ad break: 27 Dec)
   await expect(page.locator('.player .bar-live, .player .bar-text .ad-break').first()).toBeVisible({ timeout: 20_000 });
 });

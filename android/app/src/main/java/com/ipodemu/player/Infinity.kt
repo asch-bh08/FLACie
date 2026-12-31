@@ -122,7 +122,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                  onChosen: (String?) -> Unit = {},
                  /** in the middle instead of the half circle's pick: a random pick or the song playing */
                  centre: InfinityItem? = null,
-                 /** the middle is playing: a tap pauses it (of the half circle's own, only a station that is on) */
+                 /** the middle is playing: a tap pauses it (of the half circle's own, the one that is on) */
                  playing: Boolean = false,
                  /** a cover to turn to, chosen elsewhere (a station in the list), and that it was done */
                  turnTo: String? = null, onTurned: () -> Unit = {},
@@ -142,7 +142,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
     val nowAt = all.indexOfFirst { it.now }.coerceAtLeast(0)
     // the pick in each set, by key, so it survives the lists being rebuilt (a new song played, the hour moving on)
     var pickKeyQ by rememberSaveable { mutableStateOf(picks.getOrNull(picks.indexOfFirst { it.now }.coerceAtLeast(0))?.key) }
-    var pickKeyL by rememberSaveable { mutableStateOf(lists.firstOrNull()?.key) }
+    var pickKeyL by rememberSaveable { mutableStateOf((lists.firstOrNull { it.now } ?: lists.firstOrNull())?.key) }
     var pickKeyR by rememberSaveable { mutableStateOf(stations.firstOrNull { it.now }?.key) }
     fun keyIn(t: HomeTop.Tab) = when (t) { HomeTop.Tab.PLAYLISTS -> pickKeyL; HomeTop.Tab.PICKS -> pickKeyQ; HomeTop.Tab.RADIO -> pickKeyR }
     val pickKey = keyIn(tab)
@@ -154,6 +154,8 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
     val cur = all[pick]
     val mid = centre ?: cur
     LaunchedEffect(mid.key, mid.artKey) { onChosen(mid.artKey) }   // (a live station stays the same one while its songs change)
+    // one cover has nowhere to turn to (more of them go round without an end): it gives, and springs back
+    val give = rememberGive()
     val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = .82f, stiffness = 380f)
     // the newest lists: the ring's touch handler lives across recompositions, and Quick picks are rebuilt when the song changes (same count, other songs)
     val allNow = androidx.compose.runtime.rememberUpdatedState(all)
@@ -242,6 +244,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                             turning = true; p0 = pos.value; x0 = ch.position.x
                         }
                         ch.consume()
+                        if (n == 1) { give.pull(ch.position.x - x0); continue }
                         val to = p0 - (ch.position.x - x0) / per
                         scope.launch { pos.snapTo(to) }
                         hist.addLast(ch.uptimeMillis to to); while (hist.size > 6) hist.removeFirst()
@@ -249,6 +252,7 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                         // the middle follows the cover at the top as it passes, with a tick
                         if (top != lastTop) { lastTop = top; tick(); setPick(top) }
                     }
+                    if (n == 1) give.home()
                     // (stopped between two covers: it settles on the nearest, and that is the pick)
                     if (!turning) { if (pos.value != kotlin.math.round(pos.value)) { setPick(DialLayout.index(pos.value, n)); scope.launch { pos.animateTo(kotlin.math.round(pos.value), spring) } }; return@awaitEachGesture }
                     // only the moves of the last 100 ms count: dragged, held still, then let go, it settles where it is
@@ -279,14 +283,14 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
                             val o = DialLayout.offset(k, pos.value, n); val x = DialLayout.x(arc, o); val y = DialLayout.y(arc, o)
                             androidx.compose.ui.unit.IntOffset((x - d / 2).dp.roundToPx(), (y - d / 2).dp.roundToPx())
                         }.lively().size(d.dp)
-                        .graphicsLayer { val o = DialLayout.offset(k, pos.value, n); val s = DialLayout.scale(o); alpha = DialLayout.alpha(o, out); scaleX = s; scaleY = s }
+                        .graphicsLayer { val o = DialLayout.offset(k, pos.value, n); val s = DialLayout.scale(o); alpha = DialLayout.alpha(o, out); scaleX = s; scaleY = s; if (n == 1) translationX = give.px }
                         .border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                         .clickable { choose(k) }
                         .semantics { contentDescription = (when (tab) { HomeTop.Tab.PLAYLISTS -> "Playlist "; HomeTop.Tab.RADIO -> "Station "; else -> "" }) + it.title + ", " + it.sub; selected = on; role = Role.Button },
                         corner = (d * .2f).dp, thumb = true)
                 }
                 // the chosen one, big in the middle, a rounded square; one tap plays it, two spin (its name is under it, never cut on the cover)
-                BigCover(mid, playing && (centre != null || mid.station != null && mid.now), arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp),
+                BigCover(mid, playing && (centre != null || mid.now), arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp),
                     onSpin = if (n > 1) ({ spin() }) else null, stops = { stopped[0].also { stopped[0] = false } })
             }
             }
@@ -337,7 +341,7 @@ internal fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifie
 
 /** A cover of the half circle: the song's or playlist's own, or a radio station's picture. */
 @Composable
-private fun DialCover(item: InfinityItem, modifier: Modifier, corner: androidx.compose.ui.unit.Dp, thumb: Boolean = false) {
+internal fun DialCover(item: InfinityItem, modifier: Modifier, corner: androidx.compose.ui.unit.Dp, thumb: Boolean = false) {
     if (item.station != null) StationPictureBox(item.station, modifier, logo = item.artKey.orEmpty(), corner = corner, named = false)
     else ListCover(item.four, item.artKey, modifier, corner, thumb)
 }

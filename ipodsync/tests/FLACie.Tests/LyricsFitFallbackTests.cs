@@ -34,9 +34,11 @@ public class LyricsFitFallbackTests
     }
 
     [Theory]
+    [InlineData(200_000, true, true)]     // heard to the end and not one line made out: the live site showed Bangarang plain (31 Dec)
+    [InlineData(20_000, false, true)]
     [InlineData(200_000, true)]
     [InlineData(20_000, false)]   // lines that run past the song's end are another version's, heard or not
-    public void Lyrics_Whisper_could_hardly_hear_keep_following_the_song(long songMs, bool timed)
+    public void Lyrics_Whisper_could_hardly_hear_keep_following_the_song(long songMs, bool timed, bool nothing = false)
     {
         // 28 Dec (4x2): chopped singing, a few made-up words heard in the whole song, and its right lyrics were shown as plain words
         var root = Path.Combine(Path.GetTempPath(), "flacie-fit-" + Guid.NewGuid().ToString("N"));
@@ -46,7 +48,7 @@ public class LyricsFitFallbackTests
             var t = new Track("/music/chop.flac", "Chopped Harbour", "Echo Harbour", "Night Bus", "Echo Harbour", 1, 1, songMs, 2011, "k", 0, TrackSource.Jellyfin);
             var key = LyricsSyncService.Key(t);
             File.WriteAllText(Path.Combine(root, "lyrics", key + ".fit"), """{"Lines":[],"At":"2026-12-27T00:38:56Z"}""");
-            File.WriteAllText(Path.Combine(root, "lyrics", key + ".made"), JsonSerializer.Serialize(new { Lines = new[] { new LyricLine(86_000, "Keep it out"), new LyricLine(95_000, "Keep it out") }, At = DateTime.UtcNow }));
+            File.WriteAllText(Path.Combine(root, "lyrics", key + ".made"), JsonSerializer.Serialize(new { Lines = nothing ? [] : new[] { new LyricLine(86_000, "Keep it out"), new LyricLine(95_000, "Keep it out") }, At = DateTime.UtcNow }));
             var svc = new LyricsSyncService(new JellyfinClient(new HttpClient(), "test"), null!, new DataPaths(root), new ConfigurationBuilder().Build(), NullLogger<LyricsSyncService>.Instance);
             var own = new Lyrics([new LyricLine(9_100, "Lanterns over the northern harbour"), new LyricLine(13_000, "Every paper boat is sailing home"), new LyricLine(60_000, "We are louder than the rain")], true, "LRCLIB");
             var got = svc.Fitted(new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "tester", "T"), null), t, own);

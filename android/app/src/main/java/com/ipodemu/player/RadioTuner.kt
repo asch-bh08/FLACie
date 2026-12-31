@@ -155,6 +155,9 @@ internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?,
     val shownName = stops?.let { l -> l.firstOrNull { it.id == on } ?: l.firstOrNull { it.id == start } ?: l.firstOrNull() }?.name
     val hueNow by rememberUpdatedState(onHue)
     LaunchedEffect(kind, shownName) { hueNow(radioHue(shownName ?: kind.words)) }
+    // what the stations play now (4l9): the ones of the dial, while it is on the screen
+    WatchPlaying(remember(kind, dab) { if (kind == DialKind.DAB) dab.orEmpty().map { it.id }.distinct() else emptyList() })
+    val plays: (String) -> com.ipodemu.library.StationSong? = { if (kind == DialKind.DAB) PlayingNow.of(it) else null }
     var changing by remember(kind) { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TabChips(DialKind.entries.map { it.words }, kind.words, { w -> picked = DialKind.entries.first { it.words == w } })
@@ -180,7 +183,7 @@ internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?,
             DialKind.MIX -> snap.track?.let { songLine(it.title, it.artist) }.orEmpty()
         }
         DabDial(stops, shown?.id, rests.id, playing, if (kind == DialKind.DAB) airWord(playing, snap.breakOn != null, snap.breakEnding) else if (playing) "ON AIR" else "STOPPED",
-            if (shown == null) rests.name else if (song.isNotEmpty()) "On air now: $song" else if (kind == DialKind.DAB) "DAB radio" else shown.name, DabKnown.pills(known), DabKnown.facts(known), busy = changing?.takeIf { it != on }?.let { id -> stops.firstOrNull { it.id == id }?.name }) { changing = it; tune(it) }
+            if (shown == null) plays(rests.id)?.let { "On air now: ${it.words}" } ?: rests.name else if (song.isNotEmpty()) "On air now: $song" else if (kind == DialKind.DAB) "DAB radio" else shown.name, DabKnown.pills(known), DabKnown.facts(known), busy = changing?.takeIf { it != on }?.let { id -> stops.firstOrNull { it.id == id }?.name }, now = plays) { changing = it; tune(it) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 if (shown == null) { SerifTitle(rests.name, size = 32f, maxLines = 3); KitTxt("Press Play, or pick a station", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 2) }
@@ -203,21 +206,21 @@ internal fun RadioTune(dab: List<LiveRadio.Station>?, own: List<Stations.Tile>?,
         }
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 330.dp)) {
             items(stops.size, key = { stops[it].id }) { i ->
-                val x = stops[i]; val here = x.id == on
-                val sub = when (x.kind) {
+                val x = stops[i]; val here = x.id == on; val song = if (here) null else plays(x.id)
+                val sub = song?.words ?: when (x.kind) {
                     DialKind.DAB -> dab?.firstOrNull { it.id == x.id }?.let { d -> listOf(d.country, d.tags.firstOrNull().orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ") }.orEmpty()
                     DialKind.OWN -> "Live station"
                     DialKind.MIX -> mixes.firstOrNull { it.first == x.id }?.third.orEmpty()
                 }
                 Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (here) Color(0x14FFFFFF) else Color.Transparent)
-                    .semantics(mergeDescendants = true) { contentDescription = "Play ${x.name}"; role = Role.Button; selected = here }.clickable { if (!here) { changing = x.id; tune(x.id) } }.padding(horizontal = 8.dp, vertical = 7.dp),
+                    .semantics(mergeDescendants = true) { contentDescription = "Play ${x.name}" + (song?.let { ", now ${it.words}" } ?: ""); role = Role.Button; selected = here }.clickable { if (!here) { changing = x.id; tune(x.id) } }.padding(horizontal = 8.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                     StationPictureBox(x.name, Modifier.size(48.dp), logo = x.logo, corner = 10.dp)
                     Column(Modifier.weight(1f)) {
                         KitTxt(x.name, KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, maxLines = 3)
                         if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
                     }
-                    if (here && snap.playing) AirWord("ON AIR", dot = true)
+                    if (here && snap.playing) AirWord("ON AIR", dot = true) else if (song != null) AirCover(song)
                 }
             }
         }
@@ -238,7 +241,8 @@ internal fun PlayerTuner(snap: PlayerSnap, modifier: Modifier = Modifier) {
     val cur = stationOn(app.player.current, snap.breakOn) ?: return
     val all = remember(snap.rev, snap.count) { app.player.queue.filter(LiveRadio::isLive).distinctBy { it.path }.map { DialStop(it.path, LiveRadio.stationName(it), DialKind.DAB, LiveRadio.stationOf(it)?.favicon ?: it.artKey?.takeIf { k -> k.startsWith("http") }.orEmpty()) } }
     val st = LiveRadio.stationOf(cur)
+    WatchPlaying(remember(all) { all.mapNotNull { LiveRadio.idOf(it.id) }.take(LiveRadio.PLAYING_MAX) })
     val song = if (snap.breakOn != null) snap.track?.let { songLine(it.title, it.artist) }.orEmpty() else airLine(app)
     DabDial(all, cur.path, null, snap.playing, airWord(snap.playing, snap.breakOn != null, snap.breakEnding), if (song.isNotEmpty()) "On air now: $song" else "DAB radio",
-        DabKnown.pills(st), DabKnown.facts(st), null, modifier, mini = true) { id -> app.player.queue.indexOfFirst { it.path == id }.takeIf { it >= 0 }?.let(app.player::skipTo) }
+        DabKnown.pills(st), DabKnown.facts(st), null, modifier, mini = true, now = { PlayingNow.of(LiveRadio.idOf(it)) }) { id -> app.player.queue.indexOfFirst { it.path == id }.takeIf { it >= 0 }?.let(app.player::skipTo) }
 }

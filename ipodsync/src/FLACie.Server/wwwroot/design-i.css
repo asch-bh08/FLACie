@@ -106,6 +106,9 @@ body.scrolled .topbar { background: color-mix(in srgb, var(--bg) 97%, transparen
   .app.collapsed .top-brand { display: none; }
 }
 
+/* a low window folds the menu by itself (app.css): the name goes there too, the search box lay over it */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 761px) { .app:not(.full) .top-brand { display: none; } }
+
 /* Search with nothing typed: the recent searches, as chips that search again */
 .recent-searches { margin: 0 0 18px; }
 .recent-searches .rs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

@@ -98,6 +98,25 @@ object LiveRadio {
         return codec to rate
     }
 
+    /** The most stations one ask of what plays now may name. */
+    const val PLAYING_MAX = 80
+    private fun song(o: org.json.JSONObject?): StationSong? {
+        fun s(k: String) = if (o == null || o.isNull(k)) "" else o.optString(k).trim()
+        return if (s("title").isEmpty() || s("artist").isEmpty()) null else StationSong(s("artist"), s("title"), s("artUrl").takeIf { it.startsWith("https://") } ?: "", o!!.optInt("ago", 0))
+    }
+    /** GET /api/radio/playing: what stations play now, by id; one that can't be told is not in it (4l9). */
+    fun parsePlaying(json: String): Map<String, StationSong> {
+        val o = try { org.json.JSONObject(json) } catch (_: Exception) { return emptyMap() }
+        return o.keys().asSequence().mapNotNull { k -> song(o.optJSONObject(k))?.let { k to it } }.toMap()
+    }
+    /** GET /api/radio/live/{id}/was: the songs a station had on before, the latest first. */
+    fun parseWas(json: String): List<StationSong> {
+        val a = try { JSONArray(json) } catch (_: Exception) { return emptyList() }
+        return (0 until a.length()).mapNotNull { song(a.optJSONObject(it)) }
+    }
+    /** How long ago, in words (the web's StationHistory.AgoWords). */
+    fun agoWords(minutes: Int): String = when { minutes <= 0 -> "just now"; minutes == 1 -> "1 minute ago"; minutes < 60 -> "$minutes minutes ago"; minutes < 120 -> "1 hour ago"; else -> "${minutes / 60} hours ago" }
+
     /** The server's station lists (GET /api/radio/live and /api/radio/saved, camelCase), and the phone's own copy of saved stations ([toJson]). */
     fun parseStations(json: String): List<Station> {
         val a = try { JSONArray(json) } catch (_: Exception) { return emptyList() }
@@ -266,4 +285,10 @@ object RadioStations {
             for (x in s.songs) ss.put(org.json.JSONObject().put("title", x.title).put("artist", x.artist).put("durationMs", x.durationMs))
         }))
     }.toString()
+}
+
+/** A song a station plays or had on (4l9; the web's StationSong). [ago]: whole minutes since it was heard. */
+data class StationSong(val artist: String, val title: String, val artUrl: String = "", val ago: Int = 0) {
+    /** As a station's small line has it. */
+    val words: String get() = "$title · $artist"
 }

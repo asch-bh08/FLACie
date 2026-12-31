@@ -11,9 +11,11 @@ async function playing(page: Page) {
   await page.goto('/songs'); await page.locator('.track .track-main').first().click();
   await page.locator('.player .bar-song').click(); await expect(page.locator('.ls-cover')).toBeVisible({ timeout: 15_000 });
   // the first-run tip stands where the line comes, and the cover stays put when it goes
-  const ok = page.locator('.ls-tip:visible button'), cover = () => page.locator('.ls-cover').evaluate((e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, width: (e as HTMLElement).offsetWidth }; }); await page.waitForTimeout(900);
+  const ok = page.locator('.ls-tip:visible button'), cover = () => page.locator('.ls-cover').evaluate((e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, width: (e as HTMLElement).offsetWidth }; }); const play = page.locator('.ls-play:visible');
+  await play.click(); await expect(play).toHaveAccessibleName('Play'); await page.waitForTimeout(1200);   // paused: these songs last 3 s, and the next one has no line under its quality, which moves the cover
   await page.screenshot({ path: test.info().outputPath('tip.png') });
   await expect(ok).toBeVisible(); const before = await cover(); await ok.click(); await page.waitForTimeout(400); const after = await cover(); for (const k of ['x', 'y', 'width'] as const) expect(Math.abs(after[k] - before[k]), k).toBeLessThan(3);   // (its middle and own size: it breathes with the music, up to 2.4 %, about 8 px across)
+  await play.click(); await expect(play).toHaveAccessibleName('Pause');
 }
 async function swipe(page: Page, x0: number, x1: number, y: number) {
   const c = await page.context().newCDPSession(page); const at = (x: number) => [{ x, y }];

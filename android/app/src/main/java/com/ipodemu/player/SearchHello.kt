@@ -21,10 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** When the greeting is said in Home's search box and how big (4j5, 25 Dec). Pure, unit-tested. */
@@ -90,7 +92,8 @@ private fun OneLine(words: List<String>, sizes: List<Float>, serif: Boolean) {
     fun text(w: String): AnnotatedString = if (serif) greetingTitle(w) else AnnotatedString(w)
     fun style(size: Float) = TextStyle(color = Color.White, fontSize = size.sp, fontFamily = if (serif) DesignFonts.serif else DesignFonts.sans, fontWeight = if (serif) FontWeight.Normal else FontWeight.Medium)
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-        val wide = constraints.maxWidth; val high = constraints.maxHeight
+        // some room before the box's round end: "Good morning" is wider than "Good evening" and touched it on a 320 dp screen with big letters
+        val wide = constraints.maxWidth - with(LocalDensity.current) { 10.dp.roundToPx() }; val high = constraints.maxHeight
         val it = remember(words, wide, high) {
             HelloTime.fit(words, sizes) { w, s -> measurer.measure(text(w), style(s), softWrap = false, maxLines = 1).size.let { m -> m.width <= wide && m.height <= high } }
         } ?: return@BoxWithConstraints

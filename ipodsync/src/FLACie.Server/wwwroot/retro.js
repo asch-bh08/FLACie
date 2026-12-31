@@ -2,7 +2,9 @@
 window.retro = (() => {
   let ctx = null;
   // a knob or dial turned by the wheel (data-wheel) keeps the page from scrolling under it: Blazor's own wheel listener is passive, so it can't
-  document.addEventListener('wheel', (e) => { if (e.target instanceof Element && e.target.closest('[data-wheel]')) e.preventDefault(); }, { passive: false, capture: true });
+  // (on the knob itself, once the mouse meets it: on the whole page every scroll waited for this, 4t4)
+  const held = (e) => e.preventDefault();
+  document.addEventListener('pointerover', (e) => { const k = e.target instanceof Element && e.target.closest('[data-wheel]'); if (k) k.addEventListener('wheel', held, { passive: false, capture: true }); }, { capture: true, passive: true });
   let mq = null;
   // a control turned by a finger or the mouse, its drag sent to it as arrow keys so its own key handler does the rest (nothing is captured until the pointer has
   // really moved, so a tap still clicks what is under it): a knob (data-knob) by dragging up or down, every 12 px a step (ArrowUp / ArrowDown); a dial (data-dial)
@@ -47,7 +49,9 @@ window.retro = (() => {
     const val = Math.min(hi, Math.max(lo, Math.round((lo + v * (hi - lo)) / st) * st));
     if (String(val) !== f.i.value) { f.i.value = String(val); f.i.dispatchEvent(new Event('input', { bubbles: true })); }
   };
-  document.addEventListener('touchstart', (e) => { if (e.target instanceof Element && e.target.closest('[data-fader]')) e.preventDefault(); }, { passive: false, capture: true });
+  // (on each fader itself, there before the finger is: on the whole page every scroll by finger waited for this, 4t4)
+  const faders = () => { for (const i of document.querySelectorAll('[data-fader]')) i.addEventListener('touchstart', held, { passive: false, capture: true }); };
+  faders(); new MutationObserver(faders).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('pointerdown', (e) => {
     const i = e.pointerType !== 'mouse' && e.target instanceof Element && e.target.closest('[data-fader]'); if (!i) return;
     fing = { i, id: e.pointerId }; try { i.setPointerCapture(e.pointerId); } catch { } faderAt(fing, e);

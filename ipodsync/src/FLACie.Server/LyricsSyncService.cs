@@ -21,7 +21,10 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     readonly string dir = Path.Combine(paths.Root, "lyrics");
     /// <summary>The Whisper service (onerahmet/openai-whisper-asr-webservice, its /asr), or null: no lyrics are lined up then.</summary>
     readonly string? whisper = (conf["FLACIE_WHISPER_URL"] ?? Environment.GetEnvironmentVariable("FLACIE_WHISPER_URL")) is { Length: > 0 } u ? u.TrimEnd('/') : null;
-    readonly ConcurrentDictionary<string, byte> queued = new();
+    /// <summary>The songs waiting or being worked on; true: by the pass over saved lyrics, which waits until nobody listens.</summary>
+    readonly ConcurrentDictionary<string, bool> queued = new();
+    /// <summary>Stands in for the listening itself (tests).</summary>
+    public Func<Track, Task>? WorkInstead { get; init; }
     readonly SemaphoreSlim one = new(1, 1);
     /// <summary>Asking the web for word times has a turn of its own: a slow answer held the listening up, for every song skipped past (3z5, 23 Dec).</summary>
     readonly SemaphoreSlim web = new(2, 2);
@@ -82,15 +85,23 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     public void Request(UserSession s, Track t, Lyrics l, bool again = false, bool sweep = false)
     {
         var key = Key(t);
-        try { if (System.IO.File.Exists(File(t)) && JsonSerializer.Deserialize<Answer>(System.IO.File.ReadAllText(File(t))) is { } old && (!old.Tried || old.At.Date == DateTime.UtcNow.Date) && !(again && old.Rule < Now)) return; } catch (Exception) { }
-        if (!queued.TryAdd(key, 0)) return;
+        if (Settled(t, again)) return;
+        // a song that plays while it waits its turn in the pass does not wait with it
+        if (!queued.TryAdd(key, sweep) && (sweep || !queued.TryUpdate(key, false, true))) return;
         _ = Task.Run(async () =>
         {
             await TurnAsync(sweep);
-            try { await Work(s, t, l); }
+            try { if (!Settled(t, again)) await (WorkInstead?.Invoke(t) ?? Work(s, t, l)); }
             catch (Exception e) { log.LogInformation("Lyrics timing for {Title}: {Kind}", t.Title, e.GetType().Name); }
             finally { one.Release(); queued.TryRemove(key, out _); }
         });
+    }
+
+    /// <summary>Nothing to do: the song has its answer, or could not be done earlier today.</summary>
+    bool Settled(Track t, bool again)
+    {
+        try { return System.IO.File.Exists(File(t)) && JsonSerializer.Deserialize<Answer>(System.IO.File.ReadAllText(File(t))) is { } old && (!old.Tried || old.At.Date == DateTime.UtcNow.Date) && !(again && old.Rule < Now); }
+        catch (Exception) { return false; }
     }
 
     /// <summary>Takes the one turn at Whisper; a sweep's song only while nobody is listening, and it gives the turn back when someone started meanwhile.</summary>
@@ -116,9 +127,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         const double Seconds = 90;
         void Save(Answer a) { try { SafeFile.Write(File(t), JsonSerializer.Serialize(a)); } catch (IOException) { } }
         if (await ReadSong(s, t) is not { } bytes || await Mp3Clip(bytes, from, Seconds) is not { } mp3)
-        { Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }
+        { if (Known(t) is null) Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }   // an older answer is better than none
         if (await Hear(mp3, language: LyricsSync.Language(lines.Select(x => x.Text))) is not { } heard)
-        { Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }
+        { if (Known(t) is null) Save(new(0, 0, 0, first, DateTime.UtcNow, Tried: true)); return; }
         var atSong = heard.Select(h => new LyricsSync.Heard(h.Word, h.AtMs + (long)(from * 1000))).ToList();
         var r = LyricsSync.Offset(lines, atSong);
         var linesHeard = lines.Count(x => x.TimeMs >= from * 1000 && x.TimeMs <= (from + Seconds) * 1000);
@@ -145,9 +156,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     /// <summary>Hears the song again now if its answer is old, and waits for it.</summary>
     public async Task HearAgain(UserSession s, Track t, Lyrics l)
     {
-        if (!Stale(t) || !queued.TryAdd(Key(t), 0)) return;
+        if (!Stale(t) || !queued.TryAdd(Key(t), true)) return;
         await TurnAsync(sweep: true);
-        try { await Work(s, t, l); } finally { one.Release(); queued.TryRemove(Key(t), out _); }
+        try { if (Stale(t)) await (WorkInstead?.Invoke(t) ?? Work(s, t, l)); } finally { one.Release(); queued.TryRemove(Key(t), out _); }
     }
 
     /// <summary>The whole song heard once, and its lyrics lined up to it (<see cref="LyricsLineUp"/>, 3z5): one offset for all of it, or one for every
@@ -195,7 +206,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
                 // Heads Will Roll (A-Trak Remix) switched halfway to plain lines "…"); made once, in the background, if not yet
                 // ...but when those sound like the song's own lyrics at their own times, Whisper only misheard the words: the real ones are shown (3l3)
                 return m.Lines.Count > 0 ? new Lyrics(m.Lines, true, l.Source)
-                    : Made(s, t) is not { } made ? null : LyricsSync.SoundsRight(l.Lines, made.Lines) ? new Lyrics([.. l.Lines], true, l.Source)
+                    // not one line made out in the whole song (Bangarang on the live site, 31 Dec): that says nothing against them either
+                    : Made(s, t) is not { } made ? HeardNothing(t) && !LyricsTiming.RunsPastEnd(l.Lines, t.DurationMs) ? new Lyrics([.. l.Lines], true, l.Source) : null
+                    : LyricsSync.SoundsRight(l.Lines, made.Lines) ? new Lyrics([.. l.Lines], true, l.Source)
                     // never the misheard words themselves in place of lyrics that are known (4p6): the song's own words at the times heard, or plain ones
                     : LyricsSync.InOwnWords(l.Lines, made.Lines) is { } mine ? new Lyrics(mine, true, l.Source)
                     // hardly a word made out: that says nothing against the lyrics, they follow the song at their own times (4x2)
@@ -204,7 +217,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         catch (Exception) { }
         if (whisper is null || !Wrong(t) || t.DurationMs <= 0 || t.DurationMs > MadeLongest.TotalMilliseconds) return null;
         var key = "fit:" + Key(t);
-        if (!queued.TryAdd(key, 0)) return null;
+        if (!queued.TryAdd(key, false)) return null;
         _ = Task.Run(async () =>
         {
             await one.WaitAsync();
@@ -249,7 +262,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         catch (Exception) { }
         if (whisper is null || lyrics is null || !l.Synced || t.DurationMs <= 0 || t.DurationMs > MadeLongest.TotalMilliseconds) return null;
         var key = "words:" + Key(t);
-        if (!queued.TryAdd(key, 0)) return null;
+        if (!queued.TryAdd(key, false)) return null;
         _ = Task.Run(async () =>
         {
             try { await FindWords(s, t, l); }
@@ -320,7 +333,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         catch (Exception) { }
         if (whisper is null || t.DurationMs <= 0 || t.DurationMs > MadeLongest.TotalMilliseconds) return null;
         var key = "made:" + Key(t);
-        if (!queued.TryAdd(key, 0)) return null;
+        if (!queued.TryAdd(key, false)) return null;
         _ = Task.Run(async () =>
         {
             await one.WaitAsync();
@@ -330,6 +343,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         });
         return null;
     }
+
+    /// <summary>The song was listened to and not one line could be made out (not the same as: not listened to yet).</summary>
+    bool HeardNothing(Track t) => System.IO.File.Exists(MadePath(t)) && JsonSerializer.Deserialize<MadeFile>(System.IO.File.ReadAllText(MadePath(t))) is { Lines.Count: 0 };
 
     async Task Make(UserSession s, Track t)
     {

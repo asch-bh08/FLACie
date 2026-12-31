@@ -72,18 +72,12 @@ object HomeTop {
         return (first + (picks - first.toSet()).shuffled(rnd)).distinctBy { it.key }.take(max).shuffled(rnd)
     }
 
-    /** What the middle shows: the picked one; else the song playing (or played last) with its queue; else the dial's one; else the grid's first. */
-    sealed interface Middle {
-        class Picked(val tile: Tile) : Middle
-        class Now(val track: Track) : Middle
-    }
-    fun middle(picked: Tile?, now: Track?, dial: Tile?, firstTile: Tile?): Middle? = when {
-        picked != null -> Middle.Picked(picked)
-        now != null -> Middle.Now(now)
-        dial != null -> Middle.Picked(dial)
-        firstTile != null -> Middle.Picked(firstTile)
-        else -> null
-    }
+    /** The opened list (4y8) grows a few rows a frame, so opening it never holds the page up, to [OPEN] rows; [Show more] gives as many again. */
+    const val OPEN = 120
+    const val A_FRAME = 6
+    fun grown(shown: Int, total: Int, room: Int): Int = minOf(shown + A_FRAME, total, room)
+    /** The covers of the small row at the top (4y8): two before the pick, the pick, two after it, round the ends; each one once. */
+    fun strip(pick: Int, n: Int): List<Int> = if (n <= 0) emptyList() else if (n < 5) (0 until n).toList() else (-2..2).map { Math.floorMod(pick + it, n) }
 
     /** How wide one of the random picks is, in dp: more fit on the screen this small; bigger letters get a little more room for the name. */
     fun pickWidth(fontScale: Float): Float = 84f * fontScale.coerceIn(1f, 1.4f)

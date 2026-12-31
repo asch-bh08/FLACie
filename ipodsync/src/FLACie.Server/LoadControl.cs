@@ -4,7 +4,7 @@ using System.Text;
 
 namespace FLACie.Server;
 
-/// <summary>Whether this server is serving music right now: an open /stream request, or a player tab that reported its time in the last 30 seconds.
+/// <summary>Whether someone is listening right now: an open /stream request, or a player tab or a Jellyfin session (<see cref="ListenWatch"/>) heard of in the last 30 seconds.
 /// Background jobs wait while it is true, so they never compete with a song that is starting or playing.</summary>
 public sealed class PlaybackActivity
 {

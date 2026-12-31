@@ -65,9 +65,15 @@ public static class LiveEdge
     }
 
     static readonly int[] Rate1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0], Rate2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
-    static readonly int[] Hz = [44100, 48000, 32000, 0];
+    static readonly int[] Hz = [44100, 48000, 32000, 0], AacHz = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+    /// <summary>How long the frame that begins at [i] lasts ([Length] says that one does).</summary>
+    internal static double FrameSecs(ReadOnlySpan<byte> b, int i)
+    {
+        if ((b[i + 1] & 0xF6) == 0xF0) return (b[i + 2] >> 2 & 15) is var k && k < AacHz.Length ? 1024.0 * ((b[i + 6] & 3) + 1) / AacHz[k] : 0;
+        int version = b[i + 1] >> 3 & 3, hz = Hz[b[i + 2] >> 2 & 3]; return version == 3 ? 1152.0 / hz : 576.0 / (version == 2 ? hz / 2 : hz / 4);
+    }
     /// <summary>The length of the AAC (ADTS) or MP3 frame that begins at [i], 0 when none does.</summary>
-    static int Length(ReadOnlySpan<byte> b, int i)
+    internal static int Length(ReadOnlySpan<byte> b, int i)
     {
         if (i + 6 >= b.Length || b[i] != 0xFF) return 0;
         if ((b[i + 1] & 0xF6) == 0xF0) { var len = (b[i + 3] & 3) << 11 | b[i + 4] << 3 | b[i + 5] >> 5; return len > 7 ? len : 0; }

@@ -144,17 +144,19 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
     // your song over a station's adverts: the way back first, then the other stations (the web's the same; owner, 17 Dec, 1y0)
     val off = snap.breakOn
     if (cur != null && off != null) {
+        val rows = rememberRadioRows(off)
         LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(12.dp)) {
             item(key = "dial") { PlayerTuner(snap, Modifier.padding(bottom = 16.dp)) }   // the dial lives here, not on the cover's page (4s2)
-            item { KitTxt("Your song during the adverts", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp), color = sc.onBgDim) }
-            item { DrawerRow(cur, current = true, onClick = {}) }
+            overRows(if (rows.over.isEmpty()) RadioRows(listOf(cur), rows.was) else rows, cur.path, off)
             item { KitTxt("Then back to", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp), color = sc.onBgDim) }
             item { StationQueueRow(off, false, if (snap.breakEnding) "Ad break over: its music is back" else "Ad break: when its music is back") { app.player.backToRadio() } }
+            wasRows(rows, off)
         }
         return
     }
     // live radio: Up next is a list of stations, made for them (owner, 13 Dec: "…")
     if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur)) {
+        val rows = rememberRadioRows(cur)
         LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(12.dp)) {
             item(key = "dial") { PlayerTuner(snap, Modifier.padding(bottom = 16.dp)) }   // the dial lives here, not on the cover's page (4s2)
             item { KitTxt("On air now", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp), color = sc.onBgDim) }
@@ -162,6 +164,8 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
                 val oa = app.player.onAir.takeIf { app.player.onAirPath == cur.path }
                 StationQueueRow(cur, true, oa?.let { it.says ?: if (it.title.isBlank()) null else (if (it.artist.isNotEmpty()) it.artist + " – " else "") + it.title } ?: cur.artist) {}
             }
+            overRows(rows, null, cur)
+            wasRows(rows, cur)
         }
         return
     }

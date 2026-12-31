@@ -20,9 +20,10 @@
         }
         @if ((Centre ?? Current) is { } c)
         {
+            var on = Playing && c.Now;   // (what plays pauses with the same press, and does not open the player)
             <div class="odial-mid">
                 <FourCover Four="@c.Four" ArtKey="@c.ArtKey" Station="@(Centre is null ? c.Station : CentreStation)" Full="true" />
-                <button type="button" class="odial-play" data-np="@(c.Now && (Centre is not null || c.Station is not null) ? null : "")" data-warm="@c.Warm" disabled="@(c.Station is null && c.Songs?.Invoke().Count == 0)" @onclick="() => c.Play()" aria-label="@((!Playing ? "Play " : c.Station is null ? "Pause " : "Stop ") + c.Title)" title="@(!Playing ? "Play" : c.Station is null ? "Pause" : "Stop")"><span class="odial-play-mark"><Icon Name="@(!Playing ? "play" : c.Station is null ? "pause" : "stop")" Size="26" /></span></button>
+                <button type="button" class="odial-play" data-np="@(c.Now ? null : "")" data-warm="@c.Warm" disabled="@(c.Station is null && c.Songs?.Invoke().Count == 0)" @onclick="() => c.Play()" aria-label="@((!on ? "Play " : c.Station is null ? "Pause " : "Stop ") + c.Title)" title="@(!on ? "Play" : c.Station is null ? "Pause" : "Stop")"><span class="odial-play-mark"><Icon Name="@(!on ? "play" : c.Station is null ? "pause" : "stop")" Size="26" /></span></button>
             </div>
         }
     </div>

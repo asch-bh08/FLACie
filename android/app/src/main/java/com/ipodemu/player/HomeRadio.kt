@@ -127,13 +127,13 @@ private fun RadioAct(g: Glyph, says: String, on: Boolean = true, press: () -> Un
 
 /** The stations where the songs of a playlist would be, with Show all. A press turns the half circle to it and plays it. */
 @Composable
-internal fun HomeRadioList(all: List<HomeStation>, pick: String?, snap: PlayerSnap, nav: PlayerNav, rows: Int, onPick: (HomeStation) -> Unit) {
+internal fun HomeRadioList(all: List<HomeStation>, pick: String?, snap: PlayerSnap, nav: PlayerNav, rows: Int, open: Boolean, onOpen: (Boolean) -> Unit, onPick: (HomeStation) -> Unit) {
     val app = LocalApp.current; val sc = LocalScheme.current; val on = homeStationOn(snap)
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Section("Radio stations", maxLines = 2) }
-            Box(Modifier.lively().heightIn(min = 44.dp).clickable { nav.push(Screen.Radio) }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                KitTxt("Show all", KitStyle.SMALL, ipod = 14f, color = sc.accent, weight = FontWeight.SemiBold)
+            if (all.size > 4) Box(Modifier.lively().heightIn(min = 44.dp).clickable { onOpen(!open) }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                KitTxt(if (open) "Show less" else "Show all ${all.size}", KitStyle.SMALL, ipod = 14f, color = sc.accent, weight = FontWeight.SemiBold)
             }
         }
         if (all.isEmpty()) KitTxt("Finding stations", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, modifier = Modifier.padding(8.dp))

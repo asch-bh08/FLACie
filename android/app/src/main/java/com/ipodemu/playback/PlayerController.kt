@@ -1947,13 +1947,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         leftByNext = false
         // a song pressed in a list: the songs before it still come, after it (4z9). In the list that is playing already, what has played stays played and the order
         // still to come stands, shuffled or not (shuffle = true is a Shuffle button: nobody pressed that song). The web's Play
-        if (index > 0 && index < list.size && shuffle != true && keepsNoPlace(list[index])) {
+        if (index >= 0 && index < list.size && shuffle != true && keepsNoPlace(list[index])) {
             if (interceptor == null && hasQueue && contextName == lastContext && contextId == this.contextId && (shuffle == null || shuffle == exo.shuffleModeEnabled)) {
                 settleBurst()
                 val at = QueueEdit.inThisQueue(queueTracks(), playOrderNow(), exo.currentMediaItemIndex, list, index, { it.path }, { it.path in autoplayPaths })
                 if (at != null) { ensureService(); ensurePrepared(); skipTo(at); return }
             }
-            if (interceptor != null || !(shuffle ?: exo.shuffleModeEnabled)) { play(QueueEdit.pressedFirst(list, index), 0, shuffle, context, contextId, from); return }
+            if (index > 0 && (interceptor != null || !(shuffle ?: exo.shuffleModeEnabled))) { play(QueueEdit.pressedFirst(list, index), 0, shuffle, context, contextId, from); return }
         }
         if (interceptor?.play(list, index) == true) return
         if (list.isEmpty()) return

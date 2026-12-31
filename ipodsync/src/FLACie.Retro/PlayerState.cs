@@ -430,10 +430,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (!carryingOut) AskGate.Cancel();
         // a song pressed in a list: the songs before it still come, after it (4z9). In the list that is playing already, what has played stays played and the
         // order still to come stands, shuffled or not. Radio stations and spoken chapters keep the places they have in their list
-        if (index > 0 && index < list.Count && !mixAll && KeepsNoPlace(list[index]))
+        if (index >= 0 && index < list.Count && !mixAll && KeepsNoPlace(list[index]))
         {
             if (Interceptor is null && InThisQueue(list, index, context, contextId) is { } at) { this.listenContext = listenContext; await SkipTo(at); return; }
-            if (Interceptor is not null || !Shuffle) { list = QueueEdit.PressedFirst(list, index); index = 0; }
+            if (Interceptor is not null || !Shuffle) { list = index == 0 ? list : QueueEdit.PressedFirst(list, index); index = 0; }
         }
         if (Interceptor?.Play(list, index) == true) return;
         await StartAsync(list, index, 0, false, context, contextId, listenContext: listenContext);
@@ -450,6 +450,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         var at = Queue.FindIndex(0, own, t => t.Path == list[index].Path);
         if (at < 0 || !order.Skip(order.IndexOf(Index) + 1).Any(i => i < own)) return null;
         var have = Queue.Take(own).Select(t => t.Path).ToHashSet();
+        if (index == 0 && order.IndexOf(at) <= order.IndexOf(Index)) return null;   // the list's first song, heard already: the list starts over. Still to come: what was heard does not come again (5a1)
         return list.All(t => have.Contains(t.Path)) ? at : null;
     }
 

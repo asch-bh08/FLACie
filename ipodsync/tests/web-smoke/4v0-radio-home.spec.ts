@@ -26,29 +26,30 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 700]] as const) {
     await tri.getByRole('tab', { name: 'Radio' }).click();
     await expect(tri.getByRole('tab', { name: 'Radio' })).toHaveAttribute('aria-selected', 'true');
     const rows = tri.locator('.htri-station');
+    if (width <= 760) await tri.locator('.htri-all').click({ timeout: 30_000 });   // (a phone shows the first few, the rest with Show all: 4y8)
     await expect(rows.filter({ hasText: 'Lab' }).first()).toBeVisible({ timeout: 30_000 });
     await expect(tri.locator('.odial-item .station-pic, .odial-item svg').first()).toBeAttached();
-    await expect(tri.locator('.htri-sel-text.radio .htri-title')).not.toBeEmpty();
+    await expect(tri.locator('.htri-list-bar .htri-sel-text .htri-title')).not.toBeEmpty();
     // FLACie's own stations come in after the others, before them in the list: until then the last rows still move down (after a press they stay, radioHeld)
     await expect(rows.filter({ hasText: 'Big Room' }).or(rows.filter({ hasText: 'Hands Up' })).first()).toBeAttached({ timeout: 30_000 });
     // a press on a row turns the half circle to it and it goes on air
     const label = await rows.filter({ has: page.locator('b', { hasText: /^Lab / }) }).filter({ visible: true }).last().getAttribute('aria-label') ?? '', second = tri.locator(`.htri-station[aria-label="${label}"]`);   /* (a phone shows the first six) */ const name = (await second.locator('b').textContent())!;
     await second.click();
-    await expect(tri.locator('.htri-sel-text.radio .htri-title')).toHaveText(name, { timeout: 15_000 });
+    await expect(tri.locator('.htri-list-bar .htri-sel-text .htri-title')).toHaveText(name, { timeout: 15_000 });
     await expect(second.locator('.htri-onair')).toContainText('ON AIR', { timeout: 20_000 });
     await noSideways(page);
-    await uncut(page, '.htri-station b, .htri-station small, .htri-sel-text.radio .htri-title');
+    await uncut(page, '.htri-station b, .htri-station small, .htri-list-bar .htri-sel-text .htri-title');
     // nothing lies over anything: name, buttons and list are clear of the half circle
-    const low = await tri.locator('.odial-stage').evaluate(e => e.getBoundingClientRect().bottom), head = await tri.locator('.htri-sel-text.radio').evaluate(e => e.getBoundingClientRect().top);
+    const low = await tri.locator('.odial-stage').evaluate(e => e.getBoundingClientRect().bottom), head = await tri.locator('.htri-list-bar .htri-sel-text').evaluate(e => e.getBoundingClientRect().top);
     expect(head).toBeGreaterThanOrEqual(low - 2);
-    // name and line stand centred under one another
-    const mids = await tri.locator('.htri-sel-text.radio > :is(.htri-title, small)').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }));
+    // name and line start at the same edge, over the stations (4y8)
+    const mids = await tri.locator('.htri-list-bar .htri-sel-text > :is(.htri-title, small)').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return r.left; }));
     expect(Math.max(...mids) - Math.min(...mids)).toBeLessThan(3);
-    // the buttons are on the screen: under the name on a PC, on either side of it on a phone, so they push nothing down (4z2); no station twice
-    await expect(tri.locator('.htri-radio-acts > *')).toHaveCount(4);
+    // the buttons are on the screen, on one row under the half circle (4z2, 4y8); no station twice
+    await expect(tri.locator('.htri-acts.radio > *')).toHaveCount(4);
     const names = (await rows.locator('b').allTextContents()).map((n) => n.toLowerCase()); expect(new Set(names).size).toBe(names.length);
-    const title = (await tri.locator('.htri-sel-text.radio .htri-title').boundingBox())!;
-    for (const b of await tri.locator('.htri-radio-acts > *').all()) { const r = (await b.boundingBox())!; expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(width); if (width > 760) expect(r.y).toBeGreaterThanOrEqual(title.y + title.height - 1); else expect(r.x + r.width <= title.x + 1 || r.x >= title.x + title.width - 1).toBe(true); }
+    const at = await tri.locator('.htri-acts.radio > *').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: Math.round(r.top) }; })), foot = await tri.locator('.odial-stage').evaluate((e) => e.getBoundingClientRect().bottom);
+    expect(new Set(at.map((r) => r.t)).size).toBe(1); for (const r of at) { expect(r.l).toBeGreaterThanOrEqual(0); expect(r.r).toBeLessThanOrEqual(width); expect(r.t).toBeGreaterThanOrEqual(foot - 2); }
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `test-results/shots/4v0-home-${width}.png` });
     // and back: the other tabs are as they were

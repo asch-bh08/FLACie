@@ -4908,7 +4908,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, characterData: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] });
       // and once more when its covers and words have come in: measured while they rise, the letters read up to 12 px off on a slow PC (a low window, 26 Dec)
       Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; anew = true; soon(); } }); }
-    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t);
+    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t); longTitles(t);
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
     const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
@@ -4960,6 +4960,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     [...ol.children].forEach((x, i) => x.toggleAttribute("data-over", !whole && i >= rows));
     t.toggleAttribute("data-cut", songs > Math.min(rows, drawn));
   };
+  // a song's name longer than its two lines is marked, so the stylesheet can fade where it is cut (names that fit look as ever)
+  const longTitles = t => { for (const x of t.querySelectorAll(".htri-col .track-title")) x.toggleAttribute("data-long", x.scrollHeight > x.clientHeight + 4); };
   // where the words of an element end, as laid out: the covers and rows rise and turn into their places, and that is not counted
   const low = e => { let y = e.offsetHeight; for (let x = e; x; x = x.offsetParent) y += x.offsetTop; return y; };
   // ... and where the letters themselves end: their boxes leave another 1 to 3 px under them in each column, so lines that ended together looked uneven (1280x720, 25 Dec)

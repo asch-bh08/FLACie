@@ -35,6 +35,8 @@ text-clipped | span.mood-name "The Exceedingly Long Name of a R" is cut by butto
 text-clipped | span.radio-cover-name "The Exceedingly Long Name of a R" is cut by span.radio-cover | words cut in this box: not yet repaired
 text-clipped | span.radio-cover-name "The Exceedingly Long Name of a R" is cut by span.radio-cover.has-art | words cut in this box: not yet repaired
 text-clipped | span.track-sub "The Exceedingly Long Name of a R" is cut by span.track-sub | words cut in this box: not yet repaired
+text-clipped | span.track-sub "Donaudampfschifffahrtsgesellscha" is cut by span.track-sub | one line for who sings it, faded at its end: the same row as the line above, the other long name
+text-clipped | span.track-title "The Exceedingly Long Name of a R" is cut by span.track-title | a song's name takes two lines at most beside the half circle, its second line fades where it is cut (flacie.js marks it)
 text-role | h1 is 22px here, 32px elsewhere | one role in two sizes: needs a choice of look
 text-role | h1 is 20px here, 26px elsewhere | by design: a very long name in a list's header is a step smaller (4x6)
 text-role | h1 is 38px here, 52px elsewhere | by design: a very long name in a list's header is a step smaller (4x6)

@@ -119,6 +119,8 @@ if (m) { tapNode(m); await sleep(1500); check('a tap pauses', !playing()); tapNo
     else if (k % 4 === 1) { const v = await look(), b = big(v), t = b && ring(v, b)[k % 3]; if (t) { tapNode(t); await sleep(700); } } }
   sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); check(`${n} changes of size and the app never stopped`, !bad, `${bad} times`); process.exit(ok ? 0 : 1); } }
 // Show all lengthens the list in place; further down the half circle is a small row of covers, whose middle one goes back up (4y8)
+// (two taps may have dealt a list of two songs, which rightly has no Show all: another one of the half circle first)
+for (let k = 0; k < 4; k++) { const v = await look(), b = big(v); if (all(v) || !b) break; const t = ring(v, b)[k]; if (t) { tapNode(t); await sleep(2500); } }
 { const l = all(await look()); if (l) tapNode(l); await sleep(2500); let s = await look(); pic('list'); check('Show all makes the list whole in place', label(all(s) ?? {}) === 'Show less' && !!by(s, 'Shuffle') && !by(s, 'Up next'));
   drag(500, 1700, 500, 500); await sleep(800); drag(500, 1700, 500, 700); await sleep(2000); s = await look(); pic('list-down'); const up = s.find((x) => /^Back up to /.test(label(x))); check('further down the covers stand small on top', !!up && up.cy < 400, up ? label(up) : 'none');
   if (up) tapNode(up); await sleep(2500); s = await look(); check('the middle one goes back up', !!big(s)); const less = all(s); if (less) tapNode(less); await sleep(1500); check('Show less makes it short again', /^Show all \d+$/.test(label(all(await look()) ?? {}))); }

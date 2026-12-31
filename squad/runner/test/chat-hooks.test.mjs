@@ -23,7 +23,9 @@ function run(name, stdin, env = {}) {
     c.on('close', (code) => ok({ code, out, ms: Date.now() - t }));
   });
 }
-const quiet = (r) => { assert.equal(r.code, 0); assert.equal(r.out, ''); assert.ok(r.ms < 5000, `${r.ms} ms`); };
+// it must not hang; a busy PC takes over five seconds only to start four programs at once (31 Dec), so the measure is "an end", not "quick"
+const SLOW = 25_000;
+const quiet = (r) => { assert.equal(r.code, 0); assert.equal(r.out, ''); assert.ok(r.ms < SLOW, `${r.ms} ms`); };
 
 fs.mkdirSync(at('hand')); fs.mkdirSync(at('else'));
 git(top, 'init', '-q', '--bare', 'hub.git'); git(top, 'init', '-q', '-b', 'ui/living-sleeve', 'one');
@@ -35,7 +37,7 @@ const start = { hook_event_name: 'SessionStart', source: 'startup', session_id: 
 test('team part: only that part, and the newest one although the checkout is behind', async () => {
   assert.equal(part(TEAM('a\r\nb')), '## Every account, every new chat\na\nb'); assert.equal(part('## The one place\n## Every account'), ''); assert.equal(part(''), '');
   write('second rule'); const r = await run('team-part', start);
-  assert.equal(r.code, 0); assert.match(r.out, /second rule/); assert.doesNotMatch(r.out, /first rule|not this|one place/); assert.ok(r.ms < 5000);
+  assert.equal(r.code, 0); assert.match(r.out, /second rule/); assert.doesNotMatch(r.out, /first rule|not this|one place/); assert.ok(r.ms < SLOW);
 });
 test('team part: silent for the runner\'s chats and outside the project', async () => {
   quiet(await run('team-part', start, { SQUAD_ACCOUNT: 'a1' })); quiet(await run('team-part', { ...start, cwd: at('else') })); quiet(await run('team-part', '{broken')); quiet(await run('team-part', ''));

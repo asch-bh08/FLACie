@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101416">
+<title>FLACie: a walk, and every feature</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<a class="skip" href="#list">Go to the list of features</a>
+
+<main>
+<section id="walk" aria-label="A walk through FLACie">
+  <div class="ground" aria-hidden="true"><i></i><i></i></div>
+
+  <header>
+    <span class="brand"><img src="logo.png" alt="" width="36" height="36"><b>FLAC<em>ie</em></b></span>
+    <a class="all" href="#list"><span data-count></span> features</a>
+  </header>
+
+  <div class="room">
+    <div class="stage" aria-hidden="true"><div class="box">
+
+      <div class="scene" data-s="home">
+        <div id="dial"></div>
+        <div class="under">
+          <p class="t" data-title></p><p class="a" data-artist></p>
+          <p class="pills"><span class="pill cream">Quick picks</span><span class="pill">Playlists</span></p>
+        </div>
+      </div>
+
+      <div class="scene" data-s="play">
+        <p class="time" id="time"></p>
+        <p class="t" data-title></p><p class="a" data-artist></p>
+        <p class="keys"><i data-i="shuffle"></i><i data-i="prev"></i><i data-i="pause" class="big"></i><i data-i="next"></i><i data-i="repeat"></i></p>
+      </div>
+
+      <div class="scene" data-s="lyrics">
+        <div class="beside"><p class="t" data-title></p><p class="a" data-artist></p></div>
+        <div class="words"><div id="words"></div></div>
+      </div>
+
+      <div class="scene" data-s="dj">
+        <div class="art side" id="before"></div>
+        <div id="voice"></div>
+        <p id="says"></p>
+        <p class="ask"><i data-i="mic"></i><span>Something calmer, please</span></p>
+      </div>
+
+      <div class="scene" data-s="find">
+        <div class="ear"><b></b><b></b><b></b><i data-i="mic"></i></div>
+        <svg class="hum" viewBox="0 0 400 90"><path id="hum" pathLength="100" d="M6 58C24 58 26 30 48 30S72 52 92 52s22-34 44-34 24 46 46 46 22-26 42-26 24-24 46-24 22 40 44 40 24-18 40-18 20 10 34 10"/></svg>
+        <p class="hint">Hum or sing the tune</p>
+        <div class="found"><p class="mono">Found it</p><p class="t" data-title></p><p class="a" data-artist></p></div>
+      </div>
+
+      <div class="scene" data-s="radio">
+        <div class="set">
+          <div class="air"><p class="mono"><span>DAB</span><span>On air now</span></p><p class="name" id="station"></p><p class="a" id="onair"></p></div>
+          <div class="ads"><p class="mono">Adverts on the radio</p><p class="t" data-title></p><p class="a">Your own song, until the music is back</p></div>
+        </div>
+        <div class="band"><div id="ticks"></div><s></s></div>
+        <div class="knob"><div id="knob"></div></div>
+      </div>
+
+      <div class="scene" data-s="devices">
+        <div class="dev laptop"><div></div><s></s><span class="what">Computer</span></div>
+        <div class="dev phone"><div></div><span class="what">Phone</span><span class="here">Play here</span></div>
+        <div class="dev dash"><div><p class="t" data-title></p><p class="a" data-artist></p></div><span class="what">Car</span><span class="here">Play here</span></div>
+        <p class="same mono">Same song, same second <b id="same"></b></p>
+      </div>
+
+      <div class="scene" data-s="retro">
+        <div class="pod">
+          <div class="screen">
+            <div class="bar">FLACie</div>
+            <ol id="menu"><li>Cover Flow</li><li>Playlists</li><li>Artists</li><li>Albums</li><li>Songs</li><li>Radio</li></ol>
+            <div class="now"><p class="t" data-title></p><p class="a" data-artist></p><u><s id="podbar"></s></u></div>
+          </div>
+          <div class="wheel"><span>MENU</span><i data-i="prev"></i><i data-i="next"></i><i data-i="play"></i><div id="thumb"></div><b></b></div>
+        </div>
+      </div>
+
+      <div id="cover"><svg id="frame" viewBox="-40 -40 320 320"></svg><div id="arts"></div></div>
+      <div id="tap"></div>
+    </div></div>
+
+    <div class="say">
+      <h1>A walk through FLACie</h1>
+      <div id="text"><h2 id="title"></h2><p id="line"></p></div>
+      <div class="drive">
+        <button type="button" id="prev" aria-label="Previous scene"><i data-i="prev"></i></button>
+        <button type="button" id="run" class="big"><i></i></button>
+        <button type="button" id="next" aria-label="Next scene"><i data-i="next"></i></button>
+      </div>
+      <nav id="rail" aria-label="Scenes"></nav>
+    </div>
+  </div>
+</section>
+
+<section id="list" aria-labelledby="all">
+  <div class="head">
+    <h2 id="all">Everything <em>in it</em></h2>
+    <p>What FLACie does today, on the web and on the phone.</p>
+  </div>
+  <form class="find" role="search">
+    <label class="field"><i data-i="search"></i><input id="q" type="search" placeholder="Find a feature" aria-label="Find a feature" autocomplete="off" spellcheck="false"></label>
+    <div class="where" role="group" aria-label="Where it works">
+      <button type="button" data-w="" aria-pressed="true">All</button><button type="button" data-w="web" aria-pressed="false">Web</button><button type="button" data-w="phone" aria-pressed="false">Phone</button>
+    </div>
+    <p id="n" role="status"></p>
+  </form>
+  <nav id="cats" aria-label="Categories"></nav>
+  <div id="rows"></div>
+</section>
+</main>
+
+<script src="features.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

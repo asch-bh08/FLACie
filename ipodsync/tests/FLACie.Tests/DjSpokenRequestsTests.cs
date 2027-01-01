@@ -222,7 +222,7 @@ public class DjSpokenRequestsTests(ITestOutputHelper output)
 
     /// <summary>Requests written after the reader was built (dj/fresh.json): how it does on words it was not made for, beside a release without it.</summary>
     [Theory]
-    [InlineData("fresh.json", 0)] [InlineData("fresh2.json", 1)] [InlineData("fresh3.json", 60)]
+    [InlineData("fresh.json", 0)] [InlineData("fresh2.json", 1)] [InlineData("fresh3.json", 3)]
     public async Task Requests_the_reader_was_not_made_for(string file, int missed)
     {
         var cases = Cases(file);

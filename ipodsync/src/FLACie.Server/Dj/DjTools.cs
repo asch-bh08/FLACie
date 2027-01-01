@@ -189,7 +189,7 @@ public sealed partial class DjAskEngine
             [One("preset", "", false, "flat", "rock", "pop", "jazz", "classic", "vocal", "bass"), One("band", "", false, "bass", "mids", "treble"), One("way", "", false, "more", "less"), Num("speed", "", 0.5, 3), Num("fade", "seconds songs blend into each other, 0 is off", 0, 12)], (e, r, a) => e.SoundTool(r, a)),
         new("jump", "Move within the song: to a second, by seconds (minus is back), or to words of its lyrics", [Num("to", "seconds from the start", 0, 86400), Num("by", "seconds", -3600, 3600), Txt("words", "words that are sung")], (e, r, a) => e.JumpToolAsync(r, a)),
         new("queue_next", "Say what comes next", [], (e, r, a) => Done(e.Controlled(r.U, new("whatsnext", "", "")))),
-        new("queue_list", "Say what is coming up, how many songs and how long it lasts", [], (e, r, a) => Done(QueueList(r))),
+        new("queue_list", "Say what is coming up, how many songs and how long it lasts; has: is this song or artist coming up?", [Txt("has", "")], (e, r, a) => Done(QueueList(r, a.Text("has")))),
         new("queue_jump", "Go straight to a song that is coming up", [Txt("what", "the song or artist", true)], (e, r, a) => Done(QueueJump(r, a.Text("what")!)), Hands: true),
         new("queue_clear", "Empty the queue; this song plays on", [], (e, r, a) => Done(e.Controlled(r.U, new("clearqueue", "", "The queue is clear. This song plays on.")))),
         new("queue_remove", "Take a song, or an artist's songs, out of the queue", [Txt("what", "the song or artist coming up", true)], (e, r, a) => e.QueueRemoveTool(r, a), Hands: true),
@@ -198,7 +198,7 @@ public sealed partial class DjAskEngine
             One("then", "also play it", false, "now", "next", "shuffle")], (e, r, a) => e.PlaylistAddToolAsync(r, a)),
         new("playlist_remove", "Take a song out of a playlist (asks first)", [Txt("what", "the song, or 'this'"), Txt("playlist", "")], (e, r, a) => Done(e.RemoveFrom(r.U, new(AskIntent.RemoveFromPlaylist, IsThis(a.Text("what")) ? null : a.Text("what"), Playlist: a.Text("playlist")), r.Cur)), Asks: true),
         new("playlist_make", "Make a playlist. of: what goes in it, like for play; 'queue' for what is playing and coming up", [Txt("name", ""), Txt("of", ""), One("kind", "", false, MusicKinds), Num("count", "", 1, 200), Yes("play", "also play it")], (e, r, a) => e.PlaylistMakeToolAsync(r, a)),
-        new("playlist_info", "Say what is in a playlist, or which playlists a song is in", [Txt("playlist", ""), Txt("song", "the song, or 'this'")], (e, r, a) => Done(e.PlaylistInfo(r, a))),
+        new("playlist_info", "Say what is in a playlist, or which playlists a song is in", [Txt("playlist", "its name, or * to name them all"), Txt("song", "the song, or 'this'")], (e, r, a) => Done(e.PlaylistInfo(r, a))),
         new("playlist_rename", "Rename a playlist", [Txt("playlist", "", true), Txt("name", "the new name", true)], (e, r, a) => e.PlaylistRenameTool(r, a)),
         new("playlist_delete", "Delete a playlist (asks first)", [Txt("playlist", "", true)], (e, r, a) => Done(e.DeleteList(r.U, a.Text("playlist")!)), Asks: true),
         new("station", "Tune in to a station: live (one of FLACie's own), mix (endless radio about an artist, game or style), dab (a real broadcaster)", [Txt("name", "", true), One("kind", "", false, "live", "mix", "dab")], (e, r, a) => e.StationToolAsync(r, a)),
@@ -450,9 +450,12 @@ public sealed partial class DjAskEngine
     static string Count(int n) => n == 1 ? "1 song" : $"{n} songs";
     static string Names(IReadOnlyList<Track> songs, int most = 5) => string.Join("; ", songs.Take(most).Select(t => $"{T(t.Title)} by {t.Artist}")) + (songs.Count > most ? $"; and {songs.Count - most} more" : "");
 
-    static DjToolResult QueueList(DjToolRun r)
+    static DjToolResult QueueList(DjToolRun r, string? has = null)
     {
         if (r.Unsure) return Nothing(r);
+        if (has is not null && r.Scene.UpNext is not null)
+            return Coming(r, has).FirstOrDefault() is not { } t ? DjToolResult.Fact($"No, {has} isn't coming up.")
+                : DjToolResult.Fact($"Yes, {T(t.Title)} by {t.Artist} is {(r.UpNext.ToList().FindIndex(x => x.Path == t.Path) is > 0 and var i ? $"coming up, number {i + 1} in the queue" : "next")}.");
         if (r.UpNext.Count == 0) return r.Scene.UpNext is null ? DjToolResult.No("I can't see the queue from here.") : DjToolResult.Fact("Nothing's lined up after this.");
         return DjToolResult.Fact($"{(r.UpNext.Count >= DjScene.Most ? "More than " : "")}{Count(r.UpNext.Count)} coming up, about {Lasting(r.UpNext)}: {Names(r.UpNext)}.");
     }
@@ -466,6 +469,8 @@ public sealed partial class DjAskEngine
 
     DjToolResult PlaylistInfo(DjToolRun r, DjArgs a)
     {
+        if (a.Text("playlist") is "*")
+            return DjToolResult.Fact(r.U.Playlists.Count == 0 ? "You have no playlists yet." : $"You have {r.U.Playlists.Count} {(r.U.Playlists.Count == 1 ? "playlist" : "playlists")}: {string.Join(", ", r.U.Playlists.Take(8).Select(p => p.Name))}{(r.U.Playlists.Count > 8 ? $" and {r.U.Playlists.Count - 8} more" : "")}.");
         if (a.Text("playlist") is { } name)
         {
             if (LoosePlaylist(r.U, name) is not { } pl) return DjToolResult.No($"I can't find a playlist called {name}.");

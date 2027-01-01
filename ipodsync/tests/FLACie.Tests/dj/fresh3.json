@@ -14,7 +14,7 @@
 {"id":"a13","group":"several","now":"Creep","turns":[{"say":"start a new playlist called barbecue, put digital love and just dance in there","want":["haslist=Barbecue","list:Barbecue=+Digital Love","list:Barbecue=+Just Dance"]}]},
 {"id":"a14","group":"several","now":"Creep","turns":[{"say":"bring the volume down to fifteen and switch off after half an hour","want":["vol=15","did=sleep:30"]}]},
 {"id":"a15","group":"several","now":"Creep","next":["Levels","Dreams"],"turns":[{"say":"empty the queue, then line up hello and sunrise","want":["now=Creep","next=Hello|Sunrise","gone=Levels"]}]},
-{"id":"a16","group":"several","now":"Creep","turns":[{"say":"take the chain out of road trip and put karma police in instead","want":["list:Road Trip=-The Chain","list:Road Trip=+Karma Police"]}]},
+{"id":"a16","group":"several","now":"Creep","turns":[{"say":"take the chain out of road trip and put karma police in instead","want":["list:Road Trip=+Karma Police","ask"]},{"say":"yes","want":["list:Road Trip=-The Chain"]}]},
 {"id":"a17","group":"follow","now":"Creep","turns":[{"say":"play hello","want":["now=Hello"]},{"say":"who's that by","want":["says=Adele"]},{"say":"what else did she do","want":["says=Someone Like You"]}]},
 {"id":"a18","group":"follow","now":null,"turns":[{"say":"put some daft punk on","want":["by=Daft Punk"]},{"say":"bit louder than that","want":["vol>"]}]},
 {"id":"a19","group":"follow","now":"Creep","turns":[{"say":"set the sleep timer for an hour","want":["did=sleep:60"]},{"say":"on second thoughts cancel the timer","want":["did=sleep:off"]}]},

@@ -73,7 +73,21 @@ test('a choice shows at once and goes back when it is lost, and a menu on its wa
   for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(shape![k] - real![k]), `its ${k}: ${shape![k]}, the menu's ${real![k]}`).toBeLessThan(4);
   await expect(more).toHaveAttribute('aria-expanded', 'true'); await expect(soon).toHaveCount(0);
   await page.waitForTimeout(1200);   // (what is still under way on the slow line comes in first)
-  lag = 0; await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'false');
+  lag = 0; await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'false'); await page.waitForTimeout(400);
+  // 4t4: never the bare page between the shape and the menu, also on a device that is busy just then (the page is held up as the menu comes in)
+  const bare = await page.evaluate(async () => {
+    const b = [...document.querySelectorAll<HTMLElement>('.dd-btn, button[aria-haspopup=menu][aria-label^="More for"]')].find((x) => x.offsetParent)!, out: string[] = []; let on = true;
+    new MutationObserver((_, o) => { o.disconnect(); const t = performance.now(); while (performance.now() - t < 300); }).observe(b, { attributes: true, attributeFilter: ['aria-expanded'] });
+    b.click(); const t0 = performance.now();
+    while (on && performance.now() - t0 < 4000) {
+      await new Promise(requestAnimationFrame);
+      const m = [...document.querySelectorAll<HTMLElement>('.dd-menu, .menu')].filter((x) => !x.matches('.m-ghost') && x.getClientRects().length).pop(), moving = !!m && (m.getAnimations({ subtree: true }).some((a) => Number(a.currentTime) > 0) || !m.getAnimations({ subtree: true }).length);
+      const soon = !!document.querySelector('.menu-soon'); if (moving && !soon) on = false; else if (!moving && !soon) out.push(String(Math.round(performance.now() - t0)));
+    }
+    return out;
+  });
+  expect(bare, 'pictures with neither the shape nor the menu').toEqual([]);
+  await expect(soon).toHaveCount(0); await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'false');
 
   await page.goto('/charts'); await page.waitForTimeout(2500);
   const choice = await page.evaluate(() => {

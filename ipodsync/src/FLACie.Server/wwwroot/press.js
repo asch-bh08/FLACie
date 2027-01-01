@@ -114,7 +114,19 @@ addEventListener("click", (e) => {
   let seen; try { seen = new Map(JSON.parse(localStorage.getItem(KEEP) || "[]")); } catch { seen = new Map(); }
   const keyOf = (b) => [...b.classList].filter((c) => !/^(on|open|busy)$/.test(c)).join(".") + "|" + (b.closest(".player, .np, .x-bar, .tracks, .topbar")?.classList[0] || "") + "|" + (innerWidth > 760);
   let ghost = null, mo = null, end = 0;
-  const gone = () => { mo?.disconnect(); mo = null; clearTimeout(end); ghost?.remove(); ghost = null; };
+  const gone = () => { mo?.disconnect(); mo = null; clearTimeout(end); ghost = null; for (const g of document.querySelectorAll(".menu-soon")) g.remove(); };
+  // the real one is there: the shape stays until that one is really moving on the screen and then fades under it. Taken away at once, a busy device showed
+  // the bare page for half a second between the two (4t4, 1 Jan)
+  const over = () => {
+    const g = ghost; ghost = null; mo?.disconnect(); mo = null; clearTimeout(end); if (!g?.isConnected) return; const t0 = performance.now();
+    const look = () => {
+      if (!g.isConnected) return; const m = [...document.querySelectorAll(MENU + ", [role=dialog]")].filter((x) => !x.matches(".m-ghost, .np, [hidden]") && x.getClientRects().length).pop(), moves = m?.getAnimations({ subtree: true }) ?? [];
+      if (performance.now() - t0 < 600 && (!m || moves.length && !moves.some((a) => a.currentTime > 0))) return requestAnimationFrame(look);
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return g.remove();
+      const f = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-out", fill: "forwards" }); f.onfinish = f.oncancel = () => g.remove();
+    };
+    look();
+  };
   // the button as it stands at rest: pressed, it is drawn a little smaller round its middle
   const rest = (b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { right: x + b.offsetWidth / 2, top: y - b.offsetHeight / 2, bottom: y + b.offsetHeight / 2 }; };
   // where it opened: beside its button, or (a sheet over the whole width) at its place on the screen
@@ -128,8 +140,8 @@ addEventListener("click", (e) => {
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest(BTN); gone(); if (!b || b.disabled || b.getAttribute("aria-expanded") !== "false") return;
     const key = keyOf(b), open = () => b.getAttribute("aria-expanded") === "true", k = seen.get(key) || plain(b);
-    // gone in the very frame the real one comes in; learnt once its opening move is over
-    mo = new MutationObserver(() => { if (!b.isConnected) return gone(); if (!open()) return; gone(); setTimeout(() => { if (b.isConnected && open()) learn(b, key); }, 600); });
+    // gone once the real one shows; learnt once its opening move is over
+    mo = new MutationObserver(() => { if (!b.isConnected) return gone(); if (!open()) return; over(); setTimeout(() => { if (b.isConnected && open()) learn(b, key); }, 600); });
     mo.observe(b, { attributes: true, attributeFilter: ["aria-expanded"] }); end = setTimeout(gone, 6000);
     if (k) {
       const a = rest(b), g = ghost = document.createElement("div"); g.className = "menu-soon" + (k.sheet ? " sheet" : ""); g.setAttribute("aria-hidden", "true");
@@ -151,7 +163,7 @@ addEventListener("click", (e) => {
       g.style.cssText = full ? "inset:0" : `left:${Math.max(0, k.x + (innerWidth - k.vw) / 2)}px;top:${Math.max(0, k.y + (innerHeight - k.vh) / 2)}px;width:${Math.min(k.w, innerWidth)}px;height:${Math.min(k.h, innerHeight)}px`;
       if (!full) for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i")); document.body.append(g);
     }
-    mo = new MutationObserver(() => { const d = there(); if (!d) return; gone(); setTimeout(() => { if (!d.isConnected) return; const r = d.getBoundingClientRect(); if (r.width > 60 && r.height > 40) { seen.set(key, { x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight }); save(); } }, 600); });
+    mo = new MutationObserver(() => { const d = there(); if (!d) return; over(); setTimeout(() => { if (!d.isConnected) return; const r = d.getBoundingClientRect(); if (r.width > 60 && r.height > 40) { seen.set(key, { x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight }); save(); } }, 600); });
     // (it did not come this time: not promised again)
     mo.observe(document.body, { childList: true, subtree: true }); end = setTimeout(() => { gone(); if (seen.delete(key)) save(); }, 3000);
   }, true);

@@ -155,6 +155,17 @@ test('4t4: a song\'s menu opened and closed on Home does not lay its columns out
 });
 
 /** Notes each time the page's own script asks for a frame: whose, and when. */
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__tunes?on=0`); });
+/** A song of 45 s playing (the usual one is 3 s: no middle to sit in, and over before it is looked at). */
+async function longSong(page: Page) {
+  await signIn(page);
+  await page.request.get(`${MOCK}/__tunes?on=1`);
+  await page.goto('/artist/Cobalt%20Sky');
+  await page.getByRole('link', { name: /Cobalt Album/ }).first().click();
+  await page.locator('.tracks .track-main').first().click();
+  await expect.poll(() => page.evaluate(() => { const c = (window as any).flacie.clock(); return !c[2] && c[1] > 20; }), { timeout: 20_000 }).toBe(true);
+}
 const noteFrames = (page: Page) => page.addInitScript(() => {
   const w = window as any, was = w.requestAnimationFrame.bind(w); w.__frames = [];
   w.requestAnimationFrame = (f: any) => { w.__frames.push([f.name || '?', performance.now()]); return was(f); };
@@ -164,26 +175,17 @@ const framesOf = (page: Page, name: string, ms = 1000) => page.evaluate(async ([
 test('4t4: fade between songs asks for frames only while a song fades', async ({ page }) => {
   test.setTimeout(120_000);
   await noteFrames(page);
-  await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });   // (the song stays on)
-  await signIn(page);
-  await page.goto('/artist/Hires%20Lab');
-  await page.getByRole('link', { name: /Lab Album/ }).first().click();
-  await page.locator('.tracks .track-main').first().click();
+  await longSong(page);
   const f = (code: string) => page.evaluate(`(() => { const f = window.flacie; return ${code}; })()`) as Promise<any>;
-  await expect.poll(() => f('!f.clock()[2] && f.clock()[1] > 3'), { timeout: 20_000 }).toBe(true);
-  // (one second of fade, so there is a middle of the song to sit in)
-  await f('(f.xfade(1, true, true), f.seek(0.2))');
-  await expect.poll(() => f('f.xfade()'), { timeout: 5_000 }).toBeLessThan(0.9);
-  // the quiet middle: counted at every step until it was one (it was 60 a second all through the song)
-  await page.evaluate(() => { const w = window as any, len = w.flacie.clock()[1]; w.__mid = []; w.__t = setInterval(() => { const t = w.flacie.clock()[0]; if (t > 1.3 && t < len - 1.5) { w.__mid.push(w.__frames.filter((x: any) => x[0] === 'xfadeStep' && x[1] > performance.now() - 100).length); } }, 100); });
-  await expect.poll(() => page.evaluate(() => (window as any).__mid.length), { timeout: 20_000 }).toBeGreaterThan(8);
-  const mid = await page.evaluate(() => { const w = window as any; clearInterval(w.__t); return w.__mid as number[]; });
-  console.log('fade frames in the middle', JSON.stringify(mid));
-  expect(mid.reduce((a, b) => a + b, 0) / mid.length).toBeLessThan(1);
-  // and it still fades out at the end, and in after a seek
-  await f('f.seek(f.clock()[1] - 0.5)');
+  await f('(f.xfade(4, true, true), f.seek(0.3))');
   await expect.poll(() => f('f.xfade()'), { timeout: 5_000, intervals: [30] }).toBeLessThan(0.9);
-  await f('f.seek(2)'); await expect.poll(() => f('f.xfade()'), { timeout: 5_000 }).toBe(1);
+  // the quiet middle (it was 60 frames a second all through the song)
+  await f('f.seek(12)'); await expect.poll(() => f('f.xfade()'), { timeout: 5_000 }).toBe(1); await page.waitForTimeout(300);
+  expect(await framesOf(page, 'xfadeStep', 2000)).toBeLessThan(10);
+  // and it still fades out at the end, and in after a seek
+  await f('f.seek(f.clock()[1] - 2)');
+  await expect.poll(() => f('f.xfade()'), { timeout: 5_000, intervals: [30] }).toBeLessThan(0.9);
+  await f('f.seek(12)'); await expect.poll(() => f('f.xfade()'), { timeout: 5_000 }).toBe(1);
   await f('f.pause()'); await page.waitForTimeout(400);
   expect(await framesOf(page, 'xfadeStep')).toBeLessThan(5);
 });
@@ -192,11 +194,7 @@ test('4t4: a paused song\'s ring asks for no frames, and still follows a press, 
   test.setTimeout(120_000);
   await noteFrames(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
-  await signIn(page);
-  await page.goto('/artist/Hires%20Lab');
-  await page.getByRole('link', { name: /Lab Album/ }).first().click();
-  await page.locator('.tracks .track-main').first().click();
+  await longSong(page);
   await page.locator('.player [aria-label="Open Now Playing"]').click();
   const cv = page.locator('.ls-frame canvas'); await expect(cv).toBeVisible();
   const paused = () => page.evaluate(() => (window as any).flacie.clock()[2] as boolean);

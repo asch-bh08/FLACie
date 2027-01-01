@@ -657,8 +657,11 @@ public sealed partial class UserSession
     static long PlayedAt(JsonObject o) => o["w"] is JsonValue v && v.TryGetValue<long>(out var w) ? w : 0;
     static string PlayKey(JsonObject o) => PlayedAt(o) + "|" + (S(o, "t").Length > 0 ? Matching.MatchKey(S(o, "t"), S(o, "a")) : S(o, "p"));
 
-    /// <summary>Adds the other kind of account, so the profile is kept in both.</summary>
-    public void AddJellyfin(JellyfinAccount a) { Jellyfin = a; Changed?.Invoke(); }
+    /// <summary>A music drive's login without a name: everyone who uses it has this one session, with its likes and playlists.</summary>
+    public bool IsSharedGuest => Kind == "nas" && Nas is { User.Length: 0 };
+    public const string GuestSaysNo = "This guest login is shared by everyone who uses it. Sign out, then sign in with your Jellyfin account.";
+    /// <summary>Adds the other kind of account, so the profile is kept in both. Not to a shared guest login: everybody's likes would go into that account, and its own to everybody (4u4).</summary>
+    public void AddJellyfin(JellyfinAccount a) { if (IsSharedGuest) throw new InvalidDataException(GuestSaysNo); Jellyfin = a; Changed?.Invoke(); }
     public void AddNas(NasAccount n) { Nas = n; Changed?.Invoke(); }
 
     // ---- small settings kept with the account (in the profile under "settings": key -> { json, at }), so they follow the person to every device ----
@@ -729,7 +732,7 @@ public sealed partial class UserSession
     // ---- favourites and playlists (in the profile) ----
 
     /// <summary>The liked songs, the newest like first (4u4): the lists of two devices put together were in no order. One without a time comes last, as it stood.</summary>
-    public IReadOnlyList<PlaylistEntry> Favorites { get { lock (listLock) return (Profile["favorites"] as JsonArray ?? []).OfType<JsonObject>().OrderByDescending(FavoriteSync.LikedAt).Select(Entry).ToList(); } }
+    public IReadOnlyList<PlaylistEntry> Favorites { get { lock (listLock) return FavoriteSync.NewestFirst((Profile["favorites"] as JsonArray ?? []).OfType<JsonObject>()).Select(Entry).ToList(); } }
 
     /// <summary>The favourites and stars, found by a song's path or by its title and artist. A search asks about every song it matches and a page about every
     /// row: going through the lists each time, cleaning every title again, took 4.8 s for one search with 500 ratings and 30,000 songs (3y8, 23 Dec).</summary>
@@ -793,7 +796,9 @@ public sealed partial class UserSession
             {
                 // later than its last removal, also when both fell in one thousandth of a second or the other device's clock runs ahead: or the merge takes it away again
                 var goneAt = (Profile["favgone"] as JsonArray ?? []).OfType<JsonObject>().Where(g => S(g, "p") == t.Path || Matching.MatchKey(S(g, "t"), S(g, "a")) == Matching.MatchKey(t)).Select(FavoriteSync.LikedAt).DefaultIfEmpty(0).Max();
-                var e = EntryJson(t); e["w"] = Math.Max(Now(), goneAt + 1); arr.Insert(0, e);
+                // (and later than the like just before it, so two of one moment keep their order)
+                var now = Now(); var last = arr.OfType<JsonObject>().Select(FavoriteSync.LikedAt).Where(w => w < now + 1_000).DefaultIfEmpty(0).Max();
+                var e = EntryJson(t); e["w"] = Math.Max(Math.Max(now, last + 1), goneAt + 1); arr.Insert(0, e);
             }
             Profile["favorites"] = arr; own = null;
         }
@@ -816,7 +821,7 @@ public sealed partial class UserSession
         lock (listLock)
         {
             var arr = Profile["favorites"] as JsonArray ?? new JsonArray();
-            was = arr.OfType<JsonObject>().Select(Entry).ToList();
+            was = FavoriteSync.NewestFirst(arr.OfType<JsonObject>()).Select(Entry).ToList();
             foreach (var f in arr.OfType<JsonObject>().ToList()) Removed(f);
             Profile["favorites"] = new JsonArray();
         }
@@ -829,8 +834,10 @@ public sealed partial class UserSession
     {
         lock (listLock)
         {
-            var now = Now();
-            Profile["favorites"] = new JsonArray(entries.Select(e => (JsonNode)new JsonObject { ["p"] = e.Path, ["t"] = e.Title, ["a"] = e.Artist, ["w"] = now }).ToArray());
+            var all = entries.ToList(); var now = Now();
+            // (a moment each, so every device shows them in that order)
+            Profile["favorites"] = new JsonArray(all.Select((e, i) => (JsonNode)new JsonObject { ["p"] = e.Path, ["t"] = e.Title, ["a"] = e.Artist, ["w"] = now + all.Count - i }).ToArray());
+            own = null;
         }
         Changed?.Invoke();
     }

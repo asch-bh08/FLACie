@@ -36,7 +36,7 @@ class UserData(dir: File) {
     /** When each favourite was made (ms), and the favourites taken away with when: other devices follow by the latest change (FavoriteSync). */
     val favAt = HashMap<String, Long>()
     /** The liked songs, the newest like first (4u4), as on the web; one without a time comes last. */
-    fun favouritesNewestFirst(): List<String> = FavoriteSync.newestFirst(favorites.toList(), favAt.toMap())
+    fun favouritesNewestFirst(): List<String> = favorites.toList().let { l -> FavoriteSync.newestFirst(l, favAt.toMap(), l.associateWith { meta[it] ?: ("" to "") }) }
     /** The liked songs as [songs] has them: a like is the song's, not one file's, so one given to another copy counts too (4u4). */
     fun favouritesIn(songs: List<Track>): Set<String> = FavoriteMatch.inLibrary(favorites.toList(), meta, songs)
     val favGone = ArrayList<FavoriteSync.Fav>()
@@ -132,7 +132,9 @@ class UserData(dir: File) {
             while (favGone.size > FavoriteSync.KEEP_REMOVALS) favGone.removeAt(favGone.size - 1)
         } else {
             val gone = favGone.filter { it.p == path || m != null && m.first.isNotEmpty() && it.t == m.first && it.a == m.second }.maxOfOrNull { it.w } ?: 0L
-            favorites.add(path); favAt[path] = maxOf(clock, gone + 1)
+            // (and later than the like just before it, so two of one moment keep their order)
+            val last = favAt.values.filter { it < clock + 1_000 }.maxOrNull() ?: 0L
+            favorites.add(path); favAt[path] = maxOf(clock, gone + 1, last + 1)
         }
         listened(if (path in favorites) ListenKind.HEART else ListenKind.UNHEART, path, null)
         refreshFavStates()
@@ -288,7 +290,7 @@ class UserData(dir: File) {
      * playlists deleted on another device removed here. Entries carry title + artist for cross-device matching. */
     /** Takes away every favourite (each recorded as removed, so other devices follow); the paths come back for Undo. */
     fun clearFavorites(): List<String> {
-        val was = favorites.toList(); val now = System.currentTimeMillis()
+        val was = favouritesNewestFirst(); val now = System.currentTimeMillis()
         for (p in was) { val m = meta[p]; favGone.add(0, FavoriteSync.Fav(p, m?.first ?: "", m?.second ?: "", now)); favStates[p]?.value = false }
         while (favGone.size > FavoriteSync.KEEP_REMOVALS) favGone.removeAt(favGone.size - 1)
         favorites.clear(); favAt.clear(); likes.changed()
@@ -299,7 +301,8 @@ class UserData(dir: File) {
     /** Undo for [clearFavorites]: the same songs favourited again, in the same order. */
     fun restoreFavorites(paths: List<String>) {
         val now = System.currentTimeMillis()
-        for (p in paths) { favorites.add(p); favAt[p] = now; favStates[p]?.value = true }
+        // (a moment each, so every device shows them in that order)
+        paths.forEachIndexed { i, p -> favorites.add(p); favAt[p] = now + paths.size - i; favStates[p]?.value = true }
         likes.changed()
         changed(); onFavoritesChanged?.invoke()
     }

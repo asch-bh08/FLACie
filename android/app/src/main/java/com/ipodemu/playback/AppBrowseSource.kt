@@ -12,7 +12,7 @@ class AppBrowseSource(private val app: App) : BrowseSource {
     private fun resolve(paths: Collection<String>): List<Track> = paths.mapNotNull { app.library.resolve(it, app.userData.meta[it]) }
 
     override fun recent(): List<Track> = resolve(steady { app.userData.recents.toList() }.take(100))
-    override fun favorites(): List<Track> = resolve(steady { app.userData.favorites.toList() }.asReversed().take(BrowseTree.MAX_QUEUE))
+    override fun favorites(): List<Track> = resolve(steady { app.userData.favouritesNewestFirst() }.take(BrowseTree.MAX_QUEUE))
     override fun downloaded(): List<Track> = app.offline.entries.filter { it.state == OfflineState.DONE }.map { it.toTrack() }
     /** The playlists with songs on the phone, as Offline music shows them (in-memory look-ups only: a car asks for all the playlists at once). A playlist
      *  90% downloaded used to be left out until its last songs came (owner, 2 Nov). */

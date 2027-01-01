@@ -359,6 +359,7 @@
 
     async Task AddJellyfin()
     {
+        if (Session.IsSharedGuest) { error = UserSession.GuestSaysNo; return; }
         busy = true; error = null;
         try
         {

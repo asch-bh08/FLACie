@@ -348,7 +348,8 @@ class Prefs(ctx: Context) {
     var playlistsLate: Set<String>
         get() = sp.getStringSet("listslate", null)?.toSet() ?: emptySet()
         set(v) = sp.edit().putStringSet("listslate", v).apply()
-    /** The account (Jellyfin user id, or "nas:<user>") the favourites, playlists and history on this device belong to; "" when nobody's. */
+    /** The account (Jellyfin user id, or "nas:<user>") the favourites, playlists and history on this device belong to; "" when nobody's yet.
+     *  Kept after signing out: what is liked on the device after that never goes into a different account (4u4). */
     var dataOwner: String
         get() = sp.getString("dataowner", "") ?: ""
         set(v) = sp.edit().putString("dataowner", v).apply()

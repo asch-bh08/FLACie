@@ -36,4 +36,10 @@ class FavoriteSyncTest {
 
     @Test fun the_same_song_under_another_path_is_one() =
         assertEquals(1, FavoriteSync.merge(listOf(f("One", 10)), emptyList(), listOf(f("One", 5, "jf:abc")), emptyList()).first.size)
+
+    @Test fun two_likes_of_one_moment_keep_their_order() {
+        val ud = UserData(java.nio.file.Files.createTempDirectory("likes").toFile())
+        val songs = listOf("/m/c", "/m/a", "/m/b"); songs.forEach { ud.toggleFavorite(it) }
+        assertEquals(songs.reversed(), ud.favouritesNewestFirst())
+    }
 }

@@ -137,7 +137,7 @@ await whole();
   if (back) tapNode(back); await sleep(2500); s = await look(); check('the middle one goes back up', !!big(s)); const less = all(s); if (less) tapNode(less); await sleep(1500); check('Show less makes it short again', /^Show all \d+$/.test(label(all(await look()) ?? {}))); }
 // a pick from the row comes to the middle
 { u = await look(); const r = by(u, 'Random picks'), p = r && u.find((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && !/, [012] songs?$/.test(x.desc) && x.cy > r.cy); if (p) { tapNode(p); await sleep(3000); const name = p.desc.replace(/^[^:]+: /, '').split(',')[0]; const n = big(await look()); pic('picked'); check('a pick from the row is on the big cover', (n?.desc || '').includes(name), `${p.desc} -> ${n?.desc}`); } else check('a pick from the row is on the big cover', false, 'no pick seen'); }
-
+
 await whole();   // (the pick of the row may be a list of two songs as well: the sizes are measured with Show all there)
 for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720x1280', 360, 1, '320-wide'], ['1080x2400', 420, 1.5, 'big-text'], ['1812x2176', 420, 1, 'unfolded']]) {
   sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(5000); for (let i = 0; i < 3; i++) drag(300, 500, 300, 1100); await sleep(1500);

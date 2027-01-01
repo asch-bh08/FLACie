@@ -342,7 +342,11 @@ public sealed partial class DjAskEngine
             case "like_this": return Result(await RunAsync(r.U, new(AskIntent.MoreLike, how), r.Cur, r.Recent, r.Ct));
             case "different":
                 Contexts.For(r.U.Account).TurnedDown($"{T(r.Cur!.Title)} by {r.Cur.Artist}", now());
-                return Result(await RunAsync(r.U, new(AskIntent.LessLike), r.Cur, r.Recent, r.Ct));
+                // nor anything they said no to a moment ago: "not in the mood for jazz", then "something else"
+                var no0 = Contexts.For(r.U.Account).Unwanted(now()).Select(Key).ToHashSet();
+                bool Fine(string path) => r.U.Find(path) is not { } t || !no0.Contains(Key(t.Genre)) && !no0.Contains(Key(Matching.PrimaryArtist(t.Artist)));
+                var other = await RunAsync(r.U, new(AskIntent.LessLike), r.Cur, r.Recent, r.Ct);
+                return Result(other.Paths?.Where(Fine).ToList() is { Count: > 0 } left ? other with { Paths = left } : other);
             case "other_version": return Result(await RunAsync(r.U, new(AskIntent.OtherOne, how?.ToLowerInvariant()), r.Cur, r.Recent, r.Ct));
             default:
                 if (how is null) return DjToolResult.No("Who or what shall I leave out?");

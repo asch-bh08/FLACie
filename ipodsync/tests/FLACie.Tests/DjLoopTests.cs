@@ -18,7 +18,8 @@ public class DjLoopTests
     }
     static readonly DjScene Hands = new(Hands: true);
     static Track S(User u, string title) => u.Library.First(t => t.Title == title);
-    static DjAskEngine E(IDjAskModel m, DjToolsMode mode = DjToolsMode.Tools) => new(m) { Mode = mode };
+    // the model's own path: without the reader (DjReader.cs), which would have understood some of these first
+    static DjAskEngine E(IDjAskModel m, DjToolsMode mode = DjToolsMode.Tools) => new(m) { Mode = mode, ReadFirst = false };
 
     [Fact]
     public async Task Several_things_in_one_sentence_are_done_by_the_tools_the_model_picks()

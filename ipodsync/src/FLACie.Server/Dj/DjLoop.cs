@@ -5,8 +5,8 @@ using FLACie.Core;
 
 namespace FLACie.Server.Dj;
 
-/// <summary>How the model works the app: not at all (the rules and the older one-action reading), one call per tool, or one small script over them (4r4).</summary>
-public enum DjToolsMode { Off, Tools, Script }
+/// <summary>How the model works the app: not at all (the rules and the older one-action reading), the reader alone without a model (DjReader), one call per tool, or one small script over them (4r4).</summary>
+public enum DjToolsMode { Off, Rules, Tools, Script }
 
 /// <summary>What the model decided: tools to use in order, a question, or an answer in words. All empty: it could not be read.</summary>
 public sealed record DjDecision(IReadOnlyList<(string Tool, Dictionary<string, object?> Args)> Do, string? Ask = null, string? Answer = null)
@@ -81,14 +81,17 @@ public static partial class DjToolPrompt
 // as they always have.
 public sealed partial class DjAskEngine
 {
-    /// <summary>FLACIE_DJ_TOOLS: "tools" or "script"; anything else is off. Off until a trial with real models (tools/dj-trial) has shown which is right most often.</summary>
+    /// <summary>FLACIE_DJ_TOOLS: "rules" (no model for it), "tools" or "script"; anything else is off. Off until a trial with real models (tools/dj-trial) has shown which is right most often.</summary>
     public DjToolsMode Mode { get; set; }
-    public static DjToolsMode ModeOf(string? said) => said?.Trim().ToLowerInvariant() switch { "tools" => DjToolsMode.Tools, "script" => DjToolsMode.Script, _ => DjToolsMode.Off };
+    public static DjToolsMode ModeOf(string? said) => said?.Trim().ToLowerInvariant() switch { "rules" => DjToolsMode.Rules, "tools" => DjToolsMode.Tools, "script" => DjToolsMode.Script, _ => DjToolsMode.Off };
     /// <summary>The most a reply may take: a dozen tools, or a small script.</summary>
     public const int DecideTokens = 320, Rounds = 3;
 
     /// <summary>A plain command: done at once by the rules, never sent to the model.</summary>
-    bool Plain(IDjAskUser u, string text, string said) => !Replying(u, text) && !AskingOn(u, text) && (
+    bool Plain(IDjAskUser u, string text, string said) => !Replying(u, text) && !AskingOn(u, text)
+        && !(DjAskRules.Instant(text)?.Intent is AskIntent.LessLike && Contexts.For(u.Account).Unwanted(now()).Count > 0)
+        // "play the dinner one" is a playlist by its name, not another version of this song
+        && !(DjAskRules.Instant(text) is { Intent: AskIntent.OtherOne, What: { Length: > 0 } which } && !Regex.IsMatch(which, @"^(?:\w+ )?(?:other|live|original|studio|remix|acoustic|slow|slower|fast|faster|old|older|new|newer|first|album|radio|unplugged|cover|full|long|short|longer|shorter|remastered|instrumental|demo|extended)(?: \w+)?$")) && (
         DjAskRules.Instant(text) is not null || DjControls.Read(text) is not null || DjConversation.IsGoodbye(text) || ReshuffleRx().IsMatch(said) || ShuffleBook.For(u.Account).Change(said) is not null
         || MixCutRx().Split(text) is { Length: > 1 } parts && parts.All(p => p.Trim().Length == 0 || DjControls.Read(p) is not null || DjAskRules.Instant(p) is not null));
 
@@ -153,11 +156,19 @@ public sealed partial class DjAskEngine
         catch (Exception) when (!ct.IsCancellationRequested) { return null; }
     }
 
-    /// <summary>The loop in a request: null when it is off, the ask is a plain command, or it gave nothing. Then the rules go on, without asking a model a second time.</summary>
-    async Task<DjAskAnswer?> LoopFirstAsync(IDjAskUser u, string text, string said, string? current, IReadOnlyList<string> recent, CancellationToken ct, int? hour, DjScene? scene)
+    /// <summary>Free speech in a request: the reader, then the model with the tools. Null when neither gave anything; then the rules go on, and a model that was asked is not asked a second time.</summary>
+    async Task<(DjAskAnswer? Answer, bool Asked)> LoopFirstAsync(IDjAskUser u, string text, string said, string? current, IReadOnlyList<string> recent, CancellationToken ct, int? hour, DjScene? scene)
     {
-        var a = await LoopAsync(u, text.Length > DjToolPrompt.MostSaid ? text[..DjToolPrompt.MostSaid] : text, current, recent, ct, hour, scene, model!, Mode);
-        if (a is null) return null;
+        var asked = false; var words = text.Length > DjToolPrompt.MostSaid ? text[..DjToolPrompt.MostSaid] : text;
+        var a = ReadFirst || Mode == DjToolsMode.Rules ? await ReadAsync(u, words, current, recent, ct, hour, scene) : null;
+        // a hosted model costs: only what the reader was not sure of goes there, and only so often
+        if (a is null && Mode != DjToolsMode.Rules && model is not null && (Limits is null || Limits.TryTake("dj-ask", RateKey.Of(u.Account), out _)))
+        {
+            a = await LoopAsync(u, words, current, recent, ct, hour, scene, model, Mode);
+            asked = true;
+        }
+        if (ReadFirst) a ??= await ReadAsync(u, words, current, recent, ct, hour, scene, loosely: true);
+        if (a is null) return (null, asked);
         var ctx = Contexts.For(u.Account); var at = now();
         ctx.Asked(text, a.Say.Length > 0 ? a.Say : "(done)", at);
         if (a.Do is DjAskDo.Play or DjAskDo.UpNext && a.Paths is { Count: > 0 } ps)
@@ -167,6 +178,6 @@ public sealed partial class DjAskEngine
         }
         else if (a.Wait is { } w) ctx.About(w.Artist, at);
         else if (ArtistsIn(u, text).FirstOrDefault() is { } named) ctx.About(named, at);
-        return a;
+        return (a, asked);
     }
 }

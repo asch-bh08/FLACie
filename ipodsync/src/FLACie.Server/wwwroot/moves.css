@@ -10,7 +10,8 @@
   /* 3A, the tabs: the pages slide past, the way the tabs are laid out (moves.js sets vt-slide, and vt-left for a tab that stands before this one) */
   :root.vt-page.vt-slide::view-transition-group(m-page) { overflow: clip; }
   /* (the menu, the top bar and the player stay put, over the pages sliding past) */
-  :root.vt-page.vt-slide .rail { view-transition-name: m-rail; } :root.vt-page.vt-slide .topbar { view-transition-name: m-top; } :root.vt-page.vt-slide .player { view-transition-name: m-bar; }
+  /* (at every change of page, not only between tabs: Home's cover reaches under the top bar and the menu, and lay over both for as long as the page came in, 5b7) */
+  :root.vt-page .rail { view-transition-name: m-rail; } :root.vt-page .topbar { view-transition-name: m-top; } :root.vt-page .player { view-transition-name: m-bar; }
   ::view-transition-group(m-rail), ::view-transition-group(m-top), ::view-transition-group(m-bar) { z-index: 3; animation-duration: 0s; }
   ::view-transition-old(m-rail), ::view-transition-old(m-top), ::view-transition-old(m-bar) { display: none; }
   ::view-transition-new(m-rail), ::view-transition-new(m-top), ::view-transition-new(m-bar) { animation: none; }

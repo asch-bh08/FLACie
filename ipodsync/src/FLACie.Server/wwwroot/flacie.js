@@ -5021,18 +5021,31 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     // (everything stands as the last time left it: nothing to work out. The columns were laid out from nothing, 30 to 60 ms, each time something else on the page changed
     // its size, also in the middle of a scroll, and once more for the room this itself had given, 4t4)
     if (watched === t && !anew && same(t)) { strip(t); return; }
-    anew = false;
+    const settled = anew; anew = false;
     const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
+    // Home put in again just as it stood (its copy, and the live page that takes the copy's place): it gets what was worked out for it. Worked out again, twice, the page
+    // stood still for 0.2 s each time in the middle of its own arrival (5b7)
+    const is = watched !== t ? mark(t, top) : "", had = is && known?.is === is ? known : null; if (had) wear(t, had.marks);
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, characterData: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] });
       // and once more when its covers and words have come in: measured while they rise, the letters read up to 12 px off on a slow PC (a low window, 26 Dec)
-      Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; anew = true; soon(); } }); }
-    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t); longTitles(t);
+      if (!had?.settled) Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; anew = true; soon(); } }); }
+    if (had) { strip(t); flacie.homeWorn = (flacie.homeWorn || 0) + 1; }
+    else { for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t); longTitles(t); known = { is: mark(t, top), marks: marks(t), settled }; }
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
     const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
     left = look(t);
   };
+  // what a block of Home is, before any fitting: the window, its words and its parts; and all that the fitting writes on it
+  let known = null; const WRITES = ["--sink", "--past", "--acts", "--trim", "--grow", "--row", "--cols"], MARKS = ["data-over", "data-short", "data-long", "data-rest", "data-cut", "data-fit"];
+  const parts = t => [t, ...t.getElementsByTagName("*")].filter(x => !x.closest(".menu, .m-ghost, .m-pill"));
+  const mark = (t, top) => [innerWidth, innerHeight, top, !!document.querySelector(".home-hero ~ .shelf .shelf-head"), t.textContent, ...parts(t).map(x => x.className?.baseVal ?? x.className)].join("|");
+  const marks = t => parts(t).map(x => [WRITES.map(p => x.style?.getPropertyValue(p) ?? ""), MARKS.map(a => x.getAttribute(a))]);
+  const wear = (t, all) => parts(t).forEach((x, i) => {
+    WRITES.forEach((p, k) => { const v = all[i][0][k]; if (x.style && x.style.getPropertyValue(p) !== v) v ? x.style.setProperty(p, v) : x.style.removeProperty(p); });
+    MARKS.forEach((a, k) => { const v = all[i][1][k]; if (x.getAttribute(a) !== v) v === null ? x.removeAttribute(a) : x.setAttribute(a, v); });
+  });
   // what the fitting goes by and what it wrote: the window, every part of the block with its place and size, and where the next row's heading stands
   // (not a song's menu, which hangs in the block but takes no room in it: opened and closed, it had the columns laid out again five times, 60 to 75 ms each. And the
   // place on the page, not in whatever holds it: a row that moves, or has a menu open, holds its own words for that while and nothing had moved, 4t4)
@@ -5184,7 +5197,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
   window.flacie && (window.flacie.homeLevel = soon);   // Home.razor, once it is drawn: the block can be put in again without the page changing size
   window.addEventListener("resize", soon);
-  document.fonts?.ready.then(() => { fitted = ""; anew = true; soon(); });
+  document.fonts?.ready.then(() => { fitted = ""; known = null; anew = true; soon(); });
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 

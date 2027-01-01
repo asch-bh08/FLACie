@@ -242,7 +242,9 @@
     // (a cover flying into the copy would stop in the air: the browser ends the whole move when the thing it flies to goes)
     if (s.fly && M.vt === s.fly) { if (s.frame) fill(s); const on = () => { s.landing = false; if (shown === s) swap(); }; s.fly.finished.then(on, on); s.fly = null; s.landing = true; return; }
     if (s.landing) return;
-    for (const a of s.m.getAnimations({ subtree: true })) if (a.animationName && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+    // (Home's own arrival, its dial turning in and its picks springing up, goes on from where the copy's is: ended here with the rest it was hardly seen since 25 Dec, 5b7)
+    const home = s.m.querySelector(":scope > .home-hero, :scope > .home"), gone = home && Math.max(performance.now() - s.from - 60, ...s.copy.getAnimations({ subtree: true }).filter(a => a.animationName && a.timeline === document.timeline).map(a => a.currentTime ?? 0));
+    for (const a of s.m.getAnimations({ subtree: true })) if (a.animationName && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity) { if (home && gone < a.effect.getComputedTiming().endTime) a.currentTime = gone; else a.finish(); }
     drop(); M.swapped = performance.now() - s.from;
     if (on() && !s.frame && performance.now() - s.from < 900) choreo(performance.now() - s.from);
     if (s.press) window.flacie?.pressAgain?.(s.press);

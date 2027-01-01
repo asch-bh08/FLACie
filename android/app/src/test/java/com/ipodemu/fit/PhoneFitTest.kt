@@ -224,6 +224,7 @@ class PhoneFitTest {
             rule.runOnUiThread { app.library.fitShow(songs); app.player.play(songs, 0); app.player.pause() }
             rule.waitForIdle()
             val album = songs.first()
+            val station = songs.first().copy(path = "https://radio.example.test/s", title = "The Very Long Named Dance Radio of Somewhere")
             val online = com.ipodemu.library.WebCatalog.Song("The Very Long Named Orchestra of Somewhere feat. Somebody Else", "Feel The Heat Of The Night 2003 (2003 Radio Cut)",
                 "Feel The Heat Of The Night: The Greatest Hits 1990-2003", null, 225_000, 1, 1, year = "2003")
             com.ipodemu.library.MadeLists.opened["fit"] = com.ipodemu.library.MadeLists.Full("fit", "Songs for a very long drive home on a Sunday evening", "Made for you, new every day",
@@ -292,7 +293,12 @@ class PhoneFitTest {
                 "playlist" to { go(Screen.Detail(DetailKind.USER, list.id)) },
                 "album" to { go(Screen.Detail(DetailKind.ALBUM, album.albumKey)) },
                 "artist" to { go(Screen.Detail(DetailKind.ARTIST, album.artist)) },
-                "liked" to { go(Screen.Detail(DetailKind.FAVORITES)) },
+                // with songs in it: without these the page was only ever looked at empty (4u4)
+                "liked" to { songs.take(12).forEach { if (!app.userData.isFavorite(it)) app.userData.flipFavoriteQuietly(it) }; app.ui.snack = null; go(Screen.Detail(DetailKind.FAVORITES)) },
+                // songs on their way, not in the library yet: their rows look and fit like any other (4x1)
+                "playlist-coming" to { val id = app.userData.createPlaylist("Songs on their way").id
+                    (1..6).forEach { app.userData.meta["jellyfin:item/gone$it"] = "A song that is still on its way, number $it (Extended Club Mix)" to "The Very Long Named Orchestra of Somewhere"; app.userData.addToPlaylist(id, "jellyfin:item/gone$it") }
+                    go(Screen.Detail(DetailKind.USER, id)) },
                 "radio" to { go(Screen.Radio) },
                 "devices" to { go(Screen.Devices) },
                 "together" to { go(Screen.Together()) },
@@ -304,6 +310,9 @@ class PhoneFitTest {
                 "np-no-signal" to { FitHooks.signal = com.ipodemu.playback.SignalState.OFFLINE; app.player.refreshSignal(); go(Screen.Home); FitHooks.nav?.nowPlaying = true },
                 // the words of the DJ in the box over the quality label (4w4)
                 "np-talk" to { go(Screen.Home); FitHooks.nav?.nowPlaying = true; com.ipodemu.player.DjStatus.now.speaks("Good evening, starting with a long song by somebody with quite a long name") },
+                // a station's adverts with a song over them: the break's chip and the way back to the radio (4m4)
+                "np-ad-break" to { go(Screen.Home); FitHooks.breakOn = station; FitHooks.nav?.nowPlaying = true },
+                "np-simple-ad-break" to { com.ipodemu.player.NpView.set(app.prefs, true); go(Screen.Home); FitHooks.breakOn = station; FitHooks.nav?.nowPlaying = true },
                 // the Simple view (4u9): its top, then as it goes to the words and to the song's own buttons when the DJ is asked for them
                 "np-simple" to { com.ipodemu.player.NpView.set(app.prefs, true); go(Screen.Home); FitHooks.nav?.nowPlaying = true },
                 "np-simple-lyrics" to { com.ipodemu.player.NpView.set(app.prefs, true); go(Screen.Home); FitHooks.nav?.nowPlaying = true; app.ui.djPart = "lyrics" },
@@ -319,7 +328,7 @@ class PhoneFitTest {
             else run {
                 val d = app.resources.displayMetrics
                 for ((page, open) in pages) {
-                    rule.runOnUiThread { com.ipodemu.player.NpView.set(app.prefs, false); com.ipodemu.player.DjStatus.now.speaks(null); FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.ui.recogniseOpen = false; app.connect.fitShow(emptyList()); if (FitHooks.signal != null) { FitHooks.signal = null; app.player.refreshSignal() } }
+                    rule.runOnUiThread { com.ipodemu.player.NpView.set(app.prefs, false); com.ipodemu.player.DjStatus.now.speaks(null); FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.ui.recogniseOpen = false; app.connect.fitShow(emptyList()); FitHooks.breakOn = null; if (FitHooks.signal != null) { FitHooks.signal = null; app.player.refreshSignal() } }
                     rule.waitForIdle()
                     rule.runOnUiThread { open() }
                     rule.mainClock.advanceTimeBy(1500)
@@ -331,6 +340,8 @@ class PhoneFitTest {
                     if (page.startsWith("listen")) roots.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Close\"" }.let {
                         roots = listOf(PhoneFit.screenOf(it ?: throw AssertionError("$size: $page is not open"), ctx)) }
                     if (page == "other-device" && roots.flatMap { PhoneFit.all(it) }.none { "Listening on" in PhoneFit.name(it) }) throw AssertionError("$size: the strip of the other device is not on the page")
+                    if (page.endsWith("ad-break") && roots.flatMap { PhoneFit.all(it) }.none { "Back to the radio" in PhoneFit.name(it) }) throw AssertionError("$size: $page does not show the ad break")
+                    if (page == "playlist-coming" && roots.flatMap { PhoneFit.all(it) }.none { "still on its way" in PhoneFit.name(it) }) throw AssertionError("$size: the songs on their way are not on the page")
                     found += PhoneFit.check(roots, ctx); shot(size, page)
                     for (r in roots) for (f in PhoneSizes.faults(PhoneFit.units(r, d.density))) wrongSize += "$page | $f"
                     offSize += offSizes(page, roots)   // every page as drawn, not only its source (3t3, as the web reads its drawn pages)

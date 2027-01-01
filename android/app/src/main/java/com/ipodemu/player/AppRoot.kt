@@ -252,4 +252,4 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
 }
 
 /** The phone fit check (3g6, a unit test) moves between pages through the app's own navigation: the last one made. Never read by the app. */
-internal object FitHooks { @Volatile var nav: PlayerNav? = null; /** the signal a test wants shown */ @Volatile var signal: com.ipodemu.playback.SignalState? = null }
+internal object FitHooks { @Volatile var nav: PlayerNav? = null; /** the signal a test wants shown */ @Volatile var signal: com.ipodemu.playback.SignalState? = null; /** the station a test wants covered by a song while its adverts are on */ var breakOn by mutableStateOf<com.ipodemu.library.Track?>(null) }

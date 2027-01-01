@@ -338,7 +338,7 @@ fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
     val shown = if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur) && player.onAirPath == cur.path) com.ipodemu.library.LiveRadio.display(cur, player.onAir) { ti, ar -> lib.findSong(ti, ar) }.let { com.ipodemu.library.LiveRadio.withStandIn(it, cur) }
         else cur?.let { com.ipodemu.library.LiveRadio.withStandIn(it) }
     return PlayerSnap(shown, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
-        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal(), player.breakOn, player.breakEnding, player.advertsOn)
+        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal(), FitHooks.breakOn ?: player.breakOn, player.breakEnding, player.advertsOn)
 }
 
 @Composable

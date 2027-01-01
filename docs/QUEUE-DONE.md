@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4x1** [DONE: by a2, d311f9a99, live b126 and beta b149.126] (owner, 28 Dec ~19:37): So: Opened albums keep downloading their missing songs; when the server is busy, one at a time, the most popular and the ones that fit the account's listening first; a song that is pressed goes before all. A swapped song plays at once in the gap and on the phone too
 - [x] **4w7** [DONE: by a2, d311f9a99, live b126 and beta b149.126] (owner, 28 Dec ~18:51): So: Goes with 4w6: when an album cannot be found, its song moves to the right album (in FLACie, the files stay untouched), web and phone
 - [x] **4w6** [DONE: by a2, d311f9a99, live b126 and beta b149.126] (owner, 28 Dec ~18:51): So: An album page always finds the rest of the album: when the catalog does not know it by its name, look it up by its songs and in the other catalogs, web and phone; no renumbering
 - [x] **4z4** [DONE: by a2, d311f9a99, live b126 and beta b149.126] (owner, 29 Dec ~20:21): So: Lists, phone and web: no tick on the cover and none in the quality label. A song kept on the phone shows one new mark, an icon with a small neat tick, in the place where the Jellyfin, streaming or cloud mark stands; no tick anywhere else. A mockup of the icon first. Pictures: docs/private/asks-2026-12-29/91

@@ -46,6 +46,11 @@ function each(app, name, press, undo, undoName, wait) {
   }
 }
 for (const s of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) { const v = sh(`settings get global ${s}`).trim(); if (v !== '1' && v !== '1.0' && v !== 'null') console.log(`NOTE ${s} is ${v}, not 1`); }
+process.on('exit', () => {   // (also when a later move fails: what was measured is not lost)
+const n = (l, k) => { const v = l.map((x) => x[k]); return `${q(v, .5).toFixed(k.startsWith('work') ? 1 : 0)} (${Math.min(...v).toFixed(0)}..${Math.max(...v).toFixed(0)})`; };
+for (const [name, by] of Object.entries(got)) for (const app of APPS) if (by[app]) console.log(`${name.padEnd(24)} ${app.padEnd(18)} ` + ['press', 'span', 'late', 'worst', 'work', 'work90', 'frames'].map((k) => `${k} ${n(by[app], k)}`).join('  '));
+if (OUT) fs.writeFileSync(OUT, JSON.stringify(got, null, 1));
+});
 for (const app of APPS) {
   sh(`am force-stop ${app}; ${process.argv.includes('--compile') ? `cmd package compile -m speed -f ${app} >/dev/null; ` : ''}am start -W -n ${app}/com.ipodemu.ui.MainActivity >/dev/null; sleep 4`);
   if (PLAYING) { const at = () => +(/state=PLAYING\(3\), position=(\d+)/.exec(sh('dumpsys media_session'))?.[1] ?? -1); sh(`${tap(find(/^Play$/, H * .8))}; sleep 5`); const a = at(); sh('sleep 2'); if (a < 0 || at() <= a) throw new Error(`${app}: no song plays`); }
@@ -63,13 +68,11 @@ for (const app of APPS) {
   if (ONLY.test('player')) each(app, 'Now Playing opens', `input tap ${W * .3 | 0} ${find(/Open Now Playing$/).y}`, BACK, 'Now Playing closes');
   if (/dial/.test(arg('only', ''))) { const d = look().find((n) => n.t === 'Your playlists') ?? { x: W / 2, y: H * .42 }, y = d.y | 0, s = Math.min(W * .3, d.x * .6), l = d.x - s | 0, r = d.x + s | 0; each(app, "Home's dial turned left", `input swipe ${r} ${y} ${l} ${y} 250`, `input swipe ${l} ${y} ${r} ${y} 250`, "Home's dial turned right", 1.6); }
   if (/menu|list/.test(arg('only', 'menu'))) {
-    sh(`${tap(lib)}; sleep 1.5`); sh(`${tap(find(/, \d\d+ songs$/, H * .1, H * .8))}; sleep 4`);
-    if (ONLY.test('menu')) each(app, "a song's menu opens", tap(find(/^More (options )?for /, H * .3, H * .75)), BACK, "a song's menu closes");
+    const more = /^More (options )?for /;
+    for (let i = 0; i < 2 && !(i && look().some((n) => more.test(n.t))); i++) { sh(`${tap(lib)}; sleep 2`); sh(`${tap(find(/, \d\d+ songs$/, H * .1, H * .8))}; sleep 4`); }   // (the tile is pressed again when its list did not open)
+    if (ONLY.test('menu')) each(app, "a song's menu opens", tap(find(more, H * .3, H * .75)), BACK, "a song's menu closes");
     if (ONLY.test('list')) each(app, 'a playlist flung', `input swipe ${W >> 1} ${H * .75 | 0} ${W >> 1} ${H * .3 | 0} 120`, '', '', 1.6);
   }
   if (PLAYING && !/state=PLAYING\(3\)/.test(sh('dumpsys media_session'))) throw new Error(`${app}: the song stopped on the way`);
   sh(`am force-stop ${app}`);
 }
-const n = (l, k) => { const v = l.map((x) => x[k]); return `${q(v, .5).toFixed(k.startsWith('work') ? 1 : 0)} (${Math.min(...v).toFixed(0)}..${Math.max(...v).toFixed(0)})`; };
-for (const [name, by] of Object.entries(got)) for (const app of APPS) if (by[app]) console.log(`${name.padEnd(24)} ${app.padEnd(18)} ` + ['press', 'span', 'late', 'worst', 'work', 'work90', 'frames'].map((k) => `${k} ${n(by[app], k)}`).join('  '));
-if (OUT) fs.writeFileSync(OUT, JSON.stringify(got, null, 1));

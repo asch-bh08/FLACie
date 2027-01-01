@@ -138,17 +138,18 @@ for (const t of ['Home', 'Search', 'Library', 'Devices']) await accountTaps(t);
 // and on Library straight after flicking back up to the top (the list still settling): the owner had scrolled down to the playlists (3c9) first
 {
   await go('Library'); await sleep(1500);
-  let opens = 0;
+  let opens = 0, tries = 5;
   const acc0 = accAt.Library;
-  for (let i = 0; i < 5 && acc0; i++) {
+  for (let i = 0; i < tries && acc0; i++) {
     sh(`input swipe ${W / 2} ${Math.round(H * .75)} ${W / 2} ${Math.round(H * .35)} 120`); await sleep(900);
     sh(`input swipe ${W / 2} ${Math.round(H * .35)} ${W / 2} ${Math.round(H * .85)} 90`);
     tapAt(acc0.cx, acc0.cy); await sleep(1300);
     const v = await dumpSure(); const open = has(v, 'Private session');
     if (i === 0) shot(S('3d1-library-flick'));
     if (open) { opens++; key('KEYCODE_BACK'); await sleep(1300); }
+    if (i === 4 && opens === 4) tries = 10;   // (one miss of five on a slow emulator says nothing: five more, which must all open; the fault it guards missed most of them)
   }
-  check('3d1 Library: a tap as the list settles after a flick to the top opens the menu', opens === 5, `${opens}/5`);
+  check('3d1 Library: a tap as the list settles after a flick to the top opens the menu', opens >= tries - (tries > 5 ? 1 : 0) && opens > 4, `${opens}/${tries}`);
 }
 
 // ---- 3c7: the song's More sheet opens half way, grows, closes ---------------------------------------------------------

@@ -66,7 +66,7 @@ public sealed partial class DjAskEngine
 
     static string Key(string x) { var n = Matching.NormTitle(x); return n.StartsWith("the ", StringComparison.Ordinal) ? n[4..] : n; }
     /// <summary>The artist of theirs called exactly this, as the library spells it.</summary>
-    static string? ArtistCalled(IDjAskUser u, string name) => Key(name) is { Length: > 0 } k ? u.Songs.FirstOrDefault(t => Key(Matching.PrimaryArtist(t.Artist)) == k)?.Artist : null;
+    static string? ArtistCalled(IDjAskUser u, string name) => Key(name) is { Length: > 0 } k ? ShelfOf(u).By(k).FirstOrDefault()?.Artist : null;
 
     async Task<DjAskAnswer?> EverydayAsync(IDjAskUser u, string said, string? current, IReadOnlyList<string> recent, CancellationToken ct, int? hour)
     {

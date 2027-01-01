@@ -544,7 +544,9 @@
                 </div>
                 @* the dial of stations, only while one is on: the way to another station, as in the full view's Up next *@
                 <PlayerTuner Song="@(onAir is { Title.Length: > 0 } ps2 ? ps2.Title + (ps2.Artist.Length > 0 ? " – " + ps2.Artist : "") : "")" />
-                <div class="np-s-list">@UpNextRows(t)</div>
+                <div class="np-s-list @(ReferenceEquals(simpleAllFor, t) ? "all" : "")">@UpNextRows(t)</div>
+                @* a phone is one page (5b3): eight songs, so that the parts under them stay near *@
+                @if (!ReferenceEquals(simpleAllFor, t) && !LiveRadio.IsLive(t) && Player.UpNextCount > 8) { <button type="button" class="btn ghost np-s-all" @onclick="() => simpleAllFor = t">Show all @Player.UpNextCount songs still to come</button> }
             </section>
             <div class="np-s-side">
             @* the way to each part below the words, always in sight: the words scroll by themselves *@
@@ -1013,7 +1015,7 @@
     const int QueueRows = 300, QueueStep = 40; int queueShown = QueueStep;
     ElementReference queueMark; bool queueMarked; int queueWatched;
     [JSInvokable] public Task More() => InvokeAsync(() => { if (queueShown >= QueueRows) return; queueShown += QueueStep; StateHasChanged(); });
-    bool queueAll;
+    bool queueAll; Track? simpleAllFor;
     // Swap sides, remembered in the browser and, for this sign-in, on the server too: the player is drawn on the right side from its first frame
     // (it used to open the other way round and jump; owner's recording, 13 Nov)
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> swappedBy = new();

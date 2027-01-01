@@ -1618,12 +1618,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun stationSays(cue: DjCue) { try { voice().say(cue, exo.currentPosition) } catch (_: Exception) { } }
     fun stationLeft() { if (onStation) { onStation = false; applyModes(); fire() } }
 
-    fun applyModes() {
+    /** [leaving]: another list takes this one's place at once, so nothing in it is put back in order (that wrote the old list over the new one in Up next, 1 Jan). */
+    fun applyModes(leaving: Boolean = false) {
         // turning shuffle on mid-song: the songs up to this one stay in place and the rest are shuffled (QueueShuffle); turning it off goes back to the queue order
         // (the player's old shuffle order could have put the song near the end, leaving only a few songs before playback stopped)
         if (prefs.shuffle && !onStation && !exo.shuffleModeEnabled && exo.mediaItemCount > 1) setShuffleOrderQuiet(ruled(QueueShuffle.on(exo.mediaItemCount, exo.currentMediaItemIndex, weight = lean(::trackAt)), exo.currentMediaItemIndex + 1, ::trackAt))
         // off: a song that played on shuffle and stands later in the queue does not come again by itself (5a1)
-        val had = if (!prefs.shuffle && !onStation && exo.shuffleModeEnabled && exo.mediaItemCount > 1) playOrderNow().let { o -> QueueShuffle.playedLater(o, o.indexOf(exo.currentMediaItemIndex)) }.filter { i -> trackAt(i)?.let(::keepsNoPlace) == true } else emptyList()
+        val had = if (!leaving && !prefs.shuffle && !onStation && exo.shuffleModeEnabled && exo.mediaItemCount > 1) playOrderNow().let { o -> QueueShuffle.playedLater(o, o.indexOf(exo.currentMediaItemIndex)) }.filter { i -> trackAt(i)?.let(::keepsNoPlace) == true } else emptyList()
         exo.shuffleModeEnabled = prefs.shuffle && !onStation
         if (had.isNotEmpty()) { var at = exo.currentMediaItemIndex; for (i in had) exo.moveMediaItem(i, at++); edited() }
         exo.repeatMode = if (onStation) Player.REPEAT_MODE_OFF else RepeatCycle.toPlayer(prefs.repeat)
@@ -2124,7 +2125,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         dropBurst()
         // a new queue: the DJ's "this queue" switch goes back to untouched, and nothing from the old queue is said
         this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); putBack.clear(); this.pressed.clear(); queueGen++
-        if (shuffle != null) { prefs.shuffle = shuffle; applyModes() }
+        if (shuffle != null) { prefs.shuffle = shuffle; applyModes(leaving = true) }
         val gen = queueGen
         // on a weak line or none, what is on the phone plays first (owner, 9 Dec: "…" played songs that weren't downloaded, which then
         // wouldn't load); a song picked on purpose (not the list's first) still starts the queue

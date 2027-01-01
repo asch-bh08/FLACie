@@ -611,6 +611,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             var (looped, asked) = await LoopFirstAsync(u, DjAskRules.Uncensor(text), said, current, recent, ct, localHour, scene);
             if (looped is not null) return looped;
             if (asked) tooling.Value = true;
+            if (DjReader.Tells(text)) { Contexts.For(u.Account).Asked(text, DidntCatch, now()); return DjAskAnswer.Said(DidntCatch); }
         }
         if (await EverydayAsync(u, said, current, recent, ct, localHour) is { } everyday) { Contexts.For(u.Account).Asked(text ?? "", everyday.Say.Length > 0 ? everyday.Say : "(done)", now()); return everyday; }
         // a control ("stop in half an hour", "more bass", "show me the lyrics"), alone or mixed into a longer ask (DjMixed.cs)
@@ -1638,14 +1639,15 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     }
 
     /// <summary>The playable library songs whose title (without its brackets and " - " note) is what was said, numbers as digits; "X by Y": only Y's.</summary>
+    static DjShelf ShelfOf(IDjAskUser u) => DjShelf.Of(u.Songs, t => Digits(Matching.NormTitle(DjPick.Plain(t))), Key);
     static List<Track> SaidTitle(IDjAskUser u, string what)
     {
         static string K(string s) => Digits(Matching.NormTitle(s));
         var said = K(what); string? artist = null;
         var by = said.LastIndexOf(" by ", StringComparison.Ordinal);
         if (said.Length == 0) return [];
-        var all = u.Songs.Where(t => Playable(t) && K(DjPick.Plain(t.Title)) == said).ToList();
-        if (all.Count == 0 && by > 0) { artist = said[(by + 4)..]; said = said[..by]; all = u.Songs.Where(t => Playable(t) && K(DjPick.Plain(t.Title)) == said && ArtistFits(artist, t)).ToList(); }
+        var shelf = ShelfOf(u); var all = shelf.Title(said).Where(Playable).ToList();
+        if (all.Count == 0 && by > 0) { artist = said[(by + 4)..]; said = said[..by]; all = shelf.Title(said).Where(t => Playable(t) && ArtistFits(artist, t)).ToList(); }
         return all;
     }
 

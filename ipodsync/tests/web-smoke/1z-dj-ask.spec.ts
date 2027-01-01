@@ -200,7 +200,8 @@ test.describe.serial('talk to the DJ', () => {
     await expect(bar.locator('.bar-text')).toContainText('Lab FM London', { timeout: 25_000 });
     // (the DJ is still answering while the button is busy, and takes no press; the station had begun before that)
     await expect(mic).not.toHaveClass(/busy/, { timeout: 15_000 });
-    await page.evaluate(() => { (window as any).__said = 'delete my live station Sunday Best'; });
+    // (said once: the DJ listens on after its answer, and the same words heard again found no such station any more)
+    await page.evaluate(() => { const w = window as any; w.__turns = ['delete my live station Sunday Best']; w.__said = ''; });
     await mic.click();
     await expect(page.getByText(/Sunday Best is off air/).first()).toBeVisible({ timeout: 25_000 }); await live(page, '/stations');
     await expect(page.getByRole('button', { name: /^Sunday Best/ })).toHaveCount(0);

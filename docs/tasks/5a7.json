@@ -1,24 +1,24 @@
 {
-  "parts": [
-    {
-      "name": "Play and Shuffle beside the name, no row of their own, and the next songs use the room",
-      "web": "Looked at on 1 Jan at 1440 and 390: Play and Shuffle beside the name, the next songs in the room under it",
-      "phone": null
-    },
-    {
-      "name": "Right from a small phone to a wide window",
-      "web": "Looked at on 1 Jan at 390 and 1440; 4a3-library.spec.ts",
-      "phone": null
-    },
-    {
-      "name": "Fits: the smallest phone, big text and a wide window",
-      "web": null,
-      "phone": null
-    },
-    {
-      "name": "Seen with your own eyes on web and phone, before and after",
-      "web": "Before and after pictures sent 1 Jan",
-      "phone": null
-    }
-  ]
+ "parts": [
+  {
+   "name": "Play and Shuffle beside the name, no row of their own, and the next songs use the room",
+   "web": "Looked at on 1 Jan at 1440 and 390: Play and Shuffle beside the name, the next songs in the room under it",
+   "phone": null
+  },
+  {
+   "name": "Right from a small phone to a wide window",
+   "web": "Looked at on 1 Jan at 390 and 1440; 4a3-library.spec.ts",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "1z-fav-clear.spec.ts, green on this PC 1 Jan: liked songs with songs in it at 320x568, 360x740 with doubled text and 1920x1080, nothing cut",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Before and after pictures sent 1 Jan",
+   "phone": null
+  }
+ ]
 }

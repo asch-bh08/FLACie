@@ -18,11 +18,11 @@
     {
       "name": "Fits: the smallest phone, big text and a wide window",
       "web": "4p5-mark-sizes: whole from 320 with big letters to 2560; looked at on 320, 390, 844x390 and 1440",
-      "phone": "QualityLabelTest at 360x780 with big letters, whole; on 320x640 with big letters the room rule leaves it out, as before"
+      "phone": "QualityLabelTest at 360x780 with big letters, and at 320x640 with big letters: whole, it takes free room and never leaves the cover too small"
     },
     {
       "name": "Seen with your own eyes on web and phone, before and after",
-      "web": "Before and after pictures at PC and phone size sent 1 Jan",
+      "web": "Before and after pictures at PC and phone size sent 1 Jan, the radio set's too",
       "phone": "Seen on the test phone, 1 Jan: song, station, search; after only, the look before is on the 5a8 pictures"
     }
   ]

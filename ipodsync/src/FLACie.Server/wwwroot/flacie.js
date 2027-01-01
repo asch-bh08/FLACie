@@ -5166,7 +5166,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const most = Math.max(2, Math.floor((w + 12) / 130));
     // what the block may grow by and still leave the next row's heading and the top of its covers in the window (5b4: three rows of two pushed them all out of it)
     const block = tiles.closest(".home-tri"), up = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bar-up")) || 0;
-    const may = Math.max(0, innerHeight - up - (parseFloat(block?.style.getPropertyValue("--tri-top")) || 88) - (block?.offsetHeight ?? 0) - 130), dear = (d) => d <= may ? d : may + (d - may) * 10;
+    const may = Math.max(0, innerHeight - up - (parseFloat(block?.style.getPropertyValue("--tri-top")) || 88) - (block?.offsetHeight ?? 0) - 110), dear = (d) => d <= may ? d : may + (d - may) * 10;
     for (let c = 2; c <= most; c++) {   // (a third column only where every cover stays 118 px or more: at 95 px they were small in a big room, 4v0; where three fit, two are only for a height that three cannot fill, 5a2, 5b4)
       tiles.style.setProperty("--cols", c);
       const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]])), names = new Map(all.map(x => [x, x.querySelector(".htri-tile-title")?.offsetHeight ?? 0]));

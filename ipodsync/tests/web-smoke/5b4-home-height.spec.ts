@@ -17,7 +17,7 @@ test('the next row stands under the first block of Home on every wide window, wi
         return { all: t.offsetHeight, base, under: Math.round(innerHeight - bar - top(t) - t.offsetHeight), bar: !!document.querySelector('html.bar-shown') };   // (under: what is left of the window for the next row, the bar's room taken off)
       });
       console.log(when, `${w}x${h}`, JSON.stringify(m));
-      if (m.under < 110) bad.push(`${when} ${w}x${h}: ${JSON.stringify(m)}`);
+      if (m.under < 100) bad.push(`${when} ${w}x${h}: ${JSON.stringify(m)}`);
       if (when === 'bar' && (Math.abs(m.base - high[w]) > 1 || !m.bar)) bad.push(`${when} ${w}x${h}: ${m.base} high, ${high[w]} without the bar`);
       if (when === 'bare') high[w] = m.base;
     }

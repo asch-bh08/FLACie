@@ -179,7 +179,7 @@ public sealed partial class DjAskEngine
     [
         new("play", "Play music. kind: song, artist, album, playlist (theirs), mood (a genre, decade or feeling), best_of (their favourites of an artist, genre or decade), liked, loved, most_played, unheard, library, situation (car, night, morning, workout, chill)",
             [Txt("what", "name or words; 'this' is the song playing"), Txt("by", "the artist, when a song or album is named"), One("kind", "", false, MusicKinds), One("when", "now, or next in the queue, or last in it", false, "now", "next", "last"),
-             Yes("shuffle", "only when they ask"), Num("count", "how many songs, when said", 1, 100), Txt("first", "a song to start a playlist with")], (e, r, a) => e.PlayToolAsync(r, a)),
+             Yes("shuffle", "only when they ask"), Num("count", "how many songs, when said", 1, 100), Txt("first", "a song to start a playlist with"), Txt("except", "a song to leave out")], (e, r, a) => e.PlayToolAsync(r, a)),
         new("more", "Change what comes next: like_this (how: slower or faster), different, other_version of this song (how: live, original, remix, acoustic, or the artist), anything_but (how: the artist or genre they do not want)",
             [One("kind", "", true, "like_this", "different", "other_version", "anything_but"), Txt("how", "")], (e, r, a) => e.MoreToolAsync(r, a)),
         new("playback", "Pause, go on, skip, go back, shuffle, repeat",
@@ -325,6 +325,7 @@ public sealed partial class DjAskEngine
         var meant = (kind switch { "mood" => AskIntent.Mood, "situation" => AskIntent.Situation, "liked" => AskIntent.Favourites, "loved" => AskIntent.Loved, "most_played" => AskIntent.MostPlayed, "unheard" => AskIntent.Unheard, "library" => AskIntent.ShuffleLibrary, "playlist" => AskIntent.Playlist, "best_of" => AskIntent.FavouritesOf, null when what is not null => DjAskRules.Parse("play " + what)?.Intent ?? AskIntent.Play, _ => AskIntent.Play }).ToString();
         if (got.Do != DjAskDo.Play || got.Paths is not { Count: > 0 }) return Result(got with { Intent = got.Intent ?? meant });
         got = Ruled(r.U, ShuffleBook.For(r.U.Account), got, shuffle) with { Intent = meant };
+        if (a.Text("except") is { } without && got.Paths!.Where(p => r.U.Find(p) is not { } t || Key(DjPick.Plain(t.Title)) != Key(without)).ToList() is { Count: > 0 } kept) got = got with { Paths = kept };
         if (a.Number("count") is { } n) got = got with { Paths = (got.Shuffle ? got.Paths!.OrderBy(_ => Random.Shared.Next()) : got.Paths!.AsEnumerable()).Take((int)n).ToList() };
         if (when == "now" || r.Cur is null && !r.Unsure) { NoteList(r.U, got); return Result(got); }
         var few = (got.Shuffle ? got.Paths!.OrderBy(_ => Random.Shared.Next()) : got.Paths!.AsEnumerable()).Take(25).ToList(); var one = r.U.Find(few[0]);

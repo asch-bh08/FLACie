@@ -11,6 +11,16 @@ public class AlbumRowsTests
     static Track T(string title, int no, string artist = "Daft Punk") => new($"/m/ram/{no}.flac", title, artist, "Random Access Memories", "Daft Punk", no, 1, 300_000, 2013, null, 0, TrackSource.Jellyfin);
     static CatalogSong C(string title, int no, string artist = "Daft Punk") => new(artist, title, "Random Access Memories", null, 300_000, no, 1);
 
+    /// <summary>Discovery began with its songs 3 and 5 (1 Jan): files that name no disc stood before disc 1, and a join between the two was no gapless one.</summary>
+    [Fact]
+    public void A_song_whose_file_names_no_disc_is_on_the_first()
+    {
+        Track[] have = [T("One", 1), T("Two", 2), T("Three", 3) with { DiscNo = 0 }, T("Four", 4), T("Five", 5) with { DiscNo = 0 }, T("Next disc", 1) with { DiscNo = 2, Path = "/m/ram/d2.flac" }];
+        var album = Assert.Single(new Library(have.Reverse().ToArray()).Albums);
+        Assert.Equal(["One", "Two", "Three", "Four", "Five", "Next disc"], album.Tracks.Select(t => t.Title));
+        for (var i = 1; i < have.Length - 1; i++) Assert.True(FadeBetween.Continuous(have[i - 1], have[i]), have[i].Title);
+    }
+
     [Fact]
     public void The_whole_tracklist_in_order_with_the_missing_songs_in_their_place()
     {

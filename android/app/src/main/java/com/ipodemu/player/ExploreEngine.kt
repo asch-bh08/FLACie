@@ -71,7 +71,7 @@ internal object ExploreEngine {
     fun sortSongs(l: List<Track>, sort: String): List<Track> = when (sort) {
         "za" -> l.sortedByCached(true) { sortKey(it.title) }
         "artist" -> l.map { ArtistKeyed(it, sortKey(it.artist)) }
-            .sortedWith(compareBy<ArtistKeyed>({ it.artist }, { it.t.album }, { it.t.discNo }, { it.t.trackNo })).map { it.t }
+            .sortedWith(compareBy<ArtistKeyed>({ it.artist }, { it.t.album }, { it.t.disc }, { it.t.trackNo })).map { it.t }
         "new" -> l.sortedByDescending { it.mtime }
         "year" -> l.sortedByDescending { it.year }
         "oldest" -> l.filter { it.year > 0 }.sortedBy { it.year }

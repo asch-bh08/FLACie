@@ -191,7 +191,7 @@ public static class FadeBetween
         if (cur is null || next is null) return false;
         if (Norm(cur.Album).Length == 0 || Norm(cur.Album) != Norm(next.Album)) return false;
         if (Norm(cur.AlbumArtist.Length > 0 ? cur.AlbumArtist : cur.Artist) != Norm(next.AlbumArtist.Length > 0 ? next.AlbumArtist : next.Artist)) return false;
-        return cur.TrackNo > 0 && next.TrackNo > 0 ? (next.DiscNo == cur.DiscNo && next.TrackNo == cur.TrackNo + 1) || (next.DiscNo == cur.DiscNo + 1 && next.TrackNo == 1) : true;
+        return cur.TrackNo > 0 && next.TrackNo > 0 ? (next.Disc == cur.Disc && next.TrackNo == cur.TrackNo + 1) || (next.Disc == cur.Disc + 1 && next.TrackNo == 1) : true;
     }
 
     public static (bool FadeIn, bool FadeOut) Flags(Track? prev, Track? cur, Track? next) => (!Continuous(prev, cur), !Continuous(cur, next));

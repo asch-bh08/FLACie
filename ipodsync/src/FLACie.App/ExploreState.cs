@@ -129,7 +129,7 @@ public sealed class ExploreState
         return (Sort switch
         {
             "za" => l.OrderByDescending(t => Matching.SortKey(t.Title)),
-            "artist" => l.OrderBy(t => Matching.SortKey(t.Artist)).ThenBy(t => t.Album).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo),
+            "artist" => l.OrderBy(t => Matching.SortKey(t.Artist)).ThenBy(t => t.Album).ThenBy(t => t.Disc).ThenBy(t => t.TrackNo),
             "new" => l.OrderByDescending(t => t.AddedMs),
             "year" => l.OrderByDescending(t => t.Year),
             "oldest" => l.Where(t => t.Year > 0).OrderBy(t => t.Year),

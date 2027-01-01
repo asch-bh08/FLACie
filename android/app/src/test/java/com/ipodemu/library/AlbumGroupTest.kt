@@ -19,6 +19,13 @@ class AlbumGroupTest {
     private fun t(path: String, title: String, album: String, ms: Long) = Track(path = path, title = title, artist = "Ann", album = album, albumArtist = "Ann", genre = "", trackNo = 1, discNo = 1, durationMs = ms,
         year = 0, isMusic = true, artKey = null, mtime = 0, size = 0, source = TrackSource.JELLYFIN)
 
+    /** Discovery began with its songs 3 and 5 (1 Jan): files that name no disc stood before disc 1, and a join between the two was no gapless one. */
+    @Test fun a_song_whose_file_names_no_disc_is_on_the_first() {
+        val have = listOf(1 to 1, 2 to 1, 3 to 0, 4 to 1, 5 to 0, 1 to 2).map { (no, disc) -> t("$disc-$no", "Song $no of $disc", "A", 200_000).copy(trackNo = no, discNo = disc) }
+        assertEquals(have, have.reversed().sortedWith(SortKeys().trackOrder)); assertEquals(have, have.reversed().sortedWith(SortKeys().albumOrder))
+        for (i in 1..4) assertTrue(have[i].title, com.ipodemu.playback.FadeBetween.continuous(have[i - 1], have[i]))
+    }
+
     @Test fun each_recording_once() {
         val all = listOf(t("1", "Beat It", "A", 200_000), t("2", "Beat It", "A - Special Edition", 201_000), t("3", "Beat It (Live)", "A", 200_000), t("4", "Beat It", "A - Special Edition", 240_000), t("5", "Beat It", "A", 200_000))
         assertEquals(listOf("1", "3", "4", "5"), onceEach(all).map { it.path }); assertEquals(1, all.map { it.albumKey }.distinct().size)

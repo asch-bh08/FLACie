@@ -38,7 +38,7 @@ public sealed class Library
         foreach (var t in tracks) if (byMatch.TryGetValue(Matching.MatchKey(t), out var main) && main.Path != t.Path && SameRecording(t, main)) dupes.Add(t.Path);
         if (dupes.Count > 0) Songs = Songs.Where(t => !dupes.Contains(t.Path)).ToList();
         Albums = tracks.GroupBy(t => t.AlbumKey)
-            .Select(g => { var l = g.OrderBy(t => t.DiscNo).ThenBy(t => t.TrackNo).ThenBy(t => Matching.SortKey(t.Title)).ToList(); return new Group(l[0].Album.Length > 0 ? l[0].Album : "Unknown Album", l, CoverVetting.AlbumArt(l)); })
+            .Select(g => { var l = g.OrderBy(t => t.Disc).ThenBy(t => t.TrackNo).ThenBy(t => Matching.SortKey(t.Title)).ToList(); return new Group(l[0].Album.Length > 0 ? l[0].Album : "Unknown Album", l, CoverVetting.AlbumArt(l)); })
             .OrderBy(g => Matching.SortKey(g.Name)).ToList();
         // "Various Artists", "VA", "Unknown Artist" and blank are never an artist (owner, 11 Dec: "LOL" at a Various Artists card with a
         // Terry Wogan cover): a compilation's songs are under their own track artist, and a song with no real artist is under none
@@ -47,7 +47,7 @@ public sealed class Library
         bool None(string n) { if (!noName.TryGetValue(n, out var b)) noName[n] = b = DjText.NoName(n); return b; }
         string Of(Track t) => !None(t.AlbumArtist) ? t.AlbumArtist : t.Artist;
         Artists = tracks.Select(t => (t, a: Of(t))).Where(x => !None(x.a)).GroupBy(x => x.a, x => x.t)
-            .Select(g => new Group(g.Key, g.OrderBy(t => t.Album).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo).ToList(), g.Select(t => t.ArtKey).FirstOrDefault(k => k is not null)))
+            .Select(g => new Group(g.Key, g.OrderBy(t => t.Album).ThenBy(t => t.Disc).ThenBy(t => t.TrackNo).ToList(), g.Select(t => t.ArtKey).FirstOrDefault(k => k is not null)))
             .OrderBy(g => Matching.SortKey(g.Name)).ToList();
     }
 

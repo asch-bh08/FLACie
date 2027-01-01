@@ -5022,7 +5022,8 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     // its size, also in the middle of a scroll, and once more for the room this itself had given, 4t4)
     if (watched === t && !anew && same(t)) { strip(t); return; }
     const settled = anew; anew = false;
-    const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
+    // (where it stands in the page, not where it is drawn: the page rises as it comes in, and read then it was up to 10 px too low, 5b7)
+    let y = 0; for (let e = t; e; e = e.offsetParent) y += e.offsetTop; const top = y + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
     // Home put in again just as it stood (its copy, and the live page that takes the copy's place): it gets what was worked out for it. Worked out again, twice, the page
     // stood still for 0.2 s each time in the middle of its own arrival (5b7)
@@ -5052,7 +5053,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const look = t => {
     const open = [...t.querySelectorAll(".menu, .m-ghost")], tops = new Map(), top = x => { if (!x) return 0; let y = tops.get(x); if (y === undefined) tops.set(x, y = (x.offsetTop ?? 0) + top(x.offsetParent) + (x.offsetParent?.clientTop ?? 0)); return y; };
     const words = open.reduce((w, m) => w.replace(m.textContent, ""), t.textContent), parts = [t, ...t.getElementsByTagName("*")].filter(x => !open.some(m => m.contains(x)));
-    const head = [...document.querySelectorAll(".home-hero ~ .shelf .shelf-head")].find(x => x.offsetParent), out = [innerWidth, innerHeight, Math.round(t.getBoundingClientRect().top + window.scrollY), words, head, [top(head)], head?.offsetHeight];
+    const head = [...document.querySelectorAll(".home-hero ~ .shelf .shelf-head")].find(x => x.offsetParent), out = [innerWidth, innerHeight, [top(t)], words, head, [top(head)], head?.offsetHeight];
     for (const x of parts) out.push(x, [top(x)], x.offsetWidth, x.offsetHeight, x.className?.baseVal ?? x.className, x.hasAttribute("data-over"));
     for (const x of [t, ...t.querySelectorAll("ol.tracks, .htri-tiles")]) out.push(x.getAttribute("style"));
     return out;

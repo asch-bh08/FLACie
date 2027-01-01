@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **5d4** [DONE: server script, 1 Jan 15:56; the automatic checks since then passed, one on a very busy disk] (owner, 01 Jan ~15:47): So: The server's joined media folder must never vanish by itself: a busy disk is not a dead folder, and a repair must leave the folder joined and every app running
 - [x] **5d3** [DONE: a5f7f8340, live 1 Jan 16:43] (owner, 01 Jan ~15:01): So: Web Now Playing, Full view: the lyrics stand in line with the album cover: the line being sung at the height of the cover's middle, the words between its top and bottom edge. Picture: docs/private/asks-2027-01-01/21
 - [x] **5d0** [DONE: a5f7f8340, live 1 Jan 16:43] (owner, 01 Jan ~12:55): So: Web: Delete playlist at the end of the menu is cut off at the bottom: the menu always fits or scrolls. Pictures: docs/private/asks-2027-01-01/18
 - [x] **5c9** [DONE: a5f7f8340, live 1 Jan 16:43] (owner, 01 Jan ~12:55): So: Web playlist page: the big cover picture stretches, tilts and hangs over the first songs, and while it folds the title lies over the first song (16, 19). Repair both, also on the album page and Liked songs, which share it. Pictures: docs/private/asks-2027-01-01/16, 19

@@ -5113,7 +5113,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const foot = t => {
     if (!matchMedia("(min-width: 761px)").matches || t.classList.contains("whole")) return;
     const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
-    const labels = () => Math.max(...words.map(b => low(b) - (b.offsetHeight - 24) / 2));   // (the icon's own foot: it stands in a button of 48 px, 4m3)
+    const labels = () => Math.max(...words.map(b => low(b) - (b.offsetHeight - 30) / 2));   // (the icon's own foot: it stands in a button of 56 px, 4m3, 5b4)
     let line = words.length ? labels() : 0;
     if (matchMedia("(min-width: 1280px)").matches) {
       if (!seen(".htri-tile-line").length) return; const put = () => { line = Math.max(...seen(".htri-tile-line").map(ink)); return words.length ? labels() - line : 0; };

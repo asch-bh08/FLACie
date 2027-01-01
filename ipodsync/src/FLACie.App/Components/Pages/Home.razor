@@ -31,7 +31,8 @@ else
 {
     if (shownArt != backNow) { backWas = backNow; backNow = shownArt; }
     <div class="home-cover" aria-hidden="true">
-        @foreach (var a in new[] { backWas, backNow }) { if (a is { Length: > 0 }) { <Cover @key="a" ArtKey="@a" Full="true" Class="@(a == backNow ? "in" : "out")" /> } }
+        @{ var under = UnderBackdrop(); }
+        @foreach (var a in new[] { under, backWas, backNow }.Distinct()) { if (a is { Length: > 0 }) { <Cover @key="a" ArtKey="@a" Full="true" Class="@(a == backNow || a == under ? "in" : "out")" /> } }
     </div>
 }
 @* above the half circle: under it, with the songs of last time on screen, "Jellyfin is taking a long time" stood below a phone's edge (24 Dec, 3w6) *@
@@ -688,6 +689,8 @@ else
     /// <summary>The cover behind the top of Home (3z7). A live station's logo is no cover: the song it plays, else nothing.</summary>
     string? Backdrop() => (Player.Current is { } p && !(LiveRadio.IsLive(p) && ReferenceEquals(Shown(p), p)) ? Shown(p).ArtKey : null) is { Length: > 0 } now ? now
         : LastPlayed?.ArtKey ?? chosenArt;
+    /// <summary>Under the cover of a song on the radio: that one is looked up and sometimes has no picture, and Home then stood on bare grey (5b6).</summary>
+    string? UnderBackdrop() => Player.Current is { } p && LiveRadio.IsLive(p) ? LastPlayed?.ArtKey ?? chosenArt : null;
 
     // what the half circle's big cover shows when it isn't its own pick: a random pick
     Orbit.Item? Middle(bool bare) => (sel is { FromDial: false } s ? s : bare ? grid.FirstOrDefault() : null) is { } g ? new Orbit.Item(g.Key, g.ArtKey, g.Title, g.Sub, g.Play, Warm: g.Warm, Four: g.Four) : null;

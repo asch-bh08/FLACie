@@ -51,8 +51,8 @@ object HomeCoverPlan {
 
     /** The brightest a cover gets behind the search words and Playlists, Quick picks, Radio: the web's --hold (4a1). On a bright cover they could not be read (1 Jan, 4y8). */
     val HOLD = Color(0xFF606060)
-    /** The page's colour over the picture, by height: the web's shade. */
-    val SHADE = listOf(0f to .62f, .26f to .36f, 1f to .5f)
+    /** The page's colour over the picture, by height: the web's shade (5b6: calmer, it is a ground and stood out too much). */
+    val SHADE = listOf(0f to .70f, .26f to .54f, 1f to .64f)
 
     /** How much of the picture is left, from its top (0) to its foot (1): the web's mask. It ends at nothing, so there is no line. */
     val FADE = listOf(0f to 1f, .30f to 1f, .46f to .8f, .68f to .4f, .86f to .13f, .985f to 0f, 1f to 0f)

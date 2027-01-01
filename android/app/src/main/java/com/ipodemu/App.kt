@@ -128,7 +128,7 @@ open class App : Application() {
         connect.attach(); connect.refresh()
         // Jellyfin's live socket tells the library about changes (a delta pass instead of polling); with the socket down the library looks every 15 minutes
         library.socketUp = { connect.connected }
-        connect.listeners.add { type, data -> library.onServerMessage(type, data) }
+        connect.listeners.add { type, data -> library.onServerMessage(type, data); account.onServerMessage(type, data) }
         jam = com.ipodemu.library.Jam(this)
         stations = com.ipodemu.library.StationPlayer(this)
         invites = com.ipodemu.ui.InviteLine(this); invites.start()

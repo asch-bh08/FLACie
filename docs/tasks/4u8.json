@@ -1,0 +1,39 @@
+{
+ "parts": [
+  {
+   "name": "The first time, likes and Jellyfin's hearts are joined, nothing goes, and a copy is kept",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Liking and un-liking go both ways, only for songs that were on both sides",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "An empty, short, odd or failed answer takes nothing away",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Accounts stay apart, and copied likes stay out of Jellyfin until the clean-up",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "A swapped or missing song keeps its like, and the order stays",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

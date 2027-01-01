@@ -3,3 +3,4 @@
 
 OPEN since 31 Dec 14:53: website and beta 149.125 are out. Finished and tested work lands now.
 a3 | 4t4 | handed over from a2 | since 1 Jan 05:01
+a2 | 1w7 | live radio nearer live; 4x4 install with extras | since 1 Jan 05:07

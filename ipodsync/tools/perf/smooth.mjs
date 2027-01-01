@@ -3,7 +3,7 @@
 //   --film <dir>     a film of each build's first round, and when every scene began in it (<build>.json): for looking, not for the numbers
 //   --port 8560      when another one runs already (8520 is the usual first port)
 //   --browser msedge: in Edge, whose engine (WebView2) the Windows app shows its pages in
-// The builds take turns, a browser each, never two at once. On a small PC a round also waits for a web test that runs, and the next web test for the round (1 Jan: beside one a round took twice as long). Local mock server only. About a minute for one build and one round, twice that on a busy PC.
+// The builds take turns, a browser each, never two at once. On a small PC a round also waits for a web test that runs, and the next web test for the round (1 Jan: beside one a round took twice as long); it stands back 4 s after each, or whoever waits never gets in. Local mock server only. About a minute for one build and one round, twice that on a busy PC.
 //   late      frames the screen should have had while something moved and did not get (the compositor's own count, "cc" in the trace)
 //   longest   the longest time between two pictures on the screen while something was to move (0: no frame was late)
 //   script, style, layout, paint   ms the page's own thread worked (its processor time, so another program on the PC adds nothing); gpu: ms the graphics card's process worked; busy: the longest single piece of work of the page's thread; pc: how busy the whole PC was, %
@@ -127,7 +127,7 @@ async function build(which, i) {
   };
 }
 const names = Object.keys(DIRS), b = {}; for (const [i, w] of names.entries()) b[w] = await build(w, i);
-for (let i = 0; i < ROUNDS; i++) for (const w of i % 2 ? [...names].reverse() : names) { const t = Date.now(); try { await takeTurn(() => b[w](i), { say: () => { } }); } catch (e) { console.log(`  ${w} round ${i + 1}: ${String(e.message).split('\n').slice(0, 3).join(' ')}`); } console.log(`${w} round ${i + 1}: ${Math.round((Date.now() - t) / 1000)} s`); }
+for (let i = 0; i < ROUNDS; i++) for (const w of i % 2 ? [...names].reverse() : names) { const t = Date.now(); try { await takeTurn(() => b[w](i), { say: () => { } }); } catch (e) { console.log(`  ${w} round ${i + 1}: ${String(e.message).split('\n').slice(0, 3).join(' ')}`); } console.log(`${w} round ${i + 1}: ${Math.round((Date.now() - t) / 1000)} s`); if (os.cpus().length < 8) await sleep(4000); }
 const f = (v) => v >= 10 ? Math.round(v) : +v.toFixed(1), c = (a) => a ? `${f(median(a))} (${f(Math.min(...a))}..${f(Math.max(...a))})` : '-', COLS = ['late', 'shown', 'longest', 'script', 'style', 'layout', 'paint', 'gpu', 'busy', 'pc'];
 console.log(`${W}x${H}, ${ROUNDS} rounds, middle (lowest..highest)\n| scene | build | ${COLS.join(' | ')} |`);
 for (const [n, r] of Object.entries(got)) for (const w of names) if (r[w]) console.log(`| ${n} | ${w} | ${COLS.map((k) => c(r[w][k])).join(' | ')} |`);

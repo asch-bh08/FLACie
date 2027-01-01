@@ -600,6 +600,25 @@ middle against 8.9 (at most 13.1); between the two runs only the Library's playl
 Scrolling Home at 390x844, 5 rounds, PC at about 74 % with other work: styling 421 (375..529) ms without, 416 (284..550) with; late frames 29 (23..40) and 39 (23..42). No difference shown: the rule did not cost anything there.
 Page to page (Home, Library, Albums, an album; 3 rounds) shows no certain gain either, and at 1440x900 the rule does not apply.
 
+### Tablet and PC size and the Windows app's engine beside b149.126, 1 Jan (4t4)
+
+`smooth.mjs`, 3 rounds each by turns: the release b149.126 beside the code of 8240ded29. The PC was busy with other work the whole time (its processor at 100 % in most scenes), so late frames and waits are higher than on
+a quiet PC and only good for laying the two builds side by side; the page's own processor time (styling) bears that better. Middle (lowest..highest).
+
+| 820x1180 (tablet) | frames late, release | new | longest wait ms, release | new | styling ms, release | new |
+|---|---|---|---|---|---|---|
+| Home to Library | 14 (13..27) | 25 (18..27) | 183 (117..233) | 183 (150..267) | 124 (56..231) | 111 (71..189) |
+| Library to Albums | 7 (5..11) | 9 (5..15) | 416 (167..617) | 300 (250..567) | 55 (50..64) | 60 (53..64) |
+| Albums to an album | 13 (11..21) | 13 (10..21) | 167 (166..300) | 184 (100..283) | 102 (97..116) | 99 (69..109) |
+| Back to Albums | 6 (2..8) | 5 (3..7) | 67 (34..117) | 100 (33..100) | 83 (82..87) | 83 (78..88) |
+| Library to Home | 13 (4..18) | 13 (12..13) | 166 (50..200) | 150 (134..167) | 327 (224..547) | 217 (206..291) |
+| Scrolling Home | 19 (17..21) | 23 (20..23) | 66 (50..67) | 83 (50..100) | 212 (198..269) | 232 (217..326) |
+| Scrolling Songs | 53 (51..63) | 52 (47..53) | 50 (50..50) | 50 (50..50) | 231 (225..231) | 229 (223..236) |
+| A song's menu opens, closes | 1, 0 | 1, 1 | 0, 0 | 0, 0 | 28, 16 | 28, 16 |
+| Now Playing opens | 3 (2..8) | 3 (3..4) | 51 (50..83) | 50 (50..50) | 113 (102..121) | 110 (107..111) |
+| Now Playing, playing | 0 | 0 | 0 | 0 | 13 | 15 |
+| Now Playing closes | 4 (4..5) | 4 (4..11) | 67 (67..67) | 67 (67..117) | 68 (67..68) | 66 (64..161) |
+
 ### The site opening with the last Home kept in the browser: dropped (4l1, 1 Jan)
 `tap-speed.mjs --only opened`, mock library of 13,000 songs, HS-1 otherwise idle, both builds of today's code by turns, 80 ms and 10 Mbit, 20 openings each. Middle (lowest to highest), ms.
 

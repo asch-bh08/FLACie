@@ -254,7 +254,7 @@
                         @* on live radio the song on air, with the station's logo under its cover, and no clock: there is nothing to seek (17 Dec recheck, 1y1) *@
                         @if (LiveRadio.IsLive(t))
                         {
-                            <div class="ls-side-song"><button type="button" class="radio-q-logo ls-side-logo ls-side-cover" @onclick="() => panelOpen = false" aria-label="Back to the cover" title="Back to the cover">@StationLogo(t)@if (onAirArt is { Length: > 0 } sa) { <img src="@sa" alt="" onload="this.style.display=''" onerror="this.style.display='none'" /> }</button><span><b>@(onAir is { Title.Length: > 0 } sn3 ? sn3.Title : LiveRadio.SpokenName(t.Title))</b><small>@(onAir is { Title.Length: > 0 } sn4 ? sn4.Artist + " · " + LiveRadio.SpokenName(t.Title) : "DAB radio")</small></span><span class="bar-live">LIVE</span></div>
+                            <div class="ls-side-song"><button type="button" class="radio-q-logo ls-side-logo ls-side-cover" @onclick="() => panelOpen = false" aria-label="Back to the cover" title="Back to the cover">@StationLogo(t)@if (onAirArt is { Length: > 0 } sa) { <img src="@($"/art/{Uri.EscapeDataString(CoverOverrides.Map(sa)!)}?v=3")" alt="" onload="this.style.display=''" onerror="this.style.display='none'" /> }</button><span><b>@(onAir is { Title.Length: > 0 } sn3 ? sn3.Title : LiveRadio.SpokenName(t.Title))</b><small>@(onAir is { Title.Length: > 0 } sn4 ? sn4.Artist + " · " + LiveRadio.SpokenName(t.Title) : "DAB radio")</small></span><span class="bar-live">LIVE</span></div>
                         }
                         else
                         {
@@ -377,7 +377,7 @@
                         @* live radio (owner, 13 Dec: "…"): stations, not songs *@
                         @if (LiveRadio.IsLive(t) || Player.BreakOn is not null)
                         {
-                            <RadioQueue Now="t" Song="@(onAir is { Title.Length: > 0 } oq ? (oq.Artist.Length > 0 ? oq.Artist + " – " : "") + oq.Title : "")" Logo="StationLogo" OnBack="BackToStation" />
+                            <RadioQueue Now="t" Song="@(onAir is { Title.Length: > 0 } oq ? (oq.Artist.Length > 0 ? oq.Artist + " – " : "") + oq.Title : "")" Art="@onAirArt" Logo="StationLogo" OnBack="BackToStation" />
                         }
                         else
                         {

@@ -162,7 +162,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
             item { KitTxt("On air now", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp), color = sc.onBgDim) }
             item {
                 val oa = app.player.onAir.takeIf { app.player.onAirPath == cur.path }
-                StationQueueRow(cur, true, oa?.let { it.says ?: if (it.title.isBlank()) null else (if (it.artist.isNotEmpty()) it.artist + " – " else "") + it.title } ?: cur.artist) {}
+                StationQueueRow(cur, true, oa?.let { it.says ?: if (it.title.isBlank()) null else (if (it.artist.isNotEmpty()) it.artist + " – " else "") + it.title } ?: cur.artist, com.ipodemu.library.LiveRadio.songArt(cur, oa) { ti, ar -> app.library.findSong(ti, ar) }) {}
             }
             overRows(rows, null, cur)
             wasRows(rows, cur)
@@ -219,7 +219,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
 
 /** A station in live radio's Up next: its logo, name and country / genre, LIVE on the one on air; a tap switches to it. */
 @Composable
-private fun StationQueueRow(t: Track, current: Boolean, sub: String, onClick: () -> Unit) {
+private fun StationQueueRow(t: Track, current: Boolean, sub: String, songArt: String? = null, onClick: () -> Unit) {
     val sc = LocalScheme.current
     Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (current) sc.accent.copy(alpha = .16f) else Color.Transparent)
         .semantics { contentDescription = (if (current) "On air: " else "Switch to ") + t.title }.clickable(onClick = onClick).padding(8.dp),
@@ -227,6 +227,8 @@ private fun StationQueueRow(t: Track, current: Boolean, sub: String, onClick: ()
         Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color.hsl(radioHue(t.title), .55f, .26f)), contentAlignment = Alignment.Center) {
             GlyphIcon(Glyph.RADIO, Modifier.size(24.dp), Color.White.copy(alpha = .7f))
             if (!t.artKey.isNullOrEmpty()) RemoteArtImage(t.artKey, Modifier.size(52.dp), corner = 12.dp)
+            // the song on air's cover over it, once there is one
+            if (songArt != null && rememberArt(songArt, thumb = true) != null) ArtImage(songArt, Modifier.size(52.dp), thumb = true, corner = 12.dp)
         }
         Column(Modifier.weight(1f)) {
             KitTxt(t.title, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2)

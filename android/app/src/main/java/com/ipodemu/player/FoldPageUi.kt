@@ -145,7 +145,7 @@ internal fun FoldPage(
             val origin = TransformOrigin(0f, 0f)
             layout(w, h) {
                 artP.place(0, 0)
-                lines.place(side, linesY)
+                lines.placeWithLayer(side, linesY) { translationY = FoldMath.push(k(), mid - name.height * s / 2f - nameY, name.height.toFloat(), s, (linesY - nameY - name.height).toFloat()) }
                 // (folded, Shuffle and Share are out of reach as well as out of sight: the bar's More holds them)
                 icons.placeWithLayer(iconsX, iconsY) { val p = k(); alpha = max(0f, 1f - p * 1.8f); translationY = if (p > .55f) -2f * h else 0f }
                 name.placeWithLayer(side, nameY) { val p = k(); transformOrigin = origin; translationX = (x0 - side) * p; translationY = (mid - name.height * s / 2f - nameY) * p; scaleX = 1f + (s - 1f) * p; scaleY = scaleX }

@@ -5378,6 +5378,8 @@ function flacieFold(head) {
       m.h1 = { s, x: x0 - o.x, y: mid - (o.h * s) / 2 - o.y };
       if (p.play) { const b = at(p.play); m.play = { s: ps / b.w, x: x0 + words * s + 10 - b.x, y: mid - ps / 2 - b.y }; }
     }
+    // the lines under the name: how far under it they begin, so the name coming down pushes them along and is never drawn over them
+    if (p.h1) { const o = at(p.h1), under = p.words.map((e) => e.offsetHeight ? at(e).y : Infinity).filter((y) => y >= o.y + o.h - 2); m.under = { gap: Math.max(0, Math.min(...under) - o.y - o.h), h: o.h }; }
     paint();
   };
   const paint = () => {
@@ -5390,6 +5392,8 @@ function flacieFold(head) {
     move(p.h1, m.h1, true); move(p.play, m.play, true); move(p.more, m.more);
     const fade = (list, by) => { const o = Math.max(0, 1 - k * by); for (const e of list) { e.style.opacity = k ? o : ""; e.style.visibility = o < .05 ? "hidden" : ""; } };
     fade(p.gone, 1.8); fade(p.words, 2.6);
+    const push = m.under ? Math.max(0, k * (m.h1.y - m.under.h * (1 - m.h1.s)) - m.under.gap) : 0;
+    for (const e of p.words) e.style.transform = push ? `translateY(${push}px)` : "";
     if (p.shade) p.shade.style.opacity = k * .72;
     if (p.fade) p.fade.style.opacity = k ? 1 - k : "";   // (in the bar the cover shows faintly behind the name, as drawn)
     head.classList.toggle("folded", k > .98);

@@ -21,6 +21,15 @@ class FoldMathTest {
             assertTrue(words * s <= 190f + .01f); assertTrue(3 * size * s <= FoldMath.BAR); assertTrue(size * s <= FoldMath.BAR_NAME + .01f)
         }
     }
+    @Test fun theNameIsNeverOverTheLinesUnderIt() {
+        val gap = 4f; val h = 66f; val scale = .6f; val move = 150f; val top = 100f
+        for (i in 0..100) {
+            val k = i / 100f
+            val nameBottom = top + move * k + h * (1f + (scale - 1f) * k)
+            assertTrue("at $k", nameBottom <= top + h + gap + FoldMath.push(k, move, h, scale, gap) + .01f)
+        }
+        assertEquals(0f, FoldMath.push(0f, move, h, scale, gap), 0f)
+    }
     @Test fun aSmallPhoneHasALowerHeader() {
         assertEquals(272f, FoldMath.header(320f), 0f); assertEquals(320f, FoldMath.header(390f), 0f)
     }

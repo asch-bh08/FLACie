@@ -28,6 +28,10 @@ object FoldMath {
         return if (chars > 34) (if (narrow) 20f else 22f) else if (chars > 22 || narrow) 26f else 30f
     }
 
+    /** How far the lines under the name go down at [k], so the name coming down (by [move] when folded, [height] tall, ending at [scale] of that)
+     *  is never drawn over them while they fade; [gap]: the room between the two at rest. */
+    fun push(k: Float, move: Float, height: Float, scale: Float, gap: Float): Float = maxOf(0f, k * (move - height * (1f - scale)) - gap)
+
     /** The shade over the cover as it becomes the bar. */
     fun shade(k: Float): Float = min(k, 1f) * .72f
 }

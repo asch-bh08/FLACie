@@ -7,7 +7,7 @@
   },
   {
    "name": "Told when a disk freezes, turns read-only, fills up or gives errors",
-   "web": null,
+   "web": "a real Linux disk filled, frozen and broken on GitHub: each told once in 2 to 5 min, its end once, on a pretend phone (run 53127515001). NOT INSTALLED yet: waits for the owner",
    "phone": "none: a server job; the phone only receives the message"
   },
   {
@@ -47,12 +47,12 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
+   "web": "Uptime Kuma, by its guides only: better at history pages and many senders, but silent when it dies itself; closed by the second watcher. One message per outage and a reminder, as there",
    "phone": "none: a server job; the phone only receives the message"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
+   "web": "a second watcher tells when the first dies and takes over, nothing twice: pair.test, also the real programs with the first killed; sign of life. NOT INSTALLED yet: waits for the owner",
    "phone": "none: a server job; the phone only receives the message"
   },
   {

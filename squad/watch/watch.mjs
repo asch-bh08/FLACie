@@ -3,13 +3,24 @@
 // Plain Node, no packages. Addresses, topics and tokens live in the config file outside the repo, never here: see README.md.
 //   node watch.mjs <config.json>          watch until stopped
 //   node watch.mjs <config.json> --once   one look, printed, nothing sent
+//   node watch.mjs <config.json> --say    one quiet test message through EVERY sender, to see that each one reaches the phone
 import fs from 'node:fs';
 import net from 'node:net';
 import { pathToFileURL } from 'node:url';
 
 const MIN = 60_000;
+const LIFE = { gone: 'it is gone: the system no longer sees it', 'read-only': 'it turned read-only: nothing can be saved', stuck: 'it is frozen: a small read never finished', failing: 'the system reports errors on it', slow: 'it is very slow' };
 
-/** One check: { ok, why }. `http`: any answer below 500 with the expected word; `disk`: the web app's own small write (/healthz/disk); `heard`: stations and playlists there (/healthz/heard); `tcp`: something listens at host:port. */
+/** The answer of disks.mjs on the server: three separate matters per disk, so that a full disk does not hide a dying one. What it cannot tell is left as it was. */
+export function parts(answer) {
+  return answer.disks.flatMap(d => [
+    { key: `${d.name}: life`, label: d.name, bad: 'is in trouble', good: 'is quiet again', afterMin: 2, ok: d.life === 'ok', skip: d.life !== 'ok' && !LIFE[d.life], why: (LIFE[d.life] ?? '') + (d.life === 'failing' && d.errors ? ` (${d.errors} in the last hour)` : '') },
+    { key: `${d.name}: space`, label: d.name, bad: 'is almost full', good: 'has room again', afterMin: 5, ok: d.space === 'ok', skip: d.space !== 'ok' && d.space !== 'full', why: `${d.freeGB} GB left` },
+    { key: `${d.name}: health`, label: d.name, bad: 'is wearing out', good: 'has a good health score again', afterMin: 0, ok: d.health?.state === 'ok', skip: d.health?.state !== 'ok' && d.health?.state !== 'failing', why: d.health?.why || 'its own health score is bad' },
+  ]);
+}
+
+/** One check: { ok, why }. `http`: any answer below 500 with the expected word; `disk`: the web app's own small write (/healthz/disk); `heard`: stations and playlists there (/healthz/heard); `disks`: the look at every disk by disks.mjs there; `tcp`: something listens at host:port. */
 export async function look(c, fetchIt = fetch) {
   const own = c.disk || c.heard;
   const ms = c.timeoutMs ?? 12_000;
@@ -21,7 +32,11 @@ export async function look(c, fetchIt = fetch) {
     });
   }
   try {
-    const r = await fetchIt(c.url, { signal: AbortSignal.timeout(ms), redirect: 'manual', headers: { 'user-agent': 'watch' } }), body = (await r.text()).slice(0, 2000);
+    const r = await fetchIt(c.url, { signal: AbortSignal.timeout(ms), redirect: 'manual', headers: { 'user-agent': 'watch', ...(c.token ? { authorization: `Bearer ${c.token}` } : {}) } }), body = (await r.text()).slice(0, c.disks ? 200_000 : 2000);
+    if (c.disks) {
+      if (r.status !== 200) return { ok: false, why: `it answers with error ${r.status}` };
+      try { const a = JSON.parse(body); return a.age > (c.staleSeconds ?? 300) ? { ok: false, why: 'it answers, but has stopped looking' } : { ok: true, why: '', parts: parts(a) }; } catch { return { ok: false, why: 'it answers, but not as it should' }; }
+    }
     if (own) {
       let a; try { a = JSON.parse(body); } catch { return { skip: true, why: `no answer of its own (${r.status})` }; }   // the web app itself is down or older: its own check says so
       if (typeof a?.state !== 'string') return { skip: true, why: 'no answer of its own' };
@@ -41,25 +56,28 @@ export function judge(checks, seen, state, now) {
   next.on ??= {};
   // this machine has no internet itself: it can say nothing about the others, and its clock on them starts again
   const own = checks.filter(c => c.self);
-  if (own.length && own.every(c => seen[c.name]?.ok === false)) { for (const s of Object.values(next.on)) if (!s.told) s.since = null; next.blind = true; return { state: next, say }; }
+  if (own.length && own.every(c => seen[c.name]?.ok === false)) { for (const s of Object.values(next.on)) { if (!s.told) s.since = null; s.okSince = null; } next.blind = true; return { state: next, say }; }
   next.blind = false;
   for (const c of checks.filter(c => !c.self)) {
     const r = seen[c.name], s = next.on[c.name] ??= { since: null, told: false };
-    if (!r || r.skip) { if (!s.told) s.since = null; continue; }
+    if (!r || r.skip) { if (!s.told) s.since = null; s.okSince = null; continue; }
     if (r.ok) {
-      if (s.told) say.push({ title: `${c.name} ${c.disk || c.heard ? 'is fine again' : 'is back'}`, message: `It took ${span(now - s.since)}.`, priority: 3, tags: ['white_check_mark'] });
+      // something that comes and goes is one trouble: it is over when it has stayed away for a while
+      s.okSince ??= now;
+      if (s.told && now - s.okSince < (c.calmMin ?? 0) * MIN) continue;
+      if (s.told) say.push({ title: `${c.label ?? c.name} ${c.good ?? (c.disk || c.heard ? 'is fine again' : 'is back')}`, message: `It took ${span(s.okSince - s.since)}.`, priority: 3, tags: ['white_check_mark'] });
       next.on[c.name] = { since: null, told: false };
       continue;
     }
-    s.since ??= now; s.why = r.why;
+    s.since ??= now; s.why = r.why; s.okSince = null;
     const parent = c.needs && seen[c.needs]?.ok === false;
     if (parent) continue;
     if (!s.told && now - s.since >= (c.afterMin ?? 2) * MIN) {
       s.told = true; s.last = now;
-      const quiet = checks.filter(k => k.needs === c.name).map(k => k.name);
-      say.push({ title: c.disk || c.heard ? `${c.name} is in trouble` : `${c.name} is down`, message: `${r.why[0].toUpperCase()}${r.why.slice(1)}, for ${span(now - s.since)}.${quiet.length ? ` With it: ${quiet.join(', ')}.` : ''}`, priority: 5, tags: ['rotating_light'] });
+      const quiet = checks.filter(k => k.needs === c.name && !k.label).map(k => k.name);
+      say.push({ title: `${c.label ?? c.name} ${c.bad ?? (c.disk || c.heard ? 'is in trouble' : 'is down')}`, message: `${r.why[0].toUpperCase()}${r.why.slice(1)}, for ${span(now - s.since)}.${quiet.length ? ` With it: ${quiet.join(', ')}.` : ''}`, priority: 5, tags: ['rotating_light'] });
     } else if (s.told && now - s.last >= (c.againHours ?? 6) * 60 * MIN) {
-      s.last = now; say.push({ title: `${c.name} is still ${c.disk || c.heard ? 'in trouble' : 'down'}`, message: `For ${span(now - s.since)} now.`, priority: 4, tags: ['rotating_light'] });
+      s.last = now; say.push({ title: `${c.label ?? c.name} ${c.bad?.replace('is ', 'is still ') ?? (c.disk || c.heard ? 'is still in trouble' : 'is still down')}`, message: `For ${span(now - s.since)} now.`, priority: 4, tags: ['rotating_light'] });
     }
   }
   return { state: next, say };
@@ -76,27 +94,54 @@ export async function send(m, to, fetchIt = fetch) {
   return null;
 }
 
+/** Every disk matter as a check of its own. Remembered, so that a look that does not answer leaves them as they were instead of forgetting or ending them. */
+export function spread(checks, seen, state) {
+  const known = { ...state.parts }, on = { ...state.on }, all = [...checks], saw = { ...seen };
+  for (const c of checks.filter(c => c.disks)) {
+    const fresh = seen[c.name]?.parts, was = known[c.name] ?? [];
+    if (fresh) { known[c.name] = fresh.map(({ ok, skip, why, ...p }) => p); for (const p of was) if (!fresh.some(f => f.key === p.key)) delete on[p.key]; }
+    for (const p of known[c.name] ?? []) { all.push({ ...p, name: p.key, needs: c.needs, calmMin: c.calmMin ?? 10, againHours: c.againHours ?? 24 }); saw[p.key] = fresh?.find(f => f.key === p.key) ?? { skip: true, why: '' }; }
+  }
+  return { checks: all, seen: saw, state: { ...state, parts: known, on } };
+}
+
+/** A sender that lives on a machine in trouble (`on`: that check's name) may take a message and never pass it on, so the ones elsewhere go first then. */
+export function order(to, checks, seen) {
+  const ill = t => t.on && checks.some(c => (c.name === t.on || c.needs === t.on) && seen[c.name]?.ok === false);
+  return [...to.filter(t => !ill(t)), ...to.filter(ill)];
+}
+
 /** One round: look at everything at once, judge, send what waits. */
 export async function round(cfg, state, { now = Date.now(), fetchIt = fetch, log = () => {} } = {}) {
-  const seen = Object.fromEntries(await Promise.all(cfg.checks.map(async c => [c.name, await look(c, fetchIt)])));
-  const j = judge(cfg.checks, seen, state, now); state = j.state;
+  const first = Object.fromEntries(await Promise.all(cfg.checks.map(async c => [c.name, await look(c, fetchIt)])));
+  const s = spread(cfg.checks, first, state), seen = s.seen, to = order(cfg.send, s.checks, seen);
+  const j = judge(s.checks, seen, s.state, now); state = j.state;
   state.out = [...(state.out ?? []), ...j.say.map(m => ({ ...m, at: now }))].slice(-20);
   for (const m of j.say) log(`${m.title}: ${m.message}`);
   while (state.out.length) {
     const { at, ...m } = state.out[0];
     if (now - at >= 2 * MIN) m.message += ` (Sent late: this was ${span(now - at)} ago.)`;
-    const by = await send(m, cfg.send, fetchIt);
+    const by = await send(m, to, fetchIt);
     if (!by) { log(`not sent yet: ${m.title}`); break; }
     log(`sent by ${by}: ${m.title}`); state.out.shift();
   }
   return { state, seen };
 }
 
+/** Through every sender, not only the first: the spare one is otherwise never seen working before it is needed. */
+export async function sayTest(to, fetchIt = fetch) {
+  const out = [];
+  for (const t of to) out.push({ name: t.name, on: t.on, ok: !!await send({ title: 'A test of the alerts', message: `Nothing is wrong. Sent by ${t.name}.`, priority: 2 }, [t], fetchIt) });
+  return out;
+}
+
 async function main() {
   const [file, flag] = process.argv.slice(2);
-  if (!file) { console.error('use: node watch.mjs <config.json> [--once]'); process.exit(2); }
+  if (!file) { console.error('use: node watch.mjs <config.json> [--once | --say]'); process.exit(2); }
   const cfg = JSON.parse(fs.readFileSync(file, 'utf8')), stateFile = cfg.state ?? `${file}.state`, log = s => console.log(s);
-  if (flag === '--once') { for (const c of cfg.checks) { const r = await look(c); log(`${c.name}: ${r.ok ? 'fine' : r.skip ? 'cannot tell' : 'NOT FINE'} ${r.why ?? ''}`); } return; }
+  if (!cfg.send?.some(t => !t.on)) log('Careful: every sender is on a watched machine (`on`); add one elsewhere.');
+  if (flag === '--say') { for (const t of await sayTest(cfg.send)) log(`${t.name}: ${t.ok ? 'taken' : 'NOT TAKEN'}`); return; }
+  if (flag === '--once') { for (const c of cfg.checks) { const r = await look(c); for (const p of r.parts ?? []) log(`  ${p.key}: ${p.ok ? 'fine' : p.skip ? 'cannot tell' : `NOT FINE ${p.why}`}`); log(`${c.name}: ${r.ok ? 'fine' : r.skip ? 'cannot tell' : 'NOT FINE'} ${r.why ?? ''}`); } return; }
   let state = {}; try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { /* the first start */ }
   const save = () => { const t = stateFile + '.tmp'; fs.writeFileSync(t, JSON.stringify(state), { mode: 0o600 }); fs.renameSync(t, stateFile); };
   for (let was = '';;) {

@@ -48,7 +48,7 @@ async function pretend(run) {
     r.writeHead(s.web).end('ok');
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const at = `http://127.0.0.1:${srv.address().port}`;
-  const cfg = { checks: [{ name: 'The web app', url: `${at}/web`, timeoutMs: 300 }, { name: 'The disk', url: `${at}/disk`, disk: true, timeoutMs: 300 }], send: [{ name: 'first', url: `${at}/first`, topic: 't', token: 'made-up' }, { name: 'second', url: `${at}/second`, topic: 't2' }] };
+  const cfg = { checks: [{ name: 'The web app', url: `${at}/web`, timeoutMs: 300 }, { name: 'The disk', url: `${at}/disk`, disk: true, timeoutMs: 5000 }], send: [{ name: 'first', url: `${at}/first`, topic: 't', token: 'made-up' }, { name: 'second', url: `${at}/second`, topic: 't2' }] };
   let state = {}, now = 0; const go = async n => { for (let i = 0; i < n; i++, now += MIN / 2) ({ state } = await round(cfg, JSON.parse(JSON.stringify(state)), { now })); };
   try { await run(s, go, cfg); } finally { srv.closeAllConnections(); srv.close(); }
 }

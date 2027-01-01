@@ -1,0 +1,19 @@
+# Template: copy to /etc/systemd/system/flacie-disks.service. Root, because a disk's health score and a direct read need it; fenced in so that it can only read.
+[Unit]
+Description=Says how this machine's disks are, to the watcher on another machine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node --max-old-space-size=48 /opt/flacie-disks/disks.mjs /opt/flacie-disks/config.json
+Restart=always
+RestartSec=10
+MemoryMax=120M
+ProtectSystem=strict
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# a command that hangs in a frozen disk cannot be ended: do not wait for it
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

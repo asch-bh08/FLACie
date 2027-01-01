@@ -406,6 +406,7 @@ public sealed partial class PlayerState(IJSRuntime js, IPlayerOutput? output = n
         if (startAt <= 0) startAt = ResumeFor(t);   // a long item (audiobook, podcast, long mix) starts where it was left
         // (before the song is asked for: a player opened with the press must not show the time of the song before)
         Position = startAt; Duration = t.DurationMs / 1000.0;
+        if (LiveRadio.IsLive(t)) await LoadCushionAsync();
         // a tap-to-ear song (not in the library yet) carries its stream address as its path
         await audio.LoadAsync(self, t, StreamLabel.IsDirect(t) ? LiveRadio.IsLive(t) ? t.Path + "?p=" + LiveKey : t.Path : "/stream?p=" + Uri.EscapeDataString(t.Path), t.Title, t.Artist, t.Album,
             t.ArtKey is null ? null : "/art/" + Uri.EscapeDataString(CoverOverrides.Map(t.ArtKey)!) + "?v=3", autoplay, t.DurationMs / 1000.0, startAt, PrefetchUrl());
@@ -799,9 +800,24 @@ public sealed partial class PlayerState(IJSRuntime js, IPlayerOutput? output = n
     public Track? Air { get; private set; }
     public void SetAir(Track? song) { if (song?.Title == Air?.Title && song?.Artist == Air?.Artist && song?.ArtKey == Air?.ArtKey) return; Air = song; Changed?.Invoke(); }
     /// <summary>The browser ran out of live sound: written to the server's log, so a drop can be told from a station that stopped (owner, 17 Dec, 1z8).</summary>
-    [JSInvokable] public void OnLiveDry(double at) => RetroHost.LiveDry?.Invoke(Current?.Title ?? "", at, LiveBehind);
-    [JSInvokable] public void OnLiveBehind(double secs) => LiveBehind = secs is >= 0 and < 600 ? secs : 0;
-    [JSInvokable] public void OnState(bool playing) { Playing = playing; if (playing) { SleepRanOut(); ProblemOver?.Invoke(AwaySays); } PlayTick(); Changed?.Invoke(); }
+    [JSInvokable] public void OnLiveDry(double at) { RetroHost.LiveDry?.Invoke(Current?.Title ?? "", at, LiveBehind); if (cushion.HeldUp()) KeepCushion(); }
+    // (said twice a second while a station plays: a longer wait for it is the line, or the sound, being held up)
+    [JSInvokable] public void OnLiveBehind(double secs) { LiveBehind = secs is >= 0 and < 600 ? secs : 0; if (cushion.Came(Environment.TickCount64 / 1000.0)) KeepCushion(); }
+    // how near its live moment this browser's line lets a station be played (1w7), remembered in the browser
+    LiveCushion cushion = new(); bool cushionLoaded;
+    async Task LoadCushionAsync()
+    {
+        cushion.Rest(); if (cushionLoaded) return;
+        cushionLoaded = true;
+        try { cushion = LiveCushion.Decode(await js.InvokeAsync<string?>("flacie.unstash", "flacie.cushion")); } catch (Exception) { }
+        RetroHost.LiveKeep?.Invoke(LiveKey, cushion.Keep);
+    }
+    void KeepCushion()
+    {
+        RetroHost.LiveKeep?.Invoke(LiveKey, cushion.Keep);
+        _ = js.InvokeVoidAsync("flacie.stash", "flacie.cushion", cushion.Encode()).AsTask().ContinueWith(x => _ = x.Exception);
+    }
+    [JSInvokable] public void OnState(bool playing) { Playing = playing; if (!playing) cushion.Rest(); if (playing) { SleepRanOut(); ProblemOver?.Invoke(AwaySays); } PlayTick(); Changed?.Invoke(); }
     /// <summary>Said after a restart that stopped the music (4j6). Gone as soon as it plays: "press play" is not left standing once it was pressed.</summary>
     public const string AwaySays = "FLACie was away for a moment. Press play to go on.";
     const string SlowSays = "Weak signal: waiting for the music";

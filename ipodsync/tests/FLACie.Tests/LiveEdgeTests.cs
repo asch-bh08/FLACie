@@ -41,6 +41,18 @@ public class LiveEdgeTests
         st.Send(f(9)); var n = await s.Next; Assert.Equal(f(9), s.Buffer[..n]);
     }
 
+    [Theory, InlineData(5.5), InlineData(7.5)]
+    public async Task A_calm_line_gets_less_of_it_and_the_words_keep_their_place(double keep)
+    {
+        // the sound heard at second p is the station's second (15 - keep) + p, whatever was kept: what a word's place is counted from (Dropped) moves with it
+        var st = new Station(); var burst = Sound(Mp3, 15); st.Send(burst);
+        var s = await LiveEdge.JoinAsync(st, PerSec, default, keep: keep);
+        Assert.InRange(s.Sound.Length / PerSec, keep - 0.1, keep + 0.1); Assert.Equal(burst[(int)s.Dropped..], s.Sound);
+        var line = new LiveTimeline(); const double named = 12; line.Add("StreamTitle='X - Y';", 0); line.Add("StreamTitle='A - B';", named - s.Dropped / PerSec);
+        var heard = named - s.Dropped / PerSec;
+        Assert.Equal("A - B", line.Heard(heard + 0.1)?.Raw); Assert.NotEqual("A - B", line.Heard(heard - 0.5)?.Raw);
+    }
+
     [Fact]
     public async Task A_station_that_gives_little_at_the_start_is_passed_on_whole()
     {

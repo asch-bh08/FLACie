@@ -3,6 +3,7 @@ import { signIn } from './sharp-helpers';
 import { setupDone } from './setup-done';
 
 // 4m6 (26 Dec): Home's random picks stood 55 px apart with covers of 92 px, smaller than their columns, so names wrapped although there was room; and the small line hung at
+// (a pick of four small covers counts as one cover: its first small one is half as wide, 1 Jan)
 // the foot of its row, a line away from a short name. Covers fill their columns with the same small gap everywhere, and the line is right under its own name.
 test('the random picks stand evenly: covers as wide as their column, the line right under the name', async ({ page }) => {
   test.setTimeout(180_000);
@@ -15,13 +16,11 @@ test('the random picks stand evenly: covers as wide as their column, the line ri
       await page.setViewportSize({ width: w, height: h }); await page.mouse.move(2, 2); await page.waitForTimeout(900);
       const m = await page.evaluate(() => {
         for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().iterations !== Infinity) try { a.finish(); } catch { }
-        // (the whole picture: a pick of four covers has four .cover inside it, and its first quarter was measured, 1 Jan)
-        const art = (t: Element) => t.firstElementChild!;
         const tiles = ([...document.querySelectorAll('.htri-tile')] as HTMLElement[]).filter((e) => e.offsetParent), box = (e: Element) => e.getBoundingClientRect(), rows = new Map<number, DOMRect[]>();
-        for (const t of tiles) { const r = box(art(t)), k = Math.round(r.top); rows.set(k, [...(rows.get(k) ?? []), r]); }
+        for (const t of tiles) { const r = box(t.querySelector('.lib-mosaic, .cover')!), k = Math.round(r.top); rows.set(k, [...(rows.get(k) ?? []), r]); }
         const between = [...rows.values()].flatMap((r) => r.slice(1).map((x, i) => Math.round(x.left - r[i].right)));
         const under = tiles.map((t) => Math.round(box(t.querySelector('.htri-tile-line')!).top - box(t.querySelector('.htri-tile-title')!).bottom)), g = document.querySelector('.htri-tiles')!;
-        const ys = [...rows.keys()].sort((a, b) => a - b), foot = (y: number) => Math.max(...tiles.filter((t) => Math.abs(Math.round(box(art(t)).top) - y) < 2).map((t) => box(t).bottom));
+        const ys = [...rows.keys()].sort((a, b) => a - b), foot = (y: number) => Math.max(...tiles.filter((t) => Math.abs(Math.round(box(t.querySelector('.lib-mosaic, .cover')!).top) - y) < 2).map((t) => box(t).bottom));
         return { all: document.querySelectorAll('.htri-tile').length, n: tiles.length, rows: ys.length, cover: Math.round(rows.get(ys[0])![0].width), between: [Math.min(...between), Math.max(...between)], under: [Math.min(...under), Math.max(...under)], down: ys.slice(1).map((y, i) => Math.round(y - foot(ys[i]))), wide: g.scrollWidth - g.clientWidth };
       });
       console.log(`${deal} ${w}x${h}`, JSON.stringify(m));

@@ -120,7 +120,8 @@ if (m) { tapNode(m); await sleep(1500); check('a tap pauses', !playing()); tapNo
   sh('wm size reset'); sh('wm density reset'); sh('settings put system font_scale 1'); check(`${n} changes of size and the app never stopped`, !bad, `${bad} times`); process.exit(ok ? 0 : 1); } }
 // Show all lengthens the list in place; further down the half circle is a small row of covers, whose middle one goes back up (4y8)
 // (two taps may have dealt a list of two songs, which rightly has no Show all: another one of the half circle first)
-for (let k = 0; k < 4; k++) { const v = await look(), b = big(v); if (all(v) || !b) break; const t = ring(v, b)[k]; if (t) { tapNode(t); await sleep(2500); } }
+const whole = async () => { for (let k = 0; k < 4; k++) { const v = await look(), b = big(v); if (all(v) || !b) break; const t = ring(v, b)[k]; if (t) { tapNode(t); await sleep(2500); } } };
+await whole();
 { const l = all(await look()); if (l) tapNode(l); await sleep(2500); let s = await look(); pic('list'); check('Show all makes the list whole in place', label(all(s) ?? {}) === 'Show less' && !!by(s, 'Shuffle') && !by(s, 'Up next'));
   drag(500, 1700, 500, 500); await sleep(800); drag(500, 1700, 500, 700); await sleep(2000); s = await look(); pic('list-down'); const up = s.find((x) => /^Back up to /.test(label(x))); check('further down the covers stand small on top', !!up && up.cy < 400, up ? label(up) : 'none');
   // another one of the row: its name heads the list, under the row and not behind it (31 Dec)
@@ -130,12 +131,14 @@ for (let k = 0; k < 4; k++) { const v = await look(), b = big(v); if (all(v) || 
   if (next) { const name = label(next); tapNode(next); await sleep(2500); s = await look(); pic('list-next'); back = s.find((x) => /^Back up to /.test(label(x))); const head = back && s.find((x) => label(x) === name && x.cy > back.cy + 30);
     check('one picked in the row: its name stands under the row', !!head && head.cy - head.h / 2 >= back.cy + back.h / 2, head ? `${Math.round(head.cy - head.h / 2 - back.cy - back.h / 2)} px under it` : `${name}: not seen`); } else check('one picked in the row: its name stands under the row', false, 'no other cover in the row');
     { const k = listOf(next); if (k < 0) console.log(`(no whole playlist in the row to tell its songs by: ${name})`); else { const own = new Set(Array.from({ length: 12 }, (_, i) => items[(40 + k * 13 + i * 3) % items.length].Name)), every = new Set(items.map((x) => x.Name));
-      const foot = back ? back.cy + back.h / 2 : 0, titles = s.filter((x) => every.has(x.text) && x.cy > foot).sort((a, z) => a.cy - z.cy).map((x) => x.text);
+      const foot = back ? back.cy + back.h / 2 : 0, bar = s.find((x) => /Open Now Playing$/.test(x.desc || '') && x.cy > foot);   // (the player bar says a song too: what plays, not the list's)
+      const titles = s.filter((x) => every.has(x.text) && x.cy > foot && (!bar || x.cy < bar.y1)).sort((a, z) => a.cy - z.cy).map((x) => x.text);
       check(`one picked in the row: the songs under its name are ${LISTS[k]}'s`, titles.length >= 2 && titles.every((t) => own.has(t)), titles.join(' | ')); } }
   if (back) tapNode(back); await sleep(2500); s = await look(); check('the middle one goes back up', !!big(s)); const less = all(s); if (less) tapNode(less); await sleep(1500); check('Show less makes it short again', /^Show all \d+$/.test(label(all(await look()) ?? {}))); }
 // a pick from the row comes to the middle
 { u = await look(); const r = by(u, 'Random picks'), p = r && u.find((x) => /^(Album|Playlist|Mood|Mix|Artist mix|Quick pick|Radio station): /.test(x.desc || '') && !/, [012] songs?$/.test(x.desc) && x.cy > r.cy); if (p) { tapNode(p); await sleep(3000); const name = p.desc.replace(/^[^:]+: /, '').split(',')[0]; const n = big(await look()); pic('picked'); check('a pick from the row is on the big cover', (n?.desc || '').includes(name), `${p.desc} -> ${n?.desc}`); } else check('a pick from the row is on the big cover', false, 'no pick seen'); }
 
+await whole();   // (the pick of the row may be a list of two songs as well: the sizes are measured with Show all there)
 for (const [size, dens, scale, name] of [['1080x2400', 480, 1, '360x800'], ['720x1280', 360, 1, '320-wide'], ['1080x2400', 420, 1.5, 'big-text'], ['1812x2176', 420, 1, 'unfolded']]) {
   sh(`wm size ${size}`); sh(`wm density ${dens}`); sh(`settings put system font_scale ${scale}`); await sleep(5000); for (let i = 0; i < 3; i++) drag(300, 500, 300, 1100); await sleep(1500);
   let v = await look(); if (!by(v, 'Shuffle')) { drag(300, 800, 300, 560); await sleep(1500); v = await look(); }   // (a small phone: the two buttons stand under the bar until the page is moved a little)

@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "An animated walk through FLACie, drawn in the app's own style",
+   "web": "squad/demo: 8 moving scenes, each picture looked at",
+   "phone": "none: one page for both, at phone and PC size"
+  },
+  {
+   "name": "Every feature in a list, by category, kept right by a test",
+   "web": "squad/demo/features.test.mjs: 133 features in 17 categories, each once, the page reads the same list",
+   "phone": "none: the same page"
+  },
+  {
+   "name": "Both open from the squad website",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "320, 390, 820, 844x390, 1440 and 2560 wide on 1 January: nothing beside the page, no error",
+   "phone": "320, 390, 820, 844x390, 1440 and 2560 wide on 1 January: nothing beside the page, no error"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Seen at phone, tablet and PC size; new, so there is no before",
+   "phone": "Seen at phone, tablet and PC size; new, so there is no before"
+  }
+ ]
+}

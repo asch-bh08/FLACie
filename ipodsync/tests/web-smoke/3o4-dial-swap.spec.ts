@@ -47,6 +47,9 @@ for (const [w, h] of [[320, 640], [390, 844], [1440, 900]] as const) {
     if (await stage.locator('.odial-item').count() < 3) await page.locator('.htri-tabs:visible [role=tab]', { hasText: 'Quick picks' }).click();
     await expect.poll(() => stage.locator('.odial-item').count(), { timeout: 15_000 }).toBeGreaterThan(2);
     await page.waitForTimeout(1500);
+    // (one playlist, left behind by another test, is a circle of one cover, which has nothing to turn: then the tab with more of them, 1 Jan)
+    for (const tab of ['Quick picks', 'Radio']) { if (await stage.locator('.odial-item').count() >= 5) break; await page.locator('.htri-tabs [role=tab]', { hasText: tab }).click(); await page.waitForTimeout(1500); }
+    expect(await stage.locator('.odial-item').count()).toBeGreaterThanOrEqual(5);
     await stage.scrollIntoViewIfNeeded();
     const box = (await stage.boundingBox())!;
     const dial = () => stage.evaluate((el: any) => ({ p: el._odial.p as number, cx: el._odial.cx as number, cy: el._odial.cy as number, R: el._odial.rx as number, cd: el._odial.cd as number }));

@@ -764,7 +764,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             if (fit.chips && !live && station == null) DownloadTagLine(t, size = 13f, showNew = false)
             // the signal's chip takes the quality's place, not Jellyfin's mark: it stands after the chip wherever the quality's row would be (4j3)
             val mark = p.main.value.takeIf { t.source == com.ipodemu.library.TrackSource.JELLYFIN && !live && !(chips && (said != null || away)) && (fit.label && station == null || wide) }
-            // (under an ad break's chip it stands 4 dp higher: its taps reached over Previous on a short phone, 1 Jan; on its side it would squeeze the row of buttons)
+            // (under an ad break's chip it stands 4 dp higher: its taps reached over Previous on a short phone, 1 Jan; not on a phone on its side, where those 4 dp came off the lower buttons)
             SignalWithSource(snap, mark, p.tone.value, Modifier.padding(bottom = if (away && fit.layout == NowPlayingFit.Layout.STACKED) 4.dp else 0.dp), size = 13f)
         }
         val heartShape = RoundedCornerShape(Kit.rButtonSmall)

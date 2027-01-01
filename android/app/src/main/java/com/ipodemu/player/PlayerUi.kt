@@ -713,6 +713,8 @@ fun TrackRow(
     showMenu: Boolean = true,
     /** a list that never says where a song comes from: only the library's own songs have a label (a radio mix, as on the web) */
     plain: Boolean = false,
+    /** the album whose page the row stands on: its name is not said again under every song (as on the web) */
+    onAlbum: String? = null,
 ) {
     val app = LocalApp.current
     val sc = LocalScheme.current
@@ -819,7 +821,7 @@ fun TrackRow(
             // too long for the row even a little smaller: the album goes whole and the artist stays (owner, 7 Dec: artist names were cut with "…")
             // (asked again when the row gets another width: a phone unfolded or turned kept the album away from the rows it had shown small, 23 Dec)
             var dropAlbum by remember(t.path, kind, rowWidth, cfg.fontScale) { mutableStateOf(false) }
-            val sub = remember(t.artist, t.album, kind, dropAlbum) { NoCut.songLine(kind, t.artist, t.album, dropAlbum) }
+            val sub = remember(t.artist, t.album, kind, dropAlbum, onAlbum) { NoCut.songLine(kind, t.artist, t.album, dropAlbum || t.album == onAlbum) }
             val tooLong = remember(t.path, kind, rowWidth, cfg.fontScale) { { dropAlbum = true } }
             val subInk = if (hi) Color(0xDDFFFFFF) else sc.onBgDim
             if (label != null && under) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1942,10 +1944,12 @@ fun SongList(
     androidx.activity.compose.BackHandler(enabled = chosen != null) { chosen = null }
     // the first rows rise in one after another as the list opens (the web's j-row), and just appear when scrolled to later
     val entrance = rememberEntrance()
+    val albumPage = numbered && LocalQuietCloud.current
+    val pageAlbum = remember(tracks, albumPage) { if (albumPage) tracks.groupingBy { it.album }.eachCount().maxByOrNull { it.value }?.key?.takeIf { it.isNotEmpty() } else null }
     val row: @Composable (Int, Track) -> Unit = { i, t ->
         val c = chosen
         Box((if (LocalFullPage.current) Modifier.landsSong(entrance, i) else Modifier.entranceRise(entrance, i, cascade)).tipsIn(i)) {
-        TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
+        TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, onAlbum = pageAlbum, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
             val (after, at) = com.ipodemu.library.AutoplaySpread.pressed(tracks, i, found = !nav.playMade)
             app.player.play(after, at, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second, pressed = true)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
@@ -2774,7 +2778,7 @@ private fun CatalogSongPage(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerS
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "head") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // on its side the cover leaves Download on the first screen (DetailFit); the whole title, up to three lines
+                    // on its side the cover leaves Play on the first screen (DetailFit); the whole title, up to three lines
                     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
                     RemoteArtImage(s.artUrl, Modifier.cappedWidth(.8f, DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat(), 340f).dp).aspectRatio(1f), corner = 18.dp)
                     KitTxt(s.title, KitStyle.SECTION, ipod = 22f, modifier = Modifier.padding(top = 12.dp), color = sc.onBg, weight = FontWeight.Bold, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
@@ -2786,9 +2790,9 @@ private fun CatalogSongPage(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerS
                         when {
                             owned != null -> GlossPill("Play", { app.player.play(listOf(owned), 0, null, from = "search") }, primary = true, height = 40.dp)
                             busy -> KitTxt(com.ipodemu.library.DownloadTags.runningText(com.ipodemu.library.DownloadTags.stageText(status!!.stage, status.message)), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
-                            else -> GlossPill(if (status?.stage == DownloadStage.FAILED) "Try again" else "Download", {
+                            else -> GlossPill(if (status?.stage == DownloadStage.FAILED) "Try again" else "Play", {   // a song from online is just a song
                                 app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…")
-                            }, icon = Glyph.DOWNLOADED, primary = true, height = 40.dp)
+                            }, primary = true, height = 40.dp)
                         }
                     }
                 }
@@ -4035,7 +4039,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     if (com.ipodemu.library.SearchLayout.Section.ALBUMS !in order) item { SectionHeader("Albums") }
                     item(key = "walbums") {
                         // the row keeps its scroll offset by item key; it snaps back to the start whenever the first album changes (so no card is clipped)
-                        SideRow(state = albumRowState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SideRow(if (com.ipodemu.library.SearchLayout.Section.ALBUMS in order) Modifier.padding(top = 16.dp) else Modifier, state = albumRowState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(w.albums, key = { it.id }) { a ->
                                 val owned = ownedAlbums[ownedAlbumKey(a.artist, a.cleanTitle)]
                                 AlbumCard(a, owned != null, dl[app.library.albumKey(a)],

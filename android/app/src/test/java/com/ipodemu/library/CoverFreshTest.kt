@@ -21,6 +21,14 @@ class CoverFreshTest {
         assertSame(saved, CoverVetting.fresh(saved, t("itabc")))
         assertSame(saved, CoverVetting.fresh(saved, null))
     }
+    /** 1 Jan: Home's list is on screen before the saved library's covers are judged, and kept the picture from the file for good. */
+    @Test fun aListOnScreenFollowsTheLibrary() {
+        val file = t("jf5b1f814986dac358a49fdda528d0b42d"); val other = t("itsame").copy(path = "/storage/x.flac", source = TrackSource.LOCAL)
+        val shown = listOf(file, other)
+        assertEquals(listOf("exright", "itsame"), CoverVetting.fresh(shown) { it.copy(artKey = "exright") }.map { it.artKey })
+        assertSame(shown, CoverVetting.fresh(shown) { it })
+        assertSame(shown, CoverVetting.fresh(shown) { null })
+    }
     @Test fun theLibrarysArtistWinsToo() {
         val saved = t("itabc").copy(artist = "Wham!")
         assertEquals("George Michael", CoverVetting.fresh(saved, t("itabc")).artist)

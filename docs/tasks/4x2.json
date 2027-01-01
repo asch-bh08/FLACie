@@ -3,7 +3,7 @@
   {
    "name": "Lyrics without times move with the song and light up a line",
    "web": "4x2-lyrics-follow.spec.ts passed in run 53024824334, red with the repair off (52984244358): the lines stay timed and light up when few words or none were heard",
-   "phone": "The repair is the server's answer, which the phone shows too: LyricsWrongTimingTest.checked_or_unchecked_timing_shows_timed, LyricsTimingTest"
+   "phone": "Owner's phone, trial build of 1 Jan 07:52: Let the Dream Come True, which has no times of its own, lights the sung line at 0:31, 0:52 and 1:09 and moves on"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -13,7 +13,8 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "31 Dec: before plain lines, none lit; after a lit line at 320, 390 and 1440 wide",
-   "phone": null
+   "phone": "Three pictures of the same song while it plays; before, the words stood still"
   }
- ]
+ ],
+ "done": true
 }

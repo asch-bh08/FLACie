@@ -15,7 +15,7 @@ object LyricsTiming {
 
     /** Whether these words have times that can be moved by hand: not plain ones, and not lines the song was heard not to follow (they show as plain words, and
      *  the web's menu has no "Lyrics timing" for them either; 23 Dec, 3z5). */
-    fun movable(l: Lyrics?, x: LyricsProvider.ServerTiming?): Boolean = l?.synced == true && (x?.lines != null || showTimed(true, x?.wrong == true))
+    fun movable(l: Lyrics?, x: LyricsProvider.ServerTiming?): Boolean = l != null && (x?.lines != null || showTimed(l.synced, x?.wrong == true))
 
     /** One press of "Lyrics early" / "Lyrics late". */
     const val NUDGE_STEP_MS = 100L

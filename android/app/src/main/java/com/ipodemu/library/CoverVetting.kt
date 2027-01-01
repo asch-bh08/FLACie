@@ -130,6 +130,13 @@ object CoverVetting {
         // the names too: a queue saved before showed the album artist as the song's (Careless Whisper as Wham!, owner 2 Nov)
         else saved.copy(artKey = library.artKey, artist = library.artist, albumArtist = library.albumArtist)
 
+    /** A list on screen, each song [fresh]; the list itself when nothing changed. */
+    fun fresh(shown: List<Track>, library: (Track) -> Track?): List<Track> {
+        var changed = false
+        val now = shown.map { t -> if (t.source != TrackSource.JELLYFIN) t else fresh(t, library(t)).also { if (it !== t) changed = true } }
+        return if (changed) now else shown
+    }
+
     /** The catalog cover of the song itself (its own artist and title), for a song in a playlist folder: its album tag is often a compilation's, and the
      *  album lookup showed a Wham! hits cover for George Michael's Careless Whisper (owner, 2 Nov). */
     // (also when the songs sharing the picture name several albums: on the phone the file path may be missing, and the album lookup showed Wham! again)

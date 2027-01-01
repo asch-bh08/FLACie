@@ -209,7 +209,9 @@ private fun openOf(tile: HomeTop.Tile, nav: PlayerNav): (() -> Unit)? {
 @Composable
 private fun PickedView(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spins: Boolean, page: (() -> Unit)?, wide: Boolean, open: Boolean, onOpen: (Boolean) -> Unit, back: (() -> Unit)?) {
     val app = LocalApp.current
-    val all = remember(tile.key, tile.sub) { try { tile.songs().let { l -> if (tile.start != null) com.ipodemu.library.AutoplaySpread.pressed(l, HomeTop.startIndex(tile, l)).let { (songs, at) -> com.ipodemu.playback.QueueEdit.pressedFirst(songs, at) } else l } } catch (_: Exception) { emptyList() } }
+    val taken = remember(tile.key, tile.sub) { try { tile.songs().let { l -> if (tile.start != null) com.ipodemu.library.AutoplaySpread.pressed(l, HomeTop.startIndex(tile, l)).let { (songs, at) -> com.ipodemu.playback.QueueEdit.pressedFirst(songs, at) } else l } } catch (_: Exception) { emptyList() } }
+    // the saved library is on screen before its covers are judged: the same songs in the same order, as the library has them now (a stand-in picture from the file stayed for good, 1 Jan)
+    val all = remember(taken, LocalLibRev.current) { com.ipodemu.library.CoverVetting.fresh(taken) { t -> com.ipodemu.library.JellyfinPaths.idOf(t.path)?.let { app.library.jellyfinTrack(it) } } }
     val start = { i: Int -> pressSong(app, all, i, tile.title, found = !tile.key.startsWith("pl:") && !tile.fromDial) }
     PickedHead(tile, all, spins, wide, open, onOpen)
     // a song's own card starts at that song: the two lines are the ones a tap on the cover plays

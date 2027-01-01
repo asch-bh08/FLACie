@@ -1586,7 +1586,8 @@ internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             // lyrics timed for another version, lined up to this one by ear on the server (3l3): shown as they are
             var fitted by remember(t.path) { mutableStateOf<List<com.ipodemu.library.LyricLine>?>(kept?.lines) }
             LaunchedEffect(t.path, s.lyrics) {
-                if (live || !s.lyrics.synced) return@LaunchedEffect
+                // words without times too: the server hears when they are sung, and they move and light up as on the web (4x2)
+                if (live) return@LaunchedEffect
                 repeat(16) { n ->
                     val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.refreshTiming(t, s.lyrics) }
                     if (o != null) { auto = o.offsetMs; linedUp = o.linedUp; wrongTiming = o.wrong; fitted = o.lines

@@ -75,9 +75,11 @@ class ListLabelTest {
                     fun count(c: Int) = (y0..y1).sumOf { y -> (x0..x1).count { x -> near(b.getPixel(x, y), c, 24) } }
                     assertEquals("$name, $page: \"$words\" in gold", isGold, count(gold) > 8)
                     assertEquals("$name, $page: \"$words\" in blue", isBlue, count(blue) > 8)
-                    // (a box would fill the label's own corners and end just outside them)
-                    val out = b.getPixel((r.left - 12).toInt().coerceAtLeast(0), y0)
-                    val filled = listOf(x0 to y0, x1 to y0, x0 to y1, x1 to y1).filter { (x, y) -> !near(b.getPixel(x, y), out, 10) }   // one alone is a letter's own edge (big text)
+                    // (a box would fill the label's own corners and end just outside them; beside each corner at its own height: the page's tint runs down the page, and near its foot that alone was taken for a box)
+                    val filled = listOf(x0 to y0, x1 to y0, x0 to y1, x1 to y1).filter { (x, y) ->
+                        val beside = if (x == x0) (r.left - 12).toInt().coerceAtLeast(0) else (r.right + 12).toInt().coerceAtMost(v.width - 1)
+                        !near(b.getPixel(x, y), b.getPixel(beside, y), 10)
+                    }   // one alone is a letter's own edge (big text)
                     assertTrue("$name, $page: a box behind \"$words\" at $filled", filled.size < 3)
                 }
             }

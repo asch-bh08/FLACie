@@ -122,14 +122,16 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     @OptIn(UnstableApi::class)
     private val bandwidth = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(ctx).build()
     @OptIn(UnstableApi::class)
+    private val lineMeter = LineMeter(bandwidth)
+    @OptIn(UnstableApi::class)
     private val upstream = DefaultDataSource.Factory(ctx, MultiServerDataSourceFactory(prefs)).setTransferListener(object : androidx.media3.datasource.TransferListener {
-        override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { if (isNetwork) tapStep(TapClock.Step.OPEN, true); bandwidth.onTransferInitializing(source, dataSpec, isNetwork) }
-        override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { if (isNetwork) tapStep(TapClock.Step.ANSWER, true); bandwidth.onTransferStart(source, dataSpec, isNetwork) }
+        override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { if (isNetwork) tapStep(TapClock.Step.OPEN, true); lineMeter.onTransferInitializing(source, dataSpec, isNetwork) }
+        override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) { if (isNetwork) tapStep(TapClock.Step.ANSWER, true); lineMeter.onTransferStart(source, dataSpec, isNetwork) }
         override fun onBytesTransferred(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
-            if (isNetwork) { measuredBytes.addAndGet(bytesTransferred.toLong()); signalMeter.bytes(); tapStep(TapClock.Step.BYTES, true) }
-            bandwidth.onBytesTransferred(source, dataSpec, isNetwork, bytesTransferred)
+            if (isNetwork) { if (lineMeter.measures(source)) measuredBytes.addAndGet(bytesTransferred.toLong()); signalMeter.bytes(); tapStep(TapClock.Step.BYTES, true) }
+            lineMeter.onBytesTransferred(source, dataSpec, isNetwork, bytesTransferred)
         }
-        override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = bandwidth.onTransferEnd(source, dataSpec, isNetwork)
+        override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = lineMeter.onTransferEnd(source, dataSpec, isNetwork)
     })
     /** Where the time from a press to the sound goes ([TapClock]): in logcat, and for FLACie Web beside the playback problems, as the phone plays
      *  straight from Jellyfin and the server never sees its presses (4w9). */

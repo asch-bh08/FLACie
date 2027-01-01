@@ -3,27 +3,27 @@
   {
    "name": "A machine that never had FLACie gets it running with one file and its own Jellyfin",
    "web": "Clean install at GitHub, run 53099804928 (1 Jan), an empty Ubuntu machine with a fresh Jellyfin: one compose file, sign in and play, the position moves",
-   "phone": null
+   "phone": "none: the server's own install; the phone app signs in to it as to any FLACie server"
   },
   {
    "name": "Each extra is off until it is named, and the app says nothing of it then",
    "web": "Clean install at GitHub, run 53099804928 (1 Jan), an empty Ubuntu machine with a fresh Jellyfin: no Hum it, no Make a version, no downloads; the DJ and the Dashboard say what is not set up",
-   "phone": null
+   "phone": "none: the server's own install; the phone app signs in to it as to any FLACie server"
   },
   {
    "name": "Each extra starts from the same file, with the guide saying what it needs",
    "web": "Clean install at GitHub, run 53099804928 (1 Jan), an empty Ubuntu machine with a fresh Jellyfin: voice, lyrics, hum, versions, file mover and slskd each do their work once",
-   "phone": null
+   "phone": "none: the server's own install; the phone app signs in to it as to any FLACie server"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "Clean install at GitHub, run 53099804928 (1 Jan), an empty Ubuntu machine with a fresh Jellyfin: nothing new to look at besides left-out buttons; size checks green on the released code",
-   "phone": null
+   "phone": "none: no page of the phone app changes"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": null,
-   "phone": null
+   "phone": "none: no page of the phone app changes"
   }
  ]
 }

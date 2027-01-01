@@ -216,7 +216,7 @@ fun RecogniseScreen(onClose: () -> Unit) {
     }
 }
 
-private enum class Phase { IDLE, LISTEN, CHECK, RESULT, PROBLEM }
+internal enum class Phase { IDLE, LISTEN, CHECK, RESULT, PROBLEM }
 
 /** How many bars L2 draws (the mockup's 38, plus a few so a wide screen's bars aren't fat). */
 private const val REC_BARS = 44
@@ -269,7 +269,7 @@ private fun CoverGround(artKey: String?, onClose: () -> Unit, content: @Composab
 // ---- L2: listening ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun ListenPanel(phase: Phase, hum: Boolean, canHum: Boolean, levels: List<Float>, elapsed: Long, round: Int, problem: String,
+internal fun ListenPanel(phase: Phase, hum: Boolean, canHum: Boolean, levels: List<Float>, elapsed: Long, round: Int, problem: String,
                         onHum: (Boolean) -> Unit, onListen: () -> Unit, onClose: () -> Unit, onBackground: () -> Unit = {}) {
     val sc = LocalScheme.current
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

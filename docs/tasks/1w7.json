@@ -3,7 +3,7 @@
   {
    "name": "Measured how far a live station is behind its own stream, web and phone",
    "web": "Pretend station, real browser: 11.8 s behind before, 9.7 s on a calm line",
-   "phone": null
+   "phone": "A real phone on the released app, 1 Jan: a station joined with 10.0 s kept, after nine calm minutes of listening with 8.5 s; 0 waits over 2 s"
   },
   {
    "name": "That delay is cut on a calm line, and grows by itself on a line that stutters",
@@ -23,7 +23,8 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at on the joined code of 1 Jan at 1440, 1024 and 390: radio page whole; nothing in its look changed",
-   "phone": null
+   "phone": "Released app on a real phone, 1 Jan: station playing in Now Playing, skip to the next and back, Home's radio dial; looks as before"
   }
- ]
+ ],
+ "done": true
 }

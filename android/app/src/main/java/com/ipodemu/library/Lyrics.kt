@@ -85,7 +85,7 @@ class LyricsProvider(private val app: App) {
                 }
             }
         }
-        if (result != null && result.synced) loadTiming(key, result)
+        if (result != null) loadTiming(key, result)
         synchronized(mem) { if (result == null) missing += key else missing -= key }
         // a miss while lyrics are being made by ear isn't kept in memory either, so the song shows them once they are ready
         if (believed(result != null, ask.unanswered) && (result != null || !f.readTextOrNull().orEmpty().startsWith(MISS_SOON))) synchronized(mem) { mem[key] = result }
@@ -193,7 +193,7 @@ class LyricsProvider(private val app: App) {
     /** ... and, third, every line when the server lined lyrics timed for another version up to this one by ear (owner, 21 Dec, 3l3): shown as they are. */
     fun serverTiming(t: Track, own: Lyrics): ServerTiming? {
         val p = app.prefs
-        if (!own.synced || p.flacieWebUrl.isBlank() || !p.hasJellyfinAccount) return null
+        if (own.lines.isEmpty() || p.flacieWebUrl.isBlank() || !p.hasJellyfinAccount) return null
         return try {
             val c = URL(p.flacieWebUrl.trimEnd('/') + "/api/lyrics-sync?p=" + enc(t.path)).openConnection() as HttpURLConnection
             c.connectTimeout = 5_000; c.readTimeout = 15_000
@@ -201,17 +201,7 @@ class LyricsProvider(private val app: App) {
             c.setRequestProperty("X-Jellyfin-Server", p.accountServer.trimEnd('/'))
             try {
                 if (c.responseCode != 200) return null
-                val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                if (!o.optBoolean("checked")) return null
-                val arr = o.optJSONArray("lines")
-                fun told(offset: Long, wrong: Boolean, lines: List<LyricLine>?) = ServerTiming(offset, wrong, lines, o.optBoolean("again"), o.optLong("moved"), !wrong && lines == null && o.optLong("offset") != 0L)
-                if (o.optBoolean("made") && arr != null && arr.length() > 0)
-                    return told(0L, false, List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } })
-                if (o.optBoolean("wrong")) return told(0L, true, null)
-                if (arr == null) return null
-                val theirs = List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } }
-                val apart = if (theirs.isEmpty()) 0L else LyricsTiming.shift(own.lines, theirs) ?: return null
-                told(apart + o.optLong("offset"), false, null)
+                heard(JSONObject(c.inputStream.bufferedReader().use { it.readText() }), own)
             } finally { c.disconnect() }
         } catch (_: Exception) { null }
     }
@@ -348,6 +338,25 @@ class LyricsProvider(private val app: App) {
     } catch (_: Exception) { ask?.unanswered = true; null }
 
     companion object {
+        /** FLACie Web's answer to "when are this song's lines sung" ([serverTiming]), for the words the phone has: [own]. */
+        fun heard(o: JSONObject, own: Lyrics): ServerTiming? {
+            if (!o.optBoolean("checked")) return null
+            val arr = o.optJSONArray("lines")
+            fun told(offset: Long, wrong: Boolean, lines: List<LyricLine>?) = ServerTiming(offset, wrong, lines, o.optBoolean("again"), o.optLong("moved"), !wrong && lines == null && o.optLong("offset") != 0L)
+            if (o.optBoolean("made") && arr != null && arr.length() > 0)
+                return told(0L, false, List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } })
+            // words without times here, while FLACie Web has the song's lines with times and heard them to be right: those, where they are sung (4x2)
+            if (!own.synced) {
+                if (o.optBoolean("wrong") || arr == null || arr.length() == 0) return null
+                return told(0L, false, List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine((it.optLong("t") + o.optLong("offset")).coerceAtLeast(0), it.optString("text")) } })
+            }
+            if (o.optBoolean("wrong")) return told(0L, true, null)
+            if (arr == null) return null
+            val theirs = List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } }
+            val apart = if (theirs.isEmpty()) 0L else LyricsTiming.shift(own.lines, theirs) ?: return null
+            return told(apart + o.optLong("offset"), false, null)
+        }
+
         private const val LRCLIB = "https://lrclib.net/api"
         private val UA = mapOf("User-Agent" to "ipodplayer/0.8 (Android music player)")
         private const val MISS = "#none"

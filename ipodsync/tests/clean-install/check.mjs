@@ -114,7 +114,7 @@ if (mode === 'extras') {
   await check('FLACie sees them all', async () => JSON.stringify(await until('all on', async () => { const e = await extras(); return Object.values(e).every(Boolean) && e; }, 120)));
   await check('a hummed tune finds its song', async () => {
     await listen(); await button('Hum it').waitFor({ timeout: 10_000 });
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', '15', '-t', '12', '-i', `${HOME}/home/music/The Test Tones/Clean Machine/03 Paper Kites.flac`, '-filter:a', 'asetrate=46000', '-ar', '44100', '-c:a', 'libopus', 'hum.webm']);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', '15', '-t', '12', '-i', `${HOME}/home/music/The Test Tones/Clean Machine/03 Paper Kites.flac`, '-filter:a', 'asetrate=46000', '-ar', '48000', '-c:a', 'libopus', 'hum.webm']);
     const data = readFileSync('hum.webm');
     return until('Paper Kites', async () => { const r = await page.request.post(WEB + '/api/hum', { data, headers: { 'Content-Type': 'audio/webm' } }); const t = await r.text(); if (!/^\{"songs":\[\{[^}]*Paper Kites/.test(t)) throw new Error(`${r.status()} ${t}`); return 'Paper Kites'; }, 300);
   });

@@ -12,10 +12,18 @@ class VoicePlayTest {
         assertNull("Google's own words for the bare request", VoicePlay.words("music", null, null, null, null))
     }
 
+    /** What the DJ gets for words Google passes on: [VoicePlay], then the same rule as the car's. */
+    private fun asked(heard: String, answering: Boolean = false) = BrowseTree.askWords(VoicePlay.words(heard, null, null, null, null)!!, answering)
+
     @Test fun aSearchIsAskedOfTheDjAsAPlay() {
-        assertEquals("play Bad Romance", VoicePlay.words("Bad Romance", null, null, null, null))
-        assertEquals("play my liked songs", VoicePlay.words("my liked songs", null, null, null, null))
-        assertEquals("already a play: left alone", "play something chill", VoicePlay.words("play something chill", null, null, null, null))
+        assertEquals("play Bad Romance", asked("Bad Romance"))
+        assertEquals("play my liked songs", asked("my liked songs"))
+        assertEquals("already a play: left alone", "play something chill", asked("play something chill"))
+    }
+
+    @Test fun whatIsSaidToTheDjReachesItAsSaid() {
+        for (q in listOf("add this to a playlist", "no undo that", "who sings this")) assertEquals(q, asked(q))
+        assertEquals("the answer to what the DJ just asked", "Night bus", asked("Night bus", answering = true))
     }
 
     @Test fun googlesStructuredExtrasAreUsedWhenTheyAreThere() {

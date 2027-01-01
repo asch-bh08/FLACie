@@ -3,7 +3,7 @@ package com.ipodemu.playback
 /**
  * "Hey Google, play ... on FLACie": Google opens the app with MEDIA_PLAY_FROM_SEARCH, the words heard and, when it worked them out, what they are (a
  * song, album, artist or playlist) with its artist, album and title. The app said it handled this but did nothing with it; now the words go to the DJ
- * as a play request, the same as the car's voice search. Null: just "play music", which carries on with the last queue (or shuffles the library).
+ * ([PlayerController.playFromVoice]), the same as the car's voice search. Null: just "play music", which carries on with the last queue (or shuffles the library).
  */
 object VoicePlay {
     private const val SONG = "vnd.android.cursor.item/audio"
@@ -22,6 +22,7 @@ object VoicePlay {
         }
         // Google says "music" for a bare "play music on FLACie"
         if (q.isEmpty() || q.equals("music", ignoreCase = true)) return null
-        return if (q.startsWith("play ", ignoreCase = true)) q else "play $q"
+        // as heard: whether it is a song to play or something said to the DJ is for [BrowseTree.askWords], the same for the car and the phone (4q8)
+        return q
     }
 }

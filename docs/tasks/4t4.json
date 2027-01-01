@@ -12,8 +12,8 @@
   },
   {
    "name": "What is clearly late is repaired",
-   "web": null,
-   "phone": null
+   "web": "46459ca1b: one rule restyled the whole page at every change; styling a third to a half less at phone size (menu 123 to 42 ms, Songs 777 to 384), CostlyCssTests refuses such a rule",
+   "phone": "S10, release and new: Library to Home 8 to 3 % late, Lyrics opens 11 to 5, closes 5 to 0, a menu 0, a flung list 0"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

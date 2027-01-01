@@ -27,13 +27,14 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: a round of tests, no screen of its own",
+   "phone": "none: a round of tests, no screen of its own"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "The pictures of the round that were named, and the song-waits page, looked at one by one (run 52294720201)",
+   "phone": "The phone's named picture and the waits page looked at (52294720201, 53063558815); release b149.126 used on the owner's phone"
   }
- ]
+ ],
+ "done": true
 }

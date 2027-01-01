@@ -350,7 +350,10 @@ The same tool and PC; the release of 27 Dec (449a0dd79) beside today's shared co
 | Now Playing closes | 4 (4..4) | 4 (4..4) | 50 (50..50) | 67 (67..67) |
 
 Nothing is clearly slower; going to Library and Albums waits about half as long. **Not at the target of 0**: arriving at a page, scrolling Songs, Now Playing opening and closing.
-Phone size (390x844): only two scenes were measured, Home to Library 16 (8..24) late before and 19 (15..22) now, Library to Albums 0 and 0; the tool then looked for an album cover that size does not show.
+Phone size (390x844), measured again on 1 January: the release of 27 Dec beside today's shared code, 2 rounds each by turns. Late frames, middle (lowest..highest), before and now:
+Home to Library 18 (17..18) and 12 (9..14), longest wait 233 and 150 ms; Library to Albums 8 and 7.5; Albums to an album 11 and 9; Back 3.5 and 2; Library to Home 12 (7..16) and 9 (7..11);
+scrolling Home 17 (14..20) and 22 (18..25); scrolling Songs 60 (53..66) and 65 (56..73); menus and Home's dial 0 and 0, a song's menu opens 0 and 1, closes 1 and 1.5; Now Playing opens 2 and 2, playing 0 and 0, closes 4 and 3.5.
+Going to a page is better; the two scrolls lie inside each other's spread. **Not at the target of 0**, as on the tablet.
 
 PC size (1440x900), the same way. Middles; late frames before and now: Home to Library 16 and 15, Library to Albums 11 and 7, Albums to an album 6 and 7, Back 4 and 5, Library to Home 20 and 13,
 scrolling Home 21 and 23, Songs 37 and 38, a menu opens 1 and 0, closes 0 and 0.5, Now Playing opens 0.5 and 1, playing 0 and 0, closes 2.5 and 3. Four more rounds for Now Playing alone: opens 3 and 3 late

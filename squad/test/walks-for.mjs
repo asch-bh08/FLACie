@@ -30,6 +30,7 @@ export const SCREENS = [
   [/\/(Ahead|UiState)\.kt$|\/library\/(AheadQueue|WarmPlan|TapWarm|FirstFrameGate)\.kt$|baseline-prof\.txt$/, 'cold-start starts restart'],
   [/\/library\/(Favou?rite\w*|RatingStore|UserData)\.kt$/, 'page:liked-page smoke'],
   // the player, its bar and what lies over it
+  [/\/player\/SimpleNp\.kt$/, 'simple np-cards'],
   [/\/player\/(ColourSignal|LivingSleeve|SleeveModel|SharedCover|NowPlaying\w*)\.kt$/, 'now-playing np-cards np-edges wide-tabs motion'],
   [/\/player\/(MiniDock|HoldBar|MotionPicks|Lively\w*|AliveMotion)\.kt$/, 'chip-rest dock lively'],
   [/\/player\/(SheetPull|Motion|MotionSpec|Gestures)\.kt$/, 'motion moves night'],

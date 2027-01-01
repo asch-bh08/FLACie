@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **5c5** [DONE: a5f7f8340, live 1 Jan 16:43] (owner, 01 Jan ~12:54): So: Web Now Playing: the volume slider's pop-up has the same colour as the other menus there, not its own grey-blue. Pictures: docs/private/asks-2027-01-01/9, 10
 - [x] **5c4** [DONE: a5f7f8340, live 1 Jan 16:43] (owner, 01 Jan ~12:54): So: Web: Simple opened with the sides switched is broken: narrow squeezed columns on the left and empty room round the cover. It must be as wide as unswitched, mirrored. Pictures: docs/private/asks-2027-01-01/7, 8
 - [x] **5c3** [DONE: a5f7f8340, live 1 Jan 16:43] (owner, 01 Jan ~12:54): So: Simple view, web: the six part buttons (Lyrics to More) stand on one row wherever they fit, never five and one. Pictures: docs/private/asks-2027-01-01/6
 - [x] **5c2** [DONE: a5f7f8340, live 1 Jan 16:43] (owner, 01 Jan ~12:54): So: Web Now Playing on a station: the line DAB RADIO and the station's name runs under the Simple / Full switch. Also seen in the picture: blue corners of the station's logo stick out behind the song's cover. Pictures: docs/private/asks-2027-01-01/5, 8

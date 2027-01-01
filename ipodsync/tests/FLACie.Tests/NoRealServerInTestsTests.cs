@@ -107,12 +107,18 @@ public class NoRealServerInTestsTests
             var name = Path.GetFileName(f);
             if (ext is not (".mjs" or ".ts" or ".sh" or ".ps1" or ".js")) continue;
             if (name.EndsWith(".spec.ts") || name is "playwright.config.ts" or "sharp-helpers.ts" or "start-test-jellyfins.sh") continue;
+            if (f.Replace('\\', '/').EndsWith("tests/clean-install/jellyfin.mjs")) continue;   // looked at below
             var text = File.ReadAllText(f);
             if (talks.IsMatch(text) && !MarkerTokens.Any(text.Contains) && !text.Contains("FLACie test")) bad.Add(Path.GetRelativePath(Root(), f));
         }
         // the one tool that plays from a real library (27 Dec, 4p8) refuses every account but the test one, before it asks the server anything
         var real = File.ReadAllText(Path.Combine(Root(), "ipodsync/tools/loadtest/real-phone.mjs"));
         Assert.InRange(real.IndexOf("testOnly(f.user);", StringComparison.Ordinal), 1, real.IndexOf("Users/AuthenticateByName", StringComparison.Ordinal));
+        // the clean install sets up a real Jellyfin of its own: only on GitHub's machine and only one nobody has used, asked before its first write
+        var fresh = File.ReadAllText(Path.Combine(Root(), "ipodsync/tests/clean-install/jellyfin.mjs"));
+        Assert.Contains("process.env.GITHUB_ACTIONS !== 'true') refuse(", fresh);
+        Assert.Contains("StartupWizardCompleted !== false) refuse(", fresh);
+        Assert.InRange(fresh.IndexOf("\nawait onlyBrandNew();", StringComparison.Ordinal), 1, fresh.IndexOf("\nawait jf('POST'", StringComparison.Ordinal));
         Assert.True(bad.Count == 0, "These files talk to a Jellyfin without checking the mock marker (GET /__mock, see tools/loadtest/require-mock.mjs):\n" + string.Join("\n", bad));
 
         var setup = File.ReadAllText(Path.Combine(Root(), "ipodsync/tests/web-smoke/global-setup.ts"));

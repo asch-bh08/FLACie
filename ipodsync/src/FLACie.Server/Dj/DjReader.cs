@@ -67,14 +67,14 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
     /// <summary>The words of it, when short enough to say back.</summary>
     public string? MissedPart { get; private set; }
     static readonly Regex ThatOn = new(@" , (?:it was |its |its called |it was called |called |that was )?(?<x>[^,]+) , (?:so |and )?(?:(?:can|could) you )?(?:play|put|stick|bung|whack|pop) (?:that|it|that one)(?: on)?(?: please| for me| would you)*$", Opt);
-    static readonly Regex Wish = new(@"\b(?:play|put|add|turn|skip|stop|pause|shuffle|queue|make|open|show|save|take|remove|move|set|call|rename|delete|like this|dim|send|ring|order|book|remind)\b", Opt);
+    static readonly Regex Wish = new(@"(?<!\b(?:a|the|my|phone|another) )\b(?:play|put|add|turn|skip|stop|pause|shuffle|queue|make|open|show|save|take|remove|move|set|call|rename|delete|like this|dim|send|ring|order|book|remind)\b", Opt);
     static readonly Regex NotThis = new(@"\b(?:dont|do not|never|not|without|stop|instead of|unless|if|told|said|asked)\b(?: \w+)? (?:play|put|add|turn|skip|stop|pause|shuffle|queue|make|open|save|take|remove|move|playing)\b", Opt);
 
     /// <summary>For when there is no model to ask, or it gave nothing: a story around the request is passed over ("people are coming at seven, so put the dinner playlist on").</summary>
     public IReadOnlyList<DjAct>? ReadLoosely(string text)
     {
         if (string.IsNullOrWhiteSpace(text) || text.Length > 400) return null;
-        var s = Regex.Replace(ThatOn.Replace(Clean(text), " , play ${x}"), @" so (?=(?:you|youd|can|could|please|play|put|turn|stop|pause|skip|add|lets|get|stick|bung|whack|chuck|how|what|give|i|we) )", " , "); var cuts = Cut.Matches(s); if (cuts.Count is 0 or > 14 || Mended.IsMatch(s)) return null;
+        var s = Regex.Replace(ThatOn.Replace(Clean(text), " , play ${x}"), @" so (?=(?:after|when|once|you|youd|can|could|please|play|put|turn|stop|pause|skip|add|lets|get|stick|bung|whack|chuck|how|what|give|i|we) )", " , "); var cuts = Cut.Matches(s); if (cuts.Count is 0 or > 14 || Mended.IsMatch(s)) return null;
         var starts = cuts.Select(c => c.Index + c.Length).Prepend(0).ToList(); var ends = cuts.Select(c => c.Index).Append(s.Length).ToList();
         var acts = new List<DjAct>(); var passed = false;
         for (var i = 0; i < starts.Count;)
@@ -397,7 +397,7 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
         P(@"(?:unlike|unheart|unfavou?rite) " + This + @"|(?:take|remove|get) " + This + @" (?:out of|from|off) (?:my )?(?:likes|liked|liked songs|favou?rites|favs|hearts)|i dont (?:love|like) " + This + @" any ?more", "like", ("on", false)),
         // about the song
         P(@"(?:who|whos|who is|who was|who does|who did|who sings|whos singing|who made)(?: this| it| that| is this| is it)?(?: one| song)?(?: by| again| playing)?|whos this(?: then| by)?(?: again)?|what band is this|which (?:band|artist|singer) is (?:this|it)", (_, m) => Regex.IsMatch(m.Value, "this|it|that|singing") ? DjAct.Of("song_facts", ("about", "artist")) : null),
-        P(@"(?:whats|what is|what was)(?: this| it| that)(?: song| one| tune| track)?(?: called| again| playing)*|what (?:song|tune|track) is (?:this|it|that)|what (?:this|it|that)(?: song| one| tune| track)? (?:is|was)(?: called)?|whats (?:on|playing)(?: now| at the moment)?|name that tune|whats the name of " + This, "song_facts", ("about", "name")),
+        P(@"(?:whats|what is|what was)(?: this| it| that)(?: song| one| tune| track)?(?: called| again| playing)*|what (?:song|tune|track) is (?:this|it|that)|what (?:this|it|that)(?: song| one| tune| track)? (?:is|was)(?: called)?|whats (?:on|playing)(?: now| at the moment)?|name that tune|what (?:its|this is|that is|thats|this ones) called(?: again)?|whats the name of " + This, "song_facts", ("about", "name")),
         P(@"(?:what|which) album(?:s| is| was)? (?:this|it|that|is this|is it)?(?: song| one)? ?(?:on|from|off|come from|comes from)?|(?:whats|what is) the album(?: called)?|whats " + This + @" off", "song_facts", ("about", "album")),
         P(@"(?:what year|when|how old)(?: is| was| did| does|s)? " + This + @"(?: come)?(?: out| from| made| released| recorded)?|what years? " + This + @"(?: from)?", "song_facts", ("about", "year")),
         P(@"(?:how long|what length)(?: is|s) " + This, "song_facts", ("about", "length")),

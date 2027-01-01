@@ -2,6 +2,7 @@
 //   node real-frames.mjs --apps app.flacie,app.flacie.trial [--serial <adb serial>] [--times 6] [--only "player|menu|list|page|account"] [--compile] [--out file.json]
 // Both must be signed in, with a song in the player. Nothing is played: make the phone silent first (phone-quiet.sh). About a minute for two builds and one kind of move.
 //   --at "Lyrics:211,2887;More:1228,2887": Now Playing stays open and each of these places on it is pressed, then closed with Back (the places: uiautomator dump, in pixels).
+//   --first "1228,2887;500,2625": presses on the open player before those places (a sheet in a sheet). A place written 300,900>1100,900 is a finger drawn over it, and back.   --only dial: Home's dial turned by a finger.
 //   --playing: play is pressed first and the song has to run on, before and after the moves (without it the song stands still: the app is started anew).
 //   --compile: after installing a build, once: both are made ready the same way, or the older one wins by having been used more (half a minute).
 //   press    ms from the finger to the first picture of the move          span   ms from the finger to the last one
@@ -49,7 +50,8 @@ for (const app of APPS) {
   if (PLAYING) { const at = () => +(/state=PLAYING\(3\), position=(\d+)/.exec(sh('dumpsys media_session'))?.[1] ?? -1); sh(`${tap(find(/^Play$/, H * .8))}; sleep 5`); const a = at(); sh('sleep 2'); if (a < 0 || at() <= a) throw new Error(`${app}: no song plays`); }
   if (arg('at')) {
     sh(`input tap ${W * .3 | 0} ${find(/Open Now Playing$/).y}; sleep 1.5`);
-    for (const a of arg('at').split(';')) { const [, n, x, y] = /^(.+):(\d+),(\d+)$/.exec(a); each(app, `${n} opens`, `input tap ${x} ${y}`, BACK, `${n} closes`, .9); }
+    for (const p of arg('first', '').split(';').filter(Boolean)) sh(`input tap ${p.replace(',', ' ')}; sleep 1.5`);
+    for (const a of arg('at').split(';')) { const [, n, x, y, x2, y2] = /^(.+):(\d+),(\d+)(?:>(\d+),(\d+))?$/.exec(a); if (x2) each(app, `${n} there`, `input swipe ${x} ${y} ${x2} ${y2} 600`, `input swipe ${x2} ${y2} ${x} ${y} 600`, `${n} back`, .5); else each(app, `${n} opens`, `input tap ${x} ${y}`, BACK, `${n} closes`, .9); }
     sh(`am force-stop ${app}`); continue;
   }
   const tab = (n) => find(new RegExp(`^${n}$`), H * .9), home = tab('Home'), lib = tab('Library');
@@ -58,6 +60,7 @@ for (const app of APPS) {
   if (ONLY.test('account')) each(app, 'the account menu opens', tap(find(/^Account(:|$)/)), BACK, 'the account menu closes');
   // (closed with Back: an open player may never stand still, and can't be read then)
   if (ONLY.test('player')) each(app, 'Now Playing opens', `input tap ${W * .3 | 0} ${find(/Open Now Playing$/).y}`, BACK, 'Now Playing closes');
+  if (/dial/.test(arg('only', ''))) { const y = H * .42 | 0; each(app, "Home's dial turned left", `input swipe ${W * .8 | 0} ${y} ${W * .2 | 0} ${y} 250`, `input swipe ${W * .2 | 0} ${y} ${W * .8 | 0} ${y} 250`, "Home's dial turned right", 1.6); }
   if (/menu|list/.test(arg('only', 'menu'))) {
     sh(`${tap(lib)}; sleep 1.5`); sh(`${tap(find(/, \d\d+ songs$/, H * .1, H * .8))}; sleep 4`);
     if (ONLY.test('menu')) each(app, "a song's menu opens", tap(find(/^More (options )?for /, H * .3, H * .75)), BACK, "a song's menu closes");

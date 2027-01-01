@@ -563,11 +563,22 @@ The page changes and the flung list had another song in the player in each build
 | More opens, closes | 0 %, 0 % | 2 %, 2 % | - | 41, 43 |
 | the DJ opens, closes | 2 %, 0 % | 2 %, 0 % | - | 49, 33 |
 
-A move of 20 pictures with one late is 5 %. Nothing is clearly slower; Now Playing opening and closing still misses 2 to 4 of some 40. Not measured yet: the dial, the volume, the equaliser's graph, a tablet, the Windows app.
+A move of 20 pictures with one late is 5 %. Nothing is clearly slower; Now Playing opening and closing still misses 2 to 4 of some 40. The dial, the volume and the equaliser: below. Not measured: an Android tablet (there is none here).
 
 **While a song plays** (`--playing`, the same phone, b149.126 beside the code of 1 January 07:52, the same song in both, 3 times each; pictures late, worst one ms): Home to Library 4 % (53) and 4 % (51), Library to Home 5 % (69) and 3 % (67),
 Now Playing opens 4 % (46) and 4 % (46), closes 7 % (56) and 6 % (56), a song's menu opens 1 % (28) and 1 % (25), closes 0 % (31) and 0 % (23). The same as with the song at rest. With another song in each build the menu looked ten times worse in one:
 fewer pictures were drawn (19 instead of 69, no moving bars in sight), so the same one or two late ones weigh more. Play the same song in both.
+
+**The volume, the equaliser and Home's dial** (the same phone, released b149.126 beside the code of 1 January 07:52, 4 times each, middles; `--first`, `--only dial`):
+
+| move | pictures late, release | new | longest one ms, release | new |
+|---|---|---|---|---|
+| the volume opens, closes | 4 %, 0 % | 2 %, 2 % | 40, 42 | 40, 45 |
+| the equaliser opens, closes | 0 %, 2 % | 0 %, 4 % | 40, 46 | 42, 41 |
+| an equaliser slider under the finger, there and back | 5 %, 4 % | 1 %, 0 % | 41, 39 | 41, 31 |
+| Home's dial turned left, right | 0 %, 3 % | 1 %, 1 % | 28, 44 | 44, 40 |
+
+About 58 pictures in each second, the screen's own rate. One of the four slider moves in the new build drew 18 pictures instead of 70, 44 % of them late; it was not seen again.
 
 ### The website at phone size, 1 Jan: a rule that styled the whole page at every change (4t4)
 

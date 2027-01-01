@@ -1,5 +1,6 @@
 // How smooth the website moves on a PC (4n4): Now Playing opening and closing, page to page, a menu, a long list. Reads the browser's own trace.
-//   node smooth.mjs --after <publish dir> [--before <publish dir>] [--size 1440x900 | 390x844 | 820x1180] [--rounds 3] [--only "Now Playing" or "stands|dial"] [--shots <dir>] [--top] [--out file.json]
+//   node smooth.mjs --after <publish dir> [--before <publish dir>] [--size 1440x900 | 390x844 | 820x1180] [--rounds 3] [--only "Now Playing" or "stands|dial"] [--shots <dir>] [--top] [--out file.json] [--browser msedge]
+//   --browser msedge: in Edge, whose engine (WebView2) the Windows app shows its pages in
 // The builds take turns, a browser each, never two at once. Local mock server only. About a minute for one build and one round, twice that on a busy PC.
 //   late      frames the screen should have had while something moved and did not get (the compositor's own count, "cc" in the trace)
 //   longest   the longest time between two pictures on the screen while something was to move (0: no frame was late)
@@ -70,7 +71,7 @@ async function build(which, i) {
   await up(web + '/healthz');
   return async (round) => {
     // the full Chromium without a window: it draws on the graphics card as the one with a window does (the small headless shell never does)
-    const browser = await chromium.launch({ channel: 'chromium', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist'], ignoreDefaultArgs: ['--disable-gpu'] });
+    const browser = await chromium.launch({ channel: arg('browser', 'chromium'), args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist'], ignoreDefaultArgs: ['--disable-gpu'] });
     try {
       const page = await (await browser.newContext({ viewport: { width: W, height: H }, ...(SMALL && { deviceScaleFactor: W < 600 ? 3 : 2, isMobile: true, hasTouch: true }) })).newPage(), cdp = await browser.newBrowserCDPSession(); page.setDefaultTimeout(15000);
       await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');

@@ -113,6 +113,15 @@ class CarPlaylistTest {
         assertTrue("shuffle is on", onMain { app.player.exo.shuffleModeEnabled || app.prefs.shuffle })
     }
 
+    /** Songs had played on shuffle, and Play on another list: putting them back in the old list's order wrote that list over the new one in Up next (1 Jan). */
+    @Test fun play_all_after_shuffle_and_some_skips_shows_the_new_list_in_up_next() {
+        val (a, _) = playlist("Car Test A"); val (b, bSongs) = playlist("Car Test B")
+        press("shuf:$a"); repeat(4) { next() }
+        val (now, queue) = press("all:$b")
+        assertEquals(bSongs.first(), now)
+        assertEquals("Up next is the new list", bSongs, queue.take(bSongs.size))
+    }
+
     @Test fun previous_goes_back_through_the_playlist() {
         val (a, aSongs) = playlist("Car Test A")
         press("all:$a")

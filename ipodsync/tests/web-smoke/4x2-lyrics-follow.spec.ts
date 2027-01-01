@@ -81,7 +81,8 @@ for (const [name, words, nth] of [['a few made-up words', ['keep it out', 'keep 
     await expect(first).toContainText('mock lyric 1 for ', { timeout: 15_000 });
     const id = (await first.innerText()).trim().split(' ').pop()!;
     // the server has judged the timing and listened to the whole song
-    await expect.poll(() => kept().filter((f) => !had.includes(f)).map((f) => path.extname(f)).sort().join(), { timeout: 60_000 }).toBe('.fit,.made,.sync');
+    // (each kind, not how many: a song another spec played is timed in the background meanwhile)
+    await expect.poll(() => [...new Set(kept().filter((f) => !had.includes(f)).map((f) => path.extname(f)))].sort().join(), { timeout: 60_000 }).toBe('.fit,.made,.sync');
 
     // (with not one word heard the player that is open gets them by itself; with a few, they are opened again)
     if (words.length) await openLyrics(page, nth);

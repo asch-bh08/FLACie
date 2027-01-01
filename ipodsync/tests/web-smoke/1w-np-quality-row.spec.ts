@@ -53,7 +53,7 @@ test('the artist has its own line, the quality its own chip under it', async ({ 
   for (const tone of ['rgb(36, 82, 90)', 'rgb(96, 34, 34)', 'rgb(50, 50, 56)']) for (const hires of [true, false]) {
     const look = () => page.locator('.ls-chips > .fmt').evaluate((e, [t, h]) => {
       e.classList.toggle('hires', h as boolean); (e as HTMLElement).style.setProperty('--tone', t as string); const s = getComputedStyle(e), sign = getComputedStyle(e.querySelector('.ls-from')!, '::before').backgroundColor;
-      return `${s.backgroundColor}, mark ${sign === s.color ? 'as its words' : sign}, ${s.color === 'rgb(255, 200, 87)' ? 'gold' : 'not gold'}`;
+      return `${s.backgroundColor}${s.boxShadow === 'none' ? '' : ' with a glow'}, mark ${sign === s.color ? 'as its words' : sign}, ${s.color === 'rgb(255, 200, 87)' ? 'gold' : 'not gold'}`;
     }, [tone, hires]);
     await expect.poll(look, { message: tone, timeout: 5000 }).toBe(`rgba(0, 0, 0, 0), mark as its words, ${hires ? 'gold' : 'not gold'}`);   // (its colours fade over)
   }

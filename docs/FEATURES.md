@@ -1,6 +1,6 @@
 # What FLACie can do
 
-Made from the code by `node ipodsync/tools/inventory/inventory.mjs`; the words are in `ipodsync/tools/inventory/features.mjs`. 115 features. Every control: [ACTIONS.md](ACTIONS.md).
+Made from the code by `node ipodsync/tools/inventory/inventory.mjs`; the words are in `ipodsync/tools/inventory/features.mjs`. 116 features. Every control: [ACTIONS.md](ACTIONS.md).
 
 ## Play music
 
@@ -68,6 +68,7 @@ Made from the code by `node ipodsync/tools/inventory/inventory.mjs`; the words a
 | Fix a wrong match | Find the right album on MusicBrainz, choose a cover | yes | yes |  |
 | Covers filled in | Missing covers are found by themselves | yes | yes |  |
 | Versions of one song | The same song in other files is shown once | yes | yes |  |
+| Extras found by themselves | A helper that is not set up has no button; one switched on appears within a minute | yes | yes |  |
 | Library kept up to date | New files appear without a reload | yes | yes |  |
 | Finds the song again | A song whose file moved or was swapped plays from its other copy | no | yes | by design: the web always asks the server for the current file |
 | Voice memos | From a connected iPod | no | yes | by design: they live on the iPod |

@@ -372,7 +372,7 @@ else
             <label for="djk">API token <span class="opt">(@(DjVoice.HasToken ? "saved, leave empty to keep" : "needed"))</span></label><input id="djk" type="password" @bind="djToken" autocomplete="new-password" />
             <label for="djv">Voice</label>
             <select id="djv" @bind="djCfg.Voice">
-                <optgroup label="FLACie's own voice (Kokoro on this server): no daily limit">
+                <optgroup label="@(DjVoice.OwnVoice ? "FLACie's own voice (Kokoro on this server): no daily limit" : "FLACie's own voice (Kokoro): not set up on this server")">
                     @foreach (var kv in FLACie.Server.Dj.CloudflareVoice.KokoroVoices)
                     {
                         <option value="@("kokoro:" + kv)">Kokoro · @KokoroName(kv)</option>
@@ -398,11 +398,12 @@ else
             <summary>Hear each voice</summary>
             <p>Each voice says the same line: “@FLACie.Server.Dj.DjService.SampleLine” A sample is made once and kept, so playing it again is free. A new Aura-2 sample uses about 2% of today's free allowance, an Aura-1 one about 1%.</p>
             <h3>FLACie's own voice (Kokoro): free, no daily limit</h3>
+            @if (!DjVoice.OwnVoice) { <p>Not set up on this server.</p> }
             <div class="row-actions dj-voices-kokoro">
                 @foreach (var kv in FLACie.Server.Dj.CloudflareVoice.KokoroVoices)
                 {
                     var voiceId = "kokoro:" + kv;
-                    <button class="btn" @onclick="() => TestDj(voiceId)" disabled="@djTesting" aria-pressed="@(djCfg.Voice == voiceId ? "true" : "false")">@KokoroName(kv)</button>
+                    <button class="btn" @onclick="() => TestDj(voiceId)" disabled="@(djTesting || !DjVoice.OwnVoice)" aria-pressed="@(djCfg.Voice == voiceId ? "true" : "false")">@KokoroName(kv)</button>
                 }
             </div>
             <h3>Aura-2: picked for a relaxed, friendly DJ</h3>

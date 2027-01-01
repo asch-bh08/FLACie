@@ -13,6 +13,7 @@
         <h2 class="dj-pop-title"><Icon Name="dj" Size="20" /> DJ</h2>
         <button type="button" class="k-close dj-pop-close" @onclick="Close" aria-label="Close" title="Close"><Icon Name="x" Size="22" /></button>
         <div class="dj-pop-body">
+        @if (!dj.VoiceReady && !s.DeviceVoice) { <p class="dj-note" role="note">The DJ's voice isn't set up on this server yet, so it stays quiet.</p> }
         <label class="switch-row dj-pop-on">
             <span><b>DJ</b><small>@(on ? "On for what's playing now" : "Off for what's playing now")</small></span>
             <input type="checkbox" role="switch" aria-label="DJ on for this queue" checked="@on" @onchange="e => Player.ToggleDjAsync()" />

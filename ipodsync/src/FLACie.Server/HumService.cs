@@ -29,12 +29,14 @@ public static class HumMatch
 
 /// <summary>Talks to the hum helper on frank (tools/hum, the flacie-hum container on 172.17.0.1:8094; FLACIE_HUM_URL moves it, "off" turns it off).
 /// The key is the file mover's, as the remix helper's.</summary>
-public sealed class HumService(IHttpClientFactory hf, IConfiguration conf, LibraryCleanupRun paths, ILogger<HumService> log)
+public sealed class HumService(IHttpClientFactory hf, IConfiguration conf, LibraryCleanupRun paths, ILogger<HumService> log, HelperWatch? watch = null) : IHum
 {
-    string BaseUrl => conf["FLACIE_HUM_URL"] is { Length: > 0 } u ? u : "http://172.17.0.1:8094";
+    string BaseUrl => Address(conf) ?? "";
+    /// <summary>Where the helper is, or null when it is turned off.</summary>
+    public static string? Address(IConfiguration conf) => conf["FLACIE_HUM_URL"] is { Length: > 0 } u ? u == "off" ? null : u : "http://172.17.0.1:8094";
     string? Key(UserSession s) => conf["FLACIE_REMIX_KEY"] is { Length: > 0 } k ? k : s.Services.FileMoverKey is { Length: > 0 } f ? f : null;
 
-    public bool Ready(UserSession s) => conf["FLACIE_HUM_URL"] != "off" && Key(s) is not null;
+    public bool Ready(UserSession s) => Address(conf) is not null && Key(s) is not null && watch is not { Hum: false };
 
     /// <summary>The caller's songs whose tune holds the hummed one, best first; null when the helper couldn't be asked.</summary>
     public async Task<List<HumMatch.Hit>?> MatchAsync(UserSession s, byte[] recording, CancellationToken ct)

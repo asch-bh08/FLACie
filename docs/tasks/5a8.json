@@ -1,24 +1,24 @@
 {
-  "parts": [
-    {
-      "name": "Source and format without a box, quiet, everywhere they stand",
-      "web": "1z-playlists and 4p5-mark-sizes: no box behind any label, from 320 to 2560",
-      "phone": null
-    },
-    {
-      "name": "Gold Hi-Res and blue streaming still told apart",
-      "web": "4p5-mark-colours: Hi-Res gold, FLAC quiet, the mark in its word's colour",
-      "phone": null
-    },
-    {
-      "name": "Fits: the smallest phone, big text and a wide window",
-      "web": "4p5-mark-sizes: whole at 320, 320 with big letters, 390, 1024 with big letters, 1440 and 2560",
-      "phone": null
-    },
-    {
-      "name": "Seen with your own eyes on web and phone, before and after",
-      "web": "Before and after pictures sent 1 Jan",
-      "phone": "Before and after pictures of a playlist sent 1 Jan"
-    }
-  ]
+ "parts": [
+  {
+   "name": "Source and format without a box, quiet, everywhere they stand",
+   "web": "1z-playlists and 4p5-mark-sizes: no box behind any label, from 320 to 2560",
+   "phone": null
+  },
+  {
+   "name": "Gold Hi-Res and blue streaming still told apart",
+   "web": "4p5-mark-colours: Hi-Res gold, FLAC quiet, the mark in its word's colour",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "4p5-mark-sizes: whole at 320, 320 with big letters, 390, 1024 with big letters, 1440 and 2560",
+   "phone": "PhoneFitTest, every size from the smallest phone with doubled text to a tablet, green on the released code (run 53094623303, 1 Jan): lists and labels"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Before and after pictures sent 1 Jan",
+   "phone": "Before and after pictures of a playlist sent 1 Jan"
+  }
+ ]
 }

@@ -57,6 +57,7 @@ export const FEATURES = {
     ['Fix a wrong match', 'Find the right album on MusicBrainz, choose a cover', 'MusicBrainzMatch:Find on MusicBrainz + api:/art', 'PlayerUi:"Find a different match'],
     ['Covers filled in', 'Missing covers are found by themselves', 'job:CoverFillService + job:CacheJanitor + job:MemoryKeeper', 'CoverFetcher: '],
     ['Versions of one song', 'The same song in other files is shown once', 'Search:Other versions', 'PlayerUi:Hi-Res version'],
+    ['Extras found by themselves', 'A helper that is not set up has no button; one switched on appears within a minute', 'job:HelperWatch + api:/api/extras', 'FlacieWebClient:fun humReady'],
     ['Library kept up to date', 'New files appear without a reload', 'job:LibrarySyncService + job:LibraryCleanupService + Settings:Reload library', 'SettingsUi:"Reload library'],
     ['Finds the song again', 'A song whose file moved or was swapped plays from its other copy', null, 'OtherCopy: ', 'by design: the web always asks the server for the current file'],
     ['Voice memos', 'From a connected iPod', null, 'PlayerUi:"Voice memos"', 'by design: they live on the iPod'],

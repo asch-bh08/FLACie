@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "A machine that never had FLACie gets it running with one file and its own Jellyfin",
-   "web": null,
+   "web": "Clean install at GitHub, run 53099804928 (1 Jan), an empty Ubuntu machine with a fresh Jellyfin: one compose file, sign in and play, the position moves",
    "phone": null
   },
   {
    "name": "Each extra is off until it is named, and the app says nothing of it then",
-   "web": null,
+   "web": "Clean install at GitHub, run 53099804928 (1 Jan), an empty Ubuntu machine with a fresh Jellyfin: no Hum it, no Make a version, no downloads; the DJ and the Dashboard say what is not set up",
    "phone": null
   },
   {
    "name": "Each extra starts from the same file, with the guide saying what it needs",
-   "web": null,
+   "web": "Clean install at GitHub, run 53099804928 (1 Jan), an empty Ubuntu machine with a fresh Jellyfin: voice, lyrics, hum, versions, file mover and slskd each do their work once",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "Clean install at GitHub, run 53099804928 (1 Jan), an empty Ubuntu machine with a fresh Jellyfin: nothing new to look at besides left-out buttons; size checks green on the released code",
    "phone": null
   },
   {

@@ -4,7 +4,7 @@ FLACie Web is one container. It plays music from **your** Jellyfin server or **y
 settings in their own Jellyfin user settings (or in a `.flacie` folder on their NAS share). There is no FLACie account service and nothing is sent to
 anyone else: you run the server, you own the data.
 
-Contents: [Jellyfin only](#a-jellyfin-only) · [NAS only](#b-nas-only-no-jellyfin) · [HTTPS and reverse proxy](#https-and-reverse-proxy) ·
+Contents: [Jellyfin only](#a-jellyfin-only) · [NAS only](#b-nas-only-no-jellyfin) · [Extras](#extras) · [HTTPS and reverse proxy](#https-and-reverse-proxy) ·
 [Alexa](ALEXA.md) · [Upgrading](#upgrading) · [Backups](#backups) · [Environment variables](#environment-variables) · [Troubleshooting](#troubleshooting) ·
 [Security notes](../SECURITY.md)
 
@@ -14,7 +14,8 @@ You need Docker (with Compose) on any machine that can reach your Jellyfin or NA
 
 ## A. Jellyfin only
 
-1. Make a folder and save this as `docker-compose.yml` in it (also in the repository as `ipodsync/src/FLACie.Server/docker-compose.example.yml`):
+1. Make a folder and save this as `docker-compose.yml` in it. (For the [extras](#extras) take the whole file from the repository instead,
+   [`ipodsync/src/FLACie.Server/docker-compose.example.yml`](../ipodsync/src/FLACie.Server/docker-compose.example.yml): it starts the same one container until you name an extra.)
 
    ```yaml
    services:
@@ -78,6 +79,100 @@ user name and password that can read the share. The profile is saved on the shar
 - **Admin with a NAS sign-in:** the dashboard is closed to everyone until you name an admin. Add `FLACIE_ADMINS: "yourNasUser@nas.local"`, written exactly as the user name and NAS address are typed on the sign-in page.
 
 You can set both `FLACIE_JELLYFIN_URL` and `FLACIE_ALLOW_NAS_LOGIN=true`; the login page then shows both tabs. An account that uses both keeps one profile.
+
+## Extras
+
+FLACie alone plays, searches, makes playlists and shows lyrics. Each extra below is a container of its own and is **off until you switch it on**: what you
+leave out has no button, gives no error and is not waited for. They are all in the
+[example compose file](../ipodsync/src/FLACie.Server/docker-compose.example.yml); save that one as your `docker-compose.yml`.
+
+**To switch one on,** name it in `.env` beside the compose file, and run `docker compose up -d` again:
+
+```
+JELLYFIN_URL=http://192.168.1.20:8096
+COMPOSE_PROFILES=dj,lyrics
+# a key FLACie and its helpers share: make your own with  openssl rand -hex 24
+FLACIE_KEY=
+# the music folder on this machine, the one Jellyfin plays from
+MUSIC_DIR=/srv/music
+# the same folder as Jellyfin sees it: Jellyfin's Dashboard > Libraries > Music shows it
+JELLYFIN_MUSIC_PATH=/media/music
+```
+
+| Name in `COMPOSE_PROFILES` | What you get | Needs | Memory, about |
+|---|---|---|---|
+| `dj` | The DJ talks, in FLACie's own voice | nothing else | 1 GB |
+| `lyrics` | Lyrics timed to the song; written down by ear where there are none | nothing else | 2 GB |
+| `hum` | "Hum it": hum a tune, find the song | `FLACIE_KEY`, `MUSIC_DIR`, `JELLYFIN_MUSIC_PATH` | 1 GB |
+| `files` | The file mover: files downloads into your music folder | `FLACIE_KEY`, `MUSIC_DIR` | very little |
+| `soulseek` | Downloads from Soulseek (brings the file mover along) | the same, and a Soulseek account | 500 MB |
+| `finder` | Names songs you don't have, reads playlist links, checks a download's real quality (brings the file mover along) | the same | 500 MB |
+| `remix` | "Make a version": slowed, sped up, bass boosted | `FLACIE_KEY`, `MUSIC_DIR`, `JELLYFIN_MUSIC_PATH`, downloads allowed | 4 GB |
+
+The first start of `dj`, `hum`, `files`, `finder` and `remix` builds them on your machine from this repository, which takes some minutes (`remix` the longest) and
+a few GB of disk. They need an amd64 machine or a 64-bit ARM one; only amd64 is tested.
+
+**To see that it works,** wait half a minute and run `docker compose logs flacie | grep Extras`: FLACie says which ones it has found. Signed in, `/api/extras` on
+your FLACie's address says the same.
+
+**To switch one off,** take its name out of `COMPOSE_PROFILES` and run `docker compose rm -sf <service>` (the services are `kokoro`, `whisper`, `hum`, `filemove`,
+`slskd`, `finder` and `remix`). Its buttons are gone within two minutes.
+
+### Fast disk as cache
+
+Covers, library lists, lyrics and the DJ's lines are kept in `/data`. Put that folder on an SSD and browsing stays quick while the music itself is on slow disks:
+`FLACIE_DATA_DIR=/mnt/ssd/flacie-data` in `.env`. Already running? Stop FLACie, move `./flacie-data` there, start it again. Old covers are cleared by
+themselves when that disk fills up (`FLACIE_CACHE_MIN_FREE_MB`). You see it works when that folder has an `art` folder in it that grows as you browse. The songs themselves are always read from
+Jellyfin; they are not copied to the fast disk.
+
+### The DJ with its voice (`dj`)
+
+Between songs a voice says what you heard and what comes next. Switch the DJ on in Settings > DJ. You see it works when the note "The DJ has no voice yet" is gone
+there; Server admin > AI DJ voice > "Hear each voice" plays samples. Instead of this extra, or beside it, you can enter your own Cloudflare account there: it adds other voices and lets
+a text model write the lines. Without one the DJ uses its built-in lines.
+
+### Lyrics timing (`lyrics`)
+
+Listens to a song with [Whisper](https://github.com/ahmetoner/whisper-asr-webservice), on your own machine, when its lyrics don't fit or there are none. There is no button: open the
+lyrics of a song that has none, and a minute or more later (longer on a slow machine) they are there, marked "Made by ear". `WHISPER_MODEL` picks the model (`base` is quicker, `medium` hears better and needs more memory; `small` unless you say
+otherwise). The model is downloaded at its first start.
+
+### Hum to search (`hum`)
+
+"What's this song?" gets a "Hum it" button. First it works out the tune of every song, a few seconds each: until then it only finds the ones it has done. `docker compose logs hum` shows trouble, if any.
+The microphone works only when the page is opened over HTTPS or as `localhost`: that is the browser's rule.
+
+### The file mover (`files`) and downloads (`soulseek`, `finder`)
+
+Only download music you own or have permission to download. Downloading stays off until an admin turns on Server admin > "Allow downloads". Then, in Server admin > Downloads, enter:
+
+| Box | What to enter |
+|---|---|
+| slskd address | `http://<this-machine>:5030` (only with `soulseek`) |
+| slskd API key | your `FLACIE_KEY` |
+| slskd downloads folder | `downloads` |
+| File mover address | `http://<this-machine>:8090` |
+| File mover key | your `FLACIE_KEY` |
+
+Use this machine's address on your network, not `localhost`: the phone app uses these addresses too. With `files` alone FLACie can fetch from the open sources (the
+Internet Archive, Audius and others, each with its own switch there). `soulseek` needs `SOULSEEK_USER` and `SOULSEEK_PASSWORD` in `.env`; slskd's own page is at the same address, user `flacie`, password your
+`FLACIE_KEY`. You see it works when Search offers songs you don't have with a download button, and a downloaded song turns up in Jellyfin after its next library scan.
+
+- **Keep ports 8090 and 5030 on your home network.** Whoever has the key can move files in your music folder.
+- The file mover writes as root unless you add `user: "1000:1000"` (your own ids) to `filemove` in the compose file; Jellyfin must be able to read what it writes.
+- With `JELLYFIN_MUSIC_PATH` set and less than 100 GB free on the music disk, FLACie moves spare copies of songs you have twice into `.flacie-replaced` in the music folder, and deletes them from there after 30 days. Leave
+  `JELLYFIN_MUSIC_PATH` out if you don't want that (`hum` and `remix` then find nothing in your library).
+
+### Make a version (`remix`)
+
+"Make a version" in a song's menu. It needs downloads allowed, as above, because it writes new files into your music folder. A version takes a few minutes of hard work for the processor. You see it works when the song's menu
+has the item and the version turns up in Downloads.
+
+### What is not there for others yet
+
+- Ready-made images of the helpers: they are built on your machine.
+- Alexa needs a skill of your own; see [ALEXA.md](ALEXA.md).
+- Lidarr is not in the compose file: run your own and enter its address and key in Server admin > Downloads.
 
 ## HTTPS and reverse proxy
 
@@ -201,7 +296,7 @@ Keep backups private: `keys/` is what protects the saved sign-ins.
 
 ## The phone app
 
-The Android app is a separate download (APK on the GitHub release page; enable installing from unknown sources). On first start choose **Sign in with Jellyfin**, enter your Jellyfin address (from the phone, so a name or address the phone can reach; in the Android emulator your PC is `10.0.2.2`) and use Quick Connect or a password. Then open **Settings > Library > Jellyfin > Use my account** once: signing in syncs your profile, but the music source is switched on separately. Your Jellyfin must be 10.10.x for now (see above). The web server is only needed for extras such as the audio-format filters, sharing songs as links and the seek bar's shapes; the app plays straight from Jellyfin. The phone learns the web server's address from your profile: open FLACie on the web once (at the address people use, not `localhost`) and the phone picks it up.
+The Android app is a separate download (APK on the GitHub release page; enable installing from unknown sources). On first start choose **Sign in with Jellyfin**, enter your Jellyfin address (from the phone, so a name or address the phone can reach; in the Android emulator your PC is `10.0.2.2`) and use Quick Connect or a password. Then open **Settings > Library > Jellyfin > Use my account** once: signing in syncs your profile, but the music source is switched on separately. The web server is only needed for extras such as the audio-format filters, sharing songs as links and the seek bar's shapes; the app plays straight from Jellyfin. The phone learns the web server's address from your profile: open FLACie on the web once (at the address people use, not `localhost`) and the phone picks it up.
 
 ## Environment variables
 
@@ -220,6 +315,15 @@ The Android app is a separate download (APK on the GitHub release page; enable i
 | `FLACIE_NTFY_URL`, `FLACIE_NTFY_TOPIC`, `FLACIE_NTFY_TOKEN` | (not set) | First-start defaults for push notifications through an [ntfy](https://ntfy.sh) server. Later changes are made in the dashboard. |
 | `FLACIE_DOWNLOADS` | (not set) | `on` or `off` overrides the dashboard's **Allow downloads** switch. Not set: the switch decides, and it is off on a new install (an install that had already downloaded something before this switch existed starts with it on). Off means no download buttons and nothing fetched by charts, imports, Autoplay, Alexa or the DJ. |
 | `FLACIE_JAMENDO_CLIENT_ID` | (not set) | Your own free [Jamendo](https://devportal.jamendo.com) client id, to offer Jamendo's artist-approved downloads. |
+| `FLACIE_KOKORO_URL` | `http://127.0.0.1:8092` | The DJ's own voice ([Extras](#extras)). `off`: not looked for. |
+| `FLACIE_WHISPER_URL` | (not set) | Whisper, for lyrics timing. Not set: off. |
+| `FLACIE_HUM_URL`, `FLACIE_REMIX_URL` | port 8094 and 8093 on the Docker host | The hum and remix helpers. `off`: not looked for. |
+| `FLACIE_REMIX_KEY` | the file mover's key | The key of both helpers. |
+| `FLACIE_CLEANUP_ROOT` | (not set) | Your music folder as Jellyfin sees it, so a song can be found on the disk by the helpers and the file mover. |
+| `FLACIE_HELPER_WATCH` | (not set) | `off` takes every helper to be there instead of looking for it every half minute. |
+| `FLACIE_CLOUDFLARE_ACCOUNT`, `FLACIE_CLOUDFLARE_TOKEN` | (not set) | First-start values for Cloudflare's DJ voices. Later changes are made in Server admin. |
+| `FLACIE_CACHE_MIN_FREE_MB`, `FLACIE_CACHE_MIN_FREE_PERCENT` | `2048`, `10` | Old covers are cleared when the data disk has less free than this. |
+| `FLACIE_WEB_PLAYLISTS` | on | `off`: no playlists from outside services on Home and in Search. |
 | `FLACIE_DEBUG` | (not set) | `1` turns on local debug endpoints (loopback only). **Never set this on a server other people can reach.** |
 | `ASPNETCORE_URLS` | `http://+:8080` in Docker | Address and port the server listens on. |
 | `FLACIE_PARENT_PID` | (internal) | Set by the Windows app so its server stops with it. Not for Docker. |
@@ -230,7 +334,7 @@ With downloads on and Soulseek and the file mover set up, FLACie also looks for 
 midnight and 7 (the server's clock), never while someone is listening or downloading, and not while the music disk has under 100 GB free. Change the number,
 allow the daytime or turn it off in Server admin > Lossless.
 
-The optional download services (Soulseek through slskd, Lidarr, the open-source finders) are not installed by FLACie. Their addresses and keys are entered
+The optional download services (Soulseek through slskd, Lidarr, the open-source finders) are not switched on by themselves (see [Extras](#extras)). Their addresses and keys are entered
 by an admin in the dashboard (Download services) or in the phone app and stored in that person's profile. "Download all" and playlist imports are for admins
 unless the dashboard's "Let everyone use Download all and imports" is on. The automatic downloads (daily charts, Autoplay's Fetch ahead, Alexa) start off.
 Only download music you own or have permission to download: downloading copyrighted music without permission can be against the law where you live and

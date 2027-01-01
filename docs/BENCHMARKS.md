@@ -562,6 +562,23 @@ The page changes and the flung list had another song in the player in each build
 
 A move of 20 pictures with one late is 5 %. Nothing is clearly slower; Now Playing opening and closing still misses 2 to 4 of some 40. Not measured yet: the dial, the volume, the equaliser's graph, anything while a song plays, a tablet, the Windows app.
 
+### The website at phone size, 1 Jan: a rule that styled the whole page at every change (4t4)
+
+`smooth.mjs` at 390x844, 2 rounds by turns on a quiet PC: today's shared code (fdfc76287) without and with the repair in fold.css (46459ca1b). One rule of the folding list header, there since 29 Dec, made the browser
+look at some 3,000 elements again at every change, now some 300. Middle (lowest..highest).
+
+| 390x844 | styling ms, without | with | frames late, without | with |
+|---|---|---|---|---|
+| A song's menu opens | 123 (103..144) | 42 (40..44) | 8.5 (4..13) | 4.5 (3..6) |
+| A song's menu closes | 117 (87..146) | 23 (20..26) | 4.5 (2..7) | 1 (1..1) |
+| Scrolling Songs | 777 (720..833) | 384 (377..391) | 61 (49..72) | 73 (63..83) |
+| Now Playing opens | 289 (283..294) | 163 (161..164) | 5 (4..6) | 4 (3..5) |
+| Now Playing closes | 96 (92..101) | 78 (75..81) | 4.5 (2..7) | 2.5 (2..3) |
+| Now Playing, playing | 67 (32..102) | 38 (34..42) | 0 | 0 |
+
+The work is a third to a half, which is certain; fewer late frames are likely for the menu, and not shown for scrolling Songs. CostlyCssTests now refuses a rule of this kind.
+The phone app's moves beside b149.125 on GitHub's emulator, same day: both motion walks 16 passed.
+
 ### The site opening with the last Home kept in the browser: dropped (4l1, 1 Jan)
 `tap-speed.mjs --only opened`, mock library of 13,000 songs, HS-1 otherwise idle, both builds of today's code by turns, 80 ms and 10 Mbit, 20 openings each. Middle (lowest to highest), ms.
 

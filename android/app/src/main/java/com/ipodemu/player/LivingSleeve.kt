@@ -750,14 +750,13 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             else if ((fit.chips && station == null || wide) && !signalShown(snap)) {
                 // its room is kept while the song's facts load, so nothing under it moves; each tag whole or not at all (fit check, 21 Dec)
                 WholeRow(Modifier.heightIn(min = 22.dp), gap = 8.dp) {
-                    // where it plays from and what it is, one label in two parts, as on a song's row (4u6): gold for Hi-Res, blue while it streams, any other in the cover's own tone (4s6)
+                    // where it plays from and what it is, one label in two parts, as on a song's row (4u6): gold for Hi-Res, blue while it streams, any other quiet, without a box (5b0)
                     val away = t.source == com.ipodemu.library.TrackSource.CLOUD
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
-                    val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else p.toneFg.value
-                    val ground = if (away) Color(0xFF12233B) else if (ai.hiRes) SleeveGold else p.tone.value
-                    if (away) SleeveLabel("cloud", com.ipodemu.library.TapToEar.label(t), if (com.ipodemu.library.TapToEar.known(t) != null) "" else main, q, ground)
+                    val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else InkDim
+                    if (away) SleeveLabel("cloud", com.ipodemu.library.TapToEar.label(t), if (com.ipodemu.library.TapToEar.known(t) != null) "" else main, q)
                     else if (main.isNotEmpty() || t.source == com.ipodemu.library.TrackSource.JELLYFIN)
-                        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q, ground)
+                        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q)
                 }
             }
             }
@@ -815,23 +814,22 @@ internal fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.un
 @Composable
 private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg = bg, fg = fg)
 
-/** Hi-Res's ground on Now Playing: a dark gold, its words in the gold itself (as the web's). */
-private val SleeveGold = Color(0xFF423A28)
-
-/** Now Playing's one label (4u6): the sign of where it plays from and the quality beside it, both in [q] (5a8: the sign has no block of its own any more), then [dim] where there is room for it whole. */
+/** Now Playing's one label (4u6): the quiet label of a song's row a step bigger, no box (5b0): the sign of where it plays from, the quality, then [dim] where there is room for it whole. */
 @Composable
-private fun SleeveLabel(mark: String, main: String, dim: String, q: Color, ground: Color) {
-    Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(ground) }) {
-        WholeRow(gap = 0.dp) {
-            // (a word of the label's own size gives the part its height)
-            Box(Modifier.padding(start = 8.dp).semantics { contentDescription = if (mark == "cloud") "Streaming" else "Playing from " + if (mark == "jf") "Jellyfin" else "your server" }, contentAlignment = Alignment.Center) {
-                FormatTag("\u00a0", Modifier.width(15.dp), bg = Color.Transparent); SourceSign(mark, q, 15.dp)
-            }
-            if (main.isNotEmpty()) FormatTag(main, bg = Color.Transparent, fg = q)
-            if (dim.isNotEmpty()) FormatTag(dim, bg = Color.Transparent, fg = q.copy(alpha = .8f))
-        }
+private fun SleeveLabel(mark: String, main: String, dim: String, q: Color) {
+    val says = if (mark == "cloud") "Streaming" else "Playing from " + if (mark == "jf") "Jellyfin" else "your server"
+    WholeRow(Modifier.heightIn(min = 22.dp), gap = 6.dp) {
+        // (a word of the label's own size gives the sign its height)
+        Box(Modifier.semantics { contentDescription = says }, contentAlignment = Alignment.Center) { QuietWord("\u00a0", q); SourceSign(mark, q, 16.dp) }
+        if (main.isNotEmpty()) QuietWord(main, q)
+        if (dim.isNotEmpty()) QuietWord(dim, q, FontWeight.Medium)
     }
 }
+
+/** A word of the quiet label on Now Playing, a song's and a station's (5b0). */
+@Composable
+internal fun QuietWord(text: String, color: Color, weight: FontWeight = FontWeight.Bold) =
+    NoCutText(text, Modifier.padding(vertical = 3.dp), style = TextStyle(color = color, fontSize = 13.sp, fontFamily = DesignFonts.sans, fontWeight = weight))
 
 // ---- the ring: the song's loudness round the play button -----------------------------------------------------------------
 

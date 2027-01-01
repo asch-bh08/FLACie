@@ -17,8 +17,10 @@ const marks = (page: Page) => page.evaluate(() => {
     if (!seen(m)) continue; n++; const r = m.getBoundingClientRect(), row = m.closest('.track, .ls-chips')!.getBoundingClientRect();
     if (r.left < -1 || r.right > innerWidth + 1 || r.right > row.right + 1) wrong.push(`cut: ${Math.round(r.left)}-${Math.round(r.right)} in ${Math.round(row.right)}`);
     const label = m.parentElement!, q = m.nextElementSibling, l = label.getBoundingClientRect();
-    if (getComputedStyle(m).backgroundColor !== getComputedStyle(label).color) wrong.push(`${label.textContent!.trim()}: the mark's part is not in its label's colour`);
-    if (l.height - r.height > 2.5) wrong.push(`${label.textContent!.trim()}: ${r.height} high in ${l.height}`);
+    // (the label has no box since 5a8 and 5b0: the mark is drawn in its word's own colour, level with it)
+    if (getComputedStyle(m, '::before').backgroundColor !== getComputedStyle(label).color) wrong.push(`${label.textContent!.trim()}: the mark is not in its label's colour`);
+    if (getComputedStyle(label).backgroundColor !== 'rgba(0, 0, 0, 0)') wrong.push(`${label.textContent!.trim()}: a box behind the label`);
+    if (Math.abs(l.top + l.height / 2 - r.top - r.height / 2) > 2) wrong.push(`${label.textContent!.trim()}: the mark is not level with its word`);
     if (l.right > innerWidth + 1 || label.scrollWidth > label.clientWidth + 1) wrong.push(`${label.textContent!.trim()}: the label is cut`);
     // (as laid out: a row that still comes in is tilted, and the boxes round two tilted parts always overlap, 29 Dec)
     if (q && seen(q) && (q as HTMLElement).offsetLeft < m.offsetLeft + m.offsetWidth - 1) wrong.push(`${label.textContent!.trim()}: the mark lies on the word`);

@@ -25,7 +25,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 class HeartsMirrorTest {
     private val app get() = RuntimeEnvironment.getApplication() as App
     private val server = Fake()
-    @After fun close() { app.account.stopWatching(); app.account.signOut(); server.close() }
+    // (the test phone's clock stands still, so the screen was "just touched" for ever and the background questions about hearts waited for a quiet moment: see SpoiltCopyTest)
+    init { com.ipodemu.library.tags.UserActivity.last = -60_000 }
+    @After fun close() { app.account.stopWatching(); app.account.signOut(); server.close(); com.ipodemu.library.tags.UserActivity.last = 0 }
 
     private fun song(n: Int) = Track("${server.url}/Audio/${id(n)}/stream?static=true", "Song $n", "Artist", "Album", "Artist", "", n, 1, 200_000, 2020, true, null, 0, 0, TrackSource.JELLYFIN)
     private fun likes() = JSONObject(server.profile).getJSONArray("favorites").let { a -> List(a.length()) { a.getJSONObject(it).getString("t") }.toSet() }

@@ -231,7 +231,7 @@ internal fun OnAirTags(t: Track, playing: Boolean, ground: Color, ink: Color, mo
         Row(Modifier.clip(RoundedCornerShape(Kit.rFormat)).background(if (playing) LiveRed else ground).padding(start = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(on)); FormatTag(word, bg = Color.Transparent, fg = on)
         }
-        if (quality.isNotEmpty()) FormatTag(quality, bg = ground, fg = ink)
+        if (quality.isNotEmpty()) QuietWord(quality, InkDim)
     }
 }
 

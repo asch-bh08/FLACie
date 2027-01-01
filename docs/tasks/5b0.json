@@ -1,29 +1,30 @@
 {
-  "parts": [
-    {
-      "name": "The quiet label in Now Playing: a song, Hi-Res, Streaming",
-      "web": "1w-np-quality-row: no ground or glow on three covers' tones, Hi-Res gold, mark and words one colour",
-      "phone": "QualityLabelTest: FLAC grey, Hi-Res gold, Streaming blue, no box, in Now Playing; a library song seen on the test phone, 1 Jan"
-    },
-    {
-      "name": "A station's quality and the player bar the same",
-      "web": "1z-bar: the bar's format is a word without a box; a station's quality has the same class; 4w1-radio-dial: the radio set's quality has no box",
-      "phone": "Seen on the test phone, 1 Jan: the radio set says MP3 192 kbps without boxes, the bar has no box"
-    },
-    {
-      "name": "No other boxed label left",
-      "web": "Search's top result, the song's facts and the player bar changed too, 1 Jan; what is left says something else (New, Shared, Failed)",
-      "phone": "Seen on the test phone, 1 Jan: search rows, top result, Now Playing and the radio set have no boxed quality"
-    },
-    {
-      "name": "Fits: the smallest phone, big text and a wide window",
-      "web": "4p5-mark-sizes: whole from 320 with big letters to 2560; looked at on 320, 390, 844x390 and 1440",
-      "phone": "QualityLabelTest at 360x780 with big letters, and at 320x640 with big letters: whole, it takes free room and never leaves the cover too small"
-    },
-    {
-      "name": "Seen with your own eyes on web and phone, before and after",
-      "web": "Before and after pictures at PC and phone size sent 1 Jan, the radio set's too",
-      "phone": "Seen on the test phone, 1 Jan: song, station, search; after only, the look before is on the 5a8 pictures"
-    }
-  ]
+ "parts": [
+  {
+   "name": "The quiet label in Now Playing: a song, Hi-Res, Streaming",
+   "web": "1w-np-quality-row: no ground or glow on three covers' tones, Hi-Res gold, mark and words one colour",
+   "phone": "QualityLabelTest: FLAC grey, Hi-Res gold, Streaming blue, no box, in Now Playing; a library song seen on the test phone, 1 Jan"
+  },
+  {
+   "name": "A station's quality and the player bar the same",
+   "web": "1z-bar: the bar's format is a word without a box; a station's quality has the same class; 4w1-radio-dial: the radio set's quality has no box",
+   "phone": "Seen on the test phone, 1 Jan: the radio set says MP3 192 kbps without boxes, the bar has no box"
+  },
+  {
+   "name": "No other boxed label left",
+   "web": "Search's top result, the song's facts and the player bar changed too, 1 Jan; what is left says something else (New, Shared, Failed)",
+   "phone": "Seen on the test phone, 1 Jan: search rows, top result, Now Playing and the radio set have no boxed quality"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "4p5-mark-sizes: whole from 320 with big letters to 2560; looked at on 320, 390, 844x390 and 1440",
+   "phone": "QualityLabelTest at 360x780 with big letters, and at 320x640 with big letters: whole, it takes free room and never leaves the cover too small"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Before and after pictures at PC and phone size sent 1 Jan, the radio set's too",
+   "phone": "Seen on the test phone, 1 Jan: song, station, search; after only, the look before is on the 5a8 pictures"
+  }
+ ],
+ "done": true
 }

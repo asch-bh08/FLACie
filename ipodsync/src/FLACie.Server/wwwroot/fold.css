@@ -45,7 +45,7 @@ html:not(.old-playlist) body main.content:has(header.fold-head)::after { content
 @media (max-width: 760px) {
   html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fb: var(--top); margin-top: calc(-1 * var(--top)) !important; }
   html:not(.old-playlist) body:has(main header.fold-head) .topbar.topbar { background: transparent !important; border-color: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; pointer-events: none; }
-  html:not(.old-playlist) body:has(main header.fold-head) .topbar :is(button, a, .top-account > *, .chm) { pointer-events: auto; }
+  :where(.topbar) :where(button, a, .chm, .top-account > *) { pointer-events: auto; }   /* (on every page and with no weight of its own: behind body:has() the * had the whole page styled again at every change on every page, 4t4) */
   html:not(.old-playlist) body:has(main header.fold-head) .topbar .top-search { display: none !important; }
   html:not(.old-playlist).fold-done body:has(main header.fold-head) .topbar .avatar-btn:not([aria-expanded="true"]) { visibility: hidden; }
 }

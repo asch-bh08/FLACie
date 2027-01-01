@@ -5,6 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FoldMathTest {
+    @Test fun aShortListIsGivenWhatTheFoldStillNeeds() {
+        assertEquals("fits its screen: stands still", 0, FoldMath.rest(0, 700, 700, 256)); assertEquals(0, FoldMath.rest(0, 500, 700, 256))
+        assertEquals("scrolls 60: 196 more", 196, FoldMath.rest(0, 760, 700, 256)); assertEquals("the same from half way", 196, FoldMath.rest(60, 700, 700, 256))
+        assertEquals("scrolls enough by itself", 0, FoldMath.rest(0, 956, 700, 256)); assertEquals(0, FoldMath.rest(200, 800, 700, 256))
+        assertEquals("its end not seen yet: room for all of it", 256, FoldMath.rest(10, null, 700, 256))
+        assertEquals("the header is gone: nothing to do", 0, FoldMath.rest(null, null, 700, 256)); assertEquals(0, FoldMath.rest(null, 400, 700, 256))
+    }
+
     @Test fun foldsWithTheScroll() {
         assertEquals(0f, FoldMath.progress(0f, 256f, true), 0f)
         assertEquals(.5f, FoldMath.progress(128f, 256f, true), 1e-4f)

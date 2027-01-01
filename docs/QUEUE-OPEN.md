@@ -6,7 +6,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
-- [ ] **5b0** (owner, 01 Jan ~01:02): So: The quiet label with source and format (5a8, its look is approved) also in Now Playing and everywhere else such a label stands, and made better there. Web and phone alike
 - [ ] **5a9** (owner, 01 Jan ~00:05): So: Liked songs (after 4y7): show the page with liked songs in it on the pictures of web and phone, and check that likes really show there
 - [ ] **5a8** (owner, 01 Jan ~00:05): So: The label with source and format beside a song (after 4y6) gets a quieter, nicer look, everywhere it stands. Web and phone alike
 - [ ] **5a7** (owner, 01 Jan ~00:05): So: Library, the first playlist's large card (after 4y9): Play and Shuffle stand better beside the name, without a row of their own, and the room goes to the next songs. Web and phone alike

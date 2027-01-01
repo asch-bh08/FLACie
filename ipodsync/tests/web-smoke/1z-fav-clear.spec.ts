@@ -37,7 +37,7 @@ test('Clear all liked songs, then Undo', async ({ page }) => {
       for (const t of document.querySelectorAll<HTMLElement>('.tracks .track-title')) if (t.getBoundingClientRect().width < 24) out.push(`title ${t.textContent!.trim()} is squeezed away`);
       if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`the page is ${document.documentElement.scrollWidth} wide`);
       const menu = document.querySelector('.rail')?.getBoundingClientRect(), art = document.querySelector('header.fold-head > :is(.pl-mosaic, .pl-cover)')?.getBoundingClientRect();
-      if (menu && art && menu.width > 0 && art.left < menu.right - 0.5) out.push(`the cover lies over the menu by ${Math.round(menu.right - art.left)}px`);
+      if (menu && art && menu.width > 0 && menu.width < innerWidth / 2 /* (on a phone the menu is the bar at the foot) */ && art.left < menu.right - 0.5) out.push(`the cover lies over the menu by ${Math.round(menu.right - art.left)}px`);
       return out;
     });
     expect.soft(wrong, `liked songs at ${w}x${h}, text ${text}%`).toEqual([]);

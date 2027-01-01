@@ -252,7 +252,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // a car voice request: the DJ understands it; when FLACie Web can't be reached, the first song that matches, as before
         BrowseTree.parseAsk(id)?.let { q ->
             picks.loads(pick)
-            fun ask() = askDj(BrowseTree.askWords(q)) { a ->
+            fun ask() = askDj(BrowseTree.askWords(q, answering = android.os.SystemClock.elapsedRealtime() < answerUntil)) { a ->
                 picks.ended(pick)
                 if (a === DjAskAnswer.SORRY || a.say == "Sorry, I didn't catch that.") carExec.execute {
                     val r = try { BrowseTree.searchPlay(q, AppBrowseSource(App.of(ctx))) } catch (_: Exception) { null }
@@ -625,6 +625,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (a.say.isNotBlank()) askGate.answerSaid()
             Diag.add("heard", "\"${text.take(120)}\" -> ${a.say.take(120)} ($from, ${android.os.SystemClock.elapsedRealtime() - askedAt} ms)")
             askedQuestion = null
+            answerUntil = if (a.say.trimEnd().endsWith("?")) android.os.SystemClock.elapsedRealtime() + 60_000 else 0
             carryingOut = true
             val before = if (DjUndo.counts(a.allSteps)) djBefore(a.allSteps) else null
             try { DjAskRunner.run(askPlayer, a) } finally { carryingOut = false }
@@ -1044,6 +1045,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
     /** The question of an ask step in the answer being carried out; said only if the answer's own line was not it. */
     private var askedQuestion: String? = null
+    /** Until when a voice request of the car or the assistant is the answer to what the DJ asked. */
+    private var answerUntil = 0L
 
     private fun djAsk() {
         if (!hasQueue || !exo.playWhenReady) return

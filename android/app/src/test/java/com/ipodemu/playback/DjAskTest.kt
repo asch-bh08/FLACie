@@ -177,6 +177,12 @@ class DjAskCarTest {
         assertEquals("next", BrowseTree.askWords("next"))
         assertEquals("play nextdoor", BrowseTree.askWords("nextdoor"))
     }
+    @Test fun whatIsSaidToTheDjIsNotASongToPlay() {
+        for (q in listOf("add this to a playlist", "no undo that", "undo that", "like this song", "make me a playlist of jazz", "what's playing", "who sings this"))
+            assertEquals(q, BrowseTree.askWords(q))
+        for (q in listOf("Undo", "Add It Up", "Like This", "Stop", "Make You Feel My Love", "What's Up", "Night bus")) assertEquals("play $q", BrowseTree.askWords(q))
+        assertEquals("Night bus", BrowseTree.askWords("Night bus", answering = true))
+    }
 }
 
 /** The DJ button's settings link leaves Now Playing first (it opened Settings underneath the player on the web). */

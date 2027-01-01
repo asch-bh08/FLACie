@@ -158,13 +158,16 @@ object BrowseTree {
     // made once, not per ask: a pattern held outside Java's own memory costs 64 KB each time it is built (Track.kt: nonAlnum)
     private val censored = Regex("""\b(\p{L})(\*+)""")
     private val commandWord = Regex("^(play|put on|shuffle|skip|next|pause|resume)\\b",RegexOption.IGNORE_CASE)
+    /** Said to the DJ and not the name of something to play (4q8: "play add this to a playlist"). Whole requests only: Undo, Add It Up, Like This and Stop are songs. */
+    private val toTheDj = Regex("""^(?:(?:no|please|ok|okay|and|now)[, ]+)*(?:add .+ to .+|take .+ (?:out of|off) .+|undo (?:that|it|this)|take (?:that|it) back|(?:un|dis)?like (?:this|that) (?:song|one|track)|(?:make|create|start) (?:me )?(?:a|an|my) .*(?:playlist|station|radio|mix)\b.*|what(?:'s| is) (?:this song|playing|this called).*|who (?:sings|is singing) this.*)$""", RegexOption.IGNORE_CASE)
     /** Swear words as speech recognition writes them ("b****") put back as said, so a title such as Smack My Bitch Up is found; only when the first letter and length fit. */
     fun uncensor(text: String): String = censored.replace(text) { m ->
         SWEARS.firstOrNull { it.length == 1 + m.groupValues[2].length && it[0] == m.groupValues[1][0].lowercaseChar() }
             ?.let { w -> if (m.groupValues[1][0].isUpperCase()) w.replaceFirstChar { it.uppercaseChar() } else w } ?: m.value
     }
     private val SWEARS = listOf("bitch", "bitches", "fuck", "fucking", "fucked", "shit", "ass", "asshole", "damn", "dick", "bastard", "hell", "motherfucker", "pussy", "cunt", "nigga", "whore", "slut", "crap", "piss")
-    fun askWords(query: String): String { val q = uncensor(query.trim()); return if (q.isEmpty() || commandWord.containsMatchIn(q)) q else "play $q" }
+    /** [answering]: the DJ has just asked something, so these words are the answer to it, as said. */
+    fun askWords(query: String, answering: Boolean = false): String { val q = uncensor(query.trim()); return if (q.isEmpty() || answering || commandWord.containsMatchIn(q) || toTheDj.matches(q)) q else "play $q" }
     fun playlistId(id: String) = "pl:$id"
     /** The app's playlist id behind a play request from a playlist (the playlist itself, Play all, Shuffle, or one of its songs); null for anything else. The DJ's per-playlist switch reads it. */
     fun playlistOf(mediaId: String): String? {

@@ -45,6 +45,9 @@ object LivelyRules {
     /** 2B, Home's dial opening ([p] 0 to 1, already eased): from a dot in the middle, spinning round into place. Degrees in [Pose.tip]. */
     fun dialOpen(p: Float): Pose = Pose(scale = .06f + .94f * p, tip = 300f * (1 - p), alpha = (p / .25f).coerceIn(0f, 1f))
 
+    /** Is a part from [top] to [bottom] between the top of the window and the [foot] of the pages (0: not known yet)? */
+    fun inSight(top: Float, bottom: Float, foot: Float): Boolean = bottom > 0f && (foot <= 0f || top < foot)
+
     /** 8F, the waiting dial's turn at [ms]: faster and faster, once round in 1.15 s. */
     fun waitTurn(ms: Long): Float { val t = (ms % WAIT_MS) / WAIT_MS.toFloat(); return 360f * t * t * (1.6f - .6f * t) }
     const val WAIT_MS = 1150L

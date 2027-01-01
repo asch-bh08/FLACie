@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -216,13 +217,16 @@ fun Modifier.tipsIn(index: Int): Modifier = if (index < 12) this else posed(Tran
 /** 9F: a cover in a row that scrolls sideways is big at the front and hands its size on to the next. */
 fun Modifier.frontGrows(edge: Float = 16f): Modifier = posed(TransformOrigin(0f, 1f)) { _, left, w, _, _, d -> LivelyRules.Pose(scale = LivelyRules.front((left - edge * d) / w + .08f)) }
 
-/** 2B: opens from a dot in the middle and spins round into place, once, as it first shows. */
+/** 2B: opens from a dot in the middle and spins round into place, once, as it first shows. Shows: after a start of the app it is built under the rows that say
+ *  the music is loading, and it opened there, out of sight; the dial then just stood there (5b7). */
 @Composable
 fun Modifier.dialOpens(key: Any? = Unit): Modifier {
     if (!Lively.on) return this
     val p = remember(key) { Animatable(0f) }
-    LaunchedEffect(key) { p.animateTo(1f, tween(1250, easing = OutEase)) }
-    return this.graphicsLayer { val q = LivelyRules.dialOpen(p.value); scaleX = q.scale; scaleY = q.scale; rotationZ = q.tip; alpha = q.alpha }
+    val seen = remember(key) { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(key, seen.value) { if (seen.value) p.animateTo(1f, tween(1250, easing = OutEase)) }
+    return this.onGloballyPositioned { if (!seen.value && it.isAttached) { val r = it.rootRect(); if (LivelyRules.inSight(r.top, r.bottom, Lively.foot)) seen.value = true } }
+        .graphicsLayer { val q = LivelyRules.dialOpen(p.value); scaleX = q.scale; scaleY = q.scale; rotationZ = q.tip; alpha = q.alpha }
 }
 
 /** The web's --mv-out. */

@@ -26,7 +26,7 @@ test('Now Playing: the page buttons keep their icons while they are pressed quic
       const seg = document.querySelector('.ls-seg-f')!, tabs = [...seg.querySelectorAll<HTMLElement>('[role=tab]')], t0 = performance.now();
       const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!; cv.canvas.width = cv.canvas.height = 1;
       const lum = (c: string, over = .12) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const [r, g, b, a] = cv.getImageData(0, 0, 1, 1).data; return (r * .3 + g * .59 + b * .11) / 255 * (a / 255) + over * (1 - a / 255); };
-      const blind = tabs.map(() => 0), worst = tabs.map(() => 0), marks: string[] = []; let pressed = 0, pills = 0, was = t0;
+      const blind = tabs.map(() => 0), worst = tabs.map(() => 0), marks: string[] = [], why: string[] = []; let pressed = 0, pills = 0, was = t0;
       const end = t0 + (order as number[]).length * (apart as number) + 1600 + lag * 2;
       while (performance.now() < end) {
         if (pressed < (order as number[]).length && performance.now() - t0 >= pressed * (apart as number)) { tabs[(order as number[])[pressed]].click(); pressed++; }
@@ -36,11 +36,11 @@ test('Now Playing: the page buttons keep their icons while they are pressed quic
           const b = t.getBoundingClientRect(), x = b.x + b.width / 2; let back = .12;
           for (const p of ps) { const q = p.getBoundingClientRect(); if (q.left < x - 8 && q.right > x + 8) back = lum(getComputedStyle(p).backgroundColor, back); }
           back = lum(getComputedStyle(t).backgroundColor, back);
-          if (Math.abs(lum(getComputedStyle(t.querySelector('svg')!).color, back) - back) < .22) { blind[i] += step; worst[i] = Math.max(worst[i], blind[i]); } else blind[i] = 0;
+          if (Math.abs(lum(getComputedStyle(t.querySelector('svg')!).color, back) - back) < .22) { blind[i] += step; worst[i] = Math.max(worst[i], blind[i]); if (blind[i] > 60 && why.length < 6) { const c = getComputedStyle(t), v = getComputedStyle(t.querySelector('svg')!); why.push(`${i} at ${Math.round(now - t0)}: ${t.className} ground ${c.backgroundColor} ink ${c.color} icon ${v.color} ${t.getAttribute('style') ?? ''} ${t.getAnimations({ subtree: true }).map((a) => (a as CSSTransition).transitionProperty ?? (a as CSSAnimation).animationName)}`); } } else blind[i] = 0;
         });
         const on = tabs.map((t, i) => t.classList.contains('on') ? i : '').join(''); if (marks.at(-1) !== on) marks.push(on);
       }
-      return { worst: worst.map(Math.round), pills, marks, end: tabs.map((t) => t.className + '|' + t.getAttribute('aria-selected') + '|' + ('pill' in t.dataset ? 'PILL' : '') + '|' + getComputedStyle(t).backgroundColor + '|' + getComputedStyle(t).color) };
+      return { worst: worst.map(Math.round), why, pills, marks, end: tabs.map((t) => t.className + '|' + t.getAttribute('aria-selected') + '|' + ('pill' in t.dataset ? 'PILL' : '') + '|' + getComputedStyle(t).backgroundColor + '|' + getComputedStyle(t).color) };
     }, [apart, order, line] as const);
     console.log(`line ${line}, ${apart} ms apart:`, JSON.stringify(r)); const name = `line ${line}, a press every ${apart} ms`;
     expect.soft(Math.max(...r.worst), `${name}: longest time an icon can not be seen (ms)`).toBeLessThan(90);

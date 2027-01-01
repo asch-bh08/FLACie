@@ -59,7 +59,7 @@
 .ls-play, .ls-pillbtn, .ls-plain, .ls-icon, .ls-heart, .ls-slot, .ls-seg button, .q-save, .q-edit button, .bar-song, .ls-cover {
   transition: transform .22s var(--m-spring), background-color .18s, color .18s, border-color .18s, opacity .18s; }
 /* (chosen or not, its ground and its icon change places at once: half way they have the same colour, and on a busy page it stood there as an empty block, 5b8) */
-.ls-slot, .ls-seg-f button { transition: transform .22s var(--m-spring), opacity .18s; }
+.ls-slot, .ls-seg.ls-seg-f .ls-slot { transition: transform .22s var(--m-spring), opacity .18s; }
 .ls-play:active, .ls-icon:active, .ls-heart:active, .q-edit button:active { transform: scale(var(--k-press-icon)); }
 .ls-pillbtn:active, .ls-plain:active, .ls-slot:active, .ls-seg button:active, .q-save:active { transform: scale(var(--k-press)); }
 .bar-song:active { transform: scale(.98); }

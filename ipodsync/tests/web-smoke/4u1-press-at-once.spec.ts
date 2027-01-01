@@ -69,7 +69,7 @@ test('a choice shows at once and goes back when it is lost, and a menu on its wa
   const real = await page.locator('.dd-menu:visible, .menu:visible').last().boundingBox();
   await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'false'); await page.waitForTimeout(400);
   lag = 500; await more.click(); const soon = page.locator('.menu-soon');
-  const shape = await (await soon.waitFor({ timeout: 950 }), soon).boundingBox();
+  await soon.waitFor({ timeout: 950 }); const shape = await soon.evaluate((g) => { g.style.animation = 'none'; const r = g.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });   // (its place at rest: it grows out of its button, 5d2)
   for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(shape![k] - real![k]), `its ${k}: ${shape![k]}, the menu's ${real![k]}`).toBeLessThan(4);
   await expect(more).toHaveAttribute('aria-expanded', 'true'); await expect(soon).toHaveCount(0);
   await page.waitForTimeout(1200);   // (what is still under way on the slow line comes in first)

@@ -22,11 +22,13 @@ const watch = () => {
   const SEL = '.menu-soon, .menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop, .pb-menu, .chm, .inv-pop, .kb-help, .np-menu, .song-sheet, .bar-menu, [role=dialog]:not(.np), [role=menu], [role=listbox]';
   // (a menu made of cards has its first card's ground)
   const ground = (e, s) => { const q = /, 0\)$/.test(s.backgroundColor) && s.backgroundImage === 'none' && e.firstElementChild ? getComputedStyle(e.firstElementChild) : s; return { bg: q.backgroundColor, rad: q.borderTopLeftRadius }; };
+  // where it stands once its opening move is over: growing out of its button it changes a lot from picture to picture, and that is the move itself
+  const at = (e, r, s) => { const k = r.width / (e.offsetWidth || r.width), l = r.height / (e.offsetHeight || r.height), [ox, oy] = s.transformOrigin.split(' ').map(parseFloat); return [r.x - ox * (1 - k), r.y - oy * (1 - l), e.offsetWidth || r.width, e.offsetHeight || r.height].map(Math.round); };
   window.__film = { on: false, rows: [], start() { this.rows = []; this.on = true; const t0 = performance.now(); const tick = (t) => { if (!this.on) return;
     const all = [...document.querySelectorAll(SEL)].filter((e) => !e.parentElement?.closest(SEL)), now = [];
     for (const e of all) { const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (r.width < 4 || r.height < 4 || s.visibility === 'hidden') continue; let o = +s.opacity; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) o *= +getComputedStyle(p).opacity; if (o < .02) continue;
       const c = /inset\(([^)]*)\)/.exec(s.clipPath)?.[1]; let h = r.height; if (c) { const [a, , b = a] = c.replace(/round.*/, '').trim().split(/\s+/); for (const x of [a, b]) h -= x.endsWith('%') ? r.height * parseFloat(x) / 100 : parseFloat(x) || 0; }
-      now.push({ k: e.matches('.menu-soon') ? 'soon' : e.matches('.m-ghost') ? 'closing' : 'real', x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(h), o: +o.toFixed(2), ...ground(e, s) }); }
+      now.push({ k: e.matches('.menu-soon') ? 'soon' : e.matches('.m-ghost') ? 'closing' : 'real', x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(h), o: +o.toFixed(2), at: at(e, r, s), ...ground(e, s) }); }
     this.rows.push({ t: Math.round(t - t0), now }); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, stop() { this.on = false; return this.rows; } };
 };
 /** What is wrong with one opening. */
@@ -39,7 +41,7 @@ export function judge(rows) {
     if (most && (w < most.w * .97 - 3 || h < most.h * .97 - 3)) bad.push(`smaller at ${r.t} ms: ${most.w}x${most.h} to ${w}x${h}`);
     // the one that takes over, beside the one it takes over from
     if (was && was.k === 'soon' && head.k === 'real') { if (head.bg !== was.bg) bad.push(`colour at ${r.t} ms: ${was.bg} to ${head.bg}`); if (head.rad !== was.rad) bad.push(`corners ${was.rad} to ${head.rad}`);
-      const d = Math.max(Math.abs(head.x - was.x), Math.abs(head.y - was.y), Math.abs(head.x + head.w - was.x - was.w), Math.abs(head.y + head.h - was.y - was.h)); if (d > 24) bad.push(`jumps ${d} px at ${r.t} ms: ${was.w}x${was.h} at ${was.x},${was.y} to ${head.w}x${head.h} at ${head.x},${head.y}`); }
+      const [x, y, w1, h1] = head.at, [X, Y, W1, H1] = was.at, d = Math.max(Math.abs(x - X), Math.abs(y - Y), Math.abs(x + w1 - X - W1), Math.abs(y + h1 - Y - H1)); if (d > 8) bad.push(`jumps ${d} px at ${r.t} ms: ${W1}x${H1} at ${X},${Y} to ${w1}x${h1} at ${x},${y}`); }
     // and the same one from picture to picture: a menu that changes its colour once it is there
     if (was && was.k === head.k && head.k === 'real' && head.bg !== was.bg) bad.push(`its colour changes at ${r.t} ms: ${was.bg} to ${head.bg}`);
     most = { w, h }; was = head;
@@ -74,7 +76,7 @@ async function film(which, dir, i) {
         await page.evaluate(() => __film.start()); pics = []; if (FILM) await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: 950, maxHeight: 475, everyNthFrame: 1 });
         await press(b); await sleep(800); const open = await page.evaluate(() => __film.stop()); if (FILM) { await cdp.send('Page.stopScreencast'); const to = path.join(FILM, which, `${at.replace(/\W/g, '') || 'home'}-${name.replace(/\W+/g, '-')}`); fs.mkdirSync(to, { recursive: true }); pics.slice(0, 40).forEach((d, j) => fs.writeFileSync(path.join(to, `${String(j).padStart(2, '0')}.jpg`), Buffer.from(d, 'base64'))); fs.writeFileSync(path.join(to, 'rows.json'), JSON.stringify(open)); } pics = null;
         await page.keyboard.press('Escape'); await sleep(450); if (await b.count() && await b.getAttribute('aria-expanded') === 'true') { await press(b); await sleep(400); }
-        const j = judge(open); sum.n++; if (j.bad.length) sum.bad++; if (j.bad.length || flag('all')) console.log(`${j.bad.length ? 'BAD ' : 'ok  '}${which} ${at} ${name}: seen ${j.first} ms, real ${j.real} ms, longest gap ${j.gap} ms${j.bad.length ? ' | ' + j.bad.slice(0, 4).join(' | ') : ''}`);
+        const j = judge(open); sum.n++; if (flag('kept') && j.bad.length) console.log(JSON.stringify(await page.evaluate(() => (JSON.parse(localStorage.getItem('flacie.menus') || '[]')).slice(-3)))); if (j.bad.length) sum.bad++; if (j.bad.length || flag('all')) console.log(`${j.bad.length ? 'BAD ' : 'ok  '}${which} ${at} ${name}: seen ${j.first} ms, real ${j.real} ms, longest gap ${j.gap} ms${j.bad.length ? ' | ' + j.bad.slice(0, 4).join(' | ') : ''}`);
       } catch (e) { console.log(`   ${which} ${at} ${name}: ${String(e.message).split('\n')[0].slice(0, 140)}`); await page.keyboard.press('Escape'); }
     }
   }

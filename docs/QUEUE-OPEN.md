@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **5b2** (owner, 01 Jan ~12:06): So: Outage alerts: plain words anyone understands, and they reach the phone away from home too
 - [ ] **5b1** (owner, 01 Jan ~11:47): So: Account 3 is kept free from its reset at 13:00 on 1 January: no squad work on it, the owner wants it for their Android car headunit
 - [ ] **4z8** (owner, 30 Dec ~00:17): So: Reading the team file, claiming, writing down asks, handing over and closing happen by themselves, for every account, every chat and the local model when it is on, not only because a rule says so. Gaps now: a chat in the app relies on the account remembering (a hook at the start that prints the team part, and one that saves each message of the owner privately, would close that); the local model neither reads nor writes these files.
 - [ ] **4y0** (owner, 29 Dec ~19:58): So: Server: film and series downloads go straight to the large drive, the fast disk is kept for music and the apps, so a big download never slows FLACie down (that disk is full at about 13 MB a second). Also: clear the 7.6 GB of old temporary video copies hidden on the fast disk, and see a new video play without slowing the site. After 3 Jan.

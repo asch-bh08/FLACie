@@ -197,7 +197,11 @@ async function main() {
   sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await waitUi((n) => n.some((x) => /^Library$/.test(label(x))), 60000, 900);
   await toLibrary(); c = await cards(); check('there after a restart', FROM.test(c.get('Sunday songs') ?? ''), JSON.stringify([...c])); step('10-restart');
   await fitsEverywhere({ name: 'from-card', there: FROM, check, shots: SHOTS });
-  await toLibrary(); await cards(); check('its page opens', await tapWord(/^Sunday songs$/)); await sleep(2500);
+  // (Library stays where the sizes left it, below Road trip: cards() then looked for that one further down and went past Sunday songs, 1 Jan. From the top, and only until it can be pressed)
+  await toLibrary(); for (let i = 0; i < 4; i++) { sh('input swipe 540 700 540 1700 250', { quiet: true }); await sleep(500); }
+  const sunday = () => (dump() ?? []).find((x) => /^Sunday songs$/.test(label(x)) && x.cy > 350 && x.cy < 1800);
+  let its = sunday(); for (let i = 0; i < 8 && !its; i++) { sh('input swipe 540 1600 540 1100 500', { quiet: true }); await sleep(1200); its = sunday(); } if (its) tapNode(its);
+  check('its page opens', !!its); await sleep(2500);
   check('its page says who made it', texts().some((x) => /From\s(?!undefined)\S/.test(x)), texts().slice(0, 14).join(' | ')); step('11-page');
   await fitsEverywhere({ name: 'from-page', there: /From\s(?!undefined)\S/, check, shots: SHOTS });
 

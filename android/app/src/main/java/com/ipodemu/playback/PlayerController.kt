@@ -210,7 +210,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         .build()
     /** What the media session (media buttons, notification, Bluetooth) controls: Next and Previous go through the skip-burst handling too. */
     /**
-     * "Hey Google, play ... on FLACie" (MainActivity, MEDIA_PLAY_FROM_SEARCH): [words] from [VoicePlay] go to the DJ as a play request, and when FLACie
+     * "Hey Google, play ... on FLACie" (MainActivity, MEDIA_PLAY_FROM_SEARCH): [words] from [VoicePlay] go to the DJ, and when FLACie
      * Web can't be reached the first song that matches plays, as with the car's voice search. Null ("play music on FLACie"): the queue of last time
      * carries on, or the library is shuffled when there is none.
      */
@@ -220,7 +220,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (hasQueue) resume() else App.of(ctx).library.songs().takeIf { it.isNotEmpty() }?.let { shuffleAll(it) }
             return
         }
-        askDj(words) { a ->
+        // (4q8: "add this to a playlist" and an answer to what the DJ asked went out as "play add this to a playlist")
+        askDj(BrowseTree.askWords(words, answering = android.os.SystemClock.elapsedRealtime() < answerUntil)) { a ->
             if (a === DjAskAnswer.SORRY || a.say == "Sorry, I didn't catch that.") browseExec.execute {
                 val r = try { BrowseTree.searchPlay(words.removePrefix("play ").trim(), AppBrowseSource(App.of(ctx))) } catch (_: Exception) { null }
                 if (r != null) handler.post { play(r.tracks, r.index, from = "search") }

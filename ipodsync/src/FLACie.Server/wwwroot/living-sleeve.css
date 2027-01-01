@@ -2084,6 +2084,7 @@ body.np-open .dj-bar { display: none; }
 @media (max-width: 600px), (max-height: 559.98px) {
   .ls .np-s .np-s-ly { overflow: hidden; }
   .ls .np-s .np-s-ly.all { max-height: none !important; overflow: visible; }
+  .ls .np-s .np-s-ly.all .ls-lyrics li { animation: none; }   /* (the lines fade out at the top of their own box; here the box is the page, and the first lines were gone while they stood in sight, 5b3) */
   .ls .np-s .np-s-ly.all .ls-lyrics.synced li:not(.cur) { color: color-mix(in srgb, var(--ink) 78%, transparent); opacity: 1; filter: none; }
   .np-s-allwords { display: block; align-self: center; }
 }

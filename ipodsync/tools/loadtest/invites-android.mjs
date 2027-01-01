@@ -36,7 +36,7 @@ async function main() {
   // 2. Kokoro's stand-in: every line is the same real clip, made as slowly as the real one
   const clip = fs.readFileSync(path.join(here, 'dj-voice-sample.mp3'));
   let said = 0;
-  const voice = http.createServer((req, res) => { req.resume(); req.on('end', () => setTimeout(() => { said++; res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': clip.length }); res.end(clip); }, VOICE_MS)); }).listen(VOICE, '127.0.0.1');
+  const voice = http.createServer((req, res) => { if (req.url === '/healthz') { req.resume(); return res.end('ok'); } /* at once, as the real voice: FLACie Web waits 3 s for it */ req.resume(); req.on('end', () => setTimeout(() => { said++; res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': clip.length }); res.end(clip); }, VOICE_MS)); }).listen(VOICE, '127.0.0.1');
 
   // 3. FLACie Web with the DJ: Kokoro's voice (no Cloudflare), its own data folder
   const data = path.join(here, `.data-dj${Number(process.env.FLACIE_PORT_SHIFT) ? '-' + process.env.FLACIE_PORT_SHIFT : ''}`); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });

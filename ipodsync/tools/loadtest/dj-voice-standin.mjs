@@ -17,6 +17,8 @@ export async function startVoice({ port, ms, clip }) {
 if (!isMainThread && workerData?.voice) {
   const { port, ms, clip, counts } = workerData, body = fs.readFileSync(clip);
   http.createServer((req, res) => {
+    // FLACie Web looks whether the voice is there and waits 3 s (HelperWatch): like the real one this answers at once, and it is no line said
+    if (req.method === 'GET' && req.url === '/healthz') { req.resume(); res.writeHead(200); res.end('ok'); return; }
     const t0 = Date.now(); req.resume();
     req.on('end', () => setTimeout(() => {
       Atomics.add(counts, 0, 1); Atomics.store(counts, 1, Math.max(Atomics.load(counts, 1), Date.now() - t0));

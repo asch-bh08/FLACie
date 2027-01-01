@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **5b9** (owner, 01 Jan ~12:54): So: Now Playing on a station, Simple view: take out the little red moving meter between the name and the buttons; not asked for. Web and phone. Pictures: docs/private/asks-2027-01-01/2, 8
 - [ ] **5b8** (owner, 01 Jan ~12:54): So: GOES FIRST. Web Now Playing: all of it lags, and a button stays a blank light block after presses (13). Find the cause with a measurement; maybe the stand-ins of 4u1 stay when the page is slow. Pictures: docs/private/asks-2027-01-01/13
 - [ ] **5b7** (owner, 01 Jan ~12:54): So: Home has lost its nice animations, web and phone: find out which went and when (the speed work of 4t4?), and bring them back without the lag.
 - [ ] **5b6** (owner, 01 Jan ~12:54): So: Home's background: the web gets the cover art behind it as on the phone; on both it is calmer than the phone's today, which is too vivid and stands out too much for a background. Pictures: docs/private/asks-2027-01-01/1

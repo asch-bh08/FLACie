@@ -31,11 +31,14 @@ class SongMovedTest {
     private val old = "a".repeat(32)
     private val new = "b".repeat(32)
     private val asked = CopyOnWriteArrayList<String>()
+    private val downloads = CopyOnWriteArrayList<String>()   // what FLACie Web was asked to fetch
     private val server = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val p = request.path.orEmpty(); asked += p
                 return when {
+                    p == "/api/download" -> { downloads += request.body.readUtf8(); MockResponse().setBody("""{"id":"j1"}""") }
+                    p.startsWith("/api/download/") -> MockResponse().setBody("""{"stage":"requested","message":"Waiting its turn"}""")
                     "SearchTerm=" in p -> MockResponse().setBody("""{"Items":[{"Id":"$new","Name":"Paper Boats","Artists":["Mira Vale"],"Album":"Harbour","RunTimeTicks":2000000000}]}""")
                     p.startsWith("/api/library/fixes") -> MockResponse().setBody("""{"fixes":[{"id":"$old","album":"Lanterns","albumArtist":"Mira Vale"}],"hidden":[]}""")
                     // the new file is there and still coming: refused too, the player goes back to the old one, and the look every 100 ms could miss the moment between
@@ -71,6 +74,19 @@ class SongMovedTest {
         val file = File(app.filesDir, "library-fixes-test.json")
         LibraryFixes.refresh(FlacieWebClient(app.prefs), file); app.library.fixesCame()
         waitFor({ "still ${app.library.songs().map { it.album }}" }) { app.library.songs().map { it.album } == listOf("Lanterns") }
+    }
+
+    @Test fun aPressedSongOfAnAlbumBeingFetchedIsToldToFlacieWebToGoFirst() {
+        signIn()
+        for (title in listOf("One", "Two", "Three")) app.library.requestDownload("Mira Vale", title, "Harbour", list = true)
+        waitFor({ "album's songs asked: $downloads" }) { downloads.size == 3 }
+        assertTrue("they wait their turn: $downloads", downloads.all { "\"list\":true" in it })
+        app.library.requestDownload("Mira Vale", "Three", "")   // pressed
+        waitFor({ "the press was not told: $downloads" }) { downloads.size == 4 }
+        assertTrue(downloads[3], "\"title\":\"Three\"" in downloads[3] && "\"list\"" !in downloads[3])
+        app.library.requestDownload("Mira Vale", "Three", "")   // pressed again: the server knows already
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500)); Thread.sleep(500)
+        assertEquals(4, downloads.size)
     }
 
     @Test fun aPressIsKeptForFlacieWebWithItsSteps() {

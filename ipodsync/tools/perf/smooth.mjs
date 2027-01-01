@@ -4,6 +4,7 @@
 //   late      frames the screen should have had while something moved and did not get (the compositor's own count, "cc" in the trace)
 //   longest   the longest time between two pictures on the screen while something was to move (0: no frame was late)
 //   script, style, layout, paint   ms the page's own thread worked (its processor time, so another program on the PC adds nothing); gpu: ms the graphics card's process worked; busy: the longest single piece of work of the page's thread; pc: how busy the whole PC was, %
+//   --rules   --top, and the CSS rules that cost the most (slows the styles down: only for finding them)
 //   --top     the costliest pieces of work of each scene by name, and what moved in the late frames (1000 each), for finding what to repair          --shots  a picture of every scene at rest
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -13,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from '../loadtest/require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
-const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('after')]].filter(([, d]) => d)), ROUNDS = +arg('rounds', 3), ONLY = arg('only', ''), SHOTS = arg('shots', ''), TOP = process.argv.includes('--top'), OUT = arg('out', ''), ITEMS = +arg('items', 13000);
+const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('after')]].filter(([, d]) => d)), ROUNDS = +arg('rounds', 3), ONLY = arg('only', ''), SHOTS = arg('shots', ''), RULES = process.argv.includes('--rules'), TOP = RULES || process.argv.includes('--top'), OUT = arg('out', ''), ITEMS = +arg('items', 13000);
 const [W, H] = arg('size', '1440x900').split('x').map(Number), SMALL = W < 1100;   // (a phone's or tablet's screen: its own dots, and a finger)
 const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
 const kids = [], dirs = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clean = () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } }; process.on('exit', clean);
@@ -47,6 +48,9 @@ function read(events, from, to) {
     const sum = {}; for (const [id, t] of self) { const seen = new Set(); let own1 = true; for (let n = nodes.get(id); n; n = nodes.get(n.parent)) { const f = n.callFrame; if (/^\((root|program|idle)\)$/.test(f.functionName)) break; const k = `${f.functionName || '?'} ${(f.url ?? '').split('/').pop().slice(0, 12)}:${(f.lineNumber ?? -1) + 1}`; if (seen.has(k)) continue; seen.add(k); (sum[k] ??= [0, 0])[1] += t; if (own1) sum[k][0] += t; own1 = false; } }
     for (const [k, [a, b]] of Object.entries(sum).sort((x, y) => y[1][1] - x[1][1]).slice(0, 14)) if (b > 2000) (by[`fn ${k} (own ${(a / 1000).toFixed(0)})`] ??= []).push(+(b / 1000).toFixed(1));
   }
+  if (RULES) { const sum = {};   // what each CSS selector cost: ms, and how many elements it was tried on
+    for (const e of events) if (e.name === 'SelectorStats' && e.pid === main.pid) for (const t of e.args.selector_stats?.selector_timings ?? []) { const x = sum[t.selector] ??= [0, 0]; x[0] += t['elapsed (us)'] ?? 0; x[1] += t.match_attempts ?? 0; }
+    for (const [k, [us, n]] of Object.entries(sum).sort((a, b) => b[1][0] - a[1][0]).slice(0, 12)) (by[`rule ${k.slice(0, 200)} (tried ${n})`] ??= []).push(us / 1000); }
   // the frames: every one the compositor began, with what became of it
   const fr = [], open = new Map(); for (const e of events.filter((e) => e.name === 'PipelineReporter' && e.pid === main.pid).sort((a, b) => a.ts - b.ts)) { const id = e.id2?.local ?? e.id; if (e.ph === 'b') open.set(id, e); else if (open.has(id)) { fr.push([open.get(id), e]); open.delete(id); } }
   const shown = [], late = new Set(), lateAt = [], seqs = new Set();
@@ -76,7 +80,7 @@ async function build(which, i) {
       const step = async (name, act, ms = 1100) => {
         if (ONLY && !ONLY.split('|').some((o) => name.includes(o))) { await act(); return sleep(ms); }
         const events = [], on = (e) => { for (const x of e.value) events.push(x); }; cdp.on('Tracing.dataCollected', on);
-        await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink.user_timing', 'cc', 'benchmark', ...(TOP ? ['disabled-by-default-devtools.timeline.stack', 'disabled-by-default-v8.cpu_profiler', 'v8'] : [])], excludedCategories: ['*'] } });
+        await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink.user_timing', 'cc', 'benchmark', ...(TOP ? ['disabled-by-default-devtools.timeline.stack', 'disabled-by-default-v8.cpu_profiler', 'v8'] : []), ...(RULES ? ['disabled-by-default-blink.debug', 'disabled-by-default-devtools.timeline.invalidationTracking'] : [])], excludedCategories: ['*'] } });
         await page.evaluate(() => performance.mark('smooth:start')); load(); await act(); await sleep(ms); await page.evaluate(() => performance.mark('smooth:end')); const pc = load();
         const done = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); await done; cdp.off('Tracing.dataCollected', on);
         const a = events.find((e) => e.name === 'smooth:start'), b = events.find((e) => e.name === 'smooth:end'), { by, ...r } = read(events, a.ts, b.ts); r.pc = pc * 100;

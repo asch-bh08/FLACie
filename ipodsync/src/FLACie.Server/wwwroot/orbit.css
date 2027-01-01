@@ -1283,7 +1283,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 }
 @media (min-width: 1280px) {
   /* the half circle takes what its name and buttons leave it, so all of it stays as high as the columns beside it (4i5) */
-  .htri-dial > .htri-spin { flex: 1 1 0; min-height: 168px; align-items: center; container-type: size; } .htri-dial > .htri-spin .odial-stage { width: 100%; aspect-ratio: auto; height: min(100cqh, calc(73.84cqw + 12px)); }
+  .htri-dial > .htri-spin { flex: 1 1 0; min-height: 168px; align-items: end; container-type: size; } .htri-dial > .htri-spin .odial-stage { width: 100%; aspect-ratio: auto; height: min(100cqh, calc(73.84cqw + 12px)); }
   .htri-dial > .htri-spin .odial { height: 100%; justify-content: center; }
 }
 .htri-hi > span { display: none; } html[data-day="m"] .hi-m, html[data-day="a"] .hi-a, html:not([data-day="m"], [data-day="a"]) .hi-e { display: inline; }
@@ -1389,11 +1389,11 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .home-cover ~ .home-hero :is(.htri-kind, .htri-all) { color: color-mix(in srgb, var(--accent-text, var(--accent)) 38%, var(--ink)); }   /* (on a yellow cover the glow behind it drifts between 4.1 and 4.7 to 1 with more of the accent) */
 @keyframes home-cover-in { from { opacity: 0; } }
 @keyframes home-cover-out { to { opacity: 0; } }
-.home-cover::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 34%, transparent) 26%, color-mix(in srgb, var(--bg) 50%, transparent)); }
+.home-cover::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 70%, transparent), color-mix(in srgb, var(--bg) 54%, transparent) 26%, color-mix(in srgb, var(--bg) 64%, transparent)); }   /* (5b6: calmer, a ground and no picture of its own; HomeCoverPlan.SHADE) */
 /* a wide window (4a1): dimmer and gone before the rows below, so a cover with hard shapes doesn't run behind the names */
 @media (min-width: 761px) { .home-cover { height: clamp(420px, 68vh, 760px); --hold: #6a6a6a; } :root[data-theme="light"] .home-cover { --hold: #868686; }
   .home-cover .cover img { filter: blur(14px); transform: scale(1.04); }   /* its colours and big shapes, no hard edge behind a name */
-  .home-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 66%, transparent), color-mix(in srgb, var(--bg) 60%, transparent) 26%, color-mix(in srgb, var(--bg) 78%, transparent)); } }
+  .home-cover::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 50%, transparent) 26%, color-mix(in srgb, var(--bg) 62%, transparent)); } }   /* (5b6: it was so dark that a PC seemed to have no cover there) */
 /* the quiet words stand on the picture now: a step nearer the page's ink, so they read on any cover */
 .home-cover ~ .home-hero { --dim: color-mix(in srgb, var(--ink) 86%, var(--bg)); }
 :root.pref-calm .home-cover .cover { animation-duration: 1ms; animation-delay: 0s; }
@@ -1407,6 +1407,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .htri-acts { gap: 6px; margin: 10px 0 0; width: 100%; }
   /* 4e8: the picked one's buttons stand in one row under the half circle; beside it only its name and its songs */
   .htri-acts.under { align-items: center; justify-content: center; margin-top: 8px; } .htri-acts.under .ocap-act > span { display: none; }
+  .htri-acts.under .ocap-act { flex-basis: 56px; padding: 0; } .htri-acts.under .ocap-act > svg { width: 30px; height: 30px; padding: 13px; }   /* (5b4: they were small and far off) */
 }
 @media (max-width: 760px) { .htri-acts.under { align-items: center; justify-content: center; margin: 0; } .htri-acts.under .ocap-act > span { display: none; } }
 /* 4y8: a narrow window has the half circle over the songs; scrolled away it is a small row at the top, under the search */

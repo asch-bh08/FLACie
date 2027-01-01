@@ -194,6 +194,9 @@ public static partial class DjAskRules
             return w == "bored" ? "" : Feelings.FirstOrDefault(f => f.Word == w).Mood ?? (MoodWords.Any(m => m.Word == w) ? w : null);
         }
         if (!LooseAsk().IsMatch(s)) return null;
+        // "we need some milk and bread": some of what is not music, and no feeling either
+        if (Regex.Match(s, @"(?:^|\s)(?:want|need|fancy|give me|gimme) (?:me |us )?some (?<x>.+)$") is { Success: true } of && !IsMoody(s) && !Feelings.Any(f => HasWord(s, f.Word))
+            && !Regex.IsMatch(of.Groups["x"].Value, @"\b(?:music|songs?|tunes?|tracks?|noise|sounds?|beats?|vibes?|stuff|radio|something|more|new|good|nice|old|different|else|decent|fresh|random|classics?)\b")) return null;
         if (Feelings.FirstOrDefault(f => HasWord(s, f.Word)) is { Word: not null } feel) return feel.Mood;
         return IsMoody(s) ? s : "";
     }
@@ -1152,6 +1155,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             var era = Picks(u, cur, recent, 50).Where(t => InDecade(t) && Also(t)).ToList();
             var have = era.Select(t => t.Path).ToHashSet();
             era.AddRange(Free(u).Where(t => !have.Contains(t.Path) && InDecade(t) && Also(t)).OrderBy(_ => Random.Shared.Next()));
+            if (cur is not null && era.Count > 1) era.RemoveAll(t => t.Path == cur.Path);   // never the song that is on over again
             var eraPaths = DjMix.Of(era).Select(t => t.Path).ToList();
             var label = $"{y % 100:00}s" + (genres.FirstOrDefault() is { } gn ? " " + gn : "");
             return eraPaths.Count == 0 ? DjAskAnswer.Said($"I couldn't find anything from the {label} in your library.")
@@ -1346,6 +1350,8 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             return AskWhichPlaylist(u, which);
         }
         var pl = PlaylistFor(u, p.Playlist);
+        // "add it to the shopping list": a list of the house, unless they have a playlist called that
+        if (pl is null && Regex.IsMatch(p.Playlist, @"^(?:shopping|grocer(?:y|ies)|to ?do|guest|waiting|packing|task|chores?) list$", RegexOptions.IgnoreCase)) return DjAskAnswer.Said(DidntCatch);
         var name = pl?.Name ?? Capital(p.Playlist);
         var song = p.What is { Length: > 0 } w ? SongFor(u, w) : cur;
         // "rhythm of the night by corona" is Corona's: another artist's song of that name is not it (owner, 6 Nov: DeBarge's was added)

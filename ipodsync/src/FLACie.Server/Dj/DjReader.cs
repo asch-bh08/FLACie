@@ -79,6 +79,9 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
     static readonly Regex Wish = new(@"(?<!\b(?:a|the|my|phone|another) )\b(?:play|put|add|turn|skip|stop|pause|shuffle|queue|make|open|show|save|take|remove|move|set|call|rename|delete|like this|dim|send|ring|order|book|remind)\b", Opt);
     static readonly Regex NotThis = new(@"\b(?:dont|do not|never|not|without|stop|instead of|unless|if|told|said|asked)\b(?: \w+)? (?:play|put|add|turn|skip|stop|pause|shuffle|queue|make|open|save|take|remove|move|playing)\b", Opt);
 
+    /// <summary>"Carry on like that and you'll be in trouble": said to someone in the room.</summary>
+    static readonly Regex Warning = new(@"^(?:youll|you will|youre going to|youre gonna|ill|im going to|im gonna|therell|there will) (?:\w+ )?(?:be (?:in trouble|sorry|late|sick|grounded|trouble|tears)|regret|end up|get (?:it|told|a smack|hurt)|have (?:you|an accident)|tell (?:your|mum|dad)|scream|go mad)\b", Opt);
+
     static readonly Regex PlayIt = new(@" , (?:(?:so|and|anyway|but|then|well|please) )*(?:(?:can|could|would|will) (?:you|we) )?(?:please |just |maybe )?(?:play|put|stick|bung|whack|pop|chuck|get|lets (?:have|hear)|give (?:us|me)|id (?:love|like) to hear|i want to hear|i need to hear|i fancy) (?:it|that|that one|that song|them|him|her|(?:some|a bit) of (?:it|that|them|his|hers|theirs)|(?:some of )?(?:her|his|their) (?:stuff|songs|music))(?: on)?(?: now| again)?$", Opt);
     static readonly Regex Told = new(@"\b(?:said|says|say|asked|ask|asking|told|tell|tells|telling|was like|goes|shouted|shouting|texted|wrote|wondering|if|what|how|why|when|where|who)\b[^,]{0,24}$", Opt);
 
@@ -132,7 +135,7 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
                 {
                     var soon = first.Args.GetValueOrDefault("when") is "next"; acts.Insert(soon ? acts.Count - 1 : acts.Count, new("play", new(b.Args) { ["when"] = soon ? "next" : "last" })); behind = next;
                 }
-                else if (j == i && !Chatter.IsMatch(part = s[starts[i]..ends[i]].Trim(' ', ','))) { if (NotThis.IsMatch(part)) return null; passed = true; if (Wish.IsMatch(part) || acts.Count > 0 && Music(part, false) is not null) { MissedPart = Missed ? null : Tail.Replace(Lead.Replace(part, ""), ""); Missed = true; } }
+                else if (j == i && !Chatter.IsMatch(part = s[starts[i]..ends[i]].Trim(' ', ','))) { if (NotThis.IsMatch(part) || Warning.IsMatch(part)) return null; passed = true; if (Wish.IsMatch(part) || acts.Count > 0 && Music(part, false) is not null) { MissedPart = Missed ? null : Tail.Replace(Lead.Replace(part, ""), ""); Missed = true; } }
             i = next;
         }
         return acts.Count is > 0 and <= DjToolRun.MostTools ? acts : null;
@@ -322,7 +325,7 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
     (string Kind, string What, string? By)? Music(string said, bool heard = true)
     {
         var raw = said.Trim(' ', ',');
-        if (Regex.IsMatch(raw, "^(?:it|that|that one|that song)$")) return raw is "that" or "that one" && Before is [.., { Tool: "playlist_info" } told] && told.Args.GetValueOrDefault("playlist") is string shownList ? ("playlist", shownList, null) : LastList(true) is { } made ? ("playlist", made.Name, null) : Talked("it") is { } about ? names.Artist(about) is { } they ? ("artist", they, null) : names.Titles(about) is [var that, ..] ? ("song", DjPick.Plain(that.Title), that.Artist) : null : null;
+        if (Regex.IsMatch(raw, "^(?:it|that|that one|that song)$")) return raw is "that" or "that one" && Before is [.., { Tool: "playlist_info" } told] && told.Args.GetValueOrDefault("playlist") is string shownList ? ("playlist", shownList, null) : LastList(true) is { } made ? ("playlist", made.Name, null) : Talked("it") is { } about ? names.Artist(about) is { } they ? raw is "that one" or "that song" && OnlyOther(they) is { } other ? ("song", DjPick.Plain(other.Title), other.Artist) : ("artist", they, null) : names.Titles(about) is [var that, ..] ? ("song", DjPick.Plain(that.Title), that.Artist) : null : null;
         if (Regex.IsMatch(raw, @"^(?:(?:all|some|more|a few|any) )*(?:(?:of )?(?:hers|his|theirs|them|him)|(?:of )?(?:her|his|their) (?:stuff|songs|music|ones|other stuff|other songs))$")) return ("artist", PageOf("artist") is { } open0 && names.Artist(open0) is { } theirs ? theirs : "them", null);
         if (Regex.IsMatch(raw, "^(?:(?:all|some|a few|any) )*(?:of )?(?:these|those|this lot|that lot)$") && PageOf("artist") is { } page && names.Artist(page) is { } shown) return ("artist", shown, null);
         if (raw.Contains(' ') && names.Titles(raw).Count == 0 && u.Songs.Where(t => Squeeze(DjPick.Plain(t.Title)) == names.Key(raw).Replace(" ", "")).DistinctBy(t => names.Key(t.Artist)).ToList() is [var run]) return ("song", DjPick.Plain(run.Title), run.Artist);
@@ -353,6 +356,9 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
         return heard && w.Length >= 5 && names.Heard(w) is { } near && !near.Equals(w, StringComparison.OrdinalIgnoreCase) ? Music(Clean(near), false) : null;
         string Squeeze(string t) => names.Key(t).Replace(" ", "");
     }
+
+    /// <summary>"That one" after "what else have we got of theirs": the one song of theirs that is not on, when there is only one.</summary>
+    Track? OnlyOther(string artist) => u.Songs.Where(t => names.Key(Matching.PrimaryArtist(t.Artist)) == names.Key(artist) && t.Path != cur?.Path && (cur is null || names.Key(t.Title) != names.Key(cur.Title))).DistinctBy(t => names.Key(DjPick.Plain(t.Title))).Take(2).ToList() is [var one] ? one : null;
 
     /// <summary>The playlist the last request made, or ([made] false) made, filled or renamed.</summary>
     Playlist? LastList(bool made = false) => Before is [.., { Tool: "playlist_make" or "playlist_add" or "playlist_rename" } a] && (!made || a.Tool == "playlist_make")

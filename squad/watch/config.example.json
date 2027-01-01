@@ -7,10 +7,11 @@
     { "name": "The music server", "url": "https://SERVER/health", "word": "Healthy", "needs": "The home server" },
     { "name": "The web app", "url": "https://SERVER/healthz", "status": 200, "needs": "The home server", "afterMin": 3 },
     { "name": "The server's disk", "url": "https://SERVER/healthz/disk", "disk": true, "needs": "The home server" },
+    { "name": "The look at the disks", "url": "http://SERVER:PORT", "disks": true, "token": "DISKS-TOKEN", "needs": "The home server", "afterMin": 5 },
     { "name": "Radio and playlists", "url": "https://SERVER/healthz/heard", "heard": true, "needs": "The home server" }
   ],
   "send": [
-    { "name": "own ntfy", "url": "https://SERVER:PORT", "topic": "TOPIC", "token": "TOKEN" },
+    { "name": "own ntfy", "on": "The home server", "url": "https://SERVER:PORT", "topic": "TOPIC", "token": "TOKEN" },
     { "name": "the one elsewhere", "url": "https://OTHER-NTFY", "topic": "LONG-RANDOM-TOPIC" }
   ]
 }

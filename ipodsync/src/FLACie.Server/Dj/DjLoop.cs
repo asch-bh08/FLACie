@@ -98,7 +98,9 @@ public sealed partial class DjAskEngine
         && !Regex.IsMatch(said, @"^(?:\w+ )*the other (?!one\b|version|song\b|track\b)\S.* (?:one|song|track|tune)$")
         // "play the dinner one" is a playlist by its name, not another version of this song
         && !(DjAskRules.Instant(text) is { Intent: AskIntent.OtherOne, What: { Length: > 0 } which } && !Regex.IsMatch(which, @"^(?:\w+ )?(?:other|live|original|studio|remix|acoustic|slow|slower|fast|faster|old|older|new|newer|first|album|radio|unplugged|cover|full|long|short|longer|shorter|remastered|instrumental|demo|extended)(?: \w+)?$")) && (
-        DjAskRules.Instant(text) is not null || DjControls.Read(text) is not null || DjConversation.IsGoodbye(text) || ReshuffleRx().IsMatch(said) || ShuffleBook.For(u.Account).Change(said) is not null
+        // "create a live station called Sunday Best with my favourite songs": the reader heard only the liked songs in it and played them
+        StationAsks.Read(text) is { Make: true, Kind: StationKind.Live }
+        || DjAskRules.Instant(text) is not null || DjControls.Read(text) is not null || DjConversation.IsGoodbye(text) || ReshuffleRx().IsMatch(said) || ShuffleBook.For(u.Account).Change(said) is not null
         || MixCutRx().Split(text) is { Length: > 1 } parts && parts.All(p => p.Trim().Length == 0 || DjControls.Read(p) is not null || DjAskRules.Instant(p) is not null));
 
     /// <summary>"And the one before?" after a question goes on with that question: it is not the button of the same words.</summary>

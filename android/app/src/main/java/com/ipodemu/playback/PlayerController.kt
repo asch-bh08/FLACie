@@ -626,7 +626,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (a.say.isNotBlank()) askGate.answerSaid()
             Diag.add("heard", "\"${text.take(120)}\" -> ${a.say.take(120)} ($from, ${android.os.SystemClock.elapsedRealtime() - askedAt} ms)")
             askedQuestion = null
-            answerUntil = if (a.say.trimEnd().endsWith("?")) android.os.SystemClock.elapsedRealtime() + 60_000 else 0
+            answerUntil = if (a.wantsReply) android.os.SystemClock.elapsedRealtime() + 60_000 else 0
             carryingOut = true
             val before = if (DjUndo.counts(a.allSteps)) djBefore(a.allSteps) else null
             try { DjAskRunner.run(askPlayer, a) } finally { carryingOut = false }

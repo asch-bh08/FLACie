@@ -177,6 +177,11 @@ class DjAskCarTest {
         assertEquals("next", BrowseTree.askWords("next"))
         assertEquals("play nextdoor", BrowseTree.askWords("nextdoor"))
     }
+    @Test fun aQuestionTheServerAskedWaitsForItsAnswer() {
+        assertTrue(DjAskAnswer(DjAskDo.NONE, "Which playlist should I add it to? Say a name and I'll make it.", intent = "Clarify").wantsReply)
+        assertTrue(DjAskAnswer(DjAskDo.NONE, "Did you mean Pop or Gym?").wantsReply)
+        assertFalse(DjAskAnswer(DjAskDo.NONE, "Playing What's Up? by 4 Non Blondes.", intent = "Play").wantsReply)
+    }
     @Test fun whatIsSaidToTheDjIsNotASongToPlay() {
         for (q in listOf("add this to a playlist", "no undo that", "undo that", "like this song", "make me a playlist of jazz", "what's playing", "who sings this"))
             assertEquals(q, BrowseTree.askWords(q))

@@ -5,6 +5,7 @@
 //   --first "1228,2887;500,2625": presses on the open player before those places (a sheet in a sheet). A place written 300,900>1100,900 is a finger drawn over it, and back.   --only dial: Home's dial turned by a finger.
 //   --playing: play is pressed first and the song has to run on, before and after the moves (without it the song stands still: the app is started anew).
 //   --compile: after installing a build, once: both are made ready the same way, or the older one wins by having been used more (half a minute).
+//   A tablet without having one: adb shell wm density 240 first (a 1440 wide phone then shows the tablet's two columns), wm density reset after.
 //   press    ms from the finger to the first picture of the move          span   ms from the finger to the last one
 //   late     share of pictures that missed their turn on the screen       worst  ms of the slowest one
 //   work     ms the app's own thread needed for a picture, middle and the slowest tenth
@@ -60,7 +61,7 @@ for (const app of APPS) {
   if (ONLY.test('account')) each(app, 'the account menu opens', tap(find(/^Account(:|$)/)), BACK, 'the account menu closes');
   // (closed with Back: an open player may never stand still, and can't be read then)
   if (ONLY.test('player')) each(app, 'Now Playing opens', `input tap ${W * .3 | 0} ${find(/Open Now Playing$/).y}`, BACK, 'Now Playing closes');
-  if (/dial/.test(arg('only', ''))) { const y = H * .42 | 0; each(app, "Home's dial turned left", `input swipe ${W * .8 | 0} ${y} ${W * .2 | 0} ${y} 250`, `input swipe ${W * .2 | 0} ${y} ${W * .8 | 0} ${y} 250`, "Home's dial turned right", 1.6); }
+  if (/dial/.test(arg('only', ''))) { const d = look().find((n) => n.t === 'Your playlists') ?? { x: W / 2, y: H * .42 }, y = d.y | 0, s = Math.min(W * .3, d.x * .6), l = d.x - s | 0, r = d.x + s | 0; each(app, "Home's dial turned left", `input swipe ${r} ${y} ${l} ${y} 250`, `input swipe ${l} ${y} ${r} ${y} 250`, "Home's dial turned right", 1.6); }
   if (/menu|list/.test(arg('only', 'menu'))) {
     sh(`${tap(lib)}; sleep 1.5`); sh(`${tap(find(/, \d\d+ songs$/, H * .1, H * .8))}; sleep 4`);
     if (ONLY.test('menu')) each(app, "a song's menu opens", tap(find(/^More (options )?for /, H * .3, H * .75)), BACK, "a song's menu closes");

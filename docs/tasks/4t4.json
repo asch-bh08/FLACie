@@ -24,6 +24,31 @@
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": null,
    "phone": "S10 filmed, b149.126 and new: the cover grows out of the bar, More and Player options unroll, no jump; slider 5 to 1 % late, dial and volume alike (docs/BENCHMARKS.md)"
+  },
+  {
+   "name": "Website: a menu never shows the bare page between its stand-in and itself, also on a busy device",
+   "web": "4u1-press-at-once.spec.ts: no picture without stand-in or menu, the page held up 300 ms; green at GitHub, run 53130394901",
+   "phone": "none: the stand-in is the website's"
+  },
+  {
+   "name": "Website: opening Now Playing from a long list keeps the songs behind on the screen, as smooth as the release, and closing leaves the list where it was",
+   "web": null,
+   "phone": "none: the page behind is the website's"
+  },
+  {
+   "name": "Website and Windows app: scrolling Songs and Home and arriving at a page with fewer late frames (now 20 to 50 percent and 7 to 25 frames)",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Android tablet: the same moves measured beside the release, on the emulator at tablet size",
+   "web": "none: this part is the phone app's",
+   "phone": null
+  },
+  {
+   "name": "The Windows app measured in its own window beside the release",
+   "web": "smooth.mjs --app on HS-1, 3 rounds beside b149.126: table in docs/BENCHMARKS.md; scrolling Home and Now Playing opening are the late ones",
+   "phone": "none: the Windows app shows the website"
   }
  ]
 }

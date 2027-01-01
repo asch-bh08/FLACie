@@ -53,4 +53,10 @@ class LivelyRulesTest {
         ChipPull.start(r); assertEquals(120f, ChipPull.by.y, .01f); assertEquals(null, ChipPull.lands); assertEquals(n + 1, ChipPull.pull)
         ChipPull.end(); ChipPull.start(r); assertEquals(0f, ChipPull.by.y, 0f); ChipPull.end()
     }
+
+    // 1 Jan (5b7): built under the loading rows after a start, the dial opened there where nobody saw it
+    @Test fun the_dial_waits_with_its_opening_until_it_is_in_sight() {
+        assertFalse("under the loading rows", LivelyRules.inSight(2900f, 3900f, 2600f)); assertTrue("come up", LivelyRules.inSight(500f, 1500f, 2600f))
+        assertFalse("scrolled past", LivelyRules.inSight(-1200f, -200f, 2600f)); assertTrue("the foot not known yet", LivelyRules.inSight(500f, 1500f, 0f))
+    }
 }

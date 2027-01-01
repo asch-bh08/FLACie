@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Refused, cli, gitIn, sleep, takeTurn, withLock } from '../board/lib.mjs';
-import { listed, printed, said } from './run-pages.mjs';
+import { listed, parts, printed, said } from './run-pages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), git = gitIn(root), smoke = path.join(root, 'ipodsync/tests/web-smoke');
 const args = process.argv.slice(2), flag = (n) => args.includes('--' + n), only = args.find((a) => a.startsWith('--only='))?.slice(7), names = args.filter((a) => !a.startsWith('--')).map((a) => a.trim());
@@ -34,9 +34,9 @@ async function api(p) {
   const r = await fetch(`https://api.github.com/${p}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'check' }, signal: AbortSignal.timeout(20000) }); if (r.status === 403 && list) return { workflow_runs: await listed(SLUG, { file: list[1], branch: decodeURIComponent(list[2]) }) };   // (a run is started and found again without them)
   if (!r.ok) throw new Refused(r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0' ? `GitHub answers no more questions until ${new Date(Number(r.headers.get('x-ratelimit-reset')) * 1000).toTimeString().slice(0, 5)} (60 an hour without gh): build on, look again then` : `GitHub says ${r.status}`, 2); return r.json();
 }
-async function failures(id) {
-  const jobs = (await api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`)).jobs, out = [], flaky = []; let tests = 0;
-  const words = await Promise.all(jobs.map((j) => api(`repos/${SLUG}/check-runs/${j.id}/annotations?per_page=50`).catch(() => [])));   // (one after another they were 20 s of a chat's waiting, 27 Dec)
+async function failures(id, suite = null) {
+  const all = parts(suite), jobs = all?.jobs ?? (await api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`)).jobs, out = [], flaky = []; let tests = 0;
+  const words = all?.words ?? await Promise.all(jobs.map((j) => api(`repos/${SLUG}/check-runs/${j.id}/annotations?per_page=50`).catch(() => [])));   // (one after another they were 20 s of a chat's waiting, 27 Dec)
   for (const [i, j] of jobs.entries()) {
     const an = words[i];
     for (const a of an) {
@@ -49,7 +49,7 @@ async function failures(id) {
     }
     if (j.conclusion === 'failure' && !an.some((a) => a.annotation_level === 'failure' && !/exit code|Process completed/.test(a.message))) out.push({ key: `${j.name}`, line: `${j.name}: stopped at "${j.steps.find((s) => s.conclusion === 'failure')?.name}" (no test named)` });
   }
-  const seen = new Set(); return { list: out.filter((x) => !seen.has(x.key) && seen.add(x.key)), flaky, tests, jobs: jobs.length };
+  const seen = new Set(); return { list: out.filter((x) => !seen.has(x.key) && seen.add(x.key)), flaky, tests, all: jobs };
 }
 const find = async (branch, sha, file = 'test-branch.yml') => (await api(`repos/${SLUG}/actions/workflows/${file}/runs?branch=${encodeURIComponent(branch)}&per_page=10`)).workflow_runs.find((r) => !sha || r.head_sha === sha);
 
@@ -80,12 +80,12 @@ async function onGitHub() {
   }
   if (flag('no-wait')) { console.log(`running: https://github.com/${SLUG}/actions/runs/${r.id}`); if (kind === 'full') console.log('a release? the round beside the live website too: check.mjs --round'); return 0; }
   for (const end = Date.now() + 50 * 60000; r.status !== 'completed'; ) { if (Date.now() > end) throw new Refused(`still running after 50 min: ${r.html_url}`, 2); await sleep(30000); r = await api(`repos/${SLUG}/actions/runs/${r.id}`); }
-  const f = await failures(r.id), min = Math.round((Date.parse(r.updated_at) - Date.parse(r.run_started_at)) / 60000);
+  const f = await failures(r.id, r.check_suite_node_id), min = Math.round((Date.parse(r.updated_at) - Date.parse(r.run_started_at)) / 60000);
   if (f.flaky.length) console.log(`flaky (passed the second time): ${f.flaky.join(' | ').slice(0, 400)}`);
   if (r.conclusion === 'success') { passed[code] = `${new Date().toISOString().slice(0, 16)}, ${f.tests} browser tests`; fs.mkdirSync(run, { recursive: true }); fs.writeFileSync(pass, JSON.stringify(passed)); console.log(`PASSED ${kind}: ${f.tests} browser tests + unit tests, ${min} min`); return 0; }
   if (r.conclusion !== 'failure') throw new Refused(`the run was ${r.conclusion}: ${r.html_url}`, 2);
   // what already fails on the shared branch is said apart, never hidden
-  const main = (await api(`repos/${SLUG}/actions/workflows/web-smoke.yml/runs?branch=ui%2Fliving-sleeve&status=completed&per_page=10`)).workflow_runs.find((x) => ['success', 'failure'].includes(x.conclusion)), old = new Set(main && main.id !== r.id ? (await failures(main.id)).list.map((x) => x.key) : []);
+  const main = (await api(`repos/${SLUG}/actions/workflows/web-smoke.yml/runs?branch=ui%2Fliving-sleeve&status=completed&per_page=10`)).workflow_runs.find((x) => ['success', 'failure'].includes(x.conclusion)), old = new Set(main && main.id !== r.id ? (await failures(main.id, main.check_suite_node_id)).list.map((x) => x.key) : []);
   const mine = f.list.filter((x) => !old.has(x.key)), known = f.list.length - mine.length;
   console.log(`FAILED ${kind}: ${mine.length} new, ${known} that already fail on ui/living-sleeve, ${f.tests} passed, ${min} min  ${r.html_url}`);
   for (const x of mine.slice(0, 12)) console.log(`- ${x.line}`); if (mine.length > 12) console.log(`(+${mine.length - 12} more)`);
@@ -121,7 +121,7 @@ async function onEmulators() {
   if (!r) throw new Refused('GitHub did not start the walk', 2);
   if (flag('no-wait') && r.status !== 'completed') { console.log(`walking: ${r.html_url}`); return 0; }
   for (const end = Date.now() + 80 * 60000; r.status !== 'completed'; ) { if (Date.now() > end) throw new Refused(`still walking: ${r.html_url}`, 2); await sleep(30000); r = await api(`repos/${SLUG}/actions/runs/${r.id}`); }
-  const bad = (await failures(r.id)).list, min = Math.round((Date.parse(r.updated_at) - Date.parse(r.run_started_at)) / 60000);
+  const bad = (await failures(r.id, r.check_suite_node_id)).list, min = Math.round((Date.parse(r.updated_at) - Date.parse(r.run_started_at)) / 60000);
   console.log(`${r.conclusion === 'success' ? 'PASSED' : 'FAILED'} ${names.length} walk${names.length > 1 ? 's' : ''}, ${min} min  ${r.html_url}`); for (const x of bad.slice(0, 15)) console.log(`- ${x.line}`);
   console.log(`pictures: gh run download ${r.id} -R ${SLUG} -n shots-0 -D <empty folder>`);
   return r.conclusion === 'success' ? 0 : 1;
@@ -145,15 +145,15 @@ async function why() {
     let got; try {
       const r = await api(`repos/${SLUG}/actions/runs/${id}`), k = had[id];
       if (k && r.status === 'completed' && k.attempt === r.run_attempt) { for (const l of k.said) console.log(l); red += k.red; continue; }
-      got = [r, ...await Promise.all([api(`repos/${SLUG}/actions/runs/${id}/jobs?per_page=50`), failures(id)])];
+      got = [r, await failures(id, r.check_suite_node_id)];
     } catch (e) {
       if (!/no more questions/.test(e.message)) throw e;   // the page says less (not which parts are still going), but it always answers
       const l = await said(SLUG, id), bad = l.filter((x) => !/passed, exit 0|^\d+ passed/.test(x)); console.log(`${id}, from its public page (${/until \S+/.exec(e.message)?.[0] ?? ''} no more questions): ${l.length ? '' : 'nothing said yet'}`); for (const x of l.slice(0, 25)) console.log(`- ${x}`); red += bad.length; continue;
     }
-    const [r, all, f] = got, done = all.jobs.filter((j) => j.status === 'completed'), min = Math.round((Date.parse(r.status === 'completed' ? r.updated_at : new Date().toISOString()) - Date.parse(r.run_started_at)) / 60000);
+    const [r, f] = got, done = f.all.filter((j) => j.status === 'completed'), min = Math.round((Date.parse(r.status === 'completed' ? r.updated_at : new Date().toISOString()) - Date.parse(r.run_started_at)) / 60000);
     const told = [], say = (l) => { told.push(l); console.log(l); };
-    say(`${(r.conclusion ?? r.status).toUpperCase()} ${r.head_sha.slice(0, 9)} on ${r.head_branch}, ${min} min, ${done.length} of ${all.jobs.length} parts done, ${f.tests} passed`);
-    const going = all.jobs.filter((j) => j.status !== 'completed').map((j) => j.name.replace(/^run \/ /, '')); if (going.length) say(`still going: ${going.join(', ').slice(0, 300)}`);
+    say(`${(r.conclusion ?? r.status).toUpperCase()} ${r.head_sha.slice(0, 9)} on ${r.head_branch}, ${min} min, ${done.length} of ${f.all.length} parts done, ${f.tests} passed`);
+    const going = f.all.filter((j) => j.status !== 'completed').map((j) => j.name.replace(/^run \/ /, '')); if (going.length) say(`still going: ${going.join(', ').slice(0, 300)}`);
     if (f.flaky.length) say(`flaky (passed the second time): ${f.flaky.join(' | ').slice(0, 400)}`);
     for (const x of f.list.slice(0, 25)) say(`- ${x.line}`); red += f.list.length;
     if (r.status === 'completed' && !going.length) { had[id] = { attempt: r.run_attempt, red: f.list.length, said: told }; fs.mkdirSync(run, { recursive: true }); fs.writeFileSync(kept, JSON.stringify(Object.fromEntries(Object.entries(had).slice(-300)))); }

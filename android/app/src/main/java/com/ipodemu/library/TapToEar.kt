@@ -27,15 +27,26 @@ object TapToEar {
     fun remember(t: Track, i: Info) { infos[t.path] = i }
     fun known(t: Track): Info? = infos[t.path]
 
-    /** "Streaming · YouTube · AAC 131k", or plain "Streaming" for a stream we know nothing more about. */
-    fun label(t: Track): String = infos[t.path]?.let { i -> listOfNotNull("Streaming", sourceName(i.source), formatOf(i)).joinToString(" · ") } ?: "Streaming"
+    /**
+     * What Now Playing says after "Streaming": the codec and the rate really being streamed ("AAC 131 kbps"), "" while neither is known (5c7; the web's StreamLabel.Facts).
+     * [mime]: the sound the player found in the stream. The rate is measured from the stream's whole size and length; while the size is not known, the average the stream itself
+     * names ([averageBps]). What FLACie Web's finder said ([known]) is a promise and never shown here: its number is the song's highest rate, or a guess.
+     */
+    fun facts(mime: String?, averageBps: Int, bytes: Long, durationMs: Long): String {
+        val m = (mime ?: "").lowercase()
+        val codec = when {
+            m.isEmpty() -> return ""
+            "flac" in m -> "FLAC"; "alac" in m -> "ALAC"; "mp4a" in m || "aac" in m -> "AAC"; "mpeg" in m -> "MP3"
+            "opus" in m -> "OPUS"; "vorbis" in m -> "OGG"; "raw" in m || "wav" in m -> "WAV"; else -> ""
+        }
+        val kbps = if (bytes > 0 && durationMs > 0) Math.round(bytes * 8.0 / durationMs).toInt() else if (averageBps > 0) Math.round(averageBps / 1000.0).toInt() else 0
+        return listOf(codec, if (kbps > 0) "$kbps kbps" else "").filter { it.isNotEmpty() }.joinToString(" ")
+    }
 
     /** "AAC 131k", or nothing when it is not known (the web's StreamLabel.Quality). */
     fun quality(i: Info): String = formatOf(i) ?: ""
 
     private fun formatOf(i: Info): String? = listOf(i.format, if (i.kbps > 0) "${i.kbps}k" else "").filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
-
-    private fun sourceName(s: String) = when (s.lowercase()) { "youtube" -> "YouTube"; "soundcloud" -> "SoundCloud"; "" -> null; else -> s }
 
     /** Set by the player: called on the main thread when the lossless file of a streaming song lands (see PlayerController.swapToLossless). */
     @Volatile var swapper: ((stream: Track, file: Track) -> Unit)? = null

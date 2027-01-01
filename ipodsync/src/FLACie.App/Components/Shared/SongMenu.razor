@@ -2,7 +2,7 @@
 @* The song menu, the one every song list and Now Playing use (4m9): the same buttons everywhere, and only what belongs to the place (Move, Remove, the player's own rows) is added. Items and words are the phone's (openTrackSheet) and docs/plans/one-app-words.md.
    Short first (4d7, picked 23 Dec, mockup C): the seven everyday actions, three of them big (4h8, 4i1), then More for this song with everything else. On a PC it opens beside the menu, and
    what a row there opens beside that; on a phone's width each is a page of its own with a way back (living-sleeve.css .sm-p). *@
-<div class="menu nps song-sheet @(sub.Length > 0 ? "d3" : more ? "d2" : "")" @ref="menuEl" role="menu" data-direct="@(direct ? "1" : null)" aria-label="@("More for " + Song.Title)" @onkeydown="Key">
+<div class="menu nps song-sheet @(sub.Length > 0 ? "d3" : more ? "d2" : "")" @ref="menuEl" role="menu" data-direct="@(direct ? "1" : null)" data-tint="@Cover" aria-label="@("More for " + Song.Title)" @onkeydown="Key">
 <div class="sm-p sm-root" role="none">
     @* (no head: the menu starts with its buttons, and which song it is for is its name to a screen reader, 4n6) *@
     @if (LiveRadio.IsLive(Song)) { @* a station that names no song: only what belongs to the player *@ @Place }
@@ -123,14 +123,16 @@
     [Parameter] public string StartSub { get; set; } = "";
     protected override void OnInitialized() { base.OnInitialized(); sub = StartSub; direct = sub.Length > 0; }
     ElementReference menuEl; string? wears;
-    // the menu wears its own song's cover colours, not those of the song playing (owner, 15 Dec, 1o1)
+    // the menu wears its own song's cover colours, not those of the song playing (owner, 15 Dec, 1o1); from its first picture on: the page reads data-tint as the
+    // menu is put in (flacie.js). Asked for only afterwards, it opened in the page's colours and turned a moment later (5d2, 1 Jan)
+    string? Cover => Art.KeyFor(Song) is { Length: > 0 } key ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(key) ?? key) + "?v=3" : null;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
         // (in Now Playing the next song can start under the open menu: it is that song's menu then)
-        if (Art.KeyFor(Song) is not { Length: > 0 } key || key == wears) return;
-        wears = key;
-        try { await Js.InvokeVoidAsync("flacie.npAccent", menuEl, "/art/" + Uri.EscapeDataString(CoverOverrides.Map(key) ?? key) + "?v=3"); } catch (Exception) { }
+        if (Cover is not { } cover || cover == wears) return;
+        wears = cover;
+        try { await Js.InvokeVoidAsync("flacie.npAccent", menuEl, cover); } catch (Exception) { }
     }
     [Inject] IDownloads Downloads { get; set; } = default!;
     [Inject] Toasts Toast { get; set; } = default!;

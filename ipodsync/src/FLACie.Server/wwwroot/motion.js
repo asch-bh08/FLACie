@@ -233,8 +233,10 @@
   document.addEventListener("pointerover", e => { clearTimeout(rest); if (e.pointerType !== "mouse" || navigator.connection?.saveData) return; const a = linkOf(e); if (a) rest = setTimeout(() => ask(a), 80); }, { passive: true });
   // (not at a press, by finger or mouse: measured 27 Dec, the page asked for then shares the line with the live answer and both came later, Albums 317 ms for 242)
 
+  // Home's cover reaches under the side menu and the top bar; the mark that keeps both above it came with the server's answer, and the menu was dark until then (5b7)
+  const atHome = (yes) => document.querySelector(".app")?.classList.toggle("at-home", yes);
   const drop = () => {
-    if (!shown) return; const s = shown; shown = null; s.mo.disconnect(); clearTimeout(s.t); clearTimeout(s.late); s.copy.remove(); root.classList.remove("kept-on"); s.m.removeAttribute("style");
+    if (!shown) return; const s = shown; shown = null; s.mo.disconnect(); clearTimeout(s.t); clearTimeout(s.late); s.copy.remove(); root.classList.remove("kept-on"); s.m.removeAttribute("style"); atHome(location.pathname === "/");
   };
   // the live page is in: it goes on where the copy's arrival is, so nothing begins again
   const swap = () => {
@@ -242,7 +244,9 @@
     // (a cover flying into the copy would stop in the air: the browser ends the whole move when the thing it flies to goes)
     if (s.fly && M.vt === s.fly) { if (s.frame) fill(s); const on = () => { s.landing = false; if (shown === s) swap(); }; s.fly.finished.then(on, on); s.fly = null; s.landing = true; return; }
     if (s.landing) return;
-    for (const a of s.m.getAnimations({ subtree: true })) if (a.animationName && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+    // (Home's own arrival, its dial turning in and its picks springing up, goes on from where the copy's is: ended here with the rest it was hardly seen since 25 Dec, 5b7)
+    const home = s.m.querySelector(":scope > .home-hero, :scope > .home"), was = home ? s.copy.getAnimations({ subtree: true }).filter(a => a.animationName && a.timeline === document.timeline).map(a => a.currentTime ?? 0) : [], gone = home && (was.length ? Math.max(...was) : performance.now() - s.from - 60);   // (the copy's own clock: it starts late on a busy PC, and the last degrees were skipped)
+    for (const a of s.m.getAnimations({ subtree: true })) if (a.animationName && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity) { if (home && gone < a.effect.getComputedTiming().endTime) a.currentTime = gone; else a.finish(); }
     drop(); M.swapped = performance.now() - s.from;
     if (on() && !s.frame && performance.now() - s.from < 900) choreo(performance.now() - s.from);
     if (s.press) window.flacie?.pressAgain?.(s.press);
@@ -252,7 +256,7 @@
   addEventListener("resize", () => { const s = shown; if (s) { lay(s.m, s.copy); s.h = s.copy.offsetHeight; } }, { passive: true });
   const offer = (url, back, made) => {
     const p = made ? { copy: made, h: 1, y: 0 } : pages.get(url), m = live(); if (shown || !p || !m || !made && Date.now() - p.when > (p.ahead ? FRESH : OLD)) return false;
-    m.before(p.copy); p.h ||= p.copy.offsetHeight; lay(m, p.copy); root.classList.add("kept-on");
+    m.before(p.copy); p.h ||= p.copy.offsetHeight; lay(m, p.copy); root.classList.add("kept-on"); atHome(!!p.copy.querySelector(":scope > .home-hero, :scope > .home"));
     scrollTo({ top: back ? p.y : 0, behavior: "instant" });
     const s = shown = { copy: p.copy, m, h: p.h, from: performance.now(), t: 0, late: 0, press: null, mo: null, frame: !!made, fly: null };
     // ready: as tall as the copy (Home's lower shelves come a moment after its top), or after a while tall enough for what is on the screen; its covers in
@@ -693,8 +697,8 @@
     // (counted from the opening's own start, on the page's own clock: on a slow PC the opening starts well after the menu is put in, and a menu that had
     // finished was taken for one still growing)
     // open or not, one that grew out of its button goes back into it (24 Dec): it rolled up, faded or slid off the screen, each menu its own way
-    const gr = node.__grow, back = !!gr && (gr.tap || g.hasAttribute("data-grown")), grown = back && !gr.over && gr.from != null ? Math.max(0, document.timeline.currentTime - gr.from) : 0;
-    g.toggleAttribute("data-grown", back);
+    const gr = node.__grow, back = !!gr && (gr.tap || g.hasAttribute("data-grown")), grown = back && !gr.over ? Math.max(0, (gr.from != null ? document.timeline.currentTime - gr.from : 0) - (parseFloat(node.style.getPropertyValue("--m-came")) || 0)) : 0;   // (and what its stand-in had already done of it, 5d2: closed before its first picture, that is all there is, and it fell to its smallest at once)
+    g.toggleAttribute("data-grown", back); g.removeAttribute("data-came");
     g.classList.add("m-ghost"); g.setAttribute("aria-hidden", "true"); g.inert = true;
     try { parent.insertBefore(g, next && next.parentNode === parent ? next : null); } catch { return; }
     const done = () => g.remove();
@@ -733,7 +737,8 @@
   };
 
   // ---- the chosen pill slides from the old choice to the new one ----
-  const SEG = ".rail-main, .seg, .ls-seg, .mood-chips, .sr-kinds, .hp-tabs, .graph-tabs, .tabs, .dock-seg, .subnav";
+  // (not Now Playing's four page buttons: each stands on a ground of its own, and the light pill under a button whose icon was still light left an empty block, 5b8)
+  const SEG = ".rail-main, .seg, .ls-seg:not(.ls-seg-f), .mood-chips, .sr-kinds, .hp-tabs, .graph-tabs, .tabs, .dock-seg, .subnav";
   const selNow = el => el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-checked") === "true" || /\b(on|sel|active)\b/.test(el.className || "");
   const selWas = (el, attr, old) => {
     const v = a => a === attr ? old : el.getAttribute(a);
@@ -750,12 +755,12 @@
     const ox = group.clientLeft - group.scrollLeft, oy = group.clientTop - group.scrollTop;
     Object.assign(pill.style, { width: b.width + "px", height: b.height + "px", left: (b.left - g.left - ox) + "px", top: (b.top - g.top - oy) + "px", background: bg, borderRadius: cs.borderRadius });
     if (live) group.classList.add("m-seg-live");
-    to.classList.add("m-pill-to");
+    to.dataset.pill = "";   // (a mark of its own, not a class: press.js took the class for the server's answer)
     group.appendChild(pill);
     const an = pill.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})` },
       // it stretches from the old one to the new as it goes (owner, 17 Dec, 1y4 3A)
       { transform: `translate(${Math.min(0, a.left - b.left)}px, ${Math.min(0, a.top - b.top)}px) scale(${1 + Math.abs(a.left - b.left) / b.width * .8}, ${1 + Math.abs(a.top - b.top) / b.height * .8})`, offset: .4 }, { transform: "none" }], { duration: 480, easing: ease });
-    const done = () => { pill.remove(); to.classList.remove("m-pill-to"); if (live) group.classList.remove("m-seg-live"); };
+    const done = () => { pill.remove(); delete to.dataset.pill; if (live) group.classList.remove("m-seg-live"); };
     an.finished.then(done, done);
   };
 
@@ -857,15 +862,16 @@
     el.style.transformOrigin = `${tap.x - (r.left - m.e)}px ${tap.y - (r.top - m.f)}px`;
     el.dataset.grown = '1';   // (an attribute: the page writes the class itself, and wiped it)
   };
-  // a page's More stays whole inside the window (3f7: a small phone with big text, a button far down the page): as tall as the room under its button and
-  // its rows scroll, or above the button when there is hardly any room under it and more above
+  // a page's More stays whole inside the window, above the player (3f7, 5d0): it goes up as far as it must, over its own button if need be, and only
+  // when it is taller than all the room between the top bar and the player do its rows scroll
   const fit = (el) => {
     el.style.setProperty('animation', 'none', 'important');
-    const r = el.getBoundingClientRect(), b = el.parentElement.getBoundingClientRect(), under = innerHeight - 8 - r.top, over = b.top - 14;
-    if (r.height > under) {
-      if (under < 200 && over > under) { el.style.top = 'auto'; el.style.bottom = 'calc(100% + 6px)'; el.style.maxHeight = `min(420px, 60vh, ${Math.floor(over)}px)`; }
-      else el.style.maxHeight = `${Math.max(120, Math.floor(under))}px`;
-    }
+    const box = (q) => { const e = document.querySelector(q), r = e && getComputedStyle(e).visibility !== 'hidden' ? e.getBoundingClientRect() : null; return r?.height ? r : null; };
+    const bar = box('.player'), tabs = box('.rail'), feet = [bar, tabs].filter((r) => r && r.top > innerHeight / 2).map((r) => r.top);
+    const foot = Math.min(innerHeight, ...feet) - 8, head = Math.min(foot, (box('.topbar')?.bottom ?? 0) + 8);
+    el.style.maxHeight = `${Math.max(120, Math.floor(foot - head))}px`;
+    const r = el.getBoundingClientRect(), up = Math.min(r.bottom - foot, r.top - head);
+    if (up > 0) el.style.top = `${parseFloat(getComputedStyle(el).top) - up}px`;
     el.style.removeProperty('animation');
   };
   // pressed while the page still comes in: the part it hangs in is at its place at once. While a part moves it holds a fixed sheet too, and the sort list of a

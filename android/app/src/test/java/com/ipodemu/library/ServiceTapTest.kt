@@ -59,7 +59,7 @@ class ServiceTapTest {
         var plays: Track? = null
         app.library.downloadAndStream(row.artist, row.title, "Album", row.durationMs, null) { plays = it }
         assertTrue("the tap itself starts the song, before any answer", plays != null)
-        assertEquals("Streaming · YouTube · AAC 131k", TapToEar.label(plays!!))
+        assertEquals(TapToEar.Info("youtube", "AAC", 131), TapToEar.known(plays!!))
         assertEquals("the link was asked for once", 1, links())
     }
 

@@ -1,6 +1,9 @@
 package com.ipodemu.player
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -22,11 +25,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,30 +72,28 @@ internal fun rememberSongLabel(t: Track, album: Boolean = false, plain: Boolean 
     val m = LocalApp.current.offline
     val kept by remember(t.path, m) { derivedStateOf { m.stateRev; m.hasAny && m.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE } }
     return remember(t, quality, AudioFacts.version, running, heard, album, plain, kept) {
-        SongLabels.of(t.source, quality, t.hiRes, AudioFacts.of(t)?.lossless ?: true, stream, TapToEar.known(t)?.let { TapToEar.quality(it) } ?: "",
+        SongLabels.of(t.source, quality, t.hiRes, AudioFacts.of(t)?.lossless ?: true, stream,
             running, heard?.let { TapToEar.quality(it) }, album, plain, kept)
     }
 }
 
-/** The label (4u6; 5a8: no box any more, as the web's): the sign and the quality or the state beside it in one colour, grey unless it says something special. [wide] adds what only a wide row has room for. */
+/** The label (4u6; 5c6: one box behind both, as the web's): the sign and the quality or the state beside it in one colour, grey unless it says something special.  */
 @Composable
-internal fun SongTag(label: SongLabel, modifier: Modifier = Modifier, wide: Boolean = false) {
+internal fun SongTag(label: SongLabel, modifier: Modifier = Modifier) {
     val q = when (label.kind) {
         "hires" -> KitTokens.fmtHiRes; "cloud" -> StreamingInk
         "dl" -> Color(KitTags.statusInk(StatusTone.ON, 0)); else -> LocalScheme.current.onBgDim
     }
-    Row(modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = label.spoken }, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.clip(RoundedCornerShape(8.dp)).background(q.copy(alpha = .15f)).padding(horizontal = 7.dp, vertical = 1.dp).clearAndSetSemantics { contentDescription = label.spoken }, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         SourceSign(label.mark, q, 14.dp)
-        val more = if (wide) label.more else ""
         // (an empty word keeps the height of the others)
-        NoCutText(buildAnnotatedString { append(label.word.ifEmpty { " " }); if (more.isNotEmpty()) withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(" $more") } },
-            Modifier.padding(vertical = 3.dp), style = TextStyle(color = q, fontSize = 11.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.Bold))
+        NoCutText(label.word.ifEmpty { " " }, Modifier.padding(vertical = 3.dp), style = TextStyle(color = q, fontSize = 11.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.Bold))
     }
 }
 
 /** The label of [t] where a list has nothing more to say about it. */
 @Composable
-internal fun SongTag(t: Track, modifier: Modifier = Modifier, wide: Boolean = false) { rememberSongLabel(t)?.let { SongTag(it, modifier, wide) } }
+internal fun SongTag(t: Track, modifier: Modifier = Modifier) { rememberSongLabel(t)?.let { SongTag(it, modifier) } }
 
 /** Where a row's label goes: at the right, or on a very narrow row (or with big text) before the artist, so the name keeps its room. */
 internal object TagRoom {

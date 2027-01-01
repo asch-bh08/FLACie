@@ -8,7 +8,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, drag, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -136,19 +136,30 @@ for (const t of ['Home', 'Search', 'Library', 'Devices']) await accountTaps(t);
   check('3d1 Library: a tap just after arriving opens the menu too', opens === 5, `${opens}/5`);
 }
 // and on Library straight after flicking back up to the top (the list still settling): the owner had scrolled down to the playlists (3c9) first
+// Every try begins at Library's top and counts only when the button was under the finger: on a slow emulator the flick can stop short, the tap then rightly opens the
+// tile standing there (Offline music), and the tries after it pressed that page's account button, so 4/5 said nothing about Library (five runs, 1 Jan)
 {
-  await go('Library'); await sleep(1500);
-  let opens = 0;
   const acc0 = accAt.Library;
-  for (let i = 0; i < 5 && acc0; i++) {
-    sh(`input swipe ${W / 2} ${Math.round(H * .75)} ${W / 2} ${Math.round(H * .35)} 120`); await sleep(900);
+  const atTop = (u) => has(u, 'Your library') && u.some((x) => /^Account/.test(x.desc || '') && Math.abs(x.cy - acc0.cy) < 30 && Math.abs(x.cx - acc0.cx) < 30);
+  const toTop = async () => {
+    for (let i = 0; i < 6; i++) { const u = await dumpSure(); if (atTop(u)) return true;
+      if (has(u, 'Private session') || !has(u, 'Your library') && i === 1) { key('KEYCODE_BACK'); await sleep(1300); }
+      await go('Library'); sh(`input swipe ${W / 2} ${Math.round(H * .35)} ${W / 2} ${Math.round(H * .75)} 200`); await sleep(1200); }
+    return false;
+  };
+  let opens = 0, counted = 0; const short = [];
+  for (let i = 0; i < 12 && counted < 5 && acc0; i++) {
+    if (!(await toTop())) { short.push('not at the top'); continue; }
+    sh(`input swipe ${W / 2} ${Math.round(H * .7)} ${W / 2} ${Math.round(H * .4)} 500`); await sleep(900);   // (slow enough not to fly on: the flick back is longer)
     sh(`input swipe ${W / 2} ${Math.round(H * .35)} ${W / 2} ${Math.round(H * .85)} 90`);
     tapAt(acc0.cx, acc0.cy); await sleep(1300);
     const v = await dumpSure(); const open = has(v, 'Private session');
     if (i === 0) shot(S('3d1-library-flick'));
-    if (open) { opens++; key('KEYCODE_BACK'); await sleep(1300); }
+    if (open) { opens++; counted++; key('KEYCODE_BACK'); await sleep(1300); }
+    else if (atTop(v)) counted++;   // the button stood there and the tap did nothing: a miss
+    else short.push(v.map((x) => x.text || x.desc).filter(Boolean).slice(0, 3).join(' / '));
   }
-  check('3d1 Library: a tap as the list settles after a flick to the top opens the menu', opens === 5, `${opens}/5`);
+  check('3d1 Library: a tap as the list settles after a flick to the top opens the menu', counted === 5 && opens === 5, `${opens}/${counted}${short.length ? `; the flick stopped short: ${short.join(' | ')}` : ''}`);
 }
 
 // ---- 3c7: the song's More sheet opens half way, grows, closes ---------------------------------------------------------
@@ -178,7 +189,9 @@ await go('Home'); await sleep(1500);
     const whole = u.some((x) => /^More for this song/.test(label(x) || x.text || '') && x.y2 < H - 20);
     check('3c7: swiped up it grows to full height, or shows its last row', h2 && (h2.y1 < H * .22 || whole), `top at ${h2 ? h2.y1 : '?'} (${h2 ? (h2.y1 / H).toFixed(2) : '?'})`);
     // and dragged down by its handle it closes
-    if (h2) { sh(`input swipe ${W / 2} ${h2.cy} ${W / 2} ${Math.round(H * .95)} 500`); await sleep(1500); }
+    // (as events of its own: `input swipe` sends moves only for as long as its time lasts, counted from the press, and on a busy emulator the press alone can take
+    // longer, so the app saw a press and a lift and no drag at all, 1 Jan)
+    if (h2) { drag(W / 2, h2.cy, W / 2, H * .95); await sleep(1500); }
     u = await dumpSure(); shot(S('3c7-more-closed'));
     check('3c7: dragged down it closes', !u.some(isHandle));
   }

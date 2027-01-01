@@ -57,23 +57,30 @@
   };
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest("button, a.mood, a.k-btn-sm, .subnav a, .tabs a"); if (!b || b.disabled || b.matches(NOT) || !b.parentElement || b.tagName === "A" && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
-    end();
-    const group = [...b.parentElement.children].filter((x) => x.tagName === b.tagName), on = group.filter(chosen), pick = group.length > 1 && on.length === 1 && on[0] !== b && !group.some((x) => x.matches("[aria-haspopup]"));
+    // pressed one after the other on a slow line, the answer to an earlier press comes after this one and put the earlier choice back for a moment (5b8, 1 Jan)
+    const before = last?.queue && last.at === b.parentElement ? last.queue : []; end();
+    const group = [...b.parentElement.children].filter((x) => x.tagName === b.tagName), on = group.filter(chosen), pick = group.length > 1 && on.length === 1 && (on[0] !== b || before.length > 0) && !group.some((x) => x.matches("[aria-haspopup]"));
     // by itself: only what says that it is a switch
     const alone = !pick && group.filter((x) => x.hasAttribute("aria-pressed")).length === 1 && b.hasAttribute("aria-pressed");
     const tick = !pick && !alone && b.getAttribute("role") === "menuitemcheckbox", knob = tick && b.querySelector(".switch");   // (the account menu's switches)
     if (!pick && !alone && !tick) return;
-    const w = last = { was: new Map(), timer: setTimeout(() => end(), WAIT), mo: null };
+    const w = last = { was: new Map(), timer: setTimeout(() => end(), WAIT), mo: null, at: b.parentElement, queue: pick ? [...before, b] : null }, m0 = pick && markOf(on[0]);
     const set = (el, state, mark) => {
-      const was = {}; for (const a of ["class", ...ARIA]) if (a === "class" || el.hasAttribute(a)) was[a] = el.getAttribute(a); w.was.set(el, was);
+      if (!w.was.has(el)) { const was = {}; for (const a of ["class", ...ARIA]) if (a === "class" || el.hasAttribute(a)) was[a] = el.getAttribute(a); w.was.set(el, was); }
       if (mark) el.classList.toggle(mark, state); for (const a of ARIA) if (el.hasAttribute(a)) el.setAttribute(a, String(state));
     };
     if (tick) { const to = !chosen(b); set(b, to, null); if (knob) set(knob, to, "on"); }
-    else if (pick) { const m = markOf(on[0]); set(on[0], false, m); set(b, true, m); } else set(b, !chosen(b), markOf(b) || (b.classList.contains("chip") ? "on" : null));
+    else if (pick) { if (on[0] !== b) set(on[0], false, m0); set(b, true, m0); } else set(b, !chosen(b), markOf(b) || (b.classList.contains("chip") ? "on" : null));
     // the answer: what the server wrote itself stays as it wrote it, the rest is as it was before the press, each mark by itself (1 Jan: the DJ's mic, lit by its
     // class first, kept this page's own "pressed" when it had stopped listening before the server ever wrote one)
-    w.mo = new MutationObserver((ms) => { if (last !== w) return; const keep = new Map(); for (const m of ms) keep.set(m.target, (keep.get(m.target) ?? new Set()).add(m.attributeName)); end(keep); });
-    for (const el of w.was.keys()) w.mo.observe(el, { attributes: true, attributeFilter: ["class", ...ARIA] });
+    w.mo = new MutationObserver((ms) => { if (last !== w) return; const keep = new Map(); for (const m of ms) keep.set(m.target, (keep.get(m.target) ?? new Set()).add(m.attributeName));
+      const now = pick && group.find((x) => keep.has(x) && chosen(x)), i = now ? w.queue.indexOf(now) : -1;
+      if (i < 0 || i === w.queue.length - 1) return end(keep);
+      // the answer to an earlier press: noted as what the server says, and the last one pressed stays the chosen one
+      w.queue.splice(0, i + 1);
+      for (const [el, as] of keep) { const was = w.was.get(el) ?? {}; for (const a of ["class", ...ARIA]) if (as.has(a) || !(a in was) && el.hasAttribute(a)) was[a] = el.getAttribute(a); w.was.set(el, was); }
+      for (const x of group) if (x !== b && chosen(x)) set(x, false, m0); set(b, true, m0); w.mo.takeRecords(); });
+    for (const el of pick ? group : w.was.keys()) w.mo.observe(el, { attributes: true, attributeFilter: ["class", ...ARIA] });
   }, true);
 })();
 
@@ -114,13 +121,34 @@ addEventListener("click", (e) => {
   let seen; try { seen = new Map(JSON.parse(localStorage.getItem(KEEP) || "[]")); } catch { seen = new Map(); }
   const keyOf = (b) => [...b.classList].filter((c) => !/^(on|open|busy)$/.test(c)).join(".") + "|" + (b.closest(".player, .np, .x-bar, .tracks, .topbar")?.classList[0] || "") + "|" + (innerWidth > 760);
   let ghost = null, mo = null, end = 0;
+  // The stand-in and the real one are one move (5d2, 1 Jan: an empty box at full size, and then the real one grew out of the button once more): the stand-in opens
+  // with the move the real one had last time, and the real one goes on from where that has come to. Kept with the shape: that move and the real one's classes.
+  // (a menu made of cards, the song menu, has no ground itself: its first card's is the stand-in's, which was see-through)
+  const bare = (s) => s.backgroundImage === "none" && /^(transparent|rgba\(.*,\s*0\))$/.test(s.backgroundColor);
+  const moveOf = (m) => { const s = getComputedStyle(m), card = bare(s) && m.firstElementChild; return { card: card ? [...card.classList].join(" ") : "", cls: [...m.classList].join(" "), an: s.animationName.split(",")[0].trim(), ms: s.animationDuration.split(",")[0].trim(), ease: s.animationTimingFunction.split(/,(?![^(]*\))/)[0].trim(), org: s.transformOrigin }; };
+  const depth = (b, m) => { let n = 0; for (let e = b.parentElement; e && !e.contains(m); e = e.parentElement) n++; return n; };
+  // its colours as they are now (Now Playing's follow the song): read from an empty one of its kind, put in and out in the same breath
+  const wear = (g, b, k) => {
+    if (!k.cls) return; let at = b.parentElement; for (let i = k.up2 ?? 0; i > 0 && at?.parentElement; i--) at = at.parentElement; if (!at) return;
+    const x = document.createElement("div"); x.className = k.cls + " m-ghost"; x.dataset.gone = ""; x.setAttribute("aria-hidden", "true"); if (k.card) { x.append(document.createElement("div")); x.firstChild.className = k.card; }
+    if (x.matches(".song-sheet")) window.flacieRowTint?.(b, x); if (x.matches(".dj-pop")) window.flacieDjWear?.(x);   // (without them it came in the page's teal and turned into the cover's colour, 5d2)
+    at.append(x); const s = getComputedStyle(k.card ? x.firstChild : x);
+    for (const p of ["backgroundColor", "backgroundImage", "border", "borderRadius", "boxShadow", "backdropFilter"]) g.style[p] = s[p]; x.remove();
+  };
+  const open1 = (g, k, e, b, left, top) => {
+    g.__t0 = performance.now(); if (!k.an || k.an === "none") return; let org = k.org;
+    if (k.an === "k-from-tap") { const r = b.getBoundingClientRect(), key = !e.detail; org = `${(key ? r.left + r.width / 2 : e.clientX) - left}px ${(key ? r.top + r.height / 2 : e.clientY) - top}px`; }
+    g.style.transformOrigin = org; g.style.animation = `${k.an} ${k.ms} ${k.ease} backwards`;
+  };
+  const real = () => [...document.querySelectorAll(MENU + ", [role=dialog]")].filter((x) => !x.matches(".m-ghost, .np, [hidden]") && x.getClientRects().length).pop();
   const gone = () => { mo?.disconnect(); mo = null; clearTimeout(end); ghost = null; for (const g of document.querySelectorAll(".menu-soon")) g.remove(); };
   // the real one is there: the shape stays until that one is really moving on the screen and then fades under it. Taken away at once, a busy device showed
   // the bare page for half a second between the two (4t4, 1 Jan)
   const over = () => {
-    const g = ghost; ghost = null; mo?.disconnect(); mo = null; clearTimeout(end); if (!g?.isConnected) return; const t0 = performance.now();
+    const g = ghost; ghost = null; mo?.disconnect(); mo = null; clearTimeout(end); if (!g?.isConnected) return; const t0 = performance.now(), n = real();
+    if (n) { n.style.setProperty("--m-came", `${-Math.round(t0 - g.__t0)}ms`); n.dataset.came = ""; }
     const look = () => {
-      if (!g.isConnected) return; const m = [...document.querySelectorAll(MENU + ", [role=dialog]")].filter((x) => !x.matches(".m-ghost, .np, [hidden]") && x.getClientRects().length).pop(), moves = m?.getAnimations({ subtree: true }) ?? [];
+      if (!g.isConnected) return; const m = real(), moves = m?.getAnimations({ subtree: true }) ?? [];
       if (performance.now() - t0 < 600 && (!m || moves.length && !moves.some((a) => a.currentTime > 0))) return requestAnimationFrame(look);
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return g.remove();
       const f = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-out", fill: "forwards" }); f.onfinish = f.oncancel = () => g.remove();
@@ -133,23 +161,30 @@ addEventListener("click", (e) => {
   const learn = (b, key) => {
     const m = [...document.querySelectorAll(MENU)].filter((x) => !x.matches(".m-ghost") && x.getClientRects().length).pop(); if (!m) return;
     const r = m.getBoundingClientRect(), a = rest(b), sheet = r.width > innerWidth * .85;
-    if (r.width > 60 && r.height > 40) seen.set(key, { sheet, w: r.width, h: r.height, x: sheet ? r.left : r.right - a.right, y: sheet ? innerHeight - r.bottom : r.top >= a.top ? r.top - a.bottom : null, up: a.top - r.bottom });
+    if (r.width > 60 && r.height > 40) seen.set(key, { sheet, w: r.width, h: r.height, x: sheet ? r.left : r.right - a.right, lo: Math.min(8, Math.round(r.top)), hi: Math.min(8, Math.round(innerHeight - r.bottom)), y: sheet ? innerHeight - r.bottom : r.top >= a.top ? r.top - a.bottom : null, up: a.top - r.bottom, up2: depth(b, m), ...moveOf(m) });
     try { localStorage.setItem(KEEP, JSON.stringify([...seen].slice(-40))); } catch { }
+  };
+  // the account's panel stands at the screen's edge, not under its button: opened for the first time, an empty one of its kind says where (5d2: a small box
+  // by the button first, and then the panel over the whole height)
+  const panel = (b) => {
+    if (!b.matches(".avatar-btn")) return null; const x = document.createElement("div"); x.className = "account-menu am-more"; x.setAttribute("aria-hidden", "true"); x.style.visibility = "hidden";
+    b.parentElement.append(x); const m = moveOf(x); x.style.setProperty("animation", "none", "important"); const r = x.getBoundingClientRect(), a = rest(b), side = r.height > innerHeight * .85, sheet = r.width > innerWidth * .85; x.dataset.gone = ""; x.remove();   // (data-gone: motion.js leaves no closing copy of it, an empty one lay over the opening panel)
+    const h = side ? r.height : Math.min(420, innerHeight * .5); return r.width < 60 ? null : { sheet, w: r.width, h, x: sheet ? r.left : r.right - a.right, lo: Math.min(8, Math.round(r.top)), hi: side ? 0 : 8, y: sheet ? innerHeight - r.top - h : r.top - a.bottom, up: 6, up2: 0, ...m, card: "", cls: "account-menu am-more" };
   };
   const plain = (b) => innerWidth <= 760 ? { sheet: true, w: innerWidth, h: Math.min(420, innerHeight * .5), x: 0, y: 0 } : { sheet: false, w: Math.max(b.matches("[aria-haspopup=dialog]") ? 320 : 220, b.offsetWidth), h: 236, x: b.matches("[aria-haspopup=listbox]") ? Math.max(220, b.offsetWidth) - b.offsetWidth : 0, y: b.getBoundingClientRect().top > innerHeight * .6 ? null : 6, up: 6 };
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest(BTN); gone(); if (!b || b.disabled || b.getAttribute("aria-expanded") !== "false") return;
-    const key = keyOf(b), open = () => b.getAttribute("aria-expanded") === "true", k = seen.get(key) || plain(b);
+    const key = keyOf(b), open = () => b.getAttribute("aria-expanded") === "true", k = seen.get(key) || panel(b) || plain(b);
     // gone once the real one shows; learnt once its opening move is over
     mo = new MutationObserver(() => { if (!b.isConnected) return gone(); if (!open()) return; over(); setTimeout(() => { if (b.isConnected && open()) learn(b, key); }, 600); });
     mo.observe(b, { attributes: true, attributeFilter: ["aria-expanded"] }); end = setTimeout(gone, 6000);
     if (k) {
       const a = rest(b), g = ghost = document.createElement("div"); g.className = "menu-soon" + (k.sheet ? " sheet" : ""); g.setAttribute("aria-hidden", "true");
       let left = k.sheet ? k.x : a.right + k.x - k.w, top = k.sheet ? innerHeight - k.y - k.h : k.y === null ? a.top - k.up - k.h : a.bottom + k.y;
-      if (!k.sheet && top + k.h > innerHeight - 8) top = Math.max(8, innerHeight - 8 - k.h);
+      if (!k.sheet && top + k.h > innerHeight - (k.hi ?? 8)) top = Math.max(k.lo ?? 8, innerHeight - (k.hi ?? 8) - k.h);
       left = Math.max(0, Math.min(left, innerWidth - k.w)); g.style.cssText = `left:${left}px;top:${top}px;width:${k.w}px;height:${k.h}px`;
       for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i"));
-      document.body.append(g);
+      wear(g, b, k); open1(g, k, e, b, left, top); document.body.append(g);
     }
   }, true);
   // and a button that does not say so but brought a dialog last time (What's this song?, Share): the dialog's empty shape where it stood
@@ -161,9 +196,10 @@ addEventListener("click", (e) => {
     if (k) {
       const g = ghost = document.createElement("div"), full = k.w >= k.vw * .95 && k.h >= k.vh * .8; g.className = "menu-soon" + (full ? " full" : ""); g.setAttribute("aria-hidden", "true");
       g.style.cssText = full ? "inset:0" : `left:${Math.max(0, k.x + (innerWidth - k.vw) / 2)}px;top:${Math.max(0, k.y + (innerHeight - k.vh) / 2)}px;width:${Math.min(k.w, innerWidth)}px;height:${Math.min(k.h, innerHeight)}px`;
-      if (!full) for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i")); document.body.append(g);
+      if (!full) for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i"));
+      if (!full) { wear(g, b, k); open1(g, k, e, b, parseFloat(g.style.left), parseFloat(g.style.top)); } else g.__t0 = performance.now(); document.body.append(g);
     }
-    mo = new MutationObserver(() => { const d = there(); if (!d) return; over(); setTimeout(() => { if (!d.isConnected) return; const r = d.getBoundingClientRect(); if (r.width > 60 && r.height > 40) { seen.set(key, { x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight }); save(); } }, 600); });
+    mo = new MutationObserver(() => { const d = there(); if (!d) return; over(); setTimeout(() => { if (!d.isConnected) return; const r = d.getBoundingClientRect(); if (r.width > 60 && r.height > 40) { seen.set(key, { x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, up2: depth(b, d), ...moveOf(d) }); save(); } }, 600); });
     // (it did not come this time: not promised again)
     mo.observe(document.body, { childList: true, subtree: true }); end = setTimeout(() => { gone(); if (seen.delete(key)) save(); }, 3000);
   }, true);

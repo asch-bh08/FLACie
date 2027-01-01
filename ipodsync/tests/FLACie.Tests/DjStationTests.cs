@@ -70,6 +70,17 @@ public class DjStationTests
         Assert.Equal((DjAskDo.Station, "live", "made-1"), (a.AllSteps[0].Do, a.AllSteps[0].Title, a.AllSteps[0].Playlist));
         Assert.Contains("everyone", a.Say);
     }
+    // 1 Jan: with free speech on, as the server has it, the liked songs were played and no station was made
+    [Theory]
+    [InlineData("create a live radio station called Sunday Best with my favourite songs")]
+    [InlineData("can you make me a live station called Sunday Best with my liked songs")]
+    public async Task With_free_speech_on_a_live_station_is_made_not_played(string said)
+    {
+        var u = new User(); u.Favs = u.Library.Take(20).ToList();
+        var a = await new DjAskEngine(null) { Mode = DjToolsMode.Rules }.AnswerAsync(u, said, null, []);
+        Assert.Equal(("Sunday Best", 20), u.Made);
+        Assert.Equal(DjAskDo.Station, a.AllSteps[0].Do);
+    }
     // said through the phone's voice search ("Hey Google, ... on FLACie"), the request arrives with "play" in front (found 19 Dec on the emulator: it was
     // taken as a song called "create a live radio station ..." and the DJ said it couldn't find it)
     [Fact]

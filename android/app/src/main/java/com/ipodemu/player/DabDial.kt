@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -33,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -109,25 +107,30 @@ private fun DotName(name: String, modifier: Modifier = Modifier) = BoxWithConstr
     else Box(Modifier.width(step * cols).height(step * 20).dotGrid(made.first, made.second, 20, step, cols))
 }
 
-/** The line that runs along the display: drawn once, then only moved. With motion off, too long a line stands whole in words. */
+/** The line under the name, whole and in plain letters (5c0): what it is small above the song. */
 @Composable
-private fun DotTicker(text: String, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.fillMaxWidth().semantics { contentDescription = text }) {
-    val step = 2.dp; val fit = (maxWidth / step).toInt()
-    val (wide, lit) = remember(text) { dots(text, 15, 13f) }
-    val runs = wide > fit
-    if (runs && !Tweaks.motion) { KitTxt(text, KitStyle.SMALL, ipod = 14f, color = AmberPale, maxLines = 4); return@BoxWithConstraints }
-    var at by remember(text, fit) { mutableStateOf(0f) }
-    val stepPx = with(LocalDensity.current) { step.toPx() }
-    if (runs) SeenEffect(text, fit) {
-        // thirty columns a second, from the right edge until it is gone on the left, then again
-        val t0 = System.nanoTime()
-        while (true) { val run = (wide + fit).toFloat(); at = fit - ((System.nanoTime() - t0) / 1e9f * 30f) % run; kotlinx.coroutines.delay(33) }
-    }
-    Box(Modifier.fillMaxWidth().height(step * 15).clipToBounds()) {
-        val cols = maxOf(fit, wide)
-        Box(Modifier.requiredWidth(step * cols).height(step * 15).graphicsLayer { translationX = if (runs) at * stepPx else 0f }.dotGrid(wide, lit, 15, step, cols))
+private fun DabWords(text: String) {
+    val song = text.removePrefix(ON_AIR_NOW)
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        if (song != text) KitTxt("On air now", KitStyle.SMALL, ipod = 13f, color = Color(0xFFE0A765), weight = FontWeight.SemiBold)
+        KitTxt(song, KitStyle.BODY, ipod = 17f, color = Color(0xFFFFE3BF), weight = FontWeight.SemiBold, maxLines = 4)
     }
 }
+private const val ON_AIR_NOW = "On air now: "
+
+@Composable
+private fun KeyName(name: String) = KitTxt(name, KitStyle.SMALL, ipod = 12f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 4, align = androidx.compose.ui.text.style.TextAlign.Center)
+
+/** A row of keys, all as tall as the one with the most lines needs and no taller: the names are measured first, unseen (asked beforehand, a text gave the height of all its four lines). */
+@Composable
+private fun KeyRow(per: Int, gap: Dp, names: List<String>, keys: @Composable () -> Unit) =
+    androidx.compose.ui.layout.Layout(contents = listOf({ for (n in names) Box(Modifier.padding(horizontal = 4.dp)) { KeyName(n) } }, keys)) { (words, boxes), c ->
+        val g = gap.roundToPx(); val w = (c.maxWidth - g * (per - 1)) / per
+        // (8 over the picture, 34 of picture, 6 to the name, 8 under it)
+        val h = maxOf(58.dp.roundToPx(), 56.dp.roundToPx() + (words.maxOfOrNull { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = w)).height } ?: 0))
+        val set = boxes.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(w, h)) }
+        layout(c.maxWidth, h) { set.forEachIndexed { i, k -> k.place(i * (w + g), 0) } }
+    }
 
 /** A moving meter while a station plays, twelve steps a second (not every frame); still and low when it does not. */
 @Composable
@@ -165,7 +168,7 @@ internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing
     val tune by rememberUpdatedState { id: String -> if (id != on) onTuned(id) }
     val enough = with(LocalDensity.current) { 56.dp.toPx() }; val give = rememberGive(); val free = enough * .75f
     BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(if (mini) 22.dp else 26.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2A2F32), Color(0xFF181C1E)))).padding(if (mini) 12.dp else 16.dp)) {
-        val narrow = maxWidth < 460.dp; val small = maxWidth < 300.dp
+        val narrow = maxWidth < 460.dp; val per = if (maxWidth < 760.dp) 3 else 6   // (room for the stations' whole names, 5c1)
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF0B0806)).border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(16.dp))
                 .pointerInput(stops.size) {
@@ -183,7 +186,7 @@ internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing
                             KitTxt(k, KitStyle.SMALL, ipod = 13f, color = Color(0xFFE0A765), modifier = Modifier.width(76.dp))
                             KitTxt(v, KitStyle.SMALL, ipod = 13f, color = AmberPale, weight = FontWeight.SemiBold, maxLines = 4, modifier = Modifier.weight(1f))
                         }
-                    } else DotTicker(words)
+                    } else DabWords(words)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -223,15 +226,16 @@ internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing
             }
             val keys: @Composable (Modifier) -> Unit = { m ->
                 Column(m, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (row in stops.take(6).withIndex().chunked(if (small) 3 else 6)) Row(horizontalArrangement = Arrangement.spacedBy(if (narrow) 6.dp else 8.dp)) {
-                        for ((i, p) in row) Column(Modifier.lively().weight(1f).heightIn(min = 58.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF))
+                    for (row in stops.take(6).withIndex().chunked(per)) KeyRow(per, if (narrow) 6.dp else 8.dp, row.map { com.ipodemu.playback.CarText.station(it.value.name) }) {
+                        for ((i, p) in row) Box(Modifier.lively().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF))
                             .then(if (p.id == on) Modifier.border(2.dp, Color(0xFFFF6259), RoundedCornerShape(14.dp)) else Modifier)
-                            .semantics(mergeDescendants = true) { contentDescription = "Preset ${i + 1}: ${said(p)}"; role = Role.Button; selected = p.id == on }.clickable { tune(p.id) }.padding(4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-                            StationPictureBox(p.name, Modifier.widthIn(max = 34.dp), logo = p.logo, corner = 6.dp)
-                            KitTxt("${i + 1}", KitStyle.SMALL, ipod = 12f, color = Color.White, weight = FontWeight.ExtraBold)
+                            .semantics(mergeDescendants = true) { contentDescription = "Preset ${i + 1}: ${said(p)}"; role = Role.Button; selected = p.id == on }.clickable { tune(p.id) }) {
+                            KitTxt("${i + 1}", KitStyle.SMALL, ipod = 12f, color = Color.White.copy(alpha = .7f), weight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 6.dp))
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                StationPictureBox(p.name, Modifier.width(34.dp), logo = p.logo, corner = 6.dp)
+                                KeyName(com.ipodemu.playback.CarText.station(p.name))
+                            }
                         }
-                        repeat((if (small) 3 else 6) - row.size) { Box(Modifier.weight(1f)) }
                     }
                 }
             }

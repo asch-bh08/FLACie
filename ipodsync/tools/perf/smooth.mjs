@@ -1,6 +1,7 @@
 // How smooth the website moves on a PC (4n4): Now Playing opening and closing, page to page, a menu, a long list. Reads the browser's own trace.
 //   node smooth.mjs --after <publish dir> [--before <publish dir>] [--size 1440x900 | 390x844 | 820x1180] [--rounds 3] [--only "Now Playing" or "stands|dial"] [--shots <dir>] [--top] [--out file.json] [--browser msedge]
 //   --film <dir>     a film of each build's first round, and when every scene began in it (<build>.json): for looking, not for the numbers
+//   --try rules.json   ideas without a build each: {"no blur": "* { backdrop-filter: none !important }", ...}. Every entry is the --after build with those CSS rules added, and takes its turn beside it
 //   --port 8560      when another one runs already (8520 is the usual first port)
 //   --app <dir>      in the Windows app itself: <dir> is its published window program (IpodSync.Maui.exe); each build's server is put in beside it by turns, with its own data, profile and port. Its window opens on this PC's screen, 1400x900
 //   --browser msedge: in Edge, whose engine (WebView2) the Windows app shows its pages in
@@ -20,6 +21,7 @@ import { requireMock } from '../loadtest/require-mock.mjs';
 import { takeTurn } from '../../../squad/board/lib.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('after')]].filter(([, d]) => d)), ROUNDS = +arg('rounds', 3), ONLY = arg('only', ''), SHOTS = arg('shots', ''), RULES = process.argv.includes('--rules'), TOP = RULES || process.argv.includes('--top'), OUT = arg('out', ''), ITEMS = +arg('items', 13000);
+const TRY = arg('try') ? JSON.parse(fs.readFileSync(arg('try'), 'utf8')) : {}; for (const k in TRY) DIRS[k] = DIRS.after;
 const FILM = arg('film', ''), APP = arg('app', '');
 const [W, H] = arg('size', '1440x900').split('x').map(Number), SMALL = W < 1100;   // (a phone's or tablet's screen: its own dots, and a finger)
 const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
@@ -91,6 +93,7 @@ async function build(which, i) {
     const app = APP && await openApp(), browser = app ? app.browser : await chromium.launch({ channel: arg('browser', 'chromium'), args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist'], ignoreDefaultArgs: ['--disable-gpu'] });
     try {
       const page = app ? app.page : await (await browser.newContext({ viewport: { width: W, height: H }, ...(FILM && !round && { recordVideo: { dir: path.join(FILM, which), size: { width: W, height: H } } }), ...(SMALL && { deviceScaleFactor: W < 600 ? 3 : 2, isMobile: true, hasTouch: true }) })).newPage(), cdp = await browser.newBrowserCDPSession(), filmed = Date.now(); page.setDefaultTimeout(15000);
+      if (TRY[which]) await page.addInitScript((css) => { const x = new CSSStyleSheet(); x.replaceSync(css); document.adoptedStyleSheets = [x]; }, TRY[which]);
       await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
       await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
       if (!round) { const r = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl'); return g ? g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) : 'none'; }); console.log(`${which}: drawn by ${r}${app ? ', in the app, ' + await page.evaluate(() => `${innerWidth}x${innerHeight}, ${navigator.userAgent.split(' ').pop()}`) : ''}`); await page.goto(web + '/songs'); await sleep(9000); }

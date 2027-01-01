@@ -3,6 +3,7 @@ const HOST = 'https://github.com/', plain = (s) => String(s).replace(/<(script|s
 const word = (s) => String(s ?? '').replace(/^WORKFLOW_RUN_(STATUS|CONCLUSION)_/, '').toLowerCase();
 
 /** The runs a list page shows, newest first, in the words of GitHub's own answers. */
+import { spawnSync } from 'node:child_process';
 export function runsIn(page) {
   const out = [];
   for (const bit of String(page).split(/(?="name":"[^"]*","runNumber":)/).slice(1)) {
@@ -19,3 +20,15 @@ export const listed = async (slug, { branch, file } = {}) => runsIn(await page(`
 export const said = async (slug, id) => saidIn(await page(`${slug}/actions/runs/${id}`));
 /** What the tests themselves printed (their measured numbers), out of Playwright's own report, a line each. */
 export const printed = (j) => { const out = [], walk = (s) => { for (const q of s.specs ?? []) for (const r of q.tests?.[0]?.results ?? []) for (const x of r.stdout ?? []) out.push(...String(x.text ?? '').split('\n').map((l) => l.trim().slice(0, 240)).filter(Boolean)); for (const c of s.suites ?? []) walk(c); }; for (const s of j.suites ?? []) walk(s); return out; };
+
+/** Every part of a run with what it said, in one question: starting gh for each part was 36 s on a busy PC, 3.7 s a start (1 Jan). Null = ask part by part. */
+export function parts(suite, gh = (a) => spawnSync('gh', a, { encoding: 'utf8', windowsHide: true, maxBuffer: 32 << 20 })) {
+  if (!suite) return null;
+  const q = 'query($id:ID!){node(id:$id){... on CheckSuite{checkRuns(first:50,filterBy:{checkType:LATEST}){pageInfo{hasNextPage} nodes{databaseId name status conclusion annotations(first:50){nodes{title message annotationLevel}} steps(first:60){nodes{name conclusion}}}}}}}';
+  const g = gh(['api', 'graphql', '-f', `query=${q}`, '-f', `id=${suite}`]); if (g.status !== 0) return null;
+  try {
+    const c = JSON.parse(g.stdout).data.node.checkRuns, low = (x) => x?.toLowerCase() ?? null; if (c.pageInfo.hasNextPage || !c.nodes.length) return null;
+    return { jobs: c.nodes.map((n) => ({ id: n.databaseId, name: n.name, status: low(n.status), conclusion: low(n.conclusion), steps: n.steps.nodes.map((x) => ({ name: x.name, conclusion: low(x.conclusion) })) })),
+      words: c.nodes.map((n) => n.annotations.nodes.map((a) => ({ title: a.title, message: a.message, annotation_level: low(a.annotationLevel) }))) };
+  } catch { return null; }
+}

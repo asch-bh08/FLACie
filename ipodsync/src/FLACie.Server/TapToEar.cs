@@ -111,6 +111,41 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     /// <summary>Forget a link that stopped working (403/404 from YouTube), so the next ask finds a new one.</summary>
     public void Forget(string user, string artist, string title, string url) => cache.TryRemove(Key(user, artist, title, url), out _);
 
+    /// <summary>What was last sent of each stream, and who waits to hear of it (Now Playing's label, 5c7).</summary>
+    sealed class Sent { public StreamFacts? Facts; public DateTime At = DateTime.UtcNow; public TaskCompletionSource Changed = new(TaskCreationOptions.RunContinuationsAsynchronously); }
+    readonly Dictionary<string, Sent> sent = [];
+    Sent SentOf(string key)
+    {
+        if (!sent.TryGetValue(key, out var e))
+        {
+            sent[key] = e = new();
+            if (sent.Count > 500) foreach (var k in sent.Where(x => x.Value.Facts is not null && x.Key != key).OrderBy(x => x.Value.At).Take(100).Select(x => x.Key).ToList()) sent.Remove(k);
+        }
+        return e;
+    }
+
+    /// <summary>A stream's answer is on its way: this is what it carries.</summary>
+    public void Sending(string user, string artist, string title, string url, StreamFacts f)
+    {
+        lock (sent)
+        {
+            var e = SentOf(Key(user, artist, title, url)); e.At = DateTime.UtcNow;
+            if (e.Facts == f) return;
+            e.Facts = f; var tell = e.Changed; e.Changed = new(TaskCreationOptions.RunContinuationsAsynchronously); tell.SetResult();
+        }
+    }
+
+    /// <summary>What is being sent of this stream, once that is known and is not [shown] any more.</summary>
+    public async Task<StreamFacts> WhenSending(string user, string artist, string title, string url, StreamFacts? shown, CancellationToken ct)
+    {
+        while (true)
+        {
+            Task changed;
+            lock (sent) { var e = SentOf(Key(user, artist, title, url)); if (e.Facts is { } f && f != shown) return f; changed = e.Changed.Task; }
+            await changed.WaitAsync(ct);
+        }
+    }
+
     /// <summary>The helper's /resolve answer, as a link.</summary>
     public static Link? Parse(string json)
     {
@@ -181,10 +216,11 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     /// <summary>
     /// Copies the link's bytes to the response: the caller's Range answered with 206 (or the whole with 200), fetched from YouTube in closed chunks.
     /// Returns the upstream status of the first chunk, so a 403/404 (a link gone stale) can be retried with a fresh one before anything was written.
+    /// [sending] hears what the answer carries just before its first bytes go out (5c7).
     /// </summary>
-    public static async Task<int> Proxy(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct)
+    public static async Task<int> Proxy(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct, Action<StreamFacts>? sending = null)
     {
-        if (link.Hls) return await ProxyHls(http, link, range, res, ct);
+        if (link.Hls) return await ProxyHls(http, link, range, res, ct, sending);
         var want = ParseRange(range);
         long start = want?.Start ?? 0;
         // the first chunk also tells the total size when the helper didn't
@@ -202,6 +238,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
             res.Headers.AcceptRanges = "bytes";
             res.Headers.CacheControl = "no-store";
             var n0 = (int)Math.Min(head.Bytes.Length, end0 + 1);
+            sending?.Invoke(StreamFacts.Of(head.Type, link.Format, total0, link.DurationSec * 1000L));
             await res.Body.WriteAsync(head.Bytes.AsMemory(0, n0), ct);
             await CopyRest(http, link, n0, end0, res, ct);
             return res.StatusCode;
@@ -219,6 +256,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         res.ContentType = first.Content.Headers.ContentType?.MediaType is { Length: > 0 } mt && !mt.Contains("octet") ? mt : link.Format.Equals("MP3", StringComparison.OrdinalIgnoreCase) ? "audio/mpeg" : "audio/mp4";
         res.Headers.AcceptRanges = "bytes";
         res.Headers.CacheControl = "no-store";
+        sending?.Invoke(StreamFacts.Of(first.Content.Headers.ContentType?.MediaType, link.Format, total, link.DurationSec * 1000L));
         var at = start;
         await using (var s = await first.Content.ReadAsStreamAsync(ct)) at += await CopyUpTo(s, res.Body, end - at + 1, ct);
         await CopyRest(http, link, at, end, res, ct);
@@ -239,7 +277,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     }
 
     /// <summary>A SoundCloud HLS link: the same Range answers, from the playlist joined into one file (init, index, segments).</summary>
-    static async Task<int> ProxyHls(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct)
+    static async Task<int> ProxyHls(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct, Action<StreamFacts>? sending)
     {
         HlsFile? f;
         try { f = await HlsFile.Load(http, link.StreamUrl, ct); }
@@ -258,6 +296,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         res.ContentType = "audio/mp4";
         res.Headers.AcceptRanges = "bytes";
         res.Headers.CacheControl = "no-store";
+        sending?.Invoke(StreamFacts.Of(res.ContentType, link.Format, total, f.Parts.Sum(p => p.Ms)));
         await res.Body.WriteAsync(first, ct);
         var at = start + first.Length;
         while (at <= end)
@@ -348,7 +387,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
                 if (await links.Get(s.Id, a, t, u, Finder(hf, s, a, t, u, dur ?? 0), ctx.RequestAborted) is not { } l) break;
                 timing?.Begin("the source");
                 int code;
-                try { code = await Proxy(http, l, ctx.Request.Headers.Range, ctx.Response, ctx.RequestAborted); }
+                try { code = await Proxy(http, l, ctx.Request.Headers.Range, ctx.Response, ctx.RequestAborted, f => links.Sending(s.Id, a, t, u, f)); }
                 catch (HttpRequestException e) { log.LogInformation("Stream: upstream failed: {Msg}", e.Message); code = 502; }
                 if (code is 200 or 206) return;
                 if (ctx.Response.HasStarted) return;
@@ -387,6 +426,12 @@ public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf, Jellyf
         }
         // also when the stream broke off or took longer than the 20 s: its part of the song stayed behind each time
         finally { try { File.Delete(tmp); } catch (IOException) { } }
+    }
+
+    public Task<StreamFacts> Sending(UserSession s, Track t, StreamFacts? shown, CancellationToken ct)
+    {
+        var q = System.Web.HttpUtility.ParseQueryString(t.Path[StreamLabel.Prefix.Length..]);
+        return links.WhenSending(s.Id, q["artist"] ?? "", q["title"] ?? "", q["url"] ?? "", shown, ct);
     }
 
     public async Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs, string url = "", CancellationToken ct = default)

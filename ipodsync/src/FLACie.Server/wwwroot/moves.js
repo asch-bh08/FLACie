@@ -117,7 +117,7 @@
   // a swipe that did something sparks as a heart does (flacie.js rowSwipe)
   M.sparks = el => { if (on()) sparks(el); };
 
-  // ---- 10A: a cover leans towards the mouse ----
+  // ---- 10A: a cover leans towards the mouse (not the wide one behind a page's head: it bent and hung over the first songs, 5c9) ----
   const LEAN = ".card .cover, .htri-tile .cover, .htri-sel-art, .detail-cover, .pl-cover, .station-tile .cover";
   let lean = null, shine = null;
   const upright = () => {
@@ -133,6 +133,7 @@
     // layout in the middle of the scroll: a dropped frame each time)
     const t = performance.now(); if (t - leanAt < 14 || t - scrolledAt < 250) return; leanAt = t;
     const el = e.target instanceof Element && on() && !down ? e.target.closest(LEAN) || e.target.closest(".page-c .pb-play")?.closest("header")?.querySelector(".detail-cover, .pl-mosaic, .pl-cover") /* the cover under its Play (4e9) */ || e.target.closest(".card, .htri-tile")?.querySelector(".cover") : null;
+    if (el?.closest(".fold-head") && getComputedStyle(el).position === "absolute") { upright(); return; }
     if (el !== lean) { upright(); if (el) { lean = el; el.__box = el.getBoundingClientRect(); shine = document.createElement("span"); shine.className = "mv-shine"; shine.setAttribute("aria-hidden", "true"); document.body.append(shine); } }
     if (!el) return;
     const r = el.__box, x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)), big = r.width > 260;

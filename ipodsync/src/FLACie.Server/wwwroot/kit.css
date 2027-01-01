@@ -319,12 +319,12 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .topbar .frame-title[data-roll="wrap"] { white-space: nowrap !important; overflow-wrap: normal; /* fit: ok, left out whole with no room (3l1) */
   /* with a little room its end fades, as the rolling one's does: it was cut through a letter (25 Dec, 4g9) */
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
-/* a song's one label (4u6; 5a8: no box any more): the mark of where it plays from and the quality beside it, both in one colour; not in the library: its state.
+/* a song's one label (4u6; 5c6: one box): the mark of where it plays from and the quality beside it, both in one colour on one ground, a breath of that colour; not in the library: its state.
    Quiet grey as the other small print; only what is special has a colour: Hi-Res gold, Streaming blue, a download green, the same on every page and theme */
-.s-lb { --q: var(--dim); display: inline-flex; align-items: center; gap: 5px; flex: none; height: 26px;
+.s-lb { --q: var(--dim); display: inline-flex; align-items: center; gap: 5px; flex: none; box-sizing: border-box; height: 24px; padding: 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--q) 15%, transparent);
   color: var(--q); font: 700 var(--k-type-label)/1 var(--k-sans); white-space: nowrap; /* fit: ok, one or two short words that never break */ }
 .s-lb.hires { --q: var(--k-fmt-hires); } .s-lb.cloud { --q: var(--k-cloud); } .s-lb.dl { --q: var(--k-ok); }
-.s-lb > span { font-variant-numeric: tabular-nums; } .s-lb small { font: inherit; font-weight: 500; }
+.s-lb > span { font-variant-numeric: tabular-nums; }
 .s-lb-i { display: grid; place-items: center; flex: none; width: 15px; }
 /* (one mask a mark, not a drawing in each row: a list repeats it for every song) */
 .s-lb-i::before { content: ""; width: 15px; height: 15px; background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
@@ -337,8 +337,8 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .pick > .s-lb { flex: none; flex-direction: row; margin-left: auto; } .pick > .s-lb > span { display: block; }
 /* a download that runs is said once: in the label where there is one */
 @media (min-width: 351px) { .track:not(.htri-col *):has(.s-lb.dl) .dl-tag[data-dl="downloading"], .track.pending:has(.s-lb.dl) .pending-state { display: none; } }
-/* Now Playing: the same quiet label as on a song's row (5b0), a step bigger: no box; it begins where the artist's name begins */
-.badge.ls-chip.two { --q: color-mix(in srgb, currentColor 76%, transparent); min-width: 0; min-height: 22px; padding: 0; gap: 6px; border-radius: 0; background: none; box-shadow: none; color: var(--q);
+/* Now Playing: the same label as on a song's row, a step bigger (5b0, 5c6); it begins where the artist's name begins */
+.badge.ls-chip.two { --q: color-mix(in srgb, currentColor 76%, transparent); min-width: 0; min-height: 28px; padding: 2px 10px; gap: 6px; border-radius: 10px; background: color-mix(in srgb, var(--q) 15%, transparent); box-shadow: none; color: var(--q);
   font: 700 13px/1.3 var(--k-sans); letter-spacing: 0; text-transform: none; }
 .badge.ls-chip.two.fmt:not(.hires) { --q: color-mix(in srgb, var(--ink, #f4efe6) 76%, transparent); }
 .badge.ls-chip.two.hires { --q: #ffc857; } .badge.ls-chip.two.cloud { --q: #6db3ff; }

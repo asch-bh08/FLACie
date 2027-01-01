@@ -208,10 +208,12 @@ internal fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, 
         val out = DialLayout.visible(n)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             // the switch: one set or another; a sideways swipe on it swaps too, to the left for the next one
-            Row(Modifier.pointerInput(tab, lists.isEmpty(), picks.isEmpty(), stations.isEmpty()) {
+            // (on a second line where they do not fit: Radio was squeezed to nothing on a small phone with big letters)
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.pointerInput(tab, lists.isEmpty(), picks.isEmpty(), stations.isEmpty()) {
                 var dx = 0f
                 detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (kotlin.math.abs(dx) > 40.dp.toPx()) { val by = if (dx < 0) 1 else -1; switchTo(HomeTop.next(tab, by) { setOf(it).isNotEmpty() }, by) } }) { ch, d -> ch.consume(); dx += d }
-            }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            }, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 // (nothing but stations in a new account: a tap on Radio again goes back to what is playing)
                 for (t in HomeTop.Tab.entries) if (setOf(t).isNotEmpty()) DialChip(t.word, t == tab) { if (t == tab && lists.isEmpty() && picks.isEmpty()) onTab(HomeTop.Tab.PLAYLISTS) else switchTo(t) }
             }

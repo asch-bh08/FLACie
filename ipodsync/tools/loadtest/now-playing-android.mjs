@@ -80,9 +80,14 @@ async function jellyfin(name, must = true) {
   check(`${name}: the mark reads on its ground`, solid.length > 10 && contrast(colour, ground) >= 4.3, `${colour} on ${ground}, ${contrast(colour, ground).toFixed(1)} to 1`);
   const play = u.filter((x) => /^(Play|Pause)$/.test(label(x))).sort((a, b) => b.w * b.h - a.w * a.h)[0], theme = play ? most(at(play, .6)) : null, c = hsl(ground), t = theme && hsl(theme), gold = u.some((x) => /^HI-?RES\b/i.test(label(x))) && c.h >= 30 && c.h <= 55;
   check(`${name}: the mark's part wears the cover's colour, as the Play button does, or gold for Hi-Res (4u6)`, gold || !!t && (t.d < 40 || c.d < 40 || Math.abs((c.h - t.h + 540) % 360 - 180) <= 30), `part ${ground} hue ${Math.round(c.h)}, Play ${theme} hue ${t ? Math.round(t.h) : '-'}`);
-  // one label in two parts (4u6): the mark first, the quality right beside it, on a ground of its own
+  // one label in one box (4u6; 5c6, 1 Jan: one ground behind the mark and the words, where the mark had one of its own): the mark first, the quality right beside it,
+  // the same ground under both and between them, and the page beside the box another colour
   const q = u.find((x) => /^(FLAC|HI-?RES|ALAC|WAV|MP3|AAC|OGG|OPUS)\b/i.test(label(x)) && Math.abs(x.cy - m.cy) < m.h);
-  if (q) { const g = most(at(q)); check(`${name}: the mark is the first part of the quality's label`, m.x2 <= q.x1 + 2 && q.x1 - m.x2 < m.w && far(g, ground) > 12, `mark ${m.x1}-${m.x2} on ${ground}, quality from ${q.x1} on ${g}`); }
+  if (q) {
+    const part = (x1, x2) => most(at({ ...m, x1, x2, w: x2 - x1, cx: (x1 + x2) / 2 })), g = most(at(q)), gap = part(m.x2 + 2, q.x1 - 2), page = part(m.x1 - m.w - 2, m.x1 - m.w + 4);
+    check(`${name}: the mark is the first part of the quality's label`, m.x2 <= q.x1 + 2 && q.x1 - m.x2 < m.w, `mark ${m.x1}-${m.x2}, quality from ${q.x1}`);
+    check(`${name}: one box behind the mark and the quality (5c6)`, far(g, ground) <= 12 && far(gap, ground) <= 12 && far(page, ground) > 12, `mark on ${ground}, between ${gap}, quality on ${g}, the page beside it ${page}`);
+  }
   key('KEYCODE_MEDIA_PLAY');
 }
 

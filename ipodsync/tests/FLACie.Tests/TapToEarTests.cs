@@ -110,6 +110,9 @@ public class TapToEarTests
         var (code, ctx, body) = await Run(new YouTube(data), null, 0);
         Assert.Equal(200, code);
         Assert.Equal(data.Length, ctx.Response.ContentLength);
+        FLACie.Core.StreamFacts? said = null;   // a 200 s song of 1.5 MB, whatever rate the finder named
+        await StreamLinks.Proxy(new HttpClient(new YouTube(data)), L() with { Bytes = 0 }, "bytes=5-9", new DefaultHttpContext { Response = { Body = new MemoryStream() } }.Response, default, f => said = f);
+        Assert.Equal(new FLACie.Core.StreamFacts("AAC", 60), said);
         Assert.Equal(data, body);
     }
 
@@ -161,13 +164,49 @@ public class StreamLabelTests
 {
     static FLACie.Core.Track T(string path) => new(path, "Chandelier", "Sia", "", "Sia", 0, 0, 216000, 0, null, 0, FLACie.Core.TrackSource.Cloud);
 
+    /// <summary>5c7: what is sent, never what the finder promised.</summary>
     [Fact]
-    public void Names_the_real_stream() =>
-        Assert.Equal("Streaming · YouTube · AAC 131k", FLACie.Core.StreamLabel.Of(T("/api/stream?artist=Sia&title=Chandelier&dur=216&src=youtube&fmt=AAC&kbps=131")));
+    public void Names_the_real_stream()
+    {
+        var t = T("/api/stream?artist=Sia&title=Chandelier&dur=216&src=youtube&fmt=AAC&kbps=131");
+        Assert.Equal("", FLACie.Core.StreamLabel.Facts(t, null));
+        Assert.Equal("MP3 128 kbps", FLACie.Core.StreamLabel.Facts(t, null, new("MP3", 128)));
+        Assert.Equal("AAC", FLACie.Core.StreamLabel.Facts(t, null, new("AAC", 0)));
+    }
+
+    [Fact]
+    public void A_song_just_downloaded_says_its_own_file_once_that_was_read()
+    {
+        var t = T("https://mover/file?path=x.flac"); var unread = new FLACie.Core.MediaInfo("flac", "flac", 0, 0, 0, 0, 0, 216000, "x.flac", "");
+        Assert.Equal("", FLACie.Core.StreamLabel.Facts(t, unread));
+        Assert.Equal("FLAC 2900 kbps", FLACie.Core.StreamLabel.Facts(t, unread with { BitrateKbps = 2900, SampleRateHz = 96000, BitDepth = 24 }));
+    }
+
+    [Theory]
+    [InlineData("audio/mp4", "AAC", 3_483_000, 216_000, "AAC", 129)]
+    [InlineData("audio/mpeg", "AAC", 3_456_000, 216_000, "MP3", 128)]
+    [InlineData("application/octet-stream", "AAC", 3_483_000, 0, "AAC", 0)]
+    [InlineData("audio/webm", "Opus", 0, 216_000, "OPUS", 0)]
+    [InlineData("audio/webm", "AAC", 0, 0, "", 0)]
+    [InlineData("audio/wav", "AAC", 1_600_044, 200_000, "WAV", 64)]
+    public void Reads_what_an_answer_carries(string type, string promised, long bytes, long ms, string codec, int kbps) =>
+        Assert.Equal(new FLACie.Core.StreamFacts(codec, kbps), FLACie.Core.StreamFacts.Of(type, promised, bytes, ms));
+
+    [Fact]
+    public async Task Now_playing_hears_what_is_sent_and_when_it_changes()
+    {
+        var links = new StreamLinks(); FLACie.Core.StreamFacts aac = new("AAC", 129), mp3 = new("MP3", 128);
+        var first = links.WhenSending("u", "Sia", "Chandelier", "", null, default); Assert.False(first.IsCompleted);
+        links.Sending("u", "sia", "chandelier", "", aac); Assert.Equal(aac, await first.WaitAsync(TimeSpan.FromSeconds(5)));
+        var next = links.WhenSending("u", "Sia", "Chandelier", "", aac, default); links.Sending("u", "Sia", "Chandelier", "", aac); Assert.False(next.IsCompleted);
+        links.Sending("u", "Sia", "Chandelier", "", mp3); Assert.Equal(mp3, await next.WaitAsync(TimeSpan.FromSeconds(5)));
+        using var gone = new CancellationTokenSource(); var left = links.WhenSending("u", "Sia", "Chandelier", "", mp3, gone.Token); gone.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => left);
+    }
 
     [Fact]
     public void A_row_says_the_format_and_not_where_it_comes_from() => Assert.Equal("Streaming · AAC 131k", FLACie.Core.StreamLabel.Row("/api/stream?artist=Sia&title=Chandelier&dur=216&src=youtube&fmt=AAC&kbps=131"));
 
     [Fact]
-    public void A_download_is_plain_streaming() => Assert.Equal("Streaming", FLACie.Core.StreamLabel.Of(T("https://mover/file?path=x.flac")));
+    public void A_download_of_an_unknown_kind_says_nothing_more() => Assert.Equal("", FLACie.Core.StreamLabel.Facts(T("https://mover/file?path=x.flac"), null));
 }

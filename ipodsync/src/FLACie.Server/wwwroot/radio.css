@@ -188,12 +188,8 @@
 .dab-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .dab-name.plain .dab-big { display: none; }
 .dab-name.plain .dab-words { position: static; width: auto; height: auto; clip-path: none; display: block; font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; color: #ffd6a3; }
-.dab-ticker { height: 30px; overflow: hidden; color: #ffb35c; position: relative; min-width: 0; }
-.dab-ticker canvas { display: block; }
-.dab-ticker > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; /* fit: ok, never seen, read aloud only */ }
-.dab-ticker.runs canvas { animation: dab-run var(--time, 9s) linear infinite; will-change: transform; }
-@keyframes dab-run { from { transform: translateX(var(--from)); } to { transform: translateX(var(--run)); } }
-.dab-ticker.plain { height: auto; } .dab-ticker.plain canvas { display: none; } .dab-ticker.plain > span { position: static; width: auto; height: auto; clip-path: none; white-space: normal; display: block; color: #ffd6a3; }
+.dab-ticker { margin: 0; color: #ffe3bf; font: 600 var(--k-type-body)/1.3 var(--k-sans); overflow-wrap: anywhere; }
+.dab-ticker small { display: block; color: #e0a765; font-size: var(--k-type-meta); font-weight: 600; }
 .dab-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 16px; margin: 0; font-size: var(--k-type-meta); animation: dab-in .22s; }
 .dab-facts dt { color: #e0a765; } .dab-facts dd { margin: 0; font-weight: 650; color: #ffd6a3; overflow-wrap: anywhere; }
 @keyframes dab-in { from { opacity: 0; transform: translateY(5px); } }
@@ -232,7 +228,10 @@
 .dab-step { grid-row: 1; min-height: 58px; border: 0; border-radius: 14px; background: #ffffff14; color: inherit; display: grid; place-items: center; cursor: pointer; }
 .dab-down { grid-column: 1; } .dab-up { grid-column: 3; } .dab-step:disabled { opacity: var(--k-disabled); }
 .dab-pre { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-.dab-key { min-width: 0; min-height: 58px; padding: 4px; border: 0; border-radius: 14px; background: #ffffff14; color: inherit; display: grid; justify-items: center; align-content: center; gap: 3px; font: 750 var(--k-type-meta)/1 var(--k-sans); cursor: pointer; }
+/* the station's whole name under its picture, its number in the corner (5c1) */
+.dab-key { position: relative; min-width: 0; min-height: 58px; padding: 8px 4px; border: 0; border-radius: 14px; background: #ffffff14; color: inherit; display: grid; justify-items: center; align-content: start; gap: 6px; font: 650 var(--k-type-label)/1.15 var(--k-sans); cursor: pointer; }
+.dab-key > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; hyphens: auto; text-align: center; }
+.dab-key > i { position: absolute; top: 6px; left: 8px; font-style: normal; opacity: .7; }
 .dab-key > .station-pic { width: 34px; max-width: 100%; }
 .dab-key.on { box-shadow: inset 0 0 0 2px #ff6259; }
 .dab-key:active, .dab-step:active { transform: scale(.96); }
@@ -243,6 +242,7 @@
 .dab-row { flex: 1; min-width: 0; display: grid; } .dab-row .tuner-name { font-weight: 700; overflow-wrap: anywhere; } .dab-row small { opacity: .75; font-size: 13px; overflow-wrap: anywhere; }
 /* narrow: the keys in a row of their own over the two arrows */
 .dab { container-type: inline-size; }
+@container (max-width: 760px) { .dab-pre { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 460px) {
   .dab-keys { grid-template-columns: 1fr 1fr; } .dab-pre { grid-column: 1 / -1; grid-row: 1; gap: 6px; }
   .dab-step { grid-row: 2; min-height: 48px; } .dab-down { grid-column: 1; } .dab-up { grid-column: 2; }
@@ -255,12 +255,12 @@
   .radio-tune > .dab, .radio-tune > .tuner-now, .radio-tune > .tuner-empty { grid-column: 1; }
   .radio-tune > .dab-list { grid-column: 2; grid-row: 1 / span 4; max-height: 540px; }
 }
-.pref-calm .dab-meter > i, .pref-calm .dab-air > i, .pref-calm .dab-ticker.runs canvas { animation: none; }
-@media (prefers-reduced-motion: reduce) { .dab-meter > i, .dab-air > i, .dab-ticker.runs canvas, .dab-facts { animation: none; } .dab-move, .dab-key, .dab-step { transition: none; } }
+.pref-calm .dab-meter > i, .pref-calm .dab-air > i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dab-meter > i, .dab-air > i, .dab-facts { animation: none; } .dab-move, .dab-key, .dab-step { transition: none; } }
 /* a station has no seek bar (4w1) */
 .ls-ring.live canvas, .ls-ring.live input { display: none; }
 .ls-onair { display: flex; justify-content: center; margin: 0; min-height: 22px; color: #ff6259; } .ls-onair .dab-meter { flex: none; width: 140px; max-width: 100%; height: 20px; }
 .ls-onair .dab-meter > i { background: currentColor; }
 .ls-onair.off { color: #c4bdb3; } .ls-onair.off .dab-meter > i { animation: none; transform: scaleY(.1); }
 .radio-logo > .station-pic { border-radius: inherit; }
-@container (max-width: 330px) { .dab-pre { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dab-key { min-height: 50px; } }
+@container (max-width: 330px) { .dab-key { min-height: 50px; } }

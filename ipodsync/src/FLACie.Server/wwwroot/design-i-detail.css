@@ -73,7 +73,7 @@ a.detail-shuffle { text-decoration: none; }
 .pb-ring circle{fill:none;stroke-width:2.6}.pb-ring .bg{stroke:rgba(255,255,255,.12)}.pb-ring .fg{stroke:var(--np-accent,var(--accent));stroke-linecap:round}
 .pb-dl.done .pb-ring .bg{stroke:var(--np-accent,var(--accent))}
 .pb-more{position:relative;flex:none}
-.pb-menu{position:absolute;right:0;top:calc(100% + 26px);z-index:60;width:236px;max-width:calc(100vw - 24px);max-height:min(420px,60vh);overflow-y:auto;
+.pb-menu{position:absolute;right:0;top:calc(100% + 26px);z-index:60;width:236px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;
  border:0;border-radius:22px;padding:6px;box-shadow:0 18px 50px #0008,0 0 0 1px color-mix(in srgb,var(--np-accent,var(--accent)) 22%,transparent);display:flex;flex-direction:column;
  animation:pb-pop var(--m-open) var(--m-ease)}
 @keyframes pb-pop{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}

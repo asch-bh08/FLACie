@@ -67,7 +67,7 @@ test('unfolded (690x829): the cover takes the room', async ({ page }) => {
   expect(frame.width).toBeGreaterThan(330);
   // owner, 28 Nov: bigger than it was (345)
   // (365 until 22 Dec: the artist has a line to itself since, with the quality under it, 3t2)
-  expect((await page.locator('.ls-cover').boundingBox())!.width).toBeGreaterThanOrEqual(358);
+  expect((await page.locator('.ls-cover').boundingBox())!.width).toBeGreaterThanOrEqual(357.5);   // (358 to the eye: the frame round it is a fraction of the window)
 });
 
 test('a tablet upright (768x1024) is laid out as a tall phone: the cover takes the width, oO0Oo under it', async ({ page }) => {

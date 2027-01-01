@@ -14,6 +14,7 @@ for (const how of ['button', 'space'])
     await page.locator('#password').fill('pw');
     await page.locator('#jf-form button[type="submit"]').click();
     await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+    await freshSongs(page, false);   // songs of 3 s, whatever length a test before this one had read ahead (1 Jan: 45 s long, the song never ended)
     await page.goto('/artist/Hires%20Lab');
     await page.getByRole('link', { name: /Lab Album/ }).first().click();
     await page.locator('.tracks .track-main').first().click();

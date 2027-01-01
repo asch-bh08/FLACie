@@ -37,11 +37,15 @@ test('a pressed heart, shuffle and repeat show it in the next frame, and a press
   for (const [name, sel] of [['heart', heart], ['shuffle', shuffle], ['repeat', repeat]]) {
     const r = await press(sel); console.log(name, JSON.stringify(r));
     expect(r.first, name + ' shows the press').toBeGreaterThanOrEqual(0); expect(r.first, name + ' within the next frames').toBeLessThan(120);
-    expect(r.seen, name + ' never goes back in between').toEqual([!r.was]); expect(r.now, 'the server has answered').toBeNull();
+    expect(r.seen, name + ' never goes back in between').toEqual([!r.was]);
+    // the answer itself, before the app gives up on it after 6 s: 1.8 s was one line there and back and 0.8 s for the server, too little on a full PC (1 Jan)
+    await expect(page.locator(sel), name + ': the server has answered').not.toHaveAttribute('data-now', /./, { timeout: 4000 });
+    expect(await page.locator(sel).evaluate((b) => b.classList.contains('on')), name + ' stays as pressed').toBe(!r.was);
   }
   // on, then off and on again at once: only the last state is seen, though three answers come in
   const quick = await press(heart, 3, 3500); console.log('quick', JSON.stringify(quick));
-  expect(quick.seen).toEqual([!quick.was]); expect(quick.now).toBeNull();
+  expect(quick.seen).toEqual([!quick.was]);
+  await expect(page.locator(heart), 'the last of the three is answered').not.toHaveAttribute('data-now', /./, { timeout: 4000 });
   lag = 0;
   await expect(page.locator(heart)).toHaveAttribute('aria-label', quick.was ? 'Add to liked songs' : 'Remove from liked songs');   // and it is what the server has
 
@@ -69,7 +73,7 @@ test('a choice shows at once and goes back when it is lost, and a menu on its wa
   const real = await page.locator('.dd-menu:visible, .menu:visible').last().boundingBox();
   await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'false'); await page.waitForTimeout(400);
   lag = 500; await more.click(); const soon = page.locator('.menu-soon');
-  const shape = await (await soon.waitFor({ timeout: 950 }), soon).boundingBox();
+  await soon.waitFor({ timeout: 950 }); const shape = await soon.evaluate((g) => { g.style.animation = 'none'; const r = g.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });   // (its place at rest: it grows out of its button, 5d2)
   for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(shape![k] - real![k]), `its ${k}: ${shape![k]}, the menu's ${real![k]}`).toBeLessThan(4);
   await expect(more).toHaveAttribute('aria-expanded', 'true'); await expect(soon).toHaveCount(0);
   await page.waitForTimeout(1200);   // (what is still under way on the slow line comes in first)

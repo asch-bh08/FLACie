@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.findRootCoordinates
@@ -163,6 +164,31 @@ internal fun audioInfo(app: com.ipodemu.App, t: Track): AudioInfo {
     return buildAudioInfo(AudioFacts.of(t), ext, dec, live.sampleRate, live.channels, t.size, t.durationMs)
 }
 
+/** What is really being streamed of [t] ([com.ipodemu.library.TapToEar.facts]); "" while the player has not read the stream yet. The player's tracks belong to its current item, unlike
+ *  the renderer's format, which is the next song's while that one is read ahead. */
+@OptIn(UnstableApi::class)
+internal fun streamed(app: com.ipodemu.App, t: Track): String {
+    val exo = app.player.exo; val item = exo.currentMediaItem?.localConfiguration
+    if ((item?.tag as? Track)?.path != t.path) return ""
+    val group = exo.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return ""
+    val f = (0 until group.length).firstOrNull { group.isTrackSelected(it) }?.let(group::getTrackFormat) ?: return ""
+    val uri = item!!.uri
+    val bytes = try {
+        if (uri.scheme == "file") java.io.File(uri.path ?: "").length()
+        else if (!com.ipodemu.playback.StreamSupport.cacheable(uri)) 0
+        else androidx.media3.datasource.cache.ContentMetadata.getContentLength(com.ipodemu.playback.StreamSupport.cache(app).getContentMetadata(item.customCacheKey ?: uri.toString()))
+    } catch (_: Exception) { 0L }
+    return com.ipodemu.library.TapToEar.facts(f.sampleMimeType, f.averageBitrate, bytes, exo.duration)
+}
+
+/** [streamed] while it is on the screen: it comes once the stream is being read, and its size a moment later. */
+@androidx.compose.runtime.Composable
+internal fun rememberStreamed(app: com.ipodemu.App, t: Track): String {
+    var said by remember(t.path) { mutableStateOf(streamed(app, t)) }
+    SeenEffect(t.path) { while (true) { streamed(app, t).let { if (it.isNotEmpty()) said = it }; kotlinx.coroutines.delay(if ("kbps" in said) 3000 else 400) } }
+    return said
+}
+
 /** The song's tags from Jellyfin (null until they are in, or when it has none): asked once per song while Song info shows it. */
 @Composable
 internal fun rememberSongTags(t: Track): com.ipodemu.library.SongTags? {
@@ -238,7 +264,7 @@ private fun Modifier.softCard(tone: Color): Modifier = this.fillMaxWidth().clip(
 @OptIn(ExperimentalLayoutApi::class, UnstableApi::class)
 @Composable
 fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? = null, tone: Color? = null, ground: Color? = null, nav: PlayerNav? = null, lyricsSource: String? = null,
-                   part: String = "all") {
+                   part: String = "all", /* a piece of a page that scrolls as a whole (Simple on a phone, 5b3): every graph stands in it, with no scroll of its own to catch the finger */ inPage: Boolean = false) {
     // part: "details" (Song info: the song and its file), "viz" (the Visualisers button, owner 10 Dec: "…"), or "all" (both, the details first)
     val app = LocalApp.current
     val sc = LocalScheme.current
@@ -260,7 +286,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
     if (part == "viz") {
         // the page of their own: the wall, then the chosen one (full screen opens on the same one, and the page follows where it is left)
         val own = remember { VizPick(null, false) }; val pick = LocalVizPick.current ?: own
-        Box(modifier) { VizPage(graphs, pick, { mode = pick.graph ?: mode; full = true }, info, analysis, snap.playing, accent, toneC, groundC) }
+        Box(if (inPage && pick.graph != null) modifier.height(380.dp) else modifier) { VizPage(graphs, pick, { mode = pick.graph ?: mode; full = true }, info, analysis, snap.playing, accent, toneC, groundC, inPage) }
         if (full) FullGraph(graphs.filter { it.first != "rate" }, mode, { mode = it; pick.graph = it }, { full = false }, analysis, snap.playing, accent, toneC, groundC, info.sampleRate, t, nav)
         return
     }
@@ -401,29 +427,42 @@ internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean
 
 /** The visualisers' page: the wall of every graph, live; a tapped one takes the page, with its name, a swipe to the next, and a tap (or Back) to the wall. */
 @Composable
-private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: () -> Unit, info: AudioInfo, analysis: LiveAnalysis, playing: Boolean, accent: Color, toneC: Color, groundC: Color) {
+private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: () -> Unit, info: AudioInfo, analysis: LiveAnalysis, playing: Boolean, accent: Color, toneC: Color, groundC: Color, inPage: Boolean = false) {
     val mode = pick.graph?.takeIf { g -> graphs.any { it.first == g } }
     androidx.activity.compose.BackHandler(enabled = mode != null) { pick.graph = null }
     if (mode == null) {
         DriveAnalysis(analysis, playing)
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.BoxWithConstraints(if (inPage) Modifier.fillMaxWidth() else Modifier.fillMaxSize()) {
             // three rows on screen, the rest a scroll away; three across where there is room
             val across = if (maxWidth > 560.dp) 3 else 2
-            val tileH = ((maxHeight - 24.dp) / 3).coerceIn(96.dp, 200.dp)
-            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(across), Modifier.fillMaxSize(),
+            val tileH = if (inPage) 112.dp else ((maxHeight - 24.dp) / 3).coerceIn(96.dp, 200.dp)
+            val side = if (maxWidth < 320.dp) 5.dp else 12.dp   // ("Round bars" in the biggest letters was cut on the smallest phone, 5b3)
+            val tile: @Composable (Int) -> Unit = { i ->
+                val (id, label) = graphs[i]
+                // (on a page that scrolls as a whole the tiles out of sight stand still)
+                var seen by remember { mutableStateOf(!inPage) }
+                if (id == "rate") Box(Modifier.vizIn(i)) { RateLine(info.kbps, label, accent, groundC) { pick.graph = id } }
+                // they rise onto the wall one after another, as the web's cards (VizIn)
+                else Box(Modifier.vizIn(i).lively().fillMaxWidth().height(tileH).then(if (inPage) Modifier.onGloballyPositioned { seen = !it.boundsInWindow().isEmpty } else Modifier).clip(RoundedCornerShape(18.dp)).background(VizTile)
+                    .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
+                    Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing && seen, tileH - 22.dp, accent, toneC, groundC, small = true) }
+                    KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = side, end = side, bottom = 7.dp))
+                }
+            }
+            if (inPage) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (row in graphs.indices.filter { graphs[it].first != "rate" }.chunked(across)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (i in row) Box(Modifier.weight(1f)) { tile(i) }
+                    repeat(across - row.size) { Box(Modifier.weight(1f)) }
+                }
+                graphs.indexOfFirst { it.first == "rate" }.let { if (it >= 0) tile(it) }
+                VizCoverRow(accent, groundC, Modifier.vizIn(graphs.size))
+            }
+            else androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(across), Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 28.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Bit rate is a line across the whole row, as on the web (owner, 18 Dec, 2h5: "…")
                 items(graphs.size, key = { graphs[it].first }, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(if (graphs[it].first == "rate") maxLineSpan else 1) }) { i ->
-                    val (id, label) = graphs[i]
-                    val shape = RoundedCornerShape(18.dp)
-                    if (id == "rate") { Box(Modifier.vizIn(i)) { RateLine(info.kbps, label, accent, groundC) { pick.graph = id } }; return@items }
-                    // they rise onto the wall one after another, as the web's cards (VizIn)
-                    Box(Modifier.vizIn(i).lively().fillMaxWidth().height(tileH).clip(shape).background(VizTile)
-                        .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
-                        Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
-                        KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 7.dp))
-                    }
+                    tile(i)
                 }
                 item(key = "cover", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { VizCoverRow(accent, groundC, Modifier.vizIn(graphs.size)) }
             }

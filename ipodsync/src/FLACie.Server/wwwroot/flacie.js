@@ -133,8 +133,13 @@ window.flacie = (() => {
     const v = url === null ? null : accentKnown.get(url) || UNREAD;
     accentWear(np, v); if (v === UNREAD) delete np.dataset.accent;
   };
-  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) { if (n.matches('.np.ls')) accentFirst(n); else if (n.firstElementChild) n.querySelectorAll('.np.ls').forEach(accentFirst); } })
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) { if (n.matches('.np.ls')) accentFirst(n); else if (n.matches('.song-sheet[data-tint]:not(.m-ghost)')) window.flacie.npAccent(n, n.dataset.tint); else if (n.firstElementChild) { n.querySelectorAll('.np.ls').forEach(accentFirst); n.querySelectorAll('.song-sheet[data-tint]:not(.m-ghost)').forEach((m) => window.flacie.npAccent(m, m.dataset.tint)); } } })
     .observe(document.documentElement, { childList: true, subtree: true });
+  // a row's menu is about to be asked for: its cover's colours are read by the time it comes, and its stand-in wears them too (5d2)
+  const rowCover = (b) => { const src = b.closest('.track, .q-item, .sr-hero')?.querySelector('img[src*="/art/"]')?.getAttribute('src'); return src ? src.replace(/\?.*$/, '') + '?v=3' : null; };
+  const MORE = 'button[aria-haspopup=menu]';
+  for (const ev of ['pointerover', 'pointerdown', 'focusin']) addEventListener(ev, (e) => { const b = e.target instanceof Element && e.target.closest(MORE), url = b && rowCover(b); if (url && !accentKnown.has(url)) accentRead(url, 0); }, { capture: true, passive: true });
+  window.flacieRowTint = (b, el) => { const v = accentKnown.get(rowCover(b) ?? (b.closest('.np, .player') && document.querySelector('section.player')?._accUrl)); if (v) accentWear(el, v); };
   const accentWear = (el, v) => {
     v = v || ACCENT_DEFAULT;
     const st = el.style;
@@ -805,11 +810,33 @@ window.flacie = (() => {
   // glides the lyrics' own panel so [el] sits in its middle. The panel is the line's own (a page can hold more than one) and the distance is measured
   // on screen: offsetTop counts from whatever ancestor is positioned, which is not the panel, so the lines lit up but the panel stayed put (owner, 5 Nov)
   // (on the lyrics page the line sits a little above the middle, 42 %, where the eye reads: more of what's coming shows below it; 10 Dec)
+  // the full view on a PC: where the cover beside the words begins, ends and has its middle, from the panel's top (living-sleeve.css, 5d3); null anywhere else
+  const lyricRoom = (panel) => {
+    const cover = matchMedia("(min-width: 761px) and (orientation: landscape), (min-width: 1101px)").matches && panel.closest(".ls.lyrics-tab:not(.simple)")?.querySelector(".ls-stage .ls-cover");
+    const r = cover ? cover.getBoundingClientRect() : null, ok = !!r?.height;
+    if (ok) {
+      // (its laid out height: it breathes with the music)
+      const h = cover.offsetHeight, mid = r.top + r.height / 2 - panel.getBoundingClientRect().top, max = panel.clientHeight;
+      panel._mid = Math.round(Math.min(Math.max(mid, 60), max - 60));
+      const key = [Math.max(0, Math.round(mid - h / 2)), Math.min(max, Math.round(mid + h / 2)), panel._mid, max].join();
+      if (panel._room !== key) { panel._room = key; const [a, b, m, H] = key.split(","); for (const [k, v] of [["a", a], ["b", b], ["m", m], ["end", H - m]]) panel.style.setProperty("--ly-" + k, v + "px"); }
+    }
+    panel.classList.toggle("in-line", ok);
+    return ok ? panel._mid : null;
+  };
+  // (also as the words open, before any line is sung, and when the window or the cover takes another size)
+  const lyricSize = new ResizeObserver(() => { const p = document.querySelector(".ls.lyrics-tab .ls-side .ls-panel"); if (!p) return; lyricRoom(p); const cur = p.querySelector("#lyrics .cur"); if (cur) centreLyric(cur, "instant"); });
+  let lyricFor = null;
+  new MutationObserver(() => {
+    const list = document.querySelector(".ls.lyrics-tab .ls-side .ls-panel #lyrics"); if (list === lyricFor) return;
+    lyricFor = list; lyricSize.disconnect(); if (!list) return;
+    const cover = list.closest(".ls").querySelector(".ls-stage .ls-cover"); lyricSize.observe(list.closest(".ls-panel")); if (cover) lyricSize.observe(cover);
+  }).observe(document.documentElement, { childList: true, subtree: true });
   const centreLyric = (el, behavior) => {
     const panel = el.closest(".ls-panel, .np-panel"); if (!panel) return;
     const p = panel.getBoundingClientRect(), r = el.getBoundingClientRect();
-    const at = panel.closest(".ls.lyrics-tab") ? .42 : .5;
-    const to = panel.scrollTop + (r.top + r.height / 2) - (p.top + p.height * at);
+    const mid = lyricRoom(panel) ?? p.height * (panel.closest(".ls.lyrics-tab") ? .42 : .5);
+    const to = panel.scrollTop + (el.getBoundingClientRect().top + r.height / 2) - (p.top + mid);
     // the glide (owner's pick, 10 Dec night): 700 ms on the app's one easing, cubic-bezier(.2, .8, .2, 1), not the browser's own smooth scroll
     if (behavior !== "smooth" || matchMedia("(prefers-reduced-motion: reduce)").matches) { panel.scrollTo({ top: to, behavior }); return; }
     const from = panel.scrollTop, t0 = performance.now(), run = (panel._glide = {});
@@ -1744,7 +1771,10 @@ window.flacie = (() => {
   // the DJ panel is drawn outside Now Playing, so it missed the cover's colours the other pop-ups have (owner, 3 Dec: "…"): when it opens, it takes Now Playing's colours (else the page's)
   (() => {
     const VARS = ["--np-accent", "--np-accent-2", "--np-accent-fg", "--ground", "--tone", "--tonefg"];
-    const paint = (pop) => { const src = document.querySelector(".np.ls") || document.documentElement; const cs = getComputedStyle(src); for (const v of VARS) { const x = cs.getPropertyValue(v).trim(); if (x) pop.style.setProperty(v, x); } };
+    const wear = window.flacieDjWear = (pop) => { const src = document.querySelector(".np.ls") || document.documentElement; const cs = getComputedStyle(src); for (const v of VARS) { const x = cs.getPropertyValue(v).trim(); if (x) pop.style.setProperty(v, x); } };   // (its stand-in asks for them too, press.js)
+    const paint = (pop) => { wear(pop);
+      // and its place, before it is drawn: asked for by the server it came a moment later, and the panel stood in the corner first and then went over (5d2, 1 Jan)
+      window.flacie.placeDjPop?.(); };
     const obs = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) { if (n.matches(".dj-pop")) paint(n); n.querySelectorAll?.(".dj-pop").forEach(paint); } });
     const go = () => obs.observe(document.body, { childList: true, subtree: true });
     if (document.body) go(); else addEventListener("DOMContentLoaded", go, { once: true });
@@ -4662,7 +4692,7 @@ window.flacie.recogniseLive = async (net, tab) => {
 (() => {
   const ROLL = [".bar-text b", ".bar-text small", ".rn-text b", ".dd-val", ".graph-song b", ".graph-song small", ".dl-activity span", ".home-hero-actions .carry-title",
     ".home-now-text b", ".home-now-text > span", ".car-artist", ".frame-title", ".ls-where", ".ls-artist", ".dj-bar-dj span",
-    ".ls-stage .ls-peek b", ".ls-side .ls-peek b", ".ls-side-song b", ".ls-side-song small", ".orbit-title", ".orbit-sub", ".opair-title", ".opair-sub",
+    ".ls-stage .ls-peek b", ".ls-side .ls-peek b", ".ls-dock-next .ls-peek b", ".ls-dock-next .ls-peek small", ".ls-side-song b", ".ls-side-song small", ".orbit-title", ".orbit-sub", ".opair-title", ".opair-sub",
     ".vdial-stats dd", ".pl-stats dd", ".odial-label-text b", ".odial-label-text small", ".ocap-text small"].join(",");
   const SPEED = 28, WAIT = 1600;   // px a second; ms still at each end
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
@@ -4992,25 +5022,39 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     // (everything stands as the last time left it: nothing to work out. The columns were laid out from nothing, 30 to 60 ms, each time something else on the page changed
     // its size, also in the middle of a scroll, and once more for the room this itself had given, 4t4)
     if (watched === t && !anew && same(t)) { strip(t); return; }
-    anew = false;
-    const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
+    const settled = anew; anew = false;
+    // (where it stands in the page, not where it is drawn: the page rises as it comes in, and read then it was up to 10 px too low, 5b7)
+    let y = 0; for (let e = t; e; e = e.offsetParent) y += e.offsetTop; const top = y + "px";
     if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
+    // Home put in again just as it stood (its copy, and the live page that takes the copy's place): it gets what was worked out for it. Worked out again, twice, the page
+    // stood still for 0.2 s each time in the middle of its own arrival (5b7)
+    const is = watched !== t ? mark(t, top) : "", had = is && known?.is === is ? known : null; if (had) wear(t, had.marks);
     if (watched !== t) { watched = t; fitted = ""; seen.disconnect(); seen.observe(t, { childList: true, characterData: true, subtree: true }); opened.disconnect(); opened.observe(t, { attributes: true, attributeFilter: ["class"] });
       // and once more when its covers and words have come in: measured while they rise, the letters read up to 12 px off on a slow PC (a low window, 26 Dec)
-      Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; anew = true; soon(); } }); }
-    for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t); longTitles(t);
+      if (!had?.settled) Promise.allSettled(t.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime < 1e4).map(a => a.finished)).then(() => { if (watched === t) { fitted = ""; anew = true; soon(); } }); }
+    if (had) { strip(t); flacie.homeWorn = (flacie.homeWorn || 0) + 1; }
+    else { for (const p of ["--sink", "--past", "--acts", "--trim"]) t.style.removeProperty(p); trim(t); level(t); foot(t); strip(t); longTitles(t); known = { is: mark(t, top), marks: marks(t), settled }; }
     // the room for the songs also changes when only what stands above them does (a heading or the greeting on one more line, a font that came late): the
     // rows were then still cut for the old height and ran 10 px past the column (24 Dec, 4h5)
     const box = t.querySelector(".htri-mid > .htri-sel"); if (box !== sized) { sized = box; room.disconnect(); if (box) for (const x of [box, t.querySelector(".htri-sel-text"), box.querySelector(":scope > ol.tracks")]) if (x) room.observe(x); }   // (all three: the list of a short pick keeps its height, 4i0)
     left = look(t);
   };
+  // what a block of Home is, before any fitting: the window, its words and its parts; and all that the fitting writes on it
+  let known = null; const WRITES = ["--sink", "--past", "--acts", "--trim", "--grow", "--row", "--cols"], MARKS = ["data-over", "data-short", "data-long", "data-rest", "data-cut", "data-fit"];
+  const parts = t => [t, ...t.getElementsByTagName("*")].filter(x => !x.closest(".menu, .m-ghost, .m-pill"));
+  const mark = (t, top) => [innerWidth, innerHeight, top, document.documentElement.classList.contains("bar-shown"), !!document.querySelector(".home-hero ~ .shelf .shelf-head"), t.textContent, ...parts(t).map(x => x.className?.baseVal ?? x.className)].join("|");
+  const marks = t => parts(t).map(x => [WRITES.map(p => x.style?.getPropertyValue(p) ?? ""), MARKS.map(a => x.getAttribute(a))]);
+  const wear = (t, all) => parts(t).forEach((x, i) => {
+    WRITES.forEach((p, k) => { const v = all[i][0][k]; if (x.style && x.style.getPropertyValue(p) !== v) v ? x.style.setProperty(p, v) : x.style.removeProperty(p); });
+    MARKS.forEach((a, k) => { const v = all[i][1][k]; if (x.getAttribute(a) !== v) v === null ? x.removeAttribute(a) : x.setAttribute(a, v); });
+  });
   // what the fitting goes by and what it wrote: the window, every part of the block with its place and size, and where the next row's heading stands
   // (not a song's menu, which hangs in the block but takes no room in it: opened and closed, it had the columns laid out again five times, 60 to 75 ms each. And the
   // place on the page, not in whatever holds it: a row that moves, or has a menu open, holds its own words for that while and nothing had moved, 4t4)
   const look = t => {
     const open = [...t.querySelectorAll(".menu, .m-ghost")], tops = new Map(), top = x => { if (!x) return 0; let y = tops.get(x); if (y === undefined) tops.set(x, y = (x.offsetTop ?? 0) + top(x.offsetParent) + (x.offsetParent?.clientTop ?? 0)); return y; };
     const words = open.reduce((w, m) => w.replace(m.textContent, ""), t.textContent), parts = [t, ...t.getElementsByTagName("*")].filter(x => !open.some(m => m.contains(x)));
-    const head = [...document.querySelectorAll(".home-hero ~ .shelf .shelf-head")].find(x => x.offsetParent), out = [innerWidth, innerHeight, Math.round(t.getBoundingClientRect().top + window.scrollY), words, head, [top(head)], head?.offsetHeight];
+    const head = [...document.querySelectorAll(".home-hero ~ .shelf .shelf-head")].find(x => x.offsetParent), out = [innerWidth, innerHeight, [top(t)], words, head, [top(head)], head?.offsetHeight];
     for (const x of parts) out.push(x, [top(x)], x.offsetWidth, x.offsetHeight, x.className?.baseVal ?? x.className, x.hasAttribute("data-over"));
     for (const x of [t, ...t.querySelectorAll("ol.tracks, .htri-tiles")]) out.push(x.getAttribute("style"));
     return out;
@@ -5155,7 +5199,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
   window.flacie && (window.flacie.homeLevel = soon);   // Home.razor, once it is drawn: the block can be put in again without the page changing size
   window.addEventListener("resize", soon);
-  document.fonts?.ready.then(() => { fitted = ""; anew = true; soon(); });
+  document.fonts?.ready.then(() => { fitted = ""; known = null; anew = true; soon(); });
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 
@@ -5289,7 +5333,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   new MutationObserver(look).observe(root, { childList: true, subtree: true }); look();
 })();
 
-// The station dial (4l9, 4w1; DabDial.razor): the words in dots of light, the line that runs, and a swipe over the display that says which station it
+// The station dial (4l9, 4w1; DabDial.razor): the name in dots of light, and a swipe over the display that says which station it
 // would be and changes to it on release only. Only transform and opacity move.
 (() => {
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
@@ -5312,7 +5356,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     }
   }
   function words(el) {
-    const name = el.querySelector(".dab-big"), tick = el.querySelector(".dab-ticker");
+    const name = el.querySelector(".dab-big");
     if (name) {
       const box = name.parentElement, wide = box.clientWidth, key = name.dataset.text + "|" + wide;
       if (wide && name._key !== key) {
@@ -5320,16 +5364,6 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
         do b = bits(name.dataset.text, 20, size--); while (b.w > n && size >= 12);
         // too long for letters of dots that can still be read: in words, on two lines if need be
         box.classList.toggle("plain", b.w > n); if (b.w <= n) paint(name, b, 20, 3, n);
-      }
-    }
-    if (tick) {
-      const c = tick.querySelector("canvas"), wide = tick.clientWidth, text = tick.dataset.text, key = text + "|" + wide + "|" + still();
-      if (wide && tick._key !== key) {
-        tick._key = key; const b = bits(text, 15, 12), n = Math.floor(wide / 2), runs = b.w > n;
-        // with less motion a line too long to stand is said in words, whole
-        tick.classList.toggle("plain", runs && still()); tick.classList.toggle("runs", runs && !still());
-        if (!(runs && still())) paint(c, b, 15, 2, Math.max(n, b.w));
-        tick.style.setProperty("--run", -(b.w * 2 + 24) + "px"); tick.style.setProperty("--from", wide + "px"); tick.style.setProperty("--time", ((b.w * 2 + wide) / 60).toFixed(1) + "s");
       }
     }
   }
@@ -5358,7 +5392,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       e.preventDefault(); e.stopPropagation(); d.net.invokeMethodAsync("Step", go).catch(() => { });
     });
     d.size = new ResizeObserver(() => words(el)); d.size.observe(el);
-    document.fonts?.ready.then(() => { for (const x of el.querySelectorAll(".dab-big, .dab-ticker")) x._key = null; words(el); });
+    document.fonts?.ready.then(() => { for (const x of el.querySelectorAll(".dab-big")) x._key = null; words(el); });
   }
   window.flacie.dab = (el, net) => { if (!el || !el.isConnected) return; if (!el._dab) bind(el); el._dab.net = net; words(el); };
   // a question over everything (4l9): the browser's own dialog; Escape or a press beside it is no
@@ -5408,23 +5442,29 @@ function flacieFold(head) {
       const o = at(p.h1), size = parseFloat(getComputedStyle(p.h1).fontSize), ps = p.play ? Math.min(phone ? 42 : 48, barH - 6) : 0;
       const s = Math.min(1, (phone ? 20 : 28) / size, (end - x0 - ps - 10) / words, (barH - 4) / o.h);
       m.h1 = { s, x: x0 - o.x, y: mid - (o.h * s) / 2 - o.y };
-      if (p.play) { const b = at(p.play); m.play = { s: ps / b.w, x: x0 + words * s + 10 - b.x, y: mid - ps / 2 - b.y }; }
+      if (p.play) { const b = at(p.play); m.play = { words: words * (1 - s), s: ps / b.w, x: x0 + words * s + 10 - b.x, y: mid - ps / 2 - b.y }; }
     }
     // the lines under the name: how far under it they begin, so the name coming down pushes them along and is never drawn over them
-    if (p.h1) { const o = at(p.h1), under = p.words.map((e) => e.offsetHeight ? at(e).y : Infinity).filter((y) => y >= o.y + o.h - 2); m.under = { gap: Math.max(0, Math.min(...under) - o.y - o.h), h: o.h }; }
-    paint();
+    if (p.h1) { const o = at(p.h1), under = p.words.map((e) => e.offsetHeight ? at(e).y : Infinity).filter((y) => y >= o.y + o.h - 2); m.under = { gap: Math.max(0, Math.min(...under) - o.y - o.h), h: o.h }; m.was = { name: o.y, play: p.play ? at(p.play).y : 0 }; }
+    watch(p); paint();
   };
+  const seen = new WeakSet(), watch = (p) => { for (const e of [p.play, ...p.words]) if (e && !seen.has(e)) { seen.add(e); size.observe(e); } };
+  const moved = () => m.was && m.p.h1.isConnected && (at(m.p.h1).y !== m.was.name || (m.p.play && at(m.p.play).y !== m.was.play));
   const paint = () => {
     raf = 0;
     if (!m || !head.isConnected) return;
+    // a line over Play that came, went or wrapped moved the name inside a header that kept its height: folded from the old place, the name hung over the first song (5c9)
+    if (moved()) { measure(); return; }
     const { p, H, barH, dist, barTop } = m;
     let k = Math.min(1, Math.max(0, (barTop - head.getBoundingClientRect().top) / dist));
     if (still()) k = k > .75 ? 1 : 0;
-    const move = (e, t, s) => { if (e && t) e.style.transform = k ? `translate(${t.x * k}px, ${t.y * k}px)${s ? ` scale(${1 + (t.s - 1) * k})` : ""}` : ""; };
-    move(p.h1, m.h1, true); move(p.play, m.play, true); move(p.more, m.more);
+    // (Play runs out past the end of the name first and the name comes down after it, so the two never lie over each other on the way, 5c9)
+    const first = 1 - (1 - k) ** 4, after = k ** 3;
+    const move = (e, t, s, kx = k, ky = k) => { if (e && t) e.style.transform = k ? `translate(${t.x * kx}px, ${t.y * ky}px)${s ? ` scale(${1 + (t.s - 1) * k})` : ""}` : ""; };
+    move(p.h1, m.h1, true, k, after); move(p.play, m.play && { ...m.play, x: m.play.x + m.play.words * (1 - k) }, true, first); move(p.more, m.more);   // (Play past the name as wide as it is by then)
     const fade = (list, by) => { const o = Math.max(0, 1 - k * by); for (const e of list) { e.style.opacity = k ? o : ""; e.style.visibility = o < .05 ? "hidden" : ""; } };
     fade(p.gone, 1.8); fade(p.words, 2.6);
-    const push = m.under ? Math.max(0, k * (m.h1.y - m.under.h * (1 - m.h1.s)) - m.under.gap) : 0;
+    const push = m.under ? Math.max(0, after * m.h1.y - k * m.under.h * (1 - m.h1.s) - m.under.gap) : 0;
     for (const e of p.words) e.style.transform = push ? `translateY(${push}px)` : "";
     if (p.shade) p.shade.style.opacity = k * .72;
     if (p.fade) p.fade.style.opacity = k ? 1 - k : "";   // (in the bar the cover shows faintly behind the name, as drawn)

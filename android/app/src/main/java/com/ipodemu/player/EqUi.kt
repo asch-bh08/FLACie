@@ -49,13 +49,15 @@ private fun setBands(app: com.ipodemu.App, b: IntArray) {
     app.prefs.eqBands = SharedEq.write(b); app.prefs.eq = SharedEq.nameOf(b); app.player.applyEq()
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun EqPanel(app: com.ipodemu.App, cols: SheetColours) {
+internal fun EqPanel(app: com.ipodemu.App, cols: SheetColours, wrap: Boolean = false) {
     var bands by remember { mutableStateOf(currentBands(app)) }
     val picked = SharedEq.nameOf(bands)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // the presets in one row that scrolls sideways, so all five bands fit under them (the Treble row was below the sheet's edge)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // (on a page that scrolls, [wrap]: all of them in sight, as on the web, 5b3)
+        val presets: @Composable () -> Unit = {
             for ((name, b) in SharedEq.PRESETS) {
                 val on = picked == name
                 Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(if (on) cols.accent() else cols.line)
@@ -65,6 +67,8 @@ internal fun EqPanel(app: com.ipodemu.App, cols: SheetColours) {
                 }
             }
         }
+        if (wrap) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { presets() }
+        else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { presets() }
         // big letters: a band's name and its dB on a line of their own over the slider ("Presence" was cut at the side of it, 3r5)
         val big = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
         for (i in 0 until 5) {

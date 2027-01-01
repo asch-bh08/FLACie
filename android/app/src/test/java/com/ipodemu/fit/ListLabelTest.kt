@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.math.abs
 
-/** The label beside a song in the lists (5a8): whole on the screen, no box behind it, Hi-Res gold, a stream blue and FLAC neither, in the real app. What was drawn is kept in app/build/list-label. */
+/** The label beside a song in the lists (5a8): whole on the screen, one box behind sign and words (5c6), Hi-Res gold, a stream blue and FLAC neither, in the real app. What was drawn is kept in app/build/list-label. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -47,7 +47,7 @@ class ListLabelTest {
     private fun look(name: String, font: Float) {
         RuntimeEnvironment.setFontScale(font)
         val app = RuntimeEnvironment.getApplication() as App
-        app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true; app.ui.setLogin("account")
+        app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true; app.prefs.djHoldTip = true; app.ui.setLogin("account")
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         fun song(id: String, title: String, from: TrackSource) = Track(path = if (from == TrackSource.CLOUD) "https://example.org/$id.flac" else "jellyfin:item/$id", title = title, artist = "Artist", album = "Album",
             albumArtist = "Artist", genre = "House", trackNo = 1, discNo = 1, durationMs = 180_000L, year = 2010, isMusic = true, artKey = "", mtime = 1_700_000_000_000L, size = 1_000_000L, source = from, filePath = "/media/music/Artist/Album/$id.flac")
@@ -64,7 +64,10 @@ class ListLabelTest {
                 rule.runOnUiThread { FitHooks.nav!!.apply { nowPlaying = false; stack.clear(); stack.add(Screen.Home); stack.add(to) } }
                 repeat(120) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeByFrame() }
                 val v = ctrl.get().window.decorView
-                val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); rule.runOnUiThread { v.draw(Canvas(b)) }
+                fun drawn() = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { b -> rule.runOnUiThread { v.draw(Canvas(b)) } }
+                // (the rows come in by a fade that starts when the list is there, which is not always within the same frames: looked at once it stands still)
+                var b = drawn(); var rounds = 0
+                while (rounds++ < 20) { repeat(20) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeByFrame() }; val next = drawn(); val still = next.sameAs(b); b = next; if (still) break }
                 File("build/list-label").apply { mkdirs() }.resolve("$name-$page.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
                 for ((words, isGold, isBlue) in asked) {
                     val at: List<Rect> = rule.onAllNodes(hasContentDescription(words, substring = true), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.width > 5 }
@@ -75,12 +78,12 @@ class ListLabelTest {
                     fun count(c: Int) = (y0..y1).sumOf { y -> (x0..x1).count { x -> near(b.getPixel(x, y), c, 24) } }
                     assertEquals("$name, $page: \"$words\" in gold", isGold, count(gold) > 8)
                     assertEquals("$name, $page: \"$words\" in blue", isBlue, count(blue) > 8)
-                    // (a box would fill the label's own corners and end just outside them; beside each corner at its own height: the page's tint runs down the page, and near its foot that alone was taken for a box)
-                    val filled = listOf(x0 to y0, x1 to y0, x0 to y1, x1 to y1).filter { (x, y) ->
-                        val beside = if (x == x0) (r.left - 12).toInt().coerceAtLeast(0) else (r.right + 12).toInt().coerceAtMost(v.width - 1)
-                        !near(b.getPixel(x, y), b.getPixel(beside, y), 10)
-                    }   // one alone is a letter's own edge (big text)
-                    assertTrue("$name, $page: a box behind \"$words\" at $filled", filled.size < 3)
+                    // (the box fills the label's sides, half way down, and ends just outside them; beside each side at its own height: the page's tint runs down the page, and near its foot that alone was taken for a box)
+                    val filled = listOf(x0 + 2 to (y0 + y1) / 2, x1 - 2 to (y0 + y1) / 2).filter { (x, y) ->
+                        val beside = if (x == x0 + 2) (r.left - 20).toInt().coerceAtLeast(0) else (r.right + 20).toInt().coerceAtMost(v.width - 1)
+                        !near(b.getPixel(x, y), b.getPixel(beside, y), 6)
+                    }
+                    assertEquals("$name, $page: a box behind \"$words\" on both sides: $filled", 2, filled.size)
                 }
             }
         } finally { AudioFacts.clearJellyfin(); ctrl.pause().stop().destroy() }

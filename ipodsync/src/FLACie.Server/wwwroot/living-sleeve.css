@@ -1521,6 +1521,8 @@ body.np-open .dj-bar { display: none; }
 /* (1a5) the song on air's cover lies over the station's logo; until it loads, or when it won't, the logo shows through (no grey note) */
 .ls-cover .np-cover.np-onair { position: absolute; inset: 0; background: none !important; }
 .ls-cover .np-cover.np-onair .cover-ph { display: none; }
+/* under a song's cover the logo ends just inside it: at a rounded edge the browser mixes both, and the logo's own colour stood out at the corners (5c2) */
+.ls-cover .np-cover.np-station:has(~ .np-onair) { clip-path: inset(2px round 28px); }
 
 /* ==== F (owner, 15 Dec, queue 1l6): no words at the top of Now Playing's pages. A PC's switch is the phone's buttons, in its order (Lyrics on the
    left, Up next on the right); a phone has no switch at the top at all: every page keeps the cover's foot, the buttons and the next song's line ==== */
@@ -1653,6 +1655,8 @@ body.np-open .dj-bar { display: none; }
 .menu.nps.song-sheet[data-up] { align-items: flex-end; }
 .sm-p { box-sizing: border-box; flex: none; display: flex; flex-direction: column; width: min(310px, 100vw - 24px); max-height: var(--sm-h, 82vh); padding: 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 22px;
   background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); color: var(--ink, #fff); box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent, #e8774f)) 22%, transparent); }
+/* (a cover read for the first time while its menu opens: over to its colour, not with a jump, 5d2) */
+.sm-p { transition: background-color .25s; } @media (prefers-reduced-motion: reduce) { .sm-p { transition: none; } }
 .sm-p:not(.sm-root) { animation: sm-in .18s cubic-bezier(.2, .8, .2, 1); }
 @keyframes sm-in { from { opacity: 0; transform: translateX(14px); } }
 :root.pref-calm .sm-p { animation: none; } @media (prefers-reduced-motion: reduce) { .sm-p { animation: none !important; } }
@@ -1875,7 +1879,8 @@ body.np-open .dj-bar { display: none; }
   .np[data-talk] .ls-dock-next { width: calc(100% - (1 + var(--cdev)) * (var(--dk-w) + var(--dk-gap))); }
   .ls .ls-dock .ls-dock-next .ls-peek { max-width: none; height: auto; min-height: var(--dk-h); border-radius: 16px; gap: 11px; padding: 4px 14px 4px 7px; }
   .ls-dock-next .ls-peek .cover { width: 42px; height: 42px; border-radius: 11px; }
-  .ls .ls-dock .ls-dock-next .ls-peek b, .ls .ls-dock .ls-dock-next .ls-peek small { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.12; letter-spacing: 0; text-transform: none; }
+  .ls .ls-dock .ls-dock-next .ls-peek b, .ls .ls-dock .ls-dock-next .ls-peek small { white-space: nowrap; overflow: hidden; /* fit: ok, one line that glides when it is too long (flacie.js, the rolling words; 5c8) */ line-height: 1.2; letter-spacing: 0; text-transform: none; }
+  .ls .ls-dock .ls-dock-next .ls-peek [data-roll="wrap"] { white-space: normal; overflow-wrap: anywhere; line-height: 1.12; }
   .ls .ls-dock .ls-dock-next .ls-peek b { font-size: var(--k-type-meta); font-weight: 700; }
   .ls .ls-dock .ls-dock-next .ls-peek small { font-size: var(--k-type-label); }
 
@@ -1896,7 +1901,7 @@ body.np-open .dj-bar { display: none; }
   .ls-dock .ls-volpill .vol { display: block; }
   .ls-dock .ls-volpill .vol .snd-speaker { display: grid !important; position: relative; z-index: 5; width: var(--dk-w) !important; height: var(--dk-h) !important; border-radius: 16px !important; }
   .ls-dock .ls-volpill > .ls-volpill-more, .ls-dock .ls-volpill > .ls-volpill-word, .ls-dock .ls-volpill > .ls-volpill-num { display: none !important; }
-  .ls-dock .ls-volpill::before { content: ''; position: absolute; left: 0; bottom: 0; width: var(--dk-w); height: 226px; border-radius: 16px; background: #2a3036; box-shadow: 0 14px 40px #0008;
+  .ls-dock .ls-volpill::before { content: ''; position: absolute; left: 0; bottom: 0; width: var(--dk-w); height: 226px; border-radius: 16px; background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent);   /* the menus' own ground (5c5) */
     clip-path: inset(170px 0 0 0 round 16px); opacity: 0; pointer-events: none; transition: clip-path .3s var(--talk-e), opacity .12s; z-index: 4; }
   .ls-dock .ls-volpill .vol input { display: block !important; position: absolute; z-index: 5; bottom: calc(var(--dk-h) + 8px); left: calc(var(--dk-w) / 2 - 11px); width: 22px !important; height: 144px !important; margin: 0;
     -webkit-appearance: none; appearance: none; writing-mode: vertical-lr; direction: rtl; border: 0; padding: 0; background: linear-gradient(to top, var(--ink) var(--fill, 0%), #ffffff2e var(--fill, 0%)) center / 5px 100% no-repeat !important; opacity: 0; pointer-events: none; transition: opacity .12s; cursor: pointer; touch-action: none; }
@@ -2000,8 +2005,11 @@ body.np-open .dj-bar { display: none; }
 .np-s-queue, .np-s-side, .np-s-parts { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .np-s-queue { gap: 4px; }
 .np-s-queue > *, .np-s-side > *, .np-s-parts > * { flex: none; }
-.np-s-go { display: flex; flex-wrap: wrap; gap: 6px; }
+/* one row wherever it fits (5c3): closer together, then the words alone */
+.np-s-go { display: flex; flex-wrap: wrap; gap: 5px; container: np-go / inline-size; }
 .np-s-go button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; cursor: pointer; }
+@container np-go (max-width: 620px) { .np-s-go button { padding: 0 clamp(3px, (100cqw - 414px) / 12, 7px); gap: 4px; } }
+@container np-go (max-width: 470px) { .np-s-go button { padding: 0 clamp(2px, (100cqw - 284px) / 12, 10px); } .np-s-go button > svg { display: none; } }
 .ls .np-s .np-s-auto { min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; cursor: pointer; }
 .ls .np-s .np-s-auto.on { background: var(--np-accent); color: #1a120c; }
 .np-s-jump { flex: none; min-width: 40px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 650 var(--k-type-meta)/1 Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -2023,12 +2031,16 @@ body.np-open .dj-bar { display: none; }
   .np-s > * { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   .np-s-face { justify-content: safe center; padding: 12px 0 24px; }
   .np-s-rest { width: 100%; padding: 4px 0 24px; }
+  /* the sides changed: the same page mirrored, its columns too (5c4) */
+  .np-s.swapped { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   .np-s.swapped .np-s-face { order: 2; }
   .np-s-face .ls-onrepeat { justify-content: center; }
 }
 @media (min-width: 1240px) and (min-height: 560px) {
   .np-s { grid-template-columns: minmax(0, 1.05fr) minmax(0, 2fr); gap: 40px; padding: 0 40px; }
+  .np-s.swapped { grid-template-columns: minmax(0, 2fr) minmax(0, 1.05fr); }
   .np-s-rest { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
+  .np-s.swapped .np-s-queue { order: 2; }
   .ls .np-s .np-s-ly { max-height: 62cqh; }
 }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
@@ -2038,6 +2050,9 @@ body.np-open .dj-bar { display: none; }
   .ls.simple .ls-where:not(.np-live-top) { display: none; }
   .ls.simple .ls-tools { visibility: hidden; }
   .ls.simple .ls-top > .ls-icon { margin-right: auto; }
+  /* a station's name stands at the left and ends before the switch (5c2) */
+  .ls.simple .ls-top:has(> .np-live-top) > .ls-icon { margin-right: 0; }
+  .ls .ls-top .ls-where.np-live-top { max-width: calc(50% - 190px); }
 }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .np-s { --np-s-w: 100%; display: flex; flex-direction: column; gap: 10px; padding: 4px 14px calc(env(safe-area-inset-bottom, 0px) + 8px); }
@@ -2064,7 +2079,15 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-top .np-live-top { order: 5; flex: 1 0 100%; text-align: center; }
 }
 /* 5b3 (1 Jan): a phone is one page with one scroll, as in the phone app; two lists in half a phone each showed two songs and caught the finger */
-.np-s-all { display: none; }
+.np-s-all, .np-s-allwords { display: none; }
+/* the words follow the song but leave the finger to the page; "Show all lyrics" opens them in full, every line there to be read */
+@media (max-width: 600px), (max-height: 559.98px) {
+  .ls .np-s .np-s-ly { overflow: hidden; }
+  .ls .np-s .np-s-ly.all { max-height: none !important; overflow: visible; }
+  .ls .np-s .np-s-ly.all .ls-lyrics li { animation: none; }   /* (the lines fade out at the top of their own box; here the box is the page, and the first lines were gone while they stood in sight, 5b3) */
+  .ls .np-s .np-s-ly.all .ls-lyrics.synced li:not(.cur) { color: color-mix(in srgb, var(--ink) 78%, transparent); opacity: 1; filter: none; }
+  .np-s-allwords { display: block; align-self: center; }
+}
 @media (max-width: 600px) and (min-height: 560px) {
   .np-s { display: block; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 40px); }
   .np-s-face { display: flex; gap: 10px; margin-bottom: 14px; }
@@ -2090,3 +2113,13 @@ body.np-open .dj-bar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .np-s { animation: none; } }
 .pref-calm .np-s { animation: none; }
+
+/* 5d3 (1 Jan): on a PC the words stand in line with the cover: they fade in at its top edge and out at its bottom, and the line being sung is at its middle.
+   flacie.js (lyricRoom) measures the three from the panel's own top. */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .ls.lyrics-tab .ls-panel.in-line:has(.ls-lyrics) { --ly-h: calc(var(--ly-b) - var(--ly-a));
+    -webkit-mask-image: linear-gradient(180deg, transparent var(--ly-a), #000 calc(var(--ly-a) + var(--ly-h) * .18), #000 calc(var(--ly-b) - var(--ly-h) * .18), transparent var(--ly-b));
+    mask-image: linear-gradient(180deg, transparent var(--ly-a), #000 calc(var(--ly-a) + var(--ly-h) * .18), #000 calc(var(--ly-b) - var(--ly-h) * .18), transparent var(--ly-b)); }
+  .ls.lyrics-tab .ls-panel.in-line .ls-lyrics.ls-lyrics { padding-top: calc(var(--ly-a) + var(--ly-h) * .18); }
+  .ls.lyrics-tab .ls-panel.in-line .ls-lyrics.ls-lyrics.synced { padding-top: var(--ly-m); padding-bottom: var(--ly-end); }
+}

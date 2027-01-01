@@ -119,7 +119,7 @@
     RenderFragment LoudRow(WaitingSong w) => @<li class="track pending @(w.Failed ? "failed" : "")" data-testid="pending-song" aria-disabled="true">
         <span class="track-main"><Cover Size="@ThumbSize" /><span class="track-text"><span class="track-title">@w.Title</span><span class="track-sub">@w.Artist</span>
             <span class="pending-state" data-testid="pending-state">@w.Status</span></span></span>
-        @if (w.Percent is { } pc) { <span class="pills"><SongTagView Label="@(new SongLabel("dl", "dl", pc + " %", "", w.Status))" /></span> }
+        @if (w.Percent is { } pc) { <span class="pills"><SongTagView Label="@(new SongLabel("dl", "dl", pc + " %", w.Status))" /></span> }
         @if (w.Failed && OnRetry is not null) { <button class="btn" @onclick="() => OnRetry(w)">Try again</button> }
         @if (!w.Failed && w.Status == "Not downloaded yet" && OnFetch is not null) { <button class="btn" @onclick="() => OnFetch(w)" aria-label="@("Download " + w.Title)">Download</button> }
     </li>;

@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.asPaddingValues
 import kotlinx.coroutines.launch
 import com.ipodemu.Prefs
 import com.ipodemu.library.LiveRadio
@@ -170,11 +171,12 @@ internal fun SimpleNowPlaying(snap: PlayerSnap, nav: PlayerNav, t: Track, p: Sle
             val cover = if (two) minOf(maxWidth / 2 - 48.dp, h - 250.dp, 432.dp) else minOf(maxWidth - 48.dp, h * .46f, 440.dp)
             val face: @Composable () -> Unit = { SimpleFace(snap, nav, t, p, cover.coerceAtLeast(160.dp)) }
             val rest: LazyListScope.() -> Unit = { simpleRest(snap, nav, t, p, app, all) { all = true } }
+            val under = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()   // (the page's end stands clear of the phone's own bar)
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) {
                 if (two) Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) { face() }
-                    LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = list, contentPadding = PaddingValues(start = 8.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = rest)
-                } else LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = list, contentPadding = PaddingValues(start = 8.dp, end = 16.dp, bottom = 24.dp + under), verticalArrangement = Arrangement.spacedBy(8.dp), content = rest)
+                } else LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 32.dp + under), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "face") { face() }
                     rest()
                 }
@@ -277,8 +279,7 @@ private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePale
             if (small) heart()
             SquareButton("More options", { openTrackSheet(app, nav, t) }) { GlyphIcon(Glyph.MORE, Modifier.size(24.dp), Ink) }
         }
-        if (live) DabMeter(snap.playing, Modifier.widthIn(max = 140.dp).fillMaxWidth().height(20.dp), if (snap.playing) LiveRed else Color(0xFFC4BDB3), bars = 14)
-        else SleeveSeekLine(pos, dur, p, Modifier.widthIn(max = 520.dp).padding(horizontal = 8.dp))
+        if (!live) SleeveSeekLine(pos, dur, p, Modifier.widthIn(max = 520.dp).padding(horizontal = 8.dp), inScroll = true)
         SleeveControls(snap, p, Modifier.padding(horizontal = if (small) 0.dp else 8.dp), big = !small, jumps = !live)
         if (snap.repeat == RepeatCycle.ONE) SleeveRepeatLine(t)
     }
@@ -295,7 +296,7 @@ private fun LazyListScope.simpleRest(snap: PlayerSnap, nav: PlayerNav, t: Track,
         item(key = "qhead") { SimpleQueueHead(nav, app, next.isNotEmpty(), p.main.value) }
         simpleQueue(snap, nav, app, next, if (all) next.size else NpView.ROWS, showAll)
     }
-    simpleParts(snap, nav, t, p, app, 300.dp)
+    simpleParts(snap, nav, t, p, app, null)
 }
 
 /** The songs of Up next, [rows] of them before "Show all". */
@@ -309,17 +310,17 @@ private fun LazyListScope.simpleQueue(snap: PlayerSnap, nav: PlayerNav, app: com
         if (next.size > shown.size) item(key = "qall") { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { DesignChip("Show all ${next.size} songs still to come", false, showAll) } }
 }
 
-/** The parts after Up next, in the order of [NpView.PARTS]; the words [words] high. */
-private fun LazyListScope.simpleParts(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, app: com.ipodemu.App, words: androidx.compose.ui.unit.Dp) {
+/** The parts after Up next, in the order of [NpView.PARTS]; the words [words] high with a scroll of their own, or (null) a piece of the page that leaves the finger to it. */
+private fun LazyListScope.simpleParts(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, app: com.ipodemu.App, words: androidx.compose.ui.unit.Dp?) {
     item(key = "lyrics") {
         SimpleCard("Lyrics") {
-            Box(Modifier.fillMaxWidth().height(words)) { SleeveLyrics(t, snap.playing) }
+            if (words == null) SleeveLyrics(t, snap.playing, inPage = true) else Box(Modifier.fillMaxWidth().height(words)) { SleeveLyrics(t, snap.playing) }
             if (app.lyrics.timingFor != t.path) DesignChip("Lyrics timing", false, { app.lyrics.timingFor = t.path }, icon = Glyph.CLOCK)
         }
     }
     item(key = "graphs") {
         SimpleCard("Graphs") {
-            TrackInfoPanel(t, snap, Modifier.fillMaxWidth().height(380.dp), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, part = "viz")
+            TrackInfoPanel(t, snap, if (words == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().height(380.dp), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, part = "viz", inPage = words == null)
         }
     }
     item(key = "sound") { SimpleCard("Sound") { SimpleSound(snap, nav, app, p) } }
@@ -439,7 +440,7 @@ private fun SimpleSound(snap: PlayerSnap, nav: PlayerNav, app: com.ipodemu.App, 
     line("Fade between songs", com.ipodemu.playback.FadeBetween.CHOICES.map { n -> Triple(if (n == 0) "Off" else "$n s", app.prefs.fadeSecs == n) { app.prefs.fadeSecs = n; app.player.applyFade() } })
     line("Even out volume", listOf(Triple(if (app.prefs.levelVolume) "On" else "Off", app.prefs.levelVolume) { app.prefs.levelVolume = !app.prefs.levelVolume; app.player.applyLeveling() }))
     KitTxt("Equaliser", KitStyle.SMALL, ipod = 13f, color = InkDim)
-    EqPanel(app, remember(p) { SheetColours({ p.tone.value }, { p.ground.value }, { p.main.value }, Ink, InkDim, InkFaint, Line) })
+    EqPanel(app, remember(p) { SheetColours({ p.tone.value }, { p.ground.value }, { p.main.value }, Ink, InkDim, InkFaint, Line) }, wrap = true)
 }
 
 /** What can be done with this song, as big buttons; Info opens the file's details in place. */

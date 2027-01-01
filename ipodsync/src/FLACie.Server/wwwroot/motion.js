@@ -233,8 +233,10 @@
   document.addEventListener("pointerover", e => { clearTimeout(rest); if (e.pointerType !== "mouse" || navigator.connection?.saveData) return; const a = linkOf(e); if (a) rest = setTimeout(() => ask(a), 80); }, { passive: true });
   // (not at a press, by finger or mouse: measured 27 Dec, the page asked for then shares the line with the live answer and both came later, Albums 317 ms for 242)
 
+  // Home's cover reaches under the side menu and the top bar; the mark that keeps both above it came with the server's answer, and the menu was dark until then (5b7)
+  const atHome = (yes) => document.querySelector(".app")?.classList.toggle("at-home", yes);
   const drop = () => {
-    if (!shown) return; const s = shown; shown = null; s.mo.disconnect(); clearTimeout(s.t); clearTimeout(s.late); s.copy.remove(); root.classList.remove("kept-on"); s.m.removeAttribute("style");
+    if (!shown) return; const s = shown; shown = null; s.mo.disconnect(); clearTimeout(s.t); clearTimeout(s.late); s.copy.remove(); root.classList.remove("kept-on"); s.m.removeAttribute("style"); atHome(location.pathname === "/");
   };
   // the live page is in: it goes on where the copy's arrival is, so nothing begins again
   const swap = () => {
@@ -243,7 +245,7 @@
     if (s.fly && M.vt === s.fly) { if (s.frame) fill(s); const on = () => { s.landing = false; if (shown === s) swap(); }; s.fly.finished.then(on, on); s.fly = null; s.landing = true; return; }
     if (s.landing) return;
     // (Home's own arrival, its dial turning in and its picks springing up, goes on from where the copy's is: ended here with the rest it was hardly seen since 25 Dec, 5b7)
-    const home = s.m.querySelector(":scope > .home-hero, :scope > .home"), gone = home && Math.max(performance.now() - s.from - 60, ...s.copy.getAnimations({ subtree: true }).filter(a => a.animationName && a.timeline === document.timeline).map(a => a.currentTime ?? 0));
+    const home = s.m.querySelector(":scope > .home-hero, :scope > .home"), was = home ? s.copy.getAnimations({ subtree: true }).filter(a => a.animationName && a.timeline === document.timeline).map(a => a.currentTime ?? 0) : [], gone = home && (was.length ? Math.max(...was) : performance.now() - s.from - 60);   // (the copy's own clock: it starts late on a busy PC, and the last degrees were skipped)
     for (const a of s.m.getAnimations({ subtree: true })) if (a.animationName && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity) { if (home && gone < a.effect.getComputedTiming().endTime) a.currentTime = gone; else a.finish(); }
     drop(); M.swapped = performance.now() - s.from;
     if (on() && !s.frame && performance.now() - s.from < 900) choreo(performance.now() - s.from);
@@ -254,7 +256,7 @@
   addEventListener("resize", () => { const s = shown; if (s) { lay(s.m, s.copy); s.h = s.copy.offsetHeight; } }, { passive: true });
   const offer = (url, back, made) => {
     const p = made ? { copy: made, h: 1, y: 0 } : pages.get(url), m = live(); if (shown || !p || !m || !made && Date.now() - p.when > (p.ahead ? FRESH : OLD)) return false;
-    m.before(p.copy); p.h ||= p.copy.offsetHeight; lay(m, p.copy); root.classList.add("kept-on");
+    m.before(p.copy); p.h ||= p.copy.offsetHeight; lay(m, p.copy); root.classList.add("kept-on"); atHome(!!p.copy.querySelector(":scope > .home-hero, :scope > .home"));
     scrollTo({ top: back ? p.y : 0, behavior: "instant" });
     const s = shown = { copy: p.copy, m, h: p.h, from: performance.now(), t: 0, late: 0, press: null, mo: null, frame: !!made, fly: null };
     // ready: as tall as the copy (Home's lower shelves come a moment after its top), or after a while tall enough for what is on the screen; its covers in

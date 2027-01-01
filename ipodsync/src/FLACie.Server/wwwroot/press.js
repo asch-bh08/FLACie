@@ -163,10 +163,17 @@ addEventListener("click", (e) => {
     if (r.width > 60 && r.height > 40) seen.set(key, { sheet, w: r.width, h: r.height, x: sheet ? r.left : r.right - a.right, lo: Math.min(8, Math.round(r.top)), hi: Math.min(8, Math.round(innerHeight - r.bottom)), y: sheet ? innerHeight - r.bottom : r.top >= a.top ? r.top - a.bottom : null, up: a.top - r.bottom, up2: depth(b, m), ...moveOf(m) });
     try { localStorage.setItem(KEEP, JSON.stringify([...seen].slice(-40))); } catch { }
   };
+  // the account's panel stands at the screen's edge, not under its button: opened for the first time, an empty one of its kind says where (5d2: a small box
+  // by the button first, and then the panel over the whole height)
+  const panel = (b) => {
+    if (!b.matches(".avatar-btn")) return null; const x = document.createElement("div"); x.className = "account-menu am-more"; x.setAttribute("aria-hidden", "true"); x.style.visibility = "hidden";
+    b.parentElement.append(x); const m = moveOf(x); x.style.setProperty("animation", "none", "important"); const r = x.getBoundingClientRect(), a = rest(b), side = r.height > innerHeight * .85, sheet = r.width > innerWidth * .85; x.remove();
+    const h = side ? r.height : Math.min(420, innerHeight * .5); return r.width < 60 ? null : { sheet, w: r.width, h, x: sheet ? r.left : r.right - a.right, lo: Math.min(8, Math.round(r.top)), hi: side ? 0 : 8, y: sheet ? innerHeight - r.top - h : r.top - a.bottom, up: 6, up2: 0, ...m, card: "", cls: "account-menu am-more" };
+  };
   const plain = (b) => innerWidth <= 760 ? { sheet: true, w: innerWidth, h: Math.min(420, innerHeight * .5), x: 0, y: 0 } : { sheet: false, w: Math.max(b.matches("[aria-haspopup=dialog]") ? 320 : 220, b.offsetWidth), h: 236, x: b.matches("[aria-haspopup=listbox]") ? Math.max(220, b.offsetWidth) - b.offsetWidth : 0, y: b.getBoundingClientRect().top > innerHeight * .6 ? null : 6, up: 6 };
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest(BTN); gone(); if (!b || b.disabled || b.getAttribute("aria-expanded") !== "false") return;
-    const key = keyOf(b), open = () => b.getAttribute("aria-expanded") === "true", k = seen.get(key) || plain(b);
+    const key = keyOf(b), open = () => b.getAttribute("aria-expanded") === "true", k = seen.get(key) || panel(b) || plain(b);
     // gone once the real one shows; learnt once its opening move is over
     mo = new MutationObserver(() => { if (!b.isConnected) return gone(); if (!open()) return; over(); setTimeout(() => { if (b.isConnected && open()) learn(b, key); }, 600); });
     mo.observe(b, { attributes: true, attributeFilter: ["aria-expanded"] }); end = setTimeout(gone, 6000);

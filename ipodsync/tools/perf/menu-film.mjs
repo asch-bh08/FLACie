@@ -20,11 +20,13 @@ const line = (from, to) => net.createServer((a) => { const b = net.connect(to, '
 /** In the page: what hangs over it, each frame. */
 const watch = () => {
   const SEL = '.menu-soon, .menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop, .pb-menu, .chm, .inv-pop, .kb-help, .np-menu, .song-sheet, .bar-menu, [role=dialog]:not(.np), [role=menu], [role=listbox]';
+  // (a menu made of cards has its first card's ground)
+  const ground = (e, s) => { const q = /, 0\)$/.test(s.backgroundColor) && s.backgroundImage === 'none' && e.firstElementChild ? getComputedStyle(e.firstElementChild) : s; return { bg: q.backgroundColor, rad: q.borderTopLeftRadius }; };
   window.__film = { on: false, rows: [], start() { this.rows = []; this.on = true; const t0 = performance.now(); const tick = (t) => { if (!this.on) return;
     const all = [...document.querySelectorAll(SEL)].filter((e) => !e.parentElement?.closest(SEL)), now = [];
     for (const e of all) { const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (r.width < 4 || r.height < 4 || s.visibility === 'hidden') continue; let o = +s.opacity; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) o *= +getComputedStyle(p).opacity; if (o < .02) continue;
       const c = /inset\(([^)]*)\)/.exec(s.clipPath)?.[1]; let h = r.height; if (c) { const [a, , b = a] = c.replace(/round.*/, '').trim().split(/\s+/); for (const x of [a, b]) h -= x.endsWith('%') ? r.height * parseFloat(x) / 100 : parseFloat(x) || 0; }
-      now.push({ k: e.matches('.menu-soon') ? 'soon' : e.matches('.m-ghost') ? 'closing' : 'real', x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(h), o: +o.toFixed(2), bg: s.backgroundColor, rad: s.borderTopLeftRadius }); }
+      now.push({ k: e.matches('.menu-soon') ? 'soon' : e.matches('.m-ghost') ? 'closing' : 'real', x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(h), o: +o.toFixed(2), ...ground(e, s) }); }
     this.rows.push({ t: Math.round(t - t0), now }); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, stop() { this.on = false; return this.rows; } };
 };
 /** What is wrong with one opening. */
@@ -38,6 +40,8 @@ export function judge(rows) {
     // the one that takes over, beside the one it takes over from
     if (was && was.k === 'soon' && head.k === 'real') { if (head.bg !== was.bg) bad.push(`colour at ${r.t} ms: ${was.bg} to ${head.bg}`); if (head.rad !== was.rad) bad.push(`corners ${was.rad} to ${head.rad}`);
       const d = Math.max(Math.abs(head.x - was.x), Math.abs(head.y - was.y), Math.abs(head.x + head.w - was.x - was.w), Math.abs(head.y + head.h - was.y - was.h)); if (d > 24) bad.push(`jumps ${d} px at ${r.t} ms: ${was.w}x${was.h} at ${was.x},${was.y} to ${head.w}x${head.h} at ${head.x},${head.y}`); }
+    // and the same one from picture to picture: a menu that changes its colour once it is there
+    if (was && was.k === head.k && head.k === 'real' && head.bg !== was.bg) bad.push(`its colour changes at ${r.t} ms: ${was.bg} to ${head.bg}`);
     most = { w, h }; was = head;
   }
   for (let i = first + 1; i < Math.min(seen.length, first + 30); i++) gap = Math.max(gap, seen[i].t - seen[i - 1].t);

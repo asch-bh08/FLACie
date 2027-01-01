@@ -57,23 +57,30 @@
   };
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest("button, a.mood, a.k-btn-sm, .subnav a, .tabs a"); if (!b || b.disabled || b.matches(NOT) || !b.parentElement || b.tagName === "A" && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
-    end();
-    const group = [...b.parentElement.children].filter((x) => x.tagName === b.tagName), on = group.filter(chosen), pick = group.length > 1 && on.length === 1 && on[0] !== b && !group.some((x) => x.matches("[aria-haspopup]"));
+    // pressed one after the other on a slow line, the answer to an earlier press comes after this one and put the earlier choice back for a moment (5b8, 1 Jan)
+    const before = last?.queue && last.at === b.parentElement ? last.queue : []; end();
+    const group = [...b.parentElement.children].filter((x) => x.tagName === b.tagName), on = group.filter(chosen), pick = group.length > 1 && on.length === 1 && (on[0] !== b || before.length > 0) && !group.some((x) => x.matches("[aria-haspopup]"));
     // by itself: only what says that it is a switch
     const alone = !pick && group.filter((x) => x.hasAttribute("aria-pressed")).length === 1 && b.hasAttribute("aria-pressed");
     const tick = !pick && !alone && b.getAttribute("role") === "menuitemcheckbox", knob = tick && b.querySelector(".switch");   // (the account menu's switches)
     if (!pick && !alone && !tick) return;
-    const w = last = { was: new Map(), timer: setTimeout(() => end(), WAIT), mo: null };
+    const w = last = { was: new Map(), timer: setTimeout(() => end(), WAIT), mo: null, at: b.parentElement, queue: pick ? [...before, b] : null }, m0 = pick && markOf(on[0]);
     const set = (el, state, mark) => {
-      const was = {}; for (const a of ["class", ...ARIA]) if (a === "class" || el.hasAttribute(a)) was[a] = el.getAttribute(a); w.was.set(el, was);
+      if (!w.was.has(el)) { const was = {}; for (const a of ["class", ...ARIA]) if (a === "class" || el.hasAttribute(a)) was[a] = el.getAttribute(a); w.was.set(el, was); }
       if (mark) el.classList.toggle(mark, state); for (const a of ARIA) if (el.hasAttribute(a)) el.setAttribute(a, String(state));
     };
     if (tick) { const to = !chosen(b); set(b, to, null); if (knob) set(knob, to, "on"); }
-    else if (pick) { const m = markOf(on[0]); set(on[0], false, m); set(b, true, m); } else set(b, !chosen(b), markOf(b) || (b.classList.contains("chip") ? "on" : null));
+    else if (pick) { if (on[0] !== b) set(on[0], false, m0); set(b, true, m0); } else set(b, !chosen(b), markOf(b) || (b.classList.contains("chip") ? "on" : null));
     // the answer: what the server wrote itself stays as it wrote it, the rest is as it was before the press, each mark by itself (1 Jan: the DJ's mic, lit by its
     // class first, kept this page's own "pressed" when it had stopped listening before the server ever wrote one)
-    w.mo = new MutationObserver((ms) => { if (last !== w) return; const keep = new Map(); for (const m of ms) keep.set(m.target, (keep.get(m.target) ?? new Set()).add(m.attributeName)); end(keep); });
-    for (const el of w.was.keys()) w.mo.observe(el, { attributes: true, attributeFilter: ["class", ...ARIA] });
+    w.mo = new MutationObserver((ms) => { if (last !== w) return; const keep = new Map(); for (const m of ms) keep.set(m.target, (keep.get(m.target) ?? new Set()).add(m.attributeName));
+      const now = pick && group.find((x) => keep.has(x) && chosen(x)), i = now ? w.queue.indexOf(now) : -1;
+      if (i < 0 || i === w.queue.length - 1) return end(keep);
+      // the answer to an earlier press: noted as what the server says, and the last one pressed stays the chosen one
+      w.queue.splice(0, i + 1);
+      for (const [el, as] of keep) { const was = w.was.get(el) ?? {}; for (const a of ["class", ...ARIA]) if (as.has(a) || !(a in was) && el.hasAttribute(a)) was[a] = el.getAttribute(a); w.was.set(el, was); }
+      for (const x of group) if (x !== b && chosen(x)) set(x, false, m0); set(b, true, m0); w.mo.takeRecords(); });
+    for (const el of pick ? group : w.was.keys()) w.mo.observe(el, { attributes: true, attributeFilter: ["class", ...ARIA] });
   }, true);
 })();
 
@@ -116,12 +123,15 @@ addEventListener("click", (e) => {
   let ghost = null, mo = null, end = 0;
   // The stand-in and the real one are one move (5d2, 1 Jan: an empty box at full size, and then the real one grew out of the button once more): the stand-in opens
   // with the move the real one had last time, and the real one goes on from where that has come to. Kept with the shape: that move and the real one's classes.
-  const moveOf = (m) => { const s = getComputedStyle(m); return { cls: [...m.classList].join(" "), an: s.animationName.split(",")[0].trim(), ms: s.animationDuration.split(",")[0].trim(), ease: s.animationTimingFunction.split(/,(?![^(]*\))/)[0].trim(), org: s.transformOrigin }; };
+  // (a menu made of cards, the song menu, has no ground itself: its first card's is the stand-in's, which was see-through)
+  const bare = (s) => s.backgroundImage === "none" && /^(transparent|rgba\(.*,\s*0\))$/.test(s.backgroundColor);
+  const moveOf = (m) => { const s = getComputedStyle(m), card = bare(s) && m.firstElementChild; return { card: card ? [...card.classList].join(" ") : "", cls: [...m.classList].join(" "), an: s.animationName.split(",")[0].trim(), ms: s.animationDuration.split(",")[0].trim(), ease: s.animationTimingFunction.split(/,(?![^(]*\))/)[0].trim(), org: s.transformOrigin }; };
   const depth = (b, m) => { let n = 0; for (let e = b.parentElement; e && !e.contains(m); e = e.parentElement) n++; return n; };
   // its colours as they are now (Now Playing's follow the song): read from an empty one of its kind, put in and out in the same breath
   const wear = (g, b, k) => {
     if (!k.cls) return; let at = b.parentElement; for (let i = k.up2 ?? 0; i > 0 && at?.parentElement; i--) at = at.parentElement; if (!at) return;
-    const x = document.createElement("div"); x.className = k.cls + " m-ghost"; x.dataset.gone = ""; x.setAttribute("aria-hidden", "true"); at.append(x); const s = getComputedStyle(x);
+    const x = document.createElement("div"); x.className = k.cls + " m-ghost"; x.dataset.gone = ""; x.setAttribute("aria-hidden", "true"); if (k.card) { x.append(document.createElement("div")); x.firstChild.className = k.card; }
+    if (x.matches(".song-sheet")) window.flacieRowTint?.(b, x); at.append(x); const s = getComputedStyle(k.card ? x.firstChild : x);
     for (const p of ["backgroundColor", "backgroundImage", "border", "borderRadius", "boxShadow", "backdropFilter"]) g.style[p] = s[p]; x.remove();
   };
   const open1 = (g, k, e, b, left, top) => {
@@ -150,7 +160,7 @@ addEventListener("click", (e) => {
   const learn = (b, key) => {
     const m = [...document.querySelectorAll(MENU)].filter((x) => !x.matches(".m-ghost") && x.getClientRects().length).pop(); if (!m) return;
     const r = m.getBoundingClientRect(), a = rest(b), sheet = r.width > innerWidth * .85;
-    if (r.width > 60 && r.height > 40) seen.set(key, { sheet, w: r.width, h: r.height, x: sheet ? r.left : r.right - a.right, y: sheet ? innerHeight - r.bottom : r.top >= a.top ? r.top - a.bottom : null, up: a.top - r.bottom, up2: depth(b, m), ...moveOf(m) });
+    if (r.width > 60 && r.height > 40) seen.set(key, { sheet, w: r.width, h: r.height, x: sheet ? r.left : r.right - a.right, lo: Math.min(8, Math.round(r.top)), hi: Math.min(8, Math.round(innerHeight - r.bottom)), y: sheet ? innerHeight - r.bottom : r.top >= a.top ? r.top - a.bottom : null, up: a.top - r.bottom, up2: depth(b, m), ...moveOf(m) });
     try { localStorage.setItem(KEEP, JSON.stringify([...seen].slice(-40))); } catch { }
   };
   const plain = (b) => innerWidth <= 760 ? { sheet: true, w: innerWidth, h: Math.min(420, innerHeight * .5), x: 0, y: 0 } : { sheet: false, w: Math.max(b.matches("[aria-haspopup=dialog]") ? 320 : 220, b.offsetWidth), h: 236, x: b.matches("[aria-haspopup=listbox]") ? Math.max(220, b.offsetWidth) - b.offsetWidth : 0, y: b.getBoundingClientRect().top > innerHeight * .6 ? null : 6, up: 6 };
@@ -163,7 +173,7 @@ addEventListener("click", (e) => {
     if (k) {
       const a = rest(b), g = ghost = document.createElement("div"); g.className = "menu-soon" + (k.sheet ? " sheet" : ""); g.setAttribute("aria-hidden", "true");
       let left = k.sheet ? k.x : a.right + k.x - k.w, top = k.sheet ? innerHeight - k.y - k.h : k.y === null ? a.top - k.up - k.h : a.bottom + k.y;
-      if (!k.sheet && top + k.h > innerHeight - 8) top = Math.max(8, innerHeight - 8 - k.h);
+      if (!k.sheet && top + k.h > innerHeight - (k.hi ?? 8)) top = Math.max(k.lo ?? 8, innerHeight - (k.hi ?? 8) - k.h);
       left = Math.max(0, Math.min(left, innerWidth - k.w)); g.style.cssText = `left:${left}px;top:${top}px;width:${k.w}px;height:${k.h}px`;
       for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i"));
       wear(g, b, k); open1(g, k, e, b, left, top); document.body.append(g);

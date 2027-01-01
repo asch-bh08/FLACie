@@ -133,8 +133,13 @@ window.flacie = (() => {
     const v = url === null ? null : accentKnown.get(url) || UNREAD;
     accentWear(np, v); if (v === UNREAD) delete np.dataset.accent;
   };
-  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) { if (n.matches('.np.ls')) accentFirst(n); else if (n.firstElementChild) n.querySelectorAll('.np.ls').forEach(accentFirst); } })
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) { if (n.matches('.np.ls')) accentFirst(n); else if (n.matches('.song-sheet[data-tint]:not(.m-ghost)')) window.flacie.npAccent(n, n.dataset.tint); else if (n.firstElementChild) { n.querySelectorAll('.np.ls').forEach(accentFirst); n.querySelectorAll('.song-sheet[data-tint]:not(.m-ghost)').forEach((m) => window.flacie.npAccent(m, m.dataset.tint)); } } })
     .observe(document.documentElement, { childList: true, subtree: true });
+  // a row's menu is about to be asked for: its cover's colours are read by the time it comes, and its stand-in wears them too (5d2)
+  const rowCover = (b) => { const src = b.closest('.track, .q-item, .sr-hero')?.querySelector('img[src*="/art/"]')?.getAttribute('src'); return src ? src.replace(/\?.*$/, '') + '?v=3' : null; };
+  const MORE = 'button[aria-haspopup=menu]';
+  for (const ev of ['pointerover', 'pointerdown', 'focusin']) addEventListener(ev, (e) => { const b = e.target instanceof Element && e.target.closest(MORE), url = b && rowCover(b); if (url && !accentKnown.has(url)) accentRead(url, 0); }, { capture: true, passive: true });
+  window.flacieRowTint = (b, el) => { const v = accentKnown.get(rowCover(b) ?? (b.closest('.np, .player') && document.querySelector('section.player')?._accUrl)); if (v) accentWear(el, v); };
   const accentWear = (el, v) => {
     v = v || ACCENT_DEFAULT;
     const st = el.style;

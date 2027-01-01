@@ -733,7 +733,8 @@
   };
 
   // ---- the chosen pill slides from the old choice to the new one ----
-  const SEG = ".rail-main, .seg, .ls-seg, .mood-chips, .sr-kinds, .hp-tabs, .graph-tabs, .tabs, .dock-seg, .subnav";
+  // (not Now Playing's four page buttons: each stands on a ground of its own, and the light pill under a button whose icon was still light left an empty block, 5b8)
+  const SEG = ".rail-main, .seg, .ls-seg:not(.ls-seg-f), .mood-chips, .sr-kinds, .hp-tabs, .graph-tabs, .tabs, .dock-seg, .subnav";
   const selNow = el => el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-checked") === "true" || /\b(on|sel|active)\b/.test(el.className || "");
   const selWas = (el, attr, old) => {
     const v = a => a === attr ? old : el.getAttribute(a);
@@ -750,12 +751,12 @@
     const ox = group.clientLeft - group.scrollLeft, oy = group.clientTop - group.scrollTop;
     Object.assign(pill.style, { width: b.width + "px", height: b.height + "px", left: (b.left - g.left - ox) + "px", top: (b.top - g.top - oy) + "px", background: bg, borderRadius: cs.borderRadius });
     if (live) group.classList.add("m-seg-live");
-    to.classList.add("m-pill-to");
+    to.dataset.pill = "";   // (a mark of its own, not a class: press.js took the class for the server's answer)
     group.appendChild(pill);
     const an = pill.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})` },
       // it stretches from the old one to the new as it goes (owner, 17 Dec, 1y4 3A)
       { transform: `translate(${Math.min(0, a.left - b.left)}px, ${Math.min(0, a.top - b.top)}px) scale(${1 + Math.abs(a.left - b.left) / b.width * .8}, ${1 + Math.abs(a.top - b.top) / b.height * .8})`, offset: .4 }, { transform: "none" }], { duration: 480, easing: ease });
-    const done = () => { pill.remove(); to.classList.remove("m-pill-to"); if (live) group.classList.remove("m-seg-live"); };
+    const done = () => { pill.remove(); delete to.dataset.pill; if (live) group.classList.remove("m-seg-live"); };
     an.finished.then(done, done);
   };
 

@@ -53,11 +53,13 @@
 /* the pill sliding between choices is a short-lived element motion.js puts in; the chosen button's own background waits under it */
 .m-seg-live { position: relative; isolation: isolate; }
 .m-pill { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; transform-origin: 0 0; }
-:root body .m-pill-to { background-color: transparent !important; border-color: transparent !important; }
+:root body [data-pill] { background-color: transparent !important; border-color: transparent !important; }
 
 /* ---- the player: buttons give under a finger and spring back; the big cover too (the seek frame round it is left alone: it follows the finger) ---- */
 .ls-play, .ls-pillbtn, .ls-plain, .ls-icon, .ls-heart, .ls-slot, .ls-seg button, .q-save, .q-edit button, .bar-song, .ls-cover {
   transition: transform .22s var(--m-spring), background-color .18s, color .18s, border-color .18s, opacity .18s; }
+/* (chosen or not, its ground and its icon change places at once: half way they have the same colour, and on a busy page it stood there as an empty block, 5b8) */
+.ls-slot, .ls-seg-f button { transition: transform .22s var(--m-spring), opacity .18s; }
 .ls-play:active, .ls-icon:active, .ls-heart:active, .q-edit button:active { transform: scale(var(--k-press-icon)); }
 .ls-pillbtn:active, .ls-plain:active, .ls-slot:active, .ls-seg button:active, .q-save:active { transform: scale(var(--k-press)); }
 .bar-song:active { transform: scale(.98); }

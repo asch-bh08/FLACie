@@ -321,8 +321,10 @@ public sealed partial class DjAskEngine
             got = await MusicAsync(r, kind, what, a.Text("by"));
             if (shuffle && got.Do == DjAskDo.Play && got.Paths is { Count: > 1 } ps) got = got with { Shuffle = true, Paths = ps.OrderBy(_ => Random.Shared.Next()).ToList() };
         }
-        if (got.Do != DjAskDo.Play || got.Paths is not { Count: > 0 }) return Result(got);
-        got = Ruled(r.U, ShuffleBook.For(r.U.Account), got, shuffle) with { Intent = nameof(AskIntent.Play) };
+        // what kind of request it was, under the same names with and without the tools
+        var meant = (kind switch { "mood" => AskIntent.Mood, "situation" => AskIntent.Situation, "liked" => AskIntent.Favourites, "loved" => AskIntent.Loved, "most_played" => AskIntent.MostPlayed, "unheard" => AskIntent.Unheard, "library" => AskIntent.ShuffleLibrary, "playlist" => AskIntent.Playlist, "best_of" => AskIntent.FavouritesOf, null when what is not null => DjAskRules.Parse("play " + what)?.Intent ?? AskIntent.Play, _ => AskIntent.Play }).ToString();
+        if (got.Do != DjAskDo.Play || got.Paths is not { Count: > 0 }) return Result(got with { Intent = got.Intent ?? meant });
+        got = Ruled(r.U, ShuffleBook.For(r.U.Account), got, shuffle) with { Intent = meant };
         if (a.Number("count") is { } n) got = got with { Paths = (got.Shuffle ? got.Paths!.OrderBy(_ => Random.Shared.Next()) : got.Paths!.AsEnumerable()).Take((int)n).ToList() };
         if (when == "now" || r.Cur is null && !r.Unsure) { NoteList(r.U, got); return Result(got); }
         var few = (got.Shuffle ? got.Paths!.OrderBy(_ => Random.Shared.Next()) : got.Paths!.AsEnumerable()).Take(25).ToList(); var one = r.U.Find(few[0]);

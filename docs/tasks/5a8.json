@@ -8,7 +8,7 @@
   {
    "name": "Gold Hi-Res and blue streaming still told apart",
    "web": "4p5-mark-colours: Hi-Res gold, FLAC quiet, the mark in its word's colour",
-   "phone": null
+   "phone": "Gold Hi-Res seen on the owner's phone (album page, Search); gold and streaming blue read off the pixels at three sizes by ListLabelTest, green 1 Jan 08:10"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -20,5 +20,6 @@
    "web": "Before and after pictures sent 1 Jan",
    "phone": "Before and after pictures of a playlist sent 1 Jan"
   }
- ]
+ ],
+ "done": true
 }

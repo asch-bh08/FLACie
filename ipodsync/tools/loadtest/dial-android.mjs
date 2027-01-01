@@ -149,7 +149,9 @@ if (both) {
     sh('input keyevent KEYCODE_BACK'); await sleep(1800);
   };
   await go('Library', 'Import music', /Import/); await go('Devices', 'Jam', /Jam/); await go('Devices', 'Car mode', /visuali[sz]er|^(close|leave|exit) car mode/i); await go('Settings', 'Audio test', /Audio test/); await go('Settings', 'Downloads', /Downloads/);
-  h = await dumpSure(); const home = h.find((x) => label(x) === 'Home' && x.cy > 2050); check('back in the app', !!home); if (home) { tapNode(home); await sleep(2500); } for (let i = 0; i < 6; i++) swipe(540, 700, 540, 1700, 150); await sleep(1500);
+  h = await dumpSure(); const home = h.find((x) => label(x) === 'Home' && x.cy > 2050); check('back in the app', !!home); if (home) { tapNode(home); await sleep(2500); }
+  const look = async (w) => { const v = await dumpSure(); const at = v.filter((x) => (label(x) || x.desc) && Math.abs(x.cx - 540) <= x.w / 2 && Math.abs(x.cy - 700) <= x.h / 2).map((x) => label(x) || x.desc); console.log(`  LOOK ${w}: selected=${v.filter((x) => x.selected || x.checked).map((x) => label(x) || x.desc).join('/')} | under the finger: ${at.join(' / ')} | ${v.map((x) => label(x) || x.desc).filter(Boolean).slice(0, 10).join(' | ')}`); shot(S('11-' + w)); };
+  await look('home'); for (let i = 0; i < 6; i++) { swipe(540, 700, 540, 1700, 150); await look('swipe' + i); } await sleep(1500);
 }
 // 11. narrow phones
 {

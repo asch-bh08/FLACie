@@ -136,20 +136,30 @@ for (const t of ['Home', 'Search', 'Library', 'Devices']) await accountTaps(t);
   check('3d1 Library: a tap just after arriving opens the menu too', opens === 5, `${opens}/5`);
 }
 // and on Library straight after flicking back up to the top (the list still settling): the owner had scrolled down to the playlists (3c9) first
+// Every try begins at Library's top and counts only when the button was under the finger: on a slow emulator the flick can stop short, the tap then rightly opens the
+// tile standing there (Offline music), and the tries after it pressed that page's account button, so 4/5 said nothing about Library (five runs, 1 Jan)
 {
-  await go('Library'); await sleep(1500);
-  let opens = 0, tries = 5;
   const acc0 = accAt.Library;
-  for (let i = 0; i < tries && acc0; i++) {
-    sh(`input swipe ${W / 2} ${Math.round(H * .75)} ${W / 2} ${Math.round(H * .35)} 120`); await sleep(900);
+  const atTop = (u) => has(u, 'Your library') && u.some((x) => /^Account/.test(x.desc || '') && Math.abs(x.cy - acc0.cy) < 30 && Math.abs(x.cx - acc0.cx) < 30);
+  const toTop = async () => {
+    for (let i = 0; i < 6; i++) { const u = await dumpSure(); if (atTop(u)) return true;
+      if (has(u, 'Private session') || !has(u, 'Your library') && i === 1) { key('KEYCODE_BACK'); await sleep(1300); }
+      await go('Library'); sh(`input swipe ${W / 2} ${Math.round(H * .35)} ${W / 2} ${Math.round(H * .75)} 200`); await sleep(1200); }
+    return false;
+  };
+  let opens = 0, counted = 0; const short = [];
+  for (let i = 0; i < 12 && counted < 5 && acc0; i++) {
+    if (!(await toTop())) { short.push('not at the top'); continue; }
+    sh(`input swipe ${W / 2} ${Math.round(H * .7)} ${W / 2} ${Math.round(H * .4)} 500`); await sleep(900);   // (slow enough not to fly on: the flick back is longer)
     sh(`input swipe ${W / 2} ${Math.round(H * .35)} ${W / 2} ${Math.round(H * .85)} 90`);
     tapAt(acc0.cx, acc0.cy); await sleep(1300);
     const v = await dumpSure(); const open = has(v, 'Private session');
     if (i === 0) shot(S('3d1-library-flick'));
-    if (open) { opens++; key('KEYCODE_BACK'); await sleep(1300); }
-    if (i === 4 && opens === 4) tries = 10;   // (one miss of five on a slow emulator says nothing: five more, which must all open; the fault it guards missed most of them)
+    if (open) { opens++; counted++; key('KEYCODE_BACK'); await sleep(1300); }
+    else if (atTop(v)) counted++;   // the button stood there and the tap did nothing: a miss
+    else short.push(v.map((x) => x.text || x.desc).filter(Boolean).slice(0, 3).join(' / '));
   }
-  check('3d1 Library: a tap as the list settles after a flick to the top opens the menu', opens >= tries - (tries > 5 ? 1 : 0) && opens > 4, `${opens}/${tries}`);
+  check('3d1 Library: a tap as the list settles after a flick to the top opens the menu', counted === 5 && opens === 5, `${opens}/${counted}${short.length ? `; the flick stopped short: ${short.join(' | ')}` : ''}`);
 }
 
 // ---- 3c7: the song's More sheet opens half way, grows, closes ---------------------------------------------------------

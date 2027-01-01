@@ -8,46 +8,52 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { input, place, project, words } from '../../.claude/hooks/keep-said.mjs';
+import { handoff, input, project, words } from '../../.claude/hooks/keep-said.mjs';
 
 const ME = `node "${fileURLToPath(import.meta.url).replaceAll('\\', '/')}"`;   // (whole path: a chat may stand in any folder)
 const LIMIT = 4000, MOST = 5, CUT = 160, LONG = 40, JUST_NOW = 60_000;
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
 const flat = (s) => s.replace(/\s+/g, ' ').trim();
-const marks = (file) => path.join(path.dirname(file), 'said-written.txt');
+/** Every account's file of keep-said.mjs (and the one all shared before 1 Jan), and where the marks stand. null: no private place. */
+export function places(env = process.env) {
+  if (env.SAID_FILE) return { files: [env.SAID_FILE], marks: path.join(path.dirname(env.SAID_FILE), 'said-written.txt') };
+  const hand = handoff(env), state = path.join(hand, 'squad', 'state'); if (!fs.existsSync(hand)) return null;
+  let names = []; try { names = fs.readdirSync(state); } catch { /* none yet */ }
+  return { files: [path.join(hand, 'private', 'said.jsonl'), ...names.map((n) => path.join(state, n, 'said.jsonl'))], marks: path.join(hand, 'private', 'said-written.txt') };
+}
 export const key = (x) => createHash('sha256').update(`${x.at}|${x.chat}|${x.text}`).digest('hex').slice(0, 8);
 /** Whether the asks hold these words. Short ones ("yes") only as a whole quote: they stand inside other sentences too. */
 export const inAsks = (text, asks) => { const t = flat(text); return asks.includes(`"${t}"`) || (t.length >= LONG && asks.includes(t)); };
 /** The messages not written down yet, oldest first. */
-export function open(file, asks = '') {
-  const done = new Set(read(marks(file)).split(/\s+/)), a = flat(asks), l = [];
-  for (const line of read(file).split('\n')) {
+export function open(where, asks = '') {
+  const done = new Set(read(where.marks).split(/\s+/)), a = flat(asks), l = [];
+  for (const line of where.files.flatMap((f) => read(f).split('\n'))) {
     let x; try { x = JSON.parse(line); } catch { continue; }
     if (typeof x?.text === 'string' && !done.has(key(x)) && !inAsks(x.text, a)) l.push({ ...x, key: key(x) });
   }
-  return l;
+  return l.sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
 const asksOf = (cwd) => [...new Set([project(cwd), process.env.SQUAD_MAIN || 'C:/FLACie'])].filter(Boolean).map((d) => read(path.join(d, 'docs/private/ASKS.md'))).join('\n');
 const line = (x, cut) => { const t = [...flat(x.text)]; return `${x.key}  ${String(x.at).slice(0, 16).replace('T', ' ')}  ${t.length > cut ? `${t.slice(0, cut).join('')}...` : t.join('')}`; };
 
 async function hook() {
-  const j = await input(), file = project(j.cwd) && place(); if (!file) return;
+  const j = await input(), where = project(j.cwd) && places(); if (!where) return;
   const now = words(j.prompt), chat = String(j.session_id ?? '').slice(0, 8), start = j.hook_event_name === 'SessionStart';
   if (!start && !now) return;   // (Claude Code's own message, not the owner's)
   // keep-said.mjs runs at the same moment: the message being sent now is not late yet.
-  const l = open(file, asksOf(j.cwd)).filter((x) => start || (x.chat === chat && !(x.text === now && Date.now() - Date.parse(x.at) < JUST_NOW)));
+  const l = open(where, asksOf(j.cwd)).filter((x) => start || (x.chat === chat && !(x.text === now && Date.now() - Date.parse(x.at) < JUST_NOW)));
   if (!l.length) return;
   const more = l.length > MOST ? `\n(and ${l.length - MOST} older: ${ME} list)` : '';
   const out = `The owner said this ${start ? 'in an earlier chat' : 'earlier in this chat'} and it is not marked as written down. An ask, decision or "no": check the open list, log it if it is missing. Then, or when there is nothing to write down: ${ME} done <key...>\n${l.slice(-MOST).map((x) => line(x, CUT)).join('\n')}${more}\n`;
   await new Promise((ok) => process.stdout.write(out, ok));
 }
 function byHand([cmd, ...keys]) {
-  const file = place(); if (!file) { console.error('no private place on this PC'); return 1; }
-  const l = open(file, asksOf(process.cwd()));
+  const where = places(); if (!where) { console.error('no private place on this PC'); return 1; }
+  const l = open(where, asksOf(process.cwd()));
   if (cmd === 'list') { console.log(l.length ? l.map((x) => line(x, 400)).join('\n') : 'everything is written down'); return 0; }
   const all = keys.length === 1 && keys[0] === 'all', hit = l.filter((x) => all || keys.includes(x.key)).map((x) => x.key);
   if (cmd !== 'done' || !keys.length) { console.error('use: unwritten.mjs list | done <key...|all>'); return 2; }
-  if (hit.length) fs.appendFileSync(marks(file), `${hit.join('\n')}\n`, { mode: 0o600 });
+  if (hit.length) { fs.mkdirSync(path.dirname(where.marks), { recursive: true }); fs.appendFileSync(where.marks, `${hit.join('\n')}\n`, { mode: 0o600 }); }
   const not = all ? [] : keys.filter((k) => !hit.includes(k));
   console.log(`${hit.length} marked, ${l.length - hit.length} still open${not.length ? `; not open: ${not.join(' ')}` : ''}`); return not.length ? 1 : 0;
 }

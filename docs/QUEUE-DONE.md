@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **5c2** [DONE: a5f7f8340, live 1 Jan 16:43] (owner, 01 Jan ~12:54): So: Web Now Playing on a station: the line DAB RADIO and the station's name runs under the Simple / Full switch. Also seen in the picture: blue corners of the station's logo stick out behind the song's cover. Pictures: docs/private/asks-2027-01-01/5, 8
 - [x] **5b2** [DONE: managing chat, live on the NUC's watcher 1 Jan 12:05; both test alerts of 12:08 arrived on the owner's phone with Wi-Fi off] (owner, 01 Jan ~12:06): So: Outage alerts: plain words anyone understands, and they reach the phone away from home too
 - [x] **4x4** [DONE: by a2, ae1cc7164: clean install green at GitHub (run 53099804928), looked at on web at 1440 and 390] (owner, 28 Dec ~23:27): So: Goal for 1.5, without a date: another person can install FLACie by themselves, link it to their own Jellyfin, and set up their own version of the extras (fast disk as cache, DJ, file mover, downloads, lyrics timing); what they leave out is simply off. Proven by a clean install on a machine that never had it
 - [x] **5a7** [DONE: by a2, web and phone in squad/a2, next site and b149.127] (owner, 01 Jan ~00:05): So: Library, the first playlist's large card (after 4y9): Play and Shuffle stand better beside the name, without a row of their own, and the room goes to the next songs. Web and phone alike

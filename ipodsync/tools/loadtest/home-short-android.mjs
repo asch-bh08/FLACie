@@ -130,7 +130,8 @@ for (let k = 0; k < 4; k++) { const v = await look(), b = big(v); if (all(v) || 
   if (next) { const name = label(next); tapNode(next); await sleep(2500); s = await look(); pic('list-next'); back = s.find((x) => /^Back up to /.test(label(x))); const head = back && s.find((x) => label(x) === name && x.cy > back.cy + 30);
     check('one picked in the row: its name stands under the row', !!head && head.cy - head.h / 2 >= back.cy + back.h / 2, head ? `${Math.round(head.cy - head.h / 2 - back.cy - back.h / 2)} px under it` : `${name}: not seen`); } else check('one picked in the row: its name stands under the row', false, 'no other cover in the row');
     { const k = listOf(next); if (k < 0) console.log(`(no whole playlist in the row to tell its songs by: ${name})`); else { const own = new Set(Array.from({ length: 12 }, (_, i) => items[(40 + k * 13 + i * 3) % items.length].Name)), every = new Set(items.map((x) => x.Name));
-      const foot = back ? back.cy + back.h / 2 : 0, titles = s.filter((x) => every.has(x.text) && x.cy > foot).sort((a, z) => a.cy - z.cy).map((x) => x.text);
+      const foot = back ? back.cy + back.h / 2 : 0, bar = s.find((x) => /Open Now Playing$/.test(x.desc || '') && x.cy > foot);   // (the player bar says a song too: what plays, not the list's)
+      const titles = s.filter((x) => every.has(x.text) && x.cy > foot && (!bar || x.cy < bar.y1)).sort((a, z) => a.cy - z.cy).map((x) => x.text);
       check(`one picked in the row: the songs under its name are ${LISTS[k]}'s`, titles.length >= 2 && titles.every((t) => own.has(t)), titles.join(' | ')); } }
   if (back) tapNode(back); await sleep(2500); s = await look(); check('the middle one goes back up', !!big(s)); const less = all(s); if (less) tapNode(less); await sleep(1500); check('Show less makes it short again', /^Show all \d+$/.test(label(all(await look()) ?? {}))); }
 // a pick from the row comes to the middle

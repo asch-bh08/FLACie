@@ -1244,9 +1244,10 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 /* wider (4a1): the half circle and beside it the pick, its buttons and first songs; the random picks in one row under them (one
    column where two would be too narrow for the five buttons). From 1280 px the picks stand
    on the left, the half circle in the middle. Low enough that the rows below show under it: flacie.js measures where the block starts (--tri-top),
-   how many whole rows fit, and adds a little on a low window (--grow). Nothing in it scrolls by itself: Show all opens the whole list in the page */
+   how many whole rows fit, and adds a little on a low window (--grow). The player bar's room is kept whether it is there or not, and under the block the
+   next row with its covers: without a bar, or with two columns of picks, it ran over the whole window and nothing showed under it (5b4). Nothing in it scrolls by itself: Show all opens the whole list in the page */
 @media (min-width: 761px) {
-  .home-hero > .home-tri { --h: calc(clamp(384px, calc(100vh - var(--tri-top, 88px) - var(--bar, 0px) - var(--tabs, 0px) - 182px), max(760px, 62vh)) + var(--grow, 0px));
+  .home-hero > .home-tri { --h: calc(clamp(384px, calc(100vh - var(--tri-top, 88px) - var(--bar-up, 0px) - var(--tabs, 0px) - clamp(182px, 28vh, 290px)), max(760px, 62vh)) + var(--grow, 0px));
     grid-template-columns: repeat(auto-fit, minmax(min(100%, max(290px, calc(50% - 15px))), 1fr)); gap: 20px 28px; }
   .home-hero:has(> .home-tri) { padding-top: calc(var(--top, 64px) + 24px); }
   .home-hero ~ .shelf:not(.shelf ~ .shelf) { margin-top: 26px; }
@@ -1407,6 +1408,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
   .htri-acts { gap: 6px; margin: 10px 0 0; width: 100%; }
   /* 4e8: the picked one's buttons stand in one row under the half circle; beside it only its name and its songs */
   .htri-acts.under { align-items: center; justify-content: center; margin-top: 8px; } .htri-acts.under .ocap-act > span { display: none; }
+  @media (min-width: 1280px) and (min-height: 860px) { .htri-acts.under .ocap-act { flex-basis: 56px; } .htri-acts.under .ocap-act > svg { width: 28px; height: 28px; padding: 14px; } }   /* (5b4) */
 }
 @media (max-width: 760px) { .htri-acts.under { align-items: center; justify-content: center; margin: 0; } .htri-acts.under .ocap-act > span { display: none; } }
 /* 4y8: a narrow window has the half circle over the songs; scrolled away it is a small row at the top, under the search */

@@ -5113,7 +5113,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const foot = t => {
     if (!matchMedia("(min-width: 761px)").matches || t.classList.contains("whole")) return;
     const seen = q => [...t.querySelectorAll(q)].filter(x => x.offsetParent), words = seen(".htri-acts.under .ocap-act"), rows = seen(".htri-mid li.track"), last = rows.at(-1);
-    const labels = () => Math.max(...words.map(b => low(b) - (b.offsetHeight - 24) / 2));   // (the icon's own foot: it stands in a button of 48 px, 4m3)
+    const labels = () => Math.max(...words.map(b => low(b) - (b.offsetHeight - (parseFloat(getComputedStyle(b.querySelector("svg") ?? b).width) || 24)) / 2));   // (the icon's own foot: it stands in a button of 48 px, 4m3)
     let line = words.length ? labels() : 0;
     if (matchMedia("(min-width: 1280px)").matches) {
       if (!seen(".htri-tile-line").length) return; const put = () => { line = Math.max(...seen(".htri-tile-line").map(ink)); return words.length ? labels() - line : 0; };
@@ -5163,15 +5163,18 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
     // rows that far apart no longer look like one block: over 26 px more than usual, one row more is better (two rows stood 100 px apart at 1440x900, 4m6)
     let best = null; const gap = 14, wider = (d) => d <= 26 ? d : 26 + (d - 26) * 10;
-    const most = Math.max(2, Math.floor((w + 12) / 132));
-    for (let c = Math.min(3, most); c <= most; c++) {   // (a third column only where every cover stays 120 px or more: at 95 px they were small in a big room, 4v0; where three fit there are never only two, 5a2)
+    const most = Math.max(2, Math.floor((w + 12) / 130));
+    // what the block may grow by and still leave the next row's heading and the top of its covers in the window (5b4: three rows of two pushed them all out of it)
+    const block = tiles.closest(".home-tri"), up = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bar-up")) || 0;
+    const may = Math.max(0, innerHeight - up - (parseFloat(block?.style.getPropertyValue("--tri-top")) || 88) - (block?.offsetHeight ?? 0) - 130), dear = (d) => d <= may ? d : may + (d - may) * 10;
+    for (let c = 2; c <= most; c++) {   // (a third column only where every cover stays 118 px or more: at 95 px they were small in a big room, 4v0; where three fit, two are only for a height that three cannot fill, 5a2, 5b4)
       tiles.style.setProperty("--cols", c);
       const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]])), names = new Map(all.map(x => [x, x.querySelector(".htri-tile-title")?.offsetHeight ?? 0]));
       for (let r = 1, used = 0; r * c <= all.length; r++) {
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
         // too tall: the block grows by what is missing. The covers were made smaller than their columns, down to 92 px with 55 between them (4m6, 26 Dec)
         const spare = h - used, over = Math.max(0, -spare);
-        const cost = (spare < 0 ? over : r === 1 ? spare * 4 :   /* one row over a hole is the last choice (1280x720, 4v0) */ wider(spare / (r - 1))) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
+        const cost = (c === 2 && most > 2 ? 40 : 0) + (spare < 0 ? dear(over) : r === 1 ? spare * 4 :   /* one row over a hole is the last choice (1280x720, 4v0) */ wider(spare / (r - 1))) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
         if (!best || cost < best.cost - 2) best = { c, tall: each, names, n: r * c, cost, over };
         if (spare < 0) break;
       }

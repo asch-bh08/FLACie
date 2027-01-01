@@ -160,7 +160,7 @@ const libraryWalk = async () => {
     const px = d / 160, n = what.replace(/\W+/g, '-'); if (!await home(what)) continue; pic(`top-${n}`);
     // down the whole page: every box is met, every row of them ends at the edge, nothing reaches past it
     const seen = new Set(), holes = new Set(), wide = new Set(); let band = null, lead = null, beside = [], was = '', u = dump() || [];
-    for (let step = 0; step < 14; step++) {
+    for (let step = 0; step < (screen ? 30 : 14); step++) {
       const { w, h } = size(), boxes = u.filter((x) => BOXES.test(label(x)) && x.w > 100 * px && x.h >= 40 * px), rows = {};
       for (const b of boxes) { seen.add(label(b)); rows[b.y1] = Math.max(rows[b.y1] ?? 0, b.x2); if (b.y2 < h * .8 && b.y1 > 150) { const o = boxes.find((x) => x.y1 === b.y1 && x.y2 < h * .8 && b.h - x.h > 3 * px); if (o) holes.add(`${label(o)} is lower than ${label(b)}`); } }
       for (const [y, x] of Object.entries(rows)) if (Math.abs(w - 16 * px - x) > 6 * px) holes.add(`${boxes.filter((b) => b.y1 === Number(y)).map(label).join('+')} ends ${Math.round((w - x) / px)} dp from the edge`);

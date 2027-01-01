@@ -110,13 +110,13 @@ for (const [name, width, height] of [['phone', 390, 844], ['pc', 1366, 768]] as 
     const play = page.locator('.ls-play'), mic = page.locator(name === 'pc' ? '.ls-tiles [data-testid="dj-mic"]' : '[data-testid="dj-mic"]:visible').last();
     await expect(play).toHaveAttribute('aria-label', 'Pause', { timeout: 20_000 });
     await page.evaluate(() => {
-      const w = window as any; w.__talk = [];
-      new MutationObserver(() => { for (const e of document.querySelectorAll('*')) if (!e.children.length && /^(You|DJ): ./.test(e.textContent ?? '') && w.__talk.at(-1) !== e.textContent) w.__talk.push(e.textContent); })
+      const w = window as any; w.__talk = []; w.__before = [];   // (the last answer stays on the page until the next one: it is not heard twice)
+      new MutationObserver(() => { for (const e of document.querySelectorAll('*')) if (!e.children.length && /^(You|DJ): ./.test(e.textContent ?? '') && w.__talk.at(-1) !== e.textContent && !w.__before.includes(e.textContent)) w.__talk.push(e.textContent); })
         .observe(document.body, { subtree: true, childList: true, characterData: true });
     });
     const list = name === 'pc' ? 'Rainy garden' : 'Night bus';
     const talk = async (...turns: string[]) => {
-      await page.evaluate((t) => { const w = window as any; w.__turns = [...t, '']; w.__said = ''; w.__talk = []; }, turns);
+      await page.evaluate((t) => { const w = window as any; w.__turns = [...t, '']; w.__said = ''; w.__before = w.__talk; w.__talk = []; }, turns);
       await mic.click();
       await expect.poll(() => page.evaluate((n) => (window as any).__turns.length <= 1 && (window as any).__talk.filter((x: string) => x.startsWith('DJ: ')).length >= n, turns.length), { timeout: 30_000 }).toBe(true);   // (a thing done ends the talk: no listen after it)
       await expect(mic).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 });

@@ -29,8 +29,8 @@ const done = () => { reset(); const f = results.filter((r) => !r).length; consol
 
 /** The screen, read while nothing plays: a moving screen is never still, and uiautomator gives nothing. */
 const pause = async () => { if (mediaSession().state === 3) { key('KEYCODE_MEDIA_PAUSE'); await sleep(900); } };
-// which of Simple / Full is picked, as the switch itself says: on a tablet Full has Up next beside the song, with the same save button as Simple
-const isOn = (x) => !!x && (x.selected || x.checked);
+// the full player by its own buttons: on a tablet it has Up next beside the song, with the same save button as Simple, and the switch does not tell uiautomator which word is picked
+const isFull = (u) => !!node(u, /^Visualisers$/) && !node(u, /^(Graphs|Play it)$/);
 const read = async () => { await pause(); for (let i = 0; i < 5; i++) { const u = dump(); if (u && u.length > 5) return u; await sleep(900); } return dump() || []; };
 const node = (u, re) => u.find((x) => re.test(label(x)));
 let W = 1080, H = 2400;
@@ -121,6 +121,6 @@ for (const size of SIZES) {
   else check(`${size}: Simple is kept after a new start`, !!on || !!node(u, /^Full view$/), words(u));
   if (size === 'tablet') await together(size); else await onePage(size);
   const full = node(await read(), /^Full view$/);
-  if (check(`${size}: the way back to Full is in sight, also at the page's end`, !!full) && size === SIZES.at(-1)) { tapNode(full); await sleep(2000); u = await read(); check(`${size}: Full is back`, isOn(node(u, /^Full view$/)) && !isOn(node(u, /^Simple view$/)), words(u)); }
+  if (check(`${size}: the way back to Full is in sight, also at the page's end`, !!full) && size === SIZES.at(-1)) { tapNode(full); await sleep(2000); u = await read(); check(`${size}: Full is back`, isFull(u), words(u)); }
 }
 done();

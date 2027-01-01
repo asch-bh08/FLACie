@@ -245,7 +245,7 @@ public class DjSpokenRequestsTests(ITestOutputHelper output)
 
     /// <summary>What was not asked for is not done: no guess from half a sentence, a no, or talk in the room.</summary>
     [Theory]
-    [InlineData("don't play hello")] [InlineData("she said play hello and i said no")] [InlineData("i told them not to skip it")] [InlineData("the match starts at eight")] [InlineData("put the kettle on")]
+    [InlineData("don't play hello")] [InlineData("she said play hello and i said no")] [InlineData("i told them not to skip it")] [InlineData("the match starts at eight")] [InlineData("put the kettle on")] [InlineData("i was thinking we could maybe go out later, or not, whatever you like")]
     [InlineData("shall we get a dog")] [InlineData("i want to go home")] [InlineData("he makes it look easy")] [InlineData("that was too much")] [InlineData("i'm after a new job")] [InlineData("we went to the shop and then adele rang")] [InlineData("i didn't say hello")]
     public async Task Talk_in_the_room_changes_nothing(string say)
     {

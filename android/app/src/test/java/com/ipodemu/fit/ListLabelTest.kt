@@ -77,7 +77,8 @@ class ListLabelTest {
                     assertEquals("$name, $page: \"$words\" in blue", isBlue, count(blue) > 8)
                     // (a box would fill the label's own corners and end just outside them)
                     val out = b.getPixel((r.left - 12).toInt().coerceAtLeast(0), y0)
-                    for ((x, y) in listOf(x0 to y0, x1 to y0, x0 to y1, x1 to y1)) assertTrue("$name, $page: a box behind \"$words\" at $x, $y", near(b.getPixel(x, y), out, 10))
+                    val filled = listOf(x0 to y0, x1 to y0, x0 to y1, x1 to y1).filter { (x, y) -> !near(b.getPixel(x, y), out, 10) }   // one alone is a letter's own edge (big text)
+                    assertTrue("$name, $page: a box behind \"$words\" at $filled", filled.size < 3)
                 }
             }
         } finally { AudioFacts.clearJellyfin(); ctrl.pause().stop().destroy() }

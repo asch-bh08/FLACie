@@ -48,5 +48,6 @@
 {"id":"k47","group":"long","now":"Creep","turns":[{"say":"right the guests will be here any minute and the kitchen's a tip, can you put the dinner playlist on and keep it low","want":["from=Dinner","vol<"]}]},
 {"id":"k48","group":"long","now":null,"turns":[{"say":"i heard this song in the car today and i can't stop thinking about it, it was karma police, play it would you","want":["now=Karma Police"]}]},
 {"id":"k49","group":"long","now":"Creep","turns":[{"say":"i've got a call in five minutes so after this one finishes just stop the music please","want":["did=sleep:song"]}]},
-{"id":"k50","group":"long","now":null,"turns":[{"say":"i'm off for a run and i need something to keep me going, nothing slow","want":["playing","notgenre=Jazz"]}]}
+{"id":"k50","group":"long","now":null,"turns":[{"say":"i'm off for a run and i need something to keep me going, nothing slow","want":["playing","notgenre=Jazz"]}]},
+{"id":"k51","group":"several","now":"Creep","turns":[{"say":"ok carry on, and like this one while you are at it","want":["liked=Creep"]}]}
 ]

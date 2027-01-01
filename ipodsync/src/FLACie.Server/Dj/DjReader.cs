@@ -53,7 +53,7 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
     public static string Clean(string text)
     {
         var s = text.ToLowerInvariant().Replace("’", "'").Replace("'", "").Replace('-', ' ');
-        s = SlipRx.Replace(s, m => Slips[m.Value]); s = Regex.Replace(s, @"\bthree quarters of an hour\b", "45 minutes");
+        s = SlipRx.Replace(s, m => Slips[m.Value]); s = Regex.Replace(s, @"\bthree quarters of an hour\b", "45 minutes"); s = Regex.Replace(s, @"\bwhile you are at it\b", "while youre at it"); s = Regex.Replace(s, @"\bif you do not mind\b", "if you dont mind");
         s = Regex.Replace(s, @"(?<=\d)\s*(?:%|per ?cent\b)", " percent");
         s = Regex.Replace(s, @"(?<!\d)[.:]|[.:](?!\d)|[,;!?…—–()""]+", " , "); s = Regex.Replace(s, @"[^\p{L}\p{N}&:., ]+", " ");
         s = Regex.Replace(s, @"\b(?:um+|uh+|uhm+|erm+|er|hmm+|you know|i dunno|i dont know)\b(?! (?:huh|oh)\b)", " ");

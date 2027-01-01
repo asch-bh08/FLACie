@@ -6,7 +6,7 @@
 //   --js, --css   a change tried without a build
 // "cut" is the finding: the turn jumps to its end before its time. Local mock only, about a minute.
 import fs from 'node:fs'; import net from 'node:net'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
-import { takeTurn } from '../../../squad/board/lib.mjs';
+import { requireMock } from '../loadtest/require-mock.mjs'; import { takeTurn } from '../../../squad/board/lib.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const { chromium } = createRequire(path.join(here, '../../tests/web-smoke/package.json'))('@playwright/test');
 const [W, H] = arg('size', '1900x950').split('x').map(Number), SMALL = W < 760, P = +arg('port', 8760), LINE = +arg('line', 30), kids = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -20,7 +20,7 @@ const watch = () => { window.__arr = { start() { const rows = this.rows = [], t0
   rows.push({ t: Math.round(now - t0), gap: Math.round(now - last), copy: !!m?.matches('.kept-page'), vt: document.documentElement.classList.contains('vt-page'), dial: turn(d), run: (d?.getAnimations() ?? []).some((a) => a.playState === 'running'), tiles: ts.length, full: ts.filter((e) => (turn(e)?.[1] ?? 0) > .97).length }); last = now; requestAnimationFrame(tick); }; this.done = false; tick(); }, stop() { this.done = true; return this.rows; } }; };
 await takeTurn(async () => {
   const dir = arg('dir'), MP = P, WP = P + 1, LP = P + 2, MOCK = `http://127.0.0.1:${MP}`, web = `http://127.0.0.1:${LP}`, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-arrives-'));
-  kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', arg('items', '3000'), '--latency', '15', '--played', '60', '--wavsec', '180'].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`);
+  kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', arg('items', '3000'), '--latency', '15', '--played', '60', '--wavsec', '180'].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
   kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: dir, stdio: 'ignore', windowsHide: true, env: { ...process.env, ...((arg('patch') || arg('js')) && { FLACIE_LOOK_BUNDLES: 'off' }), ASPNETCORE_URLS: `http://127.0.0.1:${WP}`, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off', FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
   await up(`http://127.0.0.1:${WP}/healthz`);
   net.createServer((a) => { const b = net.connect(WP, '127.0.0.1'); for (const s of [a, b]) { s.setNoDelay(true); s.on('error', () => { a.destroy(); b.destroy(); }); } const pipe = (x, y) => { x.on('data', (d) => setTimeout(() => y.destroyed || y.write(d), LINE)); x.on('end', () => setTimeout(() => y.end(), LINE)); }; pipe(a, b); pipe(b, a); }).listen(LP, '127.0.0.1');

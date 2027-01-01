@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **5c8** (owner, 01 Jan ~12:55): So: Web Now Playing's Up next card keeps its height when the title is long: it gets wider, or the title scrolls; never four lines. Pictures: docs/private/asks-2027-01-01/14
 - [ ] **5c7** (owner, 01 Jan ~12:55): So: A streamed song's label: in lists only Streaming, without Hi-Res; in Now Playing the codec and kbps really being streamed. Web and phone. Pictures: docs/private/asks-2027-01-01/20
 - [ ] **5c6** (owner, 01 Jan ~12:55): So: The source and format label gets a box again, a nice one: one background behind logo and words together, in FLACie's own style, in Now Playing and in song lists, web and phone. Replaces the boxless look of 5a8 and 5b0. Pictures: docs/private/asks-2027-01-01/12, 15
 - [ ] **5c5** (owner, 01 Jan ~12:54): So: Web Now Playing: the volume slider's pop-up has the same colour as the other menus there, not its own grey-blue. Pictures: docs/private/asks-2027-01-01/9, 10

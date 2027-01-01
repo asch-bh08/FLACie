@@ -45,6 +45,8 @@ object NowPlayingFit {
         val height: Float,
         /** the room kept under the controls for the one-line Up next, which the cover leaves free (3g5 / 3k8) */
         val upNextRoom: Float = 0f,
+        /** the quality label alone, without the download line: it stays on a short phone too, as on the web (5b0) */
+        val label: Boolean = chips,
     ) {
         val cover: Float get() = side - 2 * band
         /** the controls and the frame are all on screen */
@@ -94,6 +96,17 @@ object NowPlayingFit {
      * the navigation bar inset.
      */
     fun plan(width: Float, height: Float, fontScale: Float = 1f, top: Float = 24f, bottom: Float = 24f, sideBySide: Boolean = false): Plan {
+        val p = planNoLabel(width, height, fontScale, top, bottom, sideBySide)
+        if (p.label || p.layout != Layout.STACKED || !p.fits) return p
+        // the label is one quiet line now: it takes free room first, then a little of the cover, never more than leaves the cover its least size
+        val need = labelHeight(fontScale.coerceAtLeast(.85f)); val side = min(p.side, height - p.fixed - need)
+        return if (side - 2 * p.band >= COMPACT_COVER) p.copy(label = true, side = side, fixed = p.fixed + need) else p
+    }
+
+    /** The quality label under the artist: its line and the gap over it. */
+    fun labelHeight(fs: Float): Float = 4f + max(22f, line(12f, fs))
+
+    private fun planNoLabel(width: Float, height: Float, fontScale: Float, top: Float, bottom: Float, sideBySide: Boolean): Plan {
         val plain = planWith(width, height, fontScale, top, bottom, sideBySide, 0f)
         if (plain.layout != Layout.STACKED || upNextReserve(height) == 0f) return plain
         // room for the one-line Up next only when the cover alone gives it (3g5 / 3k8): never at the cost of the Lyrics row, the big controls,

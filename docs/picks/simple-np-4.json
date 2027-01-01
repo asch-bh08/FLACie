@@ -1,0 +1,69 @@
+{
+ "id": "simple-np-4",
+ "item": "5b3",
+ "title": "Simple view on a phone",
+ "question": "How should Simple use a phone screen, and where should the way to Full go? Every option of today is in all ten, with fewer rows of buttons. You can mix: the layout of one, the Full button of another.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Small cover, one list",
+   "what": "Cover beside the name, so five songs of Up next show at once. Each option is one line with its setting. Full view: the last line.",
+   "mockup": "docs/mockups/simple-np-4/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Everything fits, four buttons",
+   "what": "Large cover and player fill the screen; nothing scrolls. Up next, Lyrics, Sound and More open from below. Full view: first in More.",
+   "mockup": "docs/mockups/simple-np-4/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Tabs under the player",
+   "what": "The player stays on top; under it one part at a time: Up next, Lyrics, Sound, Song, More. Full view: an icon at the top right.",
+   "mockup": "docs/mockups/simple-np-4/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Player at your thumb",
+   "what": "The player lies at the bottom, the songs and options scroll above it. Full view: top left, beside Close.",
+   "mockup": "docs/mockups/simple-np-4/d.html"
+  },
+  {
+   "key": "E",
+   "name": "The cover turns",
+   "what": "The cover becomes the lyrics or the graphs in the same place; Up next under it. Full view: last in that row.",
+   "mockup": "docs/mockups/simple-np-4/e.html"
+  },
+  {
+   "key": "F",
+   "name": "Swipe between three pages",
+   "what": "Up next, Song and Options beside each other; swipe or tap the names. Full view: first on the Options page.",
+   "mockup": "docs/mockups/simple-np-4/f.html"
+  },
+  {
+   "key": "G",
+   "name": "A board of tiles",
+   "what": "Small player on top, then a tile for everything, each showing its setting. Full view: the last tile.",
+   "mockup": "docs/mockups/simple-np-4/g.html"
+  },
+  {
+   "key": "H",
+   "name": "Cover to the edges",
+   "what": "The cover fills the top with the name on it. One scroll; a small player stays on top as you go down. Full view: on the cover.",
+   "mockup": "docs/mockups/simple-np-4/h.html"
+  },
+  {
+   "key": "I",
+   "name": "Only the essentials",
+   "what": "Cover, three very large buttons, the next song. All options is one button. Full view: in All options.",
+   "mockup": "docs/mockups/simple-np-4/i.html"
+  },
+  {
+   "key": "J",
+   "name": "Pull Up next up",
+   "what": "Cover and player, with Up next as a card you pull up. Options and Full view share one row.",
+   "mockup": "docs/mockups/simple-np-4/j.html"
+  }
+ ],
+ "recommend": "A"
+}

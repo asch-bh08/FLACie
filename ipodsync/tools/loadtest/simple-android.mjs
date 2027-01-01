@@ -74,13 +74,17 @@ async function onePage(size) {
   const seen = new Set(), past = new Set(), stuck = [], want = [/^Show all \d+ songs/, /^Lyrics$/, /^Show all lyrics$/, /^Bit rate/, /^Sound$/, /^Settings$/, /^Retro$/];
   const look = (v) => { v.forEach((x) => seen.add(label(x))); sideways(v, W).forEach((x) => past.add(x)); }, got = (re) => [...seen].some((l) => re.test(l));
   look(u); let opened = false, pulls = 0, end = false;
+  // the first pull starts on the song's own line: it is the page's too, and the song stays where it was (1 Jan: it jumped to its middle and the page stood still)
+  const line = u.find((x) => label(x) === 'Seek'), clock = (v) => v.map(label).find((l) => /^\d+:\d\d$/.test(l)), secs = (c) => { const [m, s] = (c ?? '0:00').split(':'); return m * 60 + +s; };
+  if (check(`${size}: the song's line is in sight`, !!line)) { const was = clock(u); drag(W / 2, line.cy, W / 2, line.cy - H * .12); await sleep(1100); const v = await read(), by = moved(u, v), is = v.find((x) => label(x) === 'Seek') ? clock(v) : was;
+    check(`${size}: a finger up from the song's line moves the page, not the song`, by > H * .04 && Math.abs(secs(is) - secs(was)) < 5, `${by} px, ${was} to ${is}`); u = v; look(u); }
   for (; pulls < 110 && !end; pulls++) {
     const l = !opened && u.find((x) => /^Show all lyrics$/.test(label(x)) && x.y1 > H * .15 && x.y2 < H * .9);
     if (l) { opened = true; snap(`${size}-2-lyrics`); tapNode(l); await sleep(1200); const v = await read(); snap(`${size}-3-all-lyrics`);
       // (the page stays where it was: the words that were hidden stand where the button stood)
       check(`${size}: Show all lyrics opens them in the page`, !v.some((x) => /^Show all lyrics$/.test(label(x)) && Math.abs(x.y1 - l.y1) < 8), words(v)); u = v; look(u); }
-    drag(W / 2, H * .78, W / 2, H * .28); await sleep(1100); let v = await read(), by = moved(u, v);
-    if (by < H * .1) { const t = v; drag(W / 2, H * .78, W / 2, H * .28); await sleep(1100); v = await read(); by = moved(t, v);   // (one finger now and then does nothing on a slow emulator)
+    drag(W / 2, H * .72, W / 2, H * .36); await sleep(1100); let v = await read(), by = moved(u, v);
+    if (by < H * .1) { const t = v; drag(W / 2, H * .72, W / 2, H * .36); await sleep(1100); v = await read(); by = moved(t, v);   // (one finger now and then does nothing on a slow emulator)
       if (by < H * .1) { end = true; if (!got(/^Retro$/) && !v.some((x) => label(x) === 'Retro')) stuck.push(words(v).slice(0, 160)); } }
     u = v; look(u); if (/^(Graphs|Sound)$/.test([...u].map(label).find((x) => /^(Graphs|Sound)$/.test(x)) ?? '')) snap(`${size}-4-parts-${pulls}`);
   }

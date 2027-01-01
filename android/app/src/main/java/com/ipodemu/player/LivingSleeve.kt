@@ -1285,11 +1285,13 @@ internal object SeekGrip {
     fun onThumb(x: Float, thumb: Float, reach: Float) = kotlin.math.abs(x - thumb) <= reach
     /** Any other swipe goes to the graph after (to the left) or before; 0: too short to be one. */
     fun step(dx: Float, least: Float) = if (dx < -least) 1 else if (dx > least) -1 else 0
+    /** Whose finger it is on a page that scrolls: true the line's (sideways, claimed a little before anything else would), false the page's, null not clear yet. */
+    fun mine(dx: Float, dy: Float, slop: Float): Boolean? { val x = kotlin.math.abs(dx); val y = kotlin.math.abs(dy); return if (x >= y && x > slop / 2) true else if (y > x && y > slop) false else null }
 }
 
 /** While a card covers the frame, the seek is a plain line: the time at each end, the played part in the cover's colour; tap or drag to seek. */
 @Composable
-internal fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette, modifier: Modifier, viz: VizPick? = null) {
+internal fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette, modifier: Modifier, viz: VizPick? = null, inScroll: Boolean = false) {
     val app = LocalApp.current
     val graphs by androidx.compose.runtime.rememberUpdatedState(viz)
     var drag by remember { mutableFloatStateOf(-1f) }
@@ -1329,10 +1331,19 @@ internal fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette
                             return@awaitEachGesture
                         }
                         down.consume()
-                        drag = (down.position.x / size.width).coerceIn(0f, 1f)
+                        // on a page that scrolls (Simple, 5b3) a finger that goes up or down is the page's: it stood still and the song jumped to where the finger was
+                        var mine = !inScroll
+                        if (mine) drag = (down.position.x / size.width).coerceIn(0f, 1f)
                         while (true) {
                             val ev = awaitPointerEvent()
                             val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!mine) {
+                                if (c.isConsumed) return@awaitEachGesture
+                                val whose = SeekGrip.mine(c.position.x - down.position.x, c.position.y - down.position.y, viewConfiguration.touchSlop)
+                                if (whose == false) return@awaitEachGesture
+                                if (whose == null && c.pressed) continue
+                                mine = true
+                            }
                             c.consume()
                             drag = (c.position.x / size.width).coerceIn(0f, 1f); give.pull(GiveCurve.past(c.position.x, 0f, size.width.toFloat()))
                             if (!c.pressed) break

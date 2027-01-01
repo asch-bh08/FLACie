@@ -693,8 +693,8 @@
     // (counted from the opening's own start, on the page's own clock: on a slow PC the opening starts well after the menu is put in, and a menu that had
     // finished was taken for one still growing)
     // open or not, one that grew out of its button goes back into it (24 Dec): it rolled up, faded or slid off the screen, each menu its own way
-    const gr = node.__grow, back = !!gr && (gr.tap || g.hasAttribute("data-grown")), grown = back && !gr.over && gr.from != null ? Math.max(0, document.timeline.currentTime - gr.from) : 0;
-    g.toggleAttribute("data-grown", back);
+    const gr = node.__grow, back = !!gr && (gr.tap || g.hasAttribute("data-grown")), grown = back && !gr.over && gr.from != null ? Math.max(0, document.timeline.currentTime - gr.from - (parseFloat(node.style.getPropertyValue("--m-came")) || 0)) : 0;   // (and what its stand-in had already done of it, 5d2)
+    g.toggleAttribute("data-grown", back); g.removeAttribute("data-came");
     g.classList.add("m-ghost"); g.setAttribute("aria-hidden", "true"); g.inert = true;
     try { parent.insertBefore(g, next && next.parentNode === parent ? next : null); } catch { return; }
     const done = () => g.remove();

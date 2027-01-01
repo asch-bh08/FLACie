@@ -13,4 +13,7 @@ class SeekGripTest {
     @Test fun aSwipeGoesToTheNextGraph() {
         assertEquals(1, SeekGrip.step(-200f, 60f)); assertEquals(-1, SeekGrip.step(200f, 60f)); assertEquals(0, SeekGrip.step(30f, 60f))
     }
+    @Test fun onAPageThatScrollsUpAndDownIsThePages() {
+        assertEquals(false, SeekGrip.mine(3f, -40f, 16f)); assertEquals(true, SeekGrip.mine(9f, 2f, 16f)); assertEquals(null, SeekGrip.mine(2f, -10f, 16f)); assertEquals(null, SeekGrip.mine(0f, 0f, 16f))
+    }
 }

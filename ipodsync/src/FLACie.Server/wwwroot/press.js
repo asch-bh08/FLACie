@@ -114,13 +114,30 @@ addEventListener("click", (e) => {
   let seen; try { seen = new Map(JSON.parse(localStorage.getItem(KEEP) || "[]")); } catch { seen = new Map(); }
   const keyOf = (b) => [...b.classList].filter((c) => !/^(on|open|busy)$/.test(c)).join(".") + "|" + (b.closest(".player, .np, .x-bar, .tracks, .topbar")?.classList[0] || "") + "|" + (innerWidth > 760);
   let ghost = null, mo = null, end = 0;
+  // The stand-in and the real one are one move (5d2, 1 Jan: an empty box at full size, and then the real one grew out of the button once more): the stand-in opens
+  // with the move the real one had last time, and the real one goes on from where that has come to. Kept with the shape: that move and the real one's classes.
+  const moveOf = (m) => { const s = getComputedStyle(m); return { cls: [...m.classList].join(" "), an: s.animationName.split(",")[0].trim(), ms: s.animationDuration.split(",")[0].trim(), ease: s.animationTimingFunction.split(/,(?![^(]*\))/)[0].trim(), org: s.transformOrigin }; };
+  const depth = (b, m) => { let n = 0; for (let e = b.parentElement; e && !e.contains(m); e = e.parentElement) n++; return n; };
+  // its colours as they are now (Now Playing's follow the song): read from an empty one of its kind, put in and out in the same breath
+  const wear = (g, b, k) => {
+    if (!k.cls) return; let at = b.parentElement; for (let i = k.up2 ?? 0; i > 0 && at?.parentElement; i--) at = at.parentElement; if (!at) return;
+    const x = document.createElement("div"); x.className = k.cls + " m-ghost"; x.dataset.gone = ""; x.setAttribute("aria-hidden", "true"); at.append(x); const s = getComputedStyle(x);
+    for (const p of ["backgroundColor", "backgroundImage", "border", "borderRadius", "boxShadow", "backdropFilter"]) g.style[p] = s[p]; x.remove();
+  };
+  const open1 = (g, k, e, b, left, top) => {
+    g.__t0 = performance.now(); if (!k.an || k.an === "none") return; let org = k.org;
+    if (k.an === "k-from-tap") { const r = b.getBoundingClientRect(), key = !e.detail; org = `${(key ? r.left + r.width / 2 : e.clientX) - left}px ${(key ? r.top + r.height / 2 : e.clientY) - top}px`; }
+    g.style.transformOrigin = org; g.style.animation = `${k.an} ${k.ms} ${k.ease} backwards`;
+  };
+  const real = () => [...document.querySelectorAll(MENU + ", [role=dialog]")].filter((x) => !x.matches(".m-ghost, .np, [hidden]") && x.getClientRects().length).pop();
   const gone = () => { mo?.disconnect(); mo = null; clearTimeout(end); ghost = null; for (const g of document.querySelectorAll(".menu-soon")) g.remove(); };
   // the real one is there: the shape stays until that one is really moving on the screen and then fades under it. Taken away at once, a busy device showed
   // the bare page for half a second between the two (4t4, 1 Jan)
   const over = () => {
-    const g = ghost; ghost = null; mo?.disconnect(); mo = null; clearTimeout(end); if (!g?.isConnected) return; const t0 = performance.now();
+    const g = ghost; ghost = null; mo?.disconnect(); mo = null; clearTimeout(end); if (!g?.isConnected) return; const t0 = performance.now(), n = real();
+    if (n) { n.style.setProperty("--m-came", `${-Math.round(t0 - g.__t0)}ms`); n.dataset.came = ""; }
     const look = () => {
-      if (!g.isConnected) return; const m = [...document.querySelectorAll(MENU + ", [role=dialog]")].filter((x) => !x.matches(".m-ghost, .np, [hidden]") && x.getClientRects().length).pop(), moves = m?.getAnimations({ subtree: true }) ?? [];
+      if (!g.isConnected) return; const m = real(), moves = m?.getAnimations({ subtree: true }) ?? [];
       if (performance.now() - t0 < 600 && (!m || moves.length && !moves.some((a) => a.currentTime > 0))) return requestAnimationFrame(look);
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return g.remove();
       const f = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-out", fill: "forwards" }); f.onfinish = f.oncancel = () => g.remove();
@@ -133,7 +150,7 @@ addEventListener("click", (e) => {
   const learn = (b, key) => {
     const m = [...document.querySelectorAll(MENU)].filter((x) => !x.matches(".m-ghost") && x.getClientRects().length).pop(); if (!m) return;
     const r = m.getBoundingClientRect(), a = rest(b), sheet = r.width > innerWidth * .85;
-    if (r.width > 60 && r.height > 40) seen.set(key, { sheet, w: r.width, h: r.height, x: sheet ? r.left : r.right - a.right, y: sheet ? innerHeight - r.bottom : r.top >= a.top ? r.top - a.bottom : null, up: a.top - r.bottom });
+    if (r.width > 60 && r.height > 40) seen.set(key, { sheet, w: r.width, h: r.height, x: sheet ? r.left : r.right - a.right, y: sheet ? innerHeight - r.bottom : r.top >= a.top ? r.top - a.bottom : null, up: a.top - r.bottom, up2: depth(b, m), ...moveOf(m) });
     try { localStorage.setItem(KEEP, JSON.stringify([...seen].slice(-40))); } catch { }
   };
   const plain = (b) => innerWidth <= 760 ? { sheet: true, w: innerWidth, h: Math.min(420, innerHeight * .5), x: 0, y: 0 } : { sheet: false, w: Math.max(b.matches("[aria-haspopup=dialog]") ? 320 : 220, b.offsetWidth), h: 236, x: b.matches("[aria-haspopup=listbox]") ? Math.max(220, b.offsetWidth) - b.offsetWidth : 0, y: b.getBoundingClientRect().top > innerHeight * .6 ? null : 6, up: 6 };
@@ -149,7 +166,7 @@ addEventListener("click", (e) => {
       if (!k.sheet && top + k.h > innerHeight - 8) top = Math.max(8, innerHeight - 8 - k.h);
       left = Math.max(0, Math.min(left, innerWidth - k.w)); g.style.cssText = `left:${left}px;top:${top}px;width:${k.w}px;height:${k.h}px`;
       for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i"));
-      document.body.append(g);
+      wear(g, b, k); open1(g, k, e, b, left, top); document.body.append(g);
     }
   }, true);
   // and a button that does not say so but brought a dialog last time (What's this song?, Share): the dialog's empty shape where it stood
@@ -161,9 +178,10 @@ addEventListener("click", (e) => {
     if (k) {
       const g = ghost = document.createElement("div"), full = k.w >= k.vw * .95 && k.h >= k.vh * .8; g.className = "menu-soon" + (full ? " full" : ""); g.setAttribute("aria-hidden", "true");
       g.style.cssText = full ? "inset:0" : `left:${Math.max(0, k.x + (innerWidth - k.vw) / 2)}px;top:${Math.max(0, k.y + (innerHeight - k.vh) / 2)}px;width:${Math.min(k.w, innerWidth)}px;height:${Math.min(k.h, innerHeight)}px`;
-      if (!full) for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i")); document.body.append(g);
+      if (!full) for (let i = 0, n = Math.min(9, Math.floor((k.h - 12) / 44)); i < n; i++) g.append(document.createElement("i"));
+      if (!full) { wear(g, b, k); open1(g, k, e, b, parseFloat(g.style.left), parseFloat(g.style.top)); } else g.__t0 = performance.now(); document.body.append(g);
     }
-    mo = new MutationObserver(() => { const d = there(); if (!d) return; over(); setTimeout(() => { if (!d.isConnected) return; const r = d.getBoundingClientRect(); if (r.width > 60 && r.height > 40) { seen.set(key, { x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight }); save(); } }, 600); });
+    mo = new MutationObserver(() => { const d = there(); if (!d) return; over(); setTimeout(() => { if (!d.isConnected) return; const r = d.getBoundingClientRect(); if (r.width > 60 && r.height > 40) { seen.set(key, { x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, up2: depth(b, d), ...moveOf(d) }); save(); } }, 600); });
     // (it did not come this time: not promised again)
     mo.observe(document.body, { childList: true, subtree: true }); end = setTimeout(() => { gone(); if (seen.delete(key)) save(); }, 3000);
   }, true);

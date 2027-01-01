@@ -160,6 +160,10 @@ button[data-now="off"]:is([aria-label$="liked songs"], .tuner-btn) > svg.ic { fi
 @media (prefers-reduced-motion: reduce) { [data-wait] { animation: none; opacity: .7; } }
 /* a menu still on its way: its shape with empty lines (press.js, 4u1) */
 .menu-soon { position: fixed; z-index: 400; box-sizing: border-box; padding: 6px; overflow: hidden; pointer-events: none; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px #000a; }
+/* the real one goes on from where its stand-in has come to (press.js, 5d2) */
+:root body [data-came][data-came][data-came]:not(.m-ghost) { animation-delay: var(--m-came, 0s) !important; }
+@media (prefers-reduced-motion: reduce) { .menu-soon { animation: none !important; } }
+:root.pref-calm .menu-soon { animation: none !important; }
 .menu-soon.sheet { border-radius: 20px 20px 0 0; } .menu-soon.full { border: 0; border-radius: 0; background: color-mix(in srgb, var(--bg) 92%, transparent); }
 .menu-soon i { display: block; height: 12px; width: 62%; margin: 16px 12px; border-radius: 6px; background: var(--surface-3); }
 /* Now Playing on its way: its empty sleeve grows out of the bar from the press on, the player takes over where it has come to (motion.js, 4u1) */

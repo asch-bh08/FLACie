@@ -71,6 +71,14 @@ class SimpleViewTest {
             fun top(label: String) = rule.onAllNodes(hasContentDescription(label), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top
             val before = top("Previous")!!
             fun pull() { rule.onRoot().performTouchInput { swipe(Offset(centerX, height * .7f), Offset(centerX, height * .4f), 300) }; frames(90) }
+            // from the song's own line too (1 Jan: it kept the finger, the page stood still and the song jumped to its middle); sideways it still seeks
+            val line = rule.onAllNodes(hasContentDescription("Seek"), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot; val at = app.player.positionMs
+            rule.onRoot().performTouchInput { swipe(line.center, line.center - Offset(0f, height * .3f), 300) }; frames(90)
+            assertTrue("a finger on the song's line moves the page", (top("Previous") ?: -1f) < before - 100f); assertEquals("and leaves the song where it was", at, app.player.positionMs)
+            rule.onRoot().performTouchInput { swipe(Offset(centerX, height * .3f), Offset(centerX, height * .85f), 300) }; frames(90)
+            val back = rule.onAllNodes(hasContentDescription("Seek"), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
+            rule.onRoot().performTouchInput { swipe(back.centerLeft + Offset(20f, 0f), back.center, 300) }; frames(30)
+            assertTrue("sideways it seeks: ${app.player.positionMs}", app.player.positionMs in 75_000L..105_000L)
             pull()
             assertTrue("the page goes up under a finger on the songs", (top("Previous") ?: -1f) < before - 100f)
             // the words leave the finger to the page: a pull that starts on them moves them up with everything else

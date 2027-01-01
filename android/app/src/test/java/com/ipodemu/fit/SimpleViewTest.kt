@@ -63,10 +63,10 @@ class SimpleViewTest {
 
             // 5b3: on a phone the view is one page: a finger on the songs moves the song above them too, and the last part's buttons are reached
             fun top(label: String) = rule.onAllNodes(hasContentDescription(label), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top
-            val before = top("Autoplay when the queue ends")!!
+            val before = top("Previous")!!
             fun pull() { rule.onRoot().performTouchInput { swipe(Offset(centerX, height * .7f), Offset(centerX, height * .4f), 300) }; frames(90) }
             pull()
-            assertTrue("the page goes up under a finger on the songs", (top("Autoplay when the queue ends") ?: -1f) < before - 100f)
+            assertTrue("the page goes up under a finger on the songs", (top("Previous") ?: -1f) < before - 100f)
             repeat(12) { pull() }
             assertTrue("the end of the page is reached", there("Settings") && there("Retro"))
             repeat(14) { rule.onRoot().performTouchInput { swipe(Offset(centerX, height * .4f), Offset(centerX, height * .7f), 300) }; frames(30) }

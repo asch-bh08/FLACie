@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "The page scrolls as one and nothing is cut",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Ten layouts with the switch's place are up to pick from",
+   "web": "docs/picks/simple-np-4.json on the Hub, a0accfe0e",
+   "phone": "docs/picks/simple-np-4.json on the Hub, a0accfe0e"
+  },
+  {
+   "name": "The picked layout is built",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

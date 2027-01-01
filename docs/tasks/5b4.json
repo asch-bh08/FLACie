@@ -13,12 +13,12 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "1909x989, 1536x730, 1366x768, names of one to four lines",
-   "phone": null
+   "phone": "none: the ask is the web's wide window, the phone has no such layout"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "pictures at 1900, 1366 and 390 wide",
-   "phone": null
+   "phone": "none: the ask is the web's wide window, the phone has no such layout"
   }
  ]
 }

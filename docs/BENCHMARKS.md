@@ -591,3 +591,18 @@ The phone's limits in milliseconds follow the release measured beside it, so the
 | 8 on mobile (songs made smaller) | 416 / 535 | 19 / 43 | 161 / 465 | 564 / 770 | 2 |
 
 Good up to 40 listeners at once; at 80 everything takes 1 to 2.5 s (the test stops itself there), and still no song falls behind: the slowest arrived at least as fast as it plays. 1, 2 and 4 on mobile: 353, 549 and 432 ms to start. This is the music server by itself; FLACie's own pages on the real library are not in it.
+
+## FLACie's own server under many users: the stand-in library only (1 January, 4m8)
+`ipodsync/tools/perf/server-users.mjs`: the server built from this code on HS-1 (4 cores), the **mock** music server with 13,000 songs, not the real library and not the live website (no tool here has the website's address or a sign-in for it). One user opens a page or asks what the app asks, and six covers, then waits 1 to 3 s; all users are sign-ins of one test account. Milliseconds, the middle one and the slowest tenth; nothing was refused.
+
+| Users | A page | An answer | A cover | Asked a second | PC processor | FLACie's own, cores | FLACie's memory, MB |
+|---|---|---|---|---|---|---|---|
+| 1 | 41 / 145 | 54 / 230 | 47 / 216 | 3 | 99 % | 0.29 | 253 |
+| 5 | 77 / 513 | 36 / 920 | 69 / 252 | 10 | 100 % | 0.20 | 294 |
+| 10 | 52 / 194 | 26 / 174 | 27 / 114 | 22 | 100 % | 0.18 | 271 |
+| 20 | 109 / 589 | 53 / 452 | 67 / 300 | 42 | 100 % | 0.23 | 319 |
+| 40 | 199 / 1,271 | 92 / 721 | 110 / 392 | 78 | 100 % | 0.36 | 425 |
+| 10, no waiting | 128 / 273 | 54 / 157 | 73 / 187 | 252 | 99 % | 0.83 | 664 |
+| 40, no waiting | 657 / 1,209 | 460 / 940 | 427 / 855 | 187 | 100 % | 0.62 | 839 |
+
+HS-1's processor was full at every step, with one user too: other builds ran beside it, so these times are worse than an idle PC's and the step at 5 is noise from them. Still, 40 users stayed under 1.3 s for the slowest tenth. What gives way first is the processor (FLACie itself got less than one core); its memory grows with users, 0.25 to 0.84 GB. Not measured: the real library and website, songs streamed through FLACie, pressing inside an open page (the live connection), several accounts, an idle PC.

@@ -44,7 +44,8 @@ const setScreen = async (size, density, font) => {
 async function playSomething() {
   let u = await read(); if (barNext(u)) return true;
   for (let i = 0; i < 8; i++) {
-    const p = u.find((x) => /^Play /.test(label(x)) && x.cy > H * .1 && x.cy < H * .8);
+    // (Shuffle of Home's picked list, forty songs: its Play is an endless station with six songs ahead, and Up next then has no Show all, 1 Jan)
+    const p = u.find((x) => label(x) === 'Shuffle' && x.cy > H * .1 && x.cy < H * .85) ?? (i > 2 && u.find((x) => /^Play /.test(label(x)) && x.cy > H * .1 && x.cy < H * .8));
     if (p) { tapNode(p); for (let k = 0; k < 40 && mediaSession().state !== 3; k++) await sleep(300); if (mediaSession().state === 3) break; }
     drag(W / 2, H * .65, W / 2, H * .4); await sleep(1000); u = await read();
   }

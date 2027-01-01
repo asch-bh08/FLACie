@@ -850,6 +850,7 @@ window.flacie = (() => {
   };
   onPlaybackGraph = () => { if ((twin || (actx && actx !== toneCtx)) && !(toneCtx && vizRate > toneCtx.sampleRate + 1)) closeGraph(); };
   const dropTwinNext = () => { if (twinNext) { try { twinNext.pause(); if (twinNext._node) twinNext._node.disconnect(); twinNext.removeAttribute("src"); twinNext.load(); } catch { } twinNext = null; } };
+  window.__flacieTwinNext = () => !!twinNext && twinNext.readyState >= 3;   // (for its test: the next copy is there and can play)
   // a copy plugged into the graphs (an audio element can be plugged in only once, so its plug is kept on the element)
   const plugIn = (el) => { const n = actx.createMediaElementSource(el); n.connect(bus); el._node = n; return el; };
   // the graph started late on each new song (owner, 12 Nov: "…"): its copy only began downloading when the song

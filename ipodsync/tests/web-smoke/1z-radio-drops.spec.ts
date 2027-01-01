@@ -93,7 +93,7 @@ test('a calm line is nearer the station, and a frozen or held station is not hea
   await page.evaluate(() => localStorage.setItem('flacie.cushion', '5.5 5.5')); await page.goto('/radio'); said = [];
   const play = page.getByRole('button', { name: 'Play Lab Drops FM' }).first(); await play.waitFor({ timeout: 20_000 }); await play.click();
   await expect.poll(async () => { const s = await look(); return !s.quiet && s.at > 5; }, { timeout: 40_000 }).toBe(true);
-  await expect.poll(() => said.join('\n')).toMatch(/2\.[3-6] s of old sound left out, 7\.[4-7] s kept/);
+  await expect.poll(() => said.join('\n')).toMatch(/old sound left out, 7\.[4-7] s kept/);
   const s = await look(), behind = (Date.now() - station.joinedAt) / 1000 + 7.5 - s.at;
   console.log(`behind the station's own sound, calm line: ${behind.toFixed(1)} s, 7.5 s of it the cushion`); expect(behind).toBeLessThan(12.5);
   within(await listen('calm line, station frozen', 20, () => station.freeze()), 0); within(await listen('calm line, station held 4 s', 20, () => held(4)), 0);

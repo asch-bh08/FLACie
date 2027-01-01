@@ -128,8 +128,8 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     readonly ConcurrentDictionary<string, List<double>> breaks = new();
     // 1w7: what is known of each browser's line (LiveCushion; a phone sends its own with the address), and when each station last sent nothing for so long that only the whole cushion covers it
     readonly ConcurrentDictionary<string, double> cushions = new(); readonly ConcurrentDictionary<string, DateTime> paused = new();
-    /// <summary>A pause of the station itself from here on is close to what the smallest cushion holds.</summary>
-    const double LongPause = 4.5;
+    /// <summary>A station that paused this long has the whole cushion for a day: each of its freezes can cost a second of what is in hand (LiveFeed.MakeUpSecs), and a few in a row add up.</summary>
+    const double LongPause = LiveCushion.LongSecs;
     public void Cushion(string player, double keep) { if (cushions.Count > 2000) cushions.Clear(); cushions[player] = keep; }
     void Pausing(string id, LiveTape tape) { if (tape.Pauses(DateTime.UtcNow).Any(x => (x.To - x.From).TotalSeconds >= LongPause)) paused[id] = DateTime.UtcNow; }
     public double KeepFor(string id, string player, double? phone, double perSec)

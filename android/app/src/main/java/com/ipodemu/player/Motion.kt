@@ -183,11 +183,8 @@ object QueueKeys {
     }
 }
 
-/** 0 -> 1 as something becomes the chosen one (a tab, a chip), springing; jumps straight there with Animations off. */
-@Composable
-fun chosenAmount(selected: Boolean, label: String = "chosen"): Float = chosenState(selected, label).value
-
-/** [chosenAmount] to be read where it is drawn, so nothing is composed again while it springs (4t4). */
+/** 0 -> 1 as something becomes the chosen one (a tab, a chip), springing; jumps straight there with Animations off. To be read where it is drawn, so nothing is
+ *  composed again while it springs (4t4). */
 @Composable
 fun chosenState(selected: Boolean, label: String = "chosen"): androidx.compose.runtime.State<Float> =
     animateFloatAsState(if (selected) 1f else 0f, if (Tweaks.motion) spring(dampingRatio = 0.7f, stiffness = 500f) else androidx.compose.animation.core.snap(), label = label)

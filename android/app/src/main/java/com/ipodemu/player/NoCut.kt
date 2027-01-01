@@ -124,9 +124,10 @@ private fun smallest(fontScale: Float) = minOf(NoCut.FLOOR, 1f / fontScale)
 
 /** Plain words, never cut: one line shrinks then rolls; [maxLines] over one wraps, steps down once, then takes the lines it needs. */
 @Composable
-fun NoCutText(text: String, modifier: Modifier = Modifier, style: TextStyle, maxLines: Int = 1, onTooLong: (() -> Unit)? = null) {
+fun NoCutText(text: String, modifier: Modifier = Modifier, style: TextStyle, maxLines: Int = 1, onTooLong: (() -> Unit)? = null,
+              /** a colour that moves, read only where the words are drawn */ colour: androidx.compose.ui.graphics.ColorProducer? = null) {
     if (maxLines == 1) {
-        BasicText(text, modifier.noCutLine(text, style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+        BasicText(text, modifier.noCutLine(text, style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, color = colour)
         return
     }
     // (tried again at full size on another screen: a phone unfolded kept the small letters of its narrow side, 24 Dec)
@@ -135,7 +136,7 @@ fun NoCutText(text: String, modifier: Modifier = Modifier, style: TextStyle, max
     var whole by remember(text, room.screenWidthDp, room.fontScale) { mutableFloatStateOf(1f) }
     BasicText(
         text, modifier, style = (if (step >= 1) style.atFloor() else style).let { if (whole < 1f) it.copy(fontSize = it.fontSize * whole, lineHeight = if (it.lineHeight.isSp) it.lineHeight * whole else it.lineHeight) else it },
-        maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip,
+        maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip, color = colour,
         onTextLayout = { r ->
             // (again when it was not enough: Android enlarges small letters more than big ones, so half the size is not half the width)
             val least = smallest(room.fontScale); val fit = if (whole > least) wordFit(r) else 1f

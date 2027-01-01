@@ -237,7 +237,7 @@ window.flacie = (() => {
     };
     img.src = url;
   };
-  let baseVolume = 1, fadeGain = 1, loudGain = 1, xfadeGain = 1, xfadeSecs = 0, xfadeIn = false, xfadeOut = false, xfadeRaf = 0;
+  let baseVolume = 1, fadeGain = 1, loudGain = 1, xfadeGain = 1, xfadeSecs = 0, xfadeIn = false, xfadeOut = false, xfadeRaf = 0, xfadeT = 0;
   // duckGain: the music under the DJ's clip (djPlay, djSay), applied after the rest is capped so the music always goes down by the same share
   let duckGain = 1;
   // "Volume limit" (as on the phone): the volume never goes above this share, whatever the slider says; 1 = off, kept in this browser
@@ -298,12 +298,16 @@ window.flacie = (() => {
   const cosFade = (rem, f) => rem >= f ? 1 : rem <= 0 ? 0 : 0.5 - 0.5 * Math.cos(Math.PI * rem / f);
   const xfadeStep = () => {
     xfadeRaf = 0;
-    if (xfadeSecs <= 0 || audio.paused || !isFinite(audio.duration) || audio.duration <= 0) { if (xfadeGain !== 1) { xfadeGain = 1; applyVol(); } if (xfadeSecs > 0) xfadeRaf = requestAnimationFrame(xfadeStep); return; }
+    if (xfadeSecs <= 0 || audio.paused || !isFinite(audio.duration) || audio.duration <= 0) { if (xfadeGain !== 1) { xfadeGain = 1; applyVol(); } return; }
     const f = Math.min(xfadeSecs, audio.duration / 3);
     const g = Math.min(xfadeIn ? cosFade(audio.currentTime, f) : 1, xfadeOut ? cosFade(audio.duration - audio.currentTime, f) : 1);
-    if (Math.abs(g - xfadeGain) > 0.002) { xfadeGain = g; applyVol(); }
-    xfadeRaf = requestAnimationFrame(xfadeStep);
+    if (Math.abs(g - xfadeGain) > 0.002 || g === 1 && xfadeGain !== 1) { xfadeGain = g; applyVol(); }
+    // every frame only while it fades: it asked for 60 a second all through the song, and while it was paused too (4t4). It looks again just before the end fades
+    const quiet = g < 1 ? 0 : xfadeOut ? (audio.duration - f - audio.currentTime) / (audio.playbackRate || 1) * 1000 - 100 : 1000;
+    if (quiet > 0) xfadeT = setTimeout(xfadeWake, Math.min(quiet, 1000)); else xfadeRaf = requestAnimationFrame(xfadeStep);
   };
+  const xfadeWake = () => { clearTimeout(xfadeT); xfadeT = 0; if (xfadeSecs > 0) xfadeRaf ||= requestAnimationFrame(xfadeStep); };
+  for (const e of ["play", "seeking", "seeked", "durationchange", "ratechange"]) audio.addEventListener(e, xfadeWake);
   try { const v = parseFloat(localStorage.getItem("flacie.volume")); if (v >= 0 && v <= 1) { audio.volume = v; baseVolume = v; } } catch { }
   // a remix preview (Make a version…) plays in its own <audio>, which started at full volume whatever the volume was set to: it is heard at the
   // player's volume instead (Remix studio, "the preview loudness is off", 13 Dec)
@@ -864,7 +868,7 @@ window.flacie = (() => {
   // Once the music itself goes through Web Audio (the EQ or Mega Bass is on), the graphs read that instead, and the twin (a second download) is let go.
   let breathing = true; try { breathing = localStorage.getItem('flacie.vizCover') !== '0'; } catch { }
   const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let npWaveRaf = 0, npWaveBusy = false, waveChain = Promise.resolve(), waveNow = '', pressAt = -1e9;
+  let npWaveRaf = 0, npWaveT = 0, npWaveOff = null, npWaveWake = () => { }, npWaveBusy = false, waveChain = Promise.resolve(), waveNow = '', pressAt = -1e9;
   document.addEventListener('click', () => { pressAt = performance.now(); }, { capture: true, passive: true });
   const waveCache = new Map(), waveAsking = new Map();   // shapes kept for the songs about to play, and the ones being asked for
   let twinNext = null, bus = null, nextFor = "";   // the next song's copy, loaded ahead while the graphs are open; where every copy is plugged in; the next song's address
@@ -2255,7 +2259,7 @@ window.flacie = (() => {
         if (!cv) return;
         const np = cv.closest('.ls, .np'), input = box?.querySelector('input[type=range]');
         let shape = null, last = 0, on = '#e8774f', onAt = -1e9, ctWas = -1, ctAt = 0, lastPlayed = -1, lastKey = '', drag = null;
-        const got = (a) => { if (cv.isConnected && Array.isArray(a) && a.length) { shape = a; lastPlayed = -1; } };
+        const got = (a) => { if (cv.isConnected && Array.isArray(a) && a.length) { shape = a; lastPlayed = -1; npWaveWake(); } };
         if (url) { waveNow = url; const known = waveCache.get(url); if (known) got(known); else flacie.npWaveGet(url).then(got); }
         // a loudly mastered song barely changes level, so its bars are stretched between its own quiet and loud parts (the 3rd and 97th percentiles):
         // the shape always shows where it builds and drops, instead of a ring of equal bars
@@ -2300,7 +2304,7 @@ window.flacie = (() => {
             let best = 0, bd = 1e9; for (let i = 0; i < 400; i++) { const [px, py] = G.walk(i / 400), dd = (px - x) ** 2 + (py - y) ** 2; if (dd < bd) { bd = dd; best = i / 400; } }
             return best;
         };
-        const put = (f, type) => { if (!input) return; drag = f; input.value = String(Math.round(f * Number(input.max || 1))); input.dispatchEvent(new Event(type, { bubbles: true })); lastPlayed = -1; };
+        const put = (f, type) => { if (!input) return; drag = f; input.value = String(Math.round(f * Number(input.max || 1))); input.dispatchEvent(new Event(type, { bubbles: true })); lastPlayed = -1; npWaveWake(); };
         const hook = (el, frac, bars) => {
             if (!el || el.dataset.ring) return; el.dataset.ring = '1'; let ends = null, wide = 0; const give = window.flacieGive;
             el.addEventListener('pointerdown', e => { if (e.target.closest('button') || e.button > 0) return; const f = frac(e); if (f === null) return; el.setPointerCapture(e.pointerId); ends = give.ends(f); wide = el.clientWidth * 3; put(f, 'input'); e.preventDefault(); });
@@ -2351,8 +2355,14 @@ window.flacie = (() => {
             if (on) { breathT += dt; const n = 200, x = Math.min(n - 1, played * n), a = Math.floor(x), l = levelAt(a, n) + (levelAt(Math.min(n - 1, a + 1), n) - levelAt(a, n)) * (x - a); v = (.5 - .5 * Math.cos(breathT * 2 * Math.PI / 3.6)) * (.008 + .016 * Math.min(1, Math.max(0, l))); } else breathT = 0;
             if (Math.abs(v - breathWas) < .0002) return; breathWas = v; cover.style.setProperty('--np-breath', v.toFixed(4));
         };
+        // a paused song's ring stands still: then it only looks again four times a second (its mark), and at once when something about it changes (it asked for 60 frames
+        // a second for as long as the player was open, each reading the page's layout, 4t4)
         const draw = (now) => {
-            npWaveRaf = requestAnimationFrame(draw);
+            npWaveRaf = 0; look(now);
+            if (!document.hidden && drag === null && lastPlayed >= 0 && breathWas <= 0 && flacie.clock()[2]) npWaveT = setTimeout(npWaveWake, 250);
+            else npWaveRaf = requestAnimationFrame(draw);
+        };
+        const look = (now) => {
             const frame = !!(fcv && fcv.offsetParent), key = (frame ? 'f' : 'r') + (frame ? fcv.clientWidth : cv.clientWidth) + '|' + ((frame ? fbox : box)?.dataset.mark ?? '');
             // every frame while the song moves (3e8: at most four a second looked like 2 fps); a paused song draws nothing new
             if (document.hidden) return; last = now;
@@ -2369,7 +2379,11 @@ window.flacie = (() => {
             if (now - onAt > 500) { onAt = now; on = getComputedStyle(np).getPropertyValue('--np-accent').trim() || '#e8774f'; }
             if (frame) drawFrame(played, on, dpr); else if (cv.offsetParent) drawRing(played, on, dpr);
         };
-        npWaveRaf = requestAnimationFrame(draw);
+        npWaveWake = () => { clearTimeout(npWaveT); npWaveT = 0; npWaveRaf ||= requestAnimationFrame(draw); };
+        const wake = npWaveWake, sizes = new ResizeObserver(wake); sizes.observe(cv); if (fcv) sizes.observe(fcv);
+        for (const e of ["play", "seeking"]) audio.addEventListener(e, wake);
+        npWaveOff = () => { sizes.disconnect(); for (const e of ["play", "seeking"]) audio.removeEventListener(e, wake); };
+        wake();
     },
     // nobody has sent this song's shape yet: this browser reads the whole file once (quietly: not a play, behind the song being listened to), decodes it,
     // measures how loud each of 200 slices is (RMS, which follows the ear better than peaks) and sends the bars to the server, which keeps them for
@@ -2450,7 +2464,7 @@ window.flacie = (() => {
             return bars;
         } catch { return null; } finally { npWaveBusy = false; audio.removeEventListener('waiting', stalled); audio.removeEventListener('stalled', stalled); }
     },
-    npWaveStop() { if (npWaveRaf) cancelAnimationFrame(npWaveRaf); npWaveRaf = 0; },
+    npWaveStop() { cancelAnimationFrame(npWaveRaf); clearTimeout(npWaveT); npWaveRaf = npWaveT = 0; npWaveWake = () => { }; npWaveOff?.(); npWaveOff = null; },
     // design I: the whole app wears the colours of the song playing (the menu's highlight, buttons, chips): the cover's colours on the page itself
     appAccent(url) {
         flacie.npAccent(document.documentElement, url);
@@ -3241,7 +3255,7 @@ window.flacie = (() => {
     xfade(secs, fin, fout) {
       if (secs === undefined || secs === null) return xfadeGain;
       xfadeSecs = Math.max(0, Number(secs) || 0); xfadeIn = !!fin; xfadeOut = !!fout;
-      if (xfadeSecs <= 0) { xfadeGain = 1; applyVol(); } else if (!xfadeRaf) xfadeRaf = requestAnimationFrame(xfadeStep);
+      if (xfadeSecs <= 0) { xfadeGain = 1; applyVol(); } else xfadeWake();
       return xfadeGain;
     },
     // the volume limit in percent (100 = off); no argument: the current one
@@ -4638,17 +4652,20 @@ window.flacie.recogniseLive = async (net, tab) => {
   const SPEED = 28, WAIT = 1600;   // px a second; ms still at each end
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
   const rolling = new Map();   // element -> { over, x, dir, until }
-  let raf = 0, last = 0;
+  let raf = 0, last = 0, rest = 0;
+  const ask = () => { clearTimeout(rest); rest = 0; raf ||= requestAnimationFrame(step); };
   const step = (t) => {
+    clearTimeout(rest); rest = 0; let wake = Infinity;
     raf = 0; const dt = last ? Math.min(100, t - last) : 0; last = t;
     for (const [el, s] of rolling) {
       if (!el.isConnected) { rolling.delete(el); continue; }
-      if (t < s.until) continue;
-      s.x += s.dir * SPEED * dt / 1000;
+      if (t < s.until) { wake = Math.min(wake, s.until); continue; }
+      wake = 0; s.x += s.dir * SPEED * dt / 1000;
       if (s.x >= s.over) { s.x = s.over; s.dir = -1; s.until = t + WAIT; } else if (s.x <= 0) { s.x = 0; s.dir = 1; s.until = t + WAIT; }
       el.scrollLeft = s.x;
     }
-    if (rolling.size) raf = requestAnimationFrame(step); else last = 0;
+    // (while they all stand still at an end it waits for the first to go on: no frames for nothing, 4t4)
+    if (!rolling.size) last = 0; else if (wake > t) { last = 0; rest = setTimeout(ask, wake - t); } else raf = requestAnimationFrame(step);
   };
   const look = () => {
     const calm = still();
@@ -4663,7 +4680,7 @@ window.flacie.recogniseLive = async (net, tab) => {
       } else if (over > 1) { if (el.dataset.roll !== "wrap") el.dataset.roll = "wrap"; }
       else if (el.dataset.roll === "on" || (el.dataset.roll === "wrap" && !calm)) { rolling.delete(el); el.scrollLeft = 0; delete el.dataset.roll; }
     }
-    if (rolling.size && !raf) raf = requestAnimationFrame(step);
+    if (rolling.size) ask();
   };
   let timer = 0;
   const soon = () => { if (!timer) timer = setTimeout(() => { timer = 0; look(); }, 250); };

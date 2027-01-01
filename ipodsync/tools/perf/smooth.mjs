@@ -2,6 +2,7 @@
 //   node smooth.mjs --after <publish dir> [--before <publish dir>] [--size 1440x900 | 390x844 | 820x1180] [--rounds 3] [--only "Now Playing" or "stands|dial"] [--shots <dir>] [--top] [--out file.json] [--browser msedge]
 //   --film <dir>     a film of each build's first round, and when every scene began in it (<build>.json): for looking, not for the numbers
 //   --port 8560      when another one runs already (8520 is the usual first port)
+//   --app <dir>      in the Windows app itself: <dir> is its published window program (IpodSync.Maui.exe); each build's server is put in beside it by turns, with its own data, profile and port. Its window opens on this PC's screen, 1400x900
 //   --browser msedge: in Edge, whose engine (WebView2) the Windows app shows its pages in
 // The builds take turns, a browser each, never two at once. On a small PC a round also waits for a web test that runs, and the next web test for the round (1 Jan: beside one a round took twice as long); it stands back 4 s after each, or whoever waits never gets in. Local mock server only. About a minute for one build and one round, twice that on a busy PC.
 //   late      frames the screen should have had while something moved and did not get (the compositor's own count, "cc" in the trace)
@@ -9,7 +10,7 @@
 //   script, style, layout, paint   ms the page's own thread worked (its processor time, so another program on the PC adds nothing); gpu: ms the graphics card's process worked; busy: the longest single piece of work of the page's thread; pc: how busy the whole PC was, %
 //   --rules   --top, and the CSS rules that cost the most (slows the styles down: only for finding them)
 //   --top     the costliest pieces of work of each scene by name, and what moved in the late frames (1000 each), for finding what to repair          --shots  a picture of every scene at rest
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,7 +20,7 @@ import { requireMock } from '../loadtest/require-mock.mjs';
 import { takeTurn } from '../../../squad/board/lib.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('after')]].filter(([, d]) => d)), ROUNDS = +arg('rounds', 3), ONLY = arg('only', ''), SHOTS = arg('shots', ''), RULES = process.argv.includes('--rules'), TOP = RULES || process.argv.includes('--top'), OUT = arg('out', ''), ITEMS = +arg('items', 13000);
-const FILM = arg('film', '');
+const FILM = arg('film', ''), APP = arg('app', '');
 const [W, H] = arg('size', '1440x900').split('x').map(Number), SMALL = W < 1100;   // (a phone's or tablet's screen: its own dots, and a finger)
 const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
 const kids = [], dirs = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clean = () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } }; process.on('exit', clean);
@@ -70,17 +71,29 @@ function read(events, from, to) {
 async function build(which, i) {
   const MP = +arg('port', 8520) + i * 10, WP = MP + 1, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-smooth-')), MOCK = `http://127.0.0.1:${MP}`, web = `http://127.0.0.1:${WP}`; dirs.push(data);
   kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180', '--loud', '1'].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
-  kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIRS[which], stdio: 'ignore', windowsHide: true, env: { ...process.env, ASPNETCORE_URLS: web, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
-    FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
-  await up(web + '/healthz');
+  const env = { ...process.env, ASPNETCORE_URLS: web, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
+    FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' };
+  if (!APP) { kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIRS[which], stdio: 'ignore', windowsHide: true, env })); await up(web + '/healthz'); }
+  // the app starts its own server from the folder beside it: a link to this build's; only what this started is ended again
+  const openApp = async () => {
+    const link = path.join(APP, 'flacie-web'), st = fs.lstatSync(link, { throwIfNoEntry: false }); if (st && !st.isSymbolicLink()) throw new Error(link + ' is a real folder: take it out first'); if (st) fs.rmdirSync(link); fs.symlinkSync(path.resolve(DIRS[which]), link, 'junction');
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-smooth-')), DP = MP + 2; dirs.push(profile);
+    const app = spawn(path.join(APP, 'IpodSync.Maui.exe'), [], { cwd: APP, stdio: 'ignore', env: { ...env, FLACIE_APP_PORT: String(WP), WEBVIEW2_USER_DATA_FOLDER: profile, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${DP} --mute-audio --autoplay-policy=no-user-gesture-required` } });
+    const end = () => spawnSync('taskkill', ['/PID', String(app.pid), '/T', '/F'], { stdio: 'ignore' });
+    try {
+      await up(web + '/healthz'); await up(`http://127.0.0.1:${DP}/json/version`); const browser = await chromium.connectOverCDP(`http://127.0.0.1:${DP}`);
+      let page; for (let i = 0; i < 100 && !(page = browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith(web))); i++) await sleep(100); if (!page) throw new Error('the app shows no page of its server');
+      return { browser, page, end };
+    } catch (e) { end(); throw e; }
+  };
   return async (round) => { const at = {};
     // the full Chromium without a window: it draws on the graphics card as the one with a window does (the small headless shell never does)
-    const browser = await chromium.launch({ channel: arg('browser', 'chromium'), args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist'], ignoreDefaultArgs: ['--disable-gpu'] });
+    const app = APP && await openApp(), browser = app ? app.browser : await chromium.launch({ channel: arg('browser', 'chromium'), args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist'], ignoreDefaultArgs: ['--disable-gpu'] });
     try {
-      const page = await (await browser.newContext({ viewport: { width: W, height: H }, ...(FILM && !round && { recordVideo: { dir: path.join(FILM, which), size: { width: W, height: H } } }), ...(SMALL && { deviceScaleFactor: W < 600 ? 3 : 2, isMobile: true, hasTouch: true }) })).newPage(), cdp = await browser.newBrowserCDPSession(), filmed = Date.now(); page.setDefaultTimeout(15000);
+      const page = app ? app.page : await (await browser.newContext({ viewport: { width: W, height: H }, ...(FILM && !round && { recordVideo: { dir: path.join(FILM, which), size: { width: W, height: H } } }), ...(SMALL && { deviceScaleFactor: W < 600 ? 3 : 2, isMobile: true, hasTouch: true }) })).newPage(), cdp = await browser.newBrowserCDPSession(), filmed = Date.now(); page.setDefaultTimeout(15000);
       await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
       await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
-      if (!round) { const r = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl'); return g ? g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) : 'none'; }); console.log(`${which}: drawn by ${r}`); await page.goto(web + '/songs'); await sleep(9000); }
+      if (!round) { const r = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl'); return g ? g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) : 'none'; }); console.log(`${which}: drawn by ${r}${app ? ', in the app, ' + await page.evaluate(() => `${innerWidth}x${innerHeight}, ${navigator.userAgent.split(' ').pop()}`) : ''}`); await page.goto(web + '/songs'); await sleep(9000); }
       const go = async (p) => { await page.goto(web + p); await page.locator('html[data-live]').waitFor({ state: 'attached' }); for (const w of ['Done', 'Got it']) { const b = page.getByRole('button', { name: w, exact: true }); if (await b.count()) await b.first().click({ timeout: 1000 }).catch(() => { }); } await sleep(1500); };
       const step = async (name, act, ms = 1100) => {
         if (ONLY && !ONLY.split('|').some((o) => name.includes(o))) { await act(); return sleep(ms); }
@@ -123,7 +136,7 @@ async function build(which, i) {
       const sound = page.getByRole('button', { name: 'Sound options' }).first();   // (4t4: the Sound pop-up and its graph with a song on: in Now Playing; a phone has no such button)
       if (await sound.isVisible()) { await step('Sound opens', () => press(sound), 700); await step('Sound open, a song on', async () => { }, 1500); await step('Sound closes', () => page.keyboard.press('Escape'), 700); }
       await step('Now Playing closes', () => page.keyboard.press('Escape'), 1200);
-    } finally { if (FILM && !round) { fs.writeFileSync(path.join(FILM, `${which}.json`), JSON.stringify(at)); for (const c of browser.contexts()) await c.close().catch(() => { }); } await browser.close(); }
+    } finally { if (FILM && !round) { fs.writeFileSync(path.join(FILM, `${which}.json`), JSON.stringify(at)); for (const c of browser.contexts()) await c.close().catch(() => { }); } await browser.close(); if (app) { app.end(); await sleep(1500); } }
   };
 }
 const names = Object.keys(DIRS), b = {}; for (const [i, w] of names.entries()) b[w] = await build(w, i);

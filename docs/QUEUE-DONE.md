@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4x0** [DONE: by a3, d4d53c852, website and beta 149.126] (owner, 28 Dec ~19:17): So: Lyrics timing: each song once, then only new songs, when they are played; never while it slows playing
 - [x] **4w9** [DONE: by a3, d4d53c852, website and beta 149.126] (owner, 28 Dec ~19:14): So: Play took about 10 s: downloads, swaps to lossless and lyrics timing wait while someone plays, swaps refresh Jellyfin once for many, a swapped song plays by its new id at once, each press is logged. Causes measured, in the handoff of 28 Dec 19:20
 - [x] **5a9** [DONE: by a2, d311f9a99, live b126] (owner, 01 Jan ~00:05): So: Liked songs (after 4y7): show the page with liked songs in it on the pictures of web and phone, and check that likes really show there
 - [x] **5b0** [DONE: by a3, c329980c6, on the shared branch, in beta 149.126] (owner, 01 Jan ~01:02): So: The quiet label with source and format (5a8, its look is approved) also in Now Playing and everywhere else such a label stands, and made better there. Web and phone alike

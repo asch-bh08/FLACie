@@ -91,9 +91,10 @@ async function main() {
   const theirs = await waitUi((n) => n.some((x) => /^One More Time/.test(label(x))) && has(n, 'Shuffle'), 30000, 900); step('4-online-album'); check('an online album: its songs carry no word either', !(dump() ?? []).some((x) => /^Streaming$/.test(label(x))));
   if (check('an album that is not in the library opens as an album page', !!theirs, texts().slice(0, 30).join(' | '))) {
     const u = theirs; check('with Share and More', has(u, 'Share') && has(u, 'More')); check('its songs have a heart and their length', u.some((x) => /^(Like|Add to liked)/i.test(label(x))) && u.some((x) => /^\d:\d\d$/.test(label(x))), u.map(label).filter(Boolean).slice(0, 40).join(' | '));
-    // its count is the count of its rows (4x8): each row is a length with the song's name beside it, read from the top to the foot
-    { const rows = new Set(); let said = 0; for (let i = 0; i < 16 && (!said || rows.size < said); i++) { const v = dump() ?? []; said ||= Number(v.map(label).join(' | ').match(/(\d+) songs/)?.[1] ?? 0);
-        for (const t of v.filter((x) => /^\d:\d\d$/.test(label(x)))) { const name = v.filter((x) => x.text && x.x2 <= t.x1 + 4 && Math.abs(x.cy - t.cy) < t.h * 2 && !/^\d+$/.test(x.text)).sort((a, z) => a.cy - z.cy)[0]; if (name) rows.add(name.text); }
+    // its count is the count of its rows (4x8), read from the top to the foot by the album's own song names (by the length beside them two were passed over: one of ten minutes, and one that is a file of ours)
+    { const NAMES = ['One More Time', 'Aerodynamic', 'Digital Love', 'Harder, Better, Faster, Stronger', 'Crescendolls', 'Nightvision', 'Superheroes', 'High Life', 'Something About Us', 'Voyager', 'Veridis Quo', 'Short Circuit', 'Face to Face', 'Too Long'];
+      const rows = new Set(); let said = 0; for (let i = 0; i < 16 && (!said || rows.size < said); i++) { const v = dump() ?? []; said ||= Number(v.map(label).join(' | ').match(/(\d+) songs/)?.[1] ?? 0);
+        for (const x of v) { const name = NAMES.find((n) => x.text === n || x.text?.startsWith(n + ' (')); if (name) rows.add(name); }
         sh('input swipe 540 1600 540 1150 900'); await sleep(900); }
       check('an online album says as many songs as it shows', said > 5 && rows.size === said, `${said} said, ${rows.size} rows: ${[...rows].join(' | ')}`);
       for (let i = 0; i < 10; i++) { sh('input swipe 540 700 540 1900 200', { quiet: true }); await sleep(300); } }

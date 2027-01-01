@@ -1510,6 +1510,7 @@ body.np-open .dj-bar { display: none; }
 .upnext.radio-q .q-row.radio-q-row > .radio-q-logo { flex: 0 0 52px; width: 52px; height: 52px; display: grid; place-items: center; position: relative; border-radius: 12px; overflow: hidden; background: hsl(var(--rt-h, 200) 45% 28%); }
 .upnext.radio-q .radio-q-logo > * { grid-area: 1 / 1; }
 .upnext.radio-q .radio-q-logo img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.upnext.radio-q .radio-q-logo img.radio-q-song { position: relative; z-index: 2; object-fit: cover; }   /* the song on air's cover, over the station's picture */
 .upnext.radio-q .radio-q-initial { color: #fff; font: 800 20px/1 Archivo, system-ui, sans-serif; }
 .upnext.radio-q .q-row.radio-q-row > span:nth-child(2) { flex: 1 1 auto; }
 .upnext.radio-q .radio-q-row b .bar-live { vertical-align: 2px; margin-left: 6px; }

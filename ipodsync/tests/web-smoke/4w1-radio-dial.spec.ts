@@ -116,6 +116,8 @@ test('what the stations play now, and Up next on a station', async ({ page, brow
   // (whichever of its songs is on by now: a slow machine comes too late for the second)
   const bar = them.locator('.player .bar-text'), on = /Velvet (?!1(?!\d))\d+/; await expect(bar).toContainText(on, { timeout: 90_000 });
   await expect.poll(async () => { const now = on.exec(await bar.innerText())?.[0]; return now ? await q.getByTestId('was-song').filter({ hasText: new RegExp(`${now}(?!\\d)`) }).count() : -1; }, { timeout: 60_000 }).toBe(0);   // (on now)
+  // the "On air now" row has the song's cover, as soon as it is known
+  await expect(q.locator('.radio-q-row img.radio-q-song')).toBeVisible({ timeout: 60_000 });
   const ask = them.getByTestId('radio-ask');
   for (const w of [360, 1440]) {
     await them.setViewportSize({ width: w, height: 844 }); await them.waitForTimeout(500); await them.screenshot({ path: `test-results/shots/4l9-was-${w}.png` });

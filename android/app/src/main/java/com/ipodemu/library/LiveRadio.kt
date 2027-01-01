@@ -170,6 +170,10 @@ object LiveRadio {
         return t.copy(title = on.title, artist = on.artist, artKey = own ?: CoverLookup.key(on.artist, "", on.title) ?: t.artKey, origTitle = station)
     }
 
+    /** The cover of the song on air for the station's own row: the one Now Playing shows; null with no song named, and the row keeps the station's picture. */
+    fun songArt(t: Track, on: OnAir?, mine: ((String, String) -> Track?)? = null): String? =
+        if (on == null || on.title.isBlank() || on.artist.isBlank()) null else display(t, on, mine).artKey?.takeIf { it != t.artKey }
+
     /** What is drawn where a live track's cover can't be found: the station's letter on its colour, with its [logo] over it (owner, 17 Dec, 2a2; as the web's Cover). */
     data class StandIn(val name: String, val logo: String)
     private val standIns = object : LinkedHashMap<String, StandIn>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, StandIn>?) = size > 200 }

@@ -2,8 +2,8 @@
  "parts": [
   {
    "name": "A song whose album cannot be found moves to the right album in FLACie, the file untouched",
-   "web": null,
-   "phone": null
+   "web": "AlbumFixPassTests: A_song_moves_only_when_every_catalog_answered",
+   "phone": "SongMovedTest: theAlbumTheServerMovedASongToIsShownHere"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

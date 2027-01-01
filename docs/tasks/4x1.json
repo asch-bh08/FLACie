@@ -8,7 +8,7 @@
   {
    "name": "A pressed song goes before all",
    "web": "ListTurnsTests.A_pressed_song_goes_at_once_and_one_given_up_leaves_the_line",
-   "phone": null
+   "phone": "SongMovedTest: aPressedSongOfAnAlbumBeingFetchedIsToldToFlacieWebToGoFirst"
   },
   {
    "name": "A swapped song plays at once",

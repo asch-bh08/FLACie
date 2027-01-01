@@ -345,8 +345,11 @@ class LyricsProvider(private val app: App) {
             fun told(offset: Long, wrong: Boolean, lines: List<LyricLine>?) = ServerTiming(offset, wrong, lines, o.optBoolean("again"), o.optLong("moved"), !wrong && lines == null && o.optLong("offset") != 0L)
             if (o.optBoolean("made") && arr != null && arr.length() > 0)
                 return told(0L, false, List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } })
-            // words without times: only the times heard by ear are theirs (above), as on the web; an offset has nothing to move (4x2)
-            if (!own.synced) return null
+            // words without times here, while FLACie Web has the song's lines with times and heard them to be right: those, where they are sung (4x2)
+            if (!own.synced) {
+                if (o.optBoolean("wrong") || arr == null || arr.length() == 0) return null
+                return told(0L, false, List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine((it.optLong("t") + o.optLong("offset")).coerceAtLeast(0), it.optString("text")) } })
+            }
             if (o.optBoolean("wrong")) return told(0L, true, null)
             if (arr == null) return null
             val theirs = List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } }

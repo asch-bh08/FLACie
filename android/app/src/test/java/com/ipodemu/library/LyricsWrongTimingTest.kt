@@ -22,9 +22,15 @@ class LyricsWrongTimingTest {
         val kept = LyricsTiming.readTiming(LyricsTiming.writeTiming(x!!, plain.lines), plain.lines)
         org.junit.Assert.assertEquals(2, kept?.lines?.size)
     }
+    /** The phone's copy had no times, FLACie Web's had, and was heard to follow the song: its answer was dropped, and the words stood still (S10, 1 Jan). */
+    @Test fun words_without_times_take_the_servers_own_lines() {
+        val x = said("""{"checked":true,"offset":300,"wrong":false,"lines":[{"t":7000,"text":"Not a broken heart"},{"t":12000,"text":"Let the dream come true"}]}""")
+        val l = LyricsTiming.shown(plain, x, 0L)
+        assertTrue(l.synced); org.junit.Assert.assertEquals(listOf(7300L, 12300L), l.lines.map { it.timeMs })
+    }
     @Test fun nothing_heard_yet_stays_plain() {
         org.junit.Assert.assertNull(said("""{"checked":false,"offset":0,"lines":[]}"""))
-        org.junit.Assert.assertNull(said("""{"checked":true,"offset":300,"wrong":false,"lines":[{"t":7000,"text":"Not a broken heart"}]}"""))
+        org.junit.Assert.assertNull(said("""{"checked":true,"offset":300,"wrong":true,"lines":[{"t":7000,"text":"Not a broken heart"}]}"""))
         assertFalse(LyricsTiming.shown(plain, null, 0L).synced)
     }
 }

@@ -96,3 +96,42 @@ for (const [name, width, height] of [['small', 320, 568], ['phone', 390, 844], [
     await shot('room');
   });
 }
+
+// one short question when the request leaves something open, done on the answer and really there; then taken back. One press of the mic, one talk: what each side
+// said is read from the player's own lines ("You: ...", "DJ: ...")
+for (const [name, width, height] of [['phone', 390, 844], ['pc', 1366, 768]] as const) {
+  test(`it asks once, does what the answer says, and takes it back (${name})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(fakeRecogniser);
+    await page.setViewportSize({ width, height });
+    await signIn(page);
+    await newQueue(page);
+    await page.getByRole('button', { name: 'Open Now Playing' }).click();
+    const play = page.locator('.ls-play'), mic = page.locator(name === 'pc' ? '.ls-tiles [data-testid="dj-mic"]' : '[data-testid="dj-mic"]:visible').last();
+    await expect(play).toHaveAttribute('aria-label', 'Pause', { timeout: 20_000 });
+    await page.evaluate(() => {
+      const w = window as any; w.__talk = [];
+      new MutationObserver(() => { for (const e of document.querySelectorAll('*')) if (!e.children.length && /^(You|DJ): ./.test(e.textContent ?? '') && w.__talk.at(-1) !== e.textContent) w.__talk.push(e.textContent); })
+        .observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    const list = name === 'pc' ? 'Rainy garden' : 'Night bus';
+    const talk = async (...turns: string[]) => {
+      await page.evaluate((t) => { const w = window as any; w.__turns = [...t, '']; w.__said = ''; w.__talk = []; }, turns);
+      await mic.click();
+      await expect.poll(() => page.evaluate((n) => (window as any).__turns.length <= 1 && (window as any).__talk.filter((x: string) => x.startsWith('DJ: ')).length >= n, turns.length), { timeout: 30_000 }).toBe(true);   // (a thing done ends the talk: no listen after it)
+      await expect(mic).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 });
+      const said = await page.evaluate(() => (window as any).__talk as string[]); console.log(name, JSON.stringify(said)); return said.filter((x) => x.startsWith('DJ: '));
+    };
+    const lists = async () => { const p = await page.context().newPage(); await live(p, '/playlists'); const n = await p.getByText(list, { exact: true }).count(); await p.close(); return n; };
+    const added = await talk('add this to a playlist', list);
+    expect(added[0]).toMatch(/^DJ: Which playlist should I add it to\?/);
+    expect(added[1]).toMatch(new RegExp(`^DJ: Added .+ to ${list}\\.`));
+    expect(added.filter((x) => x.includes('?'))).toHaveLength(1);
+    expect(await lists()).toBeGreaterThan(0);
+    await page.screenshot({ path: `test-results/shots/4q8-${name}-asked.png` });
+    const back = await talk('no, undo that');
+    await page.screenshot({ path: `test-results/shots/4q8-${name}-undone.png` });
+    expect(back.at(-1)).toBe(`DJ: ${list} is gone again.`);
+    expect(await lists()).toBe(0);
+  });
+}

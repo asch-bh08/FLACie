@@ -33,7 +33,7 @@ test('The DJ panel in Now Playing and its stand-in have one colour from the pres
   });
   await signIn(page); await page.goto('/songs'); await page.locator('html[data-live]').waitFor({ state: 'attached' });
   await page.locator('.track:has(img[src*="/art/"]) button.track-main').first().click(); await page.getByRole('button', { name: 'Open Now Playing' }).first().click();
-  const dj = page.locator('.np button[aria-haspopup=dialog].ls-dj'), pop = page.locator('.dj-pop:not(.m-ghost)'); await expect(dj).toBeVisible(); await page.waitForTimeout(1500);
+  const dj = page.locator('.np button[aria-haspopup=dialog].ls-dj').filter({ visible: true }).first(), pop = page.locator('.dj-pop:not(.m-ghost)'); await expect(dj).toBeVisible(); await page.waitForTimeout(1500);
   await dj.click(); await expect(pop).toBeVisible(); await page.waitForTimeout(800); await page.keyboard.press('Escape'); await expect(pop).toHaveCount(0); await page.waitForTimeout(500); lag = 150;
   await page.evaluate(() => { const w = window as any; w.__c = []; const look = () => {
     for (const [k, s] of [['soon', '.menu-soon'], ['menu', '.dj-pop:not(.m-ghost)']]) { const e = document.querySelector(s); if (e) w.__c.push([k, getComputedStyle(e).backgroundColor]); } requestAnimationFrame(look); }; look(); });

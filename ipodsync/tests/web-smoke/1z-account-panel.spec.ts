@@ -44,7 +44,7 @@ test('the shortcuts are whole in one row on every screen, and each opens its pag
     await page.setViewportSize({ width: w, height: h }); await page.goto('/'); await page.waitForLoadState('load'); await page.waitForTimeout(800);
     if (big) await page.addStyleTag({ content: 'html { font-size: 130% !important; }' });
     await page.locator('.avatar-btn').click(); await expect(menu).toBeVisible();
-    await menu.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished.catch(() => { }))));
+    await menu.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => { }))));
     const t = await quick.evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(), s = e.querySelector('span')!; return { y: r.y, l: r.left, r: r.right, h: r.height, whole: s.scrollWidth <= s.clientWidth + 1 && s.getClientRects().length === 1 }; }));
     const at = `${w}x${h}${big ? ' big text' : ''}: ${JSON.stringify(t)}`;
     expect(t.length, at).toBe(3); expect(Math.max(...t.map((x) => x.y)) - Math.min(...t.map((x) => x.y)), at).toBeLessThan(1);   // (rounded first, one row at 125.5 was 125 beside 126)

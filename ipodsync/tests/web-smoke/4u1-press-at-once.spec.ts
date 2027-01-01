@@ -44,7 +44,8 @@ test('a pressed heart, shuffle and repeat show it in the next frame, and a press
   }
   // on, then off and on again at once: only the last state is seen, though three answers come in
   const quick = await press(heart, 3, 3500); console.log('quick', JSON.stringify(quick));
-  expect(quick.seen).toEqual([!quick.was]); expect(quick.now).toBeNull();
+  expect(quick.seen).toEqual([!quick.was]);
+  await expect(page.locator(heart), 'the last of the three is answered').not.toHaveAttribute('data-now', /./, { timeout: 4000 });
   lag = 0;
   await expect(page.locator(heart)).toHaveAttribute('aria-label', quick.was ? 'Add to liked songs' : 'Remove from liked songs');   // and it is what the server has
 

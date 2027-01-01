@@ -28,7 +28,7 @@
 {"id":"q27","group":"reference","now":"Creep","before":["Dreams"],"turns":[{"say":"what was that song before this one","want":["says=Dreams","same"]},{"say":"put it in gym","want":["list:Gym=+Dreams"]}]},
 {"id":"q28","group":"reference","now":"Creep","turns":[{"say":"put sunrise on after this","want":["now=Creep","next=Sunrise"]},{"say":"and the other norah jones one after it","want":["now=Creep","next=Sunrise|Those Sweet Words"]}]},
 {"id":"q29","group":"negation","now":"Creep","next":["Levels"],"turns":[{"say":"i don't want to hear this","want":["now=Levels"]}]},
-{"id":"q30","group":"negation","now":null,"turns":[{"say":"play radiohead but i don't want creep","want":["by=Radiohead","now!=Creep"]}]},
+{"id":"q30","group":"negation","now":null,"turns":[{"say":"play radiohead but i don't want creep","want":["by=Radiohead","gone=Creep"]}]},
 {"id":"q31","group":"negation","now":"Creep","next":["Levels"],"turns":[{"say":"don't stop the music","want":["playing","now=Creep"]}]},
 {"id":"q32","group":"negation","now":"Creep","turns":[{"say":"never mind the volume, just play levels","want":["now=Levels"]}]},
 {"id":"q33","group":"quantity","now":"Creep","turns":[{"say":"ten percent louder","want":["vol>"]}]},

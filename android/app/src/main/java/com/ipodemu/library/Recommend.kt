@@ -193,7 +193,7 @@ object HomeShelves {
         // "Similar to": the artist you favour most, then other artists' songs that go with theirs
         val topArtist = songs.filter { taste(it) > 0 }.groupBy { primaryArtist(it.artist) }.filterKeys { !noNameArtist(it) }.maxByOrNull { e -> e.value.sumOf { taste(it) } }
         if (topArtist != null) {
-            val sim = spread(similarTo(songs, topArtist.key, day, PlayedTogether(log, nowMs)::artists).sortedBy(shown::has), 2, 14) { taste(it).toDouble() }
+            val sim = spread(similarTo(songs, topArtist.key, day, PlayedTogether(log, nowMs)::artists).sortedBy(shown::has), 2, 14, plays = { taste(it).toDouble() })
             if (sim.size >= 6) out.add(HomeShelf("similar", "Similar to ${topArtist.value.first().artist}", "Same sound, other artists", sim))
         }
         val albums = lib.albums().filter { it.tracks.size >= 3 }.map { it to it.tracks.sumOf { t -> taste(t) } / it.tracks.size }

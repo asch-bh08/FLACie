@@ -3,7 +3,7 @@
 // before it still plays, its row having been on the screen for a while, on Wi-Fi and on mobile data (which is paid for: there only the link is found ahead).
 //   node squad/test/check.mjs --walk "page-android.mjs --run service-starts-android.mjs --old v1.0.0-b149.118"      this code next to a release
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, label, tapAt, tapNode, typeText, key, onScreen, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, label, tapAt, tapNode, typeText, key, onScreen, waitUi, shot } from './adbui.mjs';
 import { signIn, seedProfile, dismissGuide, dumpSure, tapNav } from './signin-android.mjs';
 import { requireMock } from './require-mock.mjs'; import { freePort } from './radio-lab.mjs'; import { mid } from './service-lab.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; }; setAdb(arg('adb', '')); requireEmulator();
@@ -49,4 +49,11 @@ for (const [name, delay, kbps, wifi] of [['Wi-Fi, 40 ms', 40, 50000, true], ['Wi
   key('KEYCODE_MEDIA_PAUSE'); check(`${name}: a service's song is heard`, got.length >= 3, `${got.length}`);
   for (const s of ['link', 'app asks', 'line opens', 'server answers', 'first bytes', 'decoder', 'player ready', 'sound']) { const l = got.map((g) => g[s]); if (mid(l) != null) console.log(`NUMBER ${name}, ${s} | ${mid(l)} ms | ${l.map((x) => x ?? '-').join(' ')}`); }
 }
+// what a streamed song's label says (5c7), pictured: in a list the word alone, in Now Playing the codec and the rate really sent (the finder promised "MP3 96k" whatever the sound is)
+const SHOTS = arg('shots', 'C:/wt/android-shots/service-starts'); fs.mkdirSync(SHOTS, { recursive: true });
+const pic = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } }, words = async () => (await dumpSure()).map(label).filter(Boolean);
+await line(40, 50000); sh('svc data enable; svc wifi enable', { quiet: true }); await sleep(6000); key('KEYCODE_MEDIA_PLAY'); await sleep(2000); pic('label-1-list'); console.log(`SCREEN list: ${(await words()).join(' | ').slice(0, 900)}`);
+{ const bar = (await dumpSure()).filter((x) => /Open Now Playing/.test(label(x))).pop(); if (bar) tapAt(Math.round(bar.x1 + bar.w * .3), Math.round(bar.cy - bar.h * .28)); await sleep(12000); pic('label-2-player');
+  const said = (await words()).join(' | '); console.log(`SCREEN player: ${said.slice(0, 900)}`); check('Now Playing says Streaming with the codec and rate', /Streaming.*\b(MP3|AAC|OPUS|FLAC) \d+ kbps/.test(said));
+  const to = (await dumpSure()).find((x) => label(x) === 'Simple view'); if (to) { tapNode(to); await sleep(3000); pic('label-3-simple'); sh('input swipe 540 1900 540 700 600', { quiet: true }); await sleep(2000); pic('label-4-simple-upnext'); } }
 process.exit(bad ? 1 : 0);

@@ -36,7 +36,7 @@ async function main() {
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
 
   // 2. the station directory and the stations themselves: the web specs' own
-  kids.push(spawn('node', [path.join(here, '..', '..', 'tests', 'web-smoke', 'mock-jellyfin.mjs')], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, PORT: String(DIR) } }));
+  kids.push(spawn('node', [path.join(here, '..', '..', 'tests', 'web-smoke', 'mock-jellyfin.mjs')], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, PORT: String(DIR), LAB_LONG_NAME: 'The Music Machine 2' } }));
   // (25 Dec: near the end every station refused its connection, and nothing said why: its last words are kept, and that it stopped)
   const dirLog = [], dir = kids.at(-1); for (const s of [dir.stdout, dir.stderr]) s.on('data', (d) => dirLog.push(String(d))); dir.on('exit', (code, sig) => dirLog.push(`STOPPED: ${code ?? sig}`));
   if (!await waitOk(`http://127.0.0.1:${DIR}/System/Info/Public`)) throw new Error('the station directory did not start');
@@ -167,6 +167,8 @@ async function main() {
   const dialSeen = (x) => /^Station up: /.test(label(x)) && x.cx > 0 && x.cx < 1080 && x.cy > 0 && x.cy < 2300 && x.w > 40;   // (one's page waits beside or under the cover's, out of sight: that is no dial on it, 27 Dec)
   // Up next: the small dial at its top, and none on the page with the cover (4s2)
   await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); check("the cover's page has no dial", !!ui && !ui.some(dialSeen), JSON.stringify(ui?.find((x) => /^Station up: /.test(label(x))) ?? null));
+  // 5b9: a station in the Simple view, pictured (no moving meter between its name and the buttons)
+  { const s = find(dump(), 'Simple view'); if (s) tapNode(s); await sleep(3000); pic('7-player-simple'); const full = find(dump() ?? [], 'Full view'); check("a station's Simple view opens", !!full); if (full) tapNode(full); await sleep(2500); }
   const upNext = async () => { const tip = (dump() ?? []).find((x) => /^Swipe sideways/.test(label(x))); if (tip) { tapNode(tip); await sleep(900); } let line = (dump() ?? []).filter((x) => /^UP NEXT/.test(label(x))).pop();
     if (!line) { const more = find(dump(), 'More'); if (more) { tapNode(more); await sleep(1500); } line = (dump() ?? []).find((x) => /^Up next$/.test(label(x)));
       // (a station of your own library has no line with what comes, and there Up next is a step further in, under Player options; 28 Dec)

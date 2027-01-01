@@ -340,6 +340,8 @@ http
       if (name === 'many') return json(res, 200, Array.from({ length: 40 }, (_, i) => st('lab-many-' + i, `Lab Many ${i + 1}`, 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop', 40 - i)));
       // a song, adverts, the word that they are over with no song named after it, adverts again, a song (4m4); only for whoever searches it
       if (name === 'lab stop') return json(res, 200, [st('lab-gb-stop', 'Lab Stop UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 1)]);
+      // one preset with a long name, for a phone walk's picture of the keys (5c1); nobody else sets it
+      if (process.env.LAB_LONG_NAME) all = all.map((x) => x.stationuuid === 'lab-gb-2' ? { ...x, name: process.env.LAB_LONG_NAME } : x);
       if (cc) all = all.filter((x) => x.countrycode === cc);
       if (tag) all = all.filter((x) => x.tags.split(',').includes(tag));
       if ('lab wave'.includes(name) && name.length > 5) all = [...all, ...Array.from({ length: 40 }, (_, i) => st('lab-wave-' + i, `Lab Wave ${i + 1}`, 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop', 60 - i))];   // more than one page of them (1f5)

@@ -8,6 +8,7 @@ import com.ipodemu.App
 import com.ipodemu.library.AudioFacts
 import com.ipodemu.library.Track
 import com.ipodemu.library.TrackSource
+import com.ipodemu.library.fileKey
 import com.ipodemu.player.BareScreen
 import com.ipodemu.player.FitHooks
 import com.ipodemu.player.NpView
@@ -32,7 +33,8 @@ class QualityLabelTest {
     @get:Rule val rule = createEmptyComposeRule()
 
     @Config(qualifiers = "w360dp-h780dp-xhdpi") @Test fun usual() = look("usual", 1f)
-    @Config(qualifiers = "w320dp-h640dp-xhdpi") @Test fun smallBigText() = look("small-big-text", 1.3f)
+    // (on 320 x 640 with big letters the room rule leaves the label out)
+    @Config(qualifiers = "w360dp-h780dp-xhdpi") @Test fun bigText() = look("big-text", 1.3f)
 
     private fun look(name: String, font: Float) {
         RuntimeEnvironment.setFontScale(font)
@@ -40,7 +42,7 @@ class QualityLabelTest {
         app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true; app.ui.setLogin("account"); NpView.set(app.prefs, false)
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         fun song(id: String, title: String, from: TrackSource) = Track(path = if (from == TrackSource.CLOUD) "https://example.org/$id.flac" else "jellyfin:item/$id", title = title, artist = "Artist", album = "Album",
-            albumArtist = "Artist", genre = "House", trackNo = 1, discNo = 1, durationMs = 180_000L, year = 2010, isMusic = true, artKey = "q", mtime = 1_700_000_000_000L, size = 1_000_000L, source = from)
+            albumArtist = "Artist", genre = "House", trackNo = 1, discNo = 1, durationMs = 180_000L, year = 2010, isMusic = true, artKey = "q", mtime = 1_700_000_000_000L, size = 1_000_000L, source = from, filePath = "/media/music/Artist/Album/$id.flac")
         val songs = listOf(song("q1", "Plain", TrackSource.JELLYFIN), song("q2", "Better", TrackSource.JELLYFIN), song("q3", "Away", TrackSource.CLOUD))
         val asked = listOf("FLAC", "Hi-Res", "Streaming")
         AudioFacts.putJellyfin(mapOf(songs[0].fileKey!! to AudioFacts.Fact("flac", 44100, 16, 900), songs[1].fileKey!! to AudioFacts.Fact("flac", 96000, 24, 2900)))

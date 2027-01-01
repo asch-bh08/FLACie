@@ -32,6 +32,13 @@ class LibLookTest {
         assertTrue(LeadLook.of(412f - 56f, 1.3f).beside); assertTrue(!LeadLook.of(360f - 56f, 2f).beside)
     }
 
+    /** 5a7: on a wide window the card is as high as the two rows beside it; big letters leave room for fewer songs, never for half a one. */
+    @Test fun theBigOnesSongsStandInItWhole() {
+        for (w in listOf(308f, 900f)) { val s = LibLook.small(1280f)
+            assertTrue(LeadLook.of(w - 24f, 1f, LibLook.leadHeight(s, 1f) - 24f).next >= 2)
+            assertTrue(LeadLook.of(w - 24f, 2f, LibLook.leadHeight(s, 2f) - 24f).next < LeadLook.of(w - 24f, 1f).next) }
+    }
+
     @Test fun bigTextGetsItsRoom() = assertTrue(LibLook.cell(86f, 1.3f) - 86f >= 1.3f * 40f)
 
     @Test fun noCoverTwiceWhileThereIsAnother() {

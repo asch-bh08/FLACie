@@ -182,7 +182,9 @@ test.describe.serial('talk to the DJ', () => {
     await signIn(page);
     await live(page, '/songs');
     const add = page.locator('.track button[aria-label="Add to liked songs"]');
-    for (let i = 0; i < 6 && await add.count(); i++) { await add.first().click(); await page.waitForTimeout(250); }
+    const liked = page.locator('.track button[aria-label="Remove from liked songs"]');
+    // (each heart is seen on before the next: on a busy PC the same one was pressed twice, on and off, and four likes are no station)
+    for (let n = await liked.count(); n < 6; n++) { await add.first().click(); await expect(liked).toHaveCount(n + 1); }
     const mic = page.locator('.top-search [data-testid="dj-mic"]');
     await page.evaluate(() => { (window as any).__said = 'create a live radio station called Sunday Best with my favourite songs'; });
     await mic.click();

@@ -7,8 +7,8 @@
   },
   {
    "name": "Told when a disk freezes, turns read-only, fills up or gives errors",
-   "web": null,
-   "phone": null
+   "web": "a real Linux disk filled, frozen and broken on GitHub: each told once in 2 to 5 min, its end once, on a pretend phone (run 53127515001). NOT INSTALLED yet: waits for the owner",
+   "phone": "none: a server job; the phone only receives the message"
   },
   {
    "name": "The watcher runs on another machine",
@@ -17,13 +17,13 @@
   },
   {
    "name": "The alert is sent by another machine too",
-   "web": null,
-   "phone": null
+   "web": "pair.test: server and its own sender down, the one elsewhere tells; also with this machine's name lookup dead. Pretend phone. NOT INSTALLED yet: waits for the owner",
+   "phone": "none: a server job; the phone only receives the message"
   },
   {
    "name": "A disk's own failing health score is told",
-   "web": null,
-   "phone": null
+   "web": "run 53127515001 with a made-up failing score from a stand-in smartctl: told after 3 s, end told once; disks.test: real kinds of scores. NOT INSTALLED yet: waits for the owner",
+   "phone": "none: a server job; the phone only receives the message"
   },
   {
    "name": "A safe pretend outage proves it",
@@ -47,13 +47,13 @@
   },
   {
    "name": "As good as the best app at this one thing: name the app, what it does better, and what closed the gap",
-   "web": null,
-   "phone": null
+   "web": "Uptime Kuma, by its guides only: better at history pages and many senders, but silent when it dies itself; closed by the second watcher. One message per outage and a reminder, as there",
+   "phone": "none: a server job; the phone only receives the message"
   },
   {
    "name": "One step better than asked, inside this task (a new look goes to a pick)",
-   "web": null,
-   "phone": null
+   "web": "a second watcher tells when the first dies and takes over, nothing twice: pair.test, also the real programs with the first killed; sign of life. NOT INSTALLED yet: waits for the owner",
+   "phone": "none: a server job; the phone only receives the message"
   },
   {
    "name": "Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed",

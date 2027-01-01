@@ -502,11 +502,7 @@
                 else if (Player.AdvertsOn is not null) { <button type="button" class="badge ls-chip says stays" @onclick="Player.AskCover" title="Play a song instead"><Icon Name="radio" Size="16" Weight="2.2" /><span>Ad break</span><b>Play a song</b></button> }
                 @if (!LiveRadio.IsLive(t)) { @if (Player.BreakOn is null && Player.AdvertsOn is null) { @QualityChip(t) } <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" Class="np-dl" /> }
             </div>
-            @if (LiveRadio.IsLive(t))
-            {
-                <p class="ls-onair @(Player.Playing ? "" : "off")" data-testid="np-onair"><span class="dab-meter" aria-hidden="true">@for (var k = 0; k < 14; k++) { <i style="--t:@((k * 37 % 11 + 4) / 15.0 is var v ? v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "");--d:@((280 + k * 7 % 6 * 90).ToString())ms"></i> }</span></p>
-            }
-            else
+            @if (!LiveRadio.IsLive(t))
             {
                 <div class="np-s-seek">
                     <button type="button" class="time-restart" aria-label="Back to the start of the song" title="Back to the start" @onclick="() => Player.Seek(0)">@Time(Player.Position)</button>
@@ -602,7 +598,7 @@
                                 var fi = shownInfo is { Format.Length: > 0 } ? shownInfo : null; var away = t.Source == TrackSource.Cloud; var from = away ? "Streaming" : "Playing from " + SourceLabel.Short(t.Source);
                                 if (away || fi is not null || t.Source == TrackSource.Jellyfin)
                                 {
-                                    <span class="badge ls-chip two @(away ? "cloud" : "fmt") @(away ? "" : fi is { HiRes: true } ? "hires" : fi is { Lossless: true } ? "lossless" : "")"><i class="s-lb-i ls-from @(away ? "cloud" : t.Source == TrackSource.Jellyfin ? "jf" : "nas")" role="img" aria-label="@from" title="@from"></i>@if (away) { <span class="ls-chip-main">@StreamLabel.Of(t)</span> }@if (fi is not null && !StreamLabel.IsStream(t)) { @if (!away) { <span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span> } @if (fi.Sampling.Length > 0 || away) { <span class="ls-chip-dim">@(away ? (fi.HiRes ? "Hi-Res" : fi.Format) : fi.Sampling)</span> } }</span>
+                                    <span class="badge ls-chip two @(away ? "cloud" : "fmt") @(away ? "" : fi is { HiRes: true } ? "hires" : fi is { Lossless: true } ? "lossless" : "")"><i class="s-lb-i ls-from @(away ? "cloud" : t.Source == TrackSource.Jellyfin ? "jf" : "nas")" role="img" aria-label="@from" title="@from"></i>@if (away) { <span class="ls-chip-main">Streaming</span> @if (StreamLabel.Facts(t, fi) is { Length: > 0 } sf) { <span class="ls-chip-dim">@sf</span> } } else if (fi is not null) { <span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span> @if (fi.Sampling.Length > 0) { <span class="ls-chip-dim">@fi.Sampling</span> } }</span>
                                 }
     }</text>;
 

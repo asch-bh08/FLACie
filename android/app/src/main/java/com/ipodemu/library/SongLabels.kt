@@ -2,12 +2,12 @@ package com.ipodemu.library
 
 /**
  * A song's one label (4u6): where it plays from (the mark in front) and its quality, or for a song that is not in the library its state.
- * [kind] is the colour (hires, lossless, lossy, cloud, dl), [mark] the sign in front (jf, nas, phone, cloud, dl), [more] what only a wide row adds.
+ * [kind] is the colour (hires, lossless, lossy, cloud, dl), [mark] the sign in front (jf, nas, phone, cloud, dl).
  */
-data class SongLabel(val kind: String, val mark: String, val word: String, val more: String = "") {
+data class SongLabel(val kind: String, val mark: String, val word: String) {
     /** What TalkBack reads, as the web's. */
     val spoken: String get() = when (mark) { "jf" -> "Jellyfin"; "nas" -> "Server"; "phone" -> "On this phone"; "dl" -> "Download"; else -> "Online" } +
-        (if (word.isEmpty()) "" else ", $word") + (if (more.isEmpty()) "" else " $more")
+        (if (word.isEmpty()) "" else ", $word")
 }
 
 /** What that label says, the one rule for every list on the phone (the web's: SongLabels.cs, tested the same way). */
@@ -19,7 +19,7 @@ object SongLabels {
      * [kept]: the song is on this phone for listening without signal: the phone with its tick stands where the source's mark would (4z4).
      */
     fun of(
-        source: TrackSource, quality: String, hiRes: Boolean = false, lossless: Boolean = true, stream: Boolean = false, streamQuality: String = "",
+        source: TrackSource, quality: String, hiRes: Boolean = false, lossless: Boolean = true, stream: Boolean = false,
         running: String? = null, heard: String? = null, album: Boolean = false, plain: Boolean = false, kept: Boolean = false,
     ): SongLabel? {
         val kind = if (hiRes) "hires" else if (lossless || quality.isEmpty()) "lossless" else "lossy"
@@ -28,7 +28,7 @@ object SongLabels {
         if (source == TrackSource.CLOUD || stream) {
             if (running != null && !plain) return SongLabel("dl", "dl", percent(running)?.let { "$it %" } ?: "Downloading")
             if (stream && album && heard == null) return null
-            if (stream || !album && !plain) return SongLabel("cloud", "cloud", SourceLabel.NEW_DOWNLOAD, if (stream) heard ?: streamQuality else quality)
+            if (stream || !album && !plain) return SongLabel("cloud", "cloud", SourceLabel.NEW_DOWNLOAD)   // (the word alone: what streams is said in Now Playing, 5c7)
             // a file just in: it is on the server, and looks like the songs round it
             return if (quality.isEmpty()) null else SongLabel(kind, "nas", quality)
         }

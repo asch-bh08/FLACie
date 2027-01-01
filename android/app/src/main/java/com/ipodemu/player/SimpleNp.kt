@@ -279,8 +279,7 @@ private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePale
             if (small) heart()
             SquareButton("More options", { openTrackSheet(app, nav, t) }) { GlyphIcon(Glyph.MORE, Modifier.size(24.dp), Ink) }
         }
-        if (live) DabMeter(snap.playing, Modifier.widthIn(max = 140.dp).fillMaxWidth().height(20.dp), if (snap.playing) LiveRed else Color(0xFFC4BDB3), bars = 14)
-        else SleeveSeekLine(pos, dur, p, Modifier.widthIn(max = 520.dp).padding(horizontal = 8.dp), inScroll = true)
+        if (!live) SleeveSeekLine(pos, dur, p, Modifier.widthIn(max = 520.dp).padding(horizontal = 8.dp), inScroll = true)
         SleeveControls(snap, p, Modifier.padding(horizontal = if (small) 0.dp else 8.dp), big = !small, jumps = !live)
         if (snap.repeat == RepeatCycle.ONE) SleeveRepeatLine(t)
     }

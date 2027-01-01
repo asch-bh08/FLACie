@@ -39,7 +39,7 @@ test('the artist has its own line, the quality its own chip under it', async ({ 
     await expect(chips.locator('svg'), at).toHaveCount(0);
     const artist = (await page.locator('.ls-names .ls-artist').boundingBox())!, chip = (await chips.boundingBox())!, mark = (await from.boundingBox())!, heart = await page.locator('.ls-title .ls-heart').boundingBox();   // (on a PC the heart is in the bottom bar)
     expect(Math.abs(mark.y + mark.height / 2 - chip.y - chip.height / 2), `${at}: the mark is level with the quality`).toBeLessThanOrEqual(2);
-    expect(Math.abs(mark.height - chip.height), `${at}: as tall as the chip`).toBeLessThanOrEqual(3);
+    expect(Math.abs(mark.height - chip.height), `${at}: fills the chip (its box stands a little round it, 5c6)`).toBeLessThanOrEqual(8);
     expect(mark.x + mark.width, `${at}: the mark is on the screen`).toBeLessThanOrEqual(width);
     expect(chip.y, `${at}: the chip is under the artist`).toBeGreaterThanOrEqual(artist.y + artist.height - 1);
     expect(chip.x + chip.width, `${at}: on the screen`).toBeLessThanOrEqual(width);
@@ -48,13 +48,13 @@ test('the artist has its own line, the quality its own chip under it', async ({ 
     // and still whole where letters are drawn a little wider (this computer's are the narrowest): 3 % more
     expect(await chips.evaluate((e) => { const f = parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = `${f * 1.03}px`; const ok = e.scrollWidth <= e.clientWidth + 1; e.style.fontSize = ''; return ok; }), `${at}: whole with wider letters`).toBe(true);
   }
-  // the quiet label (5b0): no box on any cover's tone, its mark and its words in one colour
+  // the label (5b0, 5c6): one box of its own colour on any cover's tone, its mark and its words in one colour
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const tone of ['rgb(36, 82, 90)', 'rgb(96, 34, 34)', 'rgb(50, 50, 56)']) for (const hires of [true, false]) {
     const look = () => page.locator('.ls-chips > .fmt').evaluate((e, [t, h]) => {
       e.classList.toggle('hires', h as boolean); (e as HTMLElement).style.setProperty('--tone', t as string); const s = getComputedStyle(e), sign = getComputedStyle(e.querySelector('.ls-from')!, '::before').backgroundColor;
-      return `${s.backgroundColor}${s.boxShadow === 'none' ? '' : ' with a glow'}, mark ${sign === s.color ? 'as its words' : sign}, ${s.color === 'rgb(255, 200, 87)' ? 'gold' : 'not gold'}`;
+      return `${s.backgroundColor === 'rgba(0, 0, 0, 0)' ? 'no box' : 'a box'}${s.boxShadow === 'none' ? '' : ' with a glow'}, mark ${sign === s.color ? 'as its words' : sign}, ${s.color === 'rgb(255, 200, 87)' ? 'gold' : 'not gold'}`;
     }, [tone, hires]);
-    await expect.poll(look, { message: tone, timeout: 5000 }).toBe(`rgba(0, 0, 0, 0), mark as its words, ${hires ? 'gold' : 'not gold'}`);   // (its colours fade over)
+    await expect.poll(look, { message: tone, timeout: 5000 }).toBe(`a box, mark as its words, ${hires ? 'gold' : 'not gold'}`);   // (its colours fade over)
   }
 });

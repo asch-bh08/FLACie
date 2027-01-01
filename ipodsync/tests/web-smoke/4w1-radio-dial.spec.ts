@@ -44,8 +44,9 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 700]] as const) {
     await expect(dab.locator('.dab-air > i')).toBeVisible();
     if (await dab.locator('.dab-pill').count()) await expect(dab.locator('.dab-pill').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');   // (the quality is words without a box, as on a song: 5b0)
     await expect(dab.locator('.dab-meter > i').first()).toHaveCSS('animation-name', 'dab-meter');
-    // the dots are drawn
-    expect(await dab.locator('.dab-ticker canvas').evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(100);
+    // the words in plain letters, whole (5c0); each key says its station (5c1)
+    await expect(dab.locator('.dab-ticker canvas')).toHaveCount(0); await expect(dab.locator('.dab-ticker')).toBeVisible();
+    for (const k of await keys.locator('span:last-child').all()) await expect(k).not.toHaveText(/^\d*$/);
     // up, down, the arrow keys
     await dab.getByRole('button', { name: /^Station up/ }).click(); await expect(dab).toHaveAttribute('data-station', ids[2], { timeout: 15_000 });
     await screen.focus(); await page.keyboard.press('ArrowLeft'); await expect(dab).toHaveAttribute('data-station', ids[1], { timeout: 15_000 });

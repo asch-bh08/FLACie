@@ -42,8 +42,8 @@ class TapToEarTest {
 
     @Test fun badgeNamesTheRealStream() {
         val t = TapToEar.track("https://w", "Sia", "Chandelier", "", 216_000)
-        assertEquals("Streaming", TapToEar.label(t))
+        assertEquals("", TapToEar.facts(t)); assertEquals("FLAC 900 kbps", TapToEar.facts(t, "FLAC", 900))
         TapToEar.remember(t, TapToEar.parseInfo("""{"source":"youtube","format":"AAC","bitrate":131,"durationSec":216}""")!!)
-        assertEquals("Streaming · YouTube · AAC 131k", TapToEar.label(t))
+        assertEquals("AAC 131 kbps", TapToEar.facts(t))
     }
 }

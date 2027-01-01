@@ -69,9 +69,11 @@ class HeartsMirrorTest {
     }
 
     private fun pause() { val end = System.currentTimeMillis() + 800; while (System.currentTimeMillis() < end) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10) } }
+    /** Signing in connects the server, which starts its list of songs anew: put in before that, the songs were gone again when it came later, and no heart was ever asked for (1 Jan). */
+    private fun songs() { if (app.library.jellyfinTracks.isEmpty()) app.library.fitShow((1..6).map { song(it) }) }
     private fun until(done: () -> Boolean) {
         val end = System.currentTimeMillis() + 30_000
-        while (!done() && System.currentTimeMillis() < end) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10) }
+        while (!done() && System.currentTimeMillis() < end) { shadowOf(Looper.getMainLooper()).idle(); songs(); Thread.sleep(10) }
         assertTrue("nothing in 30 s; hearts ${server.hearts.keys.map { it.takeLast(1) }}, asked: ${server.asked.takeLast(12).map { it.take(140) }}", done())
     }
 

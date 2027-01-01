@@ -1,5 +1,5 @@
 // Every button of the phone's main pages pressed on the last release and on this build, on one emulator, and timed: slower is red (4u2, the round before a release).
-//   node squad/test/check.mjs --walk "presses-android.mjs --part one" "presses-android.mjs --part two" "presses-android.mjs --part three" --no-wait
+//   node squad/test/check.mjs --walk "presses-android.mjs --part one" "presses-android.mjs --part two" "presses-android.mjs --part three" "presses-android.mjs --part four" --no-wait
 // How: the release, then this build, each signed in to the same stand-in server; every button three times. The time is Android's own (when the finger came down, when the
 // app's next picture was done), so what adb takes is not in it. What looks slower is pressed three times more on both, and is red only when it is slower again. An emulator is
 // no phone: the two columns compare, the numbers themselves say nothing. Of rows that differ by their number only (Song 1, Song 2) the first one is pressed.
@@ -16,8 +16,8 @@ import { pressed, slowerPresses } from './round-judge.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const here = path.dirname(fileURLToPath(import.meta.url)), PKG = 'app.flacie', PORT = Number(arg('port', 8299)), SHOTS = arg('shots', '.'), TIMES = 3;
-// (page+1 = the same page, one screen further down; three parts, an emulator each: a walk has 45 minutes)
-const PARTS = { one: 'home,home+1,search,radio', two: 'library,library+1,albums,album,artist', three: 'playing,settings,settings+1,songs,liked,playlists' };
+// (page+1 = the same page, one screen further down; four parts, an emulator each: a walk has 45 minutes, and six pages in one did not come to the last two)
+const PARTS = { one: 'home,home+1,search,radio', two: 'library,library+1,albums,album,artist', three: 'playing,settings,settings+1', four: 'songs,liked,playlists' };
 const PAGES = arg('pages', PARTS[arg('part', 'one')] ?? '').split(',').filter(Boolean), MOST = Number(arg('most', 16)) * 60000;
 const LEAVE = /sign out|log out|delete|remove|clear|erase|reset|uninstall|share|open in|browser|github|update|switch account|retro|ipod|car mode/i;
 const APKS = String(process.env.MF_APKS ?? '').split(',').filter(Boolean); if (APKS.length !== 2 || !PAGES.length) { console.log('FAIL nothing to compare: MF_APKS=<release.apk>,<this.apk>, and a --part'); process.exit(2); }
@@ -42,7 +42,9 @@ const still = () => sh('cmd media_session dispatch pause', { quiet: true });
 async function open(page) {
   const [name, down] = page.split('+'); still();
   sh(`am force-stop ${PKG}; am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(6000);
-  await go[name](); await sleep(1500); still(); for (let i = 0; i < Number(down ?? 0); i++) { sh('input swipe 540 1600 540 500 600'); await sleep(1200); }
+  // (the app comes back with Now Playing open when it was: the list behind it was looked for in vain, 31 Dec)
+  if (name !== 'playing' || !(dump() ?? []).some((n) => /^Close Now Playing/.test(label(n)))) await go[name]();
+  await sleep(1500); still(); for (let i = 0; i < Number(down ?? 0); i++) { sh('input swipe 540 1600 540 500 600'); await sleep(1200); }
   return dump() ?? [];
 }
 /** Whether the page still stands there: most of its buttons are seen again. */

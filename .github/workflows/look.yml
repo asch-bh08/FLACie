@@ -84,7 +84,7 @@ jobs:
   # the phone's buttons beside the last release, and an hour of radio pressed into ten minutes (each says in its first lines how)
   phone-walks:
     uses: ./.github/workflows/phone-walk.yml
-    with: { walks: '["presses-android.mjs --part one", "presses-android.mjs --part two", "presses-android.mjs --part three", "radio-drops-android.mjs --part hour"]' }
+    with: { walks: '["presses-android.mjs --part one", "presses-android.mjs --part two", "presses-android.mjs --part three", "presses-android.mjs --part four", "radio-drops-android.mjs --part hour"]' }
   # every button of every page pressed on the last release and on today's code, on the same slow line; busy = on a slow PC too, with songs coming down and others at the server
   press:
     if: startsWith(github.ref, 'refs/heads/look/')

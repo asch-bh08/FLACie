@@ -129,7 +129,9 @@ test('4t4: Home at rest asks for no frames, and its dial still turns by key, cli
   let was = await place();
   await stage.focus(); await page.keyboard.press('ArrowRight'); await settled(was);
   was = await place();
-  await stage.locator('.odial-item[data-i="2"]').click(); await settled(was);
+  // (the one beside the chosen one: an account with two covers on its dial has no third to click, 1 Jan)
+  const n = await stage.locator('.odial-item').count(), at = Number(await stage.locator('.odial-item[aria-pressed=true]').getAttribute('data-i'));
+  await stage.locator(`.odial-item[data-i="${(at + 1) % n}"]`).click(); await settled(was);
   was = await place();
   const b = (await stage.boundingBox())!, y = b.y + b.height * .75;
   await page.mouse.move(b.x + b.width / 2, y); await page.mouse.down(); for (let i = 1; i <= 10; i++) await page.mouse.move(b.x + b.width / 2 - i * 14, y); await page.mouse.up(); await settled(was);

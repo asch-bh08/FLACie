@@ -21,7 +21,7 @@ class ShelfSpreadTest {
     @Test fun oneVersionOfASongTheOnePlayedElseTheSongItself() {
         val songs = listOf(song("r1", "Dreamer (Club Mix)", "Livin' Joy"), song("b", "Tune", "B"), song("r2", "Dreamer Extended Mix", "Livin' Joy"), song("o", "Dreamer", "Livin' Joy"), song("j", "Dreamer (Junior Remix)", "Junior"), song("s", "Dreamer", "Supertramp"))
         assertEquals(listOf("o", "b", "s"), HomeShelves.spread(songs, 2, 10).map { it.path })
-        assertEquals(listOf("r2", "b"), HomeShelves.spread(songs, 2, 10) { if (it.path == "r2") 3.0 else 0.0 }.map { it.path })
+        assertEquals(listOf("r2", "b"), HomeShelves.spread(songs, 2, 10, plays = { if (it.path == "r2") 3.0 else 0.0 }).map { it.path })
     }
     @Test fun aMixIsFullWhereOneSongAnAlbumLeavesItShort() {
         val songs = (0 until 60).map { Track("p$it", "Tune $it", "Artist ${it % 5}", "LP ${it % 5}", "Artist ${it % 5}", "", 1, 1, 200_000, 1995, true, null, 0, 0, TrackSource.JELLYFIN) }

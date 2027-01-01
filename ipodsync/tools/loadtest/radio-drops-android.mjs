@@ -105,7 +105,8 @@ if (REAL.length) {
 }
 if (HOUR) {
   // Now Playing open, so its cover can be seen: the stand-in's songs have red covers, a station without a song its dark teal tile (as radio-android.mjs reads them)
-  for (let i = 0; i < 8 && !(dump() ?? []).some((n) => /^Close Now Playing/.test(label(n))); i++) { const bar = (dump() ?? []).find((n) => /Open Now Playing|^Now Playing/i.test(n.desc) && n.cy > 1500); if (bar) tapNode(bar); await sleep(2500); }
+  // (opened as the widget opens it: the page can't be read while the song's bars move, so the bar was not found and no cover was ever seen, 31 Dec)
+  sh(`am start -a app.flacie.action.NOW_PLAYING -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(4000); shot(path.join(SHOTS, 'hour-now-playing.png'));
   const looks = []; let dark = false, last = '', from = 0; const cover = () => new Promise((ok) => { let n = 0; const o = [], p = spawn(ADB, ['exec-out', 'screencap'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }), t = setTimeout(() => p.kill('SIGKILL'), 15000);
     p.stdout.on('data', (d) => { o.push(d); n += d.length; }); p.on('close', () => { clearTimeout(t); const b = Buffer.concat(o), w = n > 16 ? b.readUInt32LE(0) : 0, h = w ? b.readUInt32LE(4) : 0, head = n - w * h * 4; if (!w || head < 12 || head > 16) return ok(null);
       const c = [0, 0, 0]; let k = 0; for (let x = Math.round(w * .35); x < w * .65; x += 8) for (let y = Math.round(h * .28); y < h * .42; y += 8, k++) for (let i = 0; i < 3; i++) c[i] += b[head + (y * w + x) * 4 + i]; ok(c.map((v) => Math.round(v / k))); }); });

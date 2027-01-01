@@ -216,9 +216,11 @@ test.describe.serial('talk to the DJ', () => {
     await newQueue(page);
     const toast = page.locator('.toast');
     const say = async (text: string) => {
-      await page.evaluate((x) => { (window as any).__said = x; }, text);
       // whichever mic is on the screen: the player's own, or the bar's
       const mic = page.locator('.np [data-testid="dj-mic"]:visible, section.player [data-testid="dj-mic"]:visible').first();
+      // (said once, then silence: the DJ listens on after an answer, heard the same words again, and the next press only ended that listening)
+      await expect(mic).not.toHaveClass(/\b(on|busy|listening)\b/, { timeout: 20_000 });
+      await page.evaluate((x) => { const w = window as any; w.__turns = [x]; w.__said = ''; }, text);
       await expect(mic).toBeEnabled({ timeout: 20_000 }); await mic.click(); await page.waitForTimeout(1500);
     };
     await say('set the volume to 40 and turn the bass up');

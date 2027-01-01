@@ -245,8 +245,7 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 
 /* ---- YT Music style player: the bar stays under the full-screen view, with a thin progress line across its top ---- */
-/* (on the root, flacie.js: on the body it made the body one screen high, and the list behind was back at its top when the player closed, 4t4) */
-:root.np-held { overflow: hidden; }
+body.np-open { overflow: hidden; }
 :root.np-covers body.np-open main.content { visibility: hidden; }   /* (flacie.js: covered whole by the player) */
 /* (what moves there stops too: unseen it was worked out by the page itself, in every frame. A list's rows hang on the scroll, so they come back as they were) */
 :root.np-covers main.content *, :root.np-covers main.content *::before, :root.np-covers main.content *::after { animation-play-state: paused !important; }

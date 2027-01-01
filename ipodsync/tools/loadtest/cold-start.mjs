@@ -30,16 +30,25 @@ const builds = arg('apks', '') ? arg('apks', '').split(',').map((x) => { const i
 const QUEUE = process.argv.includes('--queue'), WARM = Number(arg('warm', 0));
 const spread = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? `${mid(s)} ms, ${s[0]} to ${s[s.length - 1]}, ${s.length} times` : 'not measured'; };
 /** Library > Songs, a tap on a song (it plays the list from there), then paused: the queue is saved on the pause. */
+let unpressed = 0;
 async function leaveQueue() {
   const tab = await waitUi((n) => !!find(n, /^Library$/), 30000); if (!tab) throw new Error('no Library tab; ' + onScreen());
   tapNode(find(tab, /^Library$/)); await sleep(2500);
   if (!await openSongs()) throw new Error('no Songs button in the Library; ' + onScreen());
   const row = (n) => n.find((x) => /^Song \d+$/.test(label(x)) && x.cy > 700 && x.cy < 1900), ui = await waitUi((n) => !!row(n), 60000);
   if (!ui) throw new Error('no song in the list; ' + onScreen());
-  tapAt(500, row(ui).cy);
+  // (pressed once the row stands where it stood a moment before: rows still coming in move under the finger)
+  let on = row(ui); for (let i = 0; i < 10; i++) { await sleep(800); const now = row(dump() ?? []); const still = now && label(now) === label(on) && now.cy === on.cy; on = now ?? on; if (still) break; }
+  console.log(`queue: pressing ${label(on)} at ${on.cy}; the list reads ${(dump() ?? []).filter((x) => x.text && x.cy > 300 && x.cy <= on.cy).map((x) => `${x.text}@${x.cy}`).slice(-8).join(' | ')}`);
+  tapAt(500, on.cy);
   let m = null; for (let i = 0; i < 60 && m?.state !== 3; i++) { await sleep(500); m = mediaSession(); }
   if (m?.state !== 3) throw new Error('the song never played: ' + JSON.stringify(m));
   await sleep(4000); key('KEYCODE_MEDIA_PAUSE'); await sleep(4000);
+  // what is left behind is what has to come back, whatever its name; and it is the song that was pressed
+  const left = mediaSession().description ?? '';
+  console.log(`queue: left paused on ${left || 'no song'}`);
+  if (!left.startsWith(`${label(on)},`)) { unpressed++; console.log(`FAIL queue: ${label(on)} was pressed and ${left || 'nothing'} plays`); }
+  return left;
 }
 const FEEL = process.argv.includes('--feel'); let unfelt = 0;
 if (FEEL) await fetch(`${MOCK}/__theirs?public=1&name=Long&n=1500`);
@@ -52,7 +61,7 @@ try {
       const r = adb(['install', '-r', '-d', apk], { timeout: 180000 }); if (!/Success/.test(r)) throw new Error(`install of ${name}: ${r}`); last = apk;
     }
     await signIn(DEVICE_MOCK); if (FEEL) await welcomeAway(); await sleep(Number(arg('settle', 20)) * 1000);   // the library is in and saved
-    if (QUEUE) await leaveQueue();
+    const left = QUEUE ? await leaveQueue() : '';
     for (const mode of MODES) {
       sh(`cmd package compile --reset ${PKG}`, { quiet: true, timeout: 180000 });
       // the reset throws the app's own profile away too: put back the way the app does it itself in its first minute, then compiled
@@ -64,7 +73,7 @@ try {
         const marks = {}; for (const m of sh('logcat -d -s FLACieBoot', { quiet: true }).matchAll(/(\d+) ms {2}(.+?)\s*$/gm)) marks[m[2].replace(/ took (\d+) ms$/, '')] ??= { at: Number(m[1]), took: Number(/took (\d+) ms/.exec(m[2])?.[1] ?? 0) };
         // (the media session starts after the first frame and loads the library first, 4i2: looked at once after 4 s it was not there yet on a slow emulator, with either build, 1 Jan.
         // What was measured is read already; how long it took is said)
-        if (QUEUE && k) { const t = Date.now(); let d = ''; while (!/^Song \d+/.test(d = mediaSession().description ?? '') && Date.now() - t < 20000) await sleep(700); if (/^Song \d+/.test(d)) queued++; console.log(`start ${k}: the queue ${/^Song \d+/.test(d) ? 'was there' : `was not there (${d || 'no session'})`} ${4 + Math.round((Date.now() - t) / 1000)} s after the start`); }
+        if (QUEUE && k) { const t = Date.now(); let d = ''; while ((d = mediaSession().description ?? '') !== left && Date.now() - t < 20000) await sleep(700); if (left && d === left) queued++; console.log(`start ${k}: the queue ${left && d === left ? 'was there' : `was not there (${d || 'no session'})`} ${4 + Math.round((Date.now() - t) / 1000)} s after the start`); }
         if (k) runs.push({ total: Number(/TotalTime: (\d+)/.exec(w)?.[1] ?? NaN) || null, marks });   // the first start after an install or a compile is its own story
       }
       const warm = []; for (let k = 0; k < WARM; k++) {
@@ -78,7 +87,7 @@ try {
       if (FEEL) {
         const at = (re) => runs.map((r) => Object.entries(r.marks).find(([k]) => re.test(k))?.[1].at);
         console.log(line(`${name} ${mode}`, 'cold start', runs.map((r) => r.total), 'ms')); console.log(line(`${name} ${mode}`, "cold start to Home's rows", at(/^home: shelves drawn/), 'ms'));
-        unfelt += await feel(PKG, `${name} ${mode}`, { opens: Number(arg('opens', 3)), taps: Number(arg('taps', 3)), only: arg('page', '') });
+        unfelt += await feel(PKG, `${name} ${mode}`, { opens: Number(arg('opens', 3)), taps: Number(arg('taps', 3)), only: arg('page', ''), shots: SHOTS });
       }
       const keys = [...new Set(runs.flatMap((r) => Object.keys(r.marks)))].map((k) => [k, mid(runs.map((r) => r.marks[k]?.at)), mid(runs.map((r) => r.marks[k]?.took))]).sort((a, b) => a[1] - b[1]);
       for (const [k, at, took] of keys) console.log(`   ${String(at).padStart(5)} ms  ${k}${took ? ` (${took} ms)` : ''}`);
@@ -100,5 +109,5 @@ try {
     const b = numbers.get(`before ${mode}`), a = numbers.get(`after ${mode}`); if (!a || !b) continue;
     for (const r of beside(b, a)) { if (r.over) over++; console.log(`${r.over ? 'FAIL' : 'NUMBER'} limit | ${r.what} | ${r.before} ${r.unit} | ${r.after} ${r.unit} | ${r.most == null ? 'no limit' : 'at most ' + r.most}`); }
   }
-  process.exit(over || unfelt || all.some((x) => QUEUE && x.queued < x.runs.length) ? 1 : 0);
+  process.exit(over || unfelt || unpressed || all.some((x) => QUEUE && x.queued < x.runs.length) ? 1 : 0);
 } catch (e) { console.log('FAILED: ' + e.message); process.exit(1); }

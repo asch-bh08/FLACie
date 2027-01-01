@@ -8,7 +8,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { requireEmulator, sh, drag, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -189,7 +189,9 @@ await go('Home'); await sleep(1500);
     const whole = u.some((x) => /^More for this song/.test(label(x) || x.text || '') && x.y2 < H - 20);
     check('3c7: swiped up it grows to full height, or shows its last row', h2 && (h2.y1 < H * .22 || whole), `top at ${h2 ? h2.y1 : '?'} (${h2 ? (h2.y1 / H).toFixed(2) : '?'})`);
     // and dragged down by its handle it closes
-    if (h2) { sh(`input swipe ${W / 2} ${h2.cy} ${W / 2} ${Math.round(H * .95)} 500`); await sleep(1500); }
+    // (as events of its own: `input swipe` sends moves only for as long as its time lasts, counted from the press, and on a busy emulator the press alone can take
+    // longer, so the app saw a press and a lift and no drag at all, 1 Jan)
+    if (h2) { drag(W / 2, h2.cy, W / 2, H * .95); await sleep(1500); }
     u = await dumpSure(); shot(S('3c7-more-closed'));
     check('3c7: dragged down it closes', !u.some(isHandle));
   }

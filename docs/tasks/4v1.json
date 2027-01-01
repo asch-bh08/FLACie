@@ -23,7 +23,7 @@
   {
    "name": "Listening is visible",
    "web": "The panel shows Listening, a moving line and Stop while it listens; seen at 1440, 390 and 320",
-   "phone": null
+   "phone": "ListeningSeenTest: while it listens the bars say whether the mic hears anything and Stop listening stands in Listen's place"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
@@ -35,5 +35,6 @@
    "web": "Looked at in pictures at 1440, 390 and 320, 31 Dec",
    "phone": "S10, beta 149.125, 31 Dec 19:30: the panel, its first question and Search behind it looked at"
   }
- ]
+ ],
+ "done": true
 }

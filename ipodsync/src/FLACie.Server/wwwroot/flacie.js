@@ -1597,7 +1597,12 @@ window.flacie = (() => {
           signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
         const j = r.ok ? await r.json() : null;
         if (me._gone) return;
-        if (j && j.text && j.text.trim()) { ref.invokeMethodAsync("Heard", j.text.trim()).catch(() => { }); return; }
+        if (j && j.text && j.text.trim()) {
+          const t = j.text.trim();
+          // a recording's words come all at once: in the player they stand a moment before the DJ is asked, or a quick answer took their place unread (4v2)
+          if (window.flacie.talkShown()) { ref.invokeMethodAsync("Hearing", t).catch(() => { }); await new Promise(r => setTimeout(r, 700)); if (me._gone) return; }
+          ref.invokeMethodAsync("Heard", t).catch(() => { }); return;
+        }
       } catch { }
       if (!me._gone) ref.invokeMethodAsync("Ended").catch(() => { });
     };

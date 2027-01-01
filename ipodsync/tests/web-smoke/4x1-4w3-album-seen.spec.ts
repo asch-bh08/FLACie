@@ -57,7 +57,7 @@ test('an album with songs on their way: rows whole at every size, a missing song
   await signIn(page); await services(page, true);
   await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 1' }).first().click();
   const coming = page.getByTestId('coming-song'); await expect(coming).toHaveCount(2, { timeout: 30_000 });
-  await coming.nth(0).scrollIntoViewIfNeeded(); await expect(coming.nth(0).locator('.s-lb')).toHaveText('Streaming AAC 131k', { timeout: 20_000 });
+  await coming.nth(0).scrollIntoViewIfNeeded(); await expect(coming.nth(0).locator('.s-lb')).toHaveText('Streaming', { timeout: 20_000 });
   const wrong: string[] = [];
   for (const [w, h, text] of [[320, 640, 100], [320, 640, 150], [360, 740, 200], [390, 844, 100], [390, 844, 150], [1440, 900, 100], [1440, 900, 150], [1920, 1080, 100]]) {
     await page.setViewportSize({ width: w, height: h }); await page.mouse.move(2, 2);

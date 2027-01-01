@@ -1,8 +1,8 @@
 namespace FLACie.Core;
 
 /// <summary>A song's one label (4u6): where it plays from (the mark in front) and its quality, or for a song that is not in the library its state.
-/// <see cref="Kind"/> is the colour (hires, lossless, lossy, cloud, dl), <see cref="Mark"/> the sign in front (jf, nas, cloud, dl), <see cref="More"/> what only a wide row adds.</summary>
-public sealed record SongLabel(string Kind, string Mark, string Word, string More, string Hint);
+/// <see cref="Kind"/> is the colour (hires, lossless, lossy, cloud, dl), <see cref="Mark"/> the sign in front (jf, nas, cloud, dl).</summary>
+public sealed record SongLabel(string Kind, string Mark, string Word, string Hint);
 
 /// <summary>What that label says, the one rule for every list on the web (the phone's: SongLabels.kt, tested the same way).</summary>
 public static class SongLabels
@@ -18,18 +18,15 @@ public static class SongLabels
         if (t.Source == TrackSource.Cloud || stream)
         {
             if (dl.State == DownloadTagState.Downloading && !plain)
-                return new("dl", "dl", DownloadTags.Percent(dl.Message) is { } p ? p + " %" : DownloadTags.DownloadingWord, "", DownloadTags.DownloadingText(dl.Message));
+                return new("dl", "dl", DownloadTags.Percent(dl.Message) is { } p ? p + " %" : DownloadTags.DownloadingWord, DownloadTags.DownloadingText(dl.Message));
             if (stream && album && heard is null) return null;
             if (!album && !plain || stream)
-            {
-                var more = stream ? StreamLabel.Quality(heard ?? t.Path) : Word(fmt);
-                return new("cloud", "cloud", SourceLabel.NewDownload, more, stream ? "Not in the library: it streams" : SourceLabel.StreamingHint);
-            }
+                return new("cloud", "cloud", SourceLabel.NewDownload, stream ? "Not in the library: it streams" : SourceLabel.StreamingHint);   // (the word alone: what streams is said in Now Playing, 5c7)
             // a file just in: it is on the server, and looks like the songs round it
-            return fmt.Length == 0 ? null : new(Colour(fmt), "nas", Word(fmt), "", "From your server");
+            return fmt.Length == 0 ? null : new(Colour(fmt), "nas", Word(fmt), "From your server");
         }
         var from = t.Source == TrackSource.Jellyfin ? "In your Jellyfin library" : "From " + SourceLabel.Short(t.Source);
-        return new(Colour(fmt), t.Source == TrackSource.Jellyfin ? "jf" : "nas", Word(fmt), "", fmt == "HI-RES" ? from + ", more than CD quality" : from);
+        return new(Colour(fmt), t.Source == TrackSource.Jellyfin ? "jf" : "nas", Word(fmt), fmt == "HI-RES" ? from + ", more than CD quality" : from);
     }
 
     static string Word(string fmt) => fmt == "HI-RES" ? "Hi-Res" : fmt;

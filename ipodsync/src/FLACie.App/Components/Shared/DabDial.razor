@@ -20,7 +20,7 @@
                 }
                 else
                 {
-                    <div class="dab-ticker" data-text="@Words"><canvas aria-hidden="true"></canvas><span>@Words</span></div>
+                    <p class="dab-ticker">@if (Words.StartsWith(OnAirNow)) { <small>On air now</small> @Words[OnAirNow.Length..] } else { @Words }</p>
                 }
             </div>
             <div class="dab-line">
@@ -46,7 +46,7 @@
                 {
                     var p = Stops[k]; var n = k + 1;
                     <button type="button" class="dab-key @(p.Id == On ? "on" : "")" data-key-stop="@p.Id" aria-label="Preset @n: @Said(p)" title="@Said(p)" aria-pressed="@(p.Id == On ? "true" : "false")" @onclick="() => Tune(p.Id)">
-                        <StationPictureView Name="@p.Name" Logo="@p.Logo" /><span>@n</span>
+                        <StationPictureView Name="@p.Name" Logo="@p.Logo" /><i aria-hidden="true">@n</i><span>@LiveRadio.ShortName(p.Name)</span>
                     </button>
                 }
             </div>
@@ -65,7 +65,8 @@
     [Parameter] public bool Playing { get; set; }
     /// <summary>"ON AIR", "STOPPED", "AD BREAK"...</summary>
     [Parameter] public string Air { get; set; } = "STOPPED";
-    /// <summary>The line that runs along the display.</summary>
+    const string OnAirNow = "On air now: ";
+    /// <summary>The line under the name: whole, in plain letters (5c0).</summary>
     [Parameter] public string Words { get; set; } = "";
     /// <summary>Only what is truly known of the station: a heading and its value.</summary>
     [Parameter] public IReadOnlyList<(string, string)> Facts { get; set; } = [];

@@ -118,7 +118,7 @@ test('a menu that opens under the mouse, and each of its rows opened: nothing ru
   // (on a narrow screen the panels cut nothing: the sheet around them has the room a row under the mouse swells into, and is the one measured)
   const wide = () => m.evaluate((e) => Math.max(e.scrollWidth - e.clientWidth, ...[...e.querySelectorAll<HTMLElement>('.sm-p')].filter((p) => getComputedStyle(p).overflowX !== 'visible').map((p) => p.scrollWidth - p.clientWidth)));
   const more = m.locator('.sm-last'); await more.click(); await expect.poll(wide, { message: 'More opened' }).toBeLessThanOrEqual(1);
-  const names = await m.locator('.sm-more [aria-expanded]').allInnerTexts(); expect(names.length).toBeGreaterThan(2);
+  await expect(m.locator('.sm-more [aria-expanded]').first()).toBeVisible(); const names = await m.locator('.sm-more [aria-expanded]').allInnerTexts(); expect(names.length).toBeGreaterThan(2);
   for (let i = 0; i < names.length; i++) {
     const rows = m.locator('.sm-more [aria-expanded]'); if (!await rows.nth(i).isVisible()) await m.locator('button[aria-label^="Back"]:visible, .sm-back:visible').last().click();
     await rows.nth(i).click(); await page.waitForTimeout(300); await expect.poll(wide, { message: `${names[i].trim()} opened` }).toBeLessThanOrEqual(1);

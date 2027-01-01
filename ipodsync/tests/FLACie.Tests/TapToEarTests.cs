@@ -163,11 +163,11 @@ public class StreamLabelTests
 
     [Fact]
     public void Names_the_real_stream() =>
-        Assert.Equal("Streaming · YouTube · AAC 131k", FLACie.Core.StreamLabel.Of(T("/api/stream?artist=Sia&title=Chandelier&dur=216&src=youtube&fmt=AAC&kbps=131")));
+        Assert.Equal("AAC 131 kbps", FLACie.Core.StreamLabel.Facts(T("/api/stream?artist=Sia&title=Chandelier&dur=216&src=youtube&fmt=AAC&kbps=131"), null));
 
     [Fact]
     public void A_row_says_the_format_and_not_where_it_comes_from() => Assert.Equal("Streaming · AAC 131k", FLACie.Core.StreamLabel.Row("/api/stream?artist=Sia&title=Chandelier&dur=216&src=youtube&fmt=AAC&kbps=131"));
 
     [Fact]
-    public void A_download_is_plain_streaming() => Assert.Equal("Streaming", FLACie.Core.StreamLabel.Of(T("https://mover/file?path=x.flac")));
+    public void A_download_of_an_unknown_kind_says_nothing_more() => Assert.Equal("", FLACie.Core.StreamLabel.Facts(T("https://mover/file?path=x.flac"), null));
 }

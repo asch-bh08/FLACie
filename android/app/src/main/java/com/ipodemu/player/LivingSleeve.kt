@@ -750,11 +750,11 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             else if ((fit.label && station == null || wide) && !signalShown(snap)) {
                 // its room is kept while the song's facts load, so nothing under it moves; each tag whole or not at all (fit check, 21 Dec)
                 WholeRow(Modifier.heightIn(min = 22.dp), gap = 8.dp) {
-                    // where it plays from and what it is, one label in two parts, as on a song's row (4u6): gold for Hi-Res, blue while it streams, any other quiet, without a box (5b0)
+                    // where it plays from and what it is, one label in two parts, as on a song's row (4u6): gold for Hi-Res, blue while it streams, any other quiet, in one box of that colour (5c6)
                     val away = t.source == com.ipodemu.library.TrackSource.CLOUD
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
                     val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else InkDim
-                    if (away) SleeveLabel("cloud", com.ipodemu.library.TapToEar.label(t), if (com.ipodemu.library.TapToEar.known(t) != null) "" else main, q)
+                    if (away) SleeveLabel("cloud", "Streaming", com.ipodemu.library.TapToEar.facts(t, ai.codec, ai.kbps), q)
                     else if (main.isNotEmpty() || t.source == com.ipodemu.library.TrackSource.JELLYFIN)
                         SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q)
                 }
@@ -815,11 +815,11 @@ internal fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.un
 @Composable
 private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg = bg, fg = fg)
 
-/** Now Playing's one label (4u6): the quiet label of a song's row a step bigger, no box (5b0): the sign of where it plays from, the quality, then [dim] where there is room for it whole. */
+/** Now Playing's one label (4u6): the label of a song's row a step bigger, in its one box (5b0, 5c6): the sign of where it plays from, the quality, then [dim] where there is room for it whole. */
 @Composable
 private fun SleeveLabel(mark: String, main: String, dim: String, q: Color) {
     val says = if (mark == "cloud") "Streaming" else "Playing from " + if (mark == "jf") "Jellyfin" else "your server"
-    WholeRow(Modifier.heightIn(min = 22.dp), gap = 6.dp) {
+    WholeRow(Modifier.heightIn(min = 28.dp).clip(RoundedCornerShape(10.dp)).background(q.copy(alpha = .15f)).padding(horizontal = 10.dp, vertical = 2.dp), gap = 6.dp) {
         // (a word of the label's own size gives the sign its height)
         Box(Modifier.semantics { contentDescription = says }, contentAlignment = Alignment.Center) { QuietWord("\u00a0", q); SourceSign(mark, q, 16.dp) }
         if (main.isNotEmpty()) QuietWord(main, q)

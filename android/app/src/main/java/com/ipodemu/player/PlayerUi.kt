@@ -799,7 +799,7 @@ fun TrackRow(
                 val timed = t.durationMs > 0 && showTime && timeRoom && showMenu && TagRoom.time(rowWidth, cfg.fontScale, label != null)
                 // (the tags and the time keep their gap on a full page too, whose taps bring their own room: on a tablet they stood against each other, 23 Dec)
                 if (label != null && !under || timed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (label != null && !under) SongTag(label, wide = !narrow)
+                if (label != null && !under) SongTag(label)
                 // times are DM Mono in design I, so the columns of digits line up
                 if (timed) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 13f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
                 }
@@ -1931,7 +1931,7 @@ fun SongList(
             // an album goes on in its own order, its missing songs in their places
             val (queue, at) = if (other == null) emptyList<Track>() to 0 else if (from >= 0) missing.drop(from).mapNotNull(stream) to 0 else albumWhole(tracks, missingBefore, t to a, stream)
             if (queue.isEmpty()) app.library.requestDownload(a, t, "", 0) else app.player.play(queue, at, context = nav.playContext, pressed = true)
-        }, height = 56.dp, trailing = { heard?.let { SongTag(com.ipodemu.library.SongLabels.of(com.ipodemu.library.TrackSource.CLOUD, "", stream = true, heard = com.ipodemu.library.TapToEar.quality(it), album = true)!!, wide = !RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)) } }) {
+        }, height = 56.dp, trailing = { heard?.let { SongTag(com.ipodemu.library.SongLabels.of(com.ipodemu.library.TrackSource.CLOUD, "", stream = true, heard = com.ipodemu.library.TapToEar.quality(it), album = true)!!) } }) {
             Column {
                 KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = if (full) 2 else 1)
                 KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1)
@@ -4462,7 +4462,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             // the words take what the buttons leave, and wrap: at 320 dp Play was squashed, with big text it was gone (25 Dec)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                SongTag(t, Modifier.align(Alignment.CenterVertically), wide = true)
+                SongTag(t, Modifier.align(Alignment.CenterVertically))
                 DownloadedMark(t.path, 15.dp)
             }
             IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)

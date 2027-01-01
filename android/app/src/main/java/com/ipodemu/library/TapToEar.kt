@@ -27,15 +27,13 @@ object TapToEar {
     fun remember(t: Track, i: Info) { infos[t.path] = i }
     fun known(t: Track): Info? = infos[t.path]
 
-    /** "Streaming · YouTube · AAC 131k", or plain "Streaming" for a stream we know nothing more about. */
-    fun label(t: Track): String = infos[t.path]?.let { i -> listOfNotNull("Streaming", sourceName(i.source), formatOf(i)).joinToString(" · ") } ?: "Streaming"
+    /** What Now Playing says after "Streaming": the codec and the rate really being streamed ("AAC 131 kbps"), "" while neither is known (5c7; the web's StreamLabel.Facts). */
+    fun facts(t: Track, codec: String = "", kbps: Int = 0): String { val i = infos[t.path]; return listOf(i?.format ?: codec, (i?.kbps ?: kbps).let { if (it > 0) "$it kbps" else "" }).filter { it.isNotBlank() }.joinToString(" ") }
 
     /** "AAC 131k", or nothing when it is not known (the web's StreamLabel.Quality). */
     fun quality(i: Info): String = formatOf(i) ?: ""
 
     private fun formatOf(i: Info): String? = listOf(i.format, if (i.kbps > 0) "${i.kbps}k" else "").filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
-
-    private fun sourceName(s: String) = when (s.lowercase()) { "youtube" -> "YouTube"; "soundcloud" -> "SoundCloud"; "" -> null; else -> s }
 
     /** Set by the player: called on the main thread when the lossless file of a streaming song lands (see PlayerController.swapToLossless). */
     @Volatile var swapper: ((stream: Track, file: Track) -> Unit)? = null

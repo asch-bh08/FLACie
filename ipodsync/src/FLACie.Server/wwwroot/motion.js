@@ -857,15 +857,16 @@
     el.style.transformOrigin = `${tap.x - (r.left - m.e)}px ${tap.y - (r.top - m.f)}px`;
     el.dataset.grown = '1';   // (an attribute: the page writes the class itself, and wiped it)
   };
-  // a page's More stays whole inside the window (3f7: a small phone with big text, a button far down the page): as tall as the room under its button and
-  // its rows scroll, or above the button when there is hardly any room under it and more above
+  // a page's More stays whole inside the window, above the player (3f7, 5d0): it goes up as far as it must, over its own button if need be, and only
+  // when it is taller than all the room between the top bar and the player do its rows scroll
   const fit = (el) => {
     el.style.setProperty('animation', 'none', 'important');
-    const r = el.getBoundingClientRect(), b = el.parentElement.getBoundingClientRect(), under = innerHeight - 8 - r.top, over = b.top - 14;
-    if (r.height > under) {
-      if (under < 200 && over > under) { el.style.top = 'auto'; el.style.bottom = 'calc(100% + 6px)'; el.style.maxHeight = `min(420px, 60vh, ${Math.floor(over)}px)`; }
-      else el.style.maxHeight = `${Math.max(120, Math.floor(under))}px`;
-    }
+    const box = (q) => { const e = document.querySelector(q), r = e && getComputedStyle(e).visibility !== 'hidden' ? e.getBoundingClientRect() : null; return r?.height ? r : null; };
+    const bar = box('.player'), tabs = box('.rail'), feet = [bar, tabs].filter((r) => r && r.top > innerHeight / 2).map((r) => r.top);
+    const foot = Math.min(innerHeight, ...feet) - 8, head = Math.min(foot, (box('.topbar')?.bottom ?? 0) + 8);
+    el.style.maxHeight = `${Math.max(120, Math.floor(foot - head))}px`;
+    const r = el.getBoundingClientRect(), up = Math.min(r.bottom - foot, r.top - head);
+    if (up > 0) el.style.top = `${parseFloat(getComputedStyle(el).top) - up}px`;
     el.style.removeProperty('animation');
   };
   // pressed while the page still comes in: the part it hangs in is at its place at once. While a part moves it holds a fixed sheet too, and the sort list of a

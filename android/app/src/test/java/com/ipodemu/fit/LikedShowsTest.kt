@@ -52,7 +52,7 @@ class LikedShowsTest {
         }
         // (the page alone: Now Playing is closed, and the bar names the song that is on, so that one is the other song)
         fun liked(title: String): Int {
-            rule.runOnUiThread { app.player.play(listOf(songs[1]), 0); app.player.pause(); FitHooks.nav!!.nowPlaying = false; FitHooks.nav!!.push(Screen.Detail(DetailKind.FAVORITES)) }; settle()
+            rule.runOnUiThread { app.player.play(listOf(songs[1]), 0); app.player.pause(); FitHooks.nav!!.apply { nowPlaying = false; stack.clear(); stack.add(Screen.Home); stack.add(Screen.Detail(DetailKind.FAVORITES)) } }; settle()
             return rule.onAllNodes(hasText(title), useUnmergedTree = true).fetchSemanticsNodes().count { it.boundsInRoot.width > 20 && it.boundsInRoot.height > 5 }
         }
         fun player() { rule.runOnUiThread { app.player.play(listOf(songs[0]), 0); app.player.pause(); FitHooks.nav!!.nowPlaying = true }; settle() }

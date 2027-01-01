@@ -8,7 +8,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, mediaSession, openSongs, openSignIn } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, mediaSession, openSongs } from './adbui.mjs';
+import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,30 +36,15 @@ const pixels = (png, pts) => { try { return JSON.parse(execFileSync('python', ['
 const diff = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
 const S = (n) => path.join(SHOTS, n + '.png');
 
-requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
-sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
-sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
+requireEmulator(); await requireMock(MOCK);
 const size = /(\d+)x(\d+)/.exec(sh('wm size') || '') || [0, 1080, 2400];
 const W = Number(size[1]), H = Number(size[2]);
 const dens = Number((/(\d+)\s*$/.exec((sh('wm density') || '').trim()) || [0, 420])[1]) / 160;
 console.log(`screen ${W}x${H}, ${dens} px per dp`);
-sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 
-// sign in (smoke-android.mjs's steps)
-let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-if (!ui) { check('login screen', false); shot(S('0-nologin')); done(); }
-ui = await openSignIn(ui);
-const field = ui?.find((n) => /EditText/.test(n.cls));
-for (let i = 0; i < 4; i++) {
-  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-  typeText(DEVICE_MOCK); await sleep(1000);
-  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
-}
-await keysAway(800);
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-tapNode(find(ui, 'Sign in with Quick Connect'));
-check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
+// (the shared sign-in: this walk's own left half an address in the box on a busy emulator, and nothing was walked, 1 Jan)
+try { await signIn(DEVICE_MOCK); check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500)); }
+catch (e) { check('signed in', false, e.message); shot(S('0-nologin')); done(); }
 await sleep(5000);
 { const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
 

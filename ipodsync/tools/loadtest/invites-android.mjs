@@ -119,13 +119,15 @@ async function main() {
   check('Join puts the phone on the station', (h.description ?? '').length > 0 && h.state === 3 && t.some((x) => x.includes('LIVE') || x.includes(st.name)), (h.description ?? '') + ' / ' + t.slice(0, 12).join(' | '));
   check('the notice is gone after Join', !t.some((x) => /Dad invited you/.test(x)));
   // 4. the phone invites Dad from the station strip; Dad's open line hears it
-  const heard = fetch(`${WEBURL}/api/invites/wait?seen=`, { headers: DAD }).then((x) => x.json());
+  // (the line is held 25 s and then ends empty; an app asks again, and so does this one: on a slow emulator the list alone took longer, 1 Jan)
+  let listening = true; const lineAt = Date.now();
+  const heard = (async () => { let r = null; while (listening) { r = await fetch(`${WEBURL}/api/invites/wait?seen=`, { headers: DAD }).then((x) => x.json()).catch(() => null); if (r?.invites?.length) return r; log('Dad\'s line ended empty after', ((Date.now() - lineAt) / 1000).toFixed(1), 's'); await sleep(300); } return r; })();
   check('the strip has Invite', await tapWord(/^Invite$/)); await sleep(2500); step('3-list');
   check('the list says who it is for and lists Dad', texts().some((x) => x === `Invite to ${st.name}`) && texts().some((x) => x === 'Dad'), texts().slice(0, 20).join(' | '));
-  const go = (dump() ?? []).find((x) => /^Invite Dad$/.test(label(x)) || x.desc === 'Invite Dad'); if (go) tapNode(go);
+  const go = (dump() ?? []).find((x) => /^Invite Dad$/.test(label(x)) || x.desc === 'Invite Dad'); log('Invite Dad pressed', ((Date.now() - lineAt) / 1000).toFixed(1), 's after the line opened'); if (go) tapNode(go);
   const sent = await waitUi((n) => n.some((x) => /Invite sent to Dad/.test(label(x)) || x.desc === 'Invite sent to Dad'), 8000, 500); await sleep(600); step('4-sent');
   check('Invite turns to Sent', !!sent);
-  const got = await Promise.race([heard, sleep(15000).then(() => null)]);
+  const got = await Promise.race([heard, sleep(15000).then(() => null)]); listening = false;
   check("Dad's line hears it at once", got?.invites?.[0]?.from === 'tester' && got.invites[0].what === st.id, JSON.stringify(got));
   key('KEYCODE_BACK'); await sleep(800);
 

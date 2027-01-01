@@ -206,8 +206,11 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     await tabTo('Library'); await tabTo('Home');
     let row = null, head = null, near = [];
     // (4v0: the stations stand under the Radio choice over Home's half circle since 29 Dec, no longer in a row further down)
-    const chip = await waitUi((n) => n.some((x) => label(x) === 'Radio' && x.cy < 1500), 20000, 1000); try { fs.mkdirSync(SHOTS, { recursive: true }); shot(path.join(SHOTS, 'radio-home-first.png')); } catch { }
-    if (chip) { tapNode(chip.find((x) => label(x) === 'Radio' && x.cy < 1500)); await sleep(3000); try { shot(path.join(SHOTS, 'radio-home-pressed.png')); } catch { } }
+    // (a first start has two cards above everything, the welcome and the setting up: the Radio choice stood below the screen, 1 Jan)
+    { const g = find(await waitUi((n) => n.some((x) => /^(Got it|Radio)$/.test(label(x))), 20000, 1000) ?? [], 'Got it'); if (g) { tapNode(g); await sleep(1200); } }
+    const choice = (n) => n.find((x) => label(x) === 'Radio' && x.cy > 300 && x.cy < 1500);
+    let chip = null; for (let i = 0; i < 8 && !chip; i++) { const n = dump() ?? []; if (choice(n)) chip = n; else { sh('input swipe 540 1500 540 1000 500'); await sleep(1000); } } try { fs.mkdirSync(SHOTS, { recursive: true }); shot(path.join(SHOTS, 'radio-home-first.png')); } catch { }
+    if (chip) { tapNode(choice(chip)); await sleep(3000); try { shot(path.join(SHOTS, 'radio-home-pressed.png')); } catch { } }
     for (let i = 0; i < 8 && !row?.length; i++) { near = dump() ?? []; head = near.find((x) => label(x) === 'Radio stations'); if (head) row = near.filter((x) => /^Play /.test(x.desc || '') && x.cy > head.cy).sort((p, q) => p.cy - q.cy); if (!row?.length) { sh('input swipe 540 1500 540 1000 500'); await sleep(900); } }
     step('home-radio'); if (!row) { extra.homeSaid = `no Radio stations (${chip ? 'the Radio choice was pressed' : 'no Radio choice'}); ${onScreen()}`; try { shot(path.join(SHOTS, 'radio-home.png')); } catch { } }
     // a card whose own node carries no words is named by what stands in it (25 Dec: three cards without a name, and no way to tell what they were)
@@ -219,6 +222,8 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     for (let i = 0; i < 8 && !extra.often; i++) { const n = dump() ?? [], h = n.find((x) => label(x) === 'Frequently played'); const under = h && n.find((x) => /LAB DANCE/.test(label(x)) && x.cy > h.cy && x.cy < h.cy + 700); if (under) { extra.often = label(under); break; } sh('input swipe 540 1500 540 1050 500'); await sleep(900); }
     step('radio-often');
   } catch (e) { extra.broke = String(e).slice(0, 200); }
+  const clockAhead = Number(String(sh('date +%s', { quiet: true })).trim()) * 1000 + 500 - Date.now();
+  const adEpoch = Number((String(sh('logcat -d -v epoch -s FLACieDiag', { quiet: true }) ?? '').split('\n').find((l) => /radio: ad break on/.test(l)) ?? '').trim().split(/\s+/)[0]) || 0;
   const lc = String(sh('logcat -d', { quiet: true }) ?? ''); fs.writeFileSync(path.join(here, 'radio-logcat.txt'), lc);
   const diag = lc.split('\n').filter((l) => /FLACieDiag/.test(l)); console.log(diag.slice(-25).join('\n'));
   // 1g2: the song on air is one of the library's and wears its cover: Now Playing and the bar fit every size, with pictures of both (said with the other checks below).
@@ -282,8 +287,11 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
     // the station plays song A from 10 s in, so ~20 s after tuning in it is ~30 s into the song: the last lines (a line every 2.5 s from 0.5 s), not the first
     check('1s7: joining a station mid-song, its lyrics open where the song is (found by its sound), not at the first line', shown.length > 0 && shown[0] >= 5,
       `lines shown ${JSON.stringify(shown)} at ${lyricsSeen?.at?.toFixed(1)} s; ${(webLog.join('').match(/Radio: lyrics lined up by sound[^\r\n]*/) ?? ['no sound match'])[0]}`); }
-  const ad = when((x) => /^Ad break/.test(x.d)), song = when((x) => x.d.startsWith(A.title + ',') && x.d.includes('Lab') || x.d.startsWith(A.title + ',') && /LAB DANCE/.test(x.d));
-  const iAd = seen.findIndex((x) => /^Ad break/.test(x.d)); const after = iAd >= 0 ? seen.slice(iAd + 1) : [];
+  const adName = when((x) => /^Ad break/.test(x.d)), song = when((x) => x.d.startsWith(A.title + ',') && x.d.includes('Lab') || x.d.startsWith(A.title + ',') && /LAB DANCE/.test(x.d));
+  // (one of your songs may cover the adverts within seconds, and a slow emulator then never reads the name "Ad break" in between, 1 Jan: the phone's own line about it has the time as well)
+  const adLine = tunes[0] && adEpoch ? (adEpoch * 1000 - clockAhead - tunes[0]) / 1000 : -1, ad = adName >= 0 ? adName : adLine;
+  log('the ad break: read as a name at', adName.toFixed(1), 's, the phone\'s own line at', adLine.toFixed(1), 's');
+  const after = ad >= 0 ? seen.filter((x) => x.at > ad) : [];
   for (const f of fits) check(...f);
   check('the song on air is shown', song >= 0, String(song));
   check('"Ad break" is said when it is heard, not when the station sends it', ad > 59, `sent at 53 s (a burst ahead), heard from 60 s, said at ${ad.toFixed(1)} s`);

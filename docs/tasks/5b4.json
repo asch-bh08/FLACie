@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "The next row is always in sight under Home's top",
+   "web": "5b4-home-height.spec.ts, three window sizes, fails on the old code",
+   "phone": "none: the phone's Home scrolls and has no such block"
+  },
+  {
+   "name": "The buttons stand close under the half circle and are bigger",
+   "web": "5b4-home-height.spec.ts (18 px apart); seen at 1900 and 1366 wide",
+   "phone": "none: asked for the wide window; the phone's buttons stand right under it already"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "1909x989, 1536x730, 1366x768, names of one to four lines",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "pictures at 1900, 1366 and 390 wide",
+   "phone": null
+  }
+ ]
+}

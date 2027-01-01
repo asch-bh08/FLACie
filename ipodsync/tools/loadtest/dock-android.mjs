@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { signIn } from './signin-ui.mjs';
 import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, keysAway, shot, waitUi, mediaSession, openSongs, openSignIn } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -28,21 +29,8 @@ sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
 sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
 sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 
-// sign in (smoke-android.mjs's steps)
-let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
-if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
-ui = await openSignIn(ui);
-const field = ui?.find((n) => /EditText/.test(n.cls));
-for (let i = 0; i < 4; i++) {
-  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
-  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
-  typeText(DEVICE_MOCK); await sleep(1000);
-  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
-}
-await keysAway(800);
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
-tapNode(find(ui, 'Sign in with Quick Connect'));
-check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
+// (the sign-in all walks share: its own copy left "http:" in the field on a slow emulator, 1 Jan)
+try { await signIn(DEVICE_MOCK); check('signed in', true); } catch (e) { check('signed in', false, e.message); shot(path.join(SHOTS, '0-nologin.png')); done(); }
 await sleep(5000);
 { const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
 

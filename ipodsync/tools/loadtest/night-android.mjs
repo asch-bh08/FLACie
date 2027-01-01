@@ -118,8 +118,8 @@ for (const t of ['Home', 'Search', 'Library', 'Devices', 'Settings']) await barB
 const accAt = {};
 async function accountTaps(tab) {
   await go(tab); await sleep(2500);
-  // (Library keeps the place it was left at, down at Songs; the account button is at its top)
-  for (let i = 0; i < 4 && !(await dumpSure()).some((x) => /^Account/.test(x.desc || '') && x.cy < H * .3); i++) { sh(`input swipe ${W / 2} ${Math.round(H * .35)} ${W / 2} ${Math.round(H * .75)} 200`); await sleep(1200); }
+  // (Library keeps the place it was left at, down at Songs; the account button is at its top: all the way, or half of it stands under the status bar, which takes the tap, 1 Jan)
+  for (let i = 0; i < 4 && !(await dumpSure()).some((x) => /^Account/.test(x.desc || '') && x.cy > H * .07 && x.cy < H * .3); i++) { sh(`input swipe ${W / 2} ${Math.round(H * .35)} ${W / 2} ${Math.round(H * .75)} 200`); await sleep(1200); }
   let opens = 0, first = null;
   for (let i = 0; i < 5; i++) {
     const u = await dumpSure(); const acc = u.find((x) => /^Account/.test(x.desc || '') && x.cy < H * .3);

@@ -47,6 +47,8 @@ data class DjAskAnswer(
     /** A song being fetched for a playlist: added to [waitAddTo] when it lands, then that playlist shuffled with it first when [waitShuffle] (6 Nov). */
     val waitAddTo: String? = null, val waitShuffle: Boolean = false,
 ) {
+    /** What is said next may be the answer to this (4q8): the server says it asked, also when its line goes on after the question ("...add it to? Say a name and I'll make it."). */
+    val wantsReply: Boolean get() = asked || intent == "Clarify" || say.trimEnd().endsWith("?")
     /** What the answer does, for the conversation: [doThis], else (an answer made of steps may say "none" on top) the step that decides the music, else the first real one. */
     val mainDo: DjAskDo get() = if (doThis != DjAskDo.NONE) doThis else steps?.let { st ->
         (st.firstOrNull { it.doThis in MUSIC } ?: st.firstOrNull { it.doThis != DjAskDo.NONE && it.doThis != DjAskDo.ASK })?.doThis

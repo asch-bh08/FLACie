@@ -85,17 +85,19 @@ for (let r = 0; r < 2; r++) {
   await sleep(12000);
 }
 { const g = find(await dumpSure(), 'Got it'); if (g) { tapNode(g); await sleep(800); } }
+// (Random picks may hold a tile of the same name: a shelf's heading stands at the left edge in large letters, 1 Jan)
+const shelf = (n) => n.x1 < 120 && n.y2 - n.y1 > 55;
 let head = null;
 for (let i = 0; i < 25 && !head; i++) {
   // the shelf's own heading, not the picks grid's "MIX / Listen again" tile above the mixes
-  const u = await dumpSure(); head = u.find((n) => label(n) === 'Listen again' && n.cy > 300 && n.cy < 1700 && !u.some((m) => label(m) === 'MIX' && Math.abs(m.cx - n.cx) < 200 && n.cy - m.cy > 0 && n.cy - m.cy < 120));
+  const u = await dumpSure(); head = u.find((n) => label(n) === 'Listen again' && n.cy > 300 && n.cy < 1700 && shelf(n));
   if (!head) { sh('input swipe 540 1700 540 900 400'); await sleep(900); }
 }
 check('Home has Listen again', !!head);
 if (!head) { still('2-no-listen-again'); done(); }
 // bring the row up to the middle of the screen
 if (head.cy > 900) { sh(`input swipe 540 ${head.cy} 540 700 600`); await sleep(1200); }
-let u = await dumpSure(); head = u.find((n) => label(n) === 'Listen again' && !u.some((m) => label(m) === 'MIX' && Math.abs(m.cx - n.cx) < 200 && n.cy - m.cy > 0 && n.cy - m.cy < 120));
+let u = await dumpSure(); head = u.find((n) => label(n) === 'Listen again' && shelf(n));
 still('2-listen-again');
 const rowY0 = head.cy + 100, rowY1 = head.cy + 650;
 const seen = [];

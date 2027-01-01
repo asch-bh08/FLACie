@@ -2,36 +2,37 @@
 
 Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the working order; [id] is the queue's own id, when the owner said it.
 
-## 0. New, not sorted yet (18)
+## 0. New, not sorted yet (19)
 
-1. Reading the team file, claiming, writing down asks, handing over and closing happen by themselves, for every account, every chat and the local model when it is on, not only because a rule says so  [4z8, 30 Dec ~00:17]
-2. Server: film and series downloads go straight to the large drive, the fast disk is kept for music and the apps, so a big download never slows FLACie down (that disk is full at about 13 MB a second)  [4y0, 29 Dec ~19:58]
-3. OK given, widens 4n8/4n9: the fast disk is the landing place for everything unfinished, new or moved (music, films, settings)  [4x3, 28 Dec ~23:23]
-4. Talking to the DJ, web player bar: the words the person says are shown live as they are said, then what the DJ says, and this stands on the right of the bar, between Repeat and the DJ button, in the place and style of the Up next line  [4v2, 27 Dec ~23:21]
-5. Liked songs, web and phone: (1) in the order they were liked, the newest first, the same on both  [4u4, 27 Dec ~22:01]
-6. Widens 4n4, 3g0, 3g1 and 3e8: every animation is smooth on every platform, not only on the owner's PC: web on a computer, a phone and a tablet, the Android app on phones and tablets, the Windows app  [4t4, 27 Dec ~20:52]
-7. Goes first on 27 December at 06:00, managing chat, and it is built, not written down: every part of how the work is done on hs-1 and the NUC is measured, its largest waste removed, measured again  [4r1, 27 Dec ~00:39]
-8. The DJ overhaul proper, web and phone (4i7 repaired 22 faults of the old design and is not this): a DJ that understands free speech with full context and can use every feature of the app, not a list of fixed phrases  [4q8, 27 Dec ~00:29]
-9. Hub, Review: go through all that waits and take out what is gone or about to be replaced  [4o7, 26 Dec ~18:56]
-10. Hub, Review: whatever the owner talks about with the managing chat or an account leaves Review by itself  [4o5, 26 Dec ~18:49]
-11. Changes 4o0: idle = no game has run for 10 minutes  [4o1, 26 Dec ~18:33]
-12. The gaming PC works by itself when it is on and nobody has used it for more than 10 minutes, day or night: the local model's jobs or the emulator tests  [4o0, 26 Dec ~18:30]
-13. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
-14. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
-15. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
-16. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
-17. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
-18. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
+1. Account 3 is kept free from its reset at 13:00 on 1 January: no squad work on it, the owner wants it for their Android car headunit  [5b1, 01 Jan ~11:47]
+2. Reading the team file, claiming, writing down asks, handing over and closing happen by themselves, for every account, every chat and the local model when it is on, not only because a rule says so  [4z8, 30 Dec ~00:17]
+3. Server: film and series downloads go straight to the large drive, the fast disk is kept for music and the apps, so a big download never slows FLACie down (that disk is full at about 13 MB a second)  [4y0, 29 Dec ~19:58]
+4. OK given, widens 4n8/4n9: the fast disk is the landing place for everything unfinished, new or moved (music, films, settings)  [4x3, 28 Dec ~23:23]
+5. Talking to the DJ, web player bar: the words the person says are shown live as they are said, then what the DJ says, and this stands on the right of the bar, between Repeat and the DJ button, in the place and style of the Up next line  [4v2, 27 Dec ~23:21]
+6. Liked songs, web and phone: (1) in the order they were liked, the newest first, the same on both  [4u4, 27 Dec ~22:01]
+7. Widens 4n4, 3g0, 3g1 and 3e8: every animation is smooth on every platform, not only on the owner's PC: web on a computer, a phone and a tablet, the Android app on phones and tablets, the Windows app  [4t4, 27 Dec ~20:52]
+8. Goes first on 27 December at 06:00, managing chat, and it is built, not written down: every part of how the work is done on hs-1 and the NUC is measured, its largest waste removed, measured again  [4r1, 27 Dec ~00:39]
+9. The DJ overhaul proper, web and phone (4i7 repaired 22 faults of the old design and is not this): a DJ that understands free speech with full context and can use every feature of the app, not a list of fixed phrases  [4q8, 27 Dec ~00:29]
+10. Hub, Review: go through all that waits and take out what is gone or about to be replaced  [4o7, 26 Dec ~18:56]
+11. Hub, Review: whatever the owner talks about with the managing chat or an account leaves Review by itself  [4o5, 26 Dec ~18:49]
+12. Changes 4o0: idle = no game has run for 10 minutes  [4o1, 26 Dec ~18:33]
+13. The gaming PC works by itself when it is on and nobody has used it for more than 10 minutes, day or night: the local model's jobs or the emulator tests  [4o0, 26 Dec ~18:30]
+14. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
+15. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
+16. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
+17. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
+18. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
+19. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-19. Apple CarPlay  [3s0, 21 Dec ~20:57]
-20. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+20. Apple CarPlay  [3s0, 21 Dec ~20:57]
+21. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (1)
 
-21. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+22. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
 
 ## 12. Behind the scenes: checks, tools, private notes (1)
 
-22. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+23. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]

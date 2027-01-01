@@ -1,5 +1,8 @@
 {
   "everySeconds": 30,
+  "listen": "PRIVATE-ADDRESS:PORT",
+  "pair": { "name": "The spare watcher", "url": "http://OTHER-PRIVATE-ADDRESS:PORT/", "token": "PAIR-TOKEN" },
+  "beat": { "url": "https://SIGN-OF-LIFE-SERVICE/LONG-RANDOM-ID", "everyMin": 5 },
   "checks": [
     { "name": "Internet", "self": true, "tcp": "ONE-PUBLIC-ADDRESS:443" },
     { "name": "Internet 2", "self": true, "tcp": "ANOTHER-PUBLIC-ADDRESS:443" },
@@ -12,6 +15,6 @@
   ],
   "send": [
     { "name": "own ntfy", "on": "The home server", "url": "https://SERVER:PORT", "topic": "TOPIC", "token": "TOKEN" },
-    { "name": "the one elsewhere", "url": "https://OTHER-NTFY", "topic": "LONG-RANDOM-TOPIC" }
+    { "name": "the one elsewhere", "url": "https://OTHER-NTFY", "dns": "PUBLIC-NAME-SERVER", "topic": "LONG-RANDOM-TOPIC" }
   ]
 }

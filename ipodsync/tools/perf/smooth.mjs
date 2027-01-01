@@ -110,6 +110,8 @@ async function build(which, i) {
       const more = page.locator('.track:visible').nth(2).locator('button[aria-haspopup], button[aria-label*="More" i], button[aria-label*="Actions" i]').first();
       await step('A song\'s menu opens', () => press(more), 700); await step('A song\'s menu closes', () => page.keyboard.press('Escape'), 700);
       await press(page.locator('.track button.track-main:visible').nth(1)); await sleep(2500);
+      const sound = page.getByRole('button', { name: 'Sound options' }).first();   // (4t4: the Sound pop-up and its graph with a song on; a phone's bar has no such button)
+      if (await sound.isVisible()) { await step('Sound opens', () => press(sound), 700); await step('Sound open, a song on', async () => { }, 1500); await step('Sound closes', () => page.keyboard.press('Escape'), 700); }
       await step('Now Playing opens', () => press(page.getByRole('button', { name: 'Open Now Playing' }).first()), 1500); await step('Now Playing, playing', async () => { }, 1500);
       await step('Now Playing closes', () => page.keyboard.press('Escape'), 1200);
     } finally { await browser.close(); }

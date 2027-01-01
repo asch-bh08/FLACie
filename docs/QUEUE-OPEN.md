@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **5c5** (owner, 01 Jan ~12:54): So: Web Now Playing: the volume slider's pop-up has the same colour as the other menus there, not its own grey-blue. Pictures: docs/private/asks-2027-01-01/9, 10
 - [ ] **5c4** (owner, 01 Jan ~12:54): So: Web: Simple opened with the sides switched is broken: narrow squeezed columns on the left and empty room round the cover. It must be as wide as unswitched, mirrored. Pictures: docs/private/asks-2027-01-01/7, 8
 - [ ] **5c3** (owner, 01 Jan ~12:54): So: Simple view, web: the six part buttons (Lyrics to More) stand on one row wherever they fit, never five and one. Pictures: docs/private/asks-2027-01-01/6
 - [ ] **5c2** (owner, 01 Jan ~12:54): So: Web Now Playing on a station: the line DAB RADIO and the station's name runs under the Simple / Full switch. Also seen in the picture: blue corners of the station's logo stick out behind the song's cover. Pictures: docs/private/asks-2027-01-01/5, 8

@@ -2,7 +2,7 @@
 
 Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the working order; [id] is the queue's own id, when the owner said it.
 
-## 0. New, not sorted yet (33)
+## 0. New, not sorted yet (32)
 
 1. The label with source and format beside a song (after 4y6) gets a quieter, nicer look, everywhere it stands  [5a8, 01 Jan ~00:05]
 2. Library, the first playlist's large card (after 4y9): Play and Shuffle stand better beside the name, without a row of their own, and the room goes to the next songs  [5a7, 01 Jan ~00:05]
@@ -31,22 +31,21 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 25. Changes 4o0: idle = no game has run for 10 minutes  [4o1, 26 Dec ~18:33]
 26. The gaming PC works by itself when it is on and nobody has used it for more than 10 minutes, day or night: the local model's jobs or the emulator tests  [4o0, 26 Dec ~18:30]
 27. Decision: tests may use the owner's real Jellyfin  [4m8, 26 Dec ~17:48]
-28. DAB radio: adverts are still heard on real stations  [4m4, 26 Dec ~17:41]
-29. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
-30. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
-31. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
-32. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
-33. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
+28. After the waiting release: the local model works at night on a fast PC while nobody uses it, thinking at full, only where it saves more Claude use than checking it costs: jobs in batches, one file each, with a test that marks them by itself  [4l5, 25 Dec ~21:34]
+29. The workflow moves the accounts between the PCs by itself, by what each PC is busy with  [4k1, 24 Dec ~21:26]
+30. BIG, and a standing rule from now on: every ask, open or done, gets the depth 4j9 got  [4k0, 24 Dec ~21:15]
+31. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
+32. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
 
 ## 10. iPhone, iPad and CarPlay (2)
 
-34. Apple CarPlay  [3s0, 21 Dec ~20:57]
-35. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+33. Apple CarPlay  [3s0, 21 Dec ~20:57]
+34. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (1)
 
-36. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+35. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
 
 ## 12. Behind the scenes: checks, tools, private notes (1)
 
-37. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+36. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]

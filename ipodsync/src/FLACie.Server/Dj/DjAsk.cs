@@ -601,15 +601,13 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         if (InviteRx().Match(said) is { Success: true } inv) { var ia = Invited(u, inv.Groups["who"].Value); Contexts.For(u.Account).Asked(text ?? "", ia.Say, now()); return ia; }
         // the answer to "what should go in it?" or "what should I call it?" for a playlist asked for with nothing else (owner, 17 Dec, 2c7)
         if (await MakingAnswerAsync(u, said, current, recent, ct, localHour) is { } making) { Contexts.For(u.Account).Asked(text ?? "", making.Say, now()); return making; }
-        // the model with the app's tools (4q8, DjLoop.cs): anything but a plain command. When it gives nothing the rules below answer, and no model is asked twice
-        if (Mode != DjToolsMode.Off && model is not null && !tooling.Value && !string.IsNullOrWhiteSpace(text) && !Plain(u, text, said))
+        // free speech (4q8): the reader (DjReader.cs), then the model with the app's tools (DjLoop.cs): anything but a plain command. When it gives nothing the rules below answer, and no model is asked twice
+        if (Mode != DjToolsMode.Off && !tooling.Value && !string.IsNullOrWhiteSpace(text) && !Plain(u, text, said))
         {
             if (Talk.Waiting(u.Account) && Talk.Answer(u.Account, text) is { } replied) { Contexts.For(u.Account).Asked(text, replied.Say, now()); return replied; }
-            if (Limits is null || Limits.TryTake("dj-ask", RateKey.Of(u.Account), out _))
-            {
-                if (await LoopFirstAsync(u, DjAskRules.Uncensor(text), said, current, recent, ct, localHour, scene) is { } looped) return looped;
-                tooling.Value = true;
-            }
+            var (looped, asked) = await LoopFirstAsync(u, DjAskRules.Uncensor(text), said, current, recent, ct, localHour, scene);
+            if (looped is not null) return looped;
+            if (asked) tooling.Value = true;
         }
         if (await EverydayAsync(u, said, current, recent, ct, localHour) is { } everyday) { Contexts.For(u.Account).Asked(text ?? "", everyday.Say.Length > 0 ? everyday.Say : "(done)", now()); return everyday; }
         // a control ("stop in half an hour", "more bass", "show me the lyrics"), alone or mixed into a longer ask (DjMixed.cs)

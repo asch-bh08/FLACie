@@ -25,5 +25,6 @@
    "web": "1 Jan, this branch's code at 390 and 1440: one press in Songs, Now Playing runs at once, the next song follows by itself",
    "phone": "1 Jan, the emulator: one press in Songs, Now Playing runs with cover, quality and the next song named"
   }
- ]
+ ],
+ "done": true
 }

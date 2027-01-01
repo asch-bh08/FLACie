@@ -23,7 +23,8 @@
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "1 Jan, this branch's code at 390 and 1440: the lyrics stand in Now Playing, the sung line lit, the others quiet",
-   "phone": null
+   "phone": "none: nothing on the phone's screen changed, the timing is the server's work; the web's lyrics looked at"
   }
- ]
+ ],
+ "done": true
 }

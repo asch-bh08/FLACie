@@ -62,6 +62,11 @@ test('the reply has the commands and the mode', async (t) => {
   const r = (await w.agent('pc1', 'sync', { accounts: [acc('a1', 'working', '3a1')], can: ['claude'] })).json;
   assert.equal(r.mode, 'together'); assert.equal(r.commands[0].text, 'hello'); assert.ok(!('host' in r.commands[0]));
 });
+test('the demo of FLACie is a page of its own, and every file it asks for is there', async (t) => {
+  const w = await web(t), page = (await w.call('GET', '/hub/demo/')).txt; assert.ok(!/<script(?![^>]*src=)|\son\w+=|style=/.test(page));
+  const css = (await w.call('GET', '/hub/demo/demo.css')).txt, all = [...page.matchAll(/(?:src|href)="([^"#]+)"/g), ...css.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]); assert.ok(all.length > 8);
+  for (const f of all) assert.equal((await w.call('GET', `/hub/demo/${f}`)).status, 200, f);
+});
 test('pages work with and without /hub, with a strict policy and no inline code', async (t) => {
   const w = await web(t);
   for (const p of ['/', '/hub', '/hub/', '/hub/app.js', '/app.js', '/hub/app.css', '/hub/logo.png', '/hub/fonts/serif.woff2', '/hub/md.js']) { const r = await w.call('GET', p); assert.equal(r.status, 200, p); assert.match(r.headers.get('content-security-policy'), /default-src 'none'; script-src 'self'/); assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/); }

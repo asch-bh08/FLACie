@@ -542,6 +542,7 @@ function route() {
   let h = location.hash.slice(1); try { h = decodeURI(h); } catch { h = ''; }
   const [t, ...rest] = h.split('/'), was = tab;
   if (t === 'agents') { location.replace(`#${['chat', ...rest].join('/')}`); return; }
+  if (t === 'demo') { location.replace('/hub/demo/'); return; } // a page of its own (squad/demo)
   tab = Object.hasOwn(TABS, t) ? t : 'home'; $('#app').dataset.tab = tab; text($('#where'), TABS[tab]);
   for (const b of document.querySelectorAll('[data-go]')) b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (was !== tab) scrollTo(0, 0);

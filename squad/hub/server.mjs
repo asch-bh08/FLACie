@@ -74,6 +74,9 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   }));
   // which version of the page this is: an open tab that hears another one loads it by itself (4o3)
   const page = sha256(Object.entries(files).map(([url, f]) => url + f.tag).join()).slice(0, 12);
+  // the demo of FLACie and the list of its features (squad/demo) is a page of its own: a change in it does not reload the open Hub pages
+  const DEMO = path.join(HERE, '..', 'demo'), shown = ['index.html', 'demo.css', 'demo.js', 'features.js', 'logo.png', ...['archivo', 'dmmono', 'serif', 'serif-italic'].map((f) => `fonts/${f}.woff2`)];
+  if (fs.existsSync(DEMO)) for (const f of shown) { const body = fs.readFileSync(path.join(DEMO, f)); files[f === 'index.html' ? '/demo/' : `/demo/${f}`] = { body, type: MIME[f.split('.').pop()], tag: `"${sha256(body).slice(0, 16)}"` }; }
 
   // ---------- live updates: each open page gets only the parts that changed for it
   const live = new Set();

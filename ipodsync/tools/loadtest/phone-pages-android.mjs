@@ -2,6 +2,7 @@
 //   check.mjs --walk "phone-pages-android.mjs --pages home,library --pictures home-now,library-now" --no-wait
 //   run-android.ps1 -Apk <apk> -Driver phone-pages-android.mjs -Extra '--pages album,liked,search,playing --name before'   ->  <shots>/<page>-<name>.png
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sh, sleep, dump, tapNode, shot, setAdb, requireEmulator, mediaSession } from './adbui.mjs';
@@ -32,7 +33,7 @@ let bad = 0;
 for (const p of arg('pages', 'home').split(',')) {
   try {
     sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(7000);
-    await go[p](); await sleep(2500); shot(path.join(out, `${p}-${name}.png`)); console.log(`picture ${p}-${name}`);
+    await go[p](); await sleep(2500); const f = path.join(out, `${p}-${name}.png`); shot(f); if (!fs.existsSync(f) || fs.statSync(f).size < 5000) throw new Error('no picture of it'); console.log(`PASS the page opened, picture ${p}-${name}`);   // (PASS is what the run's line counts: good runs said "0 passed", 1 Jan)
   } catch (e) { bad++; console.log(`FAIL ${p}: ${e.message}`); }
   if (/^waits/.test(p)) await fetch(`${MOCK}/__config?first=0`);
 }

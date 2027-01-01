@@ -6,8 +6,10 @@
     <a class="lib-lead-open" href="/playlist/@Uri.EscapeDataString(Of.Id)" title="@Of.Name" aria-label="@Of.Name"></a>
     <span class="lib-lead-cover"><ListCover Of="Of" Session="Session" /></span>
     <div class="lib-lead-text">
-        <span class="lib-lead-name">@Of.Name</span>
-        <span class="lib-lead-sub">@(first is null ? "Nothing in it yet" : $"Starts with {first.Title}")</span>
+        <div class="lib-lead-words">
+            <span class="lib-lead-name">@Of.Name</span>
+            <span class="lib-lead-sub">@(first is null ? "Nothing in it yet" : $"Starts with {first.Title}")</span>
+        </div>
         <div class="lib-lead-buttons">
             <button type="button" class="lib-lead-play" disabled="@(first is null)" aria-label="@((on ? "Pause " : "Play ") + Of.Name)" @onclick="PlayOrPause"><Icon Name="@(on ? "pause" : "play")" Size="24" /></button>
             <button type="button" class="lib-lead-shuffle @(Mixed ? "on" : "")" disabled="@(songs.Count < 2)" aria-pressed="@(Mixed ? "true" : "false")" aria-label="Shuffle @Of.Name" @onclick="Mix"><Icon Name="shuffle" Size="20" /></button>

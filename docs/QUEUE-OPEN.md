@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **5c3** (owner, 01 Jan ~12:54): So: Simple view, web: the six part buttons (Lyrics to More) stand on one row wherever they fit, never five and one. Pictures: docs/private/asks-2027-01-01/6
 - [ ] **5c2** (owner, 01 Jan ~12:54): So: Web Now Playing on a station: the line DAB RADIO and the station's name runs under the Simple / Full switch. Also seen in the picture: blue corners of the station's logo stick out behind the song's cover. Pictures: docs/private/asks-2027-01-01/5, 8
 - [ ] **5c1** (owner, 01 Jan ~12:54): So: The DAB radio's six presets show the station's name under each, not only a number; whole names, never cut. Web and phone. Pictures: docs/private/asks-2027-01-01/4
 - [ ] **5c0** (owner, 01 Jan ~12:54): So: The DAB radio's display: the blocky running text (On air now) is ugly and hard to read: a nicer, readable one. Web and phone. Pictures: docs/private/asks-2027-01-01/3, 8

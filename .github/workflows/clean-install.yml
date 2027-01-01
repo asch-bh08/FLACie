@@ -28,16 +28,16 @@ jobs:
           sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
           df -h / | tail -1
-      - name: The image, from this commit
-        run: docker build -q -t ghcr.io/asch-bh08/flacie-web:latest -f ipodsync/src/FLACie.Server/Dockerfile ipodsync/src
       - name: A fresh Jellyfin with a few songs
         run: |
           mkdir -p ~/home/music && python3 ipodsync/tests/clean-install/songs.py ~/home/music
           docker run -d --name jellyfin -p 8096:8096 -v ~/home/music:/media/music:ro jellyfin/jellyfin:latest
           echo "LAN=$(hostname -I | awk '{print $1}')" >> "$GITHUB_ENV"
-          echo "JF_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+          PW=$(openssl rand -hex 12); echo "::add-mask::$PW"; echo "JF_PASSWORD=$PW" >> "$GITHUB_ENV"
       - name: Jellyfin's own first-start steps
-        run: node ipodsync/tests/clean-install/jellyfin.mjs
+        run: node ipodsync/tests/clean-install/jellyfin.mjs || { docker exec jellyfin ls -lR /media/music; docker logs --tail 60 jellyfin; exit 1; }
+      - name: The image, from this commit
+        run: docker build -q -t ghcr.io/asch-bh08/flacie-web:latest -f ipodsync/src/FLACie.Server/Dockerfile ipodsync/src
       - name: Playwright
         working-directory: ipodsync/tests/clean-install
         run: npm install --no-save --no-audit --no-fund playwright@1.66.0 && npx playwright install --with-deps chromium > /dev/null

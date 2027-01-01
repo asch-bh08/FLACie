@@ -19,5 +19,9 @@ await jf('POST', '/Startup/RemoteAccess', { EnableRemoteAccess: true, EnableAuto
 await jf('POST', '/Startup/Complete');
 token = (await until('signing in', () => jf('POST', '/Users/AuthenticateByName', { Username: 'stranger', Pw: pass }))).AccessToken;
 await jf('POST', '/Library/VirtualFolders?name=Music&collectionType=music&paths=%2Fmedia%2Fmusic&refreshLibrary=true', { LibraryOptions: {} });
-const n = await until('the songs', async () => { const a = await jf('GET', '/Items?IncludeItemTypes=Audio&Recursive=true'); return a.TotalRecordCount >= 6 && a.TotalRecordCount; }, 150);
+let seen;
+const n = await until('the songs', async () => { const a = await jf('GET', '/Items?IncludeItemTypes=Audio&Recursive=true'); seen = a; return a.TotalRecordCount >= 6 && a.TotalRecordCount; }, 60).catch(async (e) => {
+  console.log('songs seen:', JSON.stringify((seen?.Items ?? []).map((i) => i.Name)), 'libraries:', JSON.stringify(await jf('GET', '/Library/VirtualFolders')).slice(0, 1500));
+  throw e;
+});
 console.log(`Jellyfin ${(await jf('GET', '/System/Info')).Version}: ${n} songs`);

@@ -8,12 +8,12 @@
   {
    "name": "Rows like ours, counts agree",
    "web": "4x8-online-list.spec.ts: no Download, service name or status; count is the list's",
-   "phone": null
+   "phone": "Walk 53096361586 (1 Jan): an album found online opens as an album page, says 14 songs and shows all 14, each with heart and length, and a tap plays"
   },
   {
    "name": "Songs you have are matched",
    "web": "UploadNamesTests + 4x8-online-list.spec.ts: the two owned songs are the library's",
-   "phone": null
+   "phone": "Walk 53096361586 (1 Jan): an album found online opens as an album page, says 14 songs and shows all 14, each with heart and length, and a tap plays"
   },
   {
    "name": "Missing ones come from the top, faster",
@@ -23,7 +23,7 @@
   {
    "name": "An album found online the same, with its cover",
    "web": "4x8-online-list: album found online, cover at once, then all songs",
-   "phone": null
+   "phone": "Walk 53096361586 (1 Jan): an album found online opens as an album page, says 14 songs and shows all 14, each with heart and length, and a tap plays"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

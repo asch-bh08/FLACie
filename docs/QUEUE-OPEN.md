@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **5d1** (owner, 01 Jan ~12:55): So: The song menu is good and stays; small improvements only, shown as a mockup first (for instance the two uneven columns beside Go to artist and Go to album). Web and phone alike. Pictures: docs/private/asks-2027-01-01/17
 - [ ] **5d0** (owner, 01 Jan ~12:55): So: Web: Delete playlist at the end of the menu is cut off at the bottom: the menu always fits or scrolls. Pictures: docs/private/asks-2027-01-01/18
 - [ ] **5c9** (owner, 01 Jan ~12:55): So: Web playlist page: the big cover picture stretches, tilts and hangs over the first songs, and while it folds the title lies over the first song (16, 19). Repair both, also on the album page and Liked songs, which share it. Pictures: docs/private/asks-2027-01-01/16, 19
 - [ ] **5c8** (owner, 01 Jan ~12:55): So: Web Now Playing's Up next card keeps its height when the title is long: it gets wider, or the title scrolls; never four lines. Pictures: docs/private/asks-2027-01-01/14

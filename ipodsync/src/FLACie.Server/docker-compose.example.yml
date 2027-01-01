@@ -1,6 +1,13 @@
 # FLACie Web, self-hosted. Copy to docker-compose.yml; in a file named .env beside it write your Jellyfin's address:
 #   JELLYFIN_URL=http://192.168.1.20:8096
 # (as people reach it, never localhost: inside a container that is the container). Then: docker compose up -d
+#
+# That starts FLACie alone. Everything below the first service is an extra and stays off until it is named in .env, for example:
+#   COMPOSE_PROFILES=dj,lyrics
+#   FLACIE_KEY=<a long random text: openssl rand -hex 24>
+#   MUSIC_DIR=/srv/music              the music folder on this machine (the one Jellyfin plays from)
+#   JELLYFIN_MUSIC_PATH=/media/music  the same folder as Jellyfin sees it
+# What each extra is, needs and does: docs/SELF-HOSTING.md, "Extras".
 services:
   flacie:
     image: ghcr.io/asch-bh08/flacie-web:latest
@@ -9,7 +16,7 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - ./flacie-data:/data          # sign-in keys and cover cache
+      - "${FLACIE_DATA_DIR:-./flacie-data}:/data"   # sign-in keys, covers, library lists, lyrics: a fast disk (SSD) makes browsing quicker
     environment:
       # Optional: run as your own user, so files in ./flacie-data belong to you (find yours with `id`).
       # PUID: "1000"
@@ -18,3 +25,106 @@ services:
       # until the address is in .env. Only a NAS and no Jellyfin: take this line out and use the one below, on a private network only.
       FLACIE_JELLYFIN_URL: "${JELLYFIN_URL:?write JELLYFIN_URL=http://your-jellyfin:8096 in a file named .env beside this one}"
       # FLACIE_ALLOW_NAS_LOGIN: "true"
+      # Where the extras are when they are switched on. FLACie looks for each by itself; one that is not running is simply off.
+      FLACIE_KOKORO_URL: "http://kokoro:8092"
+      FLACIE_WHISPER_URL: "http://whisper:9000"
+      FLACIE_HUM_URL: "http://hum:8094"
+      FLACIE_REMIX_URL: "http://remix:8093"
+      FLACIE_REMIX_KEY: "${FLACIE_KEY:-}"
+      FLACIE_CLEANUP_ROOT: "${JELLYFIN_MUSIC_PATH:-}"
+
+  # dj: the DJ's own voice
+  kokoro:
+    profiles: [dj]
+    build: "${FLACIE_SOURCE:-https://github.com/asch-bh08/FLACie.git#main}:ipodsync/tools/kokoro"
+    restart: unless-stopped
+
+  # lyrics: times checked against the song, and lyrics written down by ear where there are none
+  whisper:
+    profiles: [lyrics]
+    image: onerahmet/openai-whisper-asr-webservice:latest
+    restart: unless-stopped
+    environment:
+      ASR_ENGINE: faster_whisper
+      ASR_MODEL: "${WHISPER_MODEL:-small}"
+    volumes:
+      - whisper-models:/root/.cache
+
+  # hum: hum a tune to find the song
+  hum:
+    profiles: [hum]
+    build: "${FLACIE_SOURCE:-https://github.com/asch-bh08/FLACie.git#main}:ipodsync/tools/hum"
+    restart: unless-stopped
+    environment:
+      HUM_KEY: "${FLACIE_KEY:-}"
+      HUM_MUSIC: "."
+    volumes:
+      - "${MUSIC_DIR:-./music}:/data:ro"
+      - hum-index:/cache
+
+  # remix: "Make a version" (slowed, sped up, bass boosted)
+  remix:
+    profiles: [remix]
+    build: "${FLACIE_SOURCE:-https://github.com/asch-bh08/FLACie.git#main}:ipodsync/tools/remix"
+    restart: unless-stopped
+    environment:
+      REMIX_KEY: "${FLACIE_KEY:-}"
+    volumes:
+      - "${MUSIC_DIR:-./music}:/data"
+      - remix-cache:/cache
+
+  # files: the file mover, which files downloads into the music folder
+  filemove:
+    profiles: [files, soulseek, finder]
+    build: "${FLACIE_SOURCE:-https://github.com/asch-bh08/FLACie.git#main}:ipodsync/tools/filemove"
+    restart: unless-stopped
+    ports:
+      - "8090:8090"   # the phone app uses it too: your home network only, never the internet
+    environment:
+      API_KEY: "${FLACIE_KEY:-}"
+      YTDL_URL: "http://finder:8091"
+    volumes:
+      - "${MUSIC_DIR:-./music}:/data"
+      - "${SLSKD_DIR:-./slskd}/downloads:/data/downloads"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8090/health', headers={'X-Api-Key': os.environ['API_KEY']}), timeout=5)"]
+      interval: 10s
+      retries: 6
+
+  # soulseek: downloads from Soulseek (slskd), with your own Soulseek account
+  slskd:
+    profiles: [soulseek]
+    image: slskd/slskd:latest
+    restart: unless-stopped
+    depends_on:
+      filemove:
+        condition: service_healthy   # which does not start without FLACIE_KEY, so slskd never runs with an empty password
+    ports:
+      - "5030:5030"     # its page and API: your home network only
+      - "50300:50300"   # other Soulseek users reach you here
+    environment:
+      SLSKD_API_KEY: "${FLACIE_KEY:-}"
+      SLSKD_USERNAME: "flacie"
+      SLSKD_PASSWORD: "${FLACIE_KEY:-}"
+      SLSKD_SLSK_USERNAME: "${SOULSEEK_USER:-}"
+      SLSKD_SLSK_PASSWORD: "${SOULSEEK_PASSWORD:-}"
+      SLSKD_DOWNLOADS_DIR: "/app/downloads"
+    volumes:
+      - "${SLSKD_DIR:-./slskd}:/app"
+
+  # finder: names songs your library does not have, reads playlist links and checks a downloaded file's real quality
+  finder:
+    profiles: [finder]
+    build: "${FLACIE_SOURCE:-https://github.com/asch-bh08/FLACie.git#main}:ipodsync/tools/ytdl"
+    restart: unless-stopped
+    environment:
+      YTDL_KEY: "${FLACIE_KEY:-}"
+    volumes:
+      - "${MUSIC_DIR:-./music}:/data"
+      - finder-cache:/cache
+
+volumes:
+  whisper-models:
+  hum-index:
+  remix-cache:
+  finder-cache:

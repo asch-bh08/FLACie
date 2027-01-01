@@ -540,6 +540,28 @@ Runs 52085990563 (`cold-start-android.mjs`, `list-scroll-android.mjs`); this bui
 
 Nearly every frame is late on that machine in both builds, so it says nothing of whether a real phone scrolls without late frames.
 
+### A real phone, 1 Jan: the moves beside the release (4t4)
+
+`node ipodsync/tools/loadtest/real-frames.mjs`: Android's own frame clock on a Galaxy S10 (1440x3040, 60 Hz), a real library, paused, both builds compiled the same way. Release b149.125 and the code of d97d896d7, middles of 3 to 5.
+The page changes and the flung list had another song in the player in each build.
+
+| move | pictures late, release | new | longest one ms, release | new |
+|---|---|---|---|---|
+| Home to Library | 4 % | 3 % | 48 | 60 |
+| Library to Home | 8 % | 3 % | 83 | 59 |
+| Now Playing opens | 3 % | 5 % | 46 | 62 |
+| Now Playing closes | 7 % | 9 % | 72 | 81 |
+| a song's menu opens, closes | 1 %, 0 % | 0 %, 0 % | 38, 29 | 24, 26 |
+| the account menu opens, closes | 2 %, 2 % | 2 %, 2 % | 50, 21 | 32, 21 |
+| a playlist flung | 2 % | 0 % | 36 | 24 |
+| Lyrics opens, closes | 11 %, 5 % | 5 %, 0 % | 43, - | 60, 34 |
+| Visualisers opens, closes | 6 %, 11 % | 4 %, 5 % | - | 32, 44 |
+| Song info opens, closes | 5 %, 11 % | 0 %, 5 % | - | 31, 41 |
+| More opens, closes | 0 %, 0 % | 2 %, 2 % | - | 41, 43 |
+| the DJ opens, closes | 2 %, 0 % | 2 %, 0 % | - | 49, 33 |
+
+A move of 20 pictures with one late is 5 %. Nothing is clearly slower; Now Playing opening and closing still misses 2 to 4 of some 40. Not measured yet: the dial, the volume, the equaliser's graph, anything while a song plays, a tablet, the Windows app.
+
 ### The site opening with the last Home kept in the browser: dropped (4l1, 1 Jan)
 `tap-speed.mjs --only opened`, mock library of 13,000 songs, HS-1 otherwise idle, both builds of today's code by turns, 80 ms and 10 Mbit, 20 openings each. Middle (lowest to highest), ms.
 

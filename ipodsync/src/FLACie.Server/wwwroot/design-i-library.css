@@ -99,18 +99,18 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 /* the first playlist (4n5, pick A): a card with its first song's whole cover; the others stand beside it, two rows as high as the card, on a phone under it */
 .lib-shelf { --s: 86px; --big: calc(2 * var(--s) + 100px); display: grid; gap: 14px; }
 .lib-covers.lead { grid-template-rows: auto auto; grid-auto-columns: var(--s); gap: 12px; align-items: start; }
-.lib-lead { position: relative; display: grid; grid-template-columns: minmax(0, 132px) minmax(0, 1fr); align-items: center; gap: 12px 16px; padding: 12px; border-radius: 22px; container-type: normal; }
+.lib-lead { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 8px 12px; padding: 12px; border-radius: 22px; container-type: normal; }
 .lib-lead-open { position: absolute; inset: 0; border-radius: inherit; }
 .lib-lead-cover { display: block; pointer-events: none; } .lib-lead-cover :is(.cover, .lib-mosaic) { width: 100%; height: auto; aspect-ratio: 1; border-radius: 14px; }
-.lib-lead-text { min-width: 0; display: grid; gap: 4px; pointer-events: none; }
-.lib-lead-name { font: 400 24px/1.1 var(--serif); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }
+.lib-lead-text { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; pointer-events: none; }
+.lib-lead-name { font: 400 22px/1.1 var(--serif); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }
 .lib-lead-sub { color: var(--dim); font-size: var(--k-type-small, 13px); overflow-wrap: anywhere; }
-/* as on the playlist's own page: Play round, Shuffle the bare sign beside it; on a wide card they stand after the name, so they take no row (5a7) */
-.lib-lead-buttons { display: flex; flex-direction: row-reverse; justify-content: flex-start; align-items: center; gap: 4px; pointer-events: auto; position: relative; justify-self: end; }
+/* as on the playlist's own page: Play round, Shuffle the bare sign beside it; they stand after the name, so they take no row, and the next songs have the room under it (5a7) */
+.lib-lead-buttons { display: flex; flex-direction: row-reverse; justify-content: flex-start; align-items: center; gap: 4px; pointer-events: auto; position: relative; justify-self: end; grid-area: 1 / 2 / span 2; }
 .lib-lead-buttons button { width: 44px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: none; color: var(--ink); }
 .lib-lead-buttons .lib-lead-play { width: 52px; height: 52px; background: var(--accent); color: var(--accent-fg, #1a120c); } .lib-lead-buttons .on { color: var(--accent-text); }
 .lib-lead-buttons button:disabled { opacity: var(--k-disabled); cursor: default; }
-.lib-lead-next { display: none; position: relative; min-width: 0; } .lib-lead-next > small { padding: 0 8px; color: var(--dim); }
+.lib-lead-next { position: relative; min-width: 0; grid-column: 1 / -1; margin: 0 -8px; } .lib-lead-next > small { padding: 0 8px; color: var(--dim); }
 .lib-lead-next button { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 5px 8px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; cursor: pointer; }
 .lib-lead-next button:hover { background: var(--surface); } .lib-lead-next .cover { width: 46px; height: 46px; border-radius: 9px; }
 .lib-lead-next span:not(.cover) > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .lib-lead-next b { font-size: var(--k-type-body); font-weight: 600; } .lib-lead-next span small { color: var(--dim); }
@@ -121,7 +121,7 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 @media (prefers-reduced-motion: reduce) { .lib-liked-covers .cover img { transition: none; } .lib-liked:hover .cover img { transform: none; } }
 @media (min-width: 761px) {
   .lib-shelf { --s: 108px; } .lib-covers.lead { gap: 14px; grid-auto-columns: minmax(var(--s), 184px); }
-  .lib-lead:has(.lib-lead-next) { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); } .lib-lead { grid-template-columns: 200px minmax(0, 1fr); padding: 16px; gap: 20px; } .lib-lead-name { font-size: 28px; } .lib-lead-next { display: block; } 
+  .lib-lead { align-content: center; grid-template-columns: 200px minmax(0, 1fr); padding: 16px; gap: 20px; } .lib-lead-name { font-size: 28px; } .lib-lead-next { grid-column: 2; margin-right: 0; } .lib-lead:has(.lib-lead-next) { row-gap: 10px; } .lib-lead:has(.lib-lead-next) .lib-lead-cover { grid-row: 1 / span 2; } 
   .lib-tiles.lib-yours { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lib-tiles.lib-yours.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .lib-yours.five > * { grid-column: span 2; } .lib-tiles.lib-yours.five > :nth-last-child(-n+2) { grid-column: span 3; }
 }
@@ -153,4 +153,7 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 }
 /* the fourth and fifth song after it, where the card is high enough for them (4y9) */
 .lib-lead-next > button:nth-of-type(n+4) { display: none; }
+@media (max-width: 760px) { .lib-lead-next > button:nth-of-type(n+3) { display: none; } }
+/* a small phone: a smaller cover, so that a name's words stay whole beside the buttons */
+@media (max-width: 375px) { .lib-lead { grid-template-columns: 64px minmax(0, 1fr); } .lib-lead-name { font-size: 20px; } .lib-lead-buttons { gap: 0; } }
 @media (min-width: 1600px) and (min-height: 900px) { .lib-shelf:has(.lib-covers) .lib-lead-next > button:nth-of-type(n+4) { display: grid; } }

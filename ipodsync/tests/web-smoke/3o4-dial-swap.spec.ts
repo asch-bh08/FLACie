@@ -43,6 +43,9 @@ for (const [w, h] of [[320, 640], [390, 844], [1440, 900]] as const) {
     await page.goto('/');
     const stage = page.locator('.odial-stage:visible').first();
     await expect(stage.locator('.odial-item').first()).toBeAttached({ timeout: 20_000 });
+    // one cover has nowhere to turn to, it only gives: an account with one playlist (another test makes one) shows its Quick picks instead (1 Jan)
+    if (await stage.locator('.odial-item').count() < 3) await page.locator('.htri-tabs:visible [role=tab]', { hasText: 'Quick picks' }).click();
+    await expect.poll(() => stage.locator('.odial-item').count(), { timeout: 15_000 }).toBeGreaterThan(2);
     await page.waitForTimeout(1500);
     // (one playlist, left behind by another test, is a circle of one cover, which has nothing to turn: then the tab with more of them, 1 Jan)
     for (const tab of ['Quick picks', 'Radio']) { if (await stage.locator('.odial-item').count() >= 5) break; await page.locator('.htri-tabs [role=tab]', { hasText: tab }).click(); await page.waitForTimeout(1500); }

@@ -66,6 +66,8 @@ export default defineConfig({
         // lyrics made by ear and their timing ask Whisper here: a stand-in that only 1z-made-lyrics.spec.ts runs (elsewhere nothing answers: no lyrics made)
         FLACIE_WHISPER_URL: `http://127.0.0.1:${WHISPER}`,
         // the remix studio set up, with nothing listening at its helper's address: its menu, its sheet and its refusals (1z-remix-studio.spec.ts)
+        // (FLACIE_HELPER_WATCH off: the helpers are taken to be there, as their addresses say)
+        FLACIE_HELPER_WATCH: 'off',
         FLACIE_REMIX_URL: 'http://127.0.0.1:8499', FLACIE_REMIX_KEY: 'test-remix-key', FLACIE_CLEANUP_ROOT: '/',
         // a fresh install has downloads off; the specs that look at download buttons, tags and imports need them on. 1z-downloads-switch.spec.ts has a
         // block for a server started with FLACIE_DOWNLOADS=off (run it on its own ports, as that spec's header says)
@@ -74,8 +76,8 @@ export default defineConfig({
         // internet: refused outside that spec, so a song's words come from the mock at once. (LRCLIB was the real one until 24 Dec: its answer comes before
         // Jellyfin's, and each question may wait 12 s twice, so a slow LRCLIB left the lyrics empty past a test's 15 s in a lane that had not cached them yet)
         FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${FM}`,
-        // naming a hummed song would use the remix studio's key: off, so nothing outside this machine is ever asked
-        FLACIE_HUM_URL: 'off',
+        // nothing listens here either: hum to search shows its button and its recording is stood in for (1z-hum.spec.ts)
+        FLACIE_HUM_URL: 'http://127.0.0.1:8498',
         // the cover cache only evicts when the disk is nearly full: a small test disk must not empty it in the middle of a run
         FLACIE_CACHE_MIN_FREE_MB: '1',
         FLACIE_CACHE_MIN_FREE_PERCENT: '0',

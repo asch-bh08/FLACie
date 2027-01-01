@@ -131,9 +131,9 @@ fun LeadShelf(nav: PlayerNav, lists: List<UserPlaylist>, since: Long) {
         val w = maxWidth.value; val shown = lists.take(13); val s = LibLook.small(w); val cell = LibLook.cell(s, fs); val narrow = w < 1000f
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // a phone or an upright tablet: the first one across the page, the others under it
-        if (narrow) LeadCard(nav, shown[0], Modifier.entranceRise(since, 6).padding(horizontal = 16.dp).fillMaxWidth(), next = w >= 600f)
+        if (narrow) LeadCard(nav, shown[0], Modifier.entranceRise(since, 6).padding(horizontal = 16.dp).fillMaxWidth())
         if (!narrow || shown.size > 1) SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(LibLook.GAP.dp)) {
-            if (!narrow) item(key = "lead-${shown[0].id}") { LeadCard(nav, shown[0], Modifier.entranceRise(since, 6).size(LibLook.leadWidth(w, shown.size).dp, LibLook.leadHeight(s, fs).dp), next = LibLook.leadWidth(w, shown.size) >= 560f) }
+            if (!narrow) item(key = "lead-${shown[0].id}") { LeadCard(nav, shown[0], Modifier.entranceRise(since, 6).size(LibLook.leadWidth(w, shown.size).dp, LibLook.leadHeight(s, fs).dp)) }
             val pairs = shown.drop(1).chunked(2)
             items(pairs.size, key = { pairs[it][0].id }) { i ->
                 Column(Modifier.entranceRise(since, 7 + i), verticalArrangement = Arrangement.spacedBy(LibLook.GAP.dp)) {
@@ -154,10 +154,10 @@ fun LeadShelf(nav: PlayerNav, lists: List<UserPlaylist>, since: Long) {
     }
 }
 
-/** The Library's first playlist (4n5, pick A; the web's LeadPlaylist): the cover of the song it starts with, whole and square, Play and Shuffle, and with room for
- *  them ([next]) the songs after it. With Shuffle on, the cover, the songs named here and what Play starts are one and the same order. */
+/** The Library's first playlist (4n5, pick A; the web's LeadPlaylist): the cover of the song it starts with, whole and square, Play and Shuffle beside its
+ *  name, and the songs after it. With Shuffle on, the cover, the songs named here and what Play starts are one and the same order. */
 @Composable
-private fun LeadCard(nav: PlayerNav, pl: UserPlaylist, modifier: Modifier, next: Boolean) {
+private fun LeadCard(nav: PlayerNav, pl: UserPlaylist, modifier: Modifier) {
     val app = LocalApp.current; val sc = LocalScheme.current; val snap = rememberSnap(app.player, app.prefs)
     val mixed = LeadMix.seeds[pl.id]
     val songs = remember(pl.id, pl.paths.size, mixed, app.userData.rev, LocalLibRev.current) {
@@ -168,27 +168,51 @@ private fun LeadCard(nav: PlayerNav, pl: UserPlaylist, modifier: Modifier, next:
     val mine = snap.track != null && app.player.contextName == pl.name && app.player.contextId == key; val on = mine && snap.playing
     val start: (Int) -> Unit = { i -> app.player.play(songs.drop(i) + songs.take(i), 0, false, pl.name, contextId = key) }
     PlaylistPress(nav, pl, four.firstOrNull(), four, modifier) { cover, src ->
-        Row(Modifier.fillMaxWidth().pressLift(src).clip(RoundedCornerShape(22.dp)).background(sc.onBg.copy(alpha = .07f)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            BoxWithConstraints(Modifier.weight(if (next) .7f else .62f)) {
-                val side = maxWidth
-                ListCover(four, four.firstOrNull(), Modifier.size(side).then(cover), corner = 14.dp, thumb = false)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SerifTitle(pl.name, size = 24f, maxLines = 3)
-                KitTxt(if (first == null) "Nothing in it yet" else "Starts with ${first.title}", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2)
-                // as on the playlist's own page: the bare Shuffle, then the round Play at the end (5a7)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+        BoxWithConstraints(Modifier.fillMaxWidth().pressLift(src).clip(RoundedCornerShape(22.dp)).background(sc.onBg.copy(alpha = .07f)).padding(12.dp), contentAlignment = Alignment.CenterStart) {
+            val look = LeadLook.of(maxWidth.value, LocalDensity.current.fontScale)
+            val buttons: @Composable () -> Unit = {   // as on the playlist's own page: the bare Shuffle, then the round Play at the end
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
                     LeadButton(Glyph.SHUFFLE, "Shuffle ${pl.name}, ${if (mixed != null) "on" else "off"}", false, songs.size > 1, lit = mixed != null) { if (mixed != null) LeadMix.seeds.remove(pl.id) else LeadMix.seeds[pl.id] = kotlin.random.Random.nextInt() }
                     LeadButton(if (on) Glyph.PAUSE else Glyph.PLAY, (if (on) "Pause " else "Play ") + pl.name, true, first != null) { if (mine) app.player.toggle() else start(0) }
                 }
             }
-            if (next && songs.size > 1) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                KitTxt("Next", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
-                for (i in 1..minOf(3, songs.lastIndex)) Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { start(i) }.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ArtImage(songs[i].artKey, Modifier.size(44.dp), thumb = true, corner = 9.dp)
-                    Column(Modifier.weight(1f)) { KitTxt(songs[i].title, KitStyle.SMALL, ipod = 14f, weight = FontWeight.SemiBold); KitTxt(songs[i].artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim) }
+            val words: @Composable () -> Unit = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SerifTitle(pl.name, size = look.name, maxLines = 3)
+                        KitTxt(if (first == null) "Nothing in it yet" else "Starts with ${first.title}", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2)
+                    }
+                    if (look.beside) buttons()
+                }
+                if (!look.beside) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { buttons() }
+            }
+            val after: @Composable () -> Unit = {
+                if (songs.size > 1) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    KitTxt("Next", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
+                    for (i in 1..minOf(look.next, songs.lastIndex)) Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { start(i) }.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ArtImage(songs[i].artKey, Modifier.size(44.dp), thumb = true, corner = 9.dp)
+                        Column(Modifier.weight(1f)) { KitTxt(songs[i].title, KitStyle.SMALL, ipod = 14f, weight = FontWeight.SemiBold); KitTxt(songs[i].artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim) }
+                    }
                 }
             }
+            val pic: @Composable () -> Unit = { ListCover(four, four.firstOrNull(), Modifier.size(look.cover.dp).then(cover), corner = 14.dp, thumb = false) }
+            if (look.wide) Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) { pic(); Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { words(); after() } }
+            else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { pic(); Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { words() } }
+                after()
+            }
+        }
+    }
+}
+
+/** How the first playlist's card stands in [the room inside it][of] (5a7): Play and Shuffle after the name, without a row of their own, and the next songs in the
+ *  room under it. Only where a name's words would break (the smallest phone with big letters) the buttons go under the name. In dp, pure Kotlin, tested in LibLookTest. */
+internal class LeadLook(val wide: Boolean, val cover: Float, val name: Float, val beside: Boolean, val next: Int) {
+    companion object {
+        const val BUTTONS = 100f
+        fun of(room: Float, fontScale: Float): LeadLook {
+            val wide = room >= 520f; val cover = if (wide) 200f else if (room >= 330f) 88f else 64f; val name = if (wide) 28f else if (room >= 330f) 22f else 20f
+            return LeadLook(wide, cover, name, room - cover - (if (wide) 20f else 12f) - 8f - BUTTONS >= name * 3.9f * fontScale, if (wide) 3 else 2)
         }
     }
 }

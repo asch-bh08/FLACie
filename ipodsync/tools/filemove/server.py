@@ -14,7 +14,9 @@ import urllib.error
 import ipaddress
 import socket
 
-API_KEY = os.environ["API_KEY"]
+API_KEY = os.environ.get("API_KEY", "")
+if not API_KEY:
+    raise SystemExit("API_KEY is empty: give the file mover a key, or anyone could move files (docs/SELF-HOSTING.md, Extras)")
 # the music folder everything is filed into (the container mounts the library at /data); FILEMOVE_ROOT moves it for the tests
 ROOT = os.path.realpath(os.environ.get("FILEMOVE_ROOT", "/data"))
 # where /retire puts an old copy once its Hi-Res copy has been verified: inside the music folder, so it is a move, never a delete. The host empties it.
@@ -23,7 +25,8 @@ REPLACED = ".flacie-replaced"
 # would leave two copies of a song in the library)
 ROUTES = ["move", "fetch", "probe", "carry-tags", "ytdl", "file", "retire", "purge", "playlist", "artist-sets", "find-sets", "find-tracks", "shazam", "resolve"]
 MAX_FETCH = 700 * 1024 * 1024
-YTDL_BASE = "http://172.17.0.1:8091"
+# the yt-dlp helper (tools/ytdl), when there is one
+YTDL_BASE = os.environ.get("YTDL_URL", "http://172.17.0.1:8091").rstrip("/")
 
 
 def put(src, dst):

@@ -69,16 +69,18 @@ public sealed class RemixClient(HttpClient http, string baseUrl)
 /// once made, plays at once from the file mover and is scanned into Jellyfin like a download; a preview is followed by its id. Only songs of the
 /// caller's own library are sent, by their path on the music disk (never a path the caller typed that no song of theirs has).
 /// </summary>
-public sealed class RemixService(IHttpClientFactory hf, IConfiguration conf, DownloadManager downloads, LibraryCleanupRun paths, ILogger<RemixService> log) : IRemix
+public sealed class RemixService(IHttpClientFactory hf, IConfiguration conf, DownloadManager downloads, LibraryCleanupRun paths, ILogger<RemixService> log, HelperWatch? watch = null) : IRemix
 {
     sealed record Job(string UserId, string HelperId, bool Preview, string Style);
     readonly ConcurrentDictionary<string, Job> jobs = new();
 
-    string BaseUrl => conf["FLACIE_REMIX_URL"] is { Length: > 0 } u ? u : "http://172.17.0.1:8093";
+    string BaseUrl => Address(conf) ?? "";
+    /// <summary>Where the helper is, or null when it is turned off.</summary>
+    public static string? Address(IConfiguration conf) => conf["FLACIE_REMIX_URL"] is { Length: > 0 } u ? u == "off" ? null : u : "http://172.17.0.1:8093";
     string? Key(UserSession s) => conf["FLACIE_REMIX_KEY"] is { Length: > 0 } k ? k : s.Services.FileMoverKey is { Length: > 0 } f ? f : null;
     RemixClient Client => new(hf.CreateClient("downloads"), BaseUrl);
 
-    public bool Ready(UserSession s) => downloads.Allowed && conf["FLACIE_REMIX_URL"] != "off" && Key(s) is not null;
+    public bool Ready(UserSession s) => downloads.Allowed && Address(conf) is not null && Key(s) is not null && watch is not { Remix: false };
 
     public string? PathOf(Track t) => paths.MoverPath(t);
 

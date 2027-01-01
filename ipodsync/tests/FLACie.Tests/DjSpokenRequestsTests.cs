@@ -16,7 +16,7 @@ namespace FLACie.Tests;
 /// the model is sent. So this proves the tools, the context handed along and the loop; it does not prove that a real model understands the words.
 /// A turn without "m" is a plain command: the model must not be asked at all.
 /// </summary>
-public class DjSpokenRequestsTests(ITestOutputHelper output)
+public partial class DjSpokenRequestsTests(ITestOutputHelper output)
 {
     static string FilePath([CallerFilePath] string at = "") => Path.Combine(Path.GetDirectoryName(at)!, "dj", "requests.json");
     internal static List<JsonObject> Cases(string file = "requests.json") => JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(FilePath())!, file)))!.AsArray().Select(x => x!.AsObject()).ToList();

@@ -1,5 +1,13 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
+import { setupDone } from './setup-done';
+
+/** Home with its columns and its dial: the library read in (Home has neither without a song, and this file may be the first to ask) and the setup guide done. */
+async function home(page: Page) {
+  await signIn(page);
+  await page.goto('/songs'); await expect(page.locator('.tracks .track-main').first()).toBeVisible({ timeout: 30_000 });
+  await page.goto('/'); await setupDone(page);
+}
 
 // 4t4 (31 Dec): what made frames late on every page. The numbers are measured with tools/perf/smooth.mjs (docs/BENCHMARKS.md); here only the causes:
 // - a wheel listener on the whole page that may stop the scroll: every notch waited for the page's own thread
@@ -31,8 +39,7 @@ test('4t4: no scroll waits for the page, and the wheel still turns the volume', 
 
 test('4t4: Home\'s columns are worked out again only when something about them changed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(page);
-  await page.goto('/');
+  await home(page);
   const tri = page.locator('.home-tri').first();
   await expect(tri).toBeVisible();
   await page.waitForTimeout(4000);   // (its covers and words are in, and it was fitted to them)
@@ -102,4 +109,135 @@ test.describe('4t4: a finger', () => {
     await send('touchEnd');
     expect(await page.evaluate(() => (window as any).__holds)).toEqual([]);
   });
+});
+
+test('4t4: Home at rest asks for no frames, and its dial still turns by key, click and drag', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // how often each piece of the page's own script asks for the next frame, by the name of what is to run
+  await page.addInitScript(() => {
+    const w = window as any, was = w.requestAnimationFrame.bind(w); w.__asks = {};
+    w.requestAnimationFrame = (f: any) => { w.__asks[f.name || '?'] = (w.__asks[f.name || '?'] || 0) + 1; return was(f); };
+  });
+  await home(page);
+  const stage = page.locator('.odial-stage:visible').first(), item = stage.locator('.odial-item').first();
+  await expect(item).toBeVisible();
+  await page.waitForTimeout(4000);   // (its covers are in and it was laid out)
+  const place = () => item.evaluate((e) => (e as HTMLElement).style.transform);
+  const asks = () => page.evaluate(async () => { const w = window as any; w.__asks = {}; await new Promise((r) => setTimeout(r, 1000)); return Math.max(0, ...Object.values(w.__asks) as number[]); });
+  expect(await asks()).toBeLessThan(10);   // (it was 60)
+  const settled = async (from: string) => { await expect.poll(place).not.toBe(from); await page.waitForTimeout(1500); expect(await asks()).toBeLessThan(10); };
+  let was = await place();
+  await stage.focus(); await page.keyboard.press('ArrowRight'); await settled(was);
+  was = await place();
+  // (the one beside the chosen one: an account with two covers on its dial has no third to click, 1 Jan)
+  const n = await stage.locator('.odial-item').count(), at = Number(await stage.locator('.odial-item[aria-pressed=true]').getAttribute('data-i'));
+  await stage.locator(`.odial-item[data-i="${(at + 1) % n}"]`).click(); await settled(was);
+  was = await place();
+  const b = (await stage.boundingBox())!, y = b.y + b.height * .75;
+  await page.mouse.move(b.x + b.width / 2, y); await page.mouse.down(); for (let i = 1; i <= 10; i++) await page.mouse.move(b.x + b.width / 2 - i * 14, y); await page.mouse.up(); await settled(was);
+});
+
+test('4t4: a song\'s menu opened and closed on Home does not lay its columns out again', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await home(page);
+  const tri = page.locator('.home-tri').first();
+  await expect(tri).toBeVisible();
+  await page.waitForTimeout(4000);
+  await tri.evaluate((t) => { const w = window as any; w.__wrote = 0; new MutationObserver((l) => { w.__wrote += l.length; }).observe(t, { attributes: true, attributeFilter: ['style'] }); });
+  const stood = await tri.getAttribute('style');
+  await tri.locator('.htri-mid li.track button[aria-haspopup]:visible').first().click();
+  const menu = page.locator('.song-sheet:not(.m-ghost)').first();
+  await expect(menu).toBeVisible(); await page.waitForTimeout(700);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden(); await page.waitForTimeout(700);
+  expect(await page.evaluate(() => (window as any).__wrote)).toBe(0);   // (it was laid out five times)
+  expect(await tri.getAttribute('style')).toBe(stood);
+});
+
+/** Notes each time the page's own script asks for a frame: whose, and when. */
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__tunes?on=0`); });
+/** A song of 45 s playing (the usual one is 3 s: no middle to sit in, and over before it is looked at). */
+async function longSong(page: Page) {
+  await signIn(page);
+  await page.request.get(`${MOCK}/__tunes?on=1`);
+  await page.goto('/artist/Cobalt%20Sky');
+  await page.getByRole('link', { name: /Cobalt Album/ }).first().click();
+  await page.locator('.tracks .track-main').first().click();
+  await expect.poll(() => page.evaluate(() => { const c = (window as any).flacie.clock(); return !c[2] && c[1] > 20; }), { timeout: 20_000 }).toBe(true);
+}
+const noteFrames = (page: Page) => page.addInitScript(() => {
+  const w = window as any, was = w.requestAnimationFrame.bind(w); w.__frames = [];
+  w.requestAnimationFrame = (f: any) => { w.__frames.push([f.name || '?', performance.now()]); return was(f); };
+});
+const framesOf = (page: Page, name: string, ms = 1000) => page.evaluate(async ([n, t]) => { const w = window as any; w.__frames = []; await new Promise((r) => setTimeout(r, t as number)); return w.__frames.filter((x: any) => x[0] === n).length as number; }, [name, ms] as const);
+
+test('4t4: fade between songs asks for frames only while a song fades', async ({ page }) => {
+  test.setTimeout(120_000);
+  await noteFrames(page);
+  await longSong(page);
+  const f = (code: string) => page.evaluate(`(() => { const f = window.flacie; return ${code}; })()`) as Promise<any>;
+  await f('(f.xfade(4, true, true), f.seek(0.3))');
+  await expect.poll(() => f('f.xfade()'), { timeout: 5_000, intervals: [30] }).toBeLessThan(0.9);
+  // the quiet middle (it was 60 frames a second all through the song)
+  await f('f.seek(12)'); await expect.poll(() => f('f.xfade()'), { timeout: 5_000 }).toBe(1); await page.waitForTimeout(300);
+  expect(await framesOf(page, 'xfadeStep', 2000)).toBeLessThan(10);
+  // and it still fades out at the end, and in after a seek
+  await f('f.seek(f.clock()[1] - 2)');
+  await expect.poll(() => f('f.xfade()'), { timeout: 5_000, intervals: [30] }).toBeLessThan(0.9);
+  await f('f.seek(12)'); await expect.poll(() => f('f.xfade()'), { timeout: 5_000 }).toBe(1);
+  await f('f.pause()'); await page.waitForTimeout(400);
+  expect(await framesOf(page, 'xfadeStep')).toBeLessThan(5);
+});
+
+test('4t4: a paused song\'s ring asks for no frames, and still follows a press, a new size and Play', async ({ page }) => {
+  test.setTimeout(120_000);
+  await noteFrames(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await longSong(page);
+  await page.locator('.player [aria-label="Open Now Playing"]').click();
+  const cv = page.locator('.ls-frame canvas'); await expect(cv).toBeVisible();
+  const paused = () => page.evaluate(() => (window as any).flacie.clock()[2] as boolean);
+  await expect.poll(paused, { timeout: 20_000 }).toBe(false);
+  await expect.poll(() => framesOf(page, 'draw'), { timeout: 15_000 }).toBeGreaterThan(10);   // while it plays it moves in every frame
+  await page.evaluate(() => (window as any).flacie.pause());
+  await expect.poll(paused).toBe(true); await page.waitForTimeout(1000);
+  expect(await framesOf(page, 'draw')).toBeLessThan(10);   // (it was 60)
+  const drawn = () => cv.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+  // a press on the frame at three o'clock, held: the bars up to there light up while it is still paused
+  const was = await drawn(), b = (await cv.boundingBox())!;
+  await page.mouse.move(b.x + b.width - 14, b.y + b.height / 2); await page.mouse.down();
+  await expect.poll(drawn, { timeout: 3000 }).not.toBe(was);
+  await page.mouse.up(); await page.waitForTimeout(600);
+  // another window: drawn again at its size
+  const wide = await cv.evaluate((c) => (c as HTMLCanvasElement).width);
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await expect.poll(() => cv.evaluate((c) => { const k = c as HTMLCanvasElement; return Math.abs(k.width - k.clientWidth * devicePixelRatio) <= 1; }), { timeout: 3000 }).toBe(true);
+  expect(await cv.evaluate((c) => (c as HTMLCanvasElement).width)).not.toBe(wide);
+  await page.evaluate(() => (window as any).flacie.play());
+  await expect.poll(paused).toBe(false);
+  await expect.poll(() => framesOf(page, 'draw'), { timeout: 10_000 }).toBeGreaterThan(10);
+});
+
+test('4t4: words that roll ask for no frames while they stand still at an end', async ({ page }) => {
+  test.setTimeout(90_000);
+  await noteFrames(page);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signIn(page);
+  await page.goto('/songs');
+  const title = page.locator('.frame-title').first();
+  await expect(title).toBeVisible(); await page.waitForTimeout(1500);
+  await title.evaluate((e) => { e.textContent = 'Music for the Jilted Generation'; });
+  await expect(title).toHaveAttribute('data-roll', 'on', { timeout: 10_000 });
+  // it goes to its end and comes back, resting 1.6 s at each; the longest time in which nothing asked for a frame is such a rest (it was one frame)
+  const r = await title.evaluate(async (e) => {
+    const w = window as any, xs: number[] = []; w.__frames = [];
+    for (let i = 0; i < 120; i++) { xs.push(e.scrollLeft); await new Promise((f) => setTimeout(f, 100)); }
+    const at = w.__frames.filter((x: any) => x[0] === 'step').map((x: any) => x[1] as number); let gap = 0; for (let i = 1; i < at.length; i++) gap = Math.max(gap, at[i] - at[i - 1]);
+    return { gap, most: Math.max(...xs), over: e.scrollWidth - e.clientWidth, back: xs.lastIndexOf(0) > xs.indexOf(Math.max(...xs)) };
+  });
+  console.log('roll', JSON.stringify(r));
+  expect(r.most).toBeGreaterThanOrEqual(r.over - 1);   // all the way to the end
+  expect(r.back).toBe(true);                            // and back
+  expect(r.gap).toBeGreaterThan(1000);
 });

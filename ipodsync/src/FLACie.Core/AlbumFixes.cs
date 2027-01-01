@@ -45,14 +45,19 @@ public static partial class AlbumFixes
             .SelectMany(g => g).Where(t => Matching.NormTitle(t.Album).Length > 0 /* ("+": no catalog can be asked for it) */ && Matching.Recording(t.Title).Length == 0 && Matching.Recording(t.Album).Length == 0).ToList();
     }
 
-    /// <summary>The song's own album among its [releases]: the same song by the same artist within 4 s, on no best-of or compilation; null when there is none, or it is the one it has.</summary>
-    public static AlbumFix? Own(Track t, IEnumerable<CatalogSong> releases)
+    /// <summary>The [releases] that are this song by this artist, within 4 s (a length that isn't known proves nothing: 31 Dec), on no best-of or compilation.</summary>
+    public static IEnumerable<CatalogSong> Releases(Track t, IEnumerable<CatalogSong> releases)
     {
         var core = Matching.NormTitle(WebCatalog.BaseTitle(t.Title)); var lead = Matching.PrimaryArtist(t.Artist);
-        var hit = releases.FirstOrDefault(c => Matching.PrimaryArtist(c.Artist) == lead && Matching.NormTitle(WebCatalog.BaseTitle(c.Title)) == core && Matching.Recording(c.Title).Length == 0
-            && c.Album.Length > 0 && !Matching.IsCompilationName(c.Album) && !PlaylistName().IsMatch(c.Album) /* never from one collection to another: "The Workout Mix" (4y6) */ && (t.DurationMs <= 0 || c.DurationMs <= 0 || Math.Abs(c.DurationMs - t.DurationMs) <= 4000));
-        return hit is null || Matching.AlbumNorm(hit.Album) == Matching.AlbumNorm(t.Album) ? null : new AlbumFix(hit.Album, hit.Artist, hit.ArtUrl, 0);
+        if (core.Length == 0 || lead.Length == 0) return [];
+        return releases.Where(c => Matching.PrimaryArtist(c.Artist) == lead && Matching.NormTitle(WebCatalog.BaseTitle(c.Title)) == core && Matching.Recording(c.Title).Length == 0
+            && c.Album.Length > 0 && !Matching.IsCompilationName(c.Album) && !PlaylistName().IsMatch(c.Album) /* never from one collection to another: "The Workout Mix" (4y6) */
+            && t.DurationMs > 0 && c.DurationMs > 0 && Math.Abs(c.DurationMs - t.DurationMs) <= 4000);
     }
+
+    /// <summary>The song's own album: the first of its <see cref="Releases"/>; null when there is none, or it is the one it has.</summary>
+    public static AlbumFix? Own(Track t, IEnumerable<CatalogSong> releases) =>
+        Releases(t, releases).FirstOrDefault() is not { } hit || Matching.AlbumNorm(hit.Album) == Matching.AlbumNorm(t.Album) ? null : new AlbumFix(hit.Album, hit.Artist, hit.ArtUrl, 0);
 
     /// <summary>Which remembered answers still stand: a song shown with its fix keeps it (its album looks right only because of the fix), and one that still qualifies.</summary>
     public static HashSet<string> Standing(IEnumerable<Track> shown, Func<string, AlbumFix?> fix)

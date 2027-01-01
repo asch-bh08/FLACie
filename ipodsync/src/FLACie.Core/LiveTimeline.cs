@@ -128,6 +128,26 @@ public sealed class LiveTimeline
     /// <summary>A name that marks an advert, not a song (Greatest Hits Radio: "AD 6", "STOP ADBREAK 1").</summary>
     public static bool IsAd(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^(AD \d+|(START|STOP|END) AD ?BREAK( \d+)?|.*\bcontinues? after (this|the) (short )?break\b.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
+    /// <summary>A station's own words sent as a song's "artist - title" (its name with a slogan or a jingle, or a web address): no song. [found]: the
+    /// catalog or the station's network has a picture for it, so it is one whatever it is called (the band of the same name on that station).</summary>
+    public static bool IsStationWords(string artist, string title, string station, bool found = false)
+    {
+        if (found) return false;
+        static string[] Words(string x) => [.. System.Text.RegularExpressions.Regex.Split(x.ToLowerInvariant().Replace("'", "").Replace("\u2019", ""), @"[^\p{L}\p{N}]+").Where(w => w.Length > 0 && w is not ("uk" or "the" or "24" or "7"))];
+        var full = Words(station);
+        var name = Words(LiveRadio.ShortName(station));
+        // the station's name, and each longer part of what it calls itself (its slogan)
+        var own = System.Text.RegularExpressions.Regex.Split(station, @"\s*[:|(\[\])]|\s+[-\u2013\u2014]\s+").Select(Words).Where(p => p.Length >= 3).Append(name).Where(p => p.Length > 0).Select(p => string.Join(' ', p)).ToHashSet();
+        bool Own(string side)
+        {
+            if (System.Text.RegularExpressions.Regex.IsMatch(side, @"\bwww\.|\.(com|co\.uk|net|org|fm)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
+            var w = Words(side);
+            // "Lab FM" of "Lab FM London"
+            return own.Contains(string.Join(' ', w)) || w.Length > 1 && w.Any(x => x is "fm" or "radio") && full.Take(w.Length).SequenceEqual(w);
+        }
+        return Own(artist) || Own(title);
+    }
+
     /// <summary>The word that the adverts are over ("STOP ADBREAK 1"). Some stations leave it up for ten minutes, over songs they don't name (KISSTORY, 27 Dec): taken for
     /// an advert, that break never ended, and the next one was not covered (4m4).</summary>
     public static bool IsAdsEnd(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^(STOP|END) AD ?BREAK( \d+)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);

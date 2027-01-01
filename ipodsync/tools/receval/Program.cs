@@ -10,6 +10,8 @@
 // songs there twice in another version. The rules before 4j9: the same on a checkout from before it, built with -p:DefineConstants=OLD_MIXES.
 // RECEVAL_ROWS=1: Home's rows measured (4j9): of the songs each row offered on each of the last 30 days, how many were played that day, beside picks made blindly; and
 // where plays came from and how they ended, before and since 23 December. Only names of rows and numbers: these may be written down elsewhere.
+// RECEVAL_COUNTS=1: every mix and every row of Home by its numbers only (4j9): songs, artists, the most by one, versions of one song, songs that stood in an earlier list.
+// Listeners are numbered and genres left out, so this may be written down elsewhere too.
 // What the mixes print is somebody's listening: it stays on the PC it was made on.
 using System.Globalization;
 using System.Text.Json;
@@ -74,9 +76,11 @@ if (accounts.Count == 0 && File.Exists(tsv))
     if (bad > 0) Console.WriteLine($"skipped {bad} unreadable rows in plays.tsv");
 }
 
+var listener = 0;
 foreach (var (name, lib, events) in accounts)
 {
-    var ordered = events.OrderBy(e => e.At).ToList();
+    var ordered = events.OrderBy(e => e.At).ToList(); listener++;
+    if (Environment.GetEnvironmentVariable("RECEVAL_COUNTS") is not null) { Counts(listener, lib, ordered); continue; }
     if (Environment.GetEnvironmentVariable("RECEVAL_MIXES") is not null) { Mixes(name, lib, ordered); continue; }
     if (Environment.GetEnvironmentVariable("RECEVAL_ROWS") is not null) { Rows(name, lib, ordered); continue; }
     // RECEVAL_FEATURES=<file prefix>: every play with how it ended and what was known of the song just before it, as a table (what tells a skip from a finish?)
@@ -159,7 +163,7 @@ foreach (var (name, lib, events) in accounts)
 }
 return 0;
 
-void Mixes(string name, Library lib, List<ListenEvent> ordered)
+(List<ForYouMix> Mixes, Dictionary<string, int> Counts, int Played) MixesOf(Library lib, List<ListenEvent> ordered)
 {
     var counts = new Dictionary<string, int>(StringComparer.Ordinal); var recents = new List<string>();
     foreach (var e in Enumerable.Reverse(ordered))
@@ -167,14 +171,20 @@ void Mixes(string name, Library lib, List<ListenEvent> ordered)
         if (e.Kind != ListenKind.Play || ListenClass.IsSkip(e) || lib.Resolve(e.Path, e.Title, e.Artist) is not { } t) continue;
         counts[t.Path] = counts.GetValueOrDefault(t.Path) + 1; if (counts[t.Path] == 1) recents.Add(t.Path);
     }
-    var now = ordered.Count > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(ordered[^1].At).UtcDateTime : DateTime.UtcNow;
+    var now = Last(ordered);
 #if OLD_MIXES
-    var mixes = ForYouMixes.Build(lib.Songs, counts, [], recents, ForYouMixes.Day(now));
+    return (ForYouMixes.Build(lib.Songs, counts, [], recents, ForYouMixes.Day(now)), counts, recents.Count);
 #else
     var tp = new TasteProfile(lib, [], [], [], now, events: ordered);
-    var mixes = ForYouMixes.Build(lib.Songs, counts, [], recents, ForYouMixes.Day(now), new(tp.ArtistsTogether, null, t => vibes.GetValueOrDefault(t.Path), NewShare.Of(ordered)));
+    return (ForYouMixes.Build(lib.Songs, counts, [], recents, ForYouMixes.Day(now), new(tp.ArtistsTogether, null, t => vibes.GetValueOrDefault(t.Path), NewShare.Of(ordered))), counts, recents.Count);
 #endif
-    Console.WriteLine($"== {name}: {lib.Songs.Count} songs, {recents.Count} different ones played, {mixes.Count} mixes");
+}
+static DateTime Last(List<ListenEvent> ordered) => ordered.Count > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(ordered[^1].At).UtcDateTime : DateTime.UtcNow;
+
+void Mixes(string name, Library lib, List<ListenEvent> ordered)
+{
+    var (mixes, counts, played) = MixesOf(lib, ordered);
+    Console.WriteLine($"== {name}: {lib.Songs.Count} songs, {played} different ones played, {mixes.Count} mixes");
     foreach (var m in mixes)
     {
         var by = m.Tracks.GroupBy(t => Matching.PrimaryArtist(t.Artist)).ToList();
@@ -183,13 +193,34 @@ void Mixes(string name, Library lib, List<ListenEvent> ordered)
     }
 }
 
+void Counts(int number, Library lib, List<ListenEvent> ordered)
+{
+    var (mixes, counts, _) = MixesOf(lib, ordered);
+    Console.WriteLine($"== listener {number}: {mixes.Count} mixes");
+    Print(mixes.Select((m, i) => (m.Id.Contains(':') ? m.Id[..m.Id.IndexOf(':')] + " " + i : m.Id, m.Tracks)));
+    Console.WriteLine($"== listener {number}: Home");
+    // (Listen again is every song played, so it is counted last: the rows that choose are looked at against each other)
+    Print(HomeAt(lib, ordered, Last(ordered).AddHours(2)).Where(s => s.Tracks.Count > 0).OrderBy(s => s.Id == "listen-again").Select(s => (s.Id, s.Tracks)));
+    void Print(IEnumerable<(string Id, IReadOnlyList<Track> Tracks)> lists)
+    {
+        var all = lists.ToList(); var again = RecEval.Again(all.Select(l => l.Tracks));
+        for (var i = 0; i < all.Count; i++)
+        {
+            var k = RecEval.Look(all[i].Tracks);
+            Console.WriteLine($"   {all[i].Id,-18} {k.Songs,4} songs {k.Artists,4} artists, most by one {k.MostByOne,3}, twice running {k.Running,3}, other versions {k.Versions,3}, in an earlier list {again[i],3}, played before {all[i].Tracks.Count(t => counts.ContainsKey(t.Path)),4}");
+        }
+    }
+}
+
+List<Shelf> HomeAt(Library lib, IReadOnlyList<ListenEvent> before, DateTime now)
+{
+    var history = Enumerable.Reverse(before).Where(e => e.Kind == ListenKind.Play).DistinctBy(e => Matching.MatchKey(e.Title, e.Artist)).Take(200).Select(e => new PlayedEntry(e.Path, e.Title, e.Artist, e.At)).ToList();
+    return HomeBuilder.Build(lib, history, [], [], now, [], null, before, t => vibes.GetValueOrDefault(t.Path));
+}
+
 void Rows(string name, Library lib, List<ListenEvent> ordered)
 {
-    var (rows, chance) = RecEval.HomeRows(ordered, (before, now) =>
-    {
-        var history = Enumerable.Reverse(before).Where(e => e.Kind == ListenKind.Play).DistinctBy(e => Matching.MatchKey(e.Title, e.Artist)).Take(200).Select(e => new PlayedEntry(e.Path, e.Title, e.Artist, e.At)).ToList();
-        return HomeBuilder.Build(lib, history, [], [], now, [], null, before, t => vibes.GetValueOrDefault(t.Path)).Select(s => (s.Id, s.Tracks.Concat(s.Albums.SelectMany(a => a.Tracks))));
-    }, 30, lib.Songs.Count);
+    var (rows, chance) = RecEval.HomeRows(ordered, (before, now) => HomeAt(lib, before, now).Select(s => (s.Id, s.Tracks.Concat(s.Albums.SelectMany(a => a.Tracks)))), 30, lib.Songs.Count);
     Console.WriteLine($"== {name}: {lib.Songs.Count} songs; of a hundred songs offered, how many were played that day (blind picks: {chance:0.00})");
     foreach (var r in rows) Console.WriteLine($"   {r.Id,-28} {r.PerHundred,6:0.0}   {r.Played} of {r.Songs} in {r.Days} days");
     var cut = new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();

@@ -172,4 +172,23 @@ class AdBreakTest {
         assertEquals("the one named is the one that plays", named, (b.tick(190.0, 200.0, false) as AdBreak.Tick.More).song); assertEquals(named, b.over[1])
         b.tick(191.0, 200.0, true); assertEquals("its music is back: no second song", listOf(b.cover), b.over)
     }
+
+    /** 4t6: the station is made sure of as the song ends, and a pause before it was let in is not the end of it. */
+    @Test fun theSongGoesOnUntilTheStationIsHeard() {
+        val b = covering(); assertEquals(AdBreak.Tick.StationNext, b.tick(185.0, 200.0, true))
+        assertEquals("time enough", AdBreak.Tick.None, b.tick(190.0, 200.0, true)); assertEquals(AdBreak.Tick.Ending, b.tick(196.0, 200.0, true))
+        assertEquals("the server can't say: just as well", AdBreak.Tick.Ending, b.tick(197.0, 200.0, null))
+        val c = covering(); assertEquals(AdBreak.Tick.Station, c.tick(10.0, 200.0, true)); assertEquals(AdBreak.Tick.None, c.tick(11.0, 200.0, true))
+        c.notYet(); assertEquals("paused meanwhile: again", AdBreak.Tick.Station, c.tick(11.0, 200.0, true))
+    }
+
+    @Test fun neverSilentAndNeverTwoAtFullLevel() {
+        val h = Handover()
+        for (t in 0L..12_000L step 40L) { assertEquals("a station that stays away", false, h.look(t, false, 0L)); assertEquals(1f, h.song, 0f); assertEquals(0f, h.station, 0f) }
+        // it says it plays, but its sound stands still
+        for (t in 12_040L..13_000L step 40L) { h.look(t, true, 0L); assertEquals(1f, h.song, 0f) }
+        var pos = 0L; var t = 13_000L; var over = false; var steps = 0
+        while (!over && steps < 100) { steps++; t += 40; pos += 40; over = h.look(t, true, pos); assertEquals("one full sound between them", 1f, h.song * h.song + h.station * h.station, .001f) }
+        assertEquals(true, over); assertEquals(0f, h.song, 0f); assertEquals(1f, h.station, 0f); assertEquals("within half a second", true, t - 13_000L in 400L..560L)
+    }
 }

@@ -338,7 +338,7 @@ fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
     val shown = if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur) && player.onAirPath == cur.path) com.ipodemu.library.LiveRadio.display(cur, player.onAir) { ti, ar -> lib.findSong(ti, ar) }.let { com.ipodemu.library.LiveRadio.withStandIn(it, cur) }
         else cur?.let { com.ipodemu.library.LiveRadio.withStandIn(it) }
     return PlayerSnap(shown, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
-        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal(), player.breakOn, player.breakEnding, player.advertsOn)
+        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal(), FitHooks.breakOn ?: player.breakOn, player.breakEnding, player.advertsOn)
 }
 
 @Composable
@@ -1912,6 +1912,7 @@ fun SongList(
     if (whenEmpty == null && tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) { EmptyState("Nothing here yet"); return }
     // a full page (0z, owner 13 Dec: option C): songs edge to edge, its chips the one set's 32 dp ones
     val full = LocalFullPage.current
+    val foldRest = LocalFoldRest.current
     val sc = LocalScheme.current
     // a playlist's page: its rows on glass cards (PlaylistLookUi.kt)
     val look = LocalPlaylistLook.current
@@ -1993,6 +1994,7 @@ fun SongList(
         }
         if (footer != null) item(contentType = "footer") { footer() }
         if (chosen != null) item { Spacer(Modifier.height(140.dp)) }
+        if (foldRest != null) item(key = FoldMath.REST, contentType = "rest") { FoldRest(foldRest) }   // (last: a short list's end is the whole bar)
     }
     chosen?.let { cur -> SelectBar(cur.sorted().map { tracks[it] }, nav, Modifier.align(Alignment.BottomCenter), allPicked = cur.size == tracks.size, onAll = { chosen = if (cur.size == tracks.size) emptySet() else tracks.indices.toSet() }) { chosen = null } }
     }

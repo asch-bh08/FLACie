@@ -9,7 +9,7 @@
         @if (Player.BreakOn is null)
         {
             <li class="q-divider q-now-head">On air now</li>
-            <li class="now"><div class="q-row radio-q-row"><span class="radio-q-logo">@Logo(Now)</span><span><b>@Now.Title <span class="bar-live"><i></i>LIVE</span></b><small>@(Song.Length > 0 ? Song : Now.Artist)</small></span></div></li>
+            <li class="now"><div class="q-row radio-q-row"><span class="radio-q-logo">@Logo(Now)@if (Art is { Length: > 0 } cover) { <img @key="cover" class="radio-q-song" src="@($"/art/{Uri.EscapeDataString(CoverOverrides.Map(cover)!)}?v=3")" alt="" onload="this.style.display=''" onerror="this.style.display='none'" /> }</span><span><b>@Now.Title <span class="bar-live"><i></i>LIVE</span></b><small>@(Song.Length > 0 ? Song : Now.Artist)</small></span></div></li>
         }
         @if (over.Count > 0)
         {
@@ -17,7 +17,7 @@
             @foreach (var t in over)
             {
                 var one = t; var on = Player.Current?.Path == t.Path;
-                <li @key="@("o" + t.Path)" class="q-item @(on ? "now" : "")" data-testid="over-song">@Row(Lib.DisplayTitle(t), t.Artist + (on ? " · on now" : " · from your library"), Art.KeyFor(t), () => Ask(new(t.Artist, t.Title, null), one))</li>
+                <li @key="@("o" + t.Path)" class="q-item @(on ? "now" : "")" data-testid="over-song">@Row(Lib.DisplayTitle(t), t.Artist + (on ? " · on now" : " · from your library"), FLACie.Core.Art.KeyFor(t), () => Ask(new(t.Artist, t.Title, null), one))</li>
             }
         }
         @if (Player.BreakOn is { } bn)
@@ -32,7 +32,7 @@
             @foreach (var w in was)
             {
                 var song = w;
-                <li @key="@("w" + w.Artist + "|" + w.Title)" class="q-item" data-testid="was-song">@Row(w.Title, w.Artist + " · " + StationHistory.AgoWords(w.Ago), LiveRadio.AirArt((w.Artist, w.Title), w.Art, Lib) ?? Art.KeyFor(LiveRadio.OnAirSong((w.Artist, w.Title))), Lib.Find(w.Title, w.Artist) is not null || Tap is not null ? () => Ask(song, null) : null)</li>
+                <li @key="@("w" + w.Artist + "|" + w.Title)" class="q-item" data-testid="was-song">@Row(w.Title, w.Artist + " · " + StationHistory.AgoWords(w.Ago), LiveRadio.AirArt((w.Artist, w.Title), w.Art, Lib) ?? FLACie.Core.Art.KeyFor(LiveRadio.OnAirSong((w.Artist, w.Title))), Lib.Find(w.Title, w.Artist) is not null || Tap is not null ? () => Ask(song, null) : null)</li>
             }
         }
     </ol>
@@ -51,6 +51,8 @@
     [Parameter, EditorRequired] public Track Now { get; set; } = default!;
     /// <summary>The song on air, in words; "" when none is named.</summary>
     [Parameter] public string Song { get; set; } = "";
+    /// <summary>The cover of the song on air (an /art key), over the station's picture; null: the station's.</summary>
+    [Parameter] public string? Art { get; set; }
     [Parameter, EditorRequired] public RenderFragment<Track> Logo { get; set; } = default!;
     [Parameter] public EventCallback<Track> OnBack { get; set; }
     [Inject] IServiceProvider Provider { get; set; } = default!;
@@ -106,7 +108,7 @@
         }
         if (Tap is not { } tap) return;
         getting = true;
-        string? url = null; var s = new CatalogSong(a.Song.Artist, a.Song.Title, "", a.Song.Art is { } k ? Art.ExternalUrl(k) : null, 0, 0, 0);
+        string? url = null; var s = new CatalogSong(a.Song.Artist, a.Song.Title, "", a.Song.Art is { } k ? FLACie.Core.Art.ExternalUrl(k) : null, 0, 0, 0);
         try
         {
             using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(8));

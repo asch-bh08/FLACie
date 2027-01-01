@@ -107,7 +107,62 @@ class DjAskTest {
         assertEquals("Creep", b.getJSONObject("currentSong").getString("title"))
         assertEquals("PHONE", b.getString("surface")); assertEquals(21, b.getInt("hour"))
         assertEquals(setOf("text", "currentSong", "surface", "hour"), b.keys().asSequence().toSet())
-        assertEquals(300, JSONObject(DjAskAnswer.body("x".repeat(500), null, null, DjSurface.AUTO, 0)).getString("text").length)
+        assertEquals(600, JSONObject(DjAskAnswer.body("x".repeat(900), null, null, DjSurface.AUTO, 0)).getString("text").length)
+    }
+}
+
+/** 4q8: the phone sends what the web sends, and undoes as the web does. */
+class DjPhoneSceneTest {
+    @Test fun theSceneGoesAlongInTheServersWords() {
+        val b = JSONObject(DjAskAnswer.body("take that one out", null, null, DjSurface.PHONE, 9, scene = DjPhoneScene(List(150) { "id$it" }, "/playlist/Road%20trip", true)))
+        assertEquals(100, b.getJSONArray("queue").length()); assertEquals("/Audio/id0/", b.getJSONArray("queue").getString(0))
+        assertEquals("/playlist/Road%20trip", b.getString("page")); assertTrue(b.getBoolean("paused")); assertTrue(b.getBoolean("hands"))
+    }
+    @Test fun aPageIsNamedAsOnTheWeb() {
+        val name = { id: String -> if (id == "u1") "Road trip" else null }
+        fun path(s: com.ipodemu.player.Screen) = com.ipodemu.player.DjPages.pathOf(s, name)
+        assertEquals("/", path(com.ipodemu.player.Screen.Home))
+        assertEquals("/playlist/Road%20trip", path(com.ipodemu.player.Screen.Detail(com.ipodemu.player.DetailKind.USER, "u1")))
+        assertNull(path(com.ipodemu.player.Screen.Detail(com.ipodemu.player.DetailKind.USER, "gone")))
+        assertEquals("/album/a%7Cb", path(com.ipodemu.player.Screen.Detail(com.ipodemu.player.DetailKind.ALBUM, "a|b")))
+        assertEquals("/settings", path(com.ipodemu.player.Screen.Settings))
+        assertEquals(com.ipodemu.player.Screen.Detail(com.ipodemu.player.DetailKind.ALBUM, "a|b/c"), com.ipodemu.player.DjPages.namedScreen("album/a|b/c"))
+        assertNull(com.ipodemu.player.DjPages.namedScreen("album"))
+    }
+
+    private fun q(songs: String, at: Int, shuffle: Boolean = false, station: Boolean = false) =
+        DjQueueWas(songs.map { it.toString() }, songs.indices.toList(), at, 1_000L, true, shuffle, station)
+    @Test fun theQueueIsPutBackOnlyWhereTheDjChangedIt() {
+        val was = q("abcd", 1)
+        assertEquals(DjUndo.Queue.LEAVE, DjUndo.queue(was, was, q("abcd", 2)))                 // the song only went on by itself
+        assertEquals(DjUndo.Queue.AROUND, DjUndo.queue(was, q("abd", 1), q("abd", 1)))          // one taken out: b plays on
+        assertEquals(DjUndo.Queue.START, DjUndo.queue(was, q("xyz", 0), q("xyz", 1)))           // something else put on
+        assertEquals(DjUndo.Queue.START, DjUndo.queue(was, q("xyz", 0), q("xyzpq", 1)))         // Autoplay added to it since
+        assertEquals(DjUndo.Queue.LEAVE, DjUndo.queue(was, q("xyz", 0), q("mno", 0)))           // the person started another list since
+        assertEquals(DjUndo.Queue.JUMP, DjUndo.queue(was, q("abcd", 2), q("abcd", 2)))          // skipped
+        assertEquals(DjUndo.Queue.CLEAR, DjUndo.queue(q("", -1), q("xyz", 0), q("xyz", 0)))
+        assertEquals(DjUndo.Queue.START, DjUndo.queue(was, was, q("s", 0, station = true), tuned = true))
+        assertEquals(DjUndo.Queue.LEAVE, DjUndo.queue(was, was, q("s", 0, station = true)))
+    }
+    @Test fun aLookIsNothingToUndo() {
+        assertFalse(DjUndo.counts(listOf(DjAskStep(DjAskDo.CONTROL, title = "open"), DjAskStep(DjAskDo.ASK, say = "Which?"))))
+        assertTrue(DjUndo.counts(listOf(DjAskStep(DjAskDo.CONTROL, title = "volume")))); assertTrue(DjUndo.counts(listOf(DjAskStep(DjAskDo.PLAY))))
+        assertTrue(DjUndo.mine(1, 2, 2)); assertFalse(DjUndo.mine(1, 2, 3)); assertFalse(DjUndo.mine(1, 1, 3))
+    }
+    @Test fun aSongGoesToTheEndOfWhatIsComing() {
+        val last = QueueEdit.Step.LAST
+        assertEquals(listOf(2, 4, 3), QueueEdit.movedUpcoming(listOf(2, 3, 4), 3, last)); assertNull(QueueEdit.movedUpcoming(listOf(2, 3), 3, last))
+        // the plain queue: the moves give the same songs in the same order, wrapped round (repeat all) or not
+        for (cur in 0..4) for (wrap in listOf(false, true)) {
+            val up = QueueEdit.upcoming(IntArray(5) { it }, cur, wrap)
+            for (item in up) {
+                val want = QueueEdit.movedUpcoming(up, item, last) ?: continue
+                val list = (0..4).toMutableList()
+                for ((from, to) in QueueEdit.linearMoves(cur, up, item, last)) list.add(to, list.removeAt(from))
+                val at = list.indexOf(cur)
+                assertEquals("$cur $wrap $item", want, list.drop(at + 1) + if (wrap) list.take(at) else emptyList())
+            }
+        }
     }
 }
 

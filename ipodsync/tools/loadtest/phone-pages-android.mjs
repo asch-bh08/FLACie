@@ -4,7 +4,8 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sh, sleep, dump, label, tapNode, shot, setAdb, requireEmulator } from './adbui.mjs';
+import { sh, sleep, dump, tapNode, shot, setAdb, requireEmulator, mediaSession } from './adbui.mjs';
+import { go, tap } from './phone-go.mjs';
 import { signIn } from './signin-ui.mjs';
 import { requireMock } from './require-mock.mjs';
 
@@ -19,32 +20,20 @@ await requireMock(MOCK);   // never a real Jellyfin
 await fetch(`${MOCK}/__profile?name=fast`);
 requireEmulator(); await requireMock(MOCK); await signIn(`http://10.0.2.2:${PORT}`);
 
-const tap = async (re, minY = 0, maxY = 1e9, scroll = false) => {
-  for (let i = 0; i < 8; i++) {
-    const n = dump()?.find((x) => re.test(label(x)) && x.cy > minY && x.cy < maxY);
-    if (n) { tapNode(n); await sleep(2500); return; }
-    if (scroll) sh('input swipe 540 1600 540 900 400');
-    await sleep(1500);
-  }
-  throw new Error(`not found: ${re}; on screen: ${(dump() || []).map(label).filter(Boolean).slice(0, 25).join(' | ')}`);
-};
-const lib = async (re) => { await tap(/^(Library|Explore)$/, 1800); await tap(re, 300, 2050, true); };
-const go = {
-  home: async () => { },
-  album: async () => { await lib(/^Albums$/); await tap(/Album \d+/, 600); },
-  artist: async () => { await lib(/^Artists$/); await tap(/Artist \d+/, 600); },
-  liked: () => lib(/^(Liked songs|Favou?rites)$/),
-  search: () => tap(/^Search$/, 1800),
-  library: () => tap(/^(Library|Explore)$/, 1800), settings: () => tap(/^Settings$/, 1800),
-  songs: () => lib(/^Songs$/), albums: () => lib(/^Albums$/), playlists: () => lib(/^Your playlists$/), radio: () => lib(/^Radio$/), import: () => lib(/^Import music/),
-  // (What's this song? is there only with FLACie Web behind the app: recognise-android.mjs has that and photographs it)
-  playing: async () => { await lib(/^Songs$/); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); },
-};
+/** A song that has been tapped and does not come (4u2): the loading ring was wrong for days, because every picture was taken at rest. The bar, then Now Playing. */
+async function waiting(open) {
+  await fetch(`${MOCK}/__config?first=600000`); await go.songs();   // (held before the list opens: the app may fetch ahead what it shows)
+  await tap(/^Song \d+$/, 1000, 1750); await sleep(3000); if (mediaSession().state === 3) throw new Error('the song played, nothing was waiting');
+  // (the page can't be read while the bars beside the song move, so the bar was "not there" in a run whose picture showed it, 31 Dec: opened as the widget opens it)
+  if (open) { sh(`am start -a app.flacie.action.NOW_PLAYING -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(2500); }
+}
+go['waits-bar'] = () => waiting(false); go['waits-playing'] = () => waiting(true);
 let bad = 0;
 for (const p of arg('pages', 'home').split(',')) {
   try {
     sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(7000);
     await go[p](); await sleep(2500); shot(path.join(out, `${p}-${name}.png`)); console.log(`picture ${p}-${name}`);
   } catch (e) { bad++; console.log(`FAIL ${p}: ${e.message}`); }
+  if (/^waits/.test(p)) await fetch(`${MOCK}/__config?first=0`);
 }
 process.exit(bad ? 1 : 0);

@@ -229,6 +229,7 @@
         Player.Looped += OnLooped;
         Player.FullScreenRequested += OnFullScreen;
         Player.PageControl = async (what, arg) => { string? say = null; await InvokeAsync(async () => say = await PageControlAsync(what, arg)); return say; };
+        Player.PageNow = () => lastPath;
         Player.DjAskSaid += OnDjSaid;
         Player.Problem += OnProblem; Player.ProblemOver += OnProblemOver;
         Session.NewsCame += OnNews;
@@ -273,6 +274,7 @@
             case "open" when arg == "mini":
                 if (!pipOk) return "This browser can’t show the mini player.";
                 await TogglePip(); return pipOn ? null : "Press the mini player button for that: browsers only open it from a press.";
+            case "open" when arg.StartsWith("search/", StringComparison.Ordinal): To("/search?q=" + arg["search/".Length..]); return null;
             case "open":
                 To(arg switch { "home" => "/", "liked" => "/favorites", "dj" => "/settings#dj", _ => "/" + arg }); return null;
             case "rate" when song is not null && !live:
@@ -474,9 +476,11 @@
         {
             shortened = true;
             var to = BreakSong.Shorten(at, Player.Duration, AppHost.Vibe(song)?.Bpm ?? 0, out var now);
-            if (now) _ = Player.Next();
+            if (now) _ = InvokeAsync(() => GoBack(station, song));
             else if (to is { } t) _ = InvokeAsync(async () => { try { await PageJs.InvokeVoidAsync("flacie.cutTo", t); } catch (Exception) { } });
         }
+        // it plays out, or was cut: its last seconds are where the station is asked for
+        else if (b.Over && coverNext is null && left < 4) _ = InvokeAsync(() => GoBack(station, song));
         // time for a second one, as this station's breaks usually go: chosen now, so Up next can say it
         else if (!b.Over && coverNext is null && coverAhead is null && left >= 6 && left + 45 < (AppHost.Radio?.UsualBreak(IdOf(station)) ?? 210) - b.Length) coverAhead = Shared(station, PickCover(station, 90), song);
         else if (!b.Over && left < 6 && coverNext is null && Shared(station, coverAhead ?? PickCover(station, 90), song) is { } more)
@@ -486,6 +490,22 @@
             Player.PlayNext(more);
             // (no pop-up: the cover, the bar and Up next say it, and it lay over the buttons)
         }
+    }
+    bool goingBack;
+    // back to the station: your song goes on until its sound has really begun (4t6, flacie.songGoesOn)
+    async Task GoBack(Track station, Track song)
+    {
+        if (goingBack) return;
+        goingBack = true;
+        try
+        {
+            try { await PageJs.InvokeAsync<bool>("flacie.songGoesOn", TimeSpan.FromSeconds(6)); } catch (Exception) { }
+            // (meanwhile the person may have chosen something else, or the song has ended and the station is on)
+            if (coverReturn?.Path != station.Path || Player.Current?.Path != song.Path) return;
+            if (!Player.Playing) { shortened = false; return; }   // (paused: looked at again once it plays)
+            await Player.Next();
+        }
+        finally { goingBack = false; }
     }
     Track? lastCover, hadCover;   // (the one planned; the last one really played)
     // what everyone on the station has over this break, when your library has it too

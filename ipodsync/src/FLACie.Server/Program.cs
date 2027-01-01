@@ -331,10 +331,10 @@ var app = builder.Build();
     // web Autoplay asks the engine first (songs in the library only; the player keeps its own list when this fails or is empty)
     // "talk to the DJ" from the web player's mic button, in process
     var djAsk = app.Services.GetRequiredService<FLACie.Server.Dj.DjAskService>();
-    RetroHost.DjAsk = (s, text, current, recent, place, ct) => djAsk.AskAsync(s, text, current, recent, ct, place.Hour, place.Surface);
+    RetroHost.DjAsk = (s, text, current, recent, place, ct) => djAsk.AskAsync(s, text, current, recent, ct, place.Hour, place.Surface, place.Scene);
     RetroHost.DjVoice = (s, a) => djAsk.Voice(s, a with { Clip = null });
     RetroHost.DjLanded = (s, artist, title) => djAsk.Landed(s, artist, title);
-    RetroHost.DjIsRequest = text => StationAsks.Read(text) is not null || DjControls.Read(text) is not null || FLACie.Server.Dj.DjAskRules.Parse(text) is not null;
+    RetroHost.DjIsRequest = text => DjQueueWords.IsUndo(text) || StationAsks.Read(text) is not null || DjControls.Read(text) is not null || FLACie.Server.Dj.DjAskRules.Parse(text) is not null;
     RetroHost.Station = StationPlayer.Tune;
     StationPlayer.Stations.Made = new MadeStations(Path.Combine(dataDir, "stations-made.json"));
     RetroHost.VibeOf = vibes.Of;
@@ -466,6 +466,12 @@ app.MapGet("/healthz/disk", async (DiskHealth disk) => { var a = await disk.AskA
 // the same for what people hear and keep: "radio" when stations drop again and again, "playlists" when some are gone that nobody deleted (4m7)
 app.MapGet("/healthz/heard", (HeardHealth heard) => { var s = heard.State; return Results.Json(new { state = s }, statusCode: s == "ok" ? 200 : 503); }).RateLimited("public");
 { var heard = app.Services.GetRequiredService<HeardHealth>(); UserSession.ListsHeld = heard.Held; app.Services.GetRequiredService<RadioService>().Health = heard; }
+// the likes and hearts of an account as they were before the two met for the first time (4u8)
+UserSession.HeartsBackup = (s, was) =>
+{
+    var dir = Path.Combine(app.Services.GetRequiredService<DataPaths>().Root, "backups"); Directory.CreateDirectory(dir);
+    File.WriteAllText(Path.Combine(dir, $"likes-{string.Concat(s.DisplayName.Select(c => char.IsLetterOrDigit(c) ? c : '_'))}-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.json"), was.ToJsonString());
+};
 // a self-hosted music server has no place in search results (every answer also says X-Robots-Tag: noindex)
 app.MapGet("/robots.txt", () => Results.Text(SecurityHeaders.RobotsTxt, "text/plain; charset=utf-8")).RateLimited("public");
 app.MapGet("/licenses", () => Results.Text(AppInfo.Licenses(), "text/plain; charset=utf-8")).RateLimited("public");

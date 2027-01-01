@@ -1,0 +1,29 @@
+{
+  "parts": [
+    {
+      "name": "The quiet label in Now Playing: a song, Hi-Res, Streaming",
+      "web": "1w-np-quality-row: no ground or glow on three covers' tones, Hi-Res gold, mark and words one colour",
+      "phone": null
+    },
+    {
+      "name": "A station's quality and the player bar the same",
+      "web": "1z-bar: the bar's format is a word without a box; a station's quality has the same class",
+      "phone": null
+    },
+    {
+      "name": "No other boxed label left",
+      "web": "Search's top result, the song's facts and the player bar changed too, 1 Jan; what is left says something else (New, Shared, Failed)",
+      "phone": null
+    },
+    {
+      "name": "Fits: the smallest phone, big text and a wide window",
+      "web": "4p5-mark-sizes: whole from 320 with big letters to 2560; looked at on 320, 390, 844x390 and 1440",
+      "phone": null
+    },
+    {
+      "name": "Seen with your own eyes on web and phone, before and after",
+      "web": "Before and after pictures at PC and phone size sent 1 Jan",
+      "phone": null
+    }
+  ]
+}

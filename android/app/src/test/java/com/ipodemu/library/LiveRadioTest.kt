@@ -91,6 +91,15 @@ class LiveRadioTest {
         assertEquals(listOf("k", "us"), LiveRadio.order(s, "GB").map { it.id })
     }
 
+    @Test fun the_stations_row_takes_the_cover_of_the_song_on_air() {
+        val on = LiveRadio.asTrack(LiveRadio.parse(json)[0], "https://web.example")
+        assertNull(LiveRadio.songArt(on, null))
+        assertNull(LiveRadio.songArt(on, LiveRadio.OnAir("", "Back after this")))
+        val found = LiveRadio.songArt(on, LiveRadio.OnAir("Nobody", "Unheard of"))
+        assertTrue(found != null && found != on.artKey)
+        assertEquals("mine", LiveRadio.songArt(on, LiveRadio.OnAir("Nobody", "Unheard of")) { _, _ -> on.copy(artKey = "mine") })
+    }
+
     @Test fun the_song_on_air_splits_into_artist_and_title() {
         assertEquals(LiveRadio.OnAir("Madonna", "Angel"), LiveRadio.splitOnAir("Madonna - Angel"))
         assertEquals(LiveRadio.OnAir("Calvin Harris", "Feel So Close - Radio Edit"), LiveRadio.splitOnAir("Calvin Harris - Feel So Close - Radio Edit"))

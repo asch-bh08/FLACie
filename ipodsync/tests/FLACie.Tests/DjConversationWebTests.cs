@@ -46,7 +46,7 @@ public class DjConversationWebTests
         me.AddToPlaylist(pop.Id, me.Extra["/p/Britney Spears/Toxic"]); me.AddToPlaylist(pop.Id, me.Extra["/p/Katy Perry/Firework"]);
         var engine = new DjAskEngine();
         var user = new SessionUser(me);
-        RetroHost.DjAsk = (s, text, current, recent, place, ct) => { LastPlace = place; return engine.AnswerAsync(user, text, current, recent, ct, place.Hour); };
+        RetroHost.DjAsk = (s, text, current, recent, place, ct) => { LastPlace = place; return engine.AnswerAsync(user, text, current, recent, ct, place.Hour, place.Scene); };
         var p = new PlayerState(new Js());
         p.SetLibrary(() => new Library([.. me.Extra.Values]));
         p.SetPlanner(me, new PlayerDjLiveTests.NoPlanner());
@@ -54,6 +54,76 @@ public class DjConversationWebTests
     }
 
     static DjAskPlace? LastPlace;
+
+    // ---- the DJ's tools on the web player, and "undo that" (4q8) ----
+
+    /// <summary>The next ask is answered by these tools, as the model would choose them.</summary>
+    static void Next(UserSession me, params (string Tool, string Args)[] tools) => RetroHost.DjAsk = async (s, text, current, recent, place, ct) =>
+    {
+        var e = new DjAskEngine(null); var run = new DjToolRun(new SessionUser(me), text, current, recent, place.Scene, 12, ct);
+        foreach (var (tool, args) in tools) Assert.True((await e.UseAsync(run, tool, DjArgs.Of(System.Text.Json.Nodes.JsonNode.Parse(args)!.AsObject()))) is { Ok: true }, tool);
+        return run.Answer()!;
+    };
+    static List<string> Coming(PlayerState p) => p.UpNext(50).Select(x => x.Track.Title).ToList();
+    static Track S(UserSession s, string title) => s.Extra.Values.First(t => t.Title == title);
+
+    [Fact]
+    public async Task One_song_is_moved_and_one_taken_out_of_the_queue_and_undo_puts_both_back()
+    {
+        var (p, s) = Rig(); var undo = RetroHost.DjAsk;
+        await p.Play([S(s, "Toxic"), S(s, "Firework"), S(s, "Roads"), S(s, "The Rhythm of the Night")], 0, "Mine");
+        Next(s, ("queue_move", """{"what":"the rhythm of the night","place":"top"}"""), ("queue_remove", """{"what":"portishead"}"""));
+        await p.AskDjAsync("the corona one next, and drop portishead");
+        Assert.Equal(["The Rhythm of the Night", "Firework"], Coming(p));
+        Assert.Equal("Toxic", p.Current!.Title);
+        RetroHost.DjAsk = undo;
+        var a = await p.AskDjAsync("no, undo that");
+        Assert.Equal(["Firework", "Roads", "The Rhythm of the Night"], Coming(p));
+        Assert.Equal("Mine", p.Context);
+        Assert.Contains("how it was", a!.Say);
+        Assert.Contains("nothing of mine", (await p.AskDjAsync("undo"))!.Say);
+    }
+
+    [Fact]
+    public async Task Undo_after_play_goes_back_to_the_queue_and_leaves_what_was_changed_by_hand()
+    {
+        var (p, s) = Rig(); var undo = RetroHost.DjAsk;
+        await p.Play([S(s, "Toxic"), S(s, "Firework")], 1, "Mine");
+        Next(s, ("play", """{"what":"roads","kind":"song"}"""), ("like", "{}"));
+        await p.AskDjAsync("play roads and like it");
+        Assert.Equal("Roads", p.Current!.Title); Assert.True(s.IsFavorite(S(s, "Roads")));
+        await p.SetVolumeAsync(0);
+        RetroHost.DjAsk = undo; var loud = p.Volume;
+        await p.AskDjAsync("undo that");
+        Assert.Equal("Firework", p.Current!.Title); Assert.False(s.IsFavorite(S(s, "Roads")));
+        Assert.Equal(loud, p.Volume);
+    }
+
+    [Fact]
+    public async Task Undo_brings_a_deleted_playlist_back_and_never_overwrites_one_changed_since()
+    {
+        var (p, s) = Rig(); var usual = RetroHost.DjAsk;
+        await p.AskDjAsync("delete my pop playlist"); await p.AskDjAsync("yes");
+        Assert.DoesNotContain(s.Playlists, x => x.Name == "Pop");
+        await p.AskDjAsync("put it back");
+        Assert.Equal(["Toxic", "Firework"], Pop(s));
+        Next(s, ("playlist_add", """{"what":"roads","playlist":"pop"}"""));
+        await p.AskDjAsync("roads in pop"); Assert.Equal(3, Pop(s).Count);
+        s.AddToPlaylist(s.Playlists.First(x => x.Name == "Pop").Id, S(s, "The Rhythm of the Night"));
+        RetroHost.DjAsk = usual;
+        Assert.Contains("changed since", (await p.AskDjAsync("undo"))!.Say);
+        Assert.Equal(4, Pop(s).Count);
+    }
+
+    [Fact]
+    public async Task The_player_sends_what_is_coming_up_and_the_page()
+    {
+        var (p, s) = Rig(); p.PageNow = () => "/playlist/abc?from=x";
+        await p.Play([S(s, "Toxic"), S(s, "Firework"), S(s, "Roads")], 0, "Mine");
+        await p.AskDjAsync("whats this");
+        Assert.Equal(["/p/Katy Perry/Firework", "/p/Portishead/Roads"], LastPlace!.Scene!.UpNext!);
+        Assert.Equal("/playlist/abc", LastPlace.Scene.Page); Assert.True(LastPlace.Scene.Hands);
+    }
 
     static List<string> Pop(UserSession s) => s.Playlists.First(x => x.Name == "Pop").Entries.Select(e => e.Title).ToList();
 

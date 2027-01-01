@@ -77,4 +77,4 @@ public static class RetroHost
 
 /// <summary>Where a request to the DJ was said: the listener's local hour (null when not known) and the player it came from. The phone sends the same two
 /// with each ask (owner, 25 Nov: the web DJ should be as smart as the phone's).</summary>
-public sealed record DjAskPlace(int? Hour, DjSurface Surface);
+public sealed record DjAskPlace(int? Hour, DjSurface Surface, DjScene? Scene = null);

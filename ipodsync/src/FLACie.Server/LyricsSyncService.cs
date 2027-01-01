@@ -359,7 +359,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         var lines = MadeLyrics.Lines(segs);
         Save(lines);
         log.LogInformation("Lyrics by ear for {Artist} - {Title}: {Lines} lines from {Segments} heard, {Ms} ms", t.Artist, t.Title, lines.Count, segs.Count, sw.ElapsedMilliseconds);
-        if (lines.Count > 0) Done?.Invoke(Key(t));
+        Done?.Invoke(Key(t));   // (also with not a word heard: an open player waits for this to give the words it has their places, 4x2)
     }
 
     /// <summary>Whisper's timed segments of the whole song, or null (down, no answer in 10 minutes).</summary>

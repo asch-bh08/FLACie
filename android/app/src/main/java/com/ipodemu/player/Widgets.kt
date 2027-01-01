@@ -129,8 +129,15 @@ enum class Glyph {
 @Composable
 fun GlyphIcon(g: Glyph, modifier: Modifier = Modifier, tint: Color = LocalScheme.current.onBg) {
     // a heart has its own moment: liked, it pops and throws a small burst (HeartGlyph); every other icon is just drawn
-    if (g == Glyph.HEART || g == Glyph.HEART_FILLED) HeartGlyph(g == Glyph.HEART_FILLED, modifier, tint)
+    if (g == Glyph.HEART || g == Glyph.HEART_FILLED) HeartGlyph(g == Glyph.HEART_FILLED, modifier) { tint }
     else Canvas(modifier) { drawGlyph(g, tint) }
+}
+
+/** The same with a colour that moves, read only where it is drawn (4t4). */
+@Composable
+fun GlyphIcon(g: Glyph, modifier: Modifier, tint: () -> Color) {
+    if (g == Glyph.HEART || g == Glyph.HEART_FILLED) HeartGlyph(g == Glyph.HEART_FILLED, modifier, tint)
+    else Canvas(modifier) { drawGlyph(g, tint()) }
 }
 
 /**
@@ -140,17 +147,17 @@ fun GlyphIcon(g: Glyph, modifier: Modifier = Modifier, tint: Color = LocalScheme
  * Until it is turned over it is a drawing and nothing else (24 Dec, 4i2): every row of a list has one, and hardly any is pressed.
  */
 @Composable
-private fun HeartGlyph(filled: Boolean, modifier: Modifier, tint: Color) {
+private fun HeartGlyph(filled: Boolean, modifier: Modifier, tint: () -> Color) {
     val first = remember { filled }
     val turned = remember { booleanArrayOf(false) }
     if (filled != first) turned[0] = true
     if (turned[0]) TurnedHeart(filled, modifier, tint)
-    else { val g = if (filled) Glyph.HEART_FILLED else Glyph.HEART; Canvas(modifier) { drawGlyph(g, tint) } }
+    else { val g = if (filled) Glyph.HEART_FILLED else Glyph.HEART; Canvas(modifier) { drawGlyph(g, tint()) } }
 }
 
 /** A heart that has been turned over at least once: it first shows as it turns, so solid now means it was just liked. */
 @Composable
-private fun TurnedHeart(filled: Boolean, modifier: Modifier, tint: Color) {
+private fun TurnedHeart(filled: Boolean, modifier: Modifier, tint: () -> Color) {
     val g = if (filled) Glyph.HEART_FILLED else Glyph.HEART
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     val burst = remember { androidx.compose.animation.core.Animatable(1f) }
@@ -162,16 +169,16 @@ private fun TurnedHeart(filled: Boolean, modifier: Modifier, tint: Color) {
         }
     }
     Canvas(modifier) {
-        val b = burst.value
+        val b = burst.value; val ink = tint()
         if (b < 1f) {
             val s = minOf(size.width, size.height)
             val c = center
             val r = s * LikeBurst.radius(b); val d = s * LikeBurst.dot(b)
-            for (a in LikeBurst.angles()) drawCircle(tint.copy(alpha = tint.alpha * (1f - b)), d, Offset(c.x + (kotlin.math.cos(a) * r).toFloat(), c.y + (kotlin.math.sin(a) * r).toFloat()))
+            for (a in LikeBurst.angles()) drawCircle(ink.copy(alpha = ink.alpha * (1f - b)), d, Offset(c.x + (kotlin.math.cos(a) * r).toFloat(), c.y + (kotlin.math.sin(a) * r).toFloat()))
         }
         val k = pop.value
-        if (k == 1f) drawGlyph(g, tint)
-        else scale(k, k) { drawGlyph(g, tint) }
+        if (k == 1f) drawGlyph(g, ink)
+        else scale(k, k) { drawGlyph(g, ink) }
     }
 }
 

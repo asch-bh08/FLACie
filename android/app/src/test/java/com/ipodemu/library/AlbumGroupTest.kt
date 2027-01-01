@@ -68,6 +68,35 @@ class AlbumGroupTest {
         assertTrue("one of three: not this album", of("Harbour", "Kite", "Glass", brainz = brainz).first.isEmpty())
     }
 
+    // 31 Dec, the web's AlbumRowsTests of the same names
+    private fun al(id: Long, title: String, artist: String, n: Int) = WebCatalog.Album(id, artist, title, null, n, "")
+    private fun by(artist: String, title: String) = WebCatalog.Song(artist, title, "", null, 200_000, 1, 1)
+    private fun ask(artist: String, album: String, titles: List<String>, albums: List<WebCatalog.Album>, lists: Map<Long, List<WebCatalog.Song>>, deezer: List<WebCatalog.Song> = emptyList(), itunes: List<WebCatalog.Song> = emptyList()): Pair<List<String>, Boolean> {
+        val (songs, own) = WebCatalog.songsOf(artist, album, titles, { albums }, { lists[it.id].orEmpty() }, { emptyList() }, { deezer }, { itunes }, { null }, {})
+        return songs.map { it.title } to own
+    }
+
+    @Test fun an_empty_list_under_the_right_name_is_no_answer() = assertEquals(listOf("Glass", "Tide"),
+        ask("Mira Vale", "Lanterns", listOf("Glass"), listOf(al(1, "Lanterns", "Mira Vale", 2)), mapOf(9L to listOf(song("Glass"), song("Tide"))), itunes = listOf(song("Glass", "Lanterns", 9))).first)
+
+    @Test fun of_two_albums_of_one_name_only_the_artists_own_is_taken() {
+        val both = listOf(al(1, "Lanterns", "Oro", 3), al(2, "Lanterns", "Mira Vale", 2))
+        val lists = mapOf(1L to listOf(by("Oro", "Glass"), by("Oro", "Kite"), by("Oro", "Sum")), 2L to listOf(song("Glass"), song("Tide")))
+        assertEquals(listOf("Glass", "Tide"), ask("Mira Vale", "Lanterns", listOf("Glass"), both, lists).first)
+        assertTrue(ask("Sable", "Lanterns", listOf("Glass"), both, lists).first.isEmpty())
+        val near = listOf(song("Glass", "Lanterns", 2))
+        assertTrue("another artist whose name holds this one's", ask("Mira", "Lanterns", listOf("Glass"), emptyList(), lists, near).first.isEmpty())
+        assertEquals("two of its songs: the same act", 2, ask("Mira", "Lanterns", listOf("Glass", "Tide"), emptyList(), lists, near).first.size)
+    }
+
+    @Test fun a_compilation_is_the_one_with_the_songs_here_and_never_an_own_album() {
+        val both = listOf(al(1, "Harbour Lights", "Various Artists", 3), al(2, "Harbour Lights (Night)", "Various Artists", 2))
+        val lists = mapOf(1L to listOf(by("Oro", "X"), by("Pell", "Y"), by("Ilo", "Z")), 2L to listOf(song("Glass"), by("Oro", "Kite")))
+        assertEquals(listOf("Glass", "Kite") to false, ask("Various Artists", "Harbour Lights", listOf("Glass"), both, lists))
+        assertTrue(ask("Various Artists", "Harbour Lights", listOf("Sum"), both, lists).first.isEmpty())
+        assertTrue("one song, and only a name that holds this one", ask("Various Artists", "Harbour", listOf("Glass"), emptyList(), lists, listOf(song("Glass", "Harbour Lights", 2))).first.isEmpty())
+    }
+
     @Test fun a_name_holds_another_word_for_word() {
         assertTrue(WebCatalog.holds("mira vale x the band", "mira vale")); assertEquals(false, WebCatalog.holds("now 10", "now 102")); assertEquals(false, WebCatalog.holds("now", "now 10"))
     }

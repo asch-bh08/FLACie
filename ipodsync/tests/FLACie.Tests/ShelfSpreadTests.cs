@@ -32,6 +32,44 @@ public class ShelfSpreadTests
     }
 
     [Fact]
+    public void A_mix_is_full_where_one_song_an_album_leaves_it_short()
+    {
+        // five artists with one album each: a row shows five of them, a mix plays on
+        var songs = Enumerable.Range(0, 60).Select(n => Song($"p{n:00}", $"Tune {n}", $"Artist {n % 5}") with { Album = $"LP {n % 5}" }).ToList();
+        Assert.Equal(5, HomeBuilder.Spread(songs, 2, 30).Count);
+        var mix = HomeBuilder.FullMix(songs, 30);
+        Assert.Equal(20, mix.Count); Assert.All(mix.GroupBy(t => t.Artist), g => Assert.Equal(4, g.Count())); Assert.All(mix.Zip(mix.Skip(1)), p => Assert.NotEqual(p.First.Artist, p.Second.Artist));
+        // enough albums: as a row, one song of each
+        var wide = Enumerable.Range(0, 30).Select(n => Song($"w{n}", $"Tune {n}", $"Artist {n}")).ToList(); Assert.Equal(HomeBuilder.Spread(wide, 2, 30), HomeBuilder.FullMix(wide, 30));
+    }
+
+    /// <summary>Home of someone who plays some songs in two versions, one named without brackets.</summary>
+    static List<Shelf> Home()
+    {
+        var songs = new List<Track>(); var events = new List<ListenEvent>(); var now = new DateTime(2026, 12, 30, 20, 0, 0, DateTimeKind.Utc); var at = new DateTimeOffset(now).ToUnixTimeMilliseconds();
+        foreach (var n in Enumerable.Range(0, 90)) { songs.Add(Song($"s{n}", $"Tune {n}", $"Artist {n % 30}", "House")); if (n < 24) songs.Add(Song($"x{n}", $"Tune {n} Extended Mix", $"Artist {n % 30}", "House")); }
+        foreach (var n in Enumerable.Range(0, 36)) foreach (var t in songs.Where(t => t.Path == $"s{n}" || t.Path == $"x{n}" && n % 2 == 0))
+            foreach (var d in Enumerable.Range(1, 2 + n % 3)) events.Add(new($"{t.Path}-{d}", ListenKind.Play, at - d * 86_400_000L - n * 240_000L, t.Path, t.Title, t.Artist, 200, 200));
+        var history = events.OrderByDescending(e => e.At).DistinctBy(e => e.Path).Select(e => new PlayedEntry(e.Path, e.Title, e.Artist, e.At)).ToList();
+        return HomeBuilder.Build(new Library(songs), history, [], [], now, events: events);
+    }
+
+    [Fact]
+    public void Every_row_that_chooses_holds_one_version_of_a_song()
+    {
+        var rows = Home(); Assert.Equal(["frequently-played", "quick-picks", "discover", "daily-mix", "listen-again", "similar"], rows.Where(s => s.Tracks.Count > 0).Select(s => s.Id));
+        Assert.All(rows.Where(s => s.Id != "listen-again"), s => Assert.True(RecEval.Look(s.Tracks).Versions == 0, s.Id));   // (Listen again says what was played)
+        Assert.Equal(0, RecEval.Again([rows.Single(s => s.Id == "quick-picks").Tracks, rows.Single(s => s.Id == "discover").Tracks])[1]);
+    }
+
+    [Fact]
+    public void Similar_to_does_not_repeat_the_rows_above_it_while_there_are_others()
+    {
+        var rows = Home().Where(s => s.Id is "frequently-played" or "quick-picks" or "discover" or "similar").ToList();
+        Assert.Equal(14, rows[^1].Tracks.Count); Assert.Equal(0, RecEval.Again(rows.Select(s => s.Tracks))[^1]);
+    }
+
+    [Fact]
     public void Similar_to_works_with_a_rare_tag_or_none()
     {
         var songs = new List<Track> { Song("t1", "One", "Star"), Song("t2", "Two", "Star", "Eurodance") };

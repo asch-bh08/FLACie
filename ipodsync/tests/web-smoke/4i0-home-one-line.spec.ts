@@ -31,7 +31,8 @@ test('4i0: the three columns of a wide Home end on one line, and Play is there o
   expect(bad.join('\n')).toBe('');
   // a pick of four songs with nothing beside them (its rows are the highest there are) stays clear of the heading under it; it depended on what was dealt (25 Dec)
   for (const [w, h] of [[1280, 800], [1440, 900], [1280, 720]]) {
-    await page.setViewportSize({ width: w, height: h }); await page.locator('.htri-dial').waitFor();
+    // (loaded anew for each size: after the list was cut by hand once, the page could not draw it again)
+    await page.setViewportSize({ width: w, height: h }); await page.goto('/'); await page.locator('.htri-dial').waitFor(); await page.locator('.htri-sel > ol.tracks > *').first().waitFor({ timeout: 20_000 });
     await page.evaluate(() => { document.querySelector('.htri-mid .htri-rest')?.remove(); const l = document.querySelector('.htri-sel > ol.tracks')!; while (l.children.length > 4) l.lastElementChild!.remove(); });
     await page.waitForTimeout(900); const a = await ends(page); expect(a.rows, `${w}x${h}`).toBeGreaterThanOrEqual(3); expect(a.rows, `${w}x${h}`).toBeLessThanOrEqual(4);   // (what was dealt may be three)
     expect(a.over, `${w}x${h}: ${JSON.stringify(a)}`).toBeLessThanOrEqual(0);

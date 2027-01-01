@@ -92,6 +92,7 @@ export const PARTS = {
   'link-search-android.mjs': ['--part results', '--part hard'],   // (26 Dec: stopped at the half hour with a third to go)
   'page-android.mjs': ['--page song-menu', '--page liked-page', '--page library-page', '--page long-play'],
   'theme-colour-android.mjs': ['--part usual', '--part sizes', '--part online'],   // (--part speed is read beside a release, by a person)
+  'radio-drops-android.mjs': ['--part drops', '--part hour'],   // (every trouble alone; an hour of radio in ten minutes, 4u2)
   'phone-bits-android.mjs': ['--parts profile,search,device,cover', '--parts bar,barhard', '--parts pull'],   // (all in one took over 45 minutes)
 };
 /** Not run by themselves, and why. A new walk is not here, so it runs every night from its first day. */
@@ -103,6 +104,7 @@ export const NOT_ALONE = {
   'motion-frames-android.mjs': 'numbers beside the last release, for a person',
   'memory-where-android.mjs': 'shows where the memory is, for a person',
   'np-cpu-android.mjs': 'numbers beside a release it has to be told, for a person',
+  'presses-android.mjs': 'beside the last release, in the round before the next one (look.yml): three emulators for over half an hour',
   'scroll-android.mjs': 'numbers for a person',
 };
 

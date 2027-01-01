@@ -52,10 +52,10 @@ for (const [name, w, h] of [['phone', 390, 844], ['desktop', 1440, 900]] as cons
       }
     });
 
-    test('the format is a mono chip', async ({ page }) => {
+    test('the format is a quiet word without a box (5b0)', async ({ page }) => {
       const chip = page.locator('.player .bar-chip');
       await expect(chip).toBeVisible({ timeout: 20_000 });
-      expect(await chip.evaluate((e) => getComputedStyle(e).fontFamily)).toContain('DM Mono');
+      expect(await chip.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     });
 
     test('the progress line is along the top and still seeks', async ({ page }) => {

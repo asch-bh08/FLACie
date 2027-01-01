@@ -76,6 +76,18 @@ public sealed class DjContext
     /// <summary>The artist the conversation is about (for "them", "him", "her").</summary>
     public void About(string artist, DateTime now) { if (artist.Length > 0) lock (gate) subject = (artist, now); }
 
+    /// <summary>Something they did not want (a song, an artist, a kind of music): not offered again while the talk lasts.</summary>
+    public void TurnedDown(string what, DateTime now) { if (what.Length == 0) return; lock (gate) { no.RemoveAll(x => x.What == what); no.Add((Clip(what, 80), now)); if (no.Count > 8) no.RemoveAt(0); } }
+    public IReadOnlyList<string> Unwanted(DateTime now) { lock (gate) return no.Where(x => now - x.At < SessionGap).Select(x => x.What).ToList(); }
+    /// <summary>It is wanted again.</summary>
+    public void Wanted(string what) { lock (gate) no.RemoveAll(x => x.What.Equals(what, StringComparison.OrdinalIgnoreCase)); }
+    readonly List<(string What, DateTime At)> no = [];
+
+    /// <summary>The request that was undone last (null: something else was done since), so "what did you put back?" has an answer.</summary>
+    public void TookBack(string? asked, DateTime now) { lock (gate) undone = asked is null ? null : (Clip(asked, 120), now); }
+    public string? Undone(DateTime now) { lock (gate) return undone is { } x && now - x.At < TalkLife ? x.Asked : null; }
+    (string Asked, DateTime At)? undone;
+
     public void Said(string line) { if (line.Length == 0) return; lock (gate) { lines.Add(Clip(line, 300)); if (lines.Count > LinesKept) lines.RemoveAt(0); } }
 
     public string? Request(DateTime now) { lock (gate) return request is { } r && now - r.At < TalkLife ? r.Words : null; }
@@ -92,7 +104,7 @@ public sealed class DjContext
     (string Title, DateTime At)? whoBy;
 
     /// <summary>Forgets everything said (asks, answers, the request and the subject).</summary>
-    public void Forget() { lock (gate) { talk.Clear(); request = null; subject = null; } }
+    public void Forget() { lock (gate) { talk.Clear(); no.Clear(); request = null; subject = null; undone = null; } }
 
     static string Clip(string s, int n) { s = (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim(); return s.Length <= n ? s : s[..n]; }
 

@@ -94,6 +94,8 @@ public sealed partial class DjAskEngine
         && !Regex.IsMatch(said, @"^(?:im )?(?:not|never) (?:really )?(?:feeling|into|loving|having) (?:this|it|that)\b")
         // "what was on before?", "play that again": the song of the answer, not this one from the top
         && !(Regex.IsMatch(said, @"^(?:play|put) that\b") && Contexts.For(u.Account).Conversation(now()) is { Count: > 0 } told && Regex.IsMatch(told[^1].Asked, @"\b(?:last|before|previous|next)\b", RegexOptions.IgnoreCase))
+        // "the other adele one": theirs, not another version of this song
+        && !Regex.IsMatch(said, @"^(?:\w+ )*the other (?!one\b|version|song\b|track\b)\S.* (?:one|song|track|tune)$")
         // "play the dinner one" is a playlist by its name, not another version of this song
         && !(DjAskRules.Instant(text) is { Intent: AskIntent.OtherOne, What: { Length: > 0 } which } && !Regex.IsMatch(which, @"^(?:\w+ )?(?:other|live|original|studio|remix|acoustic|slow|slower|fast|faster|old|older|new|newer|first|album|radio|unplugged|cover|full|long|short|longer|shorter|remastered|instrumental|demo|extended)(?: \w+)?$")) && (
         DjAskRules.Instant(text) is not null || DjControls.Read(text) is not null || DjConversation.IsGoodbye(text) || ReshuffleRx().IsMatch(said) || ShuffleBook.For(u.Account).Change(said) is not null

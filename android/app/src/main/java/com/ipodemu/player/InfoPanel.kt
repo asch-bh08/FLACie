@@ -185,7 +185,7 @@ internal fun streamed(app: com.ipodemu.App, t: Track): String {
 @androidx.compose.runtime.Composable
 internal fun rememberStreamed(app: com.ipodemu.App, t: Track): String {
     var said by remember(t.path) { mutableStateOf(streamed(app, t)) }
-    SeenEffect(t.path) { while (true) { streamed(app, t).let { if (it.isNotEmpty()) said = it }; kotlinx.coroutines.delay(400) } }
+    SeenEffect(t.path) { while (true) { streamed(app, t).let { if (it.isNotEmpty()) said = it }; kotlinx.coroutines.delay(if ("kbps" in said) 3000 else 400) } }
     return said
 }
 

@@ -70,7 +70,10 @@ async function film(which, dir, i) {
       for (const b of root.querySelectorAll('button[aria-haspopup]')) { const r = b.getBoundingClientRect(); if (b.disabled || r.width < 8 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) continue; const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (!t || !b.contains(t)) continue;
         const k = [...b.classList].join('.') + '|' + (b.closest('.track') ? 'row' : b.closest('.card') ? 'card' : b.getAttribute('aria-label') || b.textContent.trim().slice(0, 30)); if (key.has(k)) continue; key.add(k); b.dataset.film = ++n; out.push({ n, k, name: (b.getAttribute('aria-label') || b.textContent).trim().replace(/\s+/g, ' ').slice(0, 44) }); } return out; }, at === 'np');
     for (const { n, k, name } of list) {
-      if (done.has(k) || ONLY && !new RegExp(ONLY, 'i').test(name)) continue; done.add(k); const b = page.locator(`[data-film="${n}"]`).first(); if (!await b.count()) { console.log(`   ${which} ${at} ${name}: its button went`); continue; }
+      if (done.has(k) || ONLY && !new RegExp(ONLY, 'i').test(name)) continue; done.add(k); let b = page.locator(`[data-film="${n}"]`).first();
+      // (a slow page closes Now Playing with the Escape meant for the menu before it: opened again, and the button found by its name)
+      if (at === 'np' && !await b.count()) { if (!await page.locator('.np').count()) { await press(page.getByRole('button', { name: 'Open Now Playing' }).first()); await sleep(2500); } b = page.locator('.np').getByRole('button', { name, exact: true }).first(); }
+      if (!await b.count()) { console.log(`   ${which} ${at} ${name}: its button went`); continue; }
       try {
         await press(b); await sleep(1100); await page.keyboard.press('Escape'); await sleep(500); if (!await b.count() || await b.getAttribute('aria-expanded') === 'true') { await press(b); await sleep(500); }
         await page.evaluate(() => __film.start()); pics = []; if (FILM) await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: 950, maxHeight: 475, everyNthFrame: 1 });

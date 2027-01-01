@@ -108,7 +108,8 @@ test('a menu that opens under the mouse, and each of its rows opened: nothing ru
   await page.locator(MENUS[0][1]).first().click(); const m = page.locator('.song-sheet:not(.m-ghost)'); await expect(m).toBeVisible();
   await page.mouse.move(1, 1);   // (the real mouse lay on another row of the grown menu, which then took the swell from the one looked at)
   const grown = await m.evaluate(async (e) => {
-    const a = e.getAnimations().find((x) => (x as CSSAnimation).animationName === 'k-from-tap') ?? e.animate([{ scale: '.08' }, {}], 200); a.pause(); a.currentTime = 0;
+    const a = e.getAnimations().find((x) => (x as CSSAnimation).animationName === 'k-from-tap') ?? e.animate([{ scale: '.08' }, {}], 200); a.pause(); a.currentTime = Math.min(0, Number(a.effect!.getTiming().delay) || 0);   // (its very start: it goes on from where its stand-in had come to, so 0 is partway, 5d2)
+   
     const row = [...e.querySelectorAll<HTMLElement>('.sm-r')][1], small = row.getBoundingClientRect().width / row.offsetWidth;
     row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); a.finish(); await new Promise((r) => setTimeout(r, 600));
     return { small, scale: parseFloat(getComputedStyle(row).scale), over: e.scrollWidth - e.clientWidth };

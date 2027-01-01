@@ -23,6 +23,7 @@ public class SongLabelsTests
     {
         Assert.Equal("cloud cloud Streaming", Say(SongLabels.Of(Stream, "")));
         Assert.Equal("cloud cloud Streaming", Say(SongLabels.Of(Song(TrackSource.Cloud), "FLAC")));
+        Assert.Equal("cloud cloud Streaming", Say(SongLabels.Of(Song(TrackSource.Cloud), "HI-RES")));
         Assert.Equal("dl dl 43 %", Say(SongLabels.Of(Stream, "", new(DownloadTagState.Downloading, "Downloading 43%…"))));
         Assert.Equal("dl dl Downloading", Say(SongLabels.Of(Stream, "", new(DownloadTagState.Downloading, "Searching…"))));
     }

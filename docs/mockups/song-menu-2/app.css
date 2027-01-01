@@ -1,0 +1,41 @@
+*{box-sizing:border-box;margin:0}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}svg{display:block;flex:none}
+body{background:#08090a;color:#f4efe6;font:400 15px/1.3 Archivo,system-ui,sans-serif;padding:10px 12px 20px;overflow-x:hidden}
+button:focus-visible{outline:2px solid #f4efe6;outline-offset:-2px}
+#tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}#tools span{display:flex;padding:3px;border-radius:16px;background:#1b1d21}#tools button{min-height:44px;padding:0 13px;border-radius:13px;font-size:14px;font-weight:600;color:#d4d0ca}#tools .on{background:#f4efe6;color:#111}
+#show{display:flex;gap:22px;align-items:flex-start}#show figure{flex:none}#show figcaption{font-weight:600;color:#d4d0ca;margin:0 0 6px}.box{overflow:hidden}.fr{transform-origin:0 0}
+/* the app behind the menu */
+.fr{--ink:#f4efe6;--ink-2:#f4efe6c7;--dim:#a9a6b3;--np-accent:#e8a06c;--ground:#182036;--sheet:color-mix(in srgb,var(--ground) 90%,#000);--fill:color-mix(in srgb,var(--ink) 9%,transparent);--press:color-mix(in srgb,var(--ink) 20%,transparent);position:relative;overflow:hidden;height:844px;background:#101416;color:var(--ink)}
+.ph{width:390px;border-radius:32px}.pc{width:660px;border-radius:14px}.pc.slim{width:390px}
+.fr::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff2b;pointer-events:none;z-index:9}
+.list{padding:22px 14px}.list h2{font:400 34px/1.1 Instr,Georgia,serif;padding:0 8px 12px}.cv{display:block;flex:none;background-size:cover;border-radius:var(--k-r-cover-in-row)}
+.tr{display:flex;align-items:center;gap:12px;min-height:64px;padding:0 4px 0 8px;border-radius:16px}.tr .cv{width:48px;height:48px}.tr>span{flex:1;min-width:0}.tr b{display:block;font-weight:600}.tr small{font-size:13px;color:var(--dim)}.tr em{font:500 13px 'DM Mono',monospace;color:var(--dim)}.tr>button{display:grid;place-items:center;width:44px;height:44px;border-radius:14px}.tr>button svg{width:22px;height:22px}.tr.it{background:#ffffff12}.tr.it>button{background:#ffffff1f}
+.scrim{position:absolute;inset:0;transition:opacity .2s}.ph .scrim{background:#0000008c}.shut .scrim{opacity:0;pointer-events:none}
+.toast{position:absolute;z-index:8;left:16px;right:16px;bottom:20px;margin:auto;width:fit-content;padding:12px 16px;border-radius:16px;background:#f4efe6;color:#16130a;font-weight:600;opacity:0;translate:0 10px;transition:.2s;pointer-events:none}.toast.go{opacity:1;translate:0}
+/* the menu, in the web's numbers (living-sleeve.css .sm-*) */
+.menu{position:absolute;z-index:5;transition:opacity .18s,scale .18s,translate .24s cubic-bezier(.2,.9,.3,1)}
+.pc .menu{top:132px;right:18px;display:flex;flex-direction:row-reverse;align-items:flex-start;gap:8px;transform-origin:96% 0}.pc.shut .menu{opacity:0;scale:.95;pointer-events:none}
+.p{display:flex;flex-direction:column}.pc .p{width:310px;padding:10px;border-radius:22px;background:var(--sheet);box-shadow:0 18px 50px #0008,0 0 0 1px color-mix(in srgb,var(--np-accent) 22%,transparent)}
+.p.fresh{animation:in .18s cubic-bezier(.2,.8,.2,1)}@keyframes in{from{opacity:0;transform:translateX(14px)}}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 6px}.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:76px;padding:6px 4px;border-radius:18px;background:#ffffff0f;font-weight:600;line-height:1.15;text-align:center}.tile svg{width:24px;height:24px}.open{background:var(--press)!important}
+.r{display:flex;align-items:center;gap:14px;width:100%;min-height:44px;padding:5px 12px;border-radius:12px;font-weight:500;line-height:1.2}.r>svg{width:20px;height:20px;opacity:.85}.r>span{min-width:0;overflow-wrap:break-word}.r.lit>svg{color:var(--np-accent);opacity:1}
+.r small{display:block;margin-top:3px;font-size:13px;font-weight:400;color:var(--ink-2)}.r .v{margin-left:auto;padding-left:12px;max-width:45%;color:var(--dim);font-weight:400}.r .ch{width:18px;height:18px;margin-left:auto;opacity:.6}
+.last{margin-top:8px;padding-block:8px;background:var(--fill)}.bar{display:flex;gap:6px;margin-top:8px}.bar button{flex:1 1 0;min-width:0;display:grid;justify-items:center;align-content:center;gap:4px;min-height:56px;padding:4px 2px;border-radius:14px;background:var(--fill);font:600 13px/1.15 Archivo,sans-serif;text-align:center}.bar svg{width:20px;height:20px}.bar .no{color:#ff9aa6}.bar :disabled{opacity:var(--k-disabled);cursor:default}
+.hd{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 10px;margin-bottom:4px;border-radius:12px;font:400 23px/1.1 Instr,Georgia,serif}.hd svg{width:20px;height:20px}.pc:not(.slim) .hd svg{display:none}
+.stars{display:flex;margin-left:auto}.stars button{display:grid;place-items:center;width:34px;height:44px}.stars svg{width:22px;height:22px}.stars .f{color:var(--np-accent)}.r.rate{padding-right:2px;padding-block:0}
+@media(hover:hover){button.r:hover,.bar button:enabled:hover,.cell:hover{background:color-mix(in srgb,var(--ink) 14%,transparent)}.tile:hover,.card:hover{background:#ffffff1f}}
+/* the phone's sheet (Kit.kt Sheet): 56 high rows 24 in from the edge, bold words, 24 icons */
+.ph .menu{left:0;right:0;bottom:0;padding:28px 0 14px;border-radius:28px 28px 0 0;background:var(--sheet);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--np-accent) 24%,transparent)}.ph .menu::before{content:"";position:absolute;left:50%;top:12px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#f4efe666}.ph.shut .menu{translate:0 105%}
+.ph .tiles{padding:0 16px}.ph .tile svg{width:28px;height:28px}.ph .r{min-height:56px;padding:8px 24px;gap:16px;border-radius:0;font-weight:700}.ph .r>svg{width:24px;height:24px;opacity:1}.ph .r .ch{width:18px;height:18px;color:var(--dim)}.ph .r small{margin-top:1px}
+.ph .bar{margin:0;padding:6px 16px}.ph .r.last{width:auto;margin:6px 12px;min-height:60px;padding:8px 12px;border-radius:16px}.ph .hd{margin-left:12px}.ph .stars button{width:44px;height:48px}.ph .r.rate{padding-right:12px}.ph .stars svg{width:24px;height:24px}
+/* A: the name under the words, as More for this song has it */
+.A .go{min-height:52px;padding-block:7px}.ph.A .go{min-height:60px}
+/* B: two straight columns, both read from the first line */
+.pc.B .root{width:346px}.B .go{align-items:flex-start;padding-block:12px}.B .go>svg{margin-top:-1px}.ph.B .go{padding-block:18px}.ph.B .go>svg{margin-top:-3px}.B .go .w{flex:0 0 92px}.ph.B .go .w{flex-basis:96px}.B .go .n{flex:1;font-weight:400;color:var(--ink-2)}
+/* C: two cards side by side, made like the buttons over them */
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 6px}.card{display:flex;flex-direction:column;gap:3px;min-height:76px;padding:12px;border-radius:18px;background:#ffffff0f;font-weight:600;line-height:1.2}.card b{display:flex;align-items:center;gap:8px;font-weight:600}.card svg{width:20px;height:20px}.card small{font-size:13px;font-weight:400;line-height:1.25;color:var(--ink-2);overflow-wrap:break-word;padding-top:3px}.ph .cards{padding:0 16px}.ph .card svg{width:24px;height:24px}.ph .card b{font-weight:700}
+/* D: one card with the pictures, the name first */
+.pics{margin:2px 0;border-radius:18px;background:#ffffff0f;overflow:hidden}.pics .r{min-height:60px;padding:9px 12px;border-radius:0;gap:12px}.pics .r+.r{box-shadow:inset 0 1px #f4efe61f}.pics .cv{width:42px;height:42px}.pics .face{border-radius:50%}.ph .pics{margin:2px 16px}.ph .pics .r{min-height:64px;padding:10px 12px}
+/* E: two by two */
+.four{display:grid;grid-template-columns:1fr 1fr;gap:2px 6px}.cell{display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 4px 5px 12px;border-radius:12px;font-weight:500;line-height:1.2}.cell svg{width:20px;height:20px;opacity:.85}.cell.lit svg{color:var(--np-accent);opacity:1}.ph .four{padding:0 12px}.ph .cell{min-height:56px;font-weight:700;gap:12px}.ph .cell svg{width:24px;height:24px;opacity:1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:1099px){#tools button{padding:0 9px;font-size:13px}#show figcaption{padding-left:12px}}

@@ -131,7 +131,8 @@ addEventListener("click", (e) => {
   const wear = (g, b, k) => {
     if (!k.cls) return; let at = b.parentElement; for (let i = k.up2 ?? 0; i > 0 && at?.parentElement; i--) at = at.parentElement; if (!at) return;
     const x = document.createElement("div"); x.className = k.cls + " m-ghost"; x.dataset.gone = ""; x.setAttribute("aria-hidden", "true"); if (k.card) { x.append(document.createElement("div")); x.firstChild.className = k.card; }
-    if (x.matches(".song-sheet")) window.flacieRowTint?.(b, x); at.append(x); const s = getComputedStyle(k.card ? x.firstChild : x);
+    if (x.matches(".song-sheet")) window.flacieRowTint?.(b, x); if (x.matches(".dj-pop")) window.flacieDjWear?.(x);   // (without them it came in the page's teal and turned into the cover's colour, 5d2)
+    at.append(x); const s = getComputedStyle(k.card ? x.firstChild : x);
     for (const p of ["backgroundColor", "backgroundImage", "border", "borderRadius", "boxShadow", "backdropFilter"]) g.style[p] = s[p]; x.remove();
   };
   const open1 = (g, k, e, b, left, top) => {
@@ -167,7 +168,7 @@ addEventListener("click", (e) => {
   // by the button first, and then the panel over the whole height)
   const panel = (b) => {
     if (!b.matches(".avatar-btn")) return null; const x = document.createElement("div"); x.className = "account-menu am-more"; x.setAttribute("aria-hidden", "true"); x.style.visibility = "hidden";
-    b.parentElement.append(x); const m = moveOf(x); x.style.setProperty("animation", "none", "important"); const r = x.getBoundingClientRect(), a = rest(b), side = r.height > innerHeight * .85, sheet = r.width > innerWidth * .85; x.remove();
+    b.parentElement.append(x); const m = moveOf(x); x.style.setProperty("animation", "none", "important"); const r = x.getBoundingClientRect(), a = rest(b), side = r.height > innerHeight * .85, sheet = r.width > innerWidth * .85; x.dataset.gone = ""; x.remove();   // (data-gone: motion.js leaves no closing copy of it, an empty one lay over the opening panel)
     const h = side ? r.height : Math.min(420, innerHeight * .5); return r.width < 60 ? null : { sheet, w: r.width, h, x: sheet ? r.left : r.right - a.right, lo: Math.min(8, Math.round(r.top)), hi: side ? 0 : 8, y: sheet ? innerHeight - r.top - h : r.top - a.bottom, up: 6, up2: 0, ...m, card: "", cls: "account-menu am-more" };
   };
   const plain = (b) => innerWidth <= 760 ? { sheet: true, w: innerWidth, h: Math.min(420, innerHeight * .5), x: 0, y: 0 } : { sheet: false, w: Math.max(b.matches("[aria-haspopup=dialog]") ? 320 : 220, b.offsetWidth), h: 236, x: b.matches("[aria-haspopup=listbox]") ? Math.max(220, b.offsetWidth) - b.offsetWidth : 0, y: b.getBoundingClientRect().top > innerHeight * .6 ? null : 6, up: 6 };

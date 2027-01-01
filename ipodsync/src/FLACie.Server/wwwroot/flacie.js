@@ -1771,7 +1771,8 @@ window.flacie = (() => {
   // the DJ panel is drawn outside Now Playing, so it missed the cover's colours the other pop-ups have (owner, 3 Dec: "…"): when it opens, it takes Now Playing's colours (else the page's)
   (() => {
     const VARS = ["--np-accent", "--np-accent-2", "--np-accent-fg", "--ground", "--tone", "--tonefg"];
-    const paint = (pop) => { const src = document.querySelector(".np.ls") || document.documentElement; const cs = getComputedStyle(src); for (const v of VARS) { const x = cs.getPropertyValue(v).trim(); if (x) pop.style.setProperty(v, x); }
+    const wear = window.flacieDjWear = (pop) => { const src = document.querySelector(".np.ls") || document.documentElement; const cs = getComputedStyle(src); for (const v of VARS) { const x = cs.getPropertyValue(v).trim(); if (x) pop.style.setProperty(v, x); } };   // (its stand-in asks for them too, press.js)
+    const paint = (pop) => { wear(pop);
       // and its place, before it is drawn: asked for by the server it came a moment later, and the panel stood in the corner first and then went over (5d2, 1 Jan)
       window.flacie.placeDjPop?.(); };
     const obs = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) { if (n.matches(".dj-pop")) paint(n); n.querySelectorAll?.(".dj-pop").forEach(paint); } });
@@ -5041,7 +5042,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   // what a block of Home is, before any fitting: the window, its words and its parts; and all that the fitting writes on it
   let known = null; const WRITES = ["--sink", "--past", "--acts", "--trim", "--grow", "--row", "--cols"], MARKS = ["data-over", "data-short", "data-long", "data-rest", "data-cut", "data-fit"];
   const parts = t => [t, ...t.getElementsByTagName("*")].filter(x => !x.closest(".menu, .m-ghost, .m-pill"));
-  const mark = (t, top) => [innerWidth, innerHeight, top, !!document.querySelector(".home-hero ~ .shelf .shelf-head"), t.textContent, ...parts(t).map(x => x.className?.baseVal ?? x.className)].join("|");
+  const mark = (t, top) => [innerWidth, innerHeight, top, document.documentElement.classList.contains("bar-shown"), !!document.querySelector(".home-hero ~ .shelf .shelf-head"), t.textContent, ...parts(t).map(x => x.className?.baseVal ?? x.className)].join("|");
   const marks = t => parts(t).map(x => [WRITES.map(p => x.style?.getPropertyValue(p) ?? ""), MARKS.map(a => x.getAttribute(a))]);
   const wear = (t, all) => parts(t).forEach((x, i) => {
     WRITES.forEach((p, k) => { const v = all[i][0][k]; if (x.style && x.style.getPropertyValue(p) !== v) v ? x.style.setProperty(p, v) : x.style.removeProperty(p); });

@@ -79,6 +79,9 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await page.waitForTimeout(1500);
     // an account's first visit has the welcome card above the rows; whether an earlier test put it away is chance
     if (w >= 1200) { const got = page.locator('.welcome').getByRole('button', { name: 'Got it' }); if (await got.count()) { await got.click(); await expect(page.locator('.welcome')).toHaveCount(0); } }
+    // (the card stands below Home's top, so the press on Got it scrolls the page to it; all that follows is measured from the top of the page)
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
     const barH = (await page.locator('.player .bar').boundingBox())!.height;
     // how far below the page's last thing the scroll can go, measured with the bar up and with it away; on a PC also Home's rows and the

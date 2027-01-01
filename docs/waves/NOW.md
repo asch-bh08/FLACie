@@ -4,4 +4,4 @@
 OPEN since 1 Jan 07:04: website and beta 149.126. Finished and tested work lands now.
 KEPT FREE: account 3 from 1 Jan 13:00, for the owner (5b1). Nobody starts it or hands it a task; 4t4 may be taken over from squad/a3 after that.
 a3 | 4q8 | handed over from a3 | since 1 Jan 13:02
-a2 | 5d1 | 5d1 | since 1 Jan 20:31
+a2 | 5b9 | 5b9 5c0 5c1 DAB radio | since 1 Jan 20:49

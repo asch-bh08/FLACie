@@ -42,6 +42,23 @@ test('1B: the bar grows into Now Playing, the page behind sinks back and blurs, 
   expect(after).toEqual({ f: 'none', t: 'none', sink: false });
 });
 
+// 4t4: the page shrank round its own middle; in a long list that lies far below the screen, and the whole list was gone in one picture
+test('1B on a long list: the songs behind sink back where they stand, halfway down too', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto('/songs'); await page.waitForTimeout(1500);
+  await page.locator('.track .track-main').first().click(); await page.waitForTimeout(800);
+  const tall = await page.evaluate(() => { scrollTo(0, 1500); return document.querySelector('main.content')!.getBoundingClientRect().height; }); await page.waitForTimeout(800);
+  expect(tall, 'a list much longer than the screen').toBeGreaterThan(4000);
+  const went = await page.evaluate(async () => {
+    const row = [...document.querySelectorAll('.track')].find((t) => t.getBoundingClientRect().top > innerHeight * .4)!, y = row.getBoundingClientRect().top; let most = 0;
+    document.querySelector<HTMLElement>('.player [aria-label="Open Now Playing"]')!.click();
+    const t0 = performance.now(); while (performance.now() - t0 < 700 && row.isConnected) { most = Math.max(most, Math.abs(row.getBoundingClientRect().top - y)); await new Promise(requestAnimationFrame); }
+    return { most, sunk: getComputedStyle(document.querySelector('main.content')!).transform };
+  });
+  expect(went.sunk, 'the page did sink back').not.toBe('none'); expect(went.most, 'a song just below the middle moves a little').toBeLessThan(60);
+});
+
 test('2B: an album page\'s songs rise in under the cover, 70 ms apart, from .3 s', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);

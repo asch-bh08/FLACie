@@ -409,6 +409,8 @@
     const rect = el => visible(el) ? el.getBoundingClientRect() : null;
     const cover = rect(src.querySelector(".cover") || (player ? barCover() : null)), said = player ? barTitle() : null;
     const title = rect(said), size = title ? parseFloat(getComputedStyle(said).fontSize) : 0;
+    // round the middle of the screen, not of the page: in a list of thousands of songs that middle is far below, and the list was thrown off the screen in one picture (4t4)
+    const behind = document.querySelector("main.content"); if (behind && !root.matches(".np-sink, .np-unsink")) root.style.setProperty("--sink-y", (innerHeight * .4 - behind.getBoundingClientRect().top).toFixed(0) + "px");
     root.classList.remove("np-unsink"); root.classList.add("np-sink", "np-growing");
     // never leave the page sunk without a player over it (it closed another way, or never opened): checked until it goes
     clearInterval(M.__sinkWatch);

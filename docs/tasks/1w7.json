@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "Measured how far a live station is behind its own stream, web and phone",
-   "web": null,
+   "web": "Pretend station, real browser: 11.8 s behind before, 9.7 s on a calm line",
    "phone": null
   },
   {
    "name": "That delay is cut on a calm line, and grows by itself on a line that stutters",
-   "web": null,
-   "phone": null
+   "web": "1z-radio-drops: a calm line joins nearer (7.5 s kept instead of 10), a hold-up of 3 s puts all of it back; LiveCushionTests",
+   "phone": "LiveCushionTest and the walk radio-drops 53093100549: Wi-Fi learns down to 5.5 s, mobile data keeps 10 s, a hold-up puts it back"
   },
   {
    "name": "No more stops than before, an hour long",
    "web": null,
-   "phone": null
+   "phone": "Walk 53093100549, part hour: an hour of radio, no stop; Wi-Fi to mobile data 0.0 s of silence"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

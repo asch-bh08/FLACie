@@ -209,3 +209,8 @@ Nothing is tested or polished that is about to be replaced. Entries of one job a
 - Closed with that release: 4y6 4y1 4y2 4y3 4y5 4z0 4z1 4z2 4z9 5a0 5a2 5a3 4z5 4v0.
 - Open, with the part that is missing in its checklist: 4y7 (phone 1, 4), 4z4 (phone 1, 3), 4z3 (part 3), 4y9 (web 1, 4), 4v1, 4v2, 4v7, 4w2, 4w3.
 - Built and going out next, on work/a2-picks: 4y4 4y8 4l9 5a1 4x0 4x2 4x8 4t6 4w9 4z7 and part of 4t4.
+
+## Written on 1 Jan, a2: website of 1 Jan and beta b149.126
+- Out with it: likes and hearts one (4u8), albums found by their songs (4w6, 4w7), the quiet label everywhere (5a8, 5b0), Library's large card (5a7), play goes first (4w9, 4x0, 4x1), fuller mixes (4j9), less work per frame (4t4), radio closer to live on a calm line (1w7).
+- Left: the looks on the test phone that need the released build (each item's checklist says which); then the clean install (4x4, work/a2-install: green at GitHub, lands after the release) and the DJ's free speech with a real model (4q8).
+- To know: a full run fills one test account, so a test must bring its own playlists and not count on what stands on Home; three tests that only pass the second time are being repaired on work/a2-flaky.

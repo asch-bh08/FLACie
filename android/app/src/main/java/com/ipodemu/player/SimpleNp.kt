@@ -83,16 +83,16 @@ internal object NpView {
     /** Two columns (the song beside the rest) on a screen wider than it is tall with room for both. */
     fun columns(w: Float, h: Float) = w >= 600f && w > h
     /** 4y4 (31 Dec, docs/mockups/simple-np-3, A and D together): Up next and the parts each scroll by themselves where the screen is high enough for both:
-     *  three columns where there is room, else two halves (the song, Up next above the parts), on a tablet held upright a small player on top. Too low or very big text: one list.
-     *  A phone is one page that scrolls as a whole (5b3, 1 Jan): two lists shared what was left under the song, each two songs high, and a finger moved whichever it landed on. */
+     *  three columns where there is room, else two halves (the song, Up next above the parts), a small player on top on a tablet held upright.
+     *  A phone, too low or very big text: one list. Two lists in half a phone each showed two songs and caught the finger (5b3). */
     fun shape(w: Float, h: Float, text: Float = 1f): Shape = when {
         h < 520f * text.coerceIn(1f, 1.3f) -> if (columns(w, h)) Shape.BESIDE else Shape.ONE
         w >= 1000f && w > h -> Shape.THREE
         columns(w, h) -> Shape.HALVES
-        w >= 600f -> Shape.SMALL
-        else -> Shape.PAGE
+        w < 600f -> Shape.ONE
+        else -> Shape.SMALL
     }
-    enum class Shape { ONE, PAGE, BESIDE, SMALL, HALVES, THREE }
+    enum class Shape { ONE, BESIDE, SMALL, HALVES, THREE }
     /** Where a part stands in the parts' own list. */
     fun ownPlace(part: String): Int? = when (part) { "lyrics" -> 0; "viz" -> 1; "info" -> PARTS.indexOf("This song") - 1; else -> null }
     /** Where a part the DJ is asked for stands in a list of [items]: Up next first (after the song, unless that has a column of its own), the other parts last. */
@@ -169,7 +169,7 @@ internal fun SimpleNowPlaying(snap: PlayerSnap, nav: PlayerNav, t: Track, p: Sle
                 onAsked()
             }
             val cover = if (two) minOf(maxWidth / 2 - 48.dp, h - 250.dp, 432.dp) else minOf(maxWidth - 48.dp, h * .46f, 440.dp)
-            val face: @Composable () -> Unit = { if (shape == NpView.Shape.PAGE) SimpleFace(snap, nav, t, p, 84.dp, small = true) else SimpleFace(snap, nav, t, p, cover.coerceAtLeast(160.dp)) }
+            val face: @Composable () -> Unit = { SimpleFace(snap, nav, t, p, cover.coerceAtLeast(160.dp)) }
             val rest: LazyListScope.() -> Unit = { simpleRest(snap, nav, t, p, app, all) { all = true } }
             val under = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()   // (the page's end stands clear of the phone's own bar)
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) {

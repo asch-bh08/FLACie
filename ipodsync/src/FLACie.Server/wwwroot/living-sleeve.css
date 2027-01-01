@@ -2063,16 +2063,24 @@ body.np-open .dj-bar { display: none; }
   .ls-top .ls-where:not(.np-live-top) { display: none; }
   .ls .ls-top .np-live-top { order: 5; flex: 1 0 100%; text-align: center; }
 }
-/* 5b3 (1 Jan): on a phone the whole view is one page under one finger. Two lists of their own under the song were two songs high each, and a finger moved whichever it landed on */
+/* 5b3 (1 Jan): a phone is one page with one scroll, as in the phone app; two lists in half a phone each showed two songs and caught the finger */
 .np-s-all { display: none; }
-@media (max-width: 760px) {
-  .np-s { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 32px); }
-  .np-s .np-s-rest { flex: none; display: flex; min-height: auto; overflow: visible; }
-  .np-s-list, .np-s-parts { flex: none; max-height: none; min-height: auto; overflow: visible; container-type: normal; }
+@media (max-width: 600px) and (min-height: 560px) {
+  .np-s { display: block; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 40px); }
+  .np-s-face { display: flex; gap: 10px; margin-bottom: 14px; }
+  .np-s-art { width: min(100%, 46dvh); }
+  .ls .np-s .np-s-cover, .ls .np-s .np-s-cover .np-cover { border-radius: 20px; }
+  .np-s-name { gap: 8px; }
+  .np-s-name .ls-names { align-items: center; text-align: center; order: 0; }
+  .ls .np-s .np-s-name h2 { font-size: 34px; }
+  .ls .np-s .np-s-name h2.long { font-size: 26px; }
+  .np-s .np-s-rest { display: flex; overflow: visible; }
+  .np-s-list, .np-s-parts { flex: none; overflow: visible; }
+  .np-s-parts { container-type: normal; }
   .ls .np-s .np-s-ly { max-height: 300px; }
   .np-s-go { display: none; }
-  .np-s-list:not(.all) > .upnext:not(.radio-q) > li:nth-child(n + 12) { display: none; }   /* (two heads and the song itself go before the eight) */
-  .np-s-all { display: block; align-self: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; cursor: pointer; }
+  .np-s-all { display: block; align-self: center; }
+  .np-s-list:not(.all) li:nth-child(8 of .q-item) ~ li { display: none; }
 }
 @media (max-width: 360px) {
   .np-view button { padding: 0 10px; }

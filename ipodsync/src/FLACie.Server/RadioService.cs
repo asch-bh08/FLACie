@@ -313,6 +313,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         if (kind.Length == 0 && LiveTimeline.LongGap(m, pos)) kind = "ad";
         if (m.Raw.Length == 0 || kind is "ad" or "jingle" or "talk" or "live") return new("", "", null, m.Raw.Length == 0 && kind == "song" ? "" : kind, null, m.QuietFrom ?? m.Start, l.Said.AdNext, l.Said.NextAfter(pos));
         var (artist, title, art) = Song(m.Raw);
+        if (StationWords(id, artist, title, art)) return new("", "", null, "live", null, null, l.Said.AdNext, l.Said.NextAfter(pos));
         return new(artist, title, art is { Length: > 0 } u ? Art.ExternalKey(u) : null, "song", m.Start ?? Start(id, l, ev) ?? (l.Known is { } k && k.Raw == m.Raw ? k.Start : null), null, l.Said.AdNext, l.Said.NextAfter(pos));
     }
     // a name the stream sent as a song: the right way round and with its cover once either is known
@@ -435,12 +436,14 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     // ---- what each station plays, for whoever is choosing one, and what it had on (4l9) ----
     readonly StationHistory had = new();
     bool Received(string id) => tapes.Any(x => x.Key.Id == id && !x.Value.Tape.Done);
+    bool StationWords(string id, string artist, string title, string? art) =>
+        Known(id)?.Name is { Length: > 0 } station && LiveTimeline.IsStationWords(artist, title, station, art is { Length: > 0 });
     // a name that is a song: with an artist, and not what the network calls a jingle, talk or an advert
-    StationSong? AsSong(StationHistory.Entry e, DateTime now)
+    StationSong? AsSong(string id, StationHistory.Entry e, DateTime now)
     {
         if (e.Url.Length > 0 && events.TryGetValue(e.Url, out var ev) && LiveTimeline.Kind(ev?.Type ?? "") is not ("" or "song")) return null;
         var (artist, title, art) = Song(e.Raw);
-        return artist.Length == 0 || title.Length == 0 ? null : new(artist, title, art is { Length: > 0 } u ? Art.ExternalKey(u) : null, e.Open ? 0 : (int)Math.Max(0, (now - e.Until).TotalMinutes));
+        return artist.Length == 0 || title.Length == 0 || StationWords(id, artist, title, art) ? null : new(artist, title, art is { Length: > 0 } u ? Art.ExternalKey(u) : null, e.Open ? 0 : (int)Math.Max(0, (now - e.Until).TotalMinutes));
     }
     StationSong? OfNetwork(string id) => Network(id) is { Artist.Length: > 0, Title.Length: > 0 } n ? new(n.Artist, n.Title, n.Image.Length > 0 ? Art.ExternalKey(n.Image) : null) : null;
     // a station heard whose stream names nothing: its network's list says what it has on, so that is what it had on later
@@ -455,7 +458,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     public StationSong? PlayingNow(string id)
     {
         if (!Received(id)) return OfNetwork(id);
-        if (had.On(id) is { } on) return AsSong(on, DateTime.UtcNow);
+        if (had.On(id) is { } on) return AsSong(id, on, DateTime.UtcNow);
         return quietSince.ContainsKey(id) ? null : OfNetwork(id);   // (its adverts: the list is a minute behind and still has the song before them)
     }
     /// <summary>What [player]'s station had on before what it hears at [pos], the latest first, each song once.</summary>
@@ -468,7 +471,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         var list = new List<StationSong>();
         foreach (var e in had.Was(id, heard, now))
         {
-            if (AsSong(e, now) is not { } x || LiveRadio.SameSong((x.Artist, x.Title), on) || list.Any(y => LiveRadio.SameSong((x.Artist, x.Title), (y.Artist, y.Title)))) continue;
+            if (AsSong(id, e, now) is not { } x || LiveRadio.SameSong((x.Artist, x.Title), on) || list.Any(y => LiveRadio.SameSong((x.Artist, x.Title), (y.Artist, y.Title)))) continue;
             list.Add(x);
             if (list.Count == 8) break;
         }

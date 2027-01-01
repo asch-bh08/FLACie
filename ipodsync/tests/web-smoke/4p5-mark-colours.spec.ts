@@ -12,9 +12,9 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-/** Each label on the page: what kind it is, and whether its mark stands on the very colour its word is written in. */
+/** Each label on the page: what kind it is, and whether its mark is drawn in the very colour its word is written in (no box behind them since 5a8 and 5b0). */
 const labels = (page: Page, where: string) => page.locator(`${where} .s-lb:visible`).evaluateAll((els) => els.map((e) => ({
-  kind: ['hires', 'lossless', 'lossy'].find((k) => e.classList.contains(k)), ink: getComputedStyle(e).color, mark: getComputedStyle(e.querySelector('.s-lb-i')!).backgroundColor })));
+  kind: ['hires', 'lossless', 'lossy'].find((k) => e.classList.contains(k)), ink: getComputedStyle(e).color, mark: getComputedStyle(e.querySelector('.s-lb-i')!, '::before').backgroundColor })));
 
 test('song rows: the mark stands on the colour of the quality beside it', async ({ page }) => {
   test.setTimeout(90_000);
@@ -64,6 +64,6 @@ test('Now Playing: one chip, the mark on the colour its quality is written in', 
   await expect(chip.locator('.ls-from')).toBeVisible({ timeout: 20_000 });
   await expect(chip).toHaveClass(/hires|lossless/);
   await page.waitForTimeout(700);
-  const r = await chip.evaluate((e) => { const m = e.querySelector('.ls-from')!; return { ink: getComputedStyle(e).color, mark: getComputedStyle(m).backgroundColor, off: Math.abs(m.getBoundingClientRect().height - e.getBoundingClientRect().height) }; });
+  const r = await chip.evaluate((e) => { const m = e.querySelector('.ls-from')!; return { ink: getComputedStyle(e).color, mark: getComputedStyle(m, '::before').backgroundColor, off: Math.abs(m.getBoundingClientRect().height - e.getBoundingClientRect().height) }; });
   expect(r.mark).toBe(r.ink); expect(r.off).toBeLessThanOrEqual(2);
 });

@@ -62,7 +62,7 @@ fun AppRoot(activity: MainActivity) {
     val app = App.of(activity)
     val ui = app.ui
     ui.rev
-    val nav = remember { PlayerNav().also { FitHooks.nav = it } }
+    val nav = remember { PlayerNav().also { n -> FitHooks.nav = n; ui.pageNow = { DjPages.pathOf(n.top) { id -> app.userData.playlists.firstOrNull { it.id == id }?.name } } } }
     LaunchedEffect(ui.djPage) { ui.djPage?.let { p -> ui.djPage = null; openForDj(app, nav, p) } }
     val model = Themes.model(ui.model)
     val wheel = ui.wheelActive
@@ -252,4 +252,4 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
 }
 
 /** The phone fit check (3g6, a unit test) moves between pages through the app's own navigation: the last one made. Never read by the app. */
-internal object FitHooks { @Volatile var nav: PlayerNav? = null; /** the signal a test wants shown */ @Volatile var signal: com.ipodemu.playback.SignalState? = null }
+internal object FitHooks { @Volatile var nav: PlayerNav? = null; /** the signal a test wants shown */ @Volatile var signal: com.ipodemu.playback.SignalState? = null; /** the station a test wants covered by a song while its adverts are on */ var breakOn by mutableStateOf<com.ipodemu.library.Track?>(null) }

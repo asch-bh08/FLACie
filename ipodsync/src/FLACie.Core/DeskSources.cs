@@ -40,7 +40,7 @@ public static class DeskSources
     static DeskAlbum Album(IReadOnlyList<Track> queue, int qi)
     {
         var t = queue[qi]; var key = AlbumKey(t);
-        var tracks = Enumerable.Range(0, queue.Count).Where(i => AlbumKey(queue[i]) == key).OrderBy(i => queue[i].DiscNo).ThenBy(i => queue[i].TrackNo).ThenBy(i => i).ToList();
+        var tracks = Enumerable.Range(0, queue.Count).Where(i => AlbumKey(queue[i]) == key).OrderBy(i => queue[i].Disc).ThenBy(i => queue[i].TrackNo).ThenBy(i => i).ToList();
         return new DeskAlbum(key, t.Album, t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist, t.ArtKey, qi, t, tracks);
     }
 

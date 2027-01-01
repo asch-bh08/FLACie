@@ -12,7 +12,7 @@
   },
   {
    "name": "Each press on play is logged with what it waited for",
-   "web": null,
+   "web": "PlayPressLogTests: each press leaves one line with what it waited for",
    "phone": "SongMovedTest.aPressIsKeptForFlacieWebWithItsSteps"
   },
   {

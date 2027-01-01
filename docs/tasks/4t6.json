@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "A live station goes on after its stream breaks, without a silence of its own",
-   "web": null,
+   "web": "LiveStopsTests: No_silence_that_could_be_spared, A_station_that_only_paused_loses_nothing; 1z-radio-drops.spec: hung up, ended every 8 s, paused and frozen again and again",
    "phone": null
   },
   {
    "name": "Coming back to a station asks at once",
-   "web": null,
-   "phone": null
+   "web": "1z-radio-drops.spec: back from a short break",
+   "phone": "AdBreakTest: theSongGoesOnUntilTheStationIsHeard, neverSilentAndNeverTwoAtFullLevel"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

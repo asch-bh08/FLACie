@@ -52,6 +52,8 @@ public class DjAskUnderstandTests
         public OnNow.Spot? Joined => Where;
         public void Invite(Person to, OnNow.Spot at) => Invited.Add((to, at));
         public string? MakeStation(string name, IReadOnlyList<Track> songs) { MadeStations.Add((name, songs)); return "st-" + MadeStations.Count; }
+        public bool RemoveStation(string name) => MadeStations.RemoveAll(x => x.Name == name) > 0;
+        public void NoteListen(ListenKind kind, Track t) => Log.Add(ListenEvent.Of(kind, t));
     }
 
     sealed class Model(string reply) : IDjAskModel

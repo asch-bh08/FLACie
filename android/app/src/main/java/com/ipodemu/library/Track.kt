@@ -34,6 +34,8 @@ data class Track(
      * queue item 7). Empty otherwise. */
     val pictureHash: String = "",
 ) {
+    /** The disc it is on; a file that does not say is on the first, as the web (4x8). */
+    val disc: Int get() = discNo.coerceAtLeast(1)
     /** The album it is on, however its name and its artist are spelled (4w3), as the web's. */
     val albumKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) { primaryArtist(albumArtist.ifEmpty { artist }) + "|" + albumGroup(album) }
     // computed once per track: the library merge asks for these several times per track, and each is a handful of regex passes
@@ -56,8 +58,8 @@ fun sortKey(s: String): String {
 class SortKeys {
     private val made = HashMap<String, String>()
     fun of(s: String): String = made.getOrPut(s) { sortKey(s) }
-    val trackOrder: Comparator<Track> = compareBy({ it.discNo }, { it.trackNo }, { of(it.title) })
-    val albumOrder: Comparator<Track> = compareBy({ of(it.album) }, { it.discNo }, { it.trackNo }, { of(it.title) })
+    val trackOrder: Comparator<Track> = compareBy({ it.disc }, { it.trackNo }, { of(it.title) })
+    val albumOrder: Comparator<Track> = compareBy({ of(it.album) }, { it.disc }, { it.trackNo }, { of(it.title) })
 }
 
 private val featParen = Regex("""\s*[(\[](feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)

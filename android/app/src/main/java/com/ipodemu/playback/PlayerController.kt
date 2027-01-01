@@ -613,7 +613,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val cur = current
         // the songs played lately, oldest first, so "more like this" and moods go by more than the one song (as the web sends)
         val recent = App.of(ctx).userData.recents.take(20).reversed()
-        val body = DjAskAnswer.body(text, cur?.title, cur?.artist, djSurface, java.time.LocalDateTime.now().hour, search, recent)
+        val body = DjAskAnswer.body(text, cur?.title, cur?.artist, djSurface, java.time.LocalDateTime.now().hour, search, recent, if (search) null else djScene())
         val ticket = askGate.begin()
         val askedAt = android.os.SystemClock.elapsedRealtime()
         fun carryOut(answer: DjAskAnswer, from: String) {
@@ -624,7 +624,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             Diag.add("heard", "\"${text.take(120)}\" -> ${a.say.take(120)} ($from, ${android.os.SystemClock.elapsedRealtime() - askedAt} ms)")
             askedQuestion = null
             carryingOut = true
+            val before = if (DjUndo.counts(a.allSteps)) djBefore(a.allSteps) else null
             try { DjAskRunner.run(askPlayer, a) } finally { carryingOut = false }
+            if (before != null) djKeep(before)
             val phoneVoice = a.intent == OfflineAsk.INTENT
             if (a.say.isNotBlank() && (a.clip != null || a.deviceVoice || phoneVoice || a !== answer)) try { voice().say(DjCue(a.say, a.say, a.clip, a.deviceVoice || phoneVoice || a !== answer)) } catch (_: Exception) { }
             // an ask step's question the line did not already say: said in the phone's voice
@@ -766,9 +768,149 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             }, "dj-station").apply { isDaemon = true }.start()
         }
         override fun control(what: String, arg: String): String? = djControl(what, arg)
+        override fun control(step: DjAskStep): String? = djNamed(step)
         override fun setRepeat(mode: String) { prefs.repeat = when (mode) { "one" -> RepeatCycle.ONE; "off" -> RepeatCycle.OFF; else -> RepeatCycle.ALL }; applyModes() }
         override fun setShuffle(on: Boolean) { if (prefs.shuffle != on) { prefs.shuffle = on; applyModes() } }
         override fun reshuffle(fromStart: Boolean) = this@PlayerController.reshuffle(fromStart)
+    }
+
+    /** What is coming up, the page open and whether it is paused, for the DJ (4q8, the web's PlayerState.SceneNow). */
+    private fun djScene(): DjPhoneScene {
+        val app = App.of(ctx)
+        val next = if (interceptor != null) emptyList() else upNext(DjPhoneScene.MOST).mapNotNull { app.library.jellyfinIdOf(it.second) }
+        return DjPhoneScene(next, try { app.ui.pageNow?.invoke() } catch (_: Exception) { null }, current != null && !wantsToPlay)
+    }
+
+    /** The controls about one song coming up or one page by its name; any other is [djControl]'s. */
+    private fun djNamed(step: DjAskStep): String? {
+        val app = App.of(ctx); val song = step.songs.firstOrNull()?.let(askPlayer::find)
+        when (step.title) {
+            "queueremove", "queuemove" -> {
+                if (!canEditQueue) return "I can't change this queue from here."
+                val coming = upNext(exo.mediaItemCount)
+                val at = song?.let { s -> coming.firstOrNull { it.second.path == s.path } ?: coming.firstOrNull { it.second.matchKey == s.matchKey } }?.first ?: return "That one isn't coming up any more."
+                if (step.title == "queueremove") removeAt(at)
+                else moveUpNext(at, when (step.playlist.substringBefore(' ')) { "top" -> QueueEdit.Step.TOP; "up" -> QueueEdit.Step.UP; "down" -> QueueEdit.Step.DOWN; else -> QueueEdit.Step.LAST })
+                return null
+            }
+            "open" -> if ('/' in step.playlist) {
+                val page = step.playlist.substringBefore('/'); val name = Uri.decode(step.playlist.substringAfter('/'))
+                val id = when (page) {
+                    "playlist" -> app.userData.playlists.firstOrNull { it.name.trim().equals(step.say.trim(), true) }?.id ?: return "That playlist isn't on this phone yet."
+                    "album" -> song?.albumKey ?: return "That album isn't on this phone yet."
+                    "artist" -> song?.let { t -> t.albumArtist.ifEmpty { t.artist } } ?: name
+                    "genre" -> app.library.genres().firstOrNull { it.name.equals(name, true) }?.name ?: name
+                    "search" -> name
+                    else -> return "I can't do that one here."
+                }
+                app.ui.djPage = "$page/$id"
+                return null
+            }
+        }
+        return djControl(step.title, step.playlist)
+    }
+
+    // ---- "undo that" (4q8, the web's PlayerUndo) -------------------------------------------------------------------------------------------
+    // The player, the playlists and the hearts as they were before the DJ's last answers: this phone only, the last few, nothing written down.
+    private class DjBefore(val steps: List<DjAskStep>, val dials: DjDials, val queue: DjQueueWas<String>, val tracks: List<Track>, val dj: Boolean, val captions: Boolean,
+                           val lists: Map<String, com.ipodemu.library.DjPlaylistEdits.Was>, val hearts: List<Pair<Track, Boolean>>, val stars: Pair<Track, Int>?) {
+        var dialsAfter: DjDials = dials; var queueAfter: DjQueueWas<String> = queue; var listsAfter: Map<String, com.ipodemu.library.DjPlaylistEdits.Was> = lists
+        fun did(vararg what: DjAskDo) = steps.any { it.doThis in what }
+        fun did(vararg control: String) = steps.any { it.doThis == DjAskDo.CONTROL && it.title in control }
+        val editsLists get() = did(DjAskDo.ADDTOPLAYLIST, DjAskDo.REMOVEFROMPLAYLIST, DjAskDo.CREATEPLAYLIST, DjAskDo.RENAMEPLAYLIST) || did("deleteplaylist")
+    }
+    private val djDone = ArrayList<DjBefore>()
+    private fun djDials() = DjDials(prefs.repeat, volume, speed, prefs.autoplay, prefs.levelVolume, prefs.privateUntil, prefs.fadeSecs, sleepMode, sleepEndsAt, prefs.eq, prefs.eqBands)
+    private fun djQueueNow(tracks: List<Track> = queueTracks()) = DjQueueWas(tracks.map { it.path }, playOrderNow().toList(), queueIndex, positionMs, wantsToPlay, prefs.shuffle, onStation || liveNow, contextName, contextId)
+
+    private fun djBefore(steps: List<DjAskStep>): DjBefore {
+        val ud = App.of(ctx).userData; val tracks = queueTracks()
+        val hearted = steps.filter { it.doThis == DjAskDo.FAVOURITE || it.doThis == DjAskDo.UNFAVOURITE }.flatMap { it.songs }.mapNotNull(askPlayer::find).distinctBy { it.path }
+        val rated = current?.takeIf { steps.any { s -> s.doThis == DjAskDo.CONTROL && s.title == "rate" } }
+        return DjBefore(steps, djDials(), djQueueNow(tracks), tracks, djOn, djSettings.captions, com.ipodemu.library.DjPlaylistEdits(ud).now(), hearted.map { it to ud.isFavorite(it) }, rated?.let { it to ud.rating(it) })
+    }
+    private fun djKeep(b: DjBefore) {
+        b.dialsAfter = djDials(); b.queueAfter = djQueueNow(); if (b.editsLists) b.listsAfter = com.ipodemu.library.DjPlaylistEdits(App.of(ctx).userData).now()
+        djDone.add(b); if (djDone.size > DjUndo.MOST) djDone.removeAt(0)
+    }
+
+    /** Puts back what the DJ did last; the answer says what was put back, or that there was nothing. */
+    private fun undoDj(): String {
+        val ud = App.of(ctx).userData
+        while (djDone.isNotEmpty()) {
+            val b = djDone.removeAt(djDone.lastIndex); val said = ArrayList<String>()
+            if (b.editsLists) said += com.ipodemu.library.DjPlaylistEdits(ud).putBack(b.lists, b.listsAfter)
+            for ((t, on) in b.hearts) if (ud.isFavorite(t) != on) { ud.flipFavoriteQuietly(t); said += if (on) "${t.title} is back in your liked songs." else "${t.title} is out of your liked songs again." }
+            b.stars?.let { (t, n) -> if (ud.rating(t) != n) { ud.setRating(t, n); said += "The stars are as they were." } }
+            if (undoPlayer(b)) said += "It's how it was."
+            if (said.isNotEmpty()) { fire(); return said.distinct().take(3).joinToString(" ") }
+        }
+        return "There's nothing of mine to undo."
+    }
+
+    private fun undoPlayer(b: DjBefore): Boolean {
+        val were = b.dials; val left = b.dialsAfter; val now = djDials(); var did = false
+        if (DjUndo.mine(were.repeat, left.repeat, now.repeat)) { prefs.repeat = were.repeat; applyModes(); did = true }
+        if (DjUndo.mine(were.volume, left.volume, now.volume)) { volume = were.volume; did = true }
+        // (another song has its own speed: only one that was asked for is put back)
+        if (b.did("speed") && DjUndo.mine(were.speed, left.speed, now.speed)) { setSpeed(were.speed); did = true }
+        if (DjUndo.mine(were.autoplay, left.autoplay, now.autoplay)) { prefs.autoplay = were.autoplay; did = true }
+        if (DjUndo.mine(were.level, left.level, now.level)) { prefs.levelVolume = were.level; applyLeveling(); did = true }
+        if (DjUndo.mine(were.fade, left.fade, now.fade)) { prefs.fadeSecs = were.fade; applyFade(); did = true }
+        if (DjUndo.mine(were.privateUntil, left.privateUntil, now.privateUntil)) { prefs.privateUntil = were.privateUntil; did = true }
+        if (DjUndo.mine(were.eq to were.eqBands, left.eq to left.eqBands, now.eq to now.eqBands)) { prefs.eq = were.eq; prefs.eqBands = were.eqBands; applyEq(); did = true }
+        if (DjUndo.mine(were.sleep to were.sleepEndsAt, left.sleep to left.sleepEndsAt, now.sleep to now.sleepEndsAt)) { putSleepBack(were); did = true }
+        if (b.did("captions") && djSettings.captions != b.captions) { djControl("captions", if (b.captions) "on" else "off"); did = true }
+        // the station the DJ tuned in to holds the player: left first. A Jam or another device's queue is not this phone's to put back
+        val tuned = b.did(DjAskDo.STATION)
+        val plan = if (interceptor != null && !(tuned && onStation)) DjUndo.Queue.LEAVE else DjUndo.queue(b.queue, b.queueAfter, djQueueNow(), tuned)
+        if (plan != DjUndo.Queue.LEAVE) { if (onStation) App.of(ctx).stations.leave(); putQueueBack(b, plan); did = true }
+        else if (b.did("seek", "skip") && current?.path == b.queue.current && current != null && !liveNow && !onStation) { seekTo(b.queue.atMs); did = true }
+        if (b.did(DjAskDo.DJON, DjAskDo.DJOFF) && djAvailable && djOn != b.dj) { flipDj(); did = true }
+        if (b.did(DjAskDo.PAUSE) && b.queue.playing && !wantsToPlay && hasQueue) { resume(); did = true }
+        else if (b.did(DjAskDo.RESUME) && !b.queue.playing && wantsToPlay) { pause(); did = true }
+        return did
+    }
+
+    private fun putSleepBack(were: DjDials) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        when {
+            were.sleep == SleepMode.END_OF_TRACK -> setSleepEndOfTrack()
+            were.sleep == SleepMode.END_OF_ALBUM -> setSleepEndOfAlbum()
+            were.sleep == SleepMode.MINUTES && were.sleepEndsAt > now -> {
+                setSleepTimer(((were.sleepEndsAt - now + 59_999L) / 60_000L).toInt())
+                sleepEndsAt = were.sleepEndsAt; prefs.sleepEndsAtWall = System.currentTimeMillis() + (were.sleepEndsAt - now)
+            }
+            else -> setSleepTimer(0)
+        }
+    }
+
+    private fun putQueueBack(b: DjBefore, plan: DjUndo.Queue) {
+        val q = b.queue; val play = q.playing || wantsToPlay || b.did(DjAskDo.PAUSE)
+        settleBurst()
+        prefs.shuffle = q.shuffle
+        when (plan) {
+            DjUndo.Queue.LEAVE -> return
+            DjUndo.Queue.CLEAR -> { clearQueue(); applyModes(); return }
+            DjUndo.Queue.JUMP -> { exo.seekTo(q.index, q.atMs); fire(); return }
+            DjUndo.Queue.AROUND -> {
+                val cur = exo.currentMediaItemIndex
+                quietTransition = true
+                try {
+                    if (cur + 1 < exo.mediaItemCount) exo.removeMediaItems(cur + 1, exo.mediaItemCount)
+                    if (cur > 0) exo.removeMediaItems(0, cur)
+                    if (q.index > 0) exo.addMediaItems(0, b.tracks.subList(0, q.index).map(::item))
+                    if (q.index + 1 < b.tracks.size) exo.addMediaItems(q.index + 1, b.tracks.subList(q.index + 1, b.tracks.size).map(::item))
+                } finally { quietTransition = false }
+            }
+            DjUndo.Queue.START -> playFrom(b.tracks, q.index, q.atMs, paused = !play)
+        }
+        // the old order as it was, not a new shuffle (applyModes makes one when shuffle goes on)
+        exo.shuffleModeEnabled = q.shuffle
+        if (q.shuffle) setShuffleOrderQuiet(q.order.toIntArray())
+        applyModes()
+        contextName = q.context; contextId = q.contextId
+        edited()
     }
 
     /** Works one of the controls for the DJ (FLACie.Core's DjControls; the web's is PlayerState.ControlAsync): what to say besides the DJ's own line, or null. */
@@ -783,6 +925,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             "previous" -> { if (!live && exo.hasPreviousMediaItem() && interceptor == null) exo.seekToPreviousMediaItem() else prev() }
             "whatsnext" -> return if (cur == null) "Nothing's playing." else upNext(1).firstOrNull()?.second?.let { "Next is ${it.title}, by ${it.artist}." } ?: "Nothing's lined up after this."
             "clearqueue" -> clearUpNext()
+            "fade" -> { prefs.fadeSecs = n.toInt().coerceIn(0, 12); applyFade(); fire() }
+            "undo" -> return undoDj()
             "autoplay" -> { prefs.autoplay = arg == "on"; fire() }
             "private" -> { prefs.privateUntil = PrivateSession.until(arg == "on"); fire() }
             "level" -> { prefs.levelVolume = arg == "on"; applyLeveling() }

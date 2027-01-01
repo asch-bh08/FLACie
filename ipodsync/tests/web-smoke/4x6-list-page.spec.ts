@@ -123,3 +123,25 @@ test('the end of a short list is the whole bar, never half a fold', async ({ pag
     expect(r.y === 0 || r.folded, `${url} ${w}x${h}: ${JSON.stringify(r)}`).toBe(true);
   }
 });
+
+// 1 Jan: halfway through the fold the album's name came down over the artist's, still fading
+test('no moment of the fold shows the name over the lines under it', async ({ page }) => {
+  test.setTimeout(120_000); await seed(); await page.setViewportSize({ width: 320, height: 640 }); await signIn(page);
+  await page.goto('/albums'); const album = (await page.locator('main a[href^="/album/"]').first().getAttribute('href'))!;
+  for (const url of [album, '/playlist/p2']) {
+    await open(page, url);
+    await page.evaluate(() => { document.querySelector<HTMLElement>('main.content')!.style.minHeight = '3000px'; document.querySelector<HTMLElement>('header.fold-head')!.parentElement!.style.minHeight = '3000px'; });
+    for (let y = 0; y <= 300; y += 6) {
+      await page.evaluate((y) => window.scrollTo(0, y), y);
+      const over = await page.evaluate(() => new Promise<string[]>((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const head = document.querySelector('header.fold-head')!;
+        const texts = (e: Element) => { const out: DOMRect[] = [], walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n: Node | null;
+          while ((n = walk.nextNode())) { if (!n.textContent!.trim()) continue; const r = document.createRange(); r.selectNodeContents(n); out.push(...r.getClientRects()); } return out; };
+        const name = texts(head.querySelector('h1')!);
+        done([...head.querySelectorAll<HTMLElement>('.detail-artist, .pl-facts, .detail-facts, .k-slots')].filter((e) => getComputedStyle(e).visibility !== 'hidden' && Number(getComputedStyle(e).opacity) > .05)
+          .filter((e) => texts(e).some((a) => name.some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3))).map((e) => e.className));
+      }))));
+      expect(over, `${url} scrolled ${y}`).toEqual([]);
+    }
+  }
+});

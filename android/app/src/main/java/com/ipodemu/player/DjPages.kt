@@ -16,6 +16,31 @@ object DjPages {
         "songs" to Screen.Lib(LibKind.SONGS), "genres" to Screen.Lib(LibKind.GENRES), "liked" to Screen.Detail(DetailKind.FAVORITES),
         "recent" to Screen.Detail(DetailKind.RECENT), "charts" to Screen.Library,   // (a tab of Explore: openForDj)
     )
+
+    /** The page open, as the web names it ("/album/..."), so "play this playlist" can mean the one looked at; a playlist by its name ([listName]), as its id is
+     *  this phone's own. Null: a page the DJ has no word for. */
+    fun pathOf(s: Screen, listName: (String) -> String?): String? = when (s) {
+        Screen.Home -> "/"
+        is Screen.EditPlaylist -> named("playlist", listName(s.id))
+        is Screen.Detail -> when (s.kind) {
+            DetailKind.ALBUM -> named("album", s.id); DetailKind.ARTIST -> named("artist", s.id); DetailKind.GENRE -> named("genre", s.id)
+            DetailKind.USER -> named("playlist", listName(s.id)); DetailKind.FAVORITES -> "/liked"; DetailKind.RECENT -> "/recent"
+            else -> null
+        }
+        else -> SCREENS.entries.firstOrNull { it.value == s && it.key != "charts" }?.let { "/" + it.key }
+    }
+    private fun named(page: String, name: String?): String? = name?.takeIf { it.isNotBlank() }?.let { "/" + page + "/" + java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+
+    /** "album/<key>": one page by name, as [com.ipodemu.playback.PlayerController] found it here; null for any other word. */
+    fun namedScreen(page: String): Screen? {
+        val id = page.substringAfter('/', "")
+        if (id.isBlank()) return null
+        return when (page.substringBefore('/')) {
+            "playlist" -> Screen.Detail(DetailKind.USER, id); "album" -> Screen.Detail(DetailKind.ALBUM, id)
+            "artist" -> Screen.Detail(DetailKind.ARTIST, id); "genre" -> Screen.Detail(DetailKind.GENRE, id)
+            else -> null
+        }
+    }
 }
 
 /** Shows what the DJ was asked for: a page, a part of Now Playing, or one of its menus. */
@@ -23,6 +48,8 @@ internal fun openForDj(app: App, nav: PlayerNav, page: String) {
     val t = app.player.current
     fun go(s: Screen) { nav.nowPlaying = false; nav.sheet = null; if (s == Screen.Home) nav.home() else nav.push(s) }
     DjPages.PARTS[page]?.let { part -> if (t != null) { nav.coverFrom = null; nav.nowPlaying = true; app.ui.djPart = part }; return }
+    if (page.startsWith("search/")) { app.ui.searchQuery = page.substringAfter('/'); go(Screen.Search); return }
+    DjPages.namedScreen(page)?.let { go(it); return }
     val song = if (t != null && LiveRadio.isLive(t)) null else t
     when (page) {
         "eq" -> nav.sheet = eqSheet(app)

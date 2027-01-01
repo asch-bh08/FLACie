@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Swipe from the left edge to go back / close. Watches at the Initial pass so it works over lists and buttons; it only
@@ -118,13 +120,16 @@ fun SwipeRow(right: SwipeAction?, left: SwipeAction?, modifier: Modifier = Modif
             }
         },
     ) {
-        val act = if (x > 0f) right else if (x < 0f) left else null
+        // (only which side: how far is read where the colour is measured, or the row was composed again at every step of the finger, 4t4)
+        val side by remember { derivedStateOf { if (x > 0f) 1 else if (x < 0f) -1 else 0 } }
+        val act = if (side > 0) right else if (side < 0) left else null
         if (act != null) {
             Box(
-                Modifier.align(if (x > 0f) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().width(with(d) { abs(x).toDp() })
+                Modifier.align(if (side > 0) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight()
+                    .layout { m, c -> val w = abs(x).roundToInt().coerceIn(c.minWidth, c.maxWidth); val p = m.measure(c.copy(minWidth = w, maxWidth = w)); layout(w, p.height) { p.place(0, 0) } }
                     .background(act.color().copy(alpha = if (armed) 1f else 0.72f)).onGloballyPositioned { band[0] = it },
             ) {
-                Box(Modifier.align(if (x > 0f) Alignment.CenterStart else Alignment.CenterEnd).width(88.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                Box(Modifier.align(if (side > 0) Alignment.CenterStart else Alignment.CenterEnd).width(88.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
                     // it springs as it arms (it jumped between the two sizes)
                     val grow by androidx.compose.animation.core.animateFloatAsState(if (armed) 1.25f else 0.9f,
                         if (Lively.on) androidx.compose.animation.core.spring(LivelyRules.PICK_DAMPING, LivelyRules.PICK_STIFFNESS) else androidx.compose.animation.core.snap(), label = "swipeIcon")

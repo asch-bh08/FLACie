@@ -67,7 +67,7 @@
         <section class="kv-sec">
             <h4>@(OnRadio ? "Your copy" : "File")</h4>
             <dl class="kv">
-                <dt>Source</dt><dd><span class="badge @Track.Source.ToString().ToLowerInvariant()" title="@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : Info.Source == "Jellyfin" ? "Jellyfin" : "Where this song is played from")"><SourceName Name="@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingFromNewDownload : Info.Source)" /></span></dd>
+                <dt>Source</dt><dd><span class="s-lb @(Track.Source == TrackSource.Cloud ? "cloud" : "")" title="@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : Info.Source == "Jellyfin" ? "Jellyfin" : "Where this song is played from")"><SourceName Name="@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingFromNewDownload : Info.Source)" /></span></dd>
                 <dt>Came from</dt><dd>@Origin</dd>
                 @if (Info.Codec.Length > 0) { <dt>Codec</dt><dd>@Info.Format@(Info.Container.Length > 0 && MediaInfo.PlainFormat("", Info.Container) != Info.Format ? " in " + MediaInfo.PlainFormat("", Info.Container) : "")</dd> }
                 @if (Info.SizeBytes > 0) { <dt>Size</dt><dd>@Size(Info.SizeBytes)</dd> }

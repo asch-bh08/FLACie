@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import http from 'node:http';
 import { signIn } from './sharp-helpers';
 
-// 4x1: an album with songs on their way, on the smallest phone, a phone and a wide window, also with big text: its rows are whole and none lies over another, and a
+// 4x1: an album with songs on their way, on the smallest phone, a phone and a wide window, also with big text (200 % at 360): its rows are whole and none lies over another, and a
 // pressed missing song plays. 4w3: opening an album page and Now Playing asks nothing of any address but FLACie's own, so a browser has no reason to ask for
 // permission to reach the local network. The stand-in catalogue and download stack run in here (as in 1o0-album-whole.spec.ts).
 const FM = Number(process.env.FM_PORT || 8197);
@@ -59,7 +59,7 @@ test('an album with songs on their way: rows whole at every size, a missing song
   const coming = page.getByTestId('coming-song'); await expect(coming).toHaveCount(2, { timeout: 30_000 });
   await coming.nth(0).scrollIntoViewIfNeeded(); await expect(coming.nth(0).locator('.s-lb')).toHaveText('Streaming AAC 131k', { timeout: 20_000 });
   const wrong: string[] = [];
-  for (const [w, h] of [[320, 640], [390, 844], [1440, 900]]) for (const text of [100, 150]) {
+  for (const [w, h, text] of [[320, 640, 100], [320, 640, 150], [360, 740, 200], [390, 844, 100], [390, 844, 150], [1440, 900, 100], [1440, 900, 150], [1920, 1080, 100]]) {
     await page.setViewportSize({ width: w, height: h }); await page.mouse.move(2, 2);
     await page.evaluate((text) => { document.documentElement.style.fontSize = text === 100 ? '' : text + '%'; }, text);
     await page.waitForTimeout(900);

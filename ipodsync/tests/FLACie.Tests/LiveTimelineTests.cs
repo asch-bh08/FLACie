@@ -185,4 +185,17 @@ public class LiveTimelineTests
         t.Add("StreamTitle='Summer Break 5 - THIS STATION WILL CONTINUE AFTER THIS BREAK';", 300); Assert.True(t.Heard(301)!.Ad);
         t.Add("StreamTitle='Kelly Clarkson - Breakaway';", 400); Assert.Equal("Kelly Clarkson - Breakaway", t.Heard(401)!.Raw);
     }
+
+    [Fact]
+    public void A_stations_own_words_are_no_song_and_a_short_title_is_one()
+    {
+        const string station = "Lab FM London: The biggest tunes all day";
+        foreach (var (a, t) in new[] { ("Lab FM", "More music, more variety"), ("Number one for hits", "Lab FM London"), ("The biggest tunes all day", "Call us"), ("Lab FM", "www.labfm.example"), ("Listen live", "labfm.co.uk") })
+            Assert.True(LiveTimeline.IsStationWords(a, t, station), a + " - " + t);
+        foreach (var (a, t) in new[] { ("U2", "One"), ("Taio Cruz", "Higher"), ("Aurora Vale", "Go"), ("London Grammar", "Lab"), ("will.i.am", "Power"), ("Radiohead", "Lucky") })
+            Assert.False(LiveTimeline.IsStationWords(a, t, station), a + " - " + t);
+        // a band with the station's name: a song once it is found
+        Assert.False(LiveTimeline.IsStationWords("Heart", "Alone", "Heart London", found: true));
+        Assert.True(LiveTimeline.IsStationWords("Heart", "Turn up the feel good", "Heart London - Turn Up The Feel Good"));
+    }
 }

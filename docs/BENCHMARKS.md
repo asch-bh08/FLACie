@@ -540,6 +540,19 @@ Runs 52085990563 (`cold-start-android.mjs`, `list-scroll-android.mjs`); this bui
 
 Nearly every frame is late on that machine in both builds, so it says nothing of whether a real phone scrolls without late frames.
 
+### The site opening with the last Home kept in the browser: dropped (4l1, 1 Jan)
+`tap-speed.mjs --only opened`, mock library of 13,000 songs, HS-1 otherwise idle, both builds of today's code by turns, 80 ms and 10 Mbit, 20 openings each. Middle (lowest to highest), ms.
+
+| The site opened again | Before | With the last Home | Before, slow music server (400 ms) | With the last Home |
+|---|---|---|---|---|
+| Home seen | 420 (278 to 1152) | 232 (177 to 774) | 341 (251 to 1008) | 243 (179 to 473) |
+| The server's Home is in the page | 400 (203 to 1152) | 326 (226 to 841) | 262 (187 to 1008) | 397 (221 to 674) |
+| Its buttons answer | 1332 (1044 to 2585) | 1544 (1043 to 2619) | 1428 (1057 to 2949) | 1549 (1142 to 2308) |
+| The server's Home on the screen, its covers in | 420 (278 to 1152) | 772 (364 to 2540) | 341 (251 to 1008) | 765 (396 to 2102) |
+
+- Seen 0.1 to 0.2 s sooner, and the middle of its buttons 0.1 to 0.2 s later and of the real Home 0.4 s later: no clear gain for a service worker that stands between everybody and the page. Not landed; the code stays on work/a3-lasthome2.
+- What is worth more here: the buttons answer 1.3 s after opening, a second after Home is seen.
+
 ## The limits, web and phone (1q4)
 Web: `1q4-light.spec.ts` fails over a limit, in every run of the web tests. Phone: `smoke-android.mjs` fails over the app's size; `cold-start-android.mjs` measures the release and the new build by
 turns on one emulator and fails when the new one's middle is a third above the release's and all of its readings lie above all of the release's (a number read once: half more).
@@ -563,3 +576,33 @@ turns on one emulator and fails when the new one's middle is a third above the r
 | Memory after opening; after use | 502; 183 MB, read once | 753; 275 MB |
 
 The phone's limits in milliseconds follow the release measured beside it, so they go down with every release that is faster. Battery is not measured.
+
+## The real music server under many listeners (1 January, 4m8)
+`ipodsync/tools/perf/real-stress.mjs` against the real library, 25 s a step, reading and playing only, from one PC on the home network. Milliseconds, the middle one and the slowest tenth; nothing was refused at any step.
+
+| Listeners | A page of albums | A cover | Search | A song starts | Mbit/s |
+|---|---|---|---|---|---|
+| 1 | 278 / 461 | 42 / 54 | 171 | 27 | 2 |
+| 5 | 149 / 455 | 50 / 67 | 149 / 180 | 73 / 161 | 6 |
+| 10 | 409 / 509 | 38 / 55 | 156 / 363 | 72 / 136 | 17 |
+| 20 | 430 / 667 | 38 / 118 | 177 / 441 | 178 / 405 | 26 |
+| 40 | 482 / 860 | 39 / 203 | 178 / 704 | 540 / 932 | 59 |
+| 80 | 1,506 / 2,405 | 487 / 1,693 | 913 / 2,223 | 1,658 / 2,523 | 80 |
+| 8 on mobile (songs made smaller) | 416 / 535 | 19 / 43 | 161 / 465 | 564 / 770 | 2 |
+
+Good up to 40 listeners at once; at 80 everything takes 1 to 2.5 s (the test stops itself there), and still no song falls behind: the slowest arrived at least as fast as it plays. 1, 2 and 4 on mobile: 353, 549 and 432 ms to start. This is the music server by itself; FLACie's own pages on the real library are not in it.
+
+## FLACie's own server under many users: the stand-in library only (1 January, 4m8)
+`ipodsync/tools/perf/server-users.mjs`: the server built from this code on HS-1 (4 cores), the **mock** music server with 13,000 songs, not the real library and not the live website (no tool here has the website's address or a sign-in for it). One user opens a page or asks what the app asks, and six covers, then waits 1 to 3 s; all users are sign-ins of one test account. Milliseconds, the middle one and the slowest tenth; nothing was refused.
+
+| Users | A page | An answer | A cover | Asked a second | PC processor | FLACie's own, cores | FLACie's memory, MB |
+|---|---|---|---|---|---|---|---|
+| 1 | 41 / 145 | 54 / 230 | 47 / 216 | 3 | 99 % | 0.29 | 253 |
+| 5 | 77 / 513 | 36 / 920 | 69 / 252 | 10 | 100 % | 0.20 | 294 |
+| 10 | 52 / 194 | 26 / 174 | 27 / 114 | 22 | 100 % | 0.18 | 271 |
+| 20 | 109 / 589 | 53 / 452 | 67 / 300 | 42 | 100 % | 0.23 | 319 |
+| 40 | 199 / 1,271 | 92 / 721 | 110 / 392 | 78 | 100 % | 0.36 | 425 |
+| 10, no waiting | 128 / 273 | 54 / 157 | 73 / 187 | 252 | 99 % | 0.83 | 664 |
+| 40, no waiting | 657 / 1,209 | 460 / 940 | 427 / 855 | 187 | 100 % | 0.62 | 839 |
+
+HS-1's processor was full at every step, with one user too: other builds ran beside it, so these times are worse than an idle PC's and the step at 5 is noise from them. Still, 40 users stayed under 1.3 s for the slowest tenth. What gives way first is the processor (FLACie itself got less than one core); its memory grows with users, 0.25 to 0.84 GB. Not measured: the real library and website, songs streamed through FLACie, pressing inside an open page (the live connection), several accounts, an idle PC.

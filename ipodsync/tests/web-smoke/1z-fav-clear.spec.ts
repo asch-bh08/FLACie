@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 
-// Favourites: Clear all asks first, takes them all away, and Undo brings them back.
+// Favourites: Clear all asks first, takes them all away, and Undo brings them back. The page with songs in it also fits the smallest phone, big text and a wide window (4u4).
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -28,6 +28,22 @@ test('Clear all liked songs, then Undo', async ({ page }) => {
   await page.goto('/favorites');
   const titles = () => page.locator('.tracks .track-title').allInnerTexts().then((a) => a.map((x) => x.trim()));
   await expect.poll(titles, { timeout: 20_000 }).toEqual(expect.arrayContaining(['Lab 5', 'Lab 6']));
+  for (const [w, h, text] of [[320, 568, 100], [360, 740, 200], [1920, 1080, 100], [2560, 1440, 100]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.mouse.move(2, 2);
+    await page.evaluate((text) => { document.documentElement.style.fontSize = text === 100 ? '' : text + '%'; }, text);
+    await page.waitForTimeout(900);
+    const wrong = await page.evaluate(() => {
+      const out = [...document.querySelectorAll<HTMLElement>('.tracks .track, main button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -0.5 || r.right > innerWidth + 0.5); }).map((e) => `${e.className} "${e.textContent!.trim().slice(0, 30)}" pokes out`);
+      for (const t of document.querySelectorAll<HTMLElement>('.tracks .track-title')) if (t.getBoundingClientRect().width < 24) out.push(`title ${t.textContent!.trim()} is squeezed away`);
+      if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`the page is ${document.documentElement.scrollWidth} wide`);
+      const menu = document.querySelector('.rail')?.getBoundingClientRect(), art = document.querySelector('header.fold-head > :is(.pl-mosaic, .pl-cover)')?.getBoundingClientRect();
+      if (menu && art && menu.width > 0 && menu.width < innerWidth / 2 /* (on a phone the menu is the bar at the foot) */ && art.left < menu.right - 0.5) out.push(`the cover lies over the menu by ${Math.round(menu.right - art.left)}px`);
+      return out;
+    });
+    expect.soft(wrong, `liked songs at ${w}x${h}, text ${text}%`).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath(`4u4-liked-${w}-${text}.png`) });
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; }); await page.setViewportSize({ width: 1280, height: 720 });
   const before = (await titles()).length;
   // (a quiet "Clear all…" first, then the real "Clear all" to confirm: owner, 30 Nov)
   // in the page's More card since 14 Dec (queue 1j7): it asks first, a second tap on the same words clears

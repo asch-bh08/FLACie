@@ -71,6 +71,8 @@ class UiState(private val prefs: Prefs) {
     /** A page the DJ was asked to show ("lyrics", "settings"...), until the screen has opened it (AppRoot); [djPart] is the tab or menu of Now Playing in it. */
     var djPage by androidx.compose.runtime.mutableStateOf<String?>(null)
     var djPart by androidx.compose.runtime.mutableStateOf<String?>(null)
+    /** The page on the screen now, for the DJ (AppRoot sets it; DjPages.pathOf); read on the main thread. */
+    var pageNow: (() -> String?)? = null
     /** The tab Explore opens on ("Charts"), until it has. */
     var exploreTab by androidx.compose.runtime.mutableStateOf<String?>(null)
 

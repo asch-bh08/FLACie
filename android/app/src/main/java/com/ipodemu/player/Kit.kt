@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -311,22 +312,29 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     val h = kitSizes().small
-    val k = chosenAmount(selected, "chip")
+    val chosen = chosenState(selected, "chip")   // (read only where it is drawn: read here, the whole chip was composed and its word measured again in every frame, 4t4)
     val red = tint ?: DangerInk.of(text, sc.onBg)
     val ink = red ?: sc.onBg
-    val fg = androidx.compose.ui.graphics.lerp(ink, Kit.bg, k)
+    val fg = { androidx.compose.ui.graphics.lerp(ink, Kit.bg, chosen.value) }
     // (no press dip: with one per button, lists with button headers scrolled at half the frames on the emulator, 10 Nov)
     Row(
         modifier.lively().pickPop(selected).heightIn(min = Kit.touch).clip(shape)
             .semantics { role = Role.Button; this.selected = selected }
             .clickable(enabled = enabled, onClick = tick(onClick)).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
             .height(h).clip(shape).faintUnless(enabled)
-            .background(sc.onBg.copy(alpha = sc.onBg.alpha * k)).border(1.dp, ink.copy(alpha = (if (red != null) .55f else .28f) * (1f - k)), shape)
+            .drawWithContent {
+                val k = chosen.value
+                drawRect(sc.onBg.copy(alpha = sc.onBg.alpha * k)); drawContent()
+                // (the edge as Modifier.border draws it)
+                val w = kotlin.math.ceil(1.dp.toPx()); val r = minOf(Kit.rButtonSmall.toPx(), size.minDimension / 2) - w / 2
+                drawRoundRect(ink.copy(alpha = (if (red != null) .55f else .28f) * (1f - k)), Offset(w / 2, w / 2), androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                    androidx.compose.ui.geometry.CornerRadius(r), androidx.compose.ui.graphics.drawscope.Stroke(w))
+            }
             .padding(horizontal = padX),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) { GlyphIcon(icon, Modifier.size(KitTokens.chipIcon), fg); if (text.isNotEmpty()) Box(Modifier.width(KitTokens.chipGap)) }
-        if (text.isNotEmpty()) NoCutText(text, style = TextStyle(color = fg, fontSize = textSp.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
+        if (text.isNotEmpty()) NoCutText(text, style = TextStyle(color = if (selected) Kit.bg else ink, fontSize = textSp.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold), colour = { fg() })
     }
 }
 

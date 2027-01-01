@@ -108,7 +108,7 @@ h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .k-fmt-dim { opacity: .8; font-variant-numeric: tabular-nums; }
 .badge.cloud.ls-chip, .ls-chip.cloud { background: #12233bcc; color: #6db3ff; }
 /* its ground is the page's tone (4k9); --tone itself: --k-tone is worked out at the root, so both kept the first teal on every cover */
-.ls-chips > .badge.fmt.ls-chip:not(.hires) { background: var(--tone, var(--k-tone)); color: var(--tonefg, var(--k-tone-fg)); }
+.ls-chips > .badge.fmt.ls-chip:not(.hires, .two) { background: var(--tone, var(--k-tone)); color: var(--tonefg, var(--k-tone-fg)); }
 .jf-mark { display: block; flex: none; }
 
 /* ---------------------------------------------------------------- card and list row */
@@ -337,13 +337,13 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .pick > .s-lb { flex: none; flex-direction: row; margin-left: auto; } .pick > .s-lb > span { display: block; }
 /* a download that runs is said once: in the label where there is one */
 @media (min-width: 351px) { .track:not(.htri-col *):has(.s-lb.dl) .dl-tag[data-dl="downloading"], .track.pending:has(.s-lb.dl) .pending-state { display: none; } }
-/* Now Playing: the same mark and word in the cover's own tone (4s6), Hi-Res in gold */
-.badge.ls-chip.two { --q: var(--tonefg, var(--k-tone-fg)); min-width: 0; padding: 0; gap: 0; align-items: stretch; overflow: hidden; }
-.badge.ls-chip.two > .s-lb-i { width: 15px; min-height: 22px; margin-left: 8px; }
-.badge.ls-chip.two.hires { --q: #ffc857; background: color-mix(in srgb, var(--q) 18%, #15191b); color: var(--q); }
-.badge.ls-chip.two.cloud { --q: #6db3ff; background: #12233b; color: var(--q); }
-.badge.ls-chip.two > span { align-self: center; padding: 3px 0 3px 6px; } .badge.ls-chip.two > span:last-child { padding-right: 7px; }
-@media (max-width: 360px), (max-height: 430px) { .badge.ls-chip.two { letter-spacing: 0; } .badge.ls-chip.two > .s-lb-i { margin-left: 6px; } .badge.ls-chip.two > span { padding-left: 4px; } .badge.ls-chip.two > span:last-child { padding-right: 5px; } }
+/* Now Playing: the same quiet label as on a song's row (5b0), a step bigger: no box; it begins where the artist's name begins */
+.badge.ls-chip.two { --q: color-mix(in srgb, currentColor 76%, transparent); min-width: 0; min-height: 22px; padding: 0; gap: 6px; border-radius: 0; background: none; box-shadow: none; color: var(--q);
+  font: 700 13px/1.3 var(--k-sans); letter-spacing: 0; text-transform: none; }
+.badge.ls-chip.two.fmt:not(.hires) { --q: color-mix(in srgb, var(--ink, #f4efe6) 76%, transparent); }
+.badge.ls-chip.two.hires { --q: #ffc857; } .badge.ls-chip.two.cloud { --q: #6db3ff; }
+.badge.ls-chip.two > .s-lb-i { width: 16px; min-height: 22px; } .badge.ls-chip.two > .s-lb-i::before { width: 16px; height: 16px; }
+.badge.ls-chip.two > .ls-chip-dim { opacity: 1; font-weight: 500; }
 
 /* the song that plays, in every list (4u7, pick A): four small bars where its number was, or before its name, and its name in the song's own colour,
    whatever page is open; behind it only a breath of that colour that fades away, no box, line or outline */

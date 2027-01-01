@@ -2,13 +2,13 @@
  "parts": [
   {
    "name": "An album the catalog does not know by name is found by its songs and in the other catalogs",
-   "web": null,
+   "web": "1o0-album-whole.spec: the rest of an album the catalogue has under another name",
    "phone": null
   },
   {
    "name": "Nothing is renumbered",
-   "web": null,
-   "phone": null
+   "web": "AlbumRowsTests: A_song_of_the_library_is_never_renumbered_by_the_catalog",
+   "phone": "MissingPlacesTest: the songs here keep their own numbers"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

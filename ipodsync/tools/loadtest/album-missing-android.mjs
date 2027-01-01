@@ -26,7 +26,7 @@ async function waitOk(url, tries = 150) { for (let i = 0; i < tries; i++) { try 
 
 async function main() {
   // 1. the mock Jellyfin: 200 songs, their sound as long as they say, its shared profile naming the local FLACie Web
-  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '20', '--wavsec', '345', '--also', 'Daft Punk|Random Access Memories|Get Lucky|8;Daft Punk|Random Access Memories|Contact|13'], { stdio: 'ignore', windowsHide: true }));
+  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '20', '--wavsec', '345', '--also', 'Daft Punk|Random Access Memories|Get Lucky|8;Daft Punk|Random Access Memories|Contact|13;Daft Punk|Alive 2007|Aerodynamic|2'], { stdio: 'ignore', windowsHide: true }));
   if (!await waitOk(`${MOCK}/System/Info/Public`)) throw new Error('mock did not start');
   await requireMock(MOCK);
   const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } };
@@ -91,9 +91,19 @@ async function main() {
   const theirs = await waitUi((n) => n.some((x) => /^One More Time/.test(label(x))) && has(n, 'Shuffle'), 30000, 900); step('4-online-album'); check('an online album: its songs carry no word either', !(dump() ?? []).some((x) => /^Streaming$/.test(label(x))));
   if (check('an album that is not in the library opens as an album page', !!theirs, texts().slice(0, 30).join(' | '))) {
     const u = theirs; check('with Share and More', has(u, 'Share') && has(u, 'More')); check('its songs have a heart and their length', u.some((x) => /^(Like|Add to liked)/i.test(label(x))) && u.some((x) => /^\d:\d\d$/.test(label(x))), u.map(label).filter(Boolean).slice(0, 40).join(' | '));
+    // its count is the count of its rows (4x8): each row is a length with the song's name beside it, read from the top to the foot
+    { const rows = new Set(); let said = 0; for (let i = 0; i < 9; i++) { const v = dump() ?? []; said ||= Number(v.map(label).join(' | ').match(/(\d+) songs/)?.[1] ?? 0);
+        for (const t of v.filter((x) => /^\d:\d\d$/.test(label(x)))) { const name = v.filter((x) => x.text && x.x2 <= t.x1 + 4 && Math.abs(x.cy - t.cy) < t.h * 2 && !/^\d+$/.test(x.text)).sort((a, z) => a.cy - z.cy)[0]; if (name) rows.add(name.text); }
+        sh('input swipe 540 1700 540 900 600'); await sleep(900); }
+      check('an online album says as many songs as it shows', said > 5 && rows.size === said, `${said} said, ${rows.size} rows: ${[...rows].join(' | ')}`);
+      for (let i = 0; i < 10; i++) { sh('input swipe 540 700 540 1900 200', { quiet: true }); await sleep(300); } }
     await fitsEverywhere({ name: 'online-album', there: /^(One More Time|Aerodynamic|Digital Love)/, check, shots: SHOTS });
     await tapWord(/^Aerodynamic/); const bar = await waitUi((n) => n.some((x) => /^Pause$/.test(label(x))), 30000, 900); step('5-online-plays');
     check('a tap plays a song of it', !!bar && bar.some((x) => /^Aerodynamic/.test(label(x)) && x.cy > 1700), texts().slice(-12).join(' | '));
+    // that one is in the library, on another album: the library's own file is what is played (4x8)
+    { const own = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: TOKEN })).json()).Items.find((x) => x.Name === 'Aerodynamic');
+      let streamed = []; for (let i = 0; i < 20; i++) { streamed = (await (await fetch(`${MOCK}/__stats`)).json()).streamOrder ?? []; if (streamed.includes(own?.Id)) break; await sleep(700); }
+      check('a song of it that the library has plays from the library', !!own && streamed.includes(own.Id), `${own?.Id} in ${streamed.join(' ')}`); }
   }
 
   // a FLACie share link typed into Search opens as a page of its own, with songs that are here and songs that are not (4l7)

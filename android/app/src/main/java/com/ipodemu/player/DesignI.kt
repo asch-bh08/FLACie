@@ -172,9 +172,9 @@ fun TabChips(tabs: List<String>, selected: String, onPick: (String) -> Unit, mod
     }
 }
 
-/** The format under a title ("FLAC", "HI-RES"): the kit's FormatTag, the square mono one the owner liked on Now Playing (plan decision 2). */
+/** The format under a title ("FLAC", "HI-RES"): the quiet word every song's label is now, without a box; Hi-Res in gold (5b0). */
 @Composable
-fun FormatChip(text: String, color: Color = LocalScheme.current.onBgDim) = FormatTag(text, fg = if (KitTags.formatIsHiRes(text)) null else color)
+fun FormatChip(text: String, color: Color = LocalScheme.current.onBgDim) = QuietWord(text, if (KitTags.formatIsHiRes(text)) Kit.amber else color)
 
 /** Covers in design I: rounded, with a soft shadow under them. */
 fun Modifier.coverShadow(corner: Dp = 14.dp, elevation: Dp = 10.dp): Modifier =

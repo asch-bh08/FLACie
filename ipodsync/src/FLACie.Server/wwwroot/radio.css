@@ -207,7 +207,9 @@
 @keyframes dab-meter { to { transform: scaleY(var(--t)); } }
 .dab.off .dab-meter > i { animation: none; transform: scaleY(.06); }
 .dab-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dab-pill { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 10px; border-radius: 9px; background: #ffb35c1f; color: #ffd6a3; font: 600 var(--k-type-meta)/1.3 var(--k-mono); overflow-wrap: anywhere; }
+/* (words without a box, as every quality label: 5b0) */
+.dab-pill { display: inline-flex; align-items: center; min-height: 30px; color: #ffd6a3; font: 500 var(--k-type-meta)/1.3 var(--k-sans); overflow-wrap: anywhere; }
+.dab-pill:first-child { font-weight: 700; }
 .dab-info { margin-left: auto; min-height: 44px; min-width: 60px; padding: 0 13px; border-radius: 12px; border: 1.5px solid #ffb35c80; background: none; color: #ffd6a3; font: 750 var(--k-type-meta)/1 var(--k-sans); letter-spacing: .05em; cursor: pointer; }
 .dab-info.on { background: #ffb35c; color: #17100a; }
 .dab-say:not([data-will]):not(:has(> span)) { display: none; }

@@ -15,12 +15,17 @@ public sealed partial class DjConversationState(Func<DateTime> now)
     /// <summary>[Choices]: the options the DJ offered, in the order it said them ("Pop, Running or Gym?"), each with its answer; [Other]: the answer to a
     /// reply that names none of them (null: not an answer to the question).</summary>
     public sealed record Pending(DateTime At, DjAskAnswer? OnYes = null, string? Rename = null, IReadOnlyList<(string Name, DjAskAnswer Answer)>? Choices = null,
-        Func<string, DjAskAnswer?>? Other = null, Action? Do = null, string? YesWord = null);
+        Func<string, DjAskAnswer?>? Other = null, Action? Do = null, string? YesWord = null,
+        Func<DjAskAnswer>? Then = null);
     readonly ConcurrentDictionary<string, Pending> pending = new();
 
     public void Confirm(string account, DjAskAnswer onYes) => pending[account] = new(now(), onYes);
     /// <summary>A yes/no question whose yes does something here ("Did you mean Dad?" sends the invite); [yesWord] said back ("dad") is a yes too.</summary>
     public void Confirm(string account, DjAskAnswer onYes, Action @do, string? yesWord = null) => pending[account] = new(now(), onYes, Do: @do, YesWord: yesWord);
+    /// <summary>A yes/no question whose answer to a yes is only known once it was done.</summary>
+    public void ConfirmThen(string account, Func<DjAskAnswer> then) => pending[account] = new(now(), DjAskAnswer.Said(""), Then: then);
+    /// <summary>A question is waiting for its answer.</summary>
+    public bool Waiting(string account) => pending.TryGetValue(account, out var p) && now() - p.At <= Life;
     public void OfferRename(string account, string playlist) => pending[account] = new(now(), Rename: playlist);
     /// <summary>A question with choices (owner, 25 Nov: "…").</summary>
     public void Choose(string account, IReadOnlyList<(string Name, DjAskAnswer Answer)> choices, Func<string, DjAskAnswer?>? other = null) =>
@@ -62,7 +67,7 @@ public sealed partial class DjConversationState(Func<DateTime> now)
         if (p.Choices is not null) return Chosen(p, t);
         if (p.OnYes is { } yes)
         {
-            if (Yes().IsMatch(t) || p.YesWord is { } w && Matching.NormTitle(t) == Matching.NormTitle(w)) { p.Do?.Invoke(); return yes; }
+            if (Yes().IsMatch(t) || p.YesWord is { } w && Matching.NormTitle(t) == Matching.NormTitle(w)) { p.Do?.Invoke(); return p.Then?.Invoke() ?? yes; }
             if (No().IsMatch(t)) return DjAskAnswer.Said("Okay, I'll leave it.", "Confirm");
             return null;
         }

@@ -103,7 +103,7 @@ public sealed partial class DjAskEngine
             if (Regex.Match(w, @"^(.+?) (?:starting|beginning) with (.+)$") is { Success: true } sw && await Songs(sw.Groups[1].Value) is { Paths.Count: > 0 } whole && await Songs(sw.Groups[2].Value) is { } lead1)
             { changed = true; var up = lead1.Paths.ToHashSet(StringComparer.Ordinal); return (whole.Paths.OrderByDescending(up.Contains).ToList(), whole.Title); }
             if (cur is not null && Regex.IsMatch(w, @"^(?:(?:the rest of |all of )?(?:this|the|its) (?:whole )?album|the album this is (?:on|from))$"))
-            { changed = true; return (Of(u.Songs.Where(t => t.AlbumKey == cur.AlbumKey).OrderBy(t => t.DiscNo).ThenBy(t => t.TrackNo)), cur.Album); }
+            { changed = true; return (Of(u.Songs.Where(t => t.AlbumKey == cur.AlbumKey).OrderBy(t => t.Disc).ThenBy(t => t.TrackNo)), cur.Album); }
             if (cur is not null && Regex.IsMatch(w, @"^(?:more |more (?:songs|music|stuff) |everything |songs |anything )?(?:by |from |of )?(?:this|the same|that) (?:artist|singer|band)$"))
             { changed = true; return (Of(u.Songs.Where(t => t.Artist == cur.Artist || t.AlbumArtist == cur.AlbumArtist).OrderBy(_ => Random.Shared.Next())), cur.Artist); }
             List<string> Of(IEnumerable<Track> ts) => ts.Where(Playable).Select(t => t.Path).Distinct().Take(500).ToList();

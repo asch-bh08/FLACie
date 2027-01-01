@@ -394,7 +394,7 @@ object OfflineAsk {
         val by = all.filter { it.album.isNotBlank() && (artist.isBlank() || artistLike(artist, it) >= 0.6 || like(fold(artist), fold(it.albumArtist)) >= 0.6) }.groupBy { fold(it.album) }
         val key = by.keys.firstOrNull { it == q } ?: if (exact) null else by.keys.maxByOrNull { near(q, it) }?.takeIf { near(q, it) >= 0.8 }
         val list = key?.let { by[it] } ?: return null
-        return Found(Kind.ALBUM, list.first().album, list.sortedWith(compareBy({ it.discNo }, { it.trackNo })))
+        return Found(Kind.ALBUM, list.first().album, list.sortedWith(compareBy({ it.disc }, { it.trackNo })))
     }
 
     private fun findPlaylist(name: String, lib: Lib, exact: Boolean): Found? {

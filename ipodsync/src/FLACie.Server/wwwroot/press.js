@@ -53,7 +53,7 @@
   let last = null;
   const end = (keep) => {
     const w = last; if (!w) return; last = null; clearTimeout(w.timer); w.mo.disconnect();
-    for (const [el, was] of w.was) if (!keep?.has(el)) for (const a in was) if (was[a] === null) el.removeAttribute(a); else if (el.getAttribute(a) !== was[a]) el.setAttribute(a, was[a]);
+    for (const [el, was] of w.was) for (const a in was) if (keep?.get(el)?.has(a)) continue; else if (was[a] === null) el.removeAttribute(a); else if (el.getAttribute(a) !== was[a]) el.setAttribute(a, was[a]);
   };
   addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest("button, a.mood, a.k-btn-sm, .subnav a, .tabs a"); if (!b || b.disabled || b.matches(NOT) || !b.parentElement || b.tagName === "A" && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
@@ -70,8 +70,9 @@
     };
     if (tick) { const to = !chosen(b); set(b, to, null); if (knob) set(knob, to, "on"); }
     else if (pick) { const m = markOf(on[0]); set(on[0], false, m); set(b, true, m); } else set(b, !chosen(b), markOf(b) || (b.classList.contains("chip") ? "on" : null));
-    // the answer: what the server wrote itself stays as it wrote it, the rest is as it was before the press
-    w.mo = new MutationObserver((ms) => { if (last === w) end(new Set(ms.map((m) => m.target))); });
+    // the answer: what the server wrote itself stays as it wrote it, the rest is as it was before the press, each mark by itself (1 Jan: the DJ's mic, lit by its
+    // class first, kept this page's own "pressed" when it had stopped listening before the server ever wrote one)
+    w.mo = new MutationObserver((ms) => { if (last !== w) return; const keep = new Map(); for (const m of ms) keep.set(m.target, (keep.get(m.target) ?? new Set()).add(m.attributeName)); end(keep); });
     for (const el of w.was.keys()) w.mo.observe(el, { attributes: true, attributeFilter: ["class", ...ARIA] });
   }, true);
 })();

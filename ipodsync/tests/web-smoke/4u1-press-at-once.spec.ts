@@ -176,3 +176,18 @@ test('the theme, the colour and an emptied search box are there in the next fram
   expect(await press('.page-search [aria-label="Clear search"]', 'document.querySelector(".page-search input").value')).toEqual({ soon: '', all: [''] });
   await expect(page).toHaveURL(/\/search$/);
 });
+
+// The DJ's mic said "pressed" for good (1 Jan): the server lit it by its class, and it had stopped listening before the server ever wrote aria-pressed
+test('a mark the server did not write goes back with its first answer, and what it did write stays', async ({ page }) => {
+  await signIn(page);
+  await page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 20_000 });
+  const marks = await page.evaluate(async () => {
+    const box = document.createElement('div'); box.innerHTML = '<button type="button" class="t" aria-pressed="false">x</button>'; document.querySelector('main')!.append(box);
+    const b = box.firstElementChild as HTMLElement, now = () => [b.className, b.getAttribute('aria-pressed')].join(' '), soon = () => new Promise((ok) => setTimeout(ok, 20)), out: string[] = [];
+    b.click(); out.push(now()); b.className = 't on'; await soon(); out.push(now());
+    b.className = 't'; await soon();
+    b.click(); b.className = 't on'; b.setAttribute('aria-pressed', 'true'); await soon(); out.push(now());
+    box.remove(); return out;
+  });
+  expect(marks).toEqual(['t true', 't on false', 't on true']);
+});

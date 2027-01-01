@@ -3,4 +3,4 @@
 
 OPEN since 1 Jan 07:04: website and beta 149.126. Finished and tested work lands now.
 a2 | 4t4 | what is clearly late, web and phone | since 1 Jan 06:59
-a3 | 4w6 | 4w6 4w7 4w9 4x0 4x1: last checks. For a2 on 4t4: take squad/a3 first (46459ca1b repairs the web's restyling, 3c9d6f53c measures the Sound pop-up, figures in BENCHMARKS.md) | since 1 Jan 07:02
+a3 | 4q8 | DJ with free speech: trial with a real model | since 1 Jan 07:16

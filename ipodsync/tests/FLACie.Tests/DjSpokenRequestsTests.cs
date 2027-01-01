@@ -255,6 +255,22 @@ public class DjSpokenRequestsTests(ITestOutputHelper output)
         Assert.True(p.State() == before, $"{a.Do}: {a.Say}");
     }
 
+    /// <summary>The same over a long list of remarks (dj/talk.json), all that go wrong at once.</summary>
+    [Fact]
+    public async Task A_day_of_talk_in_the_room_changes_nothing()
+    {
+        var bad = new List<string>();
+        foreach (var say in JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(FilePath())!, "talk.json")))!.AsArray().Select(x => (string)x!))
+            foreach (var paused in new[] { false, true })
+            {
+                var u = Lib(); var p = new Player(u) { Now = S(u, "Creep"), Next = [S(u, "Levels")], Paused = paused }; var before = p.State();
+                var e = new DjAskEngine(null, new DjContexts(), () => new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc)) { Mode = DjToolsMode.Rules };
+                var a = await e.AnswerAsync(u, say, p.Now!.Path, [], default, 12, new(p.Next.Select(x => x.Path).ToList(), "/", !paused, paused)); await p.RunAsync(a);
+                if (p.State() != before) bad.Add($"{say}{(paused ? " (paused)" : "")} -> {a.Do} {a.Intent}: {a.Say}");
+            }
+        Assert.True(bad.Count == 0, string.Join("\n", bad));
+    }
+
     [Theory]
     [InlineData(null, "Rules")] [InlineData("", "Rules")] [InlineData("on", "Rules")] [InlineData(" Off ", "Off")] [InlineData("rules", "Rules")] [InlineData(" Tools ", "Tools")] [InlineData("script", "Script")]
     public void Without_a_model_unless_it_is_set(string? said, string mode) => Assert.Equal(mode, DjAskEngine.ModeOf(said).ToString());

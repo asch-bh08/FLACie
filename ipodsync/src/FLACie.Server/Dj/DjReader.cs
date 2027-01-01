@@ -109,7 +109,7 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
     public IReadOnlyList<DjAct>? ReadLoosely(string text)
     {
         if (string.IsNullOrWhiteSpace(text) || text.Length > 400) return null;
-        var s = Regex.Replace(ThatOn.Replace(Clean(text), " , play ${x}"), @" so (?=(?:after|when|once|you|youd|can|could|please|play|put|turn|stop|pause|skip|add|lets|get|stick|bung|whack|chuck|how|what|give|i|we) )", " , ");
+        var s = Regex.Replace(ThatOn.Replace(Clean(text), " , play ${x}"), @" so (?=(?:after|when|once|you|youd|can|could|please|play|put|turn|stop|pause|skip|add|lets|get|stick|bung|whack|chuck|how|what|give|i|we|drop|lower|raise|crank|set|queue|shuffle|open|maybe|perhaps|start|make|like|save|take|remove|move) )", " , ");
         // the recogniser leaves the pauses out: "the baby is asleep can you turn it down"
         var whole = s; s = Regex.Replace(s, @"(?<=[^ ,]) (?=(?:can|could|would|will) you )", m => Told.IsMatch(whole[..m.Index]) ? " " : " , ");
         if (Regex.Match(s, @"^(?<a>.+) (?:because|cause|cos|coz|cuz|otherwise|or else) .+$") is { Success: true } why && !why.Groups["a"].Value.Contains(" , ") && All(why.Groups["a"].Value) is { } plain) return plain;
@@ -117,15 +117,20 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
         if (Mended.Matches(s) is { Count: > 0 } slips) { var (b4, last) = (s[..slips[^1].Index], s[(slips[^1].Index + slips[^1].Length)..]); return Told.IsMatch(b4) || NotThis.IsMatch(b4) ? null : All(Restart.Replace(last, "")); }
         var cuts = Cut.Matches(s); if (cuts.Count is 0 or > 14) return null;
         var starts = cuts.Select(c => c.Index + c.Length).Prepend(0).ToList(); var ends = cuts.Select(c => c.Index).Append(s.Length).ToList();
-        var acts = new List<DjAct>(); var passed = false;
+        var acts = new List<DjAct>(); var passed = false; var behind = -1;
         for (var i = 0; i < starts.Count;)
         {
             var next = i + 1;
             for (var j = Math.Min(starts.Count, i + 4) - 1; j >= i; j--)
                 if (s[starts[i]..ends[j]].Trim(' ', ',') is { Length: > 0 } part && Part(part) is { } got && got.All(Can))
                 {
-                    if (passed && Regex.IsMatch(part, @"\b(?:it|its|that|them|those)\b") && got.Any(a => !(a.Tool is "volume" || a.Tool == "sleep" && a.Control is not null || a.Tool == "playback" && a.Args["do"] is "pause" or "resume" || a.Tool is "playlist_add" or "like" && Regex.IsMatch(s[..starts[i]], @"\b(?:heard|love|like|know|remember) this\b")))) return null;
-                    acts.AddRange(got); next = j + 1; break;
+                    if (passed && Regex.IsMatch(part, @"\b(?:it|its|that|them|those)\b") && got.Any(a => !(a.Tool is "volume" or "sleep" || a.Tool == "playback" && a.Args["do"] is "pause" or "resume" || a.Tool is "playlist_add" or "like" && Regex.IsMatch(s[..starts[i]], @"\b(?:heard|love|like|know|remember) this\b")))) return null;
+                    acts.AddRange(got); behind = next = j + 1; break;
+                }
+                // "start with sunrise and then those sweet words": only a name, right behind something to play
+                else if (j == i && behind == i && acts[^1] is { Tool: "play" } first && Also(s[starts[i]..ends[i]].Trim(' ', ',')) is [{ Tool: AlsoPlay } b])
+                {
+                    var soon = first.Args.GetValueOrDefault("when") is "next"; acts.Insert(soon ? acts.Count - 1 : acts.Count, new("play", new(b.Args) { ["when"] = soon ? "next" : "last" })); behind = next;
                 }
                 else if (j == i && !Chatter.IsMatch(part = s[starts[i]..ends[i]].Trim(' ', ','))) { if (NotThis.IsMatch(part)) return null; passed = true; if (Wish.IsMatch(part) || acts.Count > 0 && Music(part, false) is not null) { MissedPart = Missed ? null : Tail.Replace(Lead.Replace(part, ""), ""); Missed = true; } }
             i = next;
@@ -271,6 +276,8 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
         // "make a playlist called barbecue, put digital love and just dance in there"
         if (Regex.Match(said, @"^(?:make|create|start|build|do|put together|set up)(?: me| us)? (?:a |an |another )?(?:new |fresh )?(?:playlist|list|mix) (?:called |named |for )(?<n>[^,]+?)(?: ,)?(?: and| then| with)* (?:" + Put + @" )?(?<x>.+?) (?:in|on|to|into|onto) (?:it|there|that)(?: too| as well)?$") is { Success: true } fill && fill.Groups["x"].Value.Split([" and ", " , "], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 1 and <= 6 } into
             && Make(fill.Groups["n"].Value, into[0]) is { } made && into.Skip(1).Select(x => Music(x) is { Kind: "song" } t ? DjAct.Of("playlist_add", ("what", $"{t.What} by {t.By}"), ("playlist", made.Args["name"])) : null).ToList() is var others && others.All(x => x is not null)) return [made, .. others!];
+        // "take the chain out of road trip and put karma police in instead"
+        if (Regex.Match(core, @"^(?<a>.+? (?:out of|from|off) (?<l>.+?)) (?:and then|and|then) " + Put + @" (?<x>.+?) (?:in|on)(?: it| there)?(?: instead| in its place)?$") is { Success: true } place && List(place.Groups["l"].Value) is { } there && Parts(place.Groups["a"].Value) is [{ Tool: "playlist_remove" } gone] && AddTo(place.Groups["x"].Value, there.Name) is { } instead0) return [instead0, gone];
         // "swap levels for hello", "play hello instead of levels"
         if (Regex.Match(core, @"^(?:swap|switch|replace|change) (?<o>.+?) (?:for|with|to) (?<x>.+)$|^(?:" + PlayWord + @"|queue) (?<x>.+?) (?:instead of|rather than|in place of) (?<o>.+)$") is { Success: true } trade)
         {

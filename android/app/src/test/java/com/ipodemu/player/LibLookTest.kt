@@ -26,6 +26,12 @@ class LibLookTest {
         }
     }
 
+    /** 5a7: beside the name from the smallest phone to a tablet; under it only when the letters are so big that the name's words would break. */
+    @Test fun theBigOnesButtonsTakeNoRow() {
+        for (w in listOf(320f, 360f, 412f, 600f, 840f)) { val l = LeadLook.of(w - 56f, 1f); assertTrue("$w", l.beside && l.next >= 2) }
+        assertTrue(LeadLook.of(412f - 56f, 1.3f).beside); assertTrue(!LeadLook.of(360f - 56f, 2f).beside)
+    }
+
     @Test fun bigTextGetsItsRoom() = assertTrue(LibLook.cell(86f, 1.3f) - 86f >= 1.3f * 40f)
 
     @Test fun noCoverTwiceWhileThereIsAnother() {

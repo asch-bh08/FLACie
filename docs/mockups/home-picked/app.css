@@ -1,0 +1,15 @@
+/* A: a white ring with a gap, so it shows on a white cover and on a dark one */
+.join{display:none}.dot{position:absolute;width:10px;height:10px;pointer-events:none}
+.A .it.now .in{box-shadow:0 0 0 3px var(--bg),0 0 0 8px var(--ink),0 8px 20px 6px #0007}.ph .A .it.now .in{box-shadow:0 0 0 2px var(--bg),0 0 0 6px var(--ink),0 6px 16px 5px #0007}
+/* B: the others step back behind the page's colour */
+.B .it .in::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--bg);opacity:.62;transition:opacity .2s}.B .it .cv{box-shadow:none}.B .it.now .in::after{opacity:0}.B .it.now .in{box-shadow:0 0 0 3px var(--ink)}
+@media(hover:hover){.B .it:hover .in::after{opacity:.3}.B .it.now:hover .in::after{opacity:0}}
+/* C: larger, in front; the others smaller */
+.C .it .in{transform:scale(.76)}.C .it.now .in{transform:translateY(-3%) scale(1.17);box-shadow:0 0 0 2px var(--ink),0 10px 26px #000b}.C.strip .it.now .in{transform:scale(1.1)}
+/* D: one frame round the small one and the big one */
+.D .join{display:block;background:var(--ac)}.D .it.now .in,.D .mid .cv{box-shadow:0 0 0 6px var(--ac)}.ph .D .it.now .in,.ph .D .mid .cv{box-shadow:0 0 0 5px var(--ac)}
+/* E: a tick on its corner */
+.E .it.now .in{box-shadow:0 0 0 3px var(--ac)}.tick{display:none}.E .it.now .in::after{content:"";position:absolute;right:-11px;top:-11px;width:38px;height:38px;border-radius:50%;background:var(--tick) center/24px no-repeat var(--ac);box-shadow:0 0 0 3px var(--bg)}.ph .E .it.now .in::after{width:32px;height:32px;right:-10px;top:-10px;background-size:20px}.E.strip .it.now .in::after{width:22px!important;height:22px!important;right:-7px!important;top:-7px!important;background-size:14px!important}
+.fr.light{--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l5 5 9-11'/%3E%3C/svg%3E")!important}
+.fr{--tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l5 5 9-11'/%3E%3C/svg%3E")}
+

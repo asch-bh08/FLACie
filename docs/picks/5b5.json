@@ -1,0 +1,39 @@
+{
+ "id": "5b5",
+ "item": "5b5",
+ "title": "Home: which circle is picked",
+ "question": "How should the picked small cover on Home stand out? Nothing else moves. Tap other covers and the three tabs to try it; As it is now shows the thin ring of today. Recommended: A, because it shows on white, dark and busy covers alike and the other covers keep their colours.",
+ "options": [
+  {
+   "key": "A",
+   "name": "White ring with a gap",
+   "what": "A thick white ring (dark on a light page) with a small dark gap inside it, so it shows on any cover. Closest to today.",
+   "mockup": "docs/mockups/home-picked/a.html"
+  },
+  {
+   "key": "B",
+   "name": "The others step back",
+   "what": "The picked one keeps its full colour and a white edge; the others fade into the page. The strongest difference, but the other covers look paler.",
+   "mockup": "docs/mockups/home-picked/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Larger, in front",
+   "what": "The picked one is clearly larger with a deep shadow; the others are smaller.",
+   "mockup": "docs/mockups/home-picked/c.html"
+  },
+  {
+   "key": "D",
+   "name": "One frame round both",
+   "what": "The small cover and the big one sit in one thick frame in the song's colour, so you see they are the same thing.",
+   "mockup": "docs/mockups/home-picked/d.html"
+  },
+  {
+   "key": "E",
+   "name": "A tick on its corner",
+   "what": "Today's ring plus a round tick in the song's colour on the corner, as when you choose a photo. The tick covers a bit of the picture.",
+   "mockup": "docs/mockups/home-picked/e.html"
+  }
+ ],
+ "recommend": "A"
+}

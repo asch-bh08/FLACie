@@ -190,7 +190,8 @@ test.describe.serial('talk to the DJ', () => {
     await mic.click();
     const bar = page.locator('section.player');
     // (the player shows the words said at once, 4w8: the station is made when the button is free again)
-    await expect(page.getByText('Sunday Best').first()).toBeVisible({ timeout: 25_000 }); await expect(mic).not.toHaveClass(/busy/, { timeout: 25_000 });
+    // (and the answer itself is read: the words said hold the name too, so a DJ that played the liked songs instead got past here, 1 Jan)
+    await expect(page.getByText(/Sunday Best is on air/).first()).toBeVisible({ timeout: 25_000 }); await expect(mic).not.toHaveClass(/busy/, { timeout: 25_000 });
     await page.screenshot({ path: 'test-results/shots/dj-made-station.png' });
     await live(page, '/stations');
     await expect(page.getByRole('region', { name: 'Made by you' }).getByRole('button', { name: /^Sunday Best/ })).toBeVisible({ timeout: 25_000 });

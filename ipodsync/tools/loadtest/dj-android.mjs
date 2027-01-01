@@ -158,14 +158,24 @@ async function main() {
       voiceChecks.push(['4q8: two things in one sentence: the music is paused', st === 2, `${g.line ?? 'no answer'} | state ${st}`]); step('voice-two-things');
       sh('input keyevent KEYCODE_MEDIA_PLAY', { quiet: true }); await sleep(1500); sh('input keyevent KEYCODE_MEDIA_NEXT', { quiet: true });
       voiceChecks.push(['...and the other song comes next', await waitPlaying('Song 11', 12000) >= 0, mediaSession().description]);
-      // one short question, done on the answer, and taken back; the server's own lists say whether it was
-      const lists = async () => { try { return JSON.stringify(await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Playlist&Recursive=true`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()); } catch (e) { return e.message; } };
-      const turn = async (q) => { ask(q); const h = await waitHeard(15000); await sleep(2500); return (h.line ?? 'no answer').replace(/^.*heard: /, ''); };
-      const q1 = await turn('add this to a playlist'), q2 = await turn('Night bus'), had = /night bus/i.test(await lists()); step('voice-asked-once');
-      const q3 = await turn('no undo that'), left = /night bus/i.test(await lists()); step('voice-undone');
-      log('voice, asks once:', q1, '|', q2, '| there:', had, '| undo:', q3, '| still there:', left);
+      // one short question, done on the answer, and taken back. Where it stands is read in both places the phone keeps a playlist: the account's profile and its copy
+      // in Jellyfin. The phone sends them a moment after the change, one behind the other, so they are waited for (one look 2.5 s later came too early, 1 Jan)
+      const at = async () => {
+        const jf = await (await fetch(`${MOCK}/__playlists`)).json();
+        const prefs = await (await fetch(`${MOCK}/DisplayPreferences/ipodplayer`, { headers: { 'X-Emby-Token': 'mock-token' } })).json(), prof = JSON.parse(prefs.CustomPrefs?.['ipodplayer.profile'] ?? '{}');
+        const mine = (prof.playlists ?? []).find((l) => /^night bus$/i.test(l.n));
+        return { jellyfin: jf.some((l) => /^night bus$/i.test(l.Name)), songs: jf.find((l) => /^night bus$/i.test(l.Name))?.Ids.length ?? 0, account: !!mine, id: mine?.id, deleted: prof.deleted ?? [] };
+      };
+      const until = async (ok, ms = 45000) => { const t0 = Date.now(), seen = []; let s; do { s = await at(); const w = `account ${s.account}, Jellyfin ${s.jellyfin}`; if (!seen.length || !seen[seen.length - 1].endsWith(w)) seen.push(`${Date.now() - t0} ms: ${w}`); if (ok(s)) return { ...s, ok: true, seen: seen.join('; ') }; await sleep(300); } while (Date.now() - t0 < ms); return { ...s, ok: false, seen: seen.join('; ') }; };
+      const turn = async (q) => { ask(q); const h = await waitHeard(15000); return (h.line ?? 'no answer').replace(/^.*heard: /, ''); };
+      const q1 = await turn('add this to a playlist'); await sleep(2500);
+      const q2 = await turn('Night bus'), there = await until((s) => s.account && s.jellyfin && s.songs === 1); step('voice-asked-once');
+      // (only a playlist that was seen there can be seen to go; the account has to name it as deleted, so a list that merely failed to arrive is no undo)
+      const q3 = await turn('no undo that'), gone = await until((s) => !s.account && !s.jellyfin && !!there.id && s.deleted.includes(there.id)); step('voice-undone');
+      log('voice, asks once:', q1, '|', q2, '| there:', there.seen, '| undo:', q3, '| after it:', gone.seen);
       voiceChecks.push(['4q8: it asks which playlist, once, and adds it on the answer', /Which playlist/i.test(q1) && /Added .* to Night bus/i.test(q2), `${q1} | ${q2}`]);
-      voiceChecks.push(['4q8: and takes it back when asked', had && !left, `${q3} | there before: ${had}, still there: ${left}`]); }   // (by the server's lists: the phone words an undo itself, after the line that is logged)
+      voiceChecks.push(['4q8: the new playlist, with its song, is in the account and in Jellyfin', there.ok, `${there.seen}; songs ${there.songs}`]);
+      voiceChecks.push(['4q8: and takes it back when asked', there.ok && gone.ok, `${q3} | before: ${there.seen} | after: ${gone.seen}`]); }   // (not by the logged line: the phone words an undo itself, after it)
     // 2b6 (owner, 17 Dec: "…"): asked from the phone, the server's DJ makes one of
     // our live stations and the phone plays it
     { sh('logcat -c', { quiet: true }); ask('create a live radio station with jazz songs');

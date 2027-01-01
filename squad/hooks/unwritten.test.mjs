@@ -12,7 +12,7 @@ const top = fs.mkdtempSync(path.join(os.tmpdir(), 'unwritten-')); after(() => fs
 const at = (...p) => path.join(top, ...p), here = (p) => fileURLToPath(new URL(p, import.meta.url));
 fs.mkdirSync(at('hand')); fs.mkdirSync(at('else')); fs.mkdirSync(at('repo', 'docs', 'waves'), { recursive: true }); fs.mkdirSync(at('repo', 'docs', 'private')); fs.writeFileSync(at('repo', 'docs', 'waves', 'TEAM.md'), '# Team\n');
 function run(script, args, stdin = '', more = {}) {
-  const env = { ...process.env, SQUAD_HANDOFF: at('hand'), SQUAD_MAIN: at('repo'), ...more }; for (const k of ['SQUAD_ACCOUNT', 'SAID_FILE']) if (!(k in more)) delete env[k];
+  const env = { ...process.env, SQUAD_HANDOFF: at('hand'), SQUAD_MAIN: at('repo'), ...more }; for (const k of ['SQUAD_ACCOUNT', 'SAID_FILE', 'CLAUDE_CONFIG_DIR']) if (!(k in more)) delete env[k];
   const r = spawnSync(process.execPath, [here(script), ...args], { cwd: at('repo'), env, input: typeof stdin === 'string' ? stdin : JSON.stringify(stdin), encoding: 'utf8', timeout: 25_000, windowsHide: true });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }

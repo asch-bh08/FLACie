@@ -619,6 +619,31 @@ a quiet PC and only good for laying the two builds side by side; the page's own 
 | Now Playing, playing | 0 | 0 | 0 | 0 | 13 | 15 |
 | Now Playing closes | 4 (4..5) | 4 (4..11) | 67 (67..67) | 67 (67..117) | 68 (67..68) | 66 (64..161) |
 
+| 1440x900 (PC) | frames late, release | new | longest wait ms, release | new | styling ms, release | new |
+|---|---|---|---|---|---|---|
+| Home to Library | 13 (12..16) | 18 (11..29) | 167 (117..200) | 167 (117..167) | 73 (49..126) | 129 (51..165) |
+| Library to Albums | 9 (7..12) | 7 (7..11) | 267 (150..500) | 250 (100..534) | 68 (64..72) | 64 (62..69) |
+| Albums to an album | 14 (12..14) | 11 (10..16) | 150 (117..217) | 83 (83..167) | 92 (71..112) | 99 (97..103) |
+| Back to Albums | 5 (0..6) | 2 (2..2) | 84 (0..100) | 33 (33..33) | 78 (77..85) | 86 (85..89) |
+| Library to Home | 7 (6..15) | 9 (7..10) | 83 (50..133) | 83 (50..100) | 282 (113..424) | 258 (217..309) |
+| Scrolling Home | 20 (13..31) | 24 (16..35) | 100 (34..300) | 133 (50..300) | 399 (399..405) | 321 (282..454) |
+| Home stands | 0 (0..1) | 0 (0..0) | 0 (0..34) | 0 (0..0) | 0 (0..0) | 0 (0..0) |
+| Home's dial turns | 0 (0..0) | 0 (0..1) | 0 (0..0) | 0 (0..17) | 749 (155..859) | 708 (212..888) |
+| A menu on Home opens | 0 (0..2) | 1 (0..1) | 0 (0..50) | 33 (0..34) | 47 (41..50) | 48 (45..52) |
+| A menu on Home closes | 0 (0..0) | 0 (0..0) | 0 (0..0) | 0 (0..0) | 29 (28..33) | 29 (28..31) |
+| Scrolling Songs | 27 (24..32) | 26 (22..27) | 34 (34..50) | 34 (34..50) | 382 (378..441) | 416 (390..419) |
+| A song's menu opens | 0 (0..0) | 1 (1..1) | 0 (0..0) | 0 (0..267) | 22 (22..23) | 22 (21..23) |
+| A song's menu closes | 0 (0..1) | 1 (0..1) | 0 (0..0) | 0 (0..167) | 15 (15..16) | 16 (16..16) |
+| Now Playing opens | 1 (1..3) | 1 (0..1) | 50 (50..50) | 50 (0..50) | 153 (149..157) | 156 (153..159) |
+| Now Playing, playing | 0 (0..1) | 0 (0..0) | 0 (0..33) | 0 (0..0) | 22 (22..31) | 21 (19..27) |
+| Sound opens | 1 (1..1) | 1 (1..2) | 50 (50..50) | 50 (50..66) | 30 (29..45) | 33 (29..33) |
+| Sound open, a song on | 0 (0..0) | 1 (0..1) | 0 (0..0) | 33 (0..33) | 20 (8.5..20) | 21 (20..21) |
+| Sound closes | 0 (0..0) | 0 (0..0) | 0 (0..0) | 0 (0..0) | 35 (34..37) | 37 (33..55) |
+| Now Playing closes | 2 (2..11) | 2 (2..2) | 50 (33..200) | 50 (50..51) | 68 (67..70) | 72 (71..75) |
+
+The dial's styling swings widely by itself (PC size 155 to 888 ms in either build), so it was measured apart at 820x1180, 4 rounds each, with the browser also writing down every style rule (which makes all times higher):
+styling 3211 (3043..5060) ms in the release, 3337 (2967..8187) new; late frames 1 (0..2) and 0 (0..6). No difference that can be told from the swing.
+
 ### The site opening with the last Home kept in the browser: dropped (4l1, 1 Jan)
 `tap-speed.mjs --only opened`, mock library of 13,000 songs, HS-1 otherwise idle, both builds of today's code by turns, 80 ms and 10 Mbit, 20 openings each. Middle (lowest to highest), ms.
 

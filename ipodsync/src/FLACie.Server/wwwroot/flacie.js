@@ -5362,6 +5362,10 @@ function flacieFold(head) {
     const x0 = back ? back.getBoundingClientRect().right - left + 6 : pad;
     const right = chip ? chip.getBoundingClientRect().left - left - 6 : head.clientWidth - (phone ? 8 : pad);
     m = { p, H, barH, pad, dist: H - barH, barTop };
+    // a short list that scrolls a little: its end came halfway through the fold, and the header stayed there, name and buttons over each other and some of them gone.
+    // The page is given the rest, so its end is the whole bar (1 Jan)
+    const main = head.closest("main.content");
+    if (main) { main.style.removeProperty("--fold-rest"); const range = root.scrollHeight - innerHeight, rest = m.dist - range; if (range > 0 && rest > 0) main.style.setProperty("--fold-rest", Math.ceil(rest) + "px"); }
     let end = right;
     if (p.more) { const o = at(p.more); m.more = { o, x: right - o.w - o.x, y: mid - o.h / 2 - o.y }; end = right - o.w - 6; }
     if (p.h1) {
@@ -5401,5 +5405,5 @@ function flacieFold(head) {
   const account = document.querySelector(".topbar .top-account"); if (account) words.observe(account, { childList: true });
   document.fonts?.ready.then(again);
   again();
-  return () => { removeEventListener("scroll", scrolled, { capture: true }); removeEventListener("resize", again); size.disconnect(); words.disconnect(); cancelAnimationFrame(raf); cancelAnimationFrame(asked); raf = asked = 0; m = null; root.classList.remove("fold-done"); };
+  return () => { removeEventListener("scroll", scrolled, { capture: true }); removeEventListener("resize", again); size.disconnect(); words.disconnect(); cancelAnimationFrame(raf); cancelAnimationFrame(asked); raf = asked = 0; m = null; root.classList.remove("fold-done"); head.closest("main.content")?.style.removeProperty("--fold-rest"); };
 }

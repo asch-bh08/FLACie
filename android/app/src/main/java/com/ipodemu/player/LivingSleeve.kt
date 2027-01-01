@@ -755,9 +755,9 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
                     val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else p.toneFg.value
                     val ground = if (away) Color(0xFF12233B) else if (ai.hiRes) SleeveGold else p.tone.value
-                    if (away) SleeveLabel("cloud", com.ipodemu.library.TapToEar.label(t), if (com.ipodemu.library.TapToEar.known(t) != null) "" else main, q, ground, Color(0xFF14181A))
+                    if (away) SleeveLabel("cloud", com.ipodemu.library.TapToEar.label(t), if (com.ipodemu.library.TapToEar.known(t) != null) "" else main, q, ground)
                     else if (main.isNotEmpty() || t.source == com.ipodemu.library.TrackSource.JELLYFIN)
-                        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q, ground, if (ai.hiRes) Color(0xFF14181A) else ground)
+                        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q, ground)
                 }
             }
             }
@@ -818,14 +818,14 @@ private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg 
 /** Hi-Res's ground on Now Playing: a dark gold, its words in the gold itself (as the web's). */
 private val SleeveGold = Color(0xFF423A28)
 
-/** Now Playing's one label (4u6): the sign of where it plays from in a part of its own in [q], the quality beside it, then [dim] where there is room for it whole. */
+/** Now Playing's one label (4u6): the sign of where it plays from and the quality beside it, both in [q] (5a8: the sign has no block of its own any more), then [dim] where there is room for it whole. */
 @Composable
-private fun SleeveLabel(mark: String, main: String, dim: String, q: Color, ground: Color, signInk: Color) {
+private fun SleeveLabel(mark: String, main: String, dim: String, q: Color, ground: Color) {
     Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(ground) }) {
         WholeRow(gap = 0.dp) {
             // (a word of the label's own size gives the part its height)
-            Box(Modifier.drawBehind { drawRect(q) }.semantics { contentDescription = if (mark == "cloud") "Streaming" else "Playing from " + if (mark == "jf") "Jellyfin" else "your server" }, contentAlignment = Alignment.Center) {
-                FormatTag("\u00a0", Modifier.width(24.dp), bg = Color.Transparent); SourceSign(mark, signInk, 15.dp)
+            Box(Modifier.padding(start = 8.dp).semantics { contentDescription = if (mark == "cloud") "Streaming" else "Playing from " + if (mark == "jf") "Jellyfin" else "your server" }, contentAlignment = Alignment.Center) {
+                FormatTag("\u00a0", Modifier.width(15.dp), bg = Color.Transparent); SourceSign(mark, q, 15.dp)
             }
             if (main.isNotEmpty()) FormatTag(main, bg = Color.Transparent, fg = q)
             if (dim.isNotEmpty()) FormatTag(dim, bg = Color.Transparent, fg = q.copy(alpha = .8f))

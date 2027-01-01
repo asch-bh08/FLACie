@@ -46,7 +46,7 @@ test('a station: the dial, its names, the top line, one row of parts, the sides 
     const png = (await page.screenshot({ clip: { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4 } })).toString('base64');
     return page.evaluate(async (d) => { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d')!; g.drawImage(i, 0, 0); const p = g.getImageData(0, 0, i.width, i.height).data; let n = 0; for (let k = 0; k < p.length; k += 4) if (p[k + 2] > p[k] + 45 && p[k + 2] > p[k + 1] + 45) n++; return n; }, png);
   };
-  expect(await corners(true), 'without the repair it shows').toBeGreaterThan(10); expect(await corners(false), 'no logo round the cover').toBe(0);
+  expect(await corners(true), 'without the repair it shows').toBeGreaterThan(10); await expect.poll(() => corners(false), { message: 'no logo round the cover', timeout: 8_000 }).toBe(0);   // (again when the station's next song drew the cover anew and took the test's black one with it: then all of it is blue)
   await page.evaluate(() => { document.getElementById('t5c2')?.remove(); document.querySelector('.t5c2')?.remove(); });
   const f = await box(page, '.np-s-face'), r = await box(page, '.np-s-rest'), q = await box(page, '.np-s-queue');
   await page.locator('.np-s-swap').click(); await page.waitForTimeout(500);

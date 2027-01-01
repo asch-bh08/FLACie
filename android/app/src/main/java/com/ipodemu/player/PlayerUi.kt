@@ -2774,7 +2774,7 @@ private fun CatalogSongPage(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerS
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "head") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // on its side the cover leaves Download on the first screen (DetailFit); the whole title, up to three lines
+                    // on its side the cover leaves Play on the first screen (DetailFit); the whole title, up to three lines
                     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
                     RemoteArtImage(s.artUrl, Modifier.cappedWidth(.8f, DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat(), 340f).dp).aspectRatio(1f), corner = 18.dp)
                     KitTxt(s.title, KitStyle.SECTION, ipod = 22f, modifier = Modifier.padding(top = 12.dp), color = sc.onBg, weight = FontWeight.Bold, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
@@ -2786,9 +2786,9 @@ private fun CatalogSongPage(d: Screen.CatalogSong, nav: PlayerNav, snap: PlayerS
                         when {
                             owned != null -> GlossPill("Play", { app.player.play(listOf(owned), 0, null, from = "search") }, primary = true, height = 40.dp)
                             busy -> KitTxt(com.ipodemu.library.DownloadTags.runningText(com.ipodemu.library.DownloadTags.stageText(status!!.stage, status.message)), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
-                            else -> GlossPill(if (status?.stage == DownloadStage.FAILED) "Try again" else "Download", {
+                            else -> GlossPill(if (status?.stage == DownloadStage.FAILED) "Try again" else "Play", {   // a song from online is just a song
                                 app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…")
-                            }, icon = Glyph.DOWNLOADED, primary = true, height = 40.dp)
+                            }, primary = true, height = 40.dp)
                         }
                     }
                 }

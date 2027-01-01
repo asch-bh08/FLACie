@@ -91,6 +91,25 @@ object StreamSupport {
     }
 }
 
+/**
+ * What the songs' downloads say about the line ([to] measures it). A live station is left out: it comes in at the speed it is played, so 320 kbps of radio on good Wi-Fi
+ * was read as a line of 325 kbps, which put "weak signal" on the screen and the next songs in the small copy (S10, 1 Jan). Asked once per connection, when it opens.
+ */
+@UnstableApi
+class LineMeter(private val to: TransferListener, private val isLive: (String) -> Boolean = com.ipodemu.library.LiveRadio::isLivePath) : TransferListener {
+    private val radio: MutableSet<DataSource> = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.IdentityHashMap()))
+    /** Whether what comes through [source] says how fast the line is. */
+    fun measures(source: DataSource) = source !in radio
+    override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) { to.onTransferInitializing(source, dataSpec, isNetwork) }
+    override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
+        if (isNetwork && isLive(dataSpec.uri.toString())) radio += source else to.onTransferStart(source, dataSpec, isNetwork)
+    }
+    override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+        if (measures(source)) to.onBytesTransferred(source, dataSpec, isNetwork, bytesTransferred)
+    }
+    override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) { if (!radio.remove(source)) to.onTransferEnd(source, dataSpec, isNetwork) }
+}
+
 /** Sends streamed songs through the cache and everything else (local files, HLS pieces) straight to the plain source. */
 @UnstableApi
 class RoutingDataSource(private val cached: DataSource, private val plain: DataSource) : DataSource {

@@ -39,7 +39,7 @@ class DabDialLookTest {
 
     private fun look(name: String, font: Float) {
         RuntimeEnvironment.setFontScale(font)
-        val names = listOf("Lab FM London", "Lab Jazz", "Lab Dance UK: The biggest dance anthems", "Lab Two Songs", "Lab Gemeinschaftsrundfunk Oberammergau", "Lab Quiet")
+        val names = listOf("Lab FM London", "Lab Jazz", "Lab Dance UK: The biggest dance anthems", "Lab Radio 5 Live Sports Extra", "Lab Gemeinschaftsrundfunk Oberammergau", "Lab Quiet")
         val stops = names.mapIndexed { i, n -> DialStop("s$i", n, DialKind.entries.first()) }
         rule.mainClock.autoAdvance = false
         rule.setContent { Box(Modifier.fillMaxWidth().padding(16.dp)) { DabDial(stops, "s0", null, true, "ON AIR", "On air now: Artist - A Song With Quite a Long Name", listOf("AAC", "128 kbps"), listOf("Station" to "Lab FM London"), null) {} } }

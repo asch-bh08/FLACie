@@ -141,6 +141,7 @@ test.describe('with a finger', () => {
     expect(await s.evaluate((e) => e.scrollTop) - before, 'the page went with the finger').toBeGreaterThan(150);
     await s.getByRole('button', { name: 'Show all lyrics' }).click();
     await expect.poll(() => words.evaluate((e) => e.clientHeight >= e.scrollHeight - 1), 'every word stands in the page').toBe(true);
+    await expect.poll(() => words.evaluate((e) => Math.min(...[...e.querySelectorAll('li')].map((l) => +getComputedStyle(l).opacity))), 'and can be read').toBeGreaterThan(.9);
     expect(await cut(page)).toEqual([]);
     await s.getByRole('button', { name: 'Show less' }).click();
     await expect.poll(async () => (await words.boundingBox())!.height).toBeLessThanOrEqual(301);

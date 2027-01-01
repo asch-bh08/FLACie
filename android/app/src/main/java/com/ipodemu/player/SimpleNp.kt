@@ -321,7 +321,7 @@ private fun LazyListScope.simpleParts(snap: PlayerSnap, nav: PlayerNav, t: Track
     }
     item(key = "graphs") {
         SimpleCard("Graphs") {
-            TrackInfoPanel(t, snap, Modifier.fillMaxWidth().height(380.dp), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, part = "viz")
+            TrackInfoPanel(t, snap, if (words == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().height(380.dp), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, part = "viz", inPage = words == null)
         }
     }
     item(key = "sound") { SimpleCard("Sound") { SimpleSound(snap, nav, app, p) } }

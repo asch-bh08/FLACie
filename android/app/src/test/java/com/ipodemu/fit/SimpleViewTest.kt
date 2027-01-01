@@ -84,7 +84,14 @@ class SimpleViewTest {
             rule.onAllNodes(hasText("Show all lyrics"))[0].performSemanticsAction(SemanticsActions.OnClick); frames()
             assertTrue("all the words are in the page", box("Word line 40") != null)
             rule.onAllNodes(hasText("Show less"))[0].performSemanticsAction(SemanticsActions.OnClick); frames()
-            repeat(12) { pull() }
+            // and so do the graphs: every one of them stands in the page
+            tries = 0; while (tries++ < 12 && (box("Landscape")?.bottom ?: 9999f) > h * .8f) pull()
+            val graph = box("Landscape")!!.center
+            rule.onRoot().performTouchInput { swipe(graph, graph - Offset(0f, height * .2f), 300) }; frames(90)
+            assertTrue("a finger on the graphs moves the page", (box("Landscape")?.center?.y ?: -1f) < graph.y - h * .1f)
+            tries = 0; while (tries++ < 6 && box("Bit rate") == null) pull()
+            assertTrue("the last graph is in the page", box("Bit rate") != null)
+            repeat(16) { pull() }
             assertTrue("the end of the page is reached", there("Settings") && there("Retro"))
             repeat(14) { rule.onRoot().performTouchInput { swipe(Offset(centerX, height * .4f), Offset(centerX, height * .7f), 300) }; frames(30) }
 

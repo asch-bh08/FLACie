@@ -64,7 +64,10 @@ class ListLabelTest {
                 rule.runOnUiThread { FitHooks.nav!!.apply { nowPlaying = false; stack.clear(); stack.add(Screen.Home); stack.add(to) } }
                 repeat(120) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeByFrame() }
                 val v = ctrl.get().window.decorView
-                val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); rule.runOnUiThread { v.draw(Canvas(b)) }
+                fun drawn() = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { b -> rule.runOnUiThread { v.draw(Canvas(b)) } }
+                // (the rows come in by a fade that starts when the list is there, which is not always within the same frames: looked at once it stands still)
+                var b = drawn(); var rounds = 0
+                while (rounds++ < 20) { repeat(20) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeByFrame() }; val next = drawn(); val still = next.sameAs(b); b = next; if (still) break }
                 File("build/list-label").apply { mkdirs() }.resolve("$name-$page.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
                 for ((words, isGold, isBlue) in asked) {
                     val at: List<Rect> = rule.onAllNodes(hasContentDescription(words, substring = true), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.width > 5 }

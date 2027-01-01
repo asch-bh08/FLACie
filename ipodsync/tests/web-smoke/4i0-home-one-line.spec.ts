@@ -49,7 +49,8 @@ test('4i0: the three columns of a wide Home end on one line, and Play is there o
     expect(a.over, `${w}x${h}: ${JSON.stringify(a)}`).toBeLessThanOrEqual(0);
   }
   await page.goto('/'); await expect(page.locator('.htri-acts.under .htri-shuf')).toBeVisible({ timeout: 20_000 });   // (the list was cut by hand)
-  await page.setViewportSize({ width: 1440, height: 900 }); await page.locator('.htri-dial .odial-play').click(); await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
+  await page.setViewportSize({ width: 1440, height: 900 }); await withSongs(page); await page.mouse.move(2, 2);   // (a pick without songs has its Play off)
+  await page.locator('.htri-dial .odial-play').click(); await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
   await expect(page.locator('.np')).toBeVisible(); await page.waitForTimeout(1000); await page.keyboard.press('Escape'); await expect(page.locator('.np')).toHaveCount(0, { timeout: 15_000 });   // (Play opens the player over the page)
   await page.setViewportSize({ width: 390, height: 844 }); await expect(page.locator('.odial-play-mark')).toBeVisible();
 });

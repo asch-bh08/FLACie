@@ -42,6 +42,7 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 700]] as const) {
     await expect(keys.nth(1)).toHaveAttribute('aria-pressed', 'true');
     expect(await air.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(255, 98, 89)');
     await expect(dab.locator('.dab-air > i')).toBeVisible();
+    if (await dab.locator('.dab-pill').count()) await expect(dab.locator('.dab-pill').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');   // (the quality is words without a box, as on a song: 5b0)
     await expect(dab.locator('.dab-meter > i').first()).toHaveCSS('animation-name', 'dab-meter');
     // the dots are drawn
     expect(await dab.locator('.dab-ticker canvas').evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(100);

@@ -29,9 +29,11 @@ async function skipLands(limitMs) {
 /** How long the player was not playing in the next [ms]. */
 async function silence(ms) { const t0 = Date.now(); let quiet = 0, at = t0; while (Date.now() - t0 < ms) { await sleep(300); const on = mediaSession().state === 3, now = Date.now(); if (!on) quiet += now - at; at = now; } return quiet; }
 
+/** The list of songs is on the screen. Home shows a song or two as well (its quick picks) and was taken for it, 1 Jan. */
+const inSongs = (ui) => (ui ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 300 && n.cy < 1900).length >= 4 && !ui.some((n) => label(n) === 'Random picks');
 /** A song far down the list, of which the phone holds nothing: where to tap for it. */
 async function farSong() {
-  for (let i = 0; i < 8; i++) { const ui = dump(); if (ui?.some((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1800)) break;
+  for (let i = 0; i < 8; i++) { const ui = dump(); if (inSongs(ui)) break;
     const lib = ui?.find((n) => label(n).toLowerCase() === 'library' && n.cy >= 1900); if (lib) { tapNode(lib); await sleep(2000); } await openSongs(); await sleep(1500); }
   for (let i = 0; i < 5; i++) { drag(500, 1600, 500, 800); await sleep(700); }
   await sleep(1500); return (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1700).at(-1);
@@ -53,7 +55,7 @@ try {
 
   // a song plays from the list
   for (let i = 0; i < 8; i++) {
-    ui = dump(); if (ui?.some((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1800)) break;
+    ui = dump(); if (inSongs(ui)) break;
     const lib = ui?.find((n) => label(n).toLowerCase() === 'library' && n.cy >= 1900); if (lib) { tapNode(lib); await sleep(2000); }
     await openSongs(); await sleep(1500);
   }

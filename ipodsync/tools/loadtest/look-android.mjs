@@ -62,7 +62,8 @@ sh('input keyevent 4'); await sleep(1500); sh('input keyevent 4'); await sleep(2
 h = await dumpSure();
 const mini = h.find((x) => /Now Playing/i.test(x.desc || '') && x.cy > 1600);
 if (mini) {
-  sh(`input swipe ${mini.cx - 200} ${mini.cy} ${mini.cx + 500} ${mini.cy} 180`); await sleep(1500);
+  // (450 ms, as the lively walk: at 180 a slow emulator passes one or two moves on, and the bar springs back as it should, 1 Jan)
+  sh(`input swipe 250 ${mini.cy} 1000 ${mini.cy} 450`); await sleep(1500);
   shot(S('5-tucked'));
   h = await dumpSure();
   const chip = h.find((x) => /Open Now Playing/i.test(x.desc || '') && x.cy < 400);

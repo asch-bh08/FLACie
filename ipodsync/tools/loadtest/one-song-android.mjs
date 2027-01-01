@@ -75,7 +75,8 @@ check('the page of a single with only its remixes opens', await album('Zorvanka'
 check('the page of an album opens', await album('Quillbarrow', 'Paper Moon'), words(dump())); if (!results.at(-1)) done();   // (nothing after it could say anything)
 { const r = await songRow(/^Long Way Down$/); if (r) tapAt(420, r.cy); check('one of its songs is pressed', !!r, words(dump()));
   const n = await upNext(); shot(path.join(SHOTS, 'album-pressed.png'));
-  check('the album goes on, without that song live', !!n && /Paper Moon/.test(n.says) && !n.page.some((x) => /Long Way Down \(Live\)/.test(x)), n ? n.says : words(dump())); await home(); }
+  // (4z9, 30 Dec: the songs before the pressed one stay in Up next, so Signals is next and Paper Moon after it)
+  check('the album goes on, without that song live', !!n && /Signals/.test(n.says) && n.page.some((x) => /^Paper Moon/.test(x)) && !n.page.some((x) => /Long Way Down \(Live\)/.test(x)), n ? `${n.says}; ${n.page.slice(0, 25).join(' | ')}` : words(dump())); await home(); }
 
 check('the single again', await album('Zorvanka', 'Zorvanka (Club Mix)')); if (!results.at(-1)) done();   // (nothing after it could say anything)
 { const p = (await read()).filter((x) => /^Play( |$)/.test(label(x)) && x.cy < 1600)[0]; if (p) tapNode(p); check('Play on the page is pressed', !!p, words(dump()));

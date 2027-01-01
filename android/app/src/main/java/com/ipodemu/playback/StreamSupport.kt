@@ -71,6 +71,8 @@ object StreamSupport {
     @Volatile var liveLine = ""; private set
     fun nextLine(): String = java.lang.Long.toString(maxOf(System.currentTimeMillis(), (liveLine.toLongOrNull(36) ?: 0L) + 1), 36).also { liveLine = it }
     const val LIVE_AGAIN_US = 4_000_000L
+    /** The cushion the next station is joined with, in seconds; null for the server's own ([LiveCushion], [PlayerController] sets it). */
+    @Volatile var liveKeep: () -> Double? = { null }
 
     /** A song that is cached when it is a streamed file (not a local file, and not a transcoded HLS stream, whose pieces are one-offs: a song played
      *  through the conversion is fetched from the network again on every retry and every replay, one more reason it is no longer the weak-signal choice). */

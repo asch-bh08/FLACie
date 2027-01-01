@@ -87,6 +87,19 @@ test('how far behind the station the sound is', async () => {
   const s = await look(), behind = (Date.now() - station.joinedAt) / 1000 + 10 - s.at;
   console.log(`behind the station's own sound: ${behind.toFixed(1)} s, 10 s of it the cushion`); expect(behind).toBeLessThan(15);
 });
+// the same for a browser whose line has been calm (LiveCushion): 5.5 s and the block it can't play yet, and what the station does wrong is still not heard
+test('a calm line is nearer the station, and a frozen or held station is not heard', async () => {
+  test.setTimeout(200_000);
+  await page.evaluate(() => localStorage.setItem('flacie.cushion', '5.5 5.5')); await page.goto('/radio'); said = [];
+  const play = page.getByRole('button', { name: 'Play Lab Drops FM' }).first(); await play.waitFor({ timeout: 20_000 }); await play.click();
+  await expect.poll(async () => { const s = await look(); return !s.quiet && s.at > 5; }, { timeout: 40_000 }).toBe(true);
+  await expect.poll(() => said.join('\n')).toMatch(/old sound left out, 7\.[4-7] s kept/);
+  const s = await look(), behind = (Date.now() - station.joinedAt) / 1000 + 7.5 - s.at;
+  console.log(`behind the station's own sound, calm line: ${behind.toFixed(1)} s, 7.5 s of it the cushion`); expect(behind).toBeLessThan(12.5);
+  within(await listen('calm line, station frozen', 20, () => station.freeze()), 0); within(await listen('calm line, station held 4 s', 20, () => held(4)), 0);
+  // the hold-up of the line itself puts the whole cushion back for the next time
+  await listen('calm line, line held 6 s', 20, () => line.hold(6)); expect(await page.evaluate(() => localStorage.getItem('flacie.cushion'))).toMatch(/^10\.0 /);
+});
 for (const secs of [5, 10, 15, 20, 30])
   test(`the station holds its sound back for ${secs} s`, async () => { test.setTimeout(150_000); const r = await listen(`station held ${secs} s`, secs + 25, () => held(secs)); if (secs < 8) within(r, 0); else soonBack(r, 1.5); if (secs === 20) await cause(/in the browser, \d+ s in: the station sent nothing for (1[5-9]|2\d)/); });
 test('the station freezes on this listener and answers a new one', async () => { test.setTimeout(150_000); within(await listen('station frozen', 25, () => station.freeze()), 0); });

@@ -435,6 +435,10 @@ class Prefs(ctx: Context) {
     var vizCover: Boolean
         get() = sp.getBoolean("vizCover", true)
         set(v) = sp.edit().putBoolean("vizCover", v).apply()
+    /** What is known of this phone's Wi-Fi for live radio ([com.ipodemu.playback.LiveCushion]). */
+    var liveCushion: String
+        get() = sp.getString("liveCushion", "") ?: ""
+        set(v) = sp.edit().putString("liveCushion", v).apply()
     /** Streaming quality: 0 = automatic (full quality, a lower bitrate only when the connection can't keep up), 1 = always full, 2 = always data saver. */
     var streamQuality: Int
         get() = sp.getInt("streamQuality", 0)

@@ -68,12 +68,23 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]] as const) {
     const up = (await s.locator('.np-s-queue').boundingBox())!, side = (await s.locator('.np-s-side').boundingBox())!;
     if (w >= 1240) { expect(side.x).toBeGreaterThanOrEqual(up.x + up.width); expect(Math.abs(side.y - up.y)).toBeLessThan(2); } else expect(side.y).toBeGreaterThanOrEqual(up.y + up.height);
     expect(up.height, 'Up next has room').toBeGreaterThan(120); expect(side.height, 'the words have room').toBeGreaterThan(120);
+    if (w <= 760) {
+      // 5b3: on a phone it is one page: nothing but the words scrolls by itself, and a finger on the songs brings up everything, to the last button
+      expect(await s.evaluate((e) => [...e.querySelectorAll<HTMLElement>('*')].filter((x) => x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(x).overflowY) && !x.matches('.np-s-ly')).map((x) => x.className))).toEqual([]);
+      const songs = s.locator('.np-s-list .q-item:visible'); expect(await songs.count(), 'the parts stay near').toBeLessThanOrEqual(8);
+      await songs.first().hover(); await page.mouse.wheel(0, 300);
+      await expect.poll(async () => (await s.locator('.np-s-queue').boundingBox())!.y, { message: 'the page moves under a finger on the songs' }).toBeLessThan(up.y - 200);
+      await s.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+      const end = (await s.getByRole('button', { name: 'Settings', exact: true }).boundingBox())!; expect(end.y + end.height, 'the last button is in sight at the end').toBeLessThanOrEqual(h);
+      await s.evaluate((e) => e.scrollTo(0, 0));
+    } else {
     expect(side.y + side.height).toBeLessThanOrEqual(h);
     // a part is one press away, and only its own column moves
     await s.locator('.np-s-go').getByRole('button', { name: 'Sound' }).click();
     await expect.poll(async () => (await s.locator('[data-sec="sound"]').boundingBox())!.y - (await s.locator('.np-s-parts').boundingBox())!.y).toBeLessThan(6);
     expect((await s.locator('.np-s-queue').boundingBox())!.y).toBe(up.y);
     await s.locator('.np-s-parts').evaluate((e) => e.scrollTo(0, 0));
+    }
     await page.waitForTimeout(500);
     await page.screenshot({ path: `test-results/4u9-${w}-simple.png` });
     expect(await cut(page)).toEqual([]);

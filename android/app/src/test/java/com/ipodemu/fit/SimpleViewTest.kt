@@ -1,9 +1,13 @@
 package com.ipodemu.fit
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import com.ipodemu.App
 import com.ipodemu.Prefs
 import com.ipodemu.library.Track
@@ -56,6 +60,16 @@ class SimpleViewTest {
             press("Simple view")
             assertTrue("kept on the phone, as the next start reads it", Prefs(app).npSimple)
             for (one in listOf("Close Now Playing", "Previous", "Next", "More options", "Autoplay when the queue ends", "Save the queue as a playlist")) assertTrue("$one is on the Simple view", there(one))
+
+            // 5b3: on a phone the view is one page: a finger on the songs moves the song above them too, and the last part's buttons are reached
+            fun top(label: String) = rule.onAllNodes(hasContentDescription(label), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top
+            val before = top("Autoplay when the queue ends")!!
+            fun pull() { rule.onRoot().performTouchInput { swipe(Offset(centerX, height * .7f), Offset(centerX, height * .4f), 300) }; frames(90) }
+            pull()
+            assertTrue("the page goes up under a finger on the songs", (top("Autoplay when the queue ends") ?: -1f) < before - 100f)
+            repeat(12) { pull() }
+            assertTrue("the end of the page is reached", there("Settings") && there("Retro"))
+            repeat(14) { rule.onRoot().performTouchInput { swipe(Offset(centerX, height * .4f), Offset(centerX, height * .7f), 300) }; frames(30) }
 
             press("Next")
             assertEquals("Song 1", app.player.current?.title); assertTrue("still the Simple view", there("Full view") && there("Save the queue as a playlist"))

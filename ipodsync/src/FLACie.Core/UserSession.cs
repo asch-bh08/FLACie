@@ -481,6 +481,7 @@ public sealed partial class UserSession
         // the account is saved where the phones read it: any phone waiting on it is told now (owner, 3 Dec: "…")
         AccountChanged?.Invoke();
         CarrySoon(jf);
+        HeartsSoon(jf);
     }
     // the account is read or written by one at a time: a read that began before a save and ended after it would take the older copy for what the account holds
     readonly SemaphoreSlim syncing = new(1, 1);
@@ -568,14 +569,20 @@ public sealed partial class UserSession
         bool changed;
         try { changed = await FoldInAsync(jf, ct); } finally { syncing.Release(); }
         if (changed) CarrySoon(jf);
+        HeartsSoon(jf);
         return changed;
     }
+
+    /// <summary>The account answered when it was last asked for.</summary>
+    bool accountRead;
 
     async Task<bool> FoldInAsync(JellyfinClient jf, CancellationToken ct)
     {
         if (!ProfileLoaded || Jellyfin is not { } a) return false;
         JsonObject? remote;
+        accountRead = false;
         try { remote = await jf.PullProfileAsync(a, ct); } catch (Exception) { return false; }
+        accountRead = true;
         var seen = remote?["updated"]?.GetValue<long>() ?? 0;
         if (remote is null || seen == 0 || seen == profileSeen) return false;   // (not "older": the other device's clock may be behind this one's)
         TellHeld(remote);
@@ -609,6 +616,9 @@ public sealed partial class UserSession
             var (favs, favGone) = FavoriteSync.Merge(Profile["favorites"] as JsonArray ?? [], Profile["favgone"] as JsonArray ?? [], remote["favorites"] as JsonArray ?? [], remote["favgone"] as JsonArray ?? []);
             if (favs.ToJsonString() != before) changed = true;
             Profile["playlists"] = mine; Profile["deleted"] = deleted; Profile["favorites"] = favs; Profile["favgone"] = favGone;
+            // which songs were liked on both sides, FLACie and Jellyfin (4u8): the one written last; and that the copied likes are out (4u4)
+            if (HeartSync.At(remote[HeartSync.Field]) > HeartSync.At(Profile[HeartSync.Field])) Profile[HeartSync.Field] = remote[HeartSync.Field]!.DeepClone();
+            if (Profile[HeartSync.CleanField] is null && remote[HeartSync.CleanField] is { } clean) Profile[HeartSync.CleanField] = clean.DeepClone();
             // ratings: per song the newest choice wins
             var ratings = Profile["ratings"] as JsonArray ?? new JsonArray();
             // (found by file or by song: each held against every other cleaned millions of titles)
@@ -921,7 +931,7 @@ public sealed partial class UserSession
                 // everything else the account keeps too (favourites, ratings, recent searches, settings...): any saved change reaches the phone at once, as
                 // Spotify's (owner, 3 Dec: "…"); the save time and the
                 // sign-in details are left out (they change on every save without anything to show)
-                foreach (var (k, v) in Profile) if (k is not ("playlists" or "deleted" or "deljf" or "hidden" or "updated" or "account" or "v")) sb.Append('#').Append(k).Append('=').Append(v?.ToJsonString());
+                foreach (var (k, v) in Profile) if (k is not ("playlists" or "deleted" or "deljf" or "hidden" or "updated" or "account" or "v" or HeartSync.Field)) sb.Append('#').Append(k).Append('=').Append(v?.ToJsonString());
                 text = sb.Append('$').Append(sharedStamp).ToString();
             }
             return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..12].ToLowerInvariant();

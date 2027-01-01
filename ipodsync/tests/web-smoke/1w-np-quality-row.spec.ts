@@ -48,14 +48,13 @@ test('the artist has its own line, the quality its own chip under it', async ({ 
     // and still whole where letters are drawn a little wider (this computer's are the narrowest): 3 % more
     expect(await chips.evaluate((e) => { const f = parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = `${f * 1.03}px`; const ok = e.scrollWidth <= e.clientWidth + 1; e.style.fontSize = ''; return ok; }), `${at}: whole with wider letters`).toBe(true);
   }
-  // one chip in two parts (4u6): its ground is the page's tone whatever that is (4k9), the mark the other way round, so it reads as well as the words do
+  // the quiet label (5b0): no box on any cover's tone, its mark and its words in one colour
   await page.setViewportSize({ width: 1440, height: 900 });
-  for (const [tone, fg] of [['rgb(36, 82, 90)', 'rgb(230, 245, 247)'], ['rgb(96, 34, 34)', 'rgb(255, 235, 235)'], ['rgb(50, 50, 56)', 'rgb(240, 240, 245)']]) {
-    const r = await page.locator('.ls-chips > .fmt').evaluate(async (e, [t, f]) => {
-      e.classList.remove('hires'); let pl = e as HTMLElement; while (!pl.style.getPropertyValue('--tone')) pl = pl.parentElement!;
-      for (let i = 0; i < 6; i++) { pl.style.setProperty('--tone', t); pl.style.setProperty('--tonefg', f); await new Promise((ok) => setTimeout(ok, 1200)); if (pl.style.getPropertyValue('--tone') === t) break; }
-      const m = getComputedStyle(e.querySelector('.ls-from')!), s = getComputedStyle(e); return { ground: s.backgroundColor, ink: s.color, part: m.backgroundColor, sign: m.color };
-    }, [tone, fg]);
-    expect(r).toEqual({ ground: tone, ink: fg, part: fg, sign: tone });
+  for (const tone of ['rgb(36, 82, 90)', 'rgb(96, 34, 34)', 'rgb(50, 50, 56)']) for (const hires of [true, false]) {
+    const look = () => page.locator('.ls-chips > .fmt').evaluate((e, [t, h]) => {
+      e.classList.toggle('hires', h as boolean); (e as HTMLElement).style.setProperty('--tone', t as string); const s = getComputedStyle(e), sign = getComputedStyle(e.querySelector('.ls-from')!, '::before').backgroundColor;
+      return `${s.backgroundColor}${s.boxShadow === 'none' ? '' : ' with a glow'}, mark ${sign === s.color ? 'as its words' : sign}, ${s.color === 'rgb(255, 200, 87)' ? 'gold' : 'not gold'}`;
+    }, [tone, hires]);
+    await expect.poll(look, { message: tone, timeout: 5000 }).toBe(`rgba(0, 0, 0, 0), mark as its words, ${hires ? 'gold' : 'not gold'}`);   // (its colours fade over)
   }
 });

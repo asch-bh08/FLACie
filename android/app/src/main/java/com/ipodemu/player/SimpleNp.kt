@@ -267,6 +267,7 @@ private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePale
                 KitTxt(t.artist.ifEmpty { "Unknown Artist" }, KitStyle.BODY, ipod = 15f, color = InkDim, maxLines = 3, align = side,
                     modifier = Modifier.lively().fillMaxWidth().clickable(enabled = !live && t.artist.isNotEmpty()) { goToArtist(nav, t) }.padding(vertical = 4.dp))
                 // over a station's adverts: the way back to it, or a song instead
+                if (snap.breakOn != null || snap.advertsOn != null) Spacer(Modifier.height(12.dp))   // (a finger on the artist's name must not reach the button)
                 if (snap.breakOn != null) DesignChip((if (snap.breakEnding) "Music’s back" else "Ad break") + " · Back to the radio", true, { app.player.backToRadio() }, icon = Glyph.RADIO)
                 else if (snap.advertsOn != null) DesignChip("Ad break · Play a song", true, { app.player.askCover() }, icon = Glyph.RADIO)
                 if (!live) DownloadTagLine(t, size = 13f, showNew = false)

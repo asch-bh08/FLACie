@@ -68,6 +68,50 @@ public class AlbumFixesTests
         Assert.Equal("Lanterns", AlbumFixes.Own(t, [C("Greatest Hits"), C("Elsewhere", "Glass (Live)"), C("Elsewhere", ms: 260_000), C("Lanterns")])?.Album);
         Assert.Null(AlbumFixes.Own(t, [C("Greatest Hits")]));
         Assert.Null(AlbumFixes.Own(t, [C("Road Tape"), C("Lanterns")]));
+        // no length on either side proves nothing, nor does another artist's song of that name, or nothing at all
+        Assert.Null(AlbumFixes.Own(t, [C("Lanterns", ms: 0)])); Assert.Null(AlbumFixes.Own(t with { DurationMs = 0 }, [C("Lanterns")]));
+        Assert.Null(AlbumFixes.Own(t, [C("Lanterns") with { Artist = "Mira" }])); Assert.Null(AlbumFixes.Own(t, []));
+    }
+
+    sealed class Deezer((string Ask, string Body)[] answers) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var u = Uri.UnescapeDataString(r.RequestUri!.ToString()).Replace('+', ' ');
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{\"data\":[" + answers.FirstOrDefault(a => u.Contains(a.Ask)).Body + "]}") });
+        }
+    }
+    static string Song(string title, string artist, int album, string name) => $$$"""{"title":"{{{title}}}","artist":{"name":"{{{artist}}}"},"album":{"id":{{{album}}},"title":"{{{name}}}"},"duration":220}""";
+
+    /// <summary>31 Dec: a compilation whose name doesn't say so is not a song's own album; the list of the album decides.</summary>
+    [Fact]
+    public async Task A_song_moves_only_to_an_album_that_is_its_artists_and_has_it()
+    {
+        var t = T("Glass", "Mira Vale", "Road Tape", "/m/1.flac");
+        var mixed = ("album/1/tracks", Song("Glass", "Mira Vale", 1, "") + "," + Song("Kite", "Oro", 1, "") + "," + Song("Tide", "Pell", 1, ""));
+        var own = ("album/2/tracks", Song("Glass", "Mira Vale", 2, "") + "," + Song("Sum", "Mira Vale", 2, ""));
+        string a = Song("Glass", "Mira Vale", 1, "Harbour Nights"), b = Song("Glass", "Mira Vale", 2, "Lanterns");
+        async Task<(bool, string?)> Of(params (string, string)[] web) { var (known, fix) = await new WebCatalog(new HttpClient(new Deezer(web))).OwnAlbumAsync(t); return (known, fix?.Album); }
+        Assert.Equal((true, "Lanterns"), await Of(("search?q=", a + "," + b), mixed, own));
+        Assert.Equal((true, null), await Of(("search?q=", a), mixed));      // only on the compilation: it stays
+        Assert.Equal((true, null), await Of(("search?q=", b)));             // the album's list did not come: it stays
+        Assert.Equal((false, null), await Of());                            // no catalog has the song: it stays
+    }
+
+    /// <summary>The answers saved by the versions before are read as they are.</summary>
+    [Fact]
+    public void Saved_fixes_of_before_still_load()
+    {
+        var dir = Directory.CreateTempSubdirectory("flacie-fixes").FullName;
+        try
+        {
+            var file = Path.Combine(dir, "album-fixes.json");
+            File.WriteAllText(file, """{"/m/1.flac":{"Album":"Lanterns","AlbumArtist":"Mira Vale","ArtUrl":null,"Year":0},"/m/2.flac":null}""");
+            var got = new Dictionary<string, AlbumFix?>();
+            new KeptFile<Dictionary<string, AlbumFix?>>(file).Load(d => { foreach (var (k, v) in d) got[k] = v; });
+            Assert.Equal(2, got.Count); Assert.Null(got["/m/2.flac"]); Assert.Equal(new AlbumFix("Lanterns", "Mira Vale", null, 0), got["/m/1.flac"]);
+        }
+        finally { Directory.Delete(dir, true); }
     }
 
     [Fact]

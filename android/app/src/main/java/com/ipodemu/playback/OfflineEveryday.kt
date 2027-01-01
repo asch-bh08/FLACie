@@ -137,7 +137,7 @@ internal object OfflineEveryday {
         if (genreOf.matches(w)) return say(DjAskDo.NONE, if (playing == null) "Nothing's playing right now." else if (playing.genre.isBlank()) "Its genre isn't written down." else "It's ${playing.genre.trim()}.")
         if (howManySongs.matches(w)) return say(DjAskDo.NONE, lib.songs().size.let { if (it == 1) "You've got 1 song." else "You've got $it songs." })
         if (playing != null && thisAlbum.matches(w) && playing.album.isNotBlank()) {
-            val l = OfflineAsk.pool(why, lib).filter { it.album == playing.album && it.albumArtist == playing.albumArtist }.sortedWith(compareBy({ it.discNo }, { it.trackNo }))
+            val l = OfflineAsk.pool(why, lib).filter { it.album == playing.album && it.albumArtist == playing.albumArtist }.sortedWith(compareBy({ it.disc }, { it.trackNo }))
             if (l.isNotEmpty()) return OfflineAsk.play(l, playing.album, w.startsWith("shuffle"), "${OfflineAsk.because(why)}playing ${playing.album}.")
         }
         have.matchEntire(w)?.let { m ->
@@ -305,7 +305,7 @@ internal object OfflineEveryday {
         if (anyMusic.matches(w)) return again("play music")
         latestBy.matchEntire(w)?.let { m ->
             val theirs = OfflineAsk.by(m.groupValues[2], all).filter { it.year > 0 }; val top = theirs.maxByOrNull { it.year } ?: return again("play " + m.groupValues[2])
-            val l = if (m.groupValues[1] in setOf("song", "track", "single", "one")) listOf(top) else theirs.filter { it.year == top.year && it.album == top.album }.sortedWith(compareBy({ it.discNo }, { it.trackNo }))
+            val l = if (m.groupValues[1] in setOf("song", "track", "single", "one")) listOf(top) else theirs.filter { it.year == top.year && it.album == top.album }.sortedWith(compareBy({ it.disc }, { it.trackNo }))
             return OfflineAsk.play(l, top.album.ifBlank { top.title }, false, "${because}the newest I've got by ${top.artist}.")
         }
         // a year, or a decade with a genre or not

@@ -140,6 +140,8 @@ const tunePcm = (id, secs = 45) => { let seed = [...id].reduce((a, c) => a * 31 
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   for (let i = 0; i < n; i++) { if (i % 2000 === 0) f = 220 + Math.floor(rnd() * 24) * 40; b.writeInt16LE(Math.round(5000 * Math.sin(i * 2 * Math.PI * f / 8000)), i * 2); } return b; };
 const tuneOf = (id) => { if (!tuneCache.has(id)) { const pcm = tunePcm(id, id === 'h1' ? 150 : 45), h = Buffer.from(wav.subarray(0, 44)); h.writeUInt32LE(36 + pcm.length, 4); h.writeUInt32LE(pcm.length, 40); tuneCache.set(id, Buffer.concat([h, pcm])); } return tuneCache.get(id); };
+// 4t6: with /__long?secs=240 every song's sound lasts that long, as real ones do (0: the 3 s again). A song of 3 s over a station's adverts ends before anything is known of them
+let longWav = null;
 // 4n1: with /__flac?on=1 Lab 1 is a real FLAC of 150 s, written here (no ffmpeg on every machine) as most are: with no table of where each second lies, so a
 // browser that jumps in it asks for one place after another until it has found the second. Loud and quiet parts take turns, so it can't guess the place from the length.
 let flacOn = false, flacFile = null;
@@ -346,6 +348,7 @@ http
     }
     if (p === '/__radio/asks') return json(res, 200, radioAsks);
     if (p === '/__flac') { flacOn = q.get('on') === '1'; return json(res, 200, { flac: flacOn, bytes: flacOn ? flacSong().length : 0 }); }
+    if (p === '/__long') { const n = Math.min(600, Number(q.get('secs')) || 0) * 16000, h = Buffer.from(wav.subarray(0, 44)); h.writeUInt32LE(36 + n, 4); h.writeUInt32LE(n, 40); longWav = n ? Buffer.concat([h, Buffer.alloc(n)]) : null; return json(res, 200, { secs: n / 16000 }); }
     if (p === '/__tunes') { tunes = q.get('on') === '1'; if (q.get('forget')) staticReads.clear(); return json(res, 200, { tunes, read: [...staticReads] }); }
     if (p === '/__radio/live/lab-gb-sync' || p === '/__radio/live/lab-gb-quiet') {
       const named = p.endsWith('sync'); radioPlays.push(p.slice(14));
@@ -371,7 +374,7 @@ http
         if (sec++ > (inAd && !brk || stop ? 400 : 150) || res.destroyed) { clearInterval(t); res.end(); return; }
         // (a real station hands over a few seconds at once; the advert one does too, so the player has its cushion)
         pending = Buffer.concat([pending, Buffer.alloc(inAd && !brk && sec === 1 ? 96000 : 16000)]);
-        while (pending.length >= metaInt) { res.write(pending.subarray(0, metaInt)); res.write(meta(stop ? (sec < 5 ? 'Aurora Vale - Velvet 1' : sec < 30 ? 'AD 1' : sec < 60 ? 'STOP ADBREAK 1' : sec < 90 ? 'AD 1' : 'Aurora Vale - Velvet 2') : brk ? (sec < 5 ? 'Aurora Vale - Velvet 1' : sec < 10 ? 'Brass Monkeys - Velvet 9' : sec < 40 ? '' : 'Aurora Vale - Velvet 2') : inAd ? (sec % 90 < 45 ? '' : 'Aurora Vale - Velvet 2') : sec < 6 ? 'Aurora Vale - Velvet 1' : '')); pending = pending.subarray(metaInt); }
+        while (pending.length >= metaInt) { res.write(pending.subarray(0, metaInt)); res.write(meta(stop ? (sec < 5 ? 'Aurora Vale - Velvet 1' : sec < 30 ? 'AD 1' : sec < 90 ? 'STOP ADBREAK 1' : sec < 120 ? 'AD 1' : 'Aurora Vale - Velvet 2') : brk ? (sec < 5 ? 'Aurora Vale - Velvet 1' : sec < 10 ? 'Brass Monkeys - Velvet 9' : sec < 40 ? '' : 'Aurora Vale - Velvet 2') : inAd ? (sec % 90 < 45 ? '' : 'Aurora Vale - Velvet 2') : sec < 6 ? 'Aurora Vale - Velvet 1' : '')); pending = pending.subarray(metaInt); }
       }, 1000);
       req.on('close', () => clearInterval(t));
       return;
@@ -418,6 +421,24 @@ http
       if (q.get('name')) x.Name = q.get('name');
       x.DateLastSaved = new Date().toISOString();
       return json(res, 200, { id: x.Id, saved: x.DateLastSaved });
+    }
+    // Hearts (4u8): /__hearts?on=1 makes this Jellyfin keep them, from none; ?give=Lab 1 or ?take=Lab 1 is one given or taken away in another Jellyfin app, told over the socket;
+    // always answers their titles. Off (the default) a heart is taken and forgotten, so no spec finds another's in the liked songs
+    if (p === '/__hearts') {
+      if (q.has('on')) globalThis.__hearts = q.get('on') === '1' ? new Set() : null;
+      const x = songs.find((s) => s.Name === (q.get('give') ?? q.get('take')));
+      if (x && globalThis.__hearts) {
+        if (q.has('give')) globalThis.__hearts.add(x.Id); else globalThis.__hearts.delete(x.Id);
+        const told = wsFrame(JSON.stringify({ MessageType: 'UserDataChanged', Data: { UserId: 'u1', UserDataList: [{ ItemId: x.Id, IsFavorite: q.has('give') }] } }));
+        for (const [t, l] of jamSocks) if (!t.includes('listener')) for (const s of l) try { s.write(told); } catch { }
+      }
+      return json(res, 200, [...(globalThis.__hearts ?? [])].map((id) => songs.find((s) => s.Id === id)?.Name).sort());
+    }
+    const heartM = /^\/(?:UserFavoriteItems|Users\/u1\/FavoriteItems)\/([^/]+)$/.exec(p);
+    if (heartM && (m === 'POST' || m === 'DELETE')) {
+      if (!songs.some((s) => s.Id === heartM[1])) return json(res, 404, {});
+      if (m === 'POST') globalThis.__hearts?.add(heartM[1]); else globalThis.__hearts?.delete(heartM[1]);
+      return json(res, 200, { IsFavorite: m === 'POST', ItemId: heartM[1] });
     }
     // the ratings (UserData.Rating) the app wrote: /__userdata lists them
     if (m === 'POST' && (/^\/UserItems\/[^/]+\/UserData$/.test(p) || /^\/Users\/u1\/Items\/[^/]+\/UserData$/.test(p))) {
@@ -507,7 +528,7 @@ http
     if (p === '/Users/u1/Items' && q.get('SearchTerm') && swapped.size) { const all = [...swapped].map((id) => songs.find((x) => x.Id === id)).filter((x) => x && x.Name.toLowerCase().includes(q.get('SearchTerm').toLowerCase())); return json(res, 200, { Items: all.map((x) => ({ ...x, Id: `new-${x.Id}` })) }); }
     if (/^\/Audio\/((?:new-)?s(?:[2-9]|[1-9]\d|9\d\d)|h[1-8]|p\d+)\/stream/.test(p)) {
       const mm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-      const id = p.split('/')[2], flac = flacOn && id === 'h1', src = flac ? flacSong() : tunes ? tuneOf(id) : wav; if (tunes && !mm && /static=true/.test(req.url)) staticReads.add(id);   // (whole songs: a player asks for a part)
+      const id = p.split('/')[2], flac = flacOn && id === 'h1', src = flac ? flacSong() : tunes ? tuneOf(id) : longWav ?? wav; if (tunes && !mm && /static=true/.test(req.url)) staticReads.add(id);   // (whole songs: a player asks for a part)
       const from = mm && mm[1] !== '' ? +mm[1] : 0, to = mm && mm[2] !== '' ? Math.min(+mm[2], src.length - 1) : src.length - 1;
       if (hang === 'next' && !hungId) hungId = id;
       if (hungId === id) { counts.streamHung++; return; }   // never answered: the request stays open until the caller lets go
@@ -530,7 +551,12 @@ http
         const played = songs.filter((x) => ['s2', 's3', 's5'].includes(x.Id)).map((x, i) => ({ ...x, UserData: { PlayCount: 9 - i, LastPlayedDate: new Date(Date.now() - (20 + i) * 86400000).toISOString(), IsFavorite: false } }));
         return json(res, 200, { Items: played, TotalRecordCount: played.length });
       }
-      if (q.get('Filters') === 'IsFavorite') return json(res, 200, { Items: [], TotalRecordCount: 0 });
+      const hearted = (x) => ({ ...x, UserData: { PlayCount: 0, Played: false, IsFavorite: !!globalThis.__hearts?.has(x.Id) } });
+      if (q.get('Filters') === 'IsFavorite') {
+        const on = songs.filter((x) => globalThis.__hearts?.has(x.Id)), from = Number(q.get('StartIndex') || 0);
+        return json(res, 200, { Items: on.slice(from, from + Number(q.get('Limit') || 1500)).map(hearted), TotalRecordCount: on.length });
+      }
+      if (q.has('Ids') && q.get('EnableUserData') === 'true') { const ids = q.get('Ids').split(','), l = songs.filter((x) => ids.includes(x.Id)).map(hearted); return json(res, 200, { Items: l, TotalRecordCount: l.length }); }
       if (q.get('IncludeItemTypes') === 'Playlist') return json(res, 200, { Items: (theirs ?? []).map((t) => ({ Id: t.Id, Name: t.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: (theirs ?? []).length });
       if (q.get('IncludeItemTypes') === 'Audio') {
         const start = Number(q.get('StartIndex') || 0), limit = Number(q.get('Limit') || 1500);
@@ -543,12 +569,12 @@ http
       return json(res, 200, { Items: [], TotalRecordCount: 0 });
     }
     if (p === '/Audio/s1/stream') {   // (a 2 s ALAC file; with /__tunes?on=1 45 s as every other song: 1z-viz-no-info paused it too late, 23 Dec)
-      const file = tunes ? tuneOf('s1') : alacFile;
+      const file = tunes ? tuneOf('s1') : longWav ?? alacFile;
       // byte ranges, like Jellyfin's static stream
       const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
       const total = file.length;
       const from = m && m[1] !== '' ? +m[1] : 0, to = m && m[2] !== '' ? Math.min(+m[2], total - 1) : total - 1;
-      res.writeHead(m ? 206 : 200, { 'content-type': tunes ? 'audio/wav' : 'audio/mp4', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(m ? { 'content-range': `bytes ${from}-${to}/${total}` } : {}) });
+      res.writeHead(m ? 206 : 200, { 'content-type': tunes || longWav ? 'audio/wav' : 'audio/mp4', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(m ? { 'content-range': `bytes ${from}-${to}/${total}` } : {}) });
       return res.end(file.subarray(from, to + 1));
     }
     if (/^\/Items\/[^/]+\/Images\//.test(p)) {
@@ -569,7 +595,7 @@ http
     return json(res, 204);
   })
   .on('upgrade', (req, sock) => {
-    if (!jamOn || !/^\/socket/i.test(req.url)) return sock.destroy();
+    if (!(jamOn || globalThis.__hearts) || !/^\/socket/i.test(req.url)) return sock.destroy();
     const token = new URL(req.url, 'http://x').searchParams.get('ApiKey') || new URL(req.url, 'http://x').searchParams.get('api_key') || 'mock-token';
     if ((jamShut.get(token) ?? 0) > Date.now()) return sock.destroy();
     const accept = crypto.createHash('sha1').update((req.headers['sec-websocket-key'] || '') + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');

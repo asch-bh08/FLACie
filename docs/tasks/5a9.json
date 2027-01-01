@@ -1,0 +1,24 @@
+{
+ "parts": [
+  {
+   "name": "Liked songs in the pictures, with songs in it",
+   "web": "Before and after pictures with liked songs sent 1 Jan",
+   "phone": "Before and after pictures with liked songs sent 1 Jan"
+  },
+  {
+   "name": "A like given anywhere shows in Liked songs",
+   "web": "4p5-mark-colours: a heart given in Songs shows in Liked songs; 1z-likes-hearts",
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "1z-fav-clear.spec.ts, green on this PC 1 Jan: liked songs with songs in it at 320x568, 360x740 with doubled text and 1920x1080, nothing cut",
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Before and after pictures sent 1 Jan",
+   "phone": "Before and after pictures sent 1 Jan"
+  }
+ ]
+}

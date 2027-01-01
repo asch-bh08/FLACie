@@ -12,7 +12,9 @@ package com.ipodemu.playback
  * order), both of which give the same result for the upcoming sequence (see QueueEditTest).
  */
 object QueueEdit {
-    enum class Step { UP, DOWN, TOP }
+    enum class Step { UP, DOWN, TOP,
+        /** To the end of what is coming up (asked of the DJ, 4q8). */
+        LAST }
 
     /** A list after an edit. [current] is the index of the current song (-1 when the list is empty). */
     class Edit<T>(val items: List<T>, val current: Int, val currentRemoved: Boolean = false, val stopped: Boolean = false)
@@ -207,6 +209,7 @@ object QueueEdit {
             Step.UP -> if (pos == 0) null else up.toMutableList().also { val t = it[pos]; it[pos] = it[pos - 1]; it[pos - 1] = t }
             Step.DOWN -> if (pos == up.lastIndex) null else up.toMutableList().also { val t = it[pos]; it[pos] = it[pos + 1]; it[pos + 1] = t }
             Step.TOP -> if (pos == 0) null else ArrayList<Int>(up.size).also { it.add(item); for (x in up) if (x != item) it.add(x) }
+            Step.LAST -> if (pos == up.lastIndex) null else up.filter { it != item } + item
         }
     }
 
@@ -221,6 +224,8 @@ object QueueEdit {
             Step.UP -> swapMoves(item, upcoming[pos - 1])
             Step.DOWN -> swapMoves(item, upcoming[pos + 1])
             Step.TOP -> listOf(item to (if (item > current) current + 1 else current))
+            // the last to play is the queue's last, or with repeat-all the one before the song playing: which moves up one when a song from after it goes there
+            Step.LAST -> upcoming.last().let { last -> listOf(item to (if (item > current && last < current) current else last)) }
         }
     }
 

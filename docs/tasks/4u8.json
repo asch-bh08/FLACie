@@ -1,0 +1,39 @@
+{
+ "parts": [
+  {
+   "name": "The first time, likes and Jellyfin's hearts are joined, nothing goes, and a copy is kept",
+   "web": "HeartSyncTests: The_first_time_the_two_lists_are_joined_and_nothing_goes, Without_a_backup_nothing_is_joined",
+   "phone": "HeartSyncTest: the_first_time_the_two_lists_are_joined_and_nothing_goes; HeartsMirrorTest: joinedOnceThenEachSideFollowsTheOther"
+  },
+  {
+   "name": "Liking and un-liking go both ways, only for songs that were on both sides",
+   "web": "HeartSyncTests: Adding_goes_both_ways, Taking_away_goes_both_ways_for_songs_that_were_on_both, An_account_joins_then_follows_both_ways; 1z-likes-hearts.spec in a browser",
+   "phone": "HeartSyncTest: adding_goes_both_ways, taking_away_goes_both_ways_for_songs_that_were_on_both; HeartsMirrorTest: joinedOnceThenEachSideFollowsTheOther"
+  },
+  {
+   "name": "An empty, short, odd or failed answer takes nothing away",
+   "web": "HeartSyncTests: An_answer_in_doubt_takes_nothing_away, A_bad_answer_changes_nothing",
+   "phone": "HeartSyncTest: an_answer_in_doubt_takes_nothing_away; HeartsMirrorTest: aBadAnswerTakesNothingAway"
+  },
+  {
+   "name": "Accounts stay apart, and copied likes stay out of Jellyfin until the clean-up",
+   "web": "HeartSyncTests: Two_accounts_stay_apart_and_copied_likes_stay_out_of_Jellyfin, Likes_that_may_be_another_accounts_wait_for_the_clean_up",
+   "phone": "HeartsMirrorTest: copiedLikesStayOutOfJellyfinUntilTheCleanUp; HeartSyncTest: likes_that_may_be_another_accounts_wait_for_the_clean_up"
+  },
+  {
+   "name": "A swapped or missing song keeps its like, and the order stays",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

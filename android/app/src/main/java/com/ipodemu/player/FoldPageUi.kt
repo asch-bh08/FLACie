@@ -21,10 +21,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +53,13 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+/** On a folding page: the room its list keeps at its foot ([FoldMath.rest]). The list's last item is then a [FoldRest] with the key [FoldMath.REST]. */
+internal val LocalFoldRest = compositionLocalOf<State<Int>?> { null }
+
+/** That room. It is read as it is measured, so nothing is composed again when it changes. */
+@Composable
+internal fun FoldRest(rest: State<Int>) = Layout({}) { _, c -> layout(c.minWidth, rest.value) {} }
 
 /**
  * A playlist's, made list's and album's page on a phone (4x6, 4n0, drawing K; the web's fold.css): the cover lies behind the top with the name on it,
@@ -76,7 +87,15 @@ internal fun FoldPage(
         val gone = { val dist = (headPx - bar).toFloat(); if (state.firstVisibleItemIndex > 0) dist else minOf(state.firstVisibleItemScrollOffset.toFloat(), dist) }
         val k = { FoldMath.progress(gone(), (headPx - bar).toFloat(), motion) }
         val header: @Composable () -> Unit = { Spacer(Modifier.fillMaxWidth().height(with(density) { headPx.toDp() })) }
-        androidx.compose.runtime.CompositionLocalProvider(LocalFullPage provides true) { list(header, state) }
+        val foot = remember { mutableIntStateOf(0) }
+        LaunchedEffect(state, bar) {
+            snapshotFlow {
+                val seen = state.layoutInfo; val items = seen.visibleItemsInfo
+                if (items.isEmpty()) 0
+                else FoldMath.rest(items.first().takeIf { it.index == 0 }?.let { -it.offset }, items.last().takeIf { it.key == FoldMath.REST }?.offset, seen.viewportEndOffset - seen.afterContentPadding, headPx - bar)
+            }.collect { foot.intValue = it }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(LocalFullPage provides true, LocalFoldRest provides foot) { list(header, state) }
 
         val size = FoldMath.titleSp(title.length, width)
         val measurer = rememberTextMeasurer()
@@ -145,7 +164,7 @@ internal fun FoldPage(
             val origin = TransformOrigin(0f, 0f)
             layout(w, h) {
                 artP.place(0, 0)
-                lines.place(side, linesY)
+                lines.placeWithLayer(side, linesY) { translationY = FoldMath.push(k(), mid - name.height * s / 2f - nameY, name.height.toFloat(), s, (linesY - nameY - name.height).toFloat()) }
                 // (folded, Shuffle and Share are out of reach as well as out of sight: the bar's More holds them)
                 icons.placeWithLayer(iconsX, iconsY) { val p = k(); alpha = max(0f, 1f - p * 1.8f); translationY = if (p > .55f) -2f * h else 0f }
                 name.placeWithLayer(side, nameY) { val p = k(); transformOrigin = origin; translationX = (x0 - side) * p; translationY = (mid - name.height * s / 2f - nameY) * p; scaleX = 1f + (s - 1f) * p; scaleY = scaleX }

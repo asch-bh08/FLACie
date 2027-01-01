@@ -13,6 +13,15 @@ const ends = (page: Page) => page.evaluate(() => {
   return { picks: innerWidth >= 1280 ? last(lines) : null, buttons: (() => { const l = seen('.htri-acts.under .ocap-act'); return l.length ? Math.max(...l.map((e) => { const r = e.getBoundingClientRect(); return r.bottom - (r.height - 24) / 2; })) : null; })() /* (the icon's foot: 24 px in the middle of its button) */, song: sub ? foot(sub) : null,
     rows: rows.length, high: rows.map((r) => Math.round(r.getBoundingClientRect().height)), over: row && innerWidth >= 1280 ? row.getBoundingClientRect().bottom - shelf : -1, spill: mid.scrollHeight - mid.clientHeight, mark: seen('.odial-play-mark').length };
 });
+/** The middle shows a pick with three songs or more: what is dealt first may have one or none, then the random picks are pressed one by one until one has them. */
+const withSongs = async (page: Page) => {
+  const third = page.locator('.htri-sel > ol.tracks > *').nth(2), tiles = page.locator('.htri-tile:visible');
+  for (let i = 0; i < 8; i++) {
+    if (await third.waitFor({ timeout: i ? 3000 : 8000 }).then(() => true, () => false)) return;
+    await tiles.nth(i % Math.max(1, await tiles.count())).click({ timeout: 5000 }).catch(() => { });
+  }
+  await third.waitFor({ timeout: 5000 });
+};
 test('4i0: the three columns of a wide Home end on one line, and Play is there once', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page); await page.goto('/'); await setupDone(page);
@@ -31,13 +40,17 @@ test('4i0: the three columns of a wide Home end on one line, and Play is there o
   expect(bad.join('\n')).toBe('');
   // a pick of four songs with nothing beside them (its rows are the highest there are) stays clear of the heading under it; it depended on what was dealt (25 Dec)
   for (const [w, h] of [[1280, 800], [1440, 900], [1280, 720]]) {
-    await page.setViewportSize({ width: w, height: h }); await page.locator('.htri-dial').waitFor();
-    await page.evaluate(() => { document.querySelector('.htri-mid .htri-rest')?.remove(); const l = document.querySelector('.htri-sel > ol.tracks')!; while (l.children.length > 4) l.lastElementChild!.remove(); });
-    await page.waitForTimeout(900); const a = await ends(page); expect(a.rows, `${w}x${h}`).toBeGreaterThanOrEqual(3); expect(a.rows, `${w}x${h}`).toBeLessThanOrEqual(4);   // (what was dealt may be three)
+    // (loaded anew for each size: after the list was cut by hand once, the page could not draw it again)
+    await page.setViewportSize({ width: w, height: h }); await page.goto('/'); await page.locator('.htri-dial').waitFor(); await withSongs(page);
+    // (cut again until it stays: a page that only now goes live draws its rows anew)
+    for (let i = 0; i < 6; i++) { await page.evaluate(() => { document.querySelector('.htri-mid .htri-rest')?.remove(); const l = document.querySelector('.htri-sel > ol.tracks')!; while (l.children.length > 4) l.lastElementChild!.remove(); });
+      await page.waitForTimeout(900); if (await page.locator('.htri-mid li.track').count() <= 4) break; }
+    const a = await ends(page); expect(a.rows, `${w}x${h}`).toBeGreaterThanOrEqual(3); expect(a.rows, `${w}x${h}`).toBeLessThanOrEqual(4);   // (what was dealt may be three)
     expect(a.over, `${w}x${h}: ${JSON.stringify(a)}`).toBeLessThanOrEqual(0);
   }
   await page.goto('/'); await expect(page.locator('.htri-acts.under .htri-shuf')).toBeVisible({ timeout: 20_000 });   // (the list was cut by hand)
-  await page.setViewportSize({ width: 1440, height: 900 }); await page.locator('.htri-dial .odial-play').click(); await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
+  await page.setViewportSize({ width: 1440, height: 900 }); await withSongs(page); await page.mouse.move(2, 2);   // (a pick without songs has its Play off)
+  await page.locator('.htri-dial .odial-play').click(); await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
   await expect(page.locator('.np')).toBeVisible(); await page.waitForTimeout(1000); await page.keyboard.press('Escape'); await expect(page.locator('.np')).toHaveCount(0, { timeout: 15_000 });   // (Play opens the player over the page)
   await page.setViewportSize({ width: 390, height: 844 }); await expect(page.locator('.odial-play-mark')).toBeVisible();
 });

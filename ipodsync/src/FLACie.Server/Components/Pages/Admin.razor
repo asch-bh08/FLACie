@@ -794,8 +794,11 @@ else
             // what they played or hearted themselves stays, by the song and not by its file (4u4); the hearts were mixed until b148, 29 Nov
             var known = (await JfStats.PlayStatsAsync(them)).Where(p => p.Plays > 0 || p.Favourite).Select(p => Session.Library.ByJellyfinId(p.Id)).OfType<Track>().Select(Matching.MatchKey).ToHashSet();
             if (known.Count == 0) { favResult = $"Couldn't read what {name} has played, so nothing was changed."; return; }
-            var (cleaned, removed) = FLACie.Core.FavouriteCopies.RemoveCopied(mine, theirs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), known.Contains, new DateTimeOffset(2026, 11, 29, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds());
-            if (removed > 0) await JfStats.PushProfileAsync(them, cleaned);
+            var (cleaned, removed) = FLACie.Core.FavouriteCopies.RemoveCopied(mine, theirs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), known.Contains, FLACie.Core.FavouriteCopies.MixedUntilMs);
+            // both lists are each account's own now: their old likes may become hearts in Jellyfin too (4u8, held back until here)
+            cleaned[FLACie.Core.HeartSync.CleanField] = cleaned["updated"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            await JfStats.PushProfileAsync(them, cleaned);
+            Session.MarkLikesClean(); await Session.SaveAsync(JfStats);
             var kept = FLACie.Core.FavouriteCopies.Count(cleaned);
             favResult = removed == 0 ? $"None of your hearts were in {name}'s liked songs ({kept} of their own)." : $"Took {removed} of your hearts out of {name}'s liked songs; {kept} of their own kept. Both profiles are saved in backups.";
             Log.Add("admin", me.UserName, $"took {removed} copied liked songs out of {name}'s");

@@ -2,18 +2,18 @@
  "parts": [
   {
    "name": "Each song is timed once",
-   "web": null,
-   "phone": null
+   "web": "LyricsOnceTests: A_song_is_timed_once",
+   "phone": "none: the timing is the server's work"
   },
   {
    "name": "Then only new songs, when played",
-   "web": null,
-   "phone": null
+   "web": "LyricsOnceTests: Old_answers_are_redone_once_then_only_new_songs_when_played",
+   "phone": "none: the timing is the server's work"
   },
   {
    "name": "A sweep never runs beside a playing song",
-   "web": null,
-   "phone": null
+   "web": "LyricsOnceTests: The_daily_pass_hears_nothing_while_a_song_plays",
+   "phone": "none: the timing is the server's work"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

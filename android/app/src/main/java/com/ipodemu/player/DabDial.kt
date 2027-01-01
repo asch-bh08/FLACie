@@ -195,7 +195,7 @@ internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing
                 }
                 if (pills.isNotEmpty() || facts.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // (INFO keeps its whole width; with big text on a narrow phone the marks take a second line, "IN" stood there, 31 Dec)
-                    androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (p in pills) Box(Modifier.clip(RoundedCornerShape(9.dp)).background(Amber.copy(alpha = .12f)).padding(horizontal = 10.dp, vertical = 6.dp)) { KitTxt(p, KitStyle.SMALL, ipod = 12f, color = AmberPale) } }
+                    androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { pills.forEachIndexed { i, p -> QuietWord(p, AmberPale, if (i == 0) FontWeight.Bold else FontWeight.Medium) } }   // (words without a box, as every quality label: 5b0)
                     if (facts.isNotEmpty()) Box(Modifier.lively().widthIn(min = 60.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(if (info) Amber else Color.Transparent)
                         .border(1.5.dp, Amber.copy(alpha = .5f), RoundedCornerShape(12.dp)).semantics { contentDescription = "Info"; role = Role.Button; selected = info }.clickable { info = !info }.padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
                         KitTxt("INFO", KitStyle.SMALL, ipod = 13f, color = if (info) Color(0xFF17100A) else AmberPale, weight = FontWeight.ExtraBold)

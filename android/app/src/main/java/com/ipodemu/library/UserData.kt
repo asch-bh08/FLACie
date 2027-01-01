@@ -245,6 +245,12 @@ class UserData(dir: File) {
         return removed
     }
 
+    /** The playlist's songs as given, in that order (the DJ's undo puts them back). */
+    fun setPaths(id: String, paths: List<String>) {
+        commitPending()
+        own(id)?.let { it.paths.clear(); it.paths.addAll(paths); it.mtime = System.currentTimeMillis(); changed() }
+    }
+
     fun removeFromPlaylist(id: String, path: String) {
         commitPending()
         own(id)?.let { if (it.paths.remove(path)) listened(ListenKind.PLAYLIST_REMOVE, path, it.jfId ?: it.id); it.mtime = System.currentTimeMillis(); changed() }
@@ -296,6 +302,21 @@ class UserData(dir: File) {
         for (p in paths) { favorites.add(p); favAt[p] = now; favStates[p]?.value = true }
         likes.changed()
         changed(); onFavoritesChanged?.invoke()
+    }
+
+    /** The likes and removals as text, for the copy kept before they first meet Jellyfin's hearts (4u8). */
+    fun likesAsText(): org.json.JSONObject {
+        fun list(l: List<FavoriteSync.Fav>) = org.json.JSONArray().also { a -> l.forEach { a.put(org.json.JSONObject().put("p", it.p).put("t", it.t).put("a", it.a).put("w", it.w)) } }
+        return org.json.JSONObject().put("favorites", list(favorites.map { p -> val m = meta[p]; FavoriteSync.Fav(p, m?.first ?: "", m?.second ?: "", favAt[p] ?: 0L) })).put("favgone", list(favGone.toList()))
+    }
+    /** Hearts given ([add]) and taken away ([remove]) in Jellyfin itself (4u8). True when the likes changed; the caller saves the account. */
+    fun takeHearts(add: List<FavoriteSync.Fav>, remove: List<FavoriteSync.Fav>): Boolean {
+        if (add.isEmpty() && remove.isEmpty()) return false
+        for (f in remove) { favorites.remove(f.p); favAt.remove(f.p); favGone.add(0, f.copy(w = maxOf(System.currentTimeMillis(), f.w + 1))) }
+        while (favGone.size > FavoriteSync.KEEP_REMOVALS) favGone.removeAt(favGone.size - 1)
+        for (f in add) { if (f.t.isNotEmpty() && f.p !in meta) meta[f.p] = f.t to f.a; favorites.add(f.p); if (f.w > 0) favAt[f.p] = f.w }
+        refreshFavStates(); changed(sync = false); onFavoritesChanged?.invoke()
+        return true
     }
 
     /** [favs] and [gone]: the account's favourites and removals; [info] gives a local favourite's title and artist (from the library). */

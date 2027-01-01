@@ -183,14 +183,11 @@ object QueueKeys {
     }
 }
 
-/** 0 -> 1 as something becomes the chosen one (a tab, a chip), springing; jumps straight there with Animations off. */
+/** 0 -> 1 as something becomes the chosen one (a tab, a chip), springing; jumps straight there with Animations off. To be read where it is drawn, so nothing is
+ *  composed again while it springs (4t4). */
 @Composable
-fun chosenAmount(selected: Boolean, label: String = "chosen"): Float {
-    val target = if (selected) 1f else 0f
-    if (!Tweaks.motion) return target
-    val v by animateFloatAsState(target, spring(dampingRatio = 0.7f, stiffness = 500f), label = label)
-    return v
-}
+fun chosenState(selected: Boolean, label: String = "chosen"): androidx.compose.runtime.State<Float> =
+    animateFloatAsState(if (selected) 1f else 0f, if (Tweaks.motion) spring(dampingRatio = 0.7f, stiffness = 500f) else androidx.compose.animation.core.snap(), label = label)
 
 /** Rows already shown once (by their list key): a row rises in the first time it appears and simply sits there when scrolled back to. */
 private val seenRows: MutableSet<String> = java.util.Collections.newSetFromMap(object : java.util.LinkedHashMap<String, Boolean>(256, .75f, true) {

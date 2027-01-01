@@ -1,0 +1,10 @@
+{
+  "listen": "PRIVATE-ADDRESS:PORT",
+  "token": "LONG-RANDOM-TOKEN",
+  "everySeconds": 30,
+  "disks": [
+    { "name": "The system disk", "mount": "/", "minFreeGB": 10, "smart": "/dev/disk/by-id/DISK-1" },
+    { "name": "The music disk", "mount": "/PLACE", "minFreeGB": 50, "smart": "/dev/disk/by-id/DISK-2" },
+    { "name": "The spare disk", "device": "/dev/disk/by-id/DISK-3", "sleeps": true, "smart": true }
+  ]
+}

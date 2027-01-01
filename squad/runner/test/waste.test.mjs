@@ -11,3 +11,8 @@ test('waiting, text and failures are summed; older ones are left out', () => {
   assert.deepEqual(r.jobs.map((j) => [j.name, j.times, j.minutes, Math.round(j.tokens), j.failed]), [['sleep', 2, 21, 10001, 1]]);
   assert.match(report(r.jobs, r.read), /21 min in 2 {2}sleep/);
 });
+test('calls sent side by side share the one wait', () => {
+  const two = (id, command) => { const e = ask(id, command, 1); e.message.id = 'm1'; return e; };
+  const r = sum([two('0', 'node check.mjs'), two('1', 'sed -n 1p x'), got('0', '', 11), got('1', '', 11)]);
+  assert.deepEqual(r.jobs.map((j) => [j.name, j.minutes]), [['check.mjs', 5], ['sed', 5]]);
+});

@@ -4,7 +4,7 @@
 flacie-fold, .fold-shade, .fold-fade { display: none; }
 html:not(.old-playlist) body main.content:has(header.fold-head) { --fpad: clamp(16px, 4vw, 44px); padding-top: 0 !important; padding-left: var(--fpad) !important; padding-right: var(--fpad) !important; }
 html:not(.old-playlist) body main.content .pl-page:has(> header.fold-head) { max-width: none; margin: 0; padding: 0; }
-html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fh: 320px; --fb: calc(var(--top) + 6px); --edge: max(0px, (100vw - var(--rail, 0px) - 1800px) / 2);
+html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fh: 320px; --fb: calc(var(--top) + 6px); --edge: max(0px, (100vw - var(--rail, 0px) - 2400px) / 2);
   display: grid !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr repeat(5, auto); align-content: stretch !important; align-items: center !important; column-gap: 8px !important; row-gap: 0 !important;
   position: sticky !important; top: calc(var(--fb) - var(--fh-now, var(--fh))) !important; z-index: 30; box-sizing: border-box !important; min-height: var(--fh) !important;
   margin: 0 calc(-1 * var(--fpad)) 10px !important; padding: calc(var(--top) + 8px) var(--fpad) 8px !important; background: var(--bg) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important; isolation: isolate; }
@@ -40,6 +40,7 @@ html:not(.old-playlist) body main.content header.fold-head.fold-head .page-butto
 html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons .pb-more { position: static !important; }
 html:not(.old-playlist) body main.content header.fold-head.fold-head .page-buttons .pb-menu { left: max(8px, min(var(--more-x, 100%), 100% - min(236px, 100vw - 24px) - 8px)); right: auto; top: var(--more-y, calc(100% + 4px)); }
 
+html:not(.old-playlist) body main.content:has(header.fold-head)::after { content: ""; display: block; height: var(--fold-rest, 0px); }   /* a short list can still fold the header whole */
 /* a phone: the header runs up behind the top bar, which keeps only Back (and the song's chip), and the folded bar is where the top bar was */
 @media (max-width: 760px) {
   html:not(.old-playlist) body main.content header.fold-head.fold-head.fold-head { --fb: var(--top); margin-top: calc(-1 * var(--top)) !important; }

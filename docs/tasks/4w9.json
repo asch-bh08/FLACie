@@ -3,17 +3,17 @@
   {
    "name": "Downloads, swaps and lyrics timing wait while someone plays; Jellyfin refreshed once for many",
    "web": "UpgradeWorkerTests and UpgradeLosslessTests: no swap while someone plays; one refresh for many. 4343 unit tests passed, run 52907559349",
-   "phone": null
+   "phone": "none: the server's work"
   },
   {
    "name": "A swapped song plays by its new id at once",
    "web": "LibraryTaggedCopyTests: the queue's old id is answered with the swapped copy; passed, run 52907559349",
-   "phone": null
+   "phone": "SongMovedTest.aPressedSongThatWasSwappedPlaysByItsNewId"
   },
   {
    "name": "Each press on play is logged with what it waited for",
-   "web": null,
-   "phone": null
+   "web": "PlayPressLogTests: each press leaves one line with what it waited for",
+   "phone": "SongMovedTest.aPressIsKeptForFlacieWebWithItsSteps"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

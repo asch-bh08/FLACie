@@ -111,7 +111,8 @@ private fun TalkBox(who: String, words: String, accent: Color, open: State<Float
             GlyphIcon(Glyph.DJ, Modifier.size(24.dp).graphicsLayer { alpha = dj; scaleX = .4f + .6f * dj; scaleY = scaleX; rotationZ = -40f * (1f - dj) }, ink)
         }
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
-            KitTxt(if (who == "dj") "DJ" else "You", KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .75f), maxLines = 1)
+            // (the box keeps its height, so nothing under it moves: with very big text it holds the words alone, and the icon says whose they are)
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.35f) KitTxt(if (who == "dj") "DJ" else "You", KitStyle.SMALL, ipod = 13f, color = ink.copy(alpha = .75f), maxLines = 1)
             key(who, if (who == "dj") words else "") { TalkLine(who, words, ink) }   // (each thing the DJ says starts from its first word)
         }
     }

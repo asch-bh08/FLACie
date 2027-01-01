@@ -16,6 +16,8 @@ public sealed record Track(
 {
     /// <summary>Worked out once per song (Quick picks asks for it of every song in the library, several times).</summary>
     public string AlbumKey => albumKeys.GetValue(this, t => Matching.PrimaryArtist(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist) + "|" + Matching.AlbumGroup(t.Album));
+    /// <summary>The disc it is on; a file that does not say is on the first (4x8: Discovery began with songs 3 and 5, whose files name no disc).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public int Disc => Math.Max(1, DiscNo);
     /// <summary>Whose page this song is on: the album's artist, or its own where the album says "Various Artists" or nothing (nobody's page; 4n1). The same choice as the
     /// library's own list of artists makes, so the page is there.</summary>
     public string PageArtist => DjText.NoName(AlbumArtist) ? Artist : AlbumArtist;

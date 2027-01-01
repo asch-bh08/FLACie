@@ -105,9 +105,10 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 .lib-lead-text { min-width: 0; display: grid; gap: 4px; pointer-events: none; }
 .lib-lead-name { font: 400 24px/1.1 var(--serif); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }
 .lib-lead-sub { color: var(--dim); font-size: var(--k-type-small, 13px); overflow-wrap: anywhere; }
-.lib-lead-buttons { display: flex; gap: 10px; margin-top: 8px; pointer-events: auto; width: max-content; position: relative; }
-.lib-lead-buttons button { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 15px; cursor: pointer; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
-.lib-lead-buttons .lib-lead-play { background: var(--accent); color: var(--accent-fg, #1a120c); } .lib-lead-buttons .on { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+/* as on the playlist's own page: Play round, Shuffle the bare sign beside it; on a wide card they stand after the name, so they take no row (5a7) */
+.lib-lead-buttons { display: flex; flex-direction: row-reverse; justify-content: flex-start; align-items: center; gap: 4px; pointer-events: auto; position: relative; justify-self: end; }
+.lib-lead-buttons button { width: 44px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: none; color: var(--ink); }
+.lib-lead-buttons .lib-lead-play { width: 52px; height: 52px; background: var(--accent); color: var(--accent-fg, #1a120c); } .lib-lead-buttons .on { color: var(--accent-text); }
 .lib-lead-buttons button:disabled { opacity: var(--k-disabled); cursor: default; }
 .lib-lead-next { display: none; position: relative; min-width: 0; } .lib-lead-next > small { padding: 0 8px; color: var(--dim); }
 .lib-lead-next button { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 5px 8px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; cursor: pointer; }
@@ -137,13 +138,18 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
   .lib-shelf:has(.lib-covers) .lib-lead-next { display: none; }
 }
 @media (min-width: 1400px) { .lib-shelf:has(.lib-covers) { grid-template-columns: minmax(0, 1fr) fit-content(40%); } }
-@media (min-width: 1600px) {
-  .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) { grid-template-columns: minmax(0, calc(var(--big) - 32px)) minmax(0, 1fr) minmax(0, 1fr); } .lib-shelf:has(.lib-covers) .lib-lead-next { display: block; }
-}
-/* no room for a third column yet: the next songs stand under its name and buttons, the cover beside both (4y9) */
-@media (min-width: 1280px) and (max-width: 1599px) {
+/* the next songs stand under its name and buttons, the cover beside both (4y9, 5a7) */
+@media (min-width: 1280px) {
+  .lib-shelf:has(.lib-covers) .lib-lead-text { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; } .lib-shelf:has(.lib-covers) .lib-lead-buttons { grid-area: 1 / 2 / span 2; }
   .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) { align-content: center; row-gap: 10px; } .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) .lib-lead-cover { grid-row: 1 / span 2; }
   .lib-shelf:has(.lib-covers) .lib-lead-next { display: block; margin-left: -8px; }
+}
+/* too narrow for a name with buttons after it: they stand under the cover, and the name and the next songs have their column to themselves (5a7) */
+@media (min-width: 1280px) and (max-width: 1399px) {
+  .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) { grid-template-columns: minmax(0, 196px) minmax(0, 1fr); row-gap: 4px; align-content: center; }
+  .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) .lib-lead-text { display: contents; } .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) .lib-lead-cover { grid-area: 1 / 1 / span 3; align-self: start; }
+  .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) .lib-lead-buttons { grid-area: 4 / 1; justify-self: stretch; } .lib-shelf:has(.lib-covers) .lib-lead:has(.lib-lead-next) .lib-lead-next { grid-area: 3 / 2 / span 2; align-self: start; margin-top: 8px; }
+  .lib-lead:has(.lib-lead-next) .lib-lead-name { pointer-events: none; grid-column: 2; } .lib-lead:has(.lib-lead-next) .lib-lead-sub { pointer-events: none; grid-column: 2; }
 }
 /* the fourth and fifth song after it, where the card is high enough for them (4y9) */
 .lib-lead-next > button:nth-of-type(n+4) { display: none; }

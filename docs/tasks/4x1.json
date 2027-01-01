@@ -8,12 +8,12 @@
   {
    "name": "A pressed song goes before all",
    "web": "ListTurnsTests.A_pressed_song_goes_at_once_and_one_given_up_leaves_the_line",
-   "phone": null
+   "phone": "SongMovedTest: aPressedSongOfAnAlbumBeingFetchedIsToldToFlacieWebToGoFirst"
   },
   {
    "name": "A swapped song plays at once",
    "web": "1z-swapped-song.spec.ts: a moved song plays by the same press",
-   "phone": null
+   "phone": "SongMovedTest.aPressedSongThatWasSwappedPlaysByItsNewId"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

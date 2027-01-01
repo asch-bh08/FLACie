@@ -41,7 +41,8 @@ public static class MediaEndpoints
             var s = store.For(ctx.User);
             var t = s.FindByPath(p);
             timing?.End();
-            if (t is null) return Results.NotFound();
+            // a press that finds no song is a press too, the one that most needs its line (4w9)
+            if (t is null) { timing?.Watch(ctx, app.Logger, "a song not in the library"); return Results.NotFound(); }
             timing?.Watch(ctx, app.Logger, $"{t.Artist} - {t.Title}");
             var silent = early && none is "1";
             if (silent && (t.Source != TrackSource.Jellyfin || heads.HasOrReads(s.Id, t.Path))) return Results.NoContent();

@@ -8,12 +8,13 @@
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "Album page at 1440, 390 and 320 with a song playing: bars, colour and name whole",
-   "phone": null
+   "phone": "PhoneFitTest, every size from 320x569 with doubled text to a tablet on its side, green 31 Dec 19:55: songs, album, playlist, liked, queue"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "Looked at in pictures at three sizes while a song played, 31 Dec",
    "phone": "Looked at on the test phone with a real song playing, 31 Dec"
   }
- ]
+ ],
+ "done": true
 }

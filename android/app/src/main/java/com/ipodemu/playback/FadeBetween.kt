@@ -18,7 +18,7 @@ object FadeBetween {
         if (cur == null || next == null) return false
         if (norm(cur.album).isEmpty() || norm(cur.album) != norm(next.album)) return false
         if (norm(cur.albumArtist.ifBlank { cur.artist }) != norm(next.albumArtist.ifBlank { next.artist })) return false
-        return if (cur.trackNo > 0 && next.trackNo > 0) (next.discNo == cur.discNo && next.trackNo == cur.trackNo + 1) || (next.discNo == cur.discNo + 1 && next.trackNo == 1)
+        return if (cur.trackNo > 0 && next.trackNo > 0) (next.disc == cur.disc && next.trackNo == cur.trackNo + 1) || (next.disc == cur.disc + 1 && next.trackNo == 1)
         else true   // no track numbers: songs of one album that are adjacent in the queue are taken as a sequence
     }
 

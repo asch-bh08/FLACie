@@ -37,16 +37,16 @@ test('a station: the dial, its names, the top line, one row of parts, the sides 
   };
   for (const w of [1900, 1440, 1250, 1100, 1024]) await look(w);
   await look(1900); await shot(page, 'simple-station');
-  // a song's cover over the station's logo: nothing of the logo round its corners (5c2). The cover here is plain black, the logo plain blue
+  // a song's cover over the station's logo: nothing of the logo round its corners (5c2). The cover here is plain black, the logo plain blue; the song on air's own cover is out of the way, in the mock that one is blue too
   const corners = async (before: boolean) => {
     await page.evaluate((before) => { const c = document.querySelector('.np-s-cover')!; document.getElementById('t5c2')?.remove(); c.querySelector('.t5c2')?.remove();
-      const st = document.createElement('style'); st.id = 't5c2'; st.textContent = '.np-s-cover .station-pic > * { opacity: 0 } .np-s-cover .station-pic { background: #00f !important }' + (before ? ' .np-s-cover .np-station { clip-path: none !important }' : ''); document.head.append(st);
+      const st = document.createElement('style'); st.id = 't5c2'; st.textContent = '.np-s-cover .station-pic > * { opacity: 0 } .np-s-cover .station-pic { background: #00f !important } .np-s-cover .np-onair:not(.t5c2) { display: none !important }' + (before ? ' .np-s-cover .np-station { clip-path: none !important }' : ''); document.head.append(st);
       const o = document.createElement('span'); o.className = 'np-cover np-onair t5c2'; o.innerHTML = '<i style="position:absolute;inset:0;background:#000;border-radius:inherit"></i>'; c.append(o); }, before);
     await page.waitForTimeout(300); const b = await box(page, '.np-s-cover');
     const png = (await page.screenshot({ clip: { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4 } })).toString('base64');
     return page.evaluate(async (d) => { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d')!; g.drawImage(i, 0, 0); const p = g.getImageData(0, 0, i.width, i.height).data; let n = 0; for (let k = 0; k < p.length; k += 4) if (p[k + 2] > p[k] + 45 && p[k + 2] > p[k + 1] + 45) n++; return n; }, png);
   };
-  expect(await corners(true), 'without the repair it shows').toBeGreaterThan(10); await expect.poll(() => corners(false), { message: 'no logo round the cover', timeout: 8_000 }).toBe(0);   // (again when the station's next song drew the cover anew and took the test's black one with it: then all of it is blue)
+  expect(await corners(true), 'without the repair it shows').toBeGreaterThan(10); expect(await corners(false), 'no logo round the cover').toBe(0);
   await page.evaluate(() => { document.getElementById('t5c2')?.remove(); document.querySelector('.t5c2')?.remove(); });
   const f = await box(page, '.np-s-face'), r = await box(page, '.np-s-rest'), q = await box(page, '.np-s-queue');
   await page.locator('.np-s-swap').click(); await page.waitForTimeout(500);

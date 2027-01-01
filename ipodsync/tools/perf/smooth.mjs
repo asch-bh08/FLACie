@@ -1,7 +1,7 @@
 // How smooth the website moves on a PC (4n4): Now Playing opening and closing, page to page, a menu, a long list. Reads the browser's own trace.
 //   node smooth.mjs --after <publish dir> [--before <publish dir>] [--size 1440x900 | 390x844 | 820x1180] [--rounds 3] [--only "Now Playing" or "stands|dial"] [--shots <dir>] [--top] [--out file.json] [--browser msedge]
 //   --browser msedge: in Edge, whose engine (WebView2) the Windows app shows its pages in
-// The builds take turns, a browser each, never two at once. Local mock server only. About a minute for one build and one round, twice that on a busy PC.
+// The builds take turns, a browser each, never two at once. On a small PC a round also waits for a web test that runs, and the next web test for the round (1 Jan: beside one a round took twice as long). Local mock server only. About a minute for one build and one round, twice that on a busy PC.
 //   late      frames the screen should have had while something moved and did not get (the compositor's own count, "cc" in the trace)
 //   longest   the longest time between two pictures on the screen while something was to move (0: no frame was late)
 //   script, style, layout, paint   ms the page's own thread worked (its processor time, so another program on the PC adds nothing); gpu: ms the graphics card's process worked; busy: the longest single piece of work of the page's thread; pc: how busy the whole PC was, %
@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from '../loadtest/require-mock.mjs';
+import { takeTurn } from '../../../squad/board/lib.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('after')]].filter(([, d]) => d)), ROUNDS = +arg('rounds', 3), ONLY = arg('only', ''), SHOTS = arg('shots', ''), RULES = process.argv.includes('--rules'), TOP = RULES || process.argv.includes('--top'), OUT = arg('out', ''), ITEMS = +arg('items', 13000);
 const [W, H] = arg('size', '1440x900').split('x').map(Number), SMALL = W < 1100;   // (a phone's or tablet's screen: its own dots, and a finger)
@@ -123,7 +124,7 @@ async function build(which, i) {
   };
 }
 const names = Object.keys(DIRS), b = {}; for (const [i, w] of names.entries()) b[w] = await build(w, i);
-for (let i = 0; i < ROUNDS; i++) for (const w of i % 2 ? [...names].reverse() : names) { const t = Date.now(); try { await b[w](i); } catch (e) { console.log(`  ${w} round ${i + 1}: ${String(e.message).split('\n').slice(0, 3).join(' ')}`); } console.log(`${w} round ${i + 1}: ${Math.round((Date.now() - t) / 1000)} s`); }
+for (let i = 0; i < ROUNDS; i++) for (const w of i % 2 ? [...names].reverse() : names) { const t = Date.now(); try { await takeTurn(() => b[w](i), { say: () => { } }); } catch (e) { console.log(`  ${w} round ${i + 1}: ${String(e.message).split('\n').slice(0, 3).join(' ')}`); } console.log(`${w} round ${i + 1}: ${Math.round((Date.now() - t) / 1000)} s`); }
 const f = (v) => v >= 10 ? Math.round(v) : +v.toFixed(1), c = (a) => a ? `${f(median(a))} (${f(Math.min(...a))}..${f(Math.max(...a))})` : '-', COLS = ['late', 'shown', 'longest', 'script', 'style', 'layout', 'paint', 'gpu', 'busy', 'pc'];
 console.log(`${W}x${H}, ${ROUNDS} rounds, middle (lowest..highest)\n| scene | build | ${COLS.join(' | ')} |`);
 for (const [n, r] of Object.entries(got)) for (const w of names) if (r[w]) console.log(`| ${n} | ${w} | ${COLS.map((k) => c(r[w][k])).join(' | ')} |`);

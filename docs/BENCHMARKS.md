@@ -577,7 +577,10 @@ look at some 3,000 elements again at every change, now some 300. Middle (lowest.
 | Now Playing, playing | 67 (32..102) | 38 (34..42) | 0 | 0 |
 
 The work is a third to a half, which is certain; fewer late frames are likely for the menu, and not shown for scrolling Songs. CostlyCssTests now refuses a rule of this kind.
-The phone app's moves beside b149.125 on GitHub's emulator, same day: both motion walks 16 passed.
+The phone app's moves beside b149.125 on GitHub's emulator, same day: both motion walks 16 passed. The player's walk run again: 15 of 16, Up next flung 13.8 ms a frame in the
+middle against 8.9 (at most 13.1); between the two runs only the Library's playlist card changed, so it swings, and the next round has to say.
+Scrolling Home at 390x844, 5 rounds, PC at about 74 % with other work: styling 421 (375..529) ms without, 416 (284..550) with; late frames 29 (23..40) and 39 (23..42). No difference shown: the rule did not cost anything there.
+Page to page (Home, Library, Albums, an album; 3 rounds) shows no certain gain either, and at 1440x900 the rule does not apply.
 
 ### The site opening with the last Home kept in the browser: dropped (4l1, 1 Jan)
 `tap-speed.mjs --only opened`, mock library of 13,000 songs, HS-1 otherwise idle, both builds of today's code by turns, 80 ms and 10 Mbit, 20 openings each. Middle (lowest to highest), ms.

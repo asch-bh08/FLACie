@@ -3,7 +3,7 @@
   {
    "name": "Understands free speech and does it with the app's own features",
    "web": "1 Jan: 4q8-dj-free-speech.spec passed at 390 and 1366 px: a story around a request plays the artist, pause and name in one sentence, carry on and like",
-   "phone": null
+   "phone": "1 Jan, dj-android.mjs at GitHub (run 53208147195): a request put right in one breath plays the song meant; next and pause from one sentence, 0.4 to 0.8 s"
   },
   {
    "name": "Knows what plays, the queue, the open page, the talk so far and what was turned down",
@@ -13,7 +13,7 @@
   {
    "name": "Asks once when unsure, does several things from one sentence, says only what it did, can undo",
    "web": "1 Jan: 4q8-dj-free-speech.spec, 390 and 1366 px, one talk: asks which playlist once, makes it on the answer, undo removes it again; pause and name from one sentence",
-   "phone": null
+   "phone": "1 Jan, dj-android.mjs (run 53208147195): asks once which playlist, makes it with the song (account and Jellyfin), undo takes it back"
   },
   {
    "name": "Plain commands at once, first words within a second, 95 of 100 spoken requests right",

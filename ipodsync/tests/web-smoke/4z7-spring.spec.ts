@@ -17,6 +17,7 @@ async function play(page: Page) {
   await page.goto('/songs'); await page.waitForTimeout(1500);
   await page.locator('.track-main').first().click();
   await expect(page.locator('.player .bar')).toBeVisible({ timeout: 20_000 });
+  await page.locator('.player').evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished.catch(() => { }))));   // (it slides in: a place read on the way is not where it stays)
 }
 /** How far it has moved sideways, px. */
 const moved = (l: Locator) => l.evaluate((e) => parseFloat(getComputedStyle(e).translate) || 0);

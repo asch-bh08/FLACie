@@ -14,6 +14,8 @@ public interface ITapToEar
     /// <summary>url: the exact upload (a SoundCloud remix), else the song is looked up by name. ct: an ask ahead whose row scrolled away (the
     /// look-up stops when nobody else waits on it).</summary>
     Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs, string url = "", CancellationToken ct = default);
+    /// <summary>What this server is really sending of the stream [t] (5c7): answers once that is known and is not [shown] any more, so asking again with the last answer follows it.</summary>
+    Task<StreamFacts> Sending(UserSession s, Track t, StreamFacts? shown, CancellationToken ct);
     /// <summary>Mid-song swap: ms to add to the stream's position for the same moment in [file], and the loudness match; null for no swap (another version).</summary>
     Task<(long OffsetMs, double Gain)?> Align(UserSession s, string artist, string title, long durationMs, Track file, double streamAtSec, string url = "");
 }

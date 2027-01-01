@@ -164,6 +164,31 @@ internal fun audioInfo(app: com.ipodemu.App, t: Track): AudioInfo {
     return buildAudioInfo(AudioFacts.of(t), ext, dec, live.sampleRate, live.channels, t.size, t.durationMs)
 }
 
+/** What is really being streamed of [t] ([com.ipodemu.library.TapToEar.facts]); "" while the player has not read the stream yet. The player's tracks belong to its current item, unlike
+ *  the renderer's format, which is the next song's while that one is read ahead. */
+@OptIn(UnstableApi::class)
+internal fun streamed(app: com.ipodemu.App, t: Track): String {
+    val exo = app.player.exo; val item = exo.currentMediaItem?.localConfiguration
+    if ((item?.tag as? Track)?.path != t.path) return ""
+    val group = exo.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return ""
+    val f = (0 until group.length).firstOrNull { group.isTrackSelected(it) }?.let(group::getTrackFormat) ?: return ""
+    val uri = item!!.uri
+    val bytes = try {
+        if (uri.scheme == "file") java.io.File(uri.path ?: "").length()
+        else if (!com.ipodemu.playback.StreamSupport.cacheable(uri)) 0
+        else androidx.media3.datasource.cache.ContentMetadata.getContentLength(com.ipodemu.playback.StreamSupport.cache(app).getContentMetadata(item.customCacheKey ?: uri.toString()))
+    } catch (_: Exception) { 0L }
+    return com.ipodemu.library.TapToEar.facts(f.sampleMimeType, f.averageBitrate, bytes, exo.duration)
+}
+
+/** [streamed] while it is on the screen: it comes once the stream is being read, and its size a moment later. */
+@androidx.compose.runtime.Composable
+internal fun rememberStreamed(app: com.ipodemu.App, t: Track): String {
+    var said by remember(t.path) { mutableStateOf(streamed(app, t)) }
+    SeenEffect(t.path) { while (true) { streamed(app, t).let { if (it.isNotEmpty()) said = it }; kotlinx.coroutines.delay(400) } }
+    return said
+}
+
 /** The song's tags from Jellyfin (null until they are in, or when it has none): asked once per song while Song info shows it. */
 @Composable
 internal fun rememberSongTags(t: Track): com.ipodemu.library.SongTags? {

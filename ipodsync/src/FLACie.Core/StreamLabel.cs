@@ -1,8 +1,21 @@
 namespace FLACie.Core;
 
+/// <summary>The codec and the rate (kbps, 0 = not known) of a song as it is being streamed.</summary>
+public sealed record StreamFacts(string Codec, int Kbps)
+{
+    /// <summary>What an answer really carries: the codec from its own type ([promised] names it only where the type fits it), the rate measured from its whole size and
+    /// length (0 while either is not known: the finder's number is the highest rate of the song, or a guess).</summary>
+    public static StreamFacts Of(string? type, string promised, long bytes, long ms)
+    {
+        var t = (type ?? "").ToLowerInvariant(); var p = MediaInfo.PlainFormat(promised, "");
+        var codec = t.Contains("mpeg") ? "MP3" : t.Contains("flac") ? "FLAC" : t.Contains("wav") ? "WAV" : t.Contains("webm") || t.Contains("ogg") ? p is "OPUS" or "OGG" ? p : "" : t.Contains("mp4") || t.Contains("aac") ? p is "ALAC" or "OPUS" or "FLAC" ? p : "AAC" : p;
+        return new(codec, bytes > 0 && ms > 0 ? (int)Math.Round(bytes * 8.0 / ms) : 0);
+    }
+}
+
 /// <summary>
-/// Tap-to-ear's live badge on the web: a stream song's path is its /api/stream address, which also carries what FLACie Web found
-/// (src, fmt, kbps), so Now Playing names the real stream: "Streaming AAC 131 kbps".
+/// Tap-to-ear's live badge on the web: a stream song's path is its /api/stream address. Now Playing names the real stream, as the server sent it:
+/// "Streaming AAC 131 kbps" (the address's own fmt and kbps are what the finder promised, so they are never shown as fact; 5c7).
 /// </summary>
 public static class StreamLabel
 {
@@ -22,11 +35,11 @@ public static class StreamLabel
     static string Format(System.Collections.Specialized.NameValueCollection q) =>
         string.Join(" ", new[] { q["fmt"] ?? "", int.TryParse(q["kbps"], out var k) && k > 0 ? k + "k" : "" }.Where(x => x.Length > 0));
 
-    /// <summary>What Now Playing says after "Streaming": the codec and the rate really being streamed ("AAC 131 kbps"), or nothing while neither is known (5c7).</summary>
-    public static string Facts(Track t, MediaInfo? file)
+    /// <summary>What Now Playing says after "Streaming": the codec and the rate really being streamed ("AAC 131 kbps"), or nothing while neither is known (5c7).
+    /// [sent]: what the server is sending of a stream. [file]: a song just downloaded plays as the file it is, once that was read (its name's ending is no fact).</summary>
+    public static string Facts(Track t, MediaInfo? file, StreamFacts? sent = null)
     {
-        var q = IsStream(t) ? System.Web.HttpUtility.ParseQueryString(t.Path[Prefix.Length..]) : null;
-        var (codec, kbps) = q is null ? (file?.Format ?? "", file?.BitrateKbps ?? 0) : (q["fmt"] ?? "", int.TryParse(q["kbps"], out var k) ? k : 0);
+        var (codec, kbps) = IsStream(t) ? (sent?.Codec ?? "", sent?.Kbps ?? 0) : file is { Known: true } ? (file.Format, file.BitrateKbps) : ("", 0);
         return string.Join(" ", new[] { codec, kbps > 0 ? kbps + " kbps" : "" }.Where(x => x.Length > 0));
     }
 }

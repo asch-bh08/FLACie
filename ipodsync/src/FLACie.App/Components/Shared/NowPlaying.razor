@@ -598,7 +598,7 @@
                                 var fi = shownInfo is { Format.Length: > 0 } ? shownInfo : null; var away = t.Source == TrackSource.Cloud; var from = away ? "Streaming" : "Playing from " + SourceLabel.Short(t.Source);
                                 if (away || fi is not null || t.Source == TrackSource.Jellyfin)
                                 {
-                                    <span class="badge ls-chip two @(away ? "cloud" : "fmt") @(away ? "" : fi is { HiRes: true } ? "hires" : fi is { Lossless: true } ? "lossless" : "")"><i class="s-lb-i ls-from @(away ? "cloud" : t.Source == TrackSource.Jellyfin ? "jf" : "nas")" role="img" aria-label="@from" title="@from"></i>@if (away) { <span class="ls-chip-main">Streaming</span> @if (StreamLabel.Facts(t, fi) is { Length: > 0 } sf) { <span class="ls-chip-dim">@sf</span> } } else if (fi is not null) { <span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span> @if (fi.Sampling.Length > 0) { <span class="ls-chip-dim">@fi.Sampling</span> } }</span>
+                                    <span class="badge ls-chip two @(away ? "cloud" : "fmt") @(away ? "" : fi is { HiRes: true } ? "hires" : fi is { Lossless: true } ? "lossless" : "")"><i class="s-lb-i ls-from @(away ? "cloud" : t.Source == TrackSource.Jellyfin ? "jf" : "nas")" role="img" aria-label="@from" title="@from"></i>@if (away) { <span class="ls-chip-main">Streaming</span> @if (StreamLabel.Facts(t, fi, shownSent) is { Length: > 0 } sf) { <span class="ls-chip-dim">@sf</span> } } else if (fi is not null) { <span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span> @if (fi.Sampling.Length > 0) { <span class="ls-chip-dim">@fi.Sampling</span> } }</span>
                                 }
     }</text>;
 
@@ -998,6 +998,14 @@
     string NextWord => station is not { } s ? "Next" : s.People.Count <= 1 ? "Skip for this station" : "Ask to skip";
     Lyrics? lyrics; bool lyricsLoading; string? lyricsFor;
     MediaInfo? info; bool infoLoading; string? infoFor;
+    // what the server is really sending of a streamed song (5c7); nothing until its first bytes are on their way
+    StreamFacts? sent; StreamFacts? shownSent => Player.Current is { } cur && infoFor == cur.Path ? sent : null;
+    async Task FollowStream(Track t, CancellationToken ct)
+    {
+        if (Services.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
+        try { while (true) { var f = await tap.Sending(Session, t, sent, ct); await InvokeAsync(() => { if (!ct.IsCancellationRequested) { sent = f; StateHasChanged(); } }); ct.ThrowIfCancellationRequested(); } }
+        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException) { }
+    }
     MediaInfo? shownInfo => Player.Current is { } cur && infoFor == cur.Path ? info : null;
     string? lyricsPushed;
 
@@ -1110,7 +1118,8 @@
         // the song before this one is no longer wanted: its read is cancelled (a request still queued at the gate never reaches Jellyfin)
         infoCts?.Cancel();
         var cts = infoCts = new CancellationTokenSource(); var ct = cts.Token;
-        infoFor = t.Path; infoLoading = true; info = null;
+        infoFor = t.Path; infoLoading = true; info = null; sent = null;
+        if (StreamLabel.IsStream(t)) _ = FollowStream(t, ct);
         await InvokeAsync(StateHasChanged);
         try
         {

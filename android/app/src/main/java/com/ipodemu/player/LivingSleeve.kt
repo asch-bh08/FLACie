@@ -754,7 +754,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                     val away = t.source == com.ipodemu.library.TrackSource.CLOUD
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
                     val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else InkDim
-                    if (away) SleeveLabel("cloud", "Streaming", com.ipodemu.library.TapToEar.facts(t, ai.codec, ai.kbps), q)
+                    if (away) SleeveLabel("cloud", "Streaming", rememberStreamed(app, t), q)
                     else if (main.isNotEmpty() || t.source == com.ipodemu.library.TrackSource.JELLYFIN)
                         SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q)
                 }

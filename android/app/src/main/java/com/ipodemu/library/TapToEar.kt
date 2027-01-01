@@ -27,8 +27,21 @@ object TapToEar {
     fun remember(t: Track, i: Info) { infos[t.path] = i }
     fun known(t: Track): Info? = infos[t.path]
 
-    /** What Now Playing says after "Streaming": the codec and the rate really being streamed ("AAC 131 kbps"), "" while neither is known (5c7; the web's StreamLabel.Facts). */
-    fun facts(t: Track, codec: String = "", kbps: Int = 0): String { val i = infos[t.path]; return listOf(i?.format ?: codec, (i?.kbps ?: kbps).let { if (it > 0) "$it kbps" else "" }).filter { it.isNotBlank() }.joinToString(" ") }
+    /**
+     * What Now Playing says after "Streaming": the codec and the rate really being streamed ("AAC 131 kbps"), "" while neither is known (5c7; the web's StreamLabel.Facts).
+     * [mime]: the sound the player found in the stream. The rate is measured from the stream's whole size and length; while the size is not known, the average the stream itself
+     * names ([averageBps]). What FLACie Web's finder said ([known]) is a promise and never shown here: its number is the song's highest rate, or a guess.
+     */
+    fun facts(mime: String?, averageBps: Int, bytes: Long, durationMs: Long): String {
+        val m = (mime ?: "").lowercase()
+        val codec = when {
+            m.isEmpty() -> return ""
+            "flac" in m -> "FLAC"; "alac" in m -> "ALAC"; "mp4a" in m || "aac" in m -> "AAC"; "mpeg" in m -> "MP3"
+            "opus" in m -> "OPUS"; "vorbis" in m -> "OGG"; "raw" in m || "wav" in m -> "WAV"; else -> ""
+        }
+        val kbps = if (bytes > 0 && durationMs > 0) Math.round(bytes * 8.0 / durationMs).toInt() else if (averageBps > 0) Math.round(averageBps / 1000.0).toInt() else 0
+        return listOf(codec, if (kbps > 0) "$kbps kbps" else "").filter { it.isNotEmpty() }.joinToString(" ")
+    }
 
     /** "AAC 131k", or nothing when it is not known (the web's StreamLabel.Quality). */
     fun quality(i: Info): String = formatOf(i) ?: ""

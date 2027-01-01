@@ -2,6 +2,7 @@
 //   node real-frames.mjs --apps app.flacie,app.flacie.trial [--serial <adb serial>] [--times 6] [--only "player|menu|list|page|account"] [--compile] [--out file.json]
 // Both must be signed in, with a song in the player. Nothing is played: make the phone silent first (phone-quiet.sh). About a minute for two builds and one kind of move.
 //   --at "Lyrics:211,2887;More:1228,2887": Now Playing stays open and each of these places on it is pressed, then closed with Back (the places: uiautomator dump, in pixels).
+//   --playing: play is pressed first and the song has to run on, before and after the moves (without it the song stands still: the app is started anew).
 //   --compile: after installing a build, once: both are made ready the same way, or the older one wins by having been used more (half a minute).
 //   press    ms from the finger to the first picture of the move          span   ms from the finger to the last one
 //   late     share of pictures that missed their turn on the screen       worst  ms of the slowest one
@@ -34,6 +35,7 @@ function move(app, press, wait = 1.1) {
   if (!f.length) return null; f.sort((a, b) => a.end - b.end);
   return { press: f[0].end - t, span: f.at(-1).end - t, late: 100 * f.filter((x) => x.late).length / f.length, worst: Math.max(...f.map((x) => x.whole)), work: q(f.map((x) => x.work), .5), work90: q(f.map((x) => x.work), .9), frames: f.length };
 }
+const PLAYING = process.argv.includes('--playing');
 const got = {}, tap = (n) => `input tap ${n.x} ${n.y}`, BACK = 'input keyevent KEYCODE_BACK';
 function each(app, name, press, undo, undoName, wait) {
   for (let i = 0; i <= TIMES; i++) for (const [n, p] of [[name, press], [undoName, undo]]) {   // (the first time makes the code warm: not counted)
@@ -44,6 +46,7 @@ function each(app, name, press, undo, undoName, wait) {
 for (const s of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) { const v = sh(`settings get global ${s}`).trim(); if (v !== '1' && v !== '1.0' && v !== 'null') console.log(`NOTE ${s} is ${v}, not 1`); }
 for (const app of APPS) {
   sh(`am force-stop ${app}; ${process.argv.includes('--compile') ? `cmd package compile -m speed -f ${app} >/dev/null; ` : ''}am start -W -n ${app}/com.ipodemu.ui.MainActivity >/dev/null; sleep 4`);
+  if (PLAYING) { const at = () => +(/state=PLAYING\(3\), position=(\d+)/.exec(sh('dumpsys media_session'))?.[1] ?? -1); sh(`${tap(find(/^Play$/, H * .8))}; sleep 5`); const a = at(); sh('sleep 2'); if (a < 0 || at() <= a) throw new Error(`${app}: no song plays`); }
   if (arg('at')) {
     sh(`input tap ${W * .3 | 0} ${find(/Open Now Playing$/).y}; sleep 1.5`);
     for (const a of arg('at').split(';')) { const [, n, x, y] = /^(.+):(\d+),(\d+)$/.exec(a); each(app, `${n} opens`, `input tap ${x} ${y}`, BACK, `${n} closes`, .9); }
@@ -60,6 +63,7 @@ for (const app of APPS) {
     if (ONLY.test('menu')) each(app, "a song's menu opens", tap(find(/^More (options )?for /, H * .3, H * .75)), BACK, "a song's menu closes");
     if (ONLY.test('list')) each(app, 'a playlist flung', `input swipe ${W >> 1} ${H * .75 | 0} ${W >> 1} ${H * .3 | 0} 120`, '', '', 1.6);
   }
+  if (PLAYING && !/state=PLAYING\(3\)/.test(sh('dumpsys media_session'))) throw new Error(`${app}: the song stopped on the way`);
   sh(`am force-stop ${app}`);
 }
 const n = (l, k) => { const v = l.map((x) => x[k]); return `${q(v, .5).toFixed(k.startsWith('work') ? 1 : 0)} (${Math.min(...v).toFixed(0)}..${Math.max(...v).toFixed(0)})`; };

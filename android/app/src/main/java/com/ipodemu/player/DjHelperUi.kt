@@ -213,6 +213,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
 
     // the dimmed page and the light (it lets every touch through: the lit button is pressed as it is)
     val k by animateFloatAsState(if (spot != null) 1f else 0f, tween(400), label = "dim")
+    val dimmed by remember { androidx.compose.runtime.derivedStateOf { k > 0f } }   // (k itself is read only where it is drawn, 4t4)
     val x = remember { Animatable(0f) }; val y = remember { Animatable(0f) }; val w = remember { Animatable(0f) }; val h = remember { Animatable(0f) }
     LaunchedEffect(target) {
         val to = target ?: return@LaunchedEffect
@@ -223,7 +224,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     }
     val pad = with(LocalDensity.current) { 8.dp.toPx() }
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() })
-    if (k > 0f) Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = k }) {
+    if (dimmed) Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = k }) {
         drawRect(Color(0xA0000000))
         if (target != null) {
             val tl = Offset(x.value - pad, y.value - pad); val sz = Size(w.value + pad * 2, h.value + pad * 2)
@@ -235,10 +236,10 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
         val density = LocalDensity.current
         // the label: under the lit button, or over it near the bottom; in the middle when the button isn't on this screen
         // where the light is, for TalkBack (and the emulator test): "Shown here: New playlist", over the lit button; it takes no touches
-        target?.let { t -> if (k > 0f && label != null) with(density) {
+        target?.let { t -> if (dimmed && label != null) with(density) {
             Box(Modifier.offset { IntOffset(t.left.toInt(), t.top.toInt()) }.size(t.width.toDp(), t.height.toDp()).semantics { contentDescription = "Shown here: $label" })
         } }
-        if (k > 0f && label != null) {
+        if (dimmed && label != null) {
             val t = target
             val m = Modifier.graphicsLayer { alpha = k }.widthIn(max = 260.dp).clip(RoundedCornerShape(12.dp)).background(sc.accent).padding(horizontal = 12.dp, vertical = 8.dp)
             if (t == null) Box(Modifier.align(Alignment.Center)) { KitTxt(label!!, KitStyle.SMALL, ipod = 15f, weight = FontWeight.Bold, color = Color.White, modifier = m, maxLines = 3) }

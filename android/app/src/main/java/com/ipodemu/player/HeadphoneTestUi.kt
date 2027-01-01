@@ -409,7 +409,8 @@ fun HeadphoneTestScreen() {
         }
         // the dimmed page (over the top bar too): a tap beside the sheet ends the check without an answer
         val shade by animateFloatAsState(if (checking != null) 1f else 0f, tween(if (Tweaks.motion) KitTokens.MOTION_OPEN_MS else 0), label = "shade")
-        if (shade > 0f) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .6f * shade), Offset(-size.width, -size.height), Size(size.width * 3, size.height * 2)) }
+        val shaded by remember { androidx.compose.runtime.derivedStateOf { shade > 0f } }   // (the shade itself is read only where it is drawn, 4t4)
+        if (shaded) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .6f * shade), Offset(-size.width, -size.height), Size(size.width * 3, size.height * 2)) }
             .then(if (checking != null) Modifier.pointerInput(Unit) { detectTapGestures { stopAll() } } else Modifier))
         if (checking != null) BackHandler { stopAll() }
         Box(Modifier.align(Alignment.BottomCenter).widthIn(max = 776.dp).fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.BottomCenter) {

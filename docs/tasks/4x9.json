@@ -3,22 +3,23 @@
   {
    "name": "Measured the same way as Spotify and the difference closed",
    "web": "SleepAndSpeedTests: songs aim at the streaming level of Spotify's Loud, an unmeasured one like a usual song; passed, run 52907559349",
-   "phone": null
+   "phone": "LoudnessTest.songsPlayAtTheStreamingLevelAndAnUnmeasuredOneLikeAUsualSong"
   },
   {
    "name": "Songs stay even and never distort",
    "web": "1j-speed-sleep.spec.ts: the lift doubles a quiet tone and does not clip a full-scale one; passed, run 52904173247",
-   "phone": null
+   "phone": "LoudnessTest: extremes clamped, output never passes full volume, a quiet song gets the rest from the lift"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "none: loudness only, no page or control changed",
+   "phone": "none: loudness only, no page or control changed"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
-   "phone": null
+   "web": "none: sound only; the level is proven by tests, not listened to beside Spotify",
+   "phone": "none: sound only; the level is proven by tests, not listened to beside Spotify"
   }
- ]
+ ],
+ "done": true
 }

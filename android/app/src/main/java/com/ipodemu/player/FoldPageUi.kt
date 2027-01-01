@@ -95,7 +95,10 @@ internal fun FoldPage(
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - k() }.background(remember(sc.bottom) { Brush.verticalGradient(0f to sc.bottom.copy(alpha = .46f), .28f to Color.Transparent,
                         .54f to sc.bottom.copy(alpha = .70f), .80f to sc.bottom.copy(alpha = .93f), 1f to sc.bottom) }))
                 }
-                Box(Modifier.layoutId("title").landsName(since)) { SerifTitle(title, size = size, maxLines = 4) }
+                Box(Modifier.layoutId("title").landsName(since)) {
+                    // the web's shadow of the page's own colour behind the name: on a light cover a long name's first line could not be read (31 Dec)
+                    SerifTitle(title, size = size, maxLines = 4, shadow = remember(sc.bottom, density) { androidx.compose.ui.graphics.Shadow(sc.bottom.copy(alpha = .8f), androidx.compose.ui.geometry.Offset(0f, density.density), 10f * density.density) })
+                }
                 Column(Modifier.layoutId("under").graphicsLayer { alpha = max(0f, 1f - k() * 2.6f) }) { under() }
                 Row(Modifier.layoutId("icons")) {
                     row.forEachIndexed { i, a ->

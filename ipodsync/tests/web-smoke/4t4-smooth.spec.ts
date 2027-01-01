@@ -1,5 +1,13 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
+import { setupDone } from './setup-done';
+
+/** Home with its columns and its dial: the library read in (Home has neither without a song, and this file may be the first to ask) and the setup guide done. */
+async function home(page: Page) {
+  await signIn(page);
+  await page.goto('/songs'); await expect(page.locator('.tracks .track-main').first()).toBeVisible({ timeout: 30_000 });
+  await page.goto('/'); await setupDone(page);
+}
 
 // 4t4 (31 Dec): what made frames late on every page. The numbers are measured with tools/perf/smooth.mjs (docs/BENCHMARKS.md); here only the causes:
 // - a wheel listener on the whole page that may stop the scroll: every notch waited for the page's own thread
@@ -31,8 +39,7 @@ test('4t4: no scroll waits for the page, and the wheel still turns the volume', 
 
 test('4t4: Home\'s columns are worked out again only when something about them changed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(page);
-  await page.goto('/');
+  await home(page);
   const tri = page.locator('.home-tri').first();
   await expect(tri).toBeVisible();
   await page.waitForTimeout(4000);   // (its covers and words are in, and it was fitted to them)
@@ -102,4 +109,47 @@ test.describe('4t4: a finger', () => {
     await send('touchEnd');
     expect(await page.evaluate(() => (window as any).__holds)).toEqual([]);
   });
+});
+
+test('4t4: Home at rest asks for no frames, and its dial still turns by key, click and drag', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // how often each piece of the page's own script asks for the next frame, by the name of what is to run
+  await page.addInitScript(() => {
+    const w = window as any, was = w.requestAnimationFrame.bind(w); w.__asks = {};
+    w.requestAnimationFrame = (f: any) => { w.__asks[f.name || '?'] = (w.__asks[f.name || '?'] || 0) + 1; return was(f); };
+  });
+  await home(page);
+  const stage = page.locator('.odial-stage:visible').first(), item = stage.locator('.odial-item').first();
+  await expect(item).toBeVisible();
+  await page.waitForTimeout(4000);   // (its covers are in and it was laid out)
+  const place = () => item.evaluate((e) => (e as HTMLElement).style.transform);
+  const asks = () => page.evaluate(async () => { const w = window as any; w.__asks = {}; await new Promise((r) => setTimeout(r, 1000)); return Math.max(0, ...Object.values(w.__asks) as number[]); });
+  expect(await asks()).toBeLessThan(10);   // (it was 60)
+  const settled = async (from: string) => { await expect.poll(place).not.toBe(from); await page.waitForTimeout(1500); expect(await asks()).toBeLessThan(10); };
+  let was = await place();
+  await stage.focus(); await page.keyboard.press('ArrowRight'); await settled(was);
+  was = await place();
+  // (the one beside the chosen one: an account with two covers on its dial has no third to click, 1 Jan)
+  const n = await stage.locator('.odial-item').count(), at = Number(await stage.locator('.odial-item[aria-pressed=true]').getAttribute('data-i'));
+  await stage.locator(`.odial-item[data-i="${(at + 1) % n}"]`).click(); await settled(was);
+  was = await place();
+  const b = (await stage.boundingBox())!, y = b.y + b.height * .75;
+  await page.mouse.move(b.x + b.width / 2, y); await page.mouse.down(); for (let i = 1; i <= 10; i++) await page.mouse.move(b.x + b.width / 2 - i * 14, y); await page.mouse.up(); await settled(was);
+});
+
+test('4t4: a song\'s menu opened and closed on Home does not lay its columns out again', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await home(page);
+  const tri = page.locator('.home-tri').first();
+  await expect(tri).toBeVisible();
+  await page.waitForTimeout(4000);
+  await tri.evaluate((t) => { const w = window as any; w.__wrote = 0; new MutationObserver((l) => { w.__wrote += l.length; }).observe(t, { attributes: true, attributeFilter: ['style'] }); });
+  const stood = await tri.getAttribute('style');
+  await tri.locator('.htri-mid li.track button[aria-haspopup]:visible').first().click();
+  const menu = page.locator('.song-sheet:not(.m-ghost)').first();
+  await expect(menu).toBeVisible(); await page.waitForTimeout(700);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden(); await page.waitForTimeout(700);
+  expect(await page.evaluate(() => (window as any).__wrote)).toBe(0);   // (it was laid out five times)
+  expect(await tri.getAttribute('style')).toBe(stood);
 });

@@ -9,7 +9,7 @@ object FavoriteSync {
     data class Fav(val p: String, val t: String, val a: String, val w: Long)
     const val KEEP_REMOVALS = 1000
 
-    private fun key(f: Fav) = if (f.t.isNotBlank()) matchKey(f.t, f.a) else "p:" + f.p
+    internal fun key(f: Fav) = if (f.t.isNotBlank()) matchKey(f.t, f.a) else "p:" + f.p
 
     /** [added] in the order they came here; two devices' lists put together are in no order of their own, the times say it. */
     fun newestFirst(added: List<String>, at: Map<String, Long>): List<String> = added.asReversed().sortedByDescending { at[it] ?: 0L }

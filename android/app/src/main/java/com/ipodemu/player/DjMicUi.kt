@@ -36,7 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -232,10 +232,11 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
 
     val on = state == MicState.LISTENING
     // the pulse exists only while listening (made always, it asked for a frame 60 times a second on every mic button: owner, 16 Dec)
-    val pulse: Float = if (on) rememberInfiniteTransition(label = "mic").animateFloat(1f, 1.12f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "mic-pulse").value else 1f
+    // (read only where the button is drawn: read here, the whole button was composed again in every frame, 4t4)
+    val pulse = if (on) rememberInfiniteTransition(label = "mic").animateFloat(1f, 1.12f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "mic-pulse") else null
     // lit (without the pulse) between turns of a conversation
     val lit2 = on || conversing
-    val visual = Modifier.size(size).scale(pulse).clip(CircleShape).background(if (lit2) lit.copy(alpha = .35f) else glass)
+    val visual = Modifier.size(size).graphicsLayer { val s = pulse?.value ?: 1f; scaleX = s; scaleY = s }.clip(CircleShape).background(if (lit2) lit.copy(alpha = .35f) else glass)
         .then(if (lit2) Modifier.border(2.dp, lit, CircleShape) else Modifier).focusRing(CircleShape)
     val action = Modifier
         .lively().semantics {

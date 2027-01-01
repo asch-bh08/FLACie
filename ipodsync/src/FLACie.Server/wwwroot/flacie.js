@@ -247,7 +247,37 @@ window.flacie = (() => {
   try { const ol = localStorage.getItem("flacie.oldLooks"); if (ol) ol.split(" ").filter(Boolean).forEach(c => document.documentElement.classList.add(c)); } catch { }
   // tap-to-ear's swap: swapGain dips ~50 ms around the change, swapMatch keeps the lossless file as loud as the stream it took over from (1 again on the next song)
   let swapGain = 1, swapMatch = 1;
-  const applyVol = () => { audio.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * loudGain * xfadeGain * swapGain * swapMatch)) * duckGain; quietLift(); };
+  // Back from an ad break (4t6): the song over the adverts goes on in a second player from the moment the station is asked for until its sound has really
+  // begun, then the one fades into the other. The switch itself was the silence: the song stopped first, and the station took a request, its first sound
+  // and a cushion to be heard. [bridgeIn]: the station's share of the volume meanwhile, so the two are never both at full level.
+  let bridge = null, bridgeIn = 1;
+  const bridgeVol = () => { if (bridge) bridge.el.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * bridge.loud)) * duckGain * bridge.out; };
+  const bridgeDrop = () => {
+    const b = bridge; if (!b) return;
+    bridge = null; clearInterval(b.timer); clearTimeout(b.unused);
+    b.el.pause(); b.el.removeAttribute("src"); b.el.load();
+    if (bridgeIn !== 1) { bridgeIn = 1; applyVol(); }
+  };
+  // the song's own player is about to be given the station: heard from here on
+  const bridgeCarry = () => {
+    const b = bridge; clearTimeout(b.unused);
+    b.on = true; bridgeIn = 0; applyVol(); b.el.muted = false;
+    let at = -1, moved = 0, from = 0;
+    b.timer = setInterval(() => {
+      if (bridge !== b) return;
+      if (!from) {
+        const t = audio.currentTime;
+        const heard = isLive(audio.src) && !liveHolding && !audio.paused && !audio.muted && audio.readyState >= 3 && t > 0;
+        moved = heard && at >= 0 && t > at ? moved + 1 : heard && t === at ? moved : 0; at = heard ? t : -1;
+        if (moved < 2) return;
+        from = performance.now();
+      }
+      const k = Math.min(1, (performance.now() - from) / 400);
+      if (k === 1) { bridgeDrop(); return; }
+      b.out = Math.cos(k * Math.PI / 2); bridgeIn = Math.sin(k * Math.PI / 2); applyVol();
+    }, 40);
+  };
+  const applyVol = () => { audio.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * loudGain * xfadeGain * swapGain * swapMatch)) * duckGain * bridgeIn; bridgeVol(); quietLift(); };
   // a quiet song near full volume: what the evening-out asks for past full volume, a browser's volume can't give. That much is added before a limiter that holds the
   // peaks, as Spotify does (4x9). Not on phones: their browsers stop such sound once the screen is off. Never made before a press: it would stay silent.
   let liftFx = null;
@@ -536,7 +566,8 @@ window.flacie = (() => {
   // sound again: a reconnect still waiting to happen is called off (owner, 14 Dec: "…": one queued during a slow start
   // went ahead a moment after the station had begun, and cut it)
   audio.addEventListener("playing", () => { if (!liveHolding) liveTries = 0; livePlayed = true; liveJoined = isLive(audio.src); clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
-  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveOff = !audio.ended; liveQuietAt = 0; liveHoldOff(); livePausedAt = performance.now(); } });
+  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveOff = !audio.ended; liveQuietAt = 0; liveHoldOff(); livePausedAt = performance.now(); }
+    if (bridge && (!bridge.on || isLive(audio.src) && liveOff)) bridgeDrop(); });
   audio.addEventListener("play", () => {
     liveOff = false;
     if (isLive(audio.src) && livePausedAt && performance.now() - livePausedAt > 1500) { livePausedAt = 0; liveTries = 0; liveReconnect("resume"); }
@@ -850,6 +881,7 @@ window.flacie = (() => {
   };
   onPlaybackGraph = () => { if ((twin || (actx && actx !== toneCtx)) && !(toneCtx && vizRate > toneCtx.sampleRate + 1)) closeGraph(); };
   const dropTwinNext = () => { if (twinNext) { try { twinNext.pause(); if (twinNext._node) twinNext._node.disconnect(); twinNext.removeAttribute("src"); twinNext.load(); } catch { } twinNext = null; } };
+  window.__flacieTwinNext = () => !!twinNext && twinNext.readyState >= 3;   // (for its test: the next copy is there and can play)
   // a copy plugged into the graphs (an audio element can be plugged in only once, so its plug is kept on the element)
   const plugIn = (el) => { const n = actx.createMediaElementSource(el); n.connect(bus); el._node = n; return el; };
   // the graph started late on each new song (owner, 12 Nov: "…"): its copy only began downloading when the song
@@ -1829,7 +1861,7 @@ window.flacie = (() => {
   let outside = null, pendingLoad = 0, pendingPlay = false, lastLoadAt = -1e9;
   // Play or Pause pressed while a song of a burst of skips waits to load: kept for when it does. The player is silent during the wait, so Pause was taken
   // for Play and the music went on (22 Dec, found by 1l-ratings)
-  const pendingSet = (on) => { if (!pendingLoad) return false; pendingPlay = on; send("OnState", on); return true; };
+  const pendingSet = (on) => { if (!pendingLoad) return false; pendingPlay = on; if (!on) bridgeDrop(); send("OnState", on); return true; };
   // Pause pressed just as a song ends: until the server has sent the next one the player is stopped, so Pause was taken for Play and the next song played
   // on (23 Dec, behind a red 1z-viz-no-info). It is kept for the song that comes. True = it was pressed in that gap; pressed again, it plays after all
   let endedAt = 0, stopNext = false;
@@ -2037,6 +2069,7 @@ window.flacie = (() => {
         pendingLoad = 0;
         livePlayed = false; liveHoldOff(); livePos = 0; liveCame = 0; liveJoined = false; clearTimeout(liveTimer); liveTimer = 0; liveTries = 0;
         liveOff = !pendingPlay; brokeAt = 0;
+        if (!pendingPlay) bridgeDrop();
         audio.src = url;
         liveConnectAt = isLive(url) ? performance.now() : 0;
         autoplay = pendingPlay;
@@ -2053,6 +2086,7 @@ window.flacie = (() => {
       const now = performance.now(), gap = now - lastLoadAt, burst = gap < 500;
       lastLoadAt = now;
       if (pendingLoad) { clearTimeout(pendingLoad); pendingLoad = 0; }
+      if (bridge) { if (autoplay && isLive(url) && !bridge.on) bridgeCarry(); else bridgeDrop(); }
       if (burst) { audio.pause(); audio.removeAttribute("src"); audio.load(); pendingLoad = setTimeout(open, Math.min(800, Math.max(150, gap * 1.6))); } else onceStarted(url, open);
       nextFor = nextUrl || "";   // the graphs load their copy of it once this song's copy is in place (syncTwin)
       prefetch(nextUrl);   // after the new source is set (or the old one cleared): "can play" then means this song
@@ -3157,7 +3191,7 @@ window.flacie = (() => {
     // the Now Playing page you were on, given back only where the screen is wider than a phone (owner, 15 Dec, queue 1p8: "…"): a folded phone opens on the cover as before
     npTabBack() { try { return Math.min(innerWidth, screen.width || innerWidth) >= 600 ? localStorage.getItem("flacie.nptab") : null; } catch { return null; } },
     ready() { return !leaving && audio.readyState >= 3; },
-    pause() { left(); endedAt = 0; stopNext = false; pendingSet(false); audio.pause(); },   // (from the server at the end of the queue: nothing more comes, Play is Play again)
+    pause() { left(); endedAt = 0; stopNext = false; pendingSet(false); audio.pause(); bridgeDrop(); },   // (from the server at the end of the queue: nothing more comes, Play is Play again)
     // the Search page with nothing typed: the cursor in the search bar (not on a phone, where the keyboard would cover the page at once)
     focusSearch() { if (matchMedia("(pointer: fine)").matches) document.querySelector(".top-search input")?.focus(); },
     playing() { return !audio.paused; },
@@ -3175,6 +3209,28 @@ window.flacie = (() => {
     },
     // "Make a version": the song playing turns into one of the styles, or back (null)
     version(id) { return setVersion(id); },
+    // the song playing is made ready to go on by itself while the station comes back (bridgeCarry, at the next load). False: it can't here, and the station is
+    // simply gone back to. Not on an iPhone or iPad: no second player may start there without a press, and a page can't set its volume.
+    async songGoesOn() {
+      if (ios || audio.paused || !audio.src || isLive(audio.src)) return false;
+      bridgeDrop();
+      const el = new Audio(), src = audio.src, b = bridge = { el, on: false, out: 1, loud: loudGain * swapMatch, timer: 0, unused: 0 };
+      el.muted = true; el.loop = true; el.preload = "auto";   // (loop: a station that stays away leaves no silence either)
+      const until = performance.now() + 4000;
+      const told = (name, go) => new Promise((ok, no) => { const t = setTimeout(() => no(name), Math.max(0, until - performance.now())); el.addEventListener(name, () => { clearTimeout(t); ok(); }, { once: true }); el.addEventListener("error", () => { clearTimeout(t); no("error"); }, { once: true }); go(); });
+      const same = () => bridge === b && audio.src === src && !audio.paused;
+      try {
+        await told("loadedmetadata", () => { el.src = src; });
+        await told("seeked", () => { el.currentTime = audio.currentTime + 0.1; });
+        await el.play();
+        if (el.readyState < 3) await told("canplay", () => { });
+        // (the seek and the start took a moment: once more, now that its sound is at hand)
+        if (same() && Math.abs(el.currentTime - audio.currentTime) > 0.08) await told("seeked", () => { el.currentTime = audio.currentTime + 0.03; });
+        if (!same() || el.readyState < 3) throw 0;
+        b.unused = setTimeout(() => { if (bridge === b && !b.on) bridgeDrop(); }, 5000);
+        return true;
+      } catch { if (bridge === b) bridgeDrop(); else { el.pause(); el.removeAttribute("src"); el.load(); } return false; }
+    },
     // on to [at] seconds with a short dip over the join (an ad break's song made shorter: a whole number of bars is left out, so the beat runs on)
     cutTo(at) {
       duckTo(0, 160);
@@ -4104,7 +4160,7 @@ addEventListener("dragstart", (e) => {
     for (const el of d.items) { el.style.width = d.cd + "px"; el.style.height = d.cd + "px"; }
     d.stage.style.setProperty("--odial-s", d.S + "px");
     d.stage.style.setProperty("--odial-top", y0.toFixed(1) + "px");
-    d.dirty = true;
+    d.dirty = true; start();
   }
   // (fuller than a circle: the covers go round the big one's corners)
   const bend = (v) => Math.sign(v) * Math.pow(Math.abs(v) < 1e-9 ? 0 : Math.abs(v), .55);
@@ -4120,10 +4176,10 @@ addEventListener("dragstart", (e) => {
     });
   }
   const idx = (d) => ((Math.round(d.p) % d.n) + d.n) % d.n;
-  function goTo(d, k) { if (!d.n) return; d.v = 0; d.target = Math.round(d.p + wrap(k - d.p, d.n)); d.idle = performance.now(); }
+  function goTo(d, k) { if (!d.n) return; d.v = 0; d.target = Math.round(d.p + wrap(k - d.p, d.n)); d.idle = performance.now(); start(); }
   let last = performance.now(), running = false;
   function frame(t) {
-    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; let moves = false;
     for (const d of [...dials]) {
       if (!d.stage.isConnected) { dials.delete(d); continue; }
       if (d.drag) { /* the pointer has it */ }
@@ -4143,10 +4199,12 @@ addEventListener("dragstart", (e) => {
       }
       // (no drift on its own any more: owner, 6 Dec, of the phone's: "…"; the web does the same)
       if (d.dirty) { d.dirty = false; draw(d); }
+      moves ||= !!(d.spin || d.target != null || d.v);
     }
-    if (dials.size) requestAnimationFrame(frame); else running = false;
+    // (only while a dial turns: it ran 60 times a second for as long as Home was open, 4t4)
+    if (moves) requestAnimationFrame(frame); else running = false;
   }
-  function start() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+  function start() { if (!running) { running = true; last = performance.now() - 16; requestAnimationFrame(frame); } }
   function bind(stage, net, at) {
     const d = { stage, net, p: at, v: 0, target: null, idle: performance.now(), drag: null, visible: true, tell: false };
     stage._odial = d; dials.add(d); lay(d); draw(d); start();
@@ -4195,7 +4253,7 @@ addEventListener("dragstart", (e) => {
       // circle sprang from one side to the other under the finger; 3o4)
       if (Math.abs(other) > Math.abs(by) && other * by >= 0) { st.round = !st.round; st.p0 += other - by; d.p = st.p0 - other; }
       else d.p = st.p0 - by;
-      d.dirty = true;
+      d.dirty = true; start();
       st.samples.push([performance.now(), d.p]); if (st.samples.length > 6) st.samples.shift();
       if (Math.round(d.p) !== before && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
     });
@@ -4212,7 +4270,7 @@ addEventListener("dragstart", (e) => {
       if (a && b && b[0] > a[0]) v = (b[1] - a[1]) / ((b[0] - a[0]) / 1000);
       d.v = still() ? 0 : Math.max(-9, Math.min(9, v));
       if (Math.abs(d.v) < .9) { d.v = 0; d.target = Math.round(d.p); }
-      d.tell = true; d.idle = performance.now();
+      d.tell = true; d.idle = performance.now(); start();
     };
     stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
     // a drag is not a click: the cover under the pointer at its end is not picked
@@ -4915,13 +4973,17 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     left = look(t);
   };
   // what the fitting goes by and what it wrote: the window, every part of the block with its place and size, and where the next row's heading stands
+  // (not a song's menu, which hangs in the block but takes no room in it: opened and closed, it had the columns laid out again five times, 60 to 75 ms each. And the
+  // place on the page, not in whatever holds it: a row that moves, or has a menu open, holds its own words for that while and nothing had moved, 4t4)
   const look = t => {
-    const head = [...document.querySelectorAll(".home-hero ~ .shelf .shelf-head")].find(x => x.offsetParent), out = [innerWidth, innerHeight, Math.round(t.getBoundingClientRect().top + window.scrollY), t.textContent, head, head?.offsetTop, head?.offsetHeight];
-    for (const x of [t, ...t.getElementsByTagName("*")]) out.push(x, x.offsetTop, x.offsetWidth, x.offsetHeight, x.className?.baseVal ?? x.className, x.hasAttribute("data-over"));
+    const open = [...t.querySelectorAll(".menu, .m-ghost")], tops = new Map(), top = x => { if (!x) return 0; let y = tops.get(x); if (y === undefined) tops.set(x, y = (x.offsetTop ?? 0) + top(x.offsetParent) + (x.offsetParent?.clientTop ?? 0)); return y; };
+    const words = open.reduce((w, m) => w.replace(m.textContent, ""), t.textContent), parts = [t, ...t.getElementsByTagName("*")].filter(x => !open.some(m => m.contains(x)));
+    const head = [...document.querySelectorAll(".home-hero ~ .shelf .shelf-head")].find(x => x.offsetParent), out = [innerWidth, innerHeight, Math.round(t.getBoundingClientRect().top + window.scrollY), words, head, [top(head)], head?.offsetHeight];
+    for (const x of parts) out.push(x, [top(x)], x.offsetWidth, x.offsetHeight, x.className?.baseVal ?? x.className, x.hasAttribute("data-over"));
     for (const x of [t, ...t.querySelectorAll("ol.tracks, .htri-tiles")]) out.push(x.getAttribute("style"));
     return out;
   };
-  const same = t => { const now = look(t); return !!left && now.length === left.length && now.every((v, i) => v === left[i]); };
+  const same = t => { const now = look(t); return !!left && now.length === left.length && now.every((v, i) => v === left[i] || Array.isArray(v) && Array.isArray(left[i]) && Math.abs(v[0] - left[i][0]) <= 1); };   // (a place is a sum of rounded ones: a pixel either way is the same)
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
   let left = null, anew = false;   // (left: how the last fitting left the block; anew: its covers and words have come in, or the letters: once more whatever it looks like)
@@ -5007,15 +5069,19 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     // while enough others were dealt. The same when such a name leaves one row only, with a hole under it
     const hole = () => { const t = all.filter(x => !x.hasAttribute("data-over")); return h - Math.max(...t.map(x => x.offsetTop + x.offsetHeight)) + t[0].offsetTop; };
     let all = every, over = layout(tiles, all, h);
-    for (let i = 0; i < 4 && (over > 16 || hole() > 8) && all.length > 6; i++) {
+    for (let i = 0; i < 6 && (over > 16 || hole() > 8) && all.length > 6; i++) {
       // (the row after the last one shown counts too: a long name just there is what kept that row out, and taking a shown one away left the hole, 23 Dec)
-      const near = all.slice(0, shown.n + shown.c), tallest = near.reduce((a, b) => shown.tall.get(b) > shown.tall.get(a) ? b : a);
+      const near = all.slice(0, shown.n + shown.c);
+      // (a block that grew: the line under a name is cut to one line anyway, so only the names count. Going by the whole height it took away picks that would have been as
+      // low as any, left two names of two lines in rows of their own, and the next heading stood 14 to 36 px in the window, 5a6)
+      const high = shown.over ? shown.names : shown.tall, tallest = near.reduce((a, b) => high.get(b) > high.get(a) ? b : a);
+      if (shown.over && hole() <= 8 && near.slice(0, shown.n).every(x => high.get(x) < 20)) break;   // (nothing left to win)
       all = all.filter(x => x !== tallest); over = layout(tiles, all, h);
       for (const x of every) if (!all.includes(x)) x.setAttribute("data-over", "");
     }
     return extra = over;
   };
-  let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick is at that width
+  let shown = null;   // what the last layout chose: how many, in how many columns, and how tall each pick and its name are at that width
   const layout = (tiles, all, h) => {
     const w = tiles.clientWidth;
     for (const x of tiles.children) { x.toggleAttribute("data-over", !all.includes(x)); x.removeAttribute("data-short"); }
@@ -5024,13 +5090,13 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     const most = Math.max(2, Math.floor((w + 12) / 132));
     for (let c = Math.min(3, most); c <= most; c++) {   // (a third column only where every cover stays 120 px or more: at 95 px they were small in a big room, 4v0; where three fit there are never only two, 5a2)
       tiles.style.setProperty("--cols", c);
-      const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]]));
+      const tall = all.map(x => x.offsetHeight), each = new Map(all.map((x, i) => [x, tall[i]])), names = new Map(all.map(x => [x, x.querySelector(".htri-tile-title")?.offsetHeight ?? 0]));
       for (let r = 1, used = 0; r * c <= all.length; r++) {
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
         // too tall: the block grows by what is missing. The covers were made smaller than their columns, down to 92 px with 55 between them (4m6, 26 Dec)
         const spare = h - used, over = Math.max(0, -spare);
         const cost = (spare < 0 ? over : r === 1 ? spare * 4 :   /* one row over a hole is the last choice (1280x720, 4v0) */ wider(spare / (r - 1))) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
-        if (!best || cost < best.cost - 2) best = { c, tall: each, n: r * c, cost, over };
+        if (!best || cost < best.cost - 2) best = { c, tall: each, names, n: r * c, cost, over };
         if (spare < 0) break;
       }
     }
@@ -5296,6 +5362,10 @@ function flacieFold(head) {
     const x0 = back ? back.getBoundingClientRect().right - left + 6 : pad;
     const right = chip ? chip.getBoundingClientRect().left - left - 6 : head.clientWidth - (phone ? 8 : pad);
     m = { p, H, barH, pad, dist: H - barH, barTop };
+    // a short list that scrolls a little: its end came halfway through the fold, and the header stayed there, name and buttons over each other and some of them gone.
+    // The page is given the rest, so its end is the whole bar (1 Jan)
+    const main = head.closest("main.content");
+    if (main) { main.style.removeProperty("--fold-rest"); const range = root.scrollHeight - innerHeight, rest = m.dist - range; if (range > 0 && rest > 0) main.style.setProperty("--fold-rest", Math.ceil(rest) + "px"); }
     let end = right;
     if (p.more) { const o = at(p.more); m.more = { o, x: right - o.w - o.x, y: mid - o.h / 2 - o.y }; end = right - o.w - 6; }
     if (p.h1) {
@@ -5335,5 +5405,5 @@ function flacieFold(head) {
   const account = document.querySelector(".topbar .top-account"); if (account) words.observe(account, { childList: true });
   document.fonts?.ready.then(again);
   again();
-  return () => { removeEventListener("scroll", scrolled, { capture: true }); removeEventListener("resize", again); size.disconnect(); words.disconnect(); cancelAnimationFrame(raf); cancelAnimationFrame(asked); raf = asked = 0; m = null; root.classList.remove("fold-done"); };
+  return () => { removeEventListener("scroll", scrolled, { capture: true }); removeEventListener("resize", again); size.disconnect(); words.disconnect(); cancelAnimationFrame(raf); cancelAnimationFrame(asked); raf = asked = 0; m = null; root.classList.remove("fold-done"); head.closest("main.content")?.style.removeProperty("--fold-rest"); };
 }

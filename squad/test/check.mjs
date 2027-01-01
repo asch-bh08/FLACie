@@ -18,7 +18,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Refused, cli, gitIn, sleep, withLock } from '../board/lib.mjs';
+import { Refused, cli, gitIn, sleep, takeTurn, withLock } from '../board/lib.mjs';
 import { listed, printed, said } from './run-pages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), git = gitIn(root), smoke = path.join(root, 'ipodsync/tests/web-smoke');
@@ -176,7 +176,7 @@ async function onThisPC() {
   if (!specs.length) { console.log('no web page touched: nothing to test here'); return 0; }
   if (specs.length > 6) throw new Refused(`${specs.length} specs: too many for this PC. Commit and run check.mjs without --here`, 2);
   for (const s of specs) if (!/^[\w.-]+$/.test(s) || !fs.existsSync(path.join(smoke, s))) throw new Refused(`no such spec: ${s}`, 2);
-  return withLock(path.join(git(['rev-parse', '--absolute-git-dir']).out.trim(), 'squad-check.lock'), async () => {
+  return withLock(path.join(git(['rev-parse', '--absolute-git-dir']).out.trim(), 'squad-check.lock'), () => takeTurn(async () => {
     // a server left behind by an older run keeps its files open, and nothing could be built over them (23 Dec): then the second folder is used
     const held = (d) => { try { fs.closeSync(fs.openSync(path.join(smoke, d, 'FLACie.Server.dll'), 'r+')); return false; } catch (e) { return e.code !== 'ENOENT'; } };
     const pub = ['.pub-smoke', '.pub-smoke-2'].find((d) => !held(d)); if (!pub) throw new Refused('both build folders are held by a server that still runs', 2);
@@ -204,7 +204,7 @@ async function onThisPC() {
     console.log(`${bad.length ? 'FAILED' : 'PASSED'} here: ${j.stats.expected} passed, ${j.stats.unexpected} failed, ${j.stats.skipped} skipped (${specs.length} specs, ${Math.round((Date.now() - t0) / 1000)} s${built > 2000 ? `, ${Math.round(built / 1000)} s of it building` : ''})`);
     if (flag('say')) for (const l of printed(j).slice(0, 25)) console.log(`  ${l}`);
     for (const b of bad.slice(0, 10)) console.log(`- ${b}`); return bad.length ? 1 : 0;
-  }, 20 * 60000);
+  }), 60 * 60000);
 }
 if (flag('help')) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 13).filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); process.exit(0); }   // (it started a whole run, 24 Dec)
 await cli(() => flag('runs') ? runs() : flag('why') ? why() : flag('here') ? onThisPC() : flag('walk') ? onEmulators() : flag('round') ? theRound() : onGitHub());

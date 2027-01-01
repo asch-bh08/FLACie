@@ -176,9 +176,10 @@ private fun LeadCard(nav: PlayerNav, pl: UserPlaylist, modifier: Modifier, next:
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SerifTitle(pl.name, size = 24f, maxLines = 3)
                 KitTxt(if (first == null) "Nothing in it yet" else "Starts with ${first.title}", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2)
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LeadButton(if (on) Glyph.PAUSE else Glyph.PLAY, (if (on) "Pause " else "Play ") + pl.name, true, first != null) { if (mine) app.player.toggle() else start(0) }
+                // as on the playlist's own page: the bare Shuffle, then the round Play at the end (5a7)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                     LeadButton(Glyph.SHUFFLE, "Shuffle ${pl.name}, ${if (mixed != null) "on" else "off"}", false, songs.size > 1, lit = mixed != null) { if (mixed != null) LeadMix.seeds.remove(pl.id) else LeadMix.seeds[pl.id] = kotlin.random.Random.nextInt() }
+                    LeadButton(if (on) Glyph.PAUSE else Glyph.PLAY, (if (on) "Pause " else "Play ") + pl.name, true, first != null) { if (mine) app.player.toggle() else start(0) }
                 }
             }
             if (next && songs.size > 1) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -198,7 +199,7 @@ private object LeadMix { val seeds = androidx.compose.runtime.mutableStateMapOf<
 @Composable
 private fun LeadButton(glyph: Glyph, says: String, main: Boolean, can: Boolean, lit: Boolean = false, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    Box(Modifier.lively().size(48.dp).clip(RoundedCornerShape(15.dp)).background(if (main) sc.accent else if (lit) sc.accent.copy(alpha = .22f) else sc.onBg.copy(alpha = .1f))
+    Box(Modifier.lively().size(if (main) 52.dp else 48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (main) sc.accent else Color.Transparent)
         .semantics { contentDescription = says; role = Role.Button }.clickable(enabled = can, onClick = onClick), contentAlignment = Alignment.Center) {
         GlyphIcon(glyph, Modifier.size(if (main) 24.dp else 20.dp), if (main) Color(DesignColour.readableOn(sc.accent.toArgb())) else if (lit) sc.accent else sc.onBg.copy(alpha = if (can) 1f else .4f))
     }

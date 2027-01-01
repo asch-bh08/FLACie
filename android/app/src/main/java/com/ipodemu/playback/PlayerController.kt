@@ -439,7 +439,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private var swapFade = 1f
     private var swapGain = 1f
     private var swappedPath: String? = null
-    private fun applyOutputVolume() { exo.volume = Loudness.output(volume, fade * xfade * duck * micHold * swapFade * swapGain, loud); quietLift() }
+    /** Back to a station after its adverts: the song goes on until the station is heard (4t6). */
+    private var goesOnLoud = 1f
+    @OptIn(UnstableApi::class)
+    private val songGoesOn: SongGoesOn by lazy { SongGoesOn(ctx, exo, { DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) }) },
+        { Loudness.output(volume, fade * duck * micHold, goesOnLoud) }, { applyOutputVolume() }) }
+    private fun applyOutputVolume() { exo.volume = Loudness.output(volume, fade * xfade * duck * micHold * swapFade * swapGain * songGoesOn.station, loud); quietLift() }
     /** A quiet song near full volume gets the rest from the phone's loudness effect (4x9): made the first time one needs it, off again for the others. */
     private var lift: android.media.audiofx.LoudnessEnhancer? = null
     private var liftOf = 0
@@ -1313,7 +1318,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** The app was swiped away (PlaybackService): a line being said stops with the music. */
     fun djStop() { djVoice?.stop() }
     /** The playback service ends: the DJ's player and the phone's voice are let go (made again when next needed). */
-    fun djRelease() { djVoice?.release(); djVoice = null; duck = 1f; applyOutputVolume(); if (djCaption != null) { djCaption = null; com.ipodemu.player.DjStatus.now.speaks(null); fire() } }
+    fun djRelease() { songGoesOn.drop(); djVoice?.release(); djVoice = null; duck = 1f; applyOutputVolume(); if (djCaption != null) { djCaption = null; com.ipodemu.player.DjStatus.now.speaks(null); fire() } }
 
     init {
         com.ipodemu.library.TapToEar.swapper = { s, f -> swapToLossless(s, f) }
@@ -1395,7 +1400,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             }
             // a pause from anywhere (the app, the car, a headset, the sleep timer, losing audio focus for good) stops a line; playing again asks ahead
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (playWhenReady) { waitsForPlay = false; djAsk() } else djVoice?.stop()
+                if (playWhenReady) { waitsForPlay = false; djAsk() } else { djVoice?.stop(); songGoesOn.drop() }
                 // "press play to go on" is not left standing once it was pressed (4j6; with the screen off it was still to come up)
                 if (playWhenReady) App.of(ctx).ui.let { if (ServerAway.isSaid(it.snack?.text)) it.snack = null }
                 // a song tapped while the music was paused is loading before it is told to play, so no change of state follows: the count starts here
@@ -2276,10 +2281,21 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         goOnAsked()
     }
     // the listener's seeks (the seek bar, the wheel, the car, a headset, a remote): never taken for the player's own, so they stop a line the DJ is saying
-    fun seekBy(ms: Long) { if (interceptor?.seek((exo.currentPosition + ms).coerceAtLeast(0)) == true) return; if (liveNow) return; ensurePrepared(); seekOrigin.clear(); exo.seekTo((exo.currentPosition + ms).coerceIn(0, (durationMs - 500).coerceAtLeast(0))) }
+    fun seekBy(ms: Long) { if (interceptor?.seek((exo.currentPosition + ms).coerceAtLeast(0)) == true) return; if (liveNow) return; ensurePrepared(); seekOrigin.clear(); jumpTo((exo.currentPosition + ms).coerceIn(0, (durationMs - 500).coerceAtLeast(0))) }
     fun seekTo(ms: Long) { if (interceptor?.seek(ms) == true) return; if (liveNow) return; rawSeek(ms) }
     /** Seeks without going through a Jam (the Jam itself uses this). */
-    fun rawSeek(ms: Long) { ensurePrepared(); seekOrigin.clear(); exo.seekTo(ms.coerceIn(0, (durationMs - 250).coerceAtLeast(0))) }
+    fun rawSeek(ms: Long) { ensurePrepared(); seekOrigin.clear(); jumpTo(ms.coerceIn(0, (durationMs - 250).coerceAtLeast(0))) }
+
+    /** A jump within the song. The small copy of a weak line can't be jumped in ([StreamQuality.jumpNeedsOther]): the song then goes on from there in the
+     *  server's version in parts, which can. */
+    private fun jumpTo(ms: Long) {
+        val t = current; val idx = exo.currentMediaItemIndex
+        val uri = exo.currentMediaItem?.localConfiguration?.uri?.toString()
+        if (ms <= 0 || t == null || uri == null || !StreamQuality.jumpNeedsOther(uri, exo.isCurrentMediaItemSeekable, wholeCached(uri)) || hlsUri(t) == null) { exo.seekTo(ms); return }
+        forceHls.add(t.path)
+        exo.replaceMediaItem(idx, item(t)); exo.seekTo(idx, ms); exo.prepare()
+        Diag.add("quality", "\"${t.title}\" goes on at ${ms / 1000}s in parts: its small copy can't be jumped in")
+    }
 
     /** Plays a single audio file opened from another app (file manager, browser, chat...). */
     fun playUri(uri: Uri) {
@@ -2493,7 +2509,27 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** The station heard, or left for its adverts: its id, this phone's name there, and the seconds into its stream. */
     fun stationHeard(): Triple<String, String, Double>? = (breakOn ?: current?.takeIf(LiveRadio::isLive))?.let { LiveRadio.idOf(it.path) }?.let { Triple(it, liveKey, exo.currentPosition / 1000.0) }
     /** Back to the station now, adverts or not. */
-    fun backToRadio() { val st = breakOn ?: return; stationNext(st); exo.seekTo(exo.currentMediaItemIndex + 1, 0L); exo.playWhenReady = true }
+    fun backToRadio() { val st = breakOn ?: return; if (exo.isPlaying) stationNow(st) else { stationNext(st); exo.seekTo(exo.currentMediaItemIndex + 1, 0L); exo.playWhenReady = true } }
+    /** The station now, your song going on until it is really heard. It is put in the queue only then: read ahead and jumped to, it would be asked for twice. */
+    private fun stationNow(station: Track) {
+        val on = exo.currentMediaItem ?: return
+        if (songGoesOn.waiting) return
+        goesOnLoud = loud
+        songGoesOn.ready(on) { ok ->
+            if (breakOn?.path != station.path || exo.currentMediaItem?.mediaId != on.mediaId) { songGoesOn.drop(); return@ready }
+            if (!exo.playWhenReady) { songGoesOn.drop(); adBreak.notYet(); return@ready }
+            stationNext(station); exo.seekTo(exo.currentMediaItemIndex + 1, 0L)
+            if (ok) songGoesOn.carry(station.path)
+        }
+    }
+    /** Your song is nearly over: when nothing of the station is at hand by its end, the song goes on over the wait. */
+    private fun stationSoon(station: Track) {
+        val on = exo.currentMediaItem ?: return
+        if (songGoesOn.waiting || exo.totalBufferedDuration > exo.duration - exo.currentPosition + 1_500L) return
+        goesOnLoud = loud
+        songGoesOn.ready(on) { ok -> if (ok && exo.currentMediaItem?.mediaId == station.path) stationStarted(station) }
+    }
+    private fun stationStarted(station: Track) { if (songGoesOn.waiting) { if (exo.playbackState == Player.STATE_READY) songGoesOn.drop() else songGoesOn.carry(station.path) } }
     private fun stationNext(station: Track) {
         val at = exo.currentMediaItemIndex
         if (trackAt(at + 1)?.path != station.path) { exo.addMediaItem(at + 1, item(station)); queueChanged() }
@@ -2518,7 +2554,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                     when (val k = if (exo.isPlaying) adBreak.tick(at, len, over, adCoverBpm) else AdBreak.Tick.None) {
                         AdBreak.Tick.None -> if (adCoverFails >= 3 && len > 0 && len - at < 8) stationNext(station)
                         AdBreak.Tick.StationNext -> { stationNext(station); fire() }
-                        AdBreak.Tick.Station -> { stationNext(station); exo.seekTo(exo.currentMediaItemIndex + 1, 0L) }
+                        AdBreak.Tick.Station -> stationNow(station)
+                        AdBreak.Tick.Ending -> stationSoon(station)
                         is AdBreak.Tick.Cut -> { stationNext(station); exo.seekTo((k.toSecs * 1000).toLong()); fire() }
                         is AdBreak.Tick.More -> { val on = current; onAirExec.execute { val t = shared(id, k.song, on); handler.post { if (current?.path == on?.path && breakOn != null) { adBreak.moreIs(t); exo.addMediaItem(exo.currentMediaItemIndex + 1, item(t)); queueChanged() } } } }
                     }
@@ -2540,6 +2577,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 exo.addMediaItem(at + 1, item(station)); queueChanged(); exo.seekTo(at + 1, 0L)
             }
             AdBreak.Then.IS_BACK -> handler.post {
+                stationStarted(station)
                 // the station is in the queue once again: the one before the break and the break's songs go
                 val at = exo.currentMediaItemIndex
                 (at - 1 downTo maxOf(0, at - 8)).firstOrNull { trackAt(it)?.path == station.path }?.let { exo.removeMediaItems(it, at); queueChanged() }

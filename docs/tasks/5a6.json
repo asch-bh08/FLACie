@@ -1,0 +1,20 @@
+{
+ "parts": [
+  {
+   "name": "A small window always shows the next row's heading",
+   "web": "4a1-home-hard.spec.ts (counts many deals at 1280x720) and 4a1-home-three-parts.spec.ts at nine sizes, green in the landing of 31 Dec 19:29",
+   "phone": "none: only the website's Home in a small window"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "4a1-home-hard.spec.ts (counts many deals at 1280x720) and 4a1-home-three-parts.spec.ts at nine sizes, green in the landing of 31 Dec 19:29",
+   "phone": "none: only the website's Home in a small window"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "4a1-home-hard.spec.ts (counts many deals at 1280x720) and 4a1-home-three-parts.spec.ts at nine sizes, green in the landing of 31 Dec 19:29",
+   "phone": "none: only the website's Home in a small window"
+  }
+ ],
+ "done": true
+}

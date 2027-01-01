@@ -160,6 +160,45 @@ public class AlbumRowsTests
         Assert.Empty((await web.SongsOfAsync("Mira Vale", "Lanterns", ["Harbour", "Kite", "Glass"])).Songs);   // one of three: not this album
     }
 
+    /// <summary>31 Dec: the catalog's list of the album came back empty; the other catalogs are still asked.</summary>
+    [Fact]
+    public async Task An_empty_list_under_the_right_name_is_no_answer()
+    {
+        var web = Web(("search/album?q=Mira Vale Lanterns", Data(Al(1, "Lanterns", "Mira Vale", 2))),
+            ("search?term=mira vale Glass&media=music&entity=song", "{\"results\":[" + It("Glass", "Mira Vale", 9, "Lanterns", 1) + "]}"),
+            ("lookup?id=9&", "{\"results\":[" + It("Glass", "Mira Vale", 9, "Lanterns", 1) + "," + It("Tide", "Mira Vale", 9, "Lanterns", 2) + "]}"));
+        Assert.Equal(["Glass", "Tide"], (await web.SongsOfAsync("Mira Vale", "Lanterns", ["Glass"])).Songs.Select(s => s.Title));
+    }
+
+    [Fact]
+    public async Task Of_two_albums_of_one_name_only_the_artists_own_is_taken()
+    {
+        var own = ("album/2/tracks", Data(Tr("Glass", "Mira Vale", 1), Tr("Tide", "Mira Vale", 2)));
+        var web = Web(("search/album?q=", Data(Al(1, "Lanterns", "Oro", 3), Al(2, "Lanterns", "Mira Vale", 2))),
+            ("album/1/tracks", Data(Tr("Glass", "Oro", 1), Tr("Kite", "Oro", 2), Tr("Sum", "Oro", 3))), own);
+        Assert.Equal(["Glass", "Tide"], (await web.SongsOfAsync("Mira Vale", "Lanterns", ["Glass"])).Songs.Select(s => s.Title));
+        Assert.Empty((await web.SongsOfAsync("Sable", "Lanterns", ["Glass"])).Songs);
+        // one song of the same name by an artist whose name only holds this one's
+        var near = Web(("search?q=mira Glass", Data(Song("Glass", "Mira Vale", 2, "Lanterns"))), own);
+        Assert.Empty((await near.SongsOfAsync("Mira", "Lanterns", ["Glass"])).Songs);
+        Assert.Equal(2, (await near.SongsOfAsync("Mira", "Lanterns", ["Glass", "Tide"])).Songs.Count);   // two of its songs: the same act under a longer name
+    }
+
+    /// <summary>31 Dec: many compilations share a name. One counts only with the songs here on it, and its songs are nobody's own (opening it asks for none of them).</summary>
+    [Fact]
+    public async Task A_compilation_is_the_one_with_the_songs_here_and_never_an_own_album()
+    {
+        var second = ("album/2/tracks", Data(Tr("Glass", "Mira Vale", 1), Tr("Kite", "Oro", 2)));
+        // (two editions, as the search keeps one album of each name)
+        var web = Web(("search/album?q=", Data(Al(1, "Harbour Lights", "Various Artists", 3), Al(2, "Harbour Lights (Night)", "Various Artists", 2))),
+            ("album/1/tracks", Data(Tr("X", "Oro", 1), Tr("Y", "Pell", 2), Tr("Z", "Ilo", 3))), second);
+        var (songs, own) = await web.SongsOfAsync("Various Artists", "Harbour Lights", ["Glass"]);
+        Assert.False(own); Assert.Equal(["Glass", "Kite"], songs.Select(s => s.Title));
+        Assert.Empty((await web.SongsOfAsync("Various Artists", "Harbour Lights", ["Sum"])).Songs);
+        var longer = Web(("search?q=Harbour Glass", Data(Song("Glass", "Mira Vale", 2, "Harbour Lights"))), second);
+        Assert.Empty((await longer.SongsOfAsync("Various Artists", "Harbour", ["Glass"])).Songs);   // one song, and only a name that holds this one
+    }
+
     [Theory]
     [InlineData("mira vale x the band", "mira vale", true)] [InlineData("mira vale", "mira vale x the band", true)] [InlineData("now 10", "now 102", false)]
     [InlineData("now", "now 10", false)] [InlineData("", "", false)] [InlineData("abc", "abc", true)]

@@ -1,6 +1,7 @@
 // Shared by the board tools: git without a shell, a lock file, and the checks on ids and text.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,6 +51,16 @@ export async function withLock(file, fn, waitMs = 120_000) {
     await sleep(100 + Math.random() * 150);
   }
   try { return await fn(); } finally { try { if (fs.readFileSync(file, 'utf8') === me) fs.rmSync(file, { force: true }); } catch { } }
+}
+
+/**
+ * One heavy check at a time on a small PC, from whichever worktree (31 Dec, 4b9): three browser checks side by side on 4 cores each took three times as long and went red on time
+ * limits alone, while one after the other they need no longer in all. From 8 cores on nobody waits. [say] is told once when there is someone before it.
+ */
+export async function takeTurn(fn, { cores = os.cpus().length, file = path.join(os.tmpdir(), 'flacie-check-here.lock'), say = console.log, waitMs = 40 * 60_000 } = {}) {
+  if (cores >= 8) return fn();
+  const told = setTimeout(() => say('another check runs on this PC: this one starts after it (or stop this and use --no-wait: GitHub tests it now)'), 1500);
+  try { return await withLock(file, () => { clearTimeout(told); return fn(); }, waitMs); } finally { clearTimeout(told); }
 }
 
 export async function stdin() { let s = ''; for await (const c of process.stdin) { s += c; if (s.length > 20_000) throw new Refused('input too long'); } return s; }

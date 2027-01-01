@@ -146,9 +146,10 @@ fun NoCutText(text: String, modifier: Modifier = Modifier, style: TextStyle, max
 
 /** As [NoCutText], for words with styled parts (a title's italic last word). */
 @Composable
-fun NoCutText(text: AnnotatedString, modifier: Modifier = Modifier, style: TextStyle, maxLines: Int = 1, onTooLong: (() -> Unit)? = null) {
+fun NoCutText(text: AnnotatedString, modifier: Modifier = Modifier, style: TextStyle, maxLines: Int = 1, onTooLong: (() -> Unit)? = null,
+              /** a colour that moves, read only where the words are drawn */ colour: androidx.compose.ui.graphics.ColorProducer? = null) {
     if (maxLines == 1) {
-        BasicText(text, modifier.noCutLine(text, style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+        BasicText(text, modifier.noCutLine(text, style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, color = colour)
         return
     }
     // (tried again at full size on another screen: a phone unfolded kept the small letters of its narrow side, 24 Dec)
@@ -157,7 +158,7 @@ fun NoCutText(text: AnnotatedString, modifier: Modifier = Modifier, style: TextS
     var whole by remember(text, room.screenWidthDp, room.fontScale) { mutableFloatStateOf(1f) }
     BasicText(
         text, modifier, style = (if (step >= 1) style.atFloor() else style).let { if (whole < 1f) it.copy(fontSize = it.fontSize * whole, lineHeight = if (it.lineHeight.isSp) it.lineHeight * whole else it.lineHeight) else it },
-        maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip,
+        maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip, color = colour,
         onTextLayout = { r ->
             // (again when it was not enough: Android enlarges small letters more than big ones, so half the size is not half the width)
             val least = smallest(room.fontScale); val fit = if (whole > least) wordFit(r) else 1f
@@ -170,15 +171,18 @@ fun NoCutText(text: AnnotatedString, modifier: Modifier = Modifier, style: TextS
 @Composable
 fun BusyLine(words: String, color: androidx.compose.ui.graphics.Color = LocalScheme.current.onBg, modifier: Modifier = Modifier, ipod: Float = 13f) {
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "busy")
-    val p by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1200, easing = androidx.compose.animation.core.LinearEasing)), label = "dots")
+    // (read only where the dots are drawn: read here, the words were composed again in every frame of every wait, 4t4)
+    val p = t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1200, easing = androidx.compose.animation.core.LinearEasing)), label = "dots")
     androidx.compose.foundation.layout.Row(modifier.busyWords(words), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         KitTxt(words.trimEnd('…', '.', ' '), if (ipod >= 16f) KitStyle.BODY else KitStyle.SMALL, ipod = ipod, color = color)
         androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
         for (i in 0..2) {
-            // each dot lights up in turn, a fifth of the beat after the one before
-            val ph = (p - i * .17f + 1f) % 1f
-            val k = if (ph < .4f) 1f - kotlin.math.abs(ph - .2f) / .2f else 0f
-            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 1.5.dp).size(3.dp).graphicsLayer { alpha = .25f + .75f * k; translationY = -2f * density * k }
+            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 1.5.dp).size(3.dp).graphicsLayer {
+                // each dot lights up in turn, a fifth of the beat after the one before
+                val ph = (p.value - i * .17f + 1f) % 1f
+                val k = if (ph < .4f) 1f - kotlin.math.abs(ph - .2f) / .2f else 0f
+                alpha = .25f + .75f * k; translationY = -2f * density * k
+            }
                 .background(color, androidx.compose.foundation.shape.CircleShape))
         }
     }

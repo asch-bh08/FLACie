@@ -1,4 +1,4 @@
-@* The label itself (4u6, pick A): the mark in a coloured part of its own, the quality or the state beside it. The marks are one mask each in kit.css, not a drawing in every row. *@
+@* The label itself (4u6, 5a8): the mark and the quality or the state beside it, in one colour. The marks are one mask each in kit.css, not a drawing in every row. *@
 <span class="s-lb @Label.Kind" role="img" aria-label="@(Mark + (Label.Word.Length > 0 ? ", " : "") + Label.Word + (Label.More.Length > 0 ? " " + Label.More : ""))" title="@Label.Hint"><i class="s-lb-i @Label.Mark"></i>@if (Label.Word.Length > 0) { <span>@Label.Word@if (Label.More.Length > 0) { <small>@(" " + Label.More)</small> }</span> }</span>
 @code {
     [Parameter, EditorRequired] public SongLabel Label { get; set; } = default!;

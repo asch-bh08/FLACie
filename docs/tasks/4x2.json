@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Lyrics without times move with the song and light up a line",
-   "web": null,
+   "web": "4x2-lyrics-follow.spec.ts passed in run 53024824334, red with the repair off (52984244358): the lines stay timed and light up when few words or none were heard",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "The same spec: the lit line is on screen and uncovered at 320x640, 390x844 and 1440x900",
+   "phone": "PhoneFitTest, every size from 320x569 with doubled text to a tablet on its side, green 31 Dec 19:55: the player and the simple view at its words"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "31 Dec: before plain lines, none lit; after a lit line at 320, 390 and 1440 wide",
    "phone": null
   }
  ]

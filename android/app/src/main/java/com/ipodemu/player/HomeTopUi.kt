@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -265,19 +266,23 @@ private fun Modifier.staysBeside(page: androidx.compose.foundation.lazy.LazyList
 /** How far under the top of the screen it stays, in dp: clear of the clock. */
 private const val STAYS = 40
 
+/** How high that small row is under the clock: its covers and the room round them, in dp. */
+private const val STRIP = 68f
+
 /** On a phone the half circle shrinks to a small row of covers over its opened list (4y8): the middle one goes back up, another turns the half circle to it. */
 @Composable
 internal fun HomeStrip(page: androidx.compose.foundation.lazy.LazyListState, modifier: Modifier = Modifier) {
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     if (conf.screenWidthDp >= 600 || !HomeTopState.open.value) return
-    val dial = with(androidx.compose.ui.platform.LocalDensity.current) { (DialLayout.arc(minOf(conf.screenWidthDp.toFloat(), 440f)).height + 52f).dp.roundToPx() }
+    // (less the row's own height: the list's name stood right behind it after a pick in it, seen on the test phone 31 Dec)
+    val dial = with(androidx.compose.ui.platform.LocalDensity.current) { (DialLayout.arc(minOf(conf.screenWidthDp.toFloat(), 440f)).height + 52f - STRIP).dp.roundToPx() }
     val foot = with(androidx.compose.ui.platform.LocalDensity.current) { 160.dp.roundToPx() }
     val there by remember(page, dial) { androidx.compose.runtime.derivedStateOf { page.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "infinity" }?.let { it.offset < -dial && it.offset + it.size > foot } ?: false } }
     val all = HomeTopState.ring.value; val pick = all.indexOfFirst { it.key == HomeTopState.at.value }
     if (!there || all.isEmpty() || pick < 0) return
     val sc = LocalScheme.current; val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun index() = page.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "infinity" }?.index
-    Row(modifier.fillMaxWidth().background(sc.top.copy(alpha = .94f)).statusBarsPadding().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().background(sc.top.copy(alpha = .94f)).statusBarsPadding().height(STRIP.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         for (k in HomeTop.strip(pick, all.size)) { val i = all[k]; val on = k == pick; val shape = RoundedCornerShape(10.dp)
             DialCover(i, Modifier.lively().size(if (on) 52.dp else 44.dp).border(if (on) 2.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                 .clickable { val at = index(); if (on) { if (at != null) scope.launch { page.animateScrollToItem(at) } } else { HomeTopState.turnTo.value = i.key; if (at != null) scope.launch { page.scrollToItem(at, dial + 1) } } }

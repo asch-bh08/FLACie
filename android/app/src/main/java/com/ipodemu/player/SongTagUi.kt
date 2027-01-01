@@ -1,23 +1,16 @@
 package com.ipodemu.player
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -84,19 +77,19 @@ internal fun rememberSongLabel(t: Track, album: Boolean = false, plain: Boolean 
     }
 }
 
-/** The label (4u6, pick A): the sign in a coloured part of its own, the quality or the state beside it. [wide] adds what only a wide row has room for. */
+/** The label (4u6; 5a8: no box any more, as the web's): the sign and the quality or the state beside it in one colour, grey unless it says something special. [wide] adds what only a wide row has room for. */
 @Composable
 internal fun SongTag(label: SongLabel, modifier: Modifier = Modifier, wide: Boolean = false) {
     val q = when (label.kind) {
-        "hires" -> KitTokens.fmtHiRes; "lossy" -> KitTokens.fmtLossy; "cloud" -> StreamingInk
-        "dl" -> Color(KitTags.statusInk(StatusTone.ON, 0)); else -> LocalScheme.current.accent
+        "hires" -> KitTokens.fmtHiRes; "cloud" -> StreamingInk
+        "dl" -> Color(KitTags.statusInk(StatusTone.ON, 0)); else -> LocalScheme.current.onBgDim
     }
-    Row(modifier.height(IntrinsicSize.Min).clip(RoundedCornerShape(9.dp)).background(q.copy(alpha = .18f)).clearAndSetSemantics { contentDescription = label.spoken }, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.fillMaxHeight().width(22.dp).background(q), contentAlignment = Alignment.Center) { SourceSign(label.mark, Color(0xFF14181A), 14.dp) }
+    Row(modifier.padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = label.spoken }, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        SourceSign(label.mark, q, 14.dp)
         val more = if (wide) label.more else ""
         // (an empty word keeps the height of the others)
         NoCutText(buildAnnotatedString { append(label.word.ifEmpty { " " }); if (more.isNotEmpty()) withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(" $more") } },
-            Modifier.padding(horizontal = if (label.word.isEmpty()) 0.dp else 6.dp, vertical = 3.dp), style = TextStyle(color = q, fontSize = 11.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.Bold))
+            Modifier.padding(vertical = 3.dp), style = TextStyle(color = q, fontSize = 11.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.Bold))
     }
 }
 

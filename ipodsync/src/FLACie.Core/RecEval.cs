@@ -38,6 +38,25 @@ public static class RecEval
         return res;
     }
 
+    /// <summary>A mix or a row read by its numbers only (4j9): its songs, how many artists, the most by one of them, how often an artist comes twice running, and how
+    /// many songs are there again in another version.</summary>
+    public sealed record ListLook(int Songs, int Artists, int MostByOne, int Running, int Versions);
+
+    /// <summary>What a person reading [songs] would count. It names nobody, so it may be written down anywhere.</summary>
+    public static ListLook Look(IReadOnlyList<Track> songs)
+    {
+        var by = songs.Select(t => Matching.PrimaryArtist(t.Artist)).ToList(); var seen = new SongVersions();
+        return new(songs.Count, by.Distinct().Count(), by.GroupBy(a => a).Select(g => g.Count()).DefaultIfEmpty(0).Max(), by.Zip(by.Skip(1)).Count(p => p.First == p.Second), songs.Count(t => !seen.Add(t)));
+    }
+
+    /// <summary>For each list, how many of its songs (in any version) stand in an earlier one of [lists] too.</summary>
+    public static List<int> Again(IEnumerable<IReadOnlyList<Track>> lists)
+    {
+        var seen = new SongVersions(); var res = new List<int>();
+        foreach (var l in lists) { res.Add(l.Count(seen.Has)); foreach (var t in l) seen.Add(t); }
+        return res;
+    }
+
     /// <summary>One row of Home over the days looked at: how many days it stood there, its songs in all, and how many of those were really played within a day.</summary>
     public sealed record RowUse(string Id, int Days, int Songs, int Played)
     {

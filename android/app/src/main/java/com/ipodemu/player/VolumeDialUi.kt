@@ -30,7 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -149,7 +149,7 @@ private fun ColumnScope.VolumeDialBody(app: App, c: SheetColours) {
             }
         }
         // the knob: a raised face with a glowing pointer at the level
-        Box(Modifier.size(170.dp).scale(dip.value * (if (held) .985f else 1f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(170.dp).graphicsLayer { val s = dip.value * (if (held) .985f else 1f); scaleX = s; scaleY = s }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.matchParentSize()) {
                 val r = size.minDimension / 2f
                 drawCircle(Color.Black.copy(alpha = .45f), r, center + Offset(0f, 6.dp.toPx()))

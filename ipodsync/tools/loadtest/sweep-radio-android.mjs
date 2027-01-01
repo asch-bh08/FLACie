@@ -155,7 +155,9 @@ async function main() {
   { const u = await dumpSure(); const r = u.filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1800)[1]; if (r) tapAt(500, r.cy); }
   for (let i = 0; i < 60 && mediaSession().state !== 3; i++) await sleep(200);
   await sleep(2500);
-  let songBar = null; { const u = await dumpSure(); const b = barBox(u); if (b) { const t = barTitle(u, b); songBar = { h: b.h, title: t ? t.h : 0, text: t?.text }; } snapAt('s13-song-bar'); }
+  // (read again until the name is there: the hint "Swipe the bar" comes once, 1.5 s after the first bar, and lies over it for a few seconds, 31 Dec)
+  let songBar = null; for (let i = 0; i < 12 && !songBar?.title; i++) { if (i) await sleep(800); const u = await dumpSure(); const b = barBox(u); if (b) { const t = barTitle(u, b); songBar = { h: b.h, title: t ? t.h : 0, text: t?.text }; } } snapAt('s13-song-bar');
+  check('S13: the name of a song can be read in the bar', !!songBar?.title, JSON.stringify(songBar));
   log('song bar', JSON.stringify(songBar));
   // S20 (queue 1g0, 1g1, 1g3, 1f6, 1f8): Home, full width with no boxes: the dial with the song in its middle, then its name, ONE row of buttons
   // and a short list with Show more (here, with FLACie Web beside it and a song playing, the dial has its quick picks)
@@ -238,9 +240,11 @@ async function main() {
       check('S10: on radio, Add to playlist is for the song on air', sheet.includes(B.title) && !sheet.some((w) => STATION.test(w)) && sheet.some((w) => /^New playlist/.test(w)), sheet.slice(0, 14).join(' | '));
       const np = u.find((x) => /^New playlist/.test(label(x)));
       if (np) { tapNode(np); await sleep(1200); typeText('SweepS10'); await sleep(800);
-        const v = await dumpSure(); const c = v.find((x) => label(x) === 'Create'); if (c) tapNode(c); await sleep(250);
-        const w = await dumpSure(); snapAt('s10-added'); const said = w.map(label).find((x) => /^Added /.test(x));
-        check('S10: ...and the new playlist gets that song, not the station', !!said && said.includes(B.title) && !STATION.test(said), said ?? w.map(label).filter(Boolean).slice(0, 12).join(' | ')); }
+        const v = await dumpSure(); const c = v.find((x) => label(x) === 'Create'); if (c) tapNode(c);
+        // what it holds is asked of the account on the server: the short "Added ..." message can be gone before a slow phone's screen is read (31 Dec)
+        let list; for (let k = 0; k < 40 && !list?.Ids.length; k++) { await sleep(500); list = (await (await fetch(`${MOCK}/__playlists`)).json()).find((x) => /SweepS10/i.test(x.Name)); }
+        snapAt('s10-added'); const has = (list?.Ids ?? []).map((id) => songs.Items.find((x) => x.Id === id)?.Name ?? id);
+        check('S10: ...and the new playlist gets that song, not the station', has.length === 1 && has[0] === B.title, list ? has.join(' | ') || 'empty' : 'no such playlist on the server'); }
     } }
   return finish();
   function finish() { voice.close(); stopAll(); const failed = checks.filter((c) => !c).length; console.log(`sweep-radio: ${checks.length - failed} passed, ${failed} failed`); process.exit(failed ? 1 : 0); }

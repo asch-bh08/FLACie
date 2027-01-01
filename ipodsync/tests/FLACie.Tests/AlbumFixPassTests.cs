@@ -17,7 +17,10 @@ public class AlbumFixPassTests
         {
             var u = r.RequestUri!;
             var body = u.Host == "api.deezer.com" && u.AbsolutePath == "/search"
-                ? """{"data":[{"title":"Glass","artist":{"name":"Mira Vale"},"album":{"id":7,"title":"Lanterns"},"duration":200}]}""" : """{"data":[],"results":[],"releases":[]}""";
+                ? """{"data":[{"title":"Glass","artist":{"name":"Mira Vale"},"album":{"id":7,"title":"Lanterns"},"duration":200}]}"""
+                // (the album's own list: a song only moves to an album that has it and is mostly by its artist, 31 Dec)
+                : u.Host == "api.deezer.com" && u.AbsolutePath == "/album/7/tracks" ? """{"data":[{"title":"Glass","artist":{"name":"Mira Vale"},"duration":200},{"title":"Harbour","artist":{"name":"Mira Vale"},"duration":180}]}"""
+                : """{"data":[],"results":[],"releases":[]}""";
             return Task.FromResult(new HttpResponseMessage(away && u.Host == "itunes.apple.com" ? HttpStatusCode.Forbidden : HttpStatusCode.OK) { Content = new StringContent(body) });
         }
     }

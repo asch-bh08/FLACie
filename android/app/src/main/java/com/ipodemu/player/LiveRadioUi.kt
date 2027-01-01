@@ -23,7 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -206,7 +206,7 @@ internal fun LiveRadioLine(t: Track, modifier: Modifier = Modifier, size: Float 
     }
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = "DAB radio, ${LiveRadio.stationName(t)}" }, verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size((size * .62f).dp).alpha(dot.value).clip(CircleShape).background(LiveRed))
+        Box(Modifier.size((size * .62f).dp).graphicsLayer { alpha = dot.value }.clip(CircleShape).background(LiveRed))
         androidx.compose.foundation.text.BasicText("DAB RADIO · " + LiveRadio.stationName(t), style = TextStyle(fontFamily = LocalStyle.current.font, color = LiveRed, fontSize = size.sp, fontWeight = FontWeight.Bold, letterSpacing = .06.sp),
             maxLines = 2)
     }

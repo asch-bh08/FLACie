@@ -2064,7 +2064,14 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-top .np-live-top { order: 5; flex: 1 0 100%; text-align: center; }
 }
 /* 5b3 (1 Jan): a phone is one page with one scroll, as in the phone app; two lists in half a phone each showed two songs and caught the finger */
-.np-s-all { display: none; }
+.np-s-all, .np-s-allwords { display: none; }
+/* the words follow the song but leave the finger to the page; "Show all lyrics" opens them in full, every line there to be read */
+@media (max-width: 600px), (max-height: 559.98px) {
+  .ls .np-s .np-s-ly { overflow: hidden; }
+  .ls .np-s .np-s-ly.all { max-height: none !important; overflow: visible; }
+  .ls .np-s .np-s-ly.all .ls-lyrics.synced li:not(.cur) { color: color-mix(in srgb, var(--ink) 78%, transparent); filter: none; }
+  .np-s-allwords { display: block; align-self: center; }
+}
 @media (max-width: 600px) and (min-height: 560px) {
   .np-s { display: block; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 40px); }
   .np-s-face { display: flex; gap: 10px; margin-bottom: 14px; }

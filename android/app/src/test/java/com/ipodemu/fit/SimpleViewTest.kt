@@ -3,6 +3,7 @@ package com.ipodemu.fit
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
@@ -51,6 +52,11 @@ class SimpleViewTest {
         val ctrl = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
             rule.mainClock.autoAdvance = false
+            // the first song's words, as if they had been looked up before
+            java.io.File(app.filesDir, "lyrics").mkdirs()
+            val key = com.ipodemu.library.LyricsProvider.Companion.let { c -> c.javaClass.declaredMethods.first { it.name == "cacheKey" }.apply { isAccessible = true }.invoke(c, songs[0]) }
+            @Suppress("UNCHECKED_CAST") (app.lyrics.javaClass.getDeclaredField("mem").apply { isAccessible = true }.get(app.lyrics) as HashMap<Any?, Any?>)[key] =
+                com.ipodemu.library.Lyrics((1..40).map { com.ipodemu.library.LyricLine(-1, "Word line $it") }, false, "test")
             rule.runOnUiThread { app.library.fitShow(songs); app.player.play(songs, 0); app.player.pause() }
             frames(); rule.runOnUiThread { FitHooks.nav!!.nowPlaying = true }; frames(90)
             assertFalse("Full is the default", NpView.simple(app.prefs))
@@ -67,6 +73,17 @@ class SimpleViewTest {
             fun pull() { rule.onRoot().performTouchInput { swipe(Offset(centerX, height * .7f), Offset(centerX, height * .4f), 300) }; frames(90) }
             pull()
             assertTrue("the page goes up under a finger on the songs", (top("Previous") ?: -1f) < before - 100f)
+            // the words leave the finger to the page: a pull that starts on them moves them up with everything else
+            fun box(text: String) = rule.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+            val h = rule.onRoot().fetchSemanticsNode().size.height
+            var tries = 0; while (tries++ < 12 && (box("Show all lyrics")?.bottom ?: 9999f) > h * .8f) pull()
+            val chip = box("Show all lyrics")!!.top
+            rule.onRoot().performTouchInput { swipe(Offset(centerX, chip - 150f), Offset(centerX, chip - 150f - height * .2f), 300) }; frames(90)
+            assertTrue("a finger on the lyrics moves the page", (box("Show all lyrics")?.top ?: -1f) < chip - h * .1f)
+            assertEquals("only the words that fit, until asked", null, box("Word line 40"))
+            rule.onAllNodes(hasText("Show all lyrics"))[0].performSemanticsAction(SemanticsActions.OnClick); frames()
+            assertTrue("all the words are in the page", box("Word line 40") != null)
+            rule.onAllNodes(hasText("Show less"))[0].performSemanticsAction(SemanticsActions.OnClick); frames()
             repeat(12) { pull() }
             assertTrue("the end of the page is reached", there("Settings") && there("Retro"))
             repeat(14) { rule.onRoot().performTouchInput { swipe(Offset(centerX, height * .4f), Offset(centerX, height * .7f), 300) }; frames(30) }

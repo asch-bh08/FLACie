@@ -1559,10 +1559,11 @@ private sealed interface LyricsState {
 /**
  * Lyrics as big bold left-aligned lines straight on the background (no box). When they are timed, the line being sung is bright and a little larger,
  * the others dim, and the list keeps that line in the middle; tapping a line jumps the song there. Plain lyrics just scroll.
+ * [inPage]: a part of a page that scrolls as a whole (Simple on a phone, 5b3): the words follow the song but leave the finger to the page; "Show all lyrics" opens them in full.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
+internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false, inPage: Boolean = false) {
     val app = LocalApp.current
     // live radio: the on-air song's lyrics, timed by the second of this phone's stream it began at; plain when that isn't known (joined part way through and the
     // station doesn't say; owner, 16 Dec: "…"); none until the station names the song
@@ -1625,10 +1626,11 @@ internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             // the current line is a derived number: the list is only touched when the song moves on to the next line
             val current by remember(l) { derivedStateOf { if (!l.synced) -1 else l.lines.indexOfLast { it.timeMs <= pos.value + 250 } } }
             val list = rememberLazyListState()
+            var whole by androidx.compose.runtime.saveable.rememberSaveable(t.path) { mutableStateOf(false) }
             // the first scroll after the lyrics open lands on the current line at once; only the moves after it glide (owner, 5 Nov)
             var placed by remember(l) { androidx.compose.runtime.mutableStateOf(false) }
-            LaunchedEffect(current) {
-                if (current >= 0) {
+            LaunchedEffect(current, whole) {
+                if (current >= 0 && !whole) {
                     // the line's middle a little above the panel's middle (42 %, where the eye reads: more of what's coming shows below; 10 Dec, as on the web)
                     val vh = list.layoutInfo.viewportSize.height
                     val h = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == current + 1 }?.size ?: 60
@@ -1643,30 +1645,16 @@ internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                 }
             }
             // owner, 12 Dec: "…": the lines fade into both edges instead of being sliced
-            Column(Modifier.fillMaxSize()) {
-            // measured, as the room over the first line goes by the card's height (1n7, 25 Dec)
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val over = LyricsFit.over(maxHeight.value, if (big) 14f else 8f, if (big) 32f else 24f).dp
-            LazyColumn(Modifier.fillMaxSize().bleed()
-                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    // and a clear gap under the tabs, as the web (owner, 15 Dec: "…")
-                    // the web phone's own fade (living-sleeve.css .lyrics-tab .ls-panel: in by 8 %, out from 84 %), so the lines use the whole card (owner, 15 Dec:
-                    // "…")
-                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .08f to Color.Black, .84f to Color.Black, 1f to Color.Transparent),
-                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                }, state = list, contentPadding = PaddingValues(start = GLOW_ROOM, end = GLOW_ROOM, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
-                item { Spacer(Modifier.height(over)) }
-                itemsIndexed(l.lines) { i, line ->
-                    val cur = l.synced && i == current
+            Column(if (inPage) Modifier.fillMaxWidth() else Modifier.fillMaxSize()) {
+            val oneLine: @Composable (Int, com.ipodemu.library.LyricLine) -> Unit = { i, line ->
+                    val cur = l.synced && i == current   // (opened in full, every line is there to be read: none dim or soft)
                     // owner, 9 Dec (Apple Music's look, as on the web): the sung line bright, the next two fading out under it, the rest dim,
                     // the sung ones dimmer; no growing
                     // (700 ms, as the list glides: owner's pick, 10 Dec night)
                     // (both read only where the line is drawn: read here, every line in sight was composed and measured again in every frame of the 700 ms, 4t4)
-                    val color = androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced, i, current, Ink, words != null),
+                    val color = androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced && !whole, i, current, Ink, words != null),
                         tween(if (Tweaks.motion) 700 else 0), label = "lyricColour")
-                    val soft = androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion) LyricLook.blur(l.synced, i, current, words != null) else 0f,
+                    val soft = androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion && !whole) LyricLook.blur(l.synced, i, current, words != null) else 0f,
                         tween(if (Tweaks.motion) 700 else 0), label = "lyricSoft")
                     val text = line.text.ifEmpty { "♪" }
                     val sungWords = if (cur) words?.getOrNull(i)?.words else null
@@ -1686,10 +1674,30 @@ internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                         size = size, weight = FontWeight.ExtraBold,   // the lyrics role's one weight (item 26, tokens: 800)
                         moving = { color.value }, maxLines = 8, lineHeight = 1.16f, glow = words == null && LyricLook.glow(l.synced, i, current),
                     )
-                }
+            }
+            if (whole) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                l.lines.forEachIndexed { i, line -> oneLine(i, line) }
+                KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint)
+            }
+            // measured, as the room over the first line goes by the card's height (1n7, 25 Dec)
+            else androidx.compose.foundation.layout.BoxWithConstraints(if (inPage) Modifier.fillMaxWidth().height(300.dp) else Modifier.weight(1f).fillMaxWidth()) {
+            val over = LyricsFit.over(maxHeight.value, if (big) 14f else 8f, if (big) 32f else 24f).dp
+            LazyColumn(Modifier.fillMaxSize().bleed()
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    // and a clear gap under the tabs, as the web (owner, 15 Dec: "…")
+                    // the web phone's own fade (living-sleeve.css .lyrics-tab .ls-panel: in by 8 %, out from 84 %), so the lines use the whole card (owner, 15 Dec:
+                    // "…")
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .08f to Color.Black, .84f to Color.Black, 1f to Color.Transparent),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                }, state = list, userScrollEnabled = !inPage, contentPadding = PaddingValues(start = GLOW_ROOM, end = GLOW_ROOM, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
+                item { Spacer(Modifier.height(over)) }
+                itemsIndexed(l.lines) { i, line -> oneLine(i, line) }
                 item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }
             }
             }
+            if (inPage && l.lines.size > 5) Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) { DesignChip(if (whole) "Show less" else "Show all lyrics", false, { whole = !whole }) }
             // the timing check: only there once asked for in the More menu (23 Dec, 3z5), then under the words and never scrolled away with them until it is
             // closed or the song ends (as on the web): a tenth of a second at a time, held down
             // it keeps going; or another version's timing (LyricsTiming)

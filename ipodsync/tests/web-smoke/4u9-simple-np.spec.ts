@@ -117,6 +117,36 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]] as const) {
   });
 }
 
+// 5b3 (1 Jan): a finger that started on the words moved only the words and held the page
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true });
+  test('On a phone a finger on the lyrics moves the page, and all of them open in it', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 2' }).first().click();
+    await page.locator('.tracks > .track:not(.coming) .track-main').nth(1).click();
+    await page.getByRole('button', { name: 'Open Now Playing' }).click(); await view(page, 'Simple').click();
+    const s = page.getByTestId('np-simple'), words = s.locator('.np-s-ly');
+    await expect(words.locator('.ls-lyrics li').first()).toContainText('mock lyric 1', { timeout: 15_000 });
+    await words.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400);
+    expect(await words.evaluate((e) => e.scrollHeight > e.clientHeight + 20), 'there are more words than fit').toBe(true);
+    const at = (await words.boundingBox())!, before = await s.evaluate((e) => e.scrollTop);
+    const cdp = await page.context().newCDPSession(page);
+    // (touches one by one: synthesizeScrollGesture moved nothing here, not even on the heading)
+    const y = Math.round(at.y + at.height / 2);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 75, y }] });
+    for (let i = 1; i <= 14; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 75, y: y - i * 16 }] }); await page.waitForTimeout(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(300);
+    expect(await s.evaluate((e) => e.scrollTop) - before, 'the page went with the finger').toBeGreaterThan(150);
+    await s.getByRole('button', { name: 'Show all lyrics' }).click();
+    await expect.poll(() => words.evaluate((e) => e.clientHeight >= e.scrollHeight - 1), 'every word stands in the page').toBe(true);
+    expect(await cut(page)).toEqual([]);
+    await s.getByRole('button', { name: 'Show less' }).click();
+    await expect.poll(async () => (await words.boundingBox())!.height).toBeLessThanOrEqual(301);
+  });
+});
+
 // 1 Jan: the words came in while the press was still scrolling, and the part asked for ended up hundreds of px too low
 test('A part asked for stays the goal while the words above it come in', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

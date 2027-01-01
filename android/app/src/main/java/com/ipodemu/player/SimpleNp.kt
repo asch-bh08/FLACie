@@ -297,7 +297,7 @@ private fun LazyListScope.simpleRest(snap: PlayerSnap, nav: PlayerNav, t: Track,
         item(key = "qhead") { SimpleQueueHead(nav, app, next.isNotEmpty(), p.main.value) }
         simpleQueue(snap, nav, app, next, if (all) next.size else NpView.ROWS, showAll)
     }
-    simpleParts(snap, nav, t, p, app, 300.dp)
+    simpleParts(snap, nav, t, p, app, null)
 }
 
 /** The songs of Up next, [rows] of them before "Show all". */
@@ -311,11 +311,11 @@ private fun LazyListScope.simpleQueue(snap: PlayerSnap, nav: PlayerNav, app: com
         if (next.size > shown.size) item(key = "qall") { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { DesignChip("Show all ${next.size} songs still to come", false, showAll) } }
 }
 
-/** The parts after Up next, in the order of [NpView.PARTS]; the words [words] high. */
-private fun LazyListScope.simpleParts(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, app: com.ipodemu.App, words: androidx.compose.ui.unit.Dp) {
+/** The parts after Up next, in the order of [NpView.PARTS]; the words [words] high with a scroll of their own, or (null) a piece of the page that leaves the finger to it. */
+private fun LazyListScope.simpleParts(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, app: com.ipodemu.App, words: androidx.compose.ui.unit.Dp?) {
     item(key = "lyrics") {
         SimpleCard("Lyrics") {
-            Box(Modifier.fillMaxWidth().height(words)) { SleeveLyrics(t, snap.playing) }
+            if (words == null) SleeveLyrics(t, snap.playing, inPage = true) else Box(Modifier.fillMaxWidth().height(words)) { SleeveLyrics(t, snap.playing) }
             if (app.lyrics.timingFor != t.path) DesignChip("Lyrics timing", false, { app.lyrics.timingFor = t.path }, icon = Glyph.CLOCK)
         }
     }
@@ -441,7 +441,7 @@ private fun SimpleSound(snap: PlayerSnap, nav: PlayerNav, app: com.ipodemu.App, 
     line("Fade between songs", com.ipodemu.playback.FadeBetween.CHOICES.map { n -> Triple(if (n == 0) "Off" else "$n s", app.prefs.fadeSecs == n) { app.prefs.fadeSecs = n; app.player.applyFade() } })
     line("Even out volume", listOf(Triple(if (app.prefs.levelVolume) "On" else "Off", app.prefs.levelVolume) { app.prefs.levelVolume = !app.prefs.levelVolume; app.player.applyLeveling() }))
     KitTxt("Equaliser", KitStyle.SMALL, ipod = 13f, color = InkDim)
-    EqPanel(app, remember(p) { SheetColours({ p.tone.value }, { p.ground.value }, { p.main.value }, Ink, InkDim, InkFaint, Line) })
+    EqPanel(app, remember(p) { SheetColours({ p.tone.value }, { p.ground.value }, { p.main.value }, Ink, InkDim, InkFaint, Line) }, wrap = true)
 }
 
 /** What can be done with this song, as big buttons; Info opens the file's details in place. */

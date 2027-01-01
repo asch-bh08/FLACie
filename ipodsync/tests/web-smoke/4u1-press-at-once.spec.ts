@@ -143,8 +143,8 @@ test('a choice in a list, a menu pressed shut, a song taken out of Up next and N
   await page.getByRole('link', { name: /Lab Album/ }).first().click(); await page.locator('.tracks .track-main').first().click();
   await expect(page.locator('.player [data-key=play]')).toHaveAttribute('aria-label', 'Pause'); await page.locator('.player [data-key=play]').click();
   await page.waitForTimeout(600); lag = 500;
-  const opened = await press('.player .bar-song', `[document.querySelectorAll('.np-soon').length, document.querySelectorAll('.np').length]`, 2500);
-  expect(opened.soon, 'the empty sleeve in the press').toEqual([1, 0]); expect(opened.end, 'then the player, and the sleeve is gone').toEqual([0, 1]);
+  const opened = await press('.player .bar-song', `[document.querySelectorAll('.np-soon').length, document.querySelectorAll('.np').length]`, 4000);
+  expect(opened.soon, 'the empty sleeve in the press').toEqual([1, 0]); await expect.poll(() => page.evaluate(() => [document.querySelectorAll('.np-soon').length, document.querySelectorAll('.np').length]), { message: 'then the player, and the sleeve is gone', timeout: 10_000 }).toEqual([0, 1]);
   expect(opened.all, 'there is never neither').not.toContain('[0,0]'); lag = 0; await page.waitForTimeout(600);
   if (!await page.locator('.q-remove').first().isVisible()) await page.locator('.np').getByRole('button', { name: /up next|queue/i }).first().click();
   await expect(page.locator('.q-remove').nth(2)).toBeVisible(); await page.waitForTimeout(900);

@@ -169,7 +169,7 @@ private fun LeadCard(nav: PlayerNav, pl: UserPlaylist, modifier: Modifier) {
     val start: (Int) -> Unit = { i -> app.player.play(songs.drop(i) + songs.take(i), 0, false, pl.name, contextId = key) }
     PlaylistPress(nav, pl, four.firstOrNull(), four, modifier) { cover, src ->
         BoxWithConstraints(Modifier.fillMaxWidth().pressLift(src).clip(RoundedCornerShape(22.dp)).background(sc.onBg.copy(alpha = .07f)).padding(12.dp), contentAlignment = Alignment.CenterStart) {
-            val look = LeadLook.of(maxWidth.value, LocalDensity.current.fontScale)
+            val look = LeadLook.of(maxWidth.value, LocalDensity.current.fontScale, if (constraints.hasBoundedHeight) maxHeight.value else Float.MAX_VALUE)
             val buttons: @Composable () -> Unit = {   // as on the playlist's own page: the bare Shuffle, then the round Play at the end
                 Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
                     LeadButton(Glyph.SHUFFLE, "Shuffle ${pl.name}, ${if (mixed != null) "on" else "off"}", false, songs.size > 1, lit = mixed != null) { if (mixed != null) LeadMix.seeds.remove(pl.id) else LeadMix.seeds[pl.id] = kotlin.random.Random.nextInt() }
@@ -187,7 +187,7 @@ private fun LeadCard(nav: PlayerNav, pl: UserPlaylist, modifier: Modifier) {
                 if (!look.beside) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { buttons() }
             }
             val after: @Composable () -> Unit = {
-                if (songs.size > 1) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (songs.size > 1 && look.next > 0) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     KitTxt("Next", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
                     for (i in 1..minOf(look.next, songs.lastIndex)) Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { start(i) }.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         ArtImage(songs[i].artKey, Modifier.size(44.dp), thumb = true, corner = 9.dp)
@@ -206,13 +206,17 @@ private fun LeadCard(nav: PlayerNav, pl: UserPlaylist, modifier: Modifier) {
 }
 
 /** How the first playlist's card stands in [the room inside it][of] (5a7): Play and Shuffle after the name, without a row of their own, and the next songs in the
- *  room under it. Only where a name's words would break (the smallest phone with big letters) the buttons go under the name. In dp, pure Kotlin, tested in LibLookTest. */
+ *  room under it. Only where a name's words would break (the smallest phone with big letters) the buttons go under the name.
+ *  Beside other lists the card has their height: no more songs than stand in it whole. In dp, pure Kotlin, tested in LibLookTest. */
 internal class LeadLook(val wide: Boolean, val cover: Float, val name: Float, val beside: Boolean, val next: Int) {
     companion object {
         const val BUTTONS = 100f
-        fun of(room: Float, fontScale: Float): LeadLook {
+        fun of(room: Float, fontScale: Float, height: Float = Float.MAX_VALUE): LeadLook {
             val wide = room >= 520f; val cover = if (wide) 200f else if (room >= 330f) 88f else 64f; val name = if (wide) 28f else if (room >= 330f) 22f else 20f
-            return LeadLook(wide, cover, name, room - cover - (if (wide) 20f else 12f) - 8f - BUTTONS >= name * 3.9f * fontScale, if (wide) 3 else 2)
+            val beside = room - cover - (if (wide) 20f else 12f) - 8f - BUTTONS >= name * 3.9f * fontScale
+            // two lines of name, two of what it starts with, the buttons where they go under it, the word Next; then a row a song
+            val head = fontScale * (name * 2.5f + 36f + 17f) + 14f + (if (beside) 0f else 52f); val row = maxOf(52f, fontScale * 37f + 8f) + 2f
+            return LeadLook(wide, cover, name, beside, ((height - head) / row).toInt().coerceIn(0, if (wide) 3 else 2))
         }
     }
 }

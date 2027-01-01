@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **5b7** (owner, 01 Jan ~12:54): So: Home has lost its nice animations, web and phone: find out which went and when (the speed work of 4t4?), and bring them back without the lag.
 - [ ] **5b6** (owner, 01 Jan ~12:54): So: Home's background: the web gets the cover art behind it as on the phone; on both it is calmer than the phone's today, which is too vivid and stands out too much for a background. Pictures: docs/private/asks-2027-01-01/1
 - [ ] **5b5** (owner, 01 Jan ~12:54): So: Home's circle selector, web and phone: it is clear at a glance which one is picked; the ring round the small one is too faint. Pictures: docs/private/asks-2027-01-01/1, 11
 - [ ] **5b4** (owner, 01 Jan ~12:54): So: Web Home on a wide window is sometimes too tall: no row shows under it, with empty room above and below the circle selector and small odd buttons far under it (1). At other times it is right: two rows of picks and Mixes in sight (11). Find what makes it change, and make it always like 11; the buttons under the selector bigger and close to it. After 5a2, 4y5. Pictures: docs/private/asks-2027-01-01/1, 11

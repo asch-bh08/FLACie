@@ -73,11 +73,11 @@ async function build(which, i) {
   kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIRS[which], stdio: 'ignore', windowsHide: true, env: { ...process.env, ASPNETCORE_URLS: web, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
     FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
   await up(web + '/healthz');
-  return async (round) => {
+  return async (round) => { const at = {};
     // the full Chromium without a window: it draws on the graphics card as the one with a window does (the small headless shell never does)
     const browser = await chromium.launch({ channel: arg('browser', 'chromium'), args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist'], ignoreDefaultArgs: ['--disable-gpu'] });
     try {
-      const page = await (await browser.newContext({ viewport: { width: W, height: H }, ...(FILM && !round && { recordVideo: { dir: path.join(FILM, which), size: { width: W, height: H } } }), ...(SMALL && { deviceScaleFactor: W < 600 ? 3 : 2, isMobile: true, hasTouch: true }) })).newPage(), cdp = await browser.newBrowserCDPSession(), filmed = Date.now(), at = {}; page.setDefaultTimeout(15000);
+      const page = await (await browser.newContext({ viewport: { width: W, height: H }, ...(FILM && !round && { recordVideo: { dir: path.join(FILM, which), size: { width: W, height: H } } }), ...(SMALL && { deviceScaleFactor: W < 600 ? 3 : 2, isMobile: true, hasTouch: true }) })).newPage(), cdp = await browser.newBrowserCDPSession(), filmed = Date.now(); page.setDefaultTimeout(15000);
       await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
       await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
       if (!round) { const r = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl'); return g ? g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) : 'none'; }); console.log(`${which}: drawn by ${r}`); await page.goto(web + '/songs'); await sleep(9000); }

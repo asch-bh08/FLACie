@@ -12,18 +12,20 @@ export function job(tool, input = {}) {
   const p = /(?:^|[;&|\n(]\s*)(gradlew(?:\.bat)?|dotnet \w+|npx playwright|npm \w+|gh \w+ \w+|git \w+|adb|ssh|scp|curl|sleep|grep|sed|cat|python|node)\b/.exec(c)?.[1];
   return p ?? (c.trim().split(/\s+/)[0] || tool).slice(0, 40);
 }
-/** The log's lines, summed per job. A call lasts from the line that asks to the line that answers. */
+/** The log's lines, summed per job. A call lasts from the line that asks to the line that answers. Calls sent side by side are answered together, when the slowest is done, so they share that
+ *  one wait: counted whole for each, a file read beside a test looked as slow as the test (1 Jan). */
 export function sum(events, from = 0) {
-  const open = new Map(), by = new Map(); let read = 0;
+  const open = new Map(), by = new Map(), beside = new Map(); let read = 0;
+  for (const e of events) for (const c of Array.isArray(e.message?.content) ? e.message.content : []) if (c.type === 'tool_use') { const m = e.message.id ?? c.id; beside.set(m, (beside.get(m) ?? new Set()).add(c.id)); }
   for (const e of events) {
     const at = Date.parse(e.timestamp ?? '') || null; if (at && at < from) continue;
     for (const c of Array.isArray(e.message?.content) ? e.message.content : []) {
-      if (c.type === 'tool_use') open.set(c.id, { name: job(c.name, c.input), at });
+      if (c.type === 'tool_use') open.set(c.id, { name: job(c.name, c.input), at, share: beside.get(e.message.id ?? c.id).size });
       if (c.type === 'tool_result' && open.has(c.tool_use_id)) {
         const o = open.get(c.tool_use_id); open.delete(c.tool_use_id);
         const r = by.get(o.name) ?? { name: o.name, times: 0, minutes: 0, tokens: 0, failed: 0 }; by.set(o.name, r);
         const size = typeof c.content === 'string' ? c.content.length : (c.content ?? []).reduce((n, x) => n + (x.type === 'text' ? x.text.length : 6000), 0);   // a picture reads as about 1,500 tokens
-        r.times++; r.tokens += size / 4; read += size / 4; if (c.is_error) r.failed++; if (o.at && at) r.minutes += (at - o.at) / 60000;
+        r.times++; r.tokens += size / 4; read += size / 4; if (c.is_error) r.failed++; if (o.at && at) r.minutes += (at - o.at) / 60000 / o.share;
       }
     }
   }

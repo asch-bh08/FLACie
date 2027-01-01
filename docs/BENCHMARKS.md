@@ -540,6 +540,19 @@ Runs 52085990563 (`cold-start-android.mjs`, `list-scroll-android.mjs`); this bui
 
 Nearly every frame is late on that machine in both builds, so it says nothing of whether a real phone scrolls without late frames.
 
+### The site opening with the last Home kept in the browser: dropped (4l1, 1 Jan)
+`tap-speed.mjs --only opened`, mock library of 13,000 songs, HS-1 otherwise idle, both builds of today's code by turns, 80 ms and 10 Mbit, 20 openings each. Middle (lowest to highest), ms.
+
+| The site opened again | Before | With the last Home | Before, slow music server (400 ms) | With the last Home |
+|---|---|---|---|---|
+| Home seen | 420 (278 to 1152) | 232 (177 to 774) | 341 (251 to 1008) | 243 (179 to 473) |
+| The server's Home is in the page | 400 (203 to 1152) | 326 (226 to 841) | 262 (187 to 1008) | 397 (221 to 674) |
+| Its buttons answer | 1332 (1044 to 2585) | 1544 (1043 to 2619) | 1428 (1057 to 2949) | 1549 (1142 to 2308) |
+| The server's Home on the screen, its covers in | 420 (278 to 1152) | 772 (364 to 2540) | 341 (251 to 1008) | 765 (396 to 2102) |
+
+- Seen 0.1 to 0.2 s sooner, and the middle of its buttons 0.1 to 0.2 s later and of the real Home 0.4 s later: no clear gain for a service worker that stands between everybody and the page. Not landed; the code stays on work/a3-lasthome2.
+- What is worth more here: the buttons answer 1.3 s after opening, a second after Home is seen.
+
 ## The limits, web and phone (1q4)
 Web: `1q4-light.spec.ts` fails over a limit, in every run of the web tests. Phone: `smoke-android.mjs` fails over the app's size; `cold-start-android.mjs` measures the release and the new build by
 turns on one emulator and fails when the new one's middle is a third above the release's and all of its readings lie above all of the release's (a number read once: half more).

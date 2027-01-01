@@ -3,6 +3,8 @@
 // The line is slowed by a small relay between the browser and the server, not by the browser: the browser's own throttle leaves the live connection (a
 // WebSocket), which carries every tap, at full speed. Local mock server only. Windows and Linux. About a minute for one build.
 //   --audio <file.flac>  the songs are this file: how soon a real one starts (the mock's own are tiny)
+//   --server <ms>  how long the music server takes to begin an answer (15; one at home on a slow disk: 400 and more)
+//   --only opened  the site opened again in a new tab, five times a round, nothing else
 //   --mouse  a mouse that rests 0.3 s on a link and presses it, instead of a finger
 //   --pages  only the steps between pages
 //   --unasked  the build given as --before gets no page asked for at the press (4l1), so one build shows what that is worth. A finger rests 90 ms on a link
@@ -84,12 +86,12 @@ const watch = () => {
 
 async function build(which, i) {
   const MP = 8420 + i * 10, WP = MP + 1, LP = MP + 2, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-tap-')); dirs.push(data); const MOCK = `http://127.0.0.1:${MP}`, web = `http://127.0.0.1:${LP}`;
-  kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180', ...(arg('audio') ? ['--audio', arg('audio')] : [])].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
+  kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', arg('server', '15'), '--played', '60', '--wavsec', '180', ...(arg('audio') ? ['--audio', arg('audio')] : [])].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
   kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIRS[which], stdio: 'ignore', windowsHide: true, env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${WP}`, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
     FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
   await up(`http://127.0.0.1:${WP}/healthz`); await relay(LP, WP);
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await ctx.addInitScript(watch);
-  const page = await ctx.newPage(); page.setDefaultTimeout(9000);
+  const page = await ctx.newPage(); page.setDefaultTimeout(/opened/.test(ONLY || '') ? 30000 : 9000);
   if (which === 'before' && process.argv.includes('--unasked')) await page.route(() => true, (r) => r.request().headers()['x-ahead'] ? r.abort() : r.continue());
   const cdp = await ctx.newCDPSession(page), slow = +arg('cpu', 1), finger = async (l) => { if (process.argv.includes('--mouse')) { await l.scrollIntoViewIfNeeded(); await l.hover(); await sleep(300); await page.mouse.down(); await sleep(90); return page.mouse.up(); } await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(), at = [{ x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 60) }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at }); await sleep(90); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
   let from = 0; const seen = [], note = (...a) => { if (from) seen.push([Date.now() - from, ...a].join(' ')); };
@@ -110,7 +112,21 @@ async function build(which, i) {
     if (process.argv.includes('--stop')) throw new Error('that was the one step asked for');
   };
   const tab = (h) => () => finger(page.locator(`.rail-main a[href="${h}"]`));
+  // the site opened again in a new tab: counted from the opening to Home standing there with a cover, and to the server's own Home (4l1, part 4). What the browser
+  // had running for it is stopped first, as it is after half a minute
+  const opening = async () => {
+    const sw = await ctx.newCDPSession(page); await sw.send('ServiceWorker.enable').catch(() => { });
+    await page.goto(web + '/', { timeout: 30000 }); await page.locator('html[data-live]').waitFor({ state: 'attached', timeout: 30000 }); const done = page.getByRole('button', { name: 'Done', exact: true }); if (await done.count()) await done.first().click();
+    await sleep(12000);
+    for (let i = 0; i < 5; i++) {
+      await sw.send('ServiceWorker.stopAllWorkers').catch(() => { }); const p = await ctx.newPage();
+      await p.addInitScript(() => { const T = window.__open = {}, see = () => { if (document.querySelector('body > .app .home-tri')) T.there ??= performance.now(); if ('live' in document.documentElement.dataset) T.live ??= performance.now(); const h = document.querySelector('.home-tri'), i = h && [...h.querySelectorAll('img')].some((x) => x.complete && x.naturalWidth && x.getBoundingClientRect().width); if (i) T.home ??= performance.now(); if (document.querySelector('body > .app .home-tri') && !document.querySelector('.home-last')) T.real ??= performance.now(); if (!T.real || !T.home || !T.live) requestAnimationFrame(see); }; requestAnimationFrame(see); });
+      await p.goto(web + '/', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__open?.real && window.__open?.home && window.__open?.live, null, { timeout: 15000, polling: 50 }).catch(() => { });
+      const t = await p.evaluate(() => window.__open); put(which, 'The site opened: Home seen', t.home); put(which, "The site opened: the server's Home is in the page", t.there); put(which, 'The site opened: its buttons answer', t.live); put(which, "The site opened: the server's Home on the screen, its covers in", t.real); await sleep(1500); await p.close();
+    }
+  };
   return { round: async () => {
+    if (/opened/.test(ONLY || '')) return opening();
     if (!/song/.test(ONLY || '')) {   // (only the song steps asked for: the rest is not walked)
     await go('/');
     await step('Library tab', tab('/library'));

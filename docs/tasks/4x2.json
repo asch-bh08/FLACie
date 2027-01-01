@@ -3,7 +3,7 @@
   {
    "name": "Lyrics without times move with the song and light up a line",
    "web": "4x2-lyrics-follow.spec.ts passed in run 53024824334, red with the repair off (52984244358): the lines stay timed and light up when few words or none were heard",
-   "phone": null
+   "phone": "The repair is the server's answer, which the phone shows too: LyricsWrongTimingTest.checked_or_unchecked_timing_shows_timed, LyricsTimingTest"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

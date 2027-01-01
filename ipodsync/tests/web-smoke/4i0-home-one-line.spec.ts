@@ -42,8 +42,10 @@ test('4i0: the three columns of a wide Home end on one line, and Play is there o
   for (const [w, h] of [[1280, 800], [1440, 900], [1280, 720]]) {
     // (loaded anew for each size: after the list was cut by hand once, the page could not draw it again)
     await page.setViewportSize({ width: w, height: h }); await page.goto('/'); await page.locator('.htri-dial').waitFor(); await withSongs(page);
-    await page.evaluate(() => { document.querySelector('.htri-mid .htri-rest')?.remove(); const l = document.querySelector('.htri-sel > ol.tracks')!; while (l.children.length > 4) l.lastElementChild!.remove(); });
-    await page.waitForTimeout(900); const a = await ends(page); expect(a.rows, `${w}x${h}`).toBeGreaterThanOrEqual(3); expect(a.rows, `${w}x${h}`).toBeLessThanOrEqual(4);   // (what was dealt may be three)
+    // (cut again until it stays: a page that only now goes live draws its rows anew)
+    for (let i = 0; i < 6; i++) { await page.evaluate(() => { document.querySelector('.htri-mid .htri-rest')?.remove(); const l = document.querySelector('.htri-sel > ol.tracks')!; while (l.children.length > 4) l.lastElementChild!.remove(); });
+      await page.waitForTimeout(900); if (await page.locator('.htri-mid li.track').count() <= 4) break; }
+    const a = await ends(page); expect(a.rows, `${w}x${h}`).toBeGreaterThanOrEqual(3); expect(a.rows, `${w}x${h}`).toBeLessThanOrEqual(4);   // (what was dealt may be three)
     expect(a.over, `${w}x${h}: ${JSON.stringify(a)}`).toBeLessThanOrEqual(0);
   }
   await page.goto('/'); await expect(page.locator('.htri-acts.under .htri-shuf')).toBeVisible({ timeout: 20_000 });   // (the list was cut by hand)

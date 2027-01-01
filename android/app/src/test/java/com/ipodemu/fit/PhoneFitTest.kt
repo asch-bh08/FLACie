@@ -340,7 +340,7 @@ class PhoneFitTest {
                     if (page.startsWith("listen")) roots.flatMap { PhoneFit.all(it) }.firstOrNull { PhoneFit.name(it) == "\"Close\"" }.let {
                         roots = listOf(PhoneFit.screenOf(it ?: throw AssertionError("$size: $page is not open"), ctx)) }
                     if (page == "other-device" && roots.flatMap { PhoneFit.all(it) }.none { "Listening on" in PhoneFit.name(it) }) throw AssertionError("$size: the strip of the other device is not on the page")
-                    if (page.endsWith("ad-break") && roots.flatMap { PhoneFit.all(it) }.none { "Back to the radio" in PhoneFit.name(it) }) throw AssertionError("$size: $page does not show the ad break")
+                    if (page.endsWith("ad-break") && roots.flatMap { PhoneFit.all(it) }.none { "Ad break" in PhoneFit.name(it) }) throw AssertionError("$size: $page does not show the ad break")
                     if (page == "playlist-coming" && roots.flatMap { PhoneFit.all(it) }.none { "still on its way" in PhoneFit.name(it) }) throw AssertionError("$size: the songs on their way are not on the page")
                     found += PhoneFit.check(roots, ctx); shot(size, page)
                     for (r in roots) for (f in PhoneSizes.faults(PhoneFit.units(r, d.density))) wrongSize += "$page | $f"

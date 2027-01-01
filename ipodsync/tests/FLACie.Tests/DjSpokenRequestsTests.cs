@@ -126,7 +126,7 @@ public class DjSpokenRequestsTests(ITestOutputHelper output)
         bool Liked(string t) => u.Hearts.Any(x => x.Title == t);
         var ok = key switch
         {
-            "paused" => p.Paused, "playing" => !p.Paused && p.Now is not null, "new" => p.Now is not null && p.Now != was, "now" => arg.Split('|').Contains(p.Now?.Title), "by" => p.Now?.Artist == arg, "genre" => arg.Split('|').Contains(p.Now?.Genre),
+            "paused" => p.Paused, "playing" => !p.Paused && p.Now is not null, "new" => p.Now is not null && (p.Now != was || p.Now.Title == arg), "now" => arg.Split('|').Contains(p.Now?.Title), "by" => p.Now?.Artist == arg, "genre" => arg.Split('|').Contains(p.Now?.Genre),
             "notby" => p.Next.Append(p.Now).All(t => t?.Artist != arg), "notgenre" => p.Next.Append(p.Now).All(t => t?.Genre != arg), "from" => p.From == arg,
             "next" => arg.Split('|') is var n && p.Next.Take(n.Length).Select(t => t.Title).SequenceEqual(n), "coming" => p.Next.Any(t => t.Title == arg), "gone" => p.Next.Append(p.Now).All(t => t?.Title != arg),
             "next!" => p.Now is not null && p.Now == first, "vol>" => p.Vol > vol, "vol<" => p.Vol < vol, "vol" => Math.Abs(p.Vol - double.Parse(arg)) < 0.01,

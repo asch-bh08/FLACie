@@ -283,6 +283,11 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
 
     /// <summary>A sentence cut into its parts, the longest that make sense first ("the good the bad and the ugly" stays one name).</summary>
     IReadOnlyList<DjAct>? All(string s) => Cuts(s) ?? (loose ? null : Loosely(() => Cuts(s)));
+    /// <summary>What a name sounds like goes past every name in the library (tens of milliseconds in a large one), so only the first, strict reading asks for it, and only for a few names short enough to be one.</summary>
+    string? Heard(string said) => loose || byName || Clause.IsMatch(said) || said.Count(c => c == ' ') > (said.Contains(" by ") ? 9 : 4) || sounded.Count >= MostHeard && !sounded.ContainsKey(said) ? null : sounded.TryGetValue(said, out var was) ? was : sounded[said] = names.Heard(said);
+    readonly Dictionary<string, string?> sounded = new(StringComparer.Ordinal);
+    static readonly Regex Clause = new(@"^(?:i|we|he|she|they|it|the \w+ (?:is|are|was|were)) \w+ \w+", Opt);   // a sentence, no name
+    const int MostHeard = 10;
     /// <summary>In the second reading a clause may stand in any sentence, as long as what it asks is plainly about the music.</summary>
     bool loose;
     T? Loosely<T>(Func<T?> read) where T : class { loose = true; try { return read(); } finally { loose = false; } }
@@ -583,7 +588,7 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
         else w = Regex.Replace(w, @"(?<=\S) (?:songs|tunes|tracks|stuff|music)$", "");
         if (w.Length == 0 || DjAskRules.NoName(w)) return null;
         if (names.Artist(w) is { } artist) return ("artist", artist, null);
-        if (by.Success) return Pieces(raw) is { } told1 ? told1 : heard && names.Heard(w) is { } sounds && names.Artist(sounds) is { } meant ? ("artist", meant, null) : null;
+        if (by.Success) return Pieces(raw) is { } told1 ? told1 : heard && Heard(w) is { } sounds && names.Artist(sounds) is { } meant ? ("artist", meant, null) : null;
         var songs = names.Titles(w); var who = songs.Select(t => names.Key(Matching.PrimaryArtist(t.Artist))).Distinct().Count();
         if (who == 1) return ("song", DjPick.Plain(songs[0].Title), songs[0].Artist);
         if (who == 0 && w.Length >= 4 && !w.Contains(' ') && names.Shelf.Artists.Where(a => a.Length > w.Length && a.Split(' ').Contains(names.Key(w))).Take(2).ToList() is [var whole]) return ("artist", Matching.PrimaryArtist(names.Shelf.By(whole).First().Artist), null);
@@ -593,10 +598,10 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
         // "nora jones sun rise": the artist, then the song without "by"
         var ws = w.Split(' ');
         for (var i = 1; i < ws.Length; i++)
-            if ((names.Artist(string.Join(' ', ws[..i])) ?? (heard ? names.Heard(string.Join(' ', ws[..i])) is { } h0 ? names.Artist(h0) : null : null)) is { } first
+            if ((names.Artist(string.Join(' ', ws[..i])) ?? (heard && i <= 3 ? Heard(string.Join(' ', ws[..i])) is { } h0 ? names.Artist(h0) : null : null)) is { } first
                 && names.Shelf.By(names.Key(Matching.PrimaryArtist(first))).Where(t => Squeeze(DjPick.Plain(t.Title)) is var sq && (sq == string.Concat(ws[i..]) || i + 1 < ws.Length && ws[i] is "song" or "track" or "tune" or "one" or "number" or "classic" or "hit" && sq == string.Concat(ws[(i + 1 < ws.Length - 1 && ws[i + 1] is "called" ? i + 2 : i + 1)..]))).ToList() is [var it, ..]) return ("song", DjPick.Plain(it.Title), it.Artist);
         if (Pieces(raw) is { } whole1) return whole1;
-        return heard && w.Length >= 5 && names.Heard(w) is { } near && !near.Equals(w, StringComparison.OrdinalIgnoreCase) ? Music(Clean(near), false) : null;
+        return heard && w.Length >= 5 && Heard(w) is { } near && !near.Equals(w, StringComparison.OrdinalIgnoreCase) ? Music(Clean(near), false) : null;
         string Squeeze(string t) => names.Key(t).Replace(" ", "");
     }
 
@@ -651,7 +656,7 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
         if (!said.Contains("last") && Placed(said) is { } placed && upNext.Contains(placed)) return DjPick.Plain(placed.Title);
         if (Pointing.IsMatch(said) && ThatOne is { } meant) return upNext.Contains(meant) ? DjPick.Plain(meant.Title) : null;
         string? Is(string x) => names.Key(x) is var k && upNext.FirstOrDefault(t => names.Key(DjPick.Plain(t.Title)) == k) is { } t ? DjPick.Plain(t.Title) : upNext.FirstOrDefault(t => names.Key(Matching.PrimaryArtist(t.Artist)) == names.Key(x))?.Artist;
-        return w.Length == 0 ? null : Is(w) ?? (names.Artist(w) is null && names.Titles(w).Count == 0 && names.Heard(w) is { } h ? Is(h) : null);
+        return w.Length == 0 ? null : Is(w) ?? (names.Artist(w) is null && names.Titles(w).Count == 0 && Heard(w) is { } h ? Is(h) : null);
     }
 
     // ------------------------------------------------ phrases
@@ -665,7 +670,7 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
         for (var more = true; more;)
         {
             more = false;
-            if (Regex.Match(what, @"^(.+?) (?:next|after this(?: one| song)?|up next|straight after(?: this)?)$") is { Success: true } n && names.Titles(what).Count == 0) { what = n.Groups[1].Value; when ??= "next"; more = true; }
+            if (Regex.Match(what, @"^(.+?) (?:next|after this(?: one| song)?|up next|straight after(?: this)?)$") is { Success: true } n && names.Titles(what).Count == 0) { what = Regex.Replace(n.Groups[1].Value, @"(?<=\S) on$", ""); when ??= "next"; more = true; }
             else if (Regex.Match(what, @"^(.+?) (?:(?:right )?at the (?:very )?end(?: of the queue)?|last|later|to the (?:end of the )?queue|in the queue)$") is { Success: true } l && names.Titles(what).Count == 0) { what = l.Groups[1].Value; when ??= "last"; more = true; }
             else if (Regex.Match(what, @"^(.+?) (?:on shuffle|shuffled|in any order|mixed up)$") is { Success: true } sh) { what = sh.Groups[1].Value; shuffle = true; more = true; }
         }
@@ -866,7 +871,7 @@ public sealed class DjReader(IDjAskUser u, DjReader.Names names, Track? cur, IRe
         P(Put + @" (?<x>.+?) in (?:its|her|his|their) place|" + Put + @" (?<x>.+?) in instead", (r, m) => r.Play(m.Groups["x"].Value, "next")),
         P(@"(?<x>(?:the|her|his|their) other (?:\S+ ){0,4}?(?:one|song|track|tune))(?<l> after (?:it|this|that)(?: one)?)?", (r, m) => r.Play(m.Groups["x"].Value, m.Groups["l"].Success ? "last" : null)),
         P(@"(?:and )?(?:the )?next(?: one| song| track| tune)?(?: up| on)? (?:should|can|could|has to|must|needs to|ought to|had better) be (?<x>.+)|(?:make|have|let) (?<x>.+?) (?:be )?(?:the )?next (?:one|song|track|tune)", (r, m) => r.Play(m.Groups["x"].Value, "next")),
-        P("(?:(?:play|put on) )?(?:me |us )?(?:anything|something|whatever)(?: (?:you (?:like|want|fancy|think|reckon)|at all|really|will do|goes))*", (r, m) => m.Value.Contains(' ') ? DjAct.Of("play") : null),
+        P("(?:(?:play|put on) (?:me |us )?whatever|(?:(?:play|put on) )?(?:me |us )?(?:anything|something))(?: (?:you (?:like|want|fancy|think|reckon)|at all|really|will do|goes))*", (r, m) => m.Value.Contains(' ') ? DjAct.Of("play") : null),
         // the room, not the music
         P(@"(?:(?:we|i) (?:need|want|have|ought) to )?(?:liven|pep|perk|gee|cheer|brighten|lift) (?:\w+ ){1,3}?up(?: a (?:bit|little))?", (_, m) => DjAct.Of("play", ("what", m.Value.Contains("cheer") ? "happy" : "dance"), ("kind", "mood"))),
         P(@"(?:(?:we|i) (?:need|want|have|ought) to )?(?:calm|chill|mellow) (?:things|everyone|everybody|us|me|the (?:room|mood|party|kids)|this (?:room|lot)) (?:down|out)(?: a (?:bit|little))?", "play", ("what", "calm"), ("kind", "mood")),

@@ -84,7 +84,7 @@ window.flacie = (() => {
   }
   // the page behind the full-screen player is out of reach while it is covered: Tab and a screen reader stay in the player
   {
-    const cover = () => { const m = document.querySelector('main.content'), on = document.body.classList.contains('np-open'); if (m && m.inert !== on) m.inert = on; unseen(on); };
+    const cover = () => { const m = document.querySelector('main.content'), on = document.body.classList.contains('np-open'); if (m && m.inert !== on) m.inert = on; document.documentElement.classList.toggle('np-held', on); unseen(on); };
     // and it is not drawn while nobody can see it (4d4): every row of a long list was a picture of its own there, put together again for each frame of the player.
     // Only once the player has grown over it; back at once as it is pulled down or closes
     let hide = 0;

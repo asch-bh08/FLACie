@@ -53,10 +53,15 @@ test('1B on a long list: the songs behind sink back where they stand, halfway do
   const went = await page.evaluate(async () => {
     const row = [...document.querySelectorAll('.track')].find((t) => t.getBoundingClientRect().top > innerHeight * .4)!, y = row.getBoundingClientRect().top; let most = 0;
     document.querySelector<HTMLElement>('.player [aria-label="Open Now Playing"]')!.click();
-    const t0 = performance.now(); while (performance.now() - t0 < 700 && row.isConnected) { most = Math.max(most, Math.abs(row.getBoundingClientRect().top - y)); await new Promise(requestAnimationFrame); }
+    const t0 = performance.now(); while (performance.now() - t0 < 700 && row.isConnected && !document.body.classList.contains('np-open')) {   // (until the player covers all)
+      most = Math.max(most, Math.abs(row.getBoundingClientRect().top - y)); await new Promise(requestAnimationFrame); }
     return { most, sunk: getComputedStyle(document.querySelector('main.content')!).transform };
   });
   expect(went.sunk, 'the page did sink back').not.toBe('none'); expect(went.most, 'a song just below the middle moves a little').toBeLessThan(60);
+  await expect(page.locator('body')).toHaveClass(/np-open/); await page.waitForTimeout(1200);
+  await page.mouse.move(195, 300); await page.mouse.wheel(0, 600); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape'); await expect(page.locator('.np')).toHaveCount(0); await page.waitForTimeout(900);
+  expect(await page.evaluate(() => scrollY), 'closed again, the list stands where it was').toBe(1500);
 });
 
 test('2B: an album page\'s songs rise in under the cover, 70 ms apart, from .3 s', async ({ page }) => {

@@ -1,0 +1,39 @@
+{
+ "id": "5d1",
+ "item": "5d1",
+ "title": "The song menu, slightly better",
+ "question": "The song menu stays as it is; only the rows with the artist and the album get tidier. Which one? Tap As it is now to compare with today's.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Name under the words",
+   "what": "The artist and the album stand small under Go to artist and Go to album, just as More for this song has its second line. Everything starts at one straight edge.",
+   "mockup": "docs/mockups/song-menu-2/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Two straight columns",
+   "what": "Closest to today: the names stay on the right, but both start at the same line and level with the words. The menu is a little wider on a PC.",
+   "mockup": "docs/mockups/song-menu-2/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Two cards side by side",
+   "what": "Go to artist and Go to album become two equal cards under the three big buttons, each with its name in it. Like and Share come after them.",
+   "mockup": "docs/mockups/song-menu-2/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Pictures, name first",
+   "what": "One card with the artist's picture and the album's cover. The name comes first, Go to artist or Go to album small under it.",
+   "mockup": "docs/mockups/song-menu-2/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Two by two",
+   "what": "Like, Share, Go to artist and Go to album in two equal columns, without the names. The shortest menu.",
+   "mockup": "docs/mockups/song-menu-2/e.html"
+  }
+ ],
+ "recommend": "A"
+}

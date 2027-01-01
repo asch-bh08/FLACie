@@ -67,6 +67,20 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]] as const) {
     // 4y4: Up next and the parts each have a place of their own, in sight without scrolling; three beside each other on a wide window, else one above the other
     const up = (await s.locator('.np-s-queue').boundingBox())!, side = (await s.locator('.np-s-side').boundingBox())!;
     if (w >= 1240) { expect(side.x).toBeGreaterThanOrEqual(up.x + up.width); expect(Math.abs(side.y - up.y)).toBeLessThan(2); } else expect(side.y).toBeGreaterThanOrEqual(up.y + up.height);
+    if (w < 600) {
+      // 5b3: a phone is one page: a finger anywhere moves all of it, and no list inside holds it back
+      const inner = await s.evaluate((e) => [...e.querySelectorAll('.np-s-rest, .np-s-queue, .np-s-list, .np-s-side, .np-s-parts')].filter((x) => x.scrollHeight > x.clientHeight + 1 && getComputedStyle(x).overflowY !== 'visible').map((x) => x.className));
+      expect(inner, 'no list with a scroll of its own').toEqual([]);
+      await expect(s.locator('.np-s-go')).toBeHidden();
+      expect(await s.locator('.np-s-list li.q-item').evaluateAll((a) => a.filter((x) => (x as HTMLElement).offsetParent).length), 'the parts under Up next stay near').toBeLessThanOrEqual(8);
+      await page.screenshot({ path: `test-results/4u9-${w}-simple.png` });
+      const list = (await s.locator('.np-s-qhead').boundingBox())!; await page.mouse.move(w / 2, Math.min(list.y + 60, h - 20)); await page.mouse.wheel(0, 400); await page.waitForTimeout(400);
+      expect(await s.evaluate((e) => e.scrollTop), 'the page moves, the song with it').toBeGreaterThan(200);
+      await page.screenshot({ path: `test-results/4u9-${w}-simple-scrolled.png` });
+      await s.evaluate((e) => e.scrollTo(0, e.scrollHeight)); await page.waitForTimeout(300);
+      const more = (await s.locator('[data-sec="more"]').boundingBox())!; expect(more.y + more.height, 'the last part is reached').toBeLessThanOrEqual(h);
+      await s.evaluate((e) => e.scrollTo(0, 0));
+    } else {
     expect(up.height, 'Up next has room').toBeGreaterThan(120); expect(side.height, 'the words have room').toBeGreaterThan(120);
     expect(side.y + side.height).toBeLessThanOrEqual(h);
     // a part is one press away, and only its own column moves
@@ -76,6 +90,7 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]] as const) {
     await s.locator('.np-s-parts').evaluate((e) => e.scrollTo(0, 0));
     await page.waitForTimeout(500);
     await page.screenshot({ path: `test-results/4u9-${w}-simple.png` });
+    }
     expect(await cut(page)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     for (const sec of ['sound', 'more']) {

@@ -82,11 +82,13 @@ internal object NpView {
     /** Two columns (the song beside the rest) on a screen wider than it is tall with room for both. */
     fun columns(w: Float, h: Float) = w >= 600f && w > h
     /** 4y4 (31 Dec, docs/mockups/simple-np-3, A and D together): Up next and the parts each scroll by themselves where the screen is high enough for both:
-     *  three columns where there is room, else two halves (the song, Up next above the parts), on a phone a small player on top. Too low or very big text: one list. */
+     *  three columns where there is room, else two halves (the song, Up next above the parts), a small player on top on a tablet held upright.
+     *  A phone, too low or very big text: one list. Two lists in half a phone each showed two songs and caught the finger (5b3). */
     fun shape(w: Float, h: Float, text: Float = 1f): Shape = when {
         h < 520f * text.coerceIn(1f, 1.3f) -> if (columns(w, h)) Shape.BESIDE else Shape.ONE
         w >= 1000f && w > h -> Shape.THREE
         columns(w, h) -> Shape.HALVES
+        w < 600f -> Shape.ONE
         else -> Shape.SMALL
     }
     enum class Shape { ONE, BESIDE, SMALL, HALVES, THREE }

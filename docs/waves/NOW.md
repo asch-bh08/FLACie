@@ -3,4 +3,5 @@
 
 OPEN since 1 Jan 07:04: website and beta 149.126. Finished and tested work lands now.
 KEPT FREE: account 3 from 1 Jan 13:00, for the owner (5b1). Nobody starts it or hands it a task; 4t4 may be taken over from squad/a3 after that.
-a2 | 4t4 | what is clearly late, web and phone | since 1 Jan 12:06
+a2 | 5b3 | Simple Now Playing on a phone: seen on a real screen, then mockups | since 1 Jan 12:42
+a3 | 4q8 | handed over from a3 | since 1 Jan 13:02

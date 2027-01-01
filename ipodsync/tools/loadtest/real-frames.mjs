@@ -21,7 +21,7 @@ const q = (l, p) => { const s = l.filter(Number.isFinite).sort((a, b) => a - b);
 function look() {
   const x = sh('uiautomator dump /sdcard/rf.xml >/dev/null 2>&1; cat /sdcard/rf.xml; rm -f /sdcard/rf.xml');
   return [...x.matchAll(/<node [^>]*>/g)].map(([n]) => { const g = (k) => n.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? '', b = g('bounds').match(/\d+/g).map(Number);
-    return { t: g('content-desc') || g('text'), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }; }).filter((n) => n.t);
+    return { t: g('content-desc') || g('text'), left: b[0], x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }; }).filter((n) => n.t);
 }
 function find(re, lo = 0, hi = H) { for (let i = 0; i < 4; i++) { const all = look(), n = all.find((n) => re.test(n.t) && n.y > lo && n.y < hi); if (n) return n; if (i === 3) throw new Error(`${re} is not there; on the screen: ${all.slice(0, 12).map((n) => n.t).join(' | ')}`); sh('sleep 1'); } }
 
@@ -52,7 +52,7 @@ for (const [name, by] of Object.entries(got)) for (const app of APPS) if (by[app
 if (OUT) fs.writeFileSync(OUT, JSON.stringify(got, null, 1));
 });
 for (const app of APPS) {
-  sh(`am force-stop ${app}; ${process.argv.includes('--compile') ? `cmd package compile -m speed -f ${app} >/dev/null; ` : ''}am start -W -n ${app}/com.ipodemu.ui.MainActivity >/dev/null; sleep 4`);
+  sh(`${APPS.map((a) => `am force-stop ${a}`).join('; ')}; ${process.argv.includes('--compile') ? `cmd package compile -m speed -f ${app} >/dev/null; ` : ''}am start -W -n ${app}/com.ipodemu.ui.MainActivity >/dev/null; sleep 4`);
   if (PLAYING) { const at = () => +(/state=PLAYING\(3\), position=(\d+)/.exec(sh('dumpsys media_session'))?.[1] ?? -1); sh(`${tap(find(/^Play$/, H * .8))}; sleep 5`); const a = at(); sh('sleep 2'); if (a < 0 || at() <= a) throw new Error(`${app}: no song plays`); }
   if (arg('at')) {
     sh(`input tap ${W * .3 | 0} ${find(/Open Now Playing$/).y}; sleep 1.5`);
@@ -69,7 +69,7 @@ for (const app of APPS) {
   if (/dial/.test(arg('only', ''))) { const d = look().find((n) => n.t === 'Your playlists') ?? { x: W / 2, y: H * .42 }, y = d.y | 0, s = Math.min(W * .3, d.x * .6), l = d.x - s | 0, r = d.x + s | 0; each(app, "Home's dial turned left", `input swipe ${r} ${y} ${l} ${y} 250`, `input swipe ${l} ${y} ${r} ${y} 250`, "Home's dial turned right", 1.6); }
   if (/menu|list/.test(arg('only', 'menu'))) {
     const more = /^More (options )?for /;
-    for (let i = 0; i < 2 && !(i && look().some((n) => more.test(n.t))); i++) { sh(`${tap(lib)}; sleep 2`); sh(`${tap(find(/, \d\d+ songs$/, H * .1, H * .8))}; sleep 4`); }   // (the tile is pressed again when its list did not open)
+    for (let i = 0; i < 2 && !(i && look().some((n) => more.test(n.t))); i++) { sh(`${tap(lib)}; sleep 2`); const t = find(/, \d\d+ songs$/, H * .1, H * .8); sh(`input tap ${t.left + 40} ${t.y}; sleep 4`); }   // (on its cover: the middle of the wide card is a song, which would play; pressed again when its list did not open)
     if (ONLY.test('menu')) each(app, "a song's menu opens", tap(find(more, H * .3, H * .75)), BACK, "a song's menu closes");
     if (ONLY.test('list')) each(app, 'a playlist flung', `input swipe ${W >> 1} ${H * .75 | 0} ${W >> 1} ${H * .3 | 0} 120`, '', '', 1.6);
   }

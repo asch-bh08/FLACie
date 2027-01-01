@@ -3,7 +3,7 @@
   {
    "name": "Every button pressed and timed beside the last release; slower is red",
    "web": "Look run 52294720201, 28 Dec: 555 buttons of both builds timed at PC size, phone size and beside a busy server; the 12 named slower were each seen lit within 8 ms",
-   "phone": null
+   "phone": "presses-android, all four parts beside the last release: runs 53028293850 (one, two) and 53063558815 (three, four), none slower"
   },
   {
    "name": "Pictures of every page beside the last release's; a difference nobody asked for is red",
@@ -13,12 +13,12 @@
   {
    "name": "Pictures while a song is still coming, not only at rest",
    "web": "Same run: the bar and Now Playing with a song still coming (page song-waits), beside the last release",
-   "phone": null
+   "phone": "Walk 53063558815, page waits-playing: Now Playing with its song still coming, looked at: name, cover and clock stand, nothing jumps"
   },
   {
    "name": "An hour of radio; a stop, a lost cover or name is red",
    "web": "Round 52307936963: KISS DANCE an hour without a stop; KISSTORY's only red was the way back from adverts counted as a stop, that rule is repaired (radio-listen.mjs)",
-   "phone": null
+   "phone": "radio-drops-android --part hour, run 53063558815: an hour of radio in ten minutes, no stop, name and cover stayed"
   },
   {
    "name": "A slow PC and a slow line, with downloads and a busy library at the same time",

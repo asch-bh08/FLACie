@@ -1,0 +1,29 @@
+{
+ "parts": [
+  {
+   "name": "Measured how far a live station is behind its own stream, web and phone",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "That delay is cut on a calm line, and grows by itself on a line that stutters",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "No more stops than before, an hour long",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": null,
+   "phone": null
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": null,
+   "phone": null
+  }
+ ]
+}

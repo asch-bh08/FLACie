@@ -22,8 +22,8 @@
   },
   {
    "name": "A swapped or missing song keeps its like, and the order stays",
-   "web": null,
-   "phone": null
+   "web": "HeartSyncTests: A_swapped_or_missing_song_keeps_its_like_and_its_place, a whole account against a made-up Jellyfin",
+   "phone": "HeartsMirrorTest: aSwappedOrMissingSongKeepsItsLikeAndItsPlace, a whole account against a made-up Jellyfin"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",

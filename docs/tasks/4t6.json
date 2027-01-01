@@ -3,7 +3,7 @@
   {
    "name": "A live station goes on after its stream breaks, without a silence of its own",
    "web": "LiveStopsTests: No_silence_that_could_be_spared, A_station_that_only_paused_loses_nothing; 1z-radio-drops.spec: hung up, ended every 8 s, paused and frozen again and again",
-   "phone": null
+   "phone": "radio-drops-android --part hour, run 53063558815: the stream breaks again and again, no stop"
   },
   {
    "name": "Coming back to a station asks at once",

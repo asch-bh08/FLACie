@@ -109,8 +109,10 @@ public class HeartSyncTests
     sealed class Jelly : HttpMessageHandler
     {
         public string Stored = ""; public readonly HashSet<string> Hearts = []; public readonly List<string> Wrote = []; public string Answer = "whole"; public bool Older, NoWrites;
+        /// <summary>The files in the library: number and the song it is.</summary>
+        public readonly Dictionary<int, int> Files = Enumerable.Range(1, 6).ToDictionary(n => n, n => n);
         public static string Id(int n) => $"{n:d32}";
-        static JsonObject Song(int n, bool heart) => new() { ["Id"] = Id(n), ["Name"] = "Song " + n, ["AlbumArtist"] = "Artist", ["Album"] = "Album", ["Type"] = "Audio", ["RunTimeTicks"] = 2_000_000_000L, ["UserData"] = new JsonObject { ["IsFavorite"] = heart, ["PlayCount"] = 0, ["Played"] = false } };
+        JsonObject Song(int n, bool heart) => new() { ["Id"] = Id(n), ["Name"] = "Song " + Files.GetValueOrDefault(n, n), ["AlbumArtist"] = "Artist", ["Album"] = "Album", ["Type"] = "Audio", ["RunTimeTicks"] = 2_000_000_000L, ["UserData"] = new JsonObject { ["IsFavorite"] = heart, ["PlayCount"] = 0, ["Played"] = false } };
         public JsonObject Profile => JsonNode.Parse(Stored)!.AsObject();
         public string[] Likes => Profile["favorites"]!.AsArray().OfType<JsonObject>().OrderByDescending(FavoriteSync.LikedAt).Select(o => o["t"]!.GetValue<string>()).ToArray();
 
@@ -145,10 +147,10 @@ public class HeartSyncTests
             else if (path.EndsWith("/Items") && q.Contains("Ids="))
             {
                 var ids = q.Split("Ids=")[1].Split('&')[0].Split(',');
-                json = new JsonObject { ["Items"] = new JsonArray(ids.Where(i => int.Parse(i) <= 6).Select(i => (JsonNode)Song(int.Parse(i), Hearts.Contains(i))).ToArray()), ["TotalRecordCount"] = ids.Length }.ToJsonString();
+                json = new JsonObject { ["Items"] = new JsonArray(ids.Where(i => Files.ContainsKey(int.Parse(i))).Select(i => (JsonNode)Song(int.Parse(i), Hearts.Contains(i))).ToArray()), ["TotalRecordCount"] = ids.Length }.ToJsonString();
             }
             else if (path.EndsWith("/Items") && q.Contains("IncludeItemTypes=Audio"))
-                json = new JsonObject { ["Items"] = q.Contains("StartIndex=0") || !q.Contains("StartIndex") ? new JsonArray(Enumerable.Range(1, 6).Select(i => (JsonNode)Song(i, false)).ToArray()) : new JsonArray(), ["TotalRecordCount"] = 6 }.ToJsonString();
+                json = new JsonObject { ["Items"] = q.Contains("StartIndex=0") || !q.Contains("StartIndex") ? new JsonArray(Files.Keys.Select(i => (JsonNode)Song(i, false)).ToArray()) : new JsonArray(), ["TotalRecordCount"] = Files.Count }.ToJsonString();
             return Say(HttpStatusCode.OK, json);
         }
     }
@@ -187,6 +189,20 @@ public class HeartSyncTests
         Assert.Contains(at.Profile["favgone"]!.AsArray(), g => g!["t"]!.GetValue<string>() == "Song 2");   // (so the phone does not bring it back)
         // nothing changed: nothing written, on either side
         var (stored, wrote) = (at.Stored, at.Wrote.Count); Assert.False(await s.SyncHeartsAsync(jf)); Assert.Equal(stored, at.Stored); Assert.Equal(wrote, at.Wrote.Count); Assert.Single(kept);
+    });
+
+    [Fact]
+    public Task A_swapped_or_missing_song_keeps_its_like_and_its_place() => Quiet(async () =>
+    {
+        var (s, jf, at, _) = await Web([1, 2, 3, 4], [1, 2, 3, 4]); await s.SyncHeartsAsync(jf); Assert.Equal(["Song 4", "Song 3", "Song 2", "Song 1"], at.Likes); at.Wrote.Clear();
+        // song 2 is swapped for a better file, which is a new song to Jellyfin; the file of song 3 is gone
+        at.Files.Remove(2); at.Files[12] = 2; at.Files.Remove(3); at.Hearts.Remove(Jelly.Id(2)); at.Hearts.Remove(Jelly.Id(3));
+        async Task<UserSession> Open() { var n = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "tester", "tok"), null); await n.LoadAsync(jf); await n.SyncHeartsAsync(jf); return n; }
+        s = await Open();
+        Assert.Equal(["Song 4", "Song 3", "Song 2", "Song 1"], at.Likes); Assert.Equal([1, 4, 12], On(at)); Assert.Equal(["+12"], at.Wrote); Assert.True(s.IsFavorite(Song(s, 2)));
+        // song 3 comes back as another file: liked as before, in its old place, and its heart with it
+        at.Files[13] = 3; s = await Open();
+        Assert.Equal(["Song 4", "Song 3", "Song 2", "Song 1"], at.Likes); Assert.Equal([1, 4, 12, 13], On(at)); Assert.True(s.IsFavorite(Song(s, 3)));
     });
 
     [Theory, InlineData("empty"), InlineData("odd"), InlineData("part"), InlineData("fails")]

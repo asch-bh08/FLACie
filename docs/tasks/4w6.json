@@ -3,7 +3,7 @@
   {
    "name": "An album the catalog does not know by name is found by its songs and in the other catalogs",
    "web": "1o0-album-whole.spec: the rest of an album the catalogue has under another name",
-   "phone": null
+   "phone": "AlbumGroupTest: found_by_its_song_under_a_longer_album_name, found_in_itunes, found_by_its_name_in_itunes_when_the_song_search_knows_nothing, found_in_musicbrainz_and_not_taken_without_the_songs_here"
   },
   {
    "name": "Nothing is renumbered",

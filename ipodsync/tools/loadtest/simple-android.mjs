@@ -74,13 +74,13 @@ async function onePage(size) {
   const seen = new Set(), past = new Set(), stuck = [], want = [/^Show all \d+ songs/, /^Lyrics$/, /^Show all lyrics$/, /^Bit rate/, /^Sound$/, /^Settings$/, /^Retro$/];
   const look = (v) => { v.forEach((x) => seen.add(label(x))); sideways(v, W).forEach((x) => past.add(x)); }, got = (re) => [...seen].some((l) => re.test(l));
   look(u); let opened = false, pulls = 0, end = false;
-  for (; pulls < 60 && !end; pulls++) {
+  for (; pulls < 110 && !end; pulls++) {
     const l = !opened && u.find((x) => /^Show all lyrics$/.test(label(x)) && x.y1 > H * .15 && x.y2 < H * .9);
     if (l) { opened = true; snap(`${size}-2-lyrics`); tapNode(l); await sleep(1200); const v = await read(); snap(`${size}-3-all-lyrics`);
       // (the page stays where it was: the words that were hidden stand where the button stood)
       check(`${size}: Show all lyrics opens them in the page`, !v.some((x) => /^Show all lyrics$/.test(label(x)) && Math.abs(x.y1 - l.y1) < 8), words(v)); u = v; look(u); }
-    drag(W / 2, H * .72, W / 2, H * .36); await sleep(1100); let v = await read(), by = moved(u, v);
-    if (by < H * .1) { const t = v; drag(W / 2, H * .72, W / 2, H * .36); await sleep(1100); v = await read(); by = moved(t, v);   // (one finger now and then does nothing on a slow emulator)
+    drag(W / 2, H * .78, W / 2, H * .28); await sleep(1100); let v = await read(), by = moved(u, v);
+    if (by < H * .1) { const t = v; drag(W / 2, H * .78, W / 2, H * .28); await sleep(1100); v = await read(); by = moved(t, v);   // (one finger now and then does nothing on a slow emulator)
       if (by < H * .1) { end = true; if (!got(/^Retro$/) && !v.some((x) => label(x) === 'Retro')) stuck.push(words(v).slice(0, 160)); } }
     u = v; look(u); if (/^(Graphs|Sound)$/.test([...u].map(label).find((x) => /^(Graphs|Sound)$/.test(x)) ?? '')) snap(`${size}-4-parts-${pulls}`);
   }

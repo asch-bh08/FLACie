@@ -126,6 +126,8 @@ test.describe('with a finger', () => {
     await signIn(page);
     await page.goto('/albums'); await page.locator('main a[href^="/album/"]', { hasText: 'Brass Album 2' }).first().click();
     await page.locator('.tracks > .track:not(.coming) .track-main').nth(1).click();
+    // (paused: these songs sound for three seconds, and the next one rightly has its words folded again, so Show less was gone on a slow machine, 1 Jan)
+    await expect(page.locator('.player [data-key=play]')).toHaveAttribute('aria-label', 'Pause'); await page.locator('.player [data-key=play]').click(); await expect(page.locator('.player [data-key=play]')).toHaveAttribute('aria-label', 'Play');
     await page.getByRole('button', { name: 'Open Now Playing' }).click(); await view(page, 'Simple').click();
     const s = page.getByTestId('np-simple'), words = s.locator('.np-s-ly');
     await expect(words.locator('.ls-lyrics li').first()).toContainText('mock lyric 1', { timeout: 15_000 });

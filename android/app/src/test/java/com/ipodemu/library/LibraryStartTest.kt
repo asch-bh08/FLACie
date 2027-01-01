@@ -20,8 +20,8 @@ class LibraryStartTest {
         val r = java.util.Random(7)
         val all = List(600) { t(it, listOf("The ", "a ", "", "AN ").random(kotlin.random.Random(it)) + "Song ${r.nextInt(90)}", "The Album ${r.nextInt(12)}", r.nextInt(3), r.nextInt(9)) }
         val keys = SortKeys()
-        assertEquals(all.sortedWith(compareBy({ it.discNo }, { it.trackNo }, { sortKey(it.title) })), all.sortedWith(keys.trackOrder))
-        assertEquals(all.sortedWith(compareBy({ sortKey(it.album) }, { it.discNo }, { it.trackNo }, { sortKey(it.title) })), all.sortedWith(keys.albumOrder))
+        assertEquals(all.sortedWith(compareBy({ it.disc }, { it.trackNo }, { sortKey(it.title) })), all.sortedWith(keys.trackOrder))
+        assertEquals(all.sortedWith(compareBy({ sortKey(it.album) }, { it.disc }, { it.trackNo }, { sortKey(it.title) })), all.sortedWith(keys.albumOrder))
     }
 
     /** 4i2, 25 Dec: the saved library is read from two files; the same song is then one object, not two. */

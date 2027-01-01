@@ -823,7 +823,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         {
             var newest = dated.OrderByDescending(t => t.Year).ThenByDescending(t => t.AddedMs).ToList(); var top1 = newest[0];
             if (late.Groups[1].Value is "song" or "track" or "single" or "one") return new(DjAskDo.Play, $"{T(top1.Title)}, by {top1.Artist}.", [top1.Path], T(top1.Title));
-            var fromIt = newest.Where(t => t.Year == top1.Year && t.AlbumKey == top1.AlbumKey).OrderBy(t => t.DiscNo).ThenBy(t => t.TrackNo).Select(t => t.Path).ToList();
+            var fromIt = newest.Where(t => t.Year == top1.Year && t.AlbumKey == top1.AlbumKey).OrderBy(t => t.Disc).ThenBy(t => t.TrackNo).Select(t => t.Path).ToList();
             return new(DjAskDo.Play, $"The newest I've got by {top1.Artist}.", fromIt, top1.Album.Length > 0 ? top1.Album : T(top1.Title));
         }
         if (Regex.Match(what, @"^(?:the )?(?:best|top|biggest) song (?:of|by) (.+)$") is { Success: true } top && Theirs(top.Groups[1].Value) is { } one)
@@ -1731,7 +1731,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
                     if (songs.Count > 0) return new(DjAskDo.Play, $"Here's some {g.Name}.", songs, g.Name, Shuffle: true);
                     break;
                 case FLACie.Core.Group a:
-                    var tracks = a.Tracks.Where(Playable).OrderBy(x => x.DiscNo).ThenBy(x => x.TrackNo).Select(x => x.Path).ToList();
+                    var tracks = a.Tracks.Where(Playable).OrderBy(x => x.Disc).ThenBy(x => x.TrackNo).Select(x => x.Path).ToList();
                     if (tracks.Count > 0) return new(DjAskDo.Play, $"Here's {a.Name}.", tracks, a.Name);
                     break;
                 case Playlist p:

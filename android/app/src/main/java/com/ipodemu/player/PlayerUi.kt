@@ -1290,7 +1290,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
                 // playlists' covers each time froze a slow phone)
                 val picks = remember(qp, homeData, nowPath) { com.ipodemu.library.QuickPicks.forDial((qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }).map { t ->   // (the strong ones, however many: owner 7-8 Dec, no hard caps but not 22)
                     InfinityItem(t.path, t.artKey, t.title, t.artist, play = { if (t.path == nowPath) app.player.toggle() else playShelf(app, qp!!.tracks, t, qp.title) },
-                        rows = { songsOf.filter { it.album == t.album && it.album.isNotBlank() && (it.albumArtist.ifEmpty { it.artist } == t.albumArtist.ifEmpty { t.artist }) }.sortedWith(compareBy({ it.discNo }, { it.trackNo })).ifEmpty { listOf(t) } },
+                        rows = { songsOf.filter { it.album == t.album && it.album.isNotBlank() && (it.albumArtist.ifEmpty { it.artist } == t.albumArtist.ifEmpty { t.artist }) }.sortedWith(compareBy({ it.disc }, { it.trackNo })).ifEmpty { listOf(t) } },
                         open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath, first = { t },
                         shuffle = { val all = qp!!.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
@@ -4672,7 +4672,7 @@ fun sortedSongs(lib: com.ipodemu.library.Library, plays: Map<String, Int>, sort:
 /** By artist, album, disc and track; each name's sort key is made once, not in every comparison (4i2: over a million times for 10,000 songs). */
 fun songsByArtist(songs: List<Track>): List<Track> {
     val keys = com.ipodemu.library.SortKeys()
-    return songs.sortedWith(compareBy({ keys.of(it.artist.ifEmpty { "~" }) }, { keys.of(it.album) }, { it.discNo }, { it.trackNo }))
+    return songs.sortedWith(compareBy({ keys.of(it.artist.ifEmpty { "~" }) }, { keys.of(it.album) }, { it.disc }, { it.trackNo }))
 }
 
 /** A title-bar action: a 48dp flat icon in the Modern theme, the glossy round button under the iPod theme. */
@@ -4934,7 +4934,7 @@ private fun SearchIdle(nav: PlayerNav) {
     // only what is on the screen is built: the whole page used to be built before its first frame, the covers and genres far below included (4l1)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "top") { Column(Modifier.fillMaxWidth()) {
-        MonoLabel("${lib.songs().size} songs · ${lib.albums().size} albums · ${lib.artists().size} artists. Type above to search; anything you don't have shows up under More music, ready to play.",
+        MonoLabel("${lib.songs().size} songs · ${lib.albums().size} albums · ${lib.artists().size} artists. Type above to search; anything you don't have shows up under More to play, ready to play.",
             Modifier.padding(horizontal = 16.dp, vertical = 4.dp), size = 11f, maxLines = 4)
         var recent by remember { mutableStateOf(app.prefs.recentSearches) }
         if (recent.isNotEmpty()) {

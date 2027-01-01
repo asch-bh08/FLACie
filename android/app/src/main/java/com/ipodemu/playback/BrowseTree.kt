@@ -450,11 +450,11 @@ object BrowseTree {
 
     private fun albumTracks(id: String, src: BrowseSource): List<Track> {
         val key = id.removePrefix("al:")
-        return src.albums().firstOrNull { g -> g.tracks.firstOrNull()?.albumKey == key || g.name == key }?.tracks?.sortedWith(compareBy({ it.discNo }, { it.trackNo })) ?: emptyList()
+        return src.albums().firstOrNull { g -> g.tracks.firstOrNull()?.albumKey == key || g.name == key }?.tracks?.sortedWith(compareBy({ it.disc }, { it.trackNo })) ?: emptyList()
     }
 
     private fun artistTracks(id: String, src: BrowseSource): List<Track> =
-        mergedArtists(src).firstOrNull { it.name == id.removePrefix("ar:") }?.tracks?.sortedWith(compareBy({ it.album.lowercase() }, { it.discNo }, { it.trackNo })) ?: emptyList()
+        mergedArtists(src).firstOrNull { it.name == id.removePrefix("ar:") }?.tracks?.sortedWith(compareBy({ it.album.lowercase() }, { it.disc }, { it.trackNo })) ?: emptyList()
 
     /** The songs behind any id: a song (with its list around it), or a whole playlist, album or artist from its first song. Null for an id that is not playable. */
     fun resolve(mediaId: String, src: BrowseSource): Resolved? {

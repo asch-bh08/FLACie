@@ -274,7 +274,7 @@ public sealed partial class DjAskEngine
         if (Regex.IsMatch(w, "^(?:this|the|that|its) album$", RegexOptions.IgnoreCase) || kind == "album" && (w.Length == 0 && by is null || IsThis(w.Length == 0 ? null : w) && by is null))
         {
             if (cur is null) return DjAskAnswer.Said(Nothing(r).Said);
-            var of = u.Songs.Where(t => Playable(t) && t.AlbumKey == cur.AlbumKey).OrderBy(t => t.DiscNo).ThenBy(t => t.TrackNo).Select(t => t.Path).ToList();
+            var of = u.Songs.Where(t => Playable(t) && t.AlbumKey == cur.AlbumKey).OrderBy(t => t.Disc).ThenBy(t => t.TrackNo).Select(t => t.Path).ToList();
             return new(DjAskDo.Play, $"Here's {cur.Album}.", of, cur.Album);
         }
         if (kind == "artist" && w.Length == 0) w = by ?? cur?.Artist ?? "";
@@ -301,7 +301,7 @@ public sealed partial class DjAskEngine
                 break;
             case "album" when u.Songs.Where(t => Playable(t) && Key(t.Album) == Key(w) && ArtistFits(by, t)).ToList() is { Count: > 0 } al:
                 var key = al.GroupBy(t => t.AlbumKey).OrderByDescending(g => g.Count()).First();
-                return new(DjAskDo.Play, $"Here's {key.First().Album}.", key.OrderBy(t => t.DiscNo).ThenBy(t => t.TrackNo).Select(t => t.Path).ToList(), key.First().Album);
+                return new(DjAskDo.Play, $"Here's {key.First().Album}.", key.OrderBy(t => t.Disc).ThenBy(t => t.TrackNo).Select(t => t.Path).ToList(), key.First().Album);
         }
         // no kind said: the same reading "play ..." has always had
         if (kind is null && DjAskRules.Parse("play " + full) is { Intent: AskIntent.Mood or AskIntent.Situation or AskIntent.Favourites or AskIntent.Loved or AskIntent.MostPlayed or AskIntent.Unheard or AskIntent.Playlist or AskIntent.ShuffleLibrary or AskIntent.FavouritesOf } read)

@@ -49,6 +49,11 @@ object HomeCoverPlan {
     fun height(widthDp: Float, heightDp: Float, coverFoot: Float?): Float =
         if (coverFoot == null || widthDp >= 600f) height(widthDp, heightDp) else (coverFoot + widthDp * .35f).coerceIn(300f, maxOf(300f, heightDp * .9f))
 
+    /** The brightest a cover gets behind the search words and Playlists, Quick picks, Radio: the web's --hold (4a1). On a bright cover they could not be read (1 Jan, 4y8). */
+    val HOLD = Color(0xFF606060)
+    /** The page's colour over the picture, by height: the web's shade. */
+    val SHADE = listOf(0f to .62f, .26f to .36f, 1f to .5f)
+
     /** How much of the picture is left, from its top (0) to its foot (1): the web's mask. It ends at nothing, so there is no line. */
     val FADE = listOf(0f to 1f, .30f to 1f, .46f to .8f, .68f to .4f, .86f to .13f, .985f to 0f, 1f to 0f)
 
@@ -99,7 +104,7 @@ internal fun HomeCover(artKey: String?, list: LazyListState) {
     val foot = gap?.let { g -> stands.takeIf { it > 0 }?.let { (g + it) / dens.density } }
     val height = with(dens) { bar.toDp() } + HomeCoverPlan.height(conf.screenWidthDp.toFloat(), conf.screenHeightDp.toFloat(), foot).dp
     val page = Palette.bg
-    val shade = remember(page) { Brush.verticalGradient(0f to page.copy(alpha = .62f), .26f to page.copy(alpha = .36f), 1f to page.copy(alpha = .5f)) }
+    val shade = remember(page) { Brush.verticalGradient(*HomeCoverPlan.SHADE.map { (at, a) -> at to page.copy(alpha = a) }.toTypedArray()) }
     FadedCover(artKey, height, shade) {
         val seen = list.layoutInfo.visibleItemsInfo
         val hero = seen.firstOrNull { it.key == "hero" }?.offset; val dial = seen.firstOrNull { it.key == "infinity" }?.offset
@@ -119,7 +124,7 @@ private fun FadedCover(artKey: String?, height: Dp, shade: Brush, place: Graphic
         // The picture stops a few pixels before the layer does, where the fade has already reached nothing: its very last row escaped the fade and stood
         // there as a hairline, on two emulators (23 Dec).
         val end = HomeCoverPlan.pictureEnd(size.height)
-        clipRect(bottom = end) { this@drawWithContent.drawContent(); drawRect(shade) }
+        clipRect(bottom = end) { this@drawWithContent.drawContent(); drawRect(HomeCoverPlan.HOLD, blendMode = BlendMode.Darken); drawRect(shade) }
         drawRect(fade, blendMode = BlendMode.DstIn)
     }) {
         Crossfade(artKey, animationSpec = tween(if (Tweaks.motion) 700 else 0), label = "homeCover") { k ->

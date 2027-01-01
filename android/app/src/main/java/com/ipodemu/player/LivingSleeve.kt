@@ -747,7 +747,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             else if (chips && away) breakChip()
             // live: ON AIR in the quality label's place, the red circle where Jellyfin's mark stands; on every size, as nothing else says it (4s9)
             else if (live) OnAirTags(t, snap.playing, p.tone.value, p.toneFg.value)
-            else if ((fit.chips && station == null || wide) && !signalShown(snap)) {
+            else if ((fit.label && station == null || wide) && !signalShown(snap)) {
                 // its room is kept while the song's facts load, so nothing under it moves; each tag whole or not at all (fit check, 21 Dec)
                 WholeRow(Modifier.heightIn(min = 22.dp), gap = 8.dp) {
                     // where it plays from and what it is, one label in two parts, as on a song's row (4u6): gold for Hi-Res, blue while it streams, any other quiet, without a box (5b0)
@@ -763,8 +763,9 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             if (station != null) StationStrip(Ink)
             if (fit.chips && !live && station == null) DownloadTagLine(t, size = 13f, showNew = false)
             // the signal's chip takes the quality's place, not Jellyfin's mark: it stands after the chip wherever the quality's row would be (4j3)
-            val mark = p.main.value.takeIf { t.source == com.ipodemu.library.TrackSource.JELLYFIN && !live && !(chips && (said != null || away)) && (fit.chips && station == null || wide) }
-            SignalWithSource(snap, mark, p.tone.value, size = 13f)
+            val mark = p.main.value.takeIf { t.source == com.ipodemu.library.TrackSource.JELLYFIN && !live && !(chips && (said != null || away)) && (fit.label && station == null || wide) }
+            // (under an ad break's chip it stands 4 dp higher: its taps reached over Previous on a short phone, 1 Jan)
+            SignalWithSource(snap, mark, p.tone.value, Modifier.padding(bottom = if (away) 4.dp else 0.dp), size = 13f)
         }
         val heartShape = RoundedCornerShape(Kit.rButtonSmall)
         Box {

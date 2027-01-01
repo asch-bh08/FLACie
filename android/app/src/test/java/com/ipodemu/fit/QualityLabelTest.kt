@@ -33,7 +33,7 @@ class QualityLabelTest {
     @get:Rule val rule = createEmptyComposeRule()
 
     @Config(qualifiers = "w360dp-h780dp-xhdpi") @Test fun usual() = look("usual", 1f)
-    // (on 320 x 640 with big letters the room rule leaves the label out)
+    @Config(qualifiers = "w320dp-h640dp-xhdpi") @Test fun smallBigText() = look("small-big-text", 1.3f)
     @Config(qualifiers = "w360dp-h780dp-xhdpi") @Test fun bigText() = look("big-text", 1.3f)
 
     private fun look(name: String, font: Float) {

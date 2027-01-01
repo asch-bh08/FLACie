@@ -533,7 +533,7 @@ else
     List<Track> Sorted(List<Track> l) => SortKey switch
     {
         "az" => l.OrderBy(t => Matching.SortKey(t.Title)).ToList(),
-        "artist" => l.OrderBy(t => Matching.SortKey(t.Artist)).ThenBy(t => t.Album).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo).ToList(),
+        "artist" => l.OrderBy(t => Matching.SortKey(t.Artist)).ThenBy(t => t.Album).ThenBy(t => t.Disc).ThenBy(t => t.TrackNo).ToList(),
         "new" => l.OrderByDescending(t => t.AddedMs).ToList(),
         "year" => l.OrderByDescending(t => t.Year).ToList(),
         "long" => l.OrderByDescending(t => t.DurationMs).ToList(),

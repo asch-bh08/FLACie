@@ -71,6 +71,16 @@ class NowPlayingFitTest {
         assertTrue(p.cover >= NowPlayingFit.MIN_COVER)
     }
 
+    // 1 Jan (5b0): the quality is one quiet line, so a short phone shows it too, as the web does; before, it went with the download line
+    @Test fun theQualityLabelStaysOnAShortPhone() {
+        for ((w, h) in listOf(320f to 640f, 360f to 640f, 360f to 732f, 360f to 780f, 412f to 732f)) for (fs in listOf(1f, 1.15f, 1.3f)) {
+            val p = NowPlayingFit.plan(w, h, fs)
+            assertTrue("$w x $h at $fs: $p", p.fits && p.cover >= NowPlayingFit.COMPACT_COVER && p.label)
+        }
+        // no room for it: the plan is the one without it, never one that does not fit
+        for (h in 420..640 step 10) for (fs in listOf(1f, 1.5f, 2f)) { val p = NowPlayingFit.plan(320f, h.toFloat(), fs); if (p.label && !p.chips) assertTrue("$h at $fs: $p", p.fits && p.cover >= NowPlayingFit.COMPACT_COVER) }
+    }
+
     private fun secondaryHidden(p: NowPlayingFit.Plan) = !p.tip || p.titleSp < 52f || p.titleLines < 2 || !p.chips || p.actions != Actions.FULL
 
     @Test fun theCoverShrinksFirstThenTheGraphThenTheRestGoesBehindMore() {

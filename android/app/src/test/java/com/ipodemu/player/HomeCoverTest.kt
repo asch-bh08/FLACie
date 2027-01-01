@@ -1,5 +1,8 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -19,6 +22,14 @@ class HomeCoverTest {
     @Test fun thePictureStopsWhereNothingOfItIsLeft() {
         val gone = HomeCoverPlan.FADE.first { it.second == 0f }.first
         for (h in listOf(400f, 787.5f, 1368.4f, 2100f)) { val e = HomeCoverPlan.pictureEnd(h); assertTrue("$h: $e", e <= h - 3f && e >= h * gone && e == kotlin.math.floor(e)) }
+    }
+
+    // 1 Jan (4y8): over a bright playlist picture "Radio" and the search words could not be read; 4.5 to 1 on a white cover, where the shade is thinnest
+    @Test fun wordsAreReadOnAWhiteCover() {
+        val page = Palette.bg; val thin = HomeCoverPlan.SHADE.minOf { it.second }
+        val behind = page.copy(alpha = thin).compositeOver(HomeCoverPlan.HOLD).luminance()
+        for (word in listOf(Color.White.copy(alpha = .7f).compositeOver(HomeCoverPlan.HOLD), androidx.compose.ui.graphics.lerp(Palette.dim, Palette.ink, .5f)))
+            assertTrue("${(word.luminance() + .05f) / (behind + .05f)}", (word.luminance() + .05f) / (behind + .05f) >= 4.5f)
     }
 
     @Test fun itFitsEveryScreen() {

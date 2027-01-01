@@ -78,6 +78,15 @@ public class RecommendEvalTests
     }
 
     [Fact]
+    public void A_list_is_read_by_its_numbers()
+    {
+        Track By(string title, string artist) => Tune(title) with { Artist = artist, AlbumArtist = artist };
+        List<Track> first = [By("x", "A"), By("x Extended Mix", "A"), By("y", "B"), By("x", "C")];
+        Assert.Equal(new(4, 3, 2, 1, 1), RecEval.Look(first)); Assert.Equal(new(0, 0, 0, 0, 0), RecEval.Look([]));
+        Assert.Equal([0, 1], RecEval.Again([first, [By("y (Live)", "B"), By("z", "A")]]));
+    }
+
+    [Fact]
     public void Plays_are_counted_by_where_they_came_from()
     {
         var got = RecEval.ByPlace([Heard("1", "a", 0, context: "home"), Heard("2", "b", 1, 10, "home"), Heard("3", "c", 2, 100, "list:Road"), Heard("4", "d", 3), Heard("day:5", "e", 4), Heard("6", "f", 5, context: "import:lastfm")]);

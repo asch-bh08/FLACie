@@ -23,6 +23,22 @@ class ShelfSpreadTest {
         assertEquals(listOf("o", "b", "s"), HomeShelves.spread(songs, 2, 10).map { it.path })
         assertEquals(listOf("r2", "b"), HomeShelves.spread(songs, 2, 10) { if (it.path == "r2") 3.0 else 0.0 }.map { it.path })
     }
+    @Test fun aMixIsFullWhereOneSongAnAlbumLeavesItShort() {
+        val songs = (0 until 60).map { Track("p$it", "Tune $it", "Artist ${it % 5}", "LP ${it % 5}", "Artist ${it % 5}", "", 1, 1, 200_000, 1995, true, null, 0, 0, TrackSource.JELLYFIN) }
+        assertEquals(5, HomeShelves.spread(songs, 2, 30).size)
+        val mix = HomeShelves.fullMix(songs, 30)
+        assertEquals(20, mix.size); assertEquals(setOf(4), mix.groupBy { it.artist }.values.map { it.size }.toSet())
+        for (i in 1 until mix.size) assertNotEquals(mix[i - 1].artist, mix[i].artist)
+        val wide = (0 until 30).map { song("w$it", "Tune $it", "Artist $it") }; assertEquals(HomeShelves.spread(wide, 2, 30), HomeShelves.fullMix(wide, 30))
+    }
+    @Test fun frequentlyPlayedHoldsOneVersionOfASong() {
+        val ranked = listOf(song("a", "Tune Extended Mix", "Star"), song("b", "Other", "Star"), song("c", "Tune", "Star"), song("d", "Tune (Junior Remix)", "Star"))
+        assertEquals(listOf("a", "b"), HomeShelves.frequent(ranked).map { it.path })
+    }
+    @Test fun aSongOfARowAboveIsKnownInAnyVersion() {
+        val shown = HomeShelves.Shown().apply { add(song("a", "Tune", "Star")); add(song("n", "", "Nameless")) }
+        assertEquals(listOf(true, true, false, false, false), listOf(song("a", "Tune", "Star"), song("b", "Tune Extended Mix", "Star"), song("c", "Tune", "Somebody"), song("d", "Tuneful", "Star"), song("e", "Other", "Star")).map(shown::has))
+    }
     @Test fun similarToWorksWithARareTagOrNone() {
         val star = listOf(song("t1", "One", "Star"), song("t2", "Two", "Star", "Eurodance"))
         val others = (0 until 8).flatMap { listOf(song("h$it", "House $it", "House Artist $it", "House"), song("j$it", "Jazz $it", "Jazz Artist $it", "Jazz"), song("u$it", "Untagged $it", "Nobody $it")) }

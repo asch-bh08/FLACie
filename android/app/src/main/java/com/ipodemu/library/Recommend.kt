@@ -24,10 +24,10 @@ object HomeShelves {
     /** A shelf spread out (owner, 11 Dec: 7 of Discover's first 10 from one album): one song per album, [per] per artist, in the order given,
      *  and never the same artist twice in a row while another is waiting. One version of a song (4j9): the one [plays] says is played, else the song itself.
      *  The web's HomeBuilder.Spread. */
-    internal fun spread(tracks: Iterable<Track>, per: Int, take: Int, plays: ((Track) -> Double)? = null): List<Track> {
+    internal fun spread(tracks: Iterable<Track>, per: Int, take: Int, plays: ((Track) -> Double)? = null, onePerAlbum: Boolean = true): List<Track> {
         val all = tracks as? List<Track> ?: tracks.toList(); val songs = SongVersions()
         val seen = HashMap<String, Int>(); val albums = HashSet<String>(); val kept = ArrayList<Pair<Track, String>>()
-        fun albumOf(t: Track, a: String): String = if (t.album.isBlank()) "" else a + "|" + t.album.trim().lowercase()
+        fun albumOf(t: Track, a: String): String = if (!onePerAlbum || t.album.isBlank()) "" else a + "|" + t.album.trim().lowercase()
         for (first in all) {
             val by = primaryArtist(first.artist); if ((seen[by] ?: 0) >= per || albumOf(first, by) in albums) continue
             val said = SongVersions.read(first.title, first.artist); if (songs.has(said)) continue
@@ -44,6 +44,25 @@ object HomeShelves {
             out.add(kept[i].first); last = kept[i].second; kept.removeAt(i)
         }
         return out
+    }
+
+    /** A mix to play through, not a row to look at (4j9): spread as a row is, and where that gives fewer than [enough], with more songs an album, then an artist.
+     *  The web's HomeBuilder.FullMix. */
+    internal fun fullMix(tracks: List<Track>, take: Int, enough: Int = 20, plays: ((Track) -> Double)? = null): List<Track> {
+        var mix = spread(tracks, 2, take, plays)
+        if (mix.size < enough) mix = spread(tracks, 2, take, plays, onePerAlbum = false)
+        return if (mix.size < enough) spread(tracks, 4, take, plays, onePerAlbum = false) else mix
+    }
+
+    /** Frequently played, from the songs played most first: one version of a song, the one played most (4j9). */
+    internal fun frequent(ranked: List<Track>): List<Track> { val once = SongVersions(); return ranked.filter { once.add(it) }.take(20) }
+
+    /** What stands in a row above comes in the rows below only when they would be short without it (4j9). Any version of a song counts. */
+    internal class Shown {
+        private val songs = SongVersions(); private val titles = HashSet<String>()
+        fun add(t: Track) { val x = SongVersions.read(t.title, t.artist); songs.add(x); titles.add(x.title) }
+        // (the title is taken apart only for a song that begins like one shown, not for the whole library)
+        fun has(t: Track) = titles.any { it.isNotEmpty() && t.matchKey.startsWith(it) } && songs.has(t)
     }
 
     /** Of the versions of [first] among [all], by its artists, the one to show ([SongVersions.best]). */
@@ -152,11 +171,13 @@ object HomeShelves {
         fun taste(t: Track): Int { val k = t.matchKey; return (plays[k] ?: 0) * 2 + (jfWeight[k] ?: 0.0).toInt() + (if (k in favKeys) 3 else 0) + (if (k in listKeys) 1 else 0) }
 
         // Frequently played leads Home; Listen again (every song played, as before) sits lower, after Quick picks and the Daily Mix
-        val frequent = PlayCounts.rank(log, nowMs).mapNotNull { byKey[it] }.take(20)
+        val frequent = frequent(PlayCounts.rank(log, nowMs).mapNotNull { byKey[it] })
         if (frequent.isNotEmpty()) out.add(HomeShelf("frequently-played", "Frequently played", "Songs you keep coming back to", frequent))
         val again = listen.take(8).map { it.matchKey }.toHashSet()
         val picks = QuickPicks.pick(songs, ud, jf, hits, s, nowMs, again)
         if (picks.isNotEmpty()) out.add(HomeShelf("quick-picks", "Quick picks", "Songs to start with, based on what you play", picks))
+
+        val shown = Shown(); out.forEach { it.tracks.forEach(shown::add) }
 
         val genres = songs.filter { it.genre.isNotEmpty() }.groupBy { it.genre.lowercase() }.entries.sortedByDescending { it.value.size }.take(8)
         val mixes = ArrayList<Triple<String, String, List<Track>>>()
@@ -164,7 +185,7 @@ object HomeShelves {
         for (g in genres) { if (g.value.size >= 8 && mixes.none { it.first.equals(g.key, true) }) mixes.add(Triple(g.value.first().genre, "More ${g.value.first().genre}", g.value)) }
         if (mixes.isNotEmpty()) {
             val now = mixes[(s % mixes.size).toInt()]
-            out.add(HomeShelf("daily-mix", "Daily Mix: ${now.first}", now.second + " · new every hour", spread(now.third.seeded(s).sortedByDescending { if (taste(it) > 0) 1 else 0 }, 2, 30) { taste(it).toDouble() }))
+            out.add(HomeShelf("daily-mix", "Daily Mix: ${now.first}", now.second + " · new every hour", fullMix(now.third.seeded(s).sortedBy { if (shown.has(it)) 2 else if (taste(it) > 0) 0 else 1 }, 30) { taste(it).toDouble() }.onEach(shown::add)))
         }
 
         if (listen.isNotEmpty()) out.add(HomeShelf("listen-again", "Listen again", "Your recent plays", listen))
@@ -172,7 +193,7 @@ object HomeShelves {
         // "Similar to": the artist you favour most, then other artists' songs that go with theirs
         val topArtist = songs.filter { taste(it) > 0 }.groupBy { primaryArtist(it.artist) }.filterKeys { !noNameArtist(it) }.maxByOrNull { e -> e.value.sumOf { taste(it) } }
         if (topArtist != null) {
-            val sim = spread(similarTo(songs, topArtist.key, day, PlayedTogether(log, nowMs)::artists), 2, 14) { taste(it).toDouble() }
+            val sim = spread(similarTo(songs, topArtist.key, day, PlayedTogether(log, nowMs)::artists).sortedBy(shown::has), 2, 14) { taste(it).toDouble() }
             if (sim.size >= 6) out.add(HomeShelf("similar", "Similar to ${topArtist.value.first().artist}", "Same sound, other artists", sim))
         }
         val albums = lib.albums().filter { it.tracks.size >= 3 }.map { it to it.tracks.sumOf { t -> taste(t) } / it.tracks.size }

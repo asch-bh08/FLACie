@@ -295,7 +295,8 @@ test.describe.serial('desk look on /ipod', () => {
 
   test('one download: once the EQ is on, the earbuds and meters read the music itself, not a second copy of the song', async ({ page }) => {
     await signIn(page); await page.setViewportSize({ width: 1600, height: 900 });
-    await page.addInitScript(() => { try { localStorage.removeItem('flacie.eq'); localStorage.removeItem('flacie.tone'); } catch { } });
+    await page.addInitScript(() => { try { localStorage.removeItem('flacie.eq'); localStorage.removeItem('flacie.tone'); localStorage.setItem('flacie.volume', '0.3'); } catch { } });
+    // (not at full volume: there a quietly mastered song is lifted through Web Audio with the EQ flat too, 4x9, and now and then Shuffle began with one, 31 Dec)
     await openDesk(page, { model: 'classic6', look: 2 });
     await shuffle(page);
     // the EQ flat: the music plays untouched, and the visualisers read a silent copy (as before)

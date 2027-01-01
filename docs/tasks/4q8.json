@@ -2,12 +2,12 @@
  "parts": [
   {
    "name": "Understands free speech and does it with the app's own features",
-   "web": null,
+   "web": "1 Jan: 4q8-dj-free-speech.spec passed at 390 and 1366 px: a story around a request plays the artist, pause and name in one sentence, carry on and like",
    "phone": null
   },
   {
    "name": "Knows what plays, the queue, the open page, the talk so far and what was turned down",
-   "web": null,
+   "web": "1 Jan: DjSpokenRequests, 17 on page and queue, 14 of 16 follow-ups with no model; the web sends queue, page, paused (PlayerUndo SceneNow)",
    "phone": null
   },
   {
@@ -22,7 +22,7 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "1 Jan: DJ answer whole at 390 and 1366 px, 4q8-dj-free-speech.spec",
    "phone": null
   },
   {

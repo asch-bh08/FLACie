@@ -49,7 +49,7 @@ const fakeRecogniser = () => {
   (window as any).__said = null;
 };
 
-for (const [name, width, height] of [['phone', 390, 844], ['pc', 1366, 768]] as const) {
+for (const [name, width, height] of [['small', 320, 568], ['phone', 390, 844], ['pc', 1366, 768]] as const) {
   test(`what is said in plain words is done by the player (${name})`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.addInitScript(fakeRecogniser);

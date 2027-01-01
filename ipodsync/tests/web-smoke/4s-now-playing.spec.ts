@@ -37,13 +37,13 @@ test('Up next stands between the play controls and the row of buttons, on the co
   expect(peek[1]).toBeLessThanOrEqual(row[0]);
 });
 
-test('the FLAC label and the Jellyfin mark stand without a box and in one colour (5b0)', async ({ page }) => {
+test('the FLAC label and the Jellyfin mark stand in one box and in one colour (5b0, 5c6)', async ({ page }) => {
   await playing(page);
   const got = await page.locator('.ls-chips').first().evaluate((row) => {
     const look = (q: string) => { const e = row.querySelector(q); return e && [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]; };
     return { flac: look('.fmt.lossless'), mark: look('.ls-from') };
   });
-  expect(got.flac![0]).toBe('rgba(0, 0, 0, 0)'); expect(got.mark).toEqual(got.flac);
+  expect(got.flac![0], 'the label has its box').not.toBe('rgba(0, 0, 0, 0)'); expect(got.mark, 'the mark has none of its own').toEqual(['rgba(0, 0, 0, 0)', got.flac![1]]);
 });
 
 test('a swipe on the seek line under a graph goes to the next graph and leaves the song where it is; a tap seeks', async ({ page }) => {

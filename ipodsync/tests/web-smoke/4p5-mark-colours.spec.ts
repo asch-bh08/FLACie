@@ -64,6 +64,6 @@ test('Now Playing: one chip, the mark on the colour its quality is written in', 
   await expect(chip.locator('.ls-from')).toBeVisible({ timeout: 20_000 });
   await expect(chip).toHaveClass(/hires|lossless/);
   await page.waitForTimeout(700);
-  const r = await chip.evaluate((e) => { const m = e.querySelector('.ls-from')!; return { ink: getComputedStyle(e).color, mark: getComputedStyle(m, '::before').backgroundColor, off: Math.abs(m.getBoundingClientRect().height - e.getBoundingClientRect().height) }; });
+  const r = await chip.evaluate((e) => { const m = e.querySelector('.ls-from')!; return { ink: getComputedStyle(e).color, mark: getComputedStyle(m, '::before').backgroundColor, off: (() => { const a = m.getBoundingClientRect(), b = e.getBoundingClientRect(); return Math.abs(a.top + a.height / 2 - b.top - b.height / 2); })() }; });   // (level in the one box round both, 5c6)
   expect(r.mark).toBe(r.ink); expect(r.off).toBeLessThanOrEqual(2);
 });

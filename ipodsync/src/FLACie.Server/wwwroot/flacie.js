@@ -4660,8 +4660,8 @@ window.flacie.recogniseLive = async (net, tab) => {
     for (const [el, s] of rolling) {
       if (!el.isConnected) { rolling.delete(el); continue; }
       if (t < s.until) { wake = Math.min(wake, s.until); continue; }
-      wake = 0; s.x += s.dir * SPEED * dt / 1000;
-      if (s.x >= s.over) { s.x = s.over; s.dir = -1; s.until = t + WAIT; } else if (s.x <= 0) { s.x = 0; s.dir = 1; s.until = t + WAIT; }
+      wake = 0; s.x += s.dir * SPEED * dt / 1000;   // (the first frame after a rest moves nothing: an end counts only when it goes there, or it rests there for ever)
+      if (s.dir > 0 && s.x >= s.over) { s.x = s.over; s.dir = -1; s.until = t + WAIT; } else if (s.dir < 0 && s.x <= 0) { s.x = 0; s.dir = 1; s.until = t + WAIT; }
       el.scrollLeft = s.x;
     }
     // (while they all stand still at an end it waits for the first to go on: no frames for nothing, 4t4)

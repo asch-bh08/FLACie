@@ -87,13 +87,15 @@ test.describe('phone (390 x 844)', () => {
     expect(ground).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
   });
 
-  test('the title is serif with its last word in italics, the artist is bold, and the file is a mono chip', async ({ page }) => {
+  test('the title is serif with its last word in italics, the artist is bold, and the file is said in quiet words without a box', async ({ page }) => {
     const h2 = page.locator('.ls-names h2');
     expect(await h2.evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Instrument Serif');
     const words = (await h2.innerText()).trim().split(/\s+/);
     expect((await h2.locator('i').innerText()).trim()).toBe(words[words.length - 1]);
     expect(await page.locator('.ls-artist').evaluate((e) => getComputedStyle(e).fontWeight)).toBe('700');
-    expect(await page.locator('.ls-chip').first().evaluate((e) => getComputedStyle(e).fontFamily)).toContain('DM Mono');
+    // (a mono chip on the cover's tone until 5b0, 1 Jan)
+    const chip = await page.locator('.ls-chip').first().evaluate((e) => { const c = getComputedStyle(e); return [c.fontFamily, c.backgroundColor]; });
+    expect(chip[0]).toContain('Archivo'); expect(chip[1]).toBe('rgba(0, 0, 0, 0)');
     // the top pill names the album and the track
     await expect(page.locator('.ls-where')).toHaveText(/·\s*TRACK \d+$/);
   });

@@ -576,3 +576,18 @@ turns on one emulator and fails when the new one's middle is a third above the r
 | Memory after opening; after use | 502; 183 MB, read once | 753; 275 MB |
 
 The phone's limits in milliseconds follow the release measured beside it, so they go down with every release that is faster. Battery is not measured.
+
+## The real music server under many listeners (1 January, 4m8)
+`ipodsync/tools/perf/real-stress.mjs` against the real library, 25 s a step, reading and playing only, from one PC on the home network. Milliseconds, the middle one and the slowest tenth; nothing was refused at any step.
+
+| Listeners | A page of albums | A cover | Search | A song starts | Mbit/s |
+|---|---|---|---|---|---|
+| 1 | 278 / 461 | 42 / 54 | 171 | 27 | 2 |
+| 5 | 149 / 455 | 50 / 67 | 149 / 180 | 73 / 161 | 6 |
+| 10 | 409 / 509 | 38 / 55 | 156 / 363 | 72 / 136 | 17 |
+| 20 | 430 / 667 | 38 / 118 | 177 / 441 | 178 / 405 | 26 |
+| 40 | 482 / 860 | 39 / 203 | 178 / 704 | 540 / 932 | 59 |
+| 80 | 1,506 / 2,405 | 487 / 1,693 | 913 / 2,223 | 1,658 / 2,523 | 80 |
+| 8 on mobile (songs made smaller) | 416 / 535 | 19 / 43 | 161 / 465 | 564 / 770 | 2 |
+
+Good up to 40 listeners at once; at 80 everything takes 1 to 2.5 s (the test stops itself there), and still no song falls behind: the slowest arrived at least as fast as it plays. 1, 2 and 4 on mobile: 353, 549 and 432 ms to start. This is the music server by itself; FLACie's own pages on the real library are not in it.

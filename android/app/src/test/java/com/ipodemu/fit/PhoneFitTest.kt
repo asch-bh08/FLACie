@@ -297,7 +297,7 @@ class PhoneFitTest {
                 "liked" to { songs.take(12).forEach { if (!app.userData.isFavorite(it)) app.userData.flipFavoriteQuietly(it) }; app.ui.snack = null; go(Screen.Detail(DetailKind.FAVORITES)) },
                 // songs on their way, not in the library yet: their rows look and fit like any other (4x1)
                 "playlist-coming" to { val id = app.userData.createPlaylist("Songs on their way").id
-                    (1..6).forEach { app.userData.meta["jellyfin:item/gone$it"] = "A song that is still on its way, number $it (Extended Club Mix)" to "The Very Long Named Orchestra of Somewhere"; app.userData.addToPlaylist(id, "jellyfin:item/gone$it") }
+                    (1..6).forEach { app.userData.meta["https://music.example.test/Audio/${"%032x".format(it)}/stream?static=true"] = "A song that is still on its way, number $it (Extended Club Mix)" to "The Very Long Named Orchestra of Somewhere"; app.userData.addToPlaylist(id, "https://music.example.test/Audio/${"%032x".format(it)}/stream?static=true") }
                     go(Screen.Detail(DetailKind.USER, id)) },
                 "radio" to { go(Screen.Radio) },
                 "devices" to { go(Screen.Devices) },

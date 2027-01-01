@@ -114,7 +114,11 @@ async function main() {
     check(`${size}, Home opens`, await tapNav('Home'));
     // (Home's Radio tab, then the way to the page beside the station's name; no strip any more, 4m1)
     for (const re of [/^Radio$/, /^The Radio page$/]) { const x = await reach((u) => u.find((n) => re.test(label(n)) && inSight(n)), 12); if (x) tapNode(x); await sleep(3000); } step(`${size}-2-radio`);
-    const b = await reach((u) => u.some((x) => /Lab Wave \d/.test(label(x))) ? u.find((x) => MORE.test(label(x)) && inSight(x)) : null, 40);
+    // (720x1280 with the largest letters: 40 drags got to station 9 of 20, the page moving all the while. It goes on as long as it moves, and says how far it came, 1 Jan)
+    let b = null, was1 = ''; const way = [];
+    for (let i = 0; i < 5 && !b; i++) { b = await reach((u) => u.some((x) => /Lab Wave \d/.test(label(x))) ? u.find((x) => MORE.test(label(x)) && inSight(x)) : null, 25); if (b) break;
+      const at = (dump() ?? []).filter((x) => /^Play Lab Wave/.test(label(x))).map((x) => `${label(x)}@${x.cy}`).join(','); way.push(at.split(',')[0]); if (at && at === was1) break; was1 = at; }
+    if (way.length) log(`${size}, Radio, every 25 drags:`, way.join(' | '));
     if (!check(`${size}, Radio: the stations end in a button`, b && whole(b), b ? label(b) : 'no button')) return;
     const was = label(b); tapNode(b); await sleep(1800);
     const next = all(MORE).map(label); step(`${size}-2-radio-more`); check(`${size}, Radio: a press shows more`, !next.includes(was), `${was} -> ${next.join(',') || 'all shown'}`);
@@ -125,7 +129,7 @@ async function main() {
     // the field is at the page's top: all of it under the page's bar (its first edge was enough, the press went beside it, and the letters moved the focus to Back).
     // Then the word is read back, and typed again when it is not there (25 Dec)
     const field = () => all(/^Find a station or make a mix$/).filter((x) => inSight(x) && x.y1 > (all(/^Back$/)[0]?.y2 ?? 0)).pop(), typed = () => (dump() ?? []).some((x) => /testmix/.test(x.text ?? ''));
-    for (let i = 0; i < 40 && !field(); i++) { up(); await sleep(700); }
+    for (let i = 0; i < 120 && !field(); i++) { up(); await sleep(700); }
     for (let i = 0; i < 3 && !typed(); i++) { const f = field(); if (f) tapAt(f.cx, f.cy); await fieldOpen(); typeText('testmix'); for (let j = 0; j < 8 && !typed(); j++) await sleep(800); }
     if (!check(`${size}, the word stands in Radio's search field`, typed(), typed() ? '' : texts().slice(0, 20).join(' | '))) return;
     await keyboardAway();

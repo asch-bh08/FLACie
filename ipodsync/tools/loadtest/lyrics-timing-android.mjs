@@ -30,7 +30,7 @@ if (PART === 'speed' && arg('beside', '') && !arg('apk', '')) {
   }
   process.exit(failed);
 }
-const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--wavsec', '180'], { stdio: 'ignore', windowsHide: true });
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--wavsec', '180', '--nopic', '0'], {   /* (without the songs that really exist: the phone asks LRCLIB itself, and found words for "a song without lyrics", 1 Jan) */ stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 /** What the server says from now on (mock.mjs, /__lyrics). */

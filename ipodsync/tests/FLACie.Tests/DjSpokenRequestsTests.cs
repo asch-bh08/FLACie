@@ -19,7 +19,7 @@ namespace FLACie.Tests;
 public class DjSpokenRequestsTests(ITestOutputHelper output)
 {
     static string FilePath([CallerFilePath] string at = "") => Path.Combine(Path.GetDirectoryName(at)!, "dj", "requests.json");
-    static List<JsonObject> Cases(string file = "requests.json") => JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(FilePath())!, file)))!.AsArray().Select(x => x!.AsObject()).ToList();
+    internal static List<JsonObject> Cases(string file = "requests.json") => JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(FilePath())!, file)))!.AsArray().Select(x => x!.AsObject()).ToList();
 
     static User Lib()
     {
@@ -145,10 +145,15 @@ public class DjSpokenRequestsTests(ITestOutputHelper output)
     /// <summary>FLACie's own part of the wait, without a real model's: a second is the most before the first words.</summary>
     static long Slowest;
 
-    static async Task<string?> RunAsync(JsonObject c, How how, bool phone = false)
+    /// <summary>A real model in the stand-in's place (DjTrial.cs): which way it works the app, and what hears of every thing said: the words and how long the answer took.</summary>
+    internal sealed record Real(IDjAskModel Model, DjToolsMode Mode, Func<string, TimeSpan, Task> Answered);
+    /// <summary>One request with a real model and no reader before it: what the player did wrong, or null. The same player, library and judge as the tests here.</summary>
+    internal static Task<string?> TrialAsync(JsonObject c, Real? real) => RunAsync(c, How.Model, real: real);
+
+    static async Task<string?> RunAsync(JsonObject c, How how, bool phone = false, Real? real = null)
     {
         var u = Lib(); var at = new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc); var ctx = new DjContexts(); var model = new StandIn(); var tools = how is How.Model or How.Both;
-        var e = new DjAskEngine(tools ? model : null, ctx, () => at) { Mode = how switch { How.Off => DjToolsMode.Off, How.Reader => DjToolsMode.Rules, _ => DjToolsMode.Tools }, ReadFirst = how != How.Model };
+        var e = new DjAskEngine(real?.Model ?? (tools ? model : null), ctx, () => at) { Mode = real?.Mode ?? how switch { How.Off => DjToolsMode.Off, How.Reader => DjToolsMode.Rules, _ => DjToolsMode.Tools }, ReadFirst = how != How.Model };
         var p = new Player(u) { Now = c["now"] is { } now ? S(u, (string)now!) : null, Next = (c["next"]?.AsArray() ?? []).Select(x => S(u, (string)x!)).ToList() };
         var recent = (c["before"]?.AsArray() ?? []).Select(x => S(u, (string)x!).Path).ToList();
         if ((string?)c["unwanted"] is { } no) ctx.For(u.Account).TurnedDown(no, at);
@@ -172,7 +177,7 @@ public class DjSpokenRequestsTests(ITestOutputHelper output)
             Task<DjAskAnswer> asked;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             using (ExecutionContext.SuppressFlow()) asked = Task.Run(() => e.AnswerAsync(u, say, p.Now?.Path, recent, default, (int?)c["hour"] ?? 12, Scene()));
-            var a = await asked; Slowest = Math.Max(Slowest, clock.ElapsedMilliseconds);
+            var a = await asked; if (real is null) Slowest = Math.Max(Slowest, clock.ElapsedMilliseconds); else await real.Answered(say, clock.Elapsed);
             await p.RunAsync(a);
             // the phone finds its own copy of a song by its title and artist: they have to be there
             if (phone && DjAskService.Json(a, u.Find)["steps"] is JsonArray steps && steps.OfType<JsonObject>().Any(x => (string?)x["title"] is DjQueueWords.Remove or DjQueueWords.Move && (string?)x["songs"]?[0]?["title"] is not { Length: > 0 }))

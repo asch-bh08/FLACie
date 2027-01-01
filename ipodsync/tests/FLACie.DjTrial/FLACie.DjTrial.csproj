@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The trial of the DJ's models, started by hand: docs/DJ-TRIAL.md. All of it is in FLACie.Tests (DjTrial.cs), beside the player and the judge it shares. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FLACie.Tests\FLACie.Tests.csproj" />
+  </ItemGroup>
+</Project>

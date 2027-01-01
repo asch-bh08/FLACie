@@ -58,6 +58,8 @@ public sealed partial class CloudflareVoice
     /// <summary>The most tokens the model may answer with (a line is about 35).</summary>
     public const int TextMaxTokens = DjBudget.MaxTokens;
     public const double FreeNeurons = 10_000;
+    /// <summary>The environment variables a first start takes the account from (the trial of the models reads the same ones).</summary>
+    public const string AccountVariable = "FLACIE_CLOUDFLARE_ACCOUNT", TokenVariable = "FLACIE_CLOUDFLARE_TOKEN";
     /// <summary>How much of the free allowance the Dashboard's voice samples may reach: past the DJ's own cap, so voices can still be heard once the DJ
     /// has used its share for the day (the owner could not hear any at 50 %), but never past the free allowance.</summary>
     public const double PreviewShare = 0.95;
@@ -106,8 +108,8 @@ public sealed partial class CloudflareVoice
         kokoroUrl = (KokoroAddress(conf) ?? "").TrimEnd('/'); this.watch = watch;
         cfg = kept.Load() ?? new(); usage = keptUsage.Load() ?? new();
         // first start: take the account from the environment, so a Docker setup can hand it over
-        if (cfg.AccountId.Length == 0 && conf["FLACIE_CLOUDFLARE_ACCOUNT"] is { Length: > 0 } a) cfg.AccountId = a.Trim();
-        if (cfg.Token.Length == 0 && conf["FLACIE_CLOUDFLARE_TOKEN"] is { Length: > 0 } t) cfg.Token = Protect(t);
+        if (cfg.AccountId.Length == 0 && conf[AccountVariable] is { Length: > 0 } a) cfg.AccountId = a.Trim();
+        if (cfg.Token.Length == 0 && conf[TokenVariable] is { Length: > 0 } t) cfg.Token = Protect(t);
         // a file still saying "melotts" (the old default, or picked on purpose) moves once, as Cloudflare retires MeloTTS on 20 Nov 2026: to FLACie's own
         // voice when Kokoro answers on this server, else to the default Aura voice. The file is written so the disk, the memory and the clip ids all name
         // the same voice.
@@ -410,6 +412,13 @@ public sealed partial class CloudflareVoice
         _ => result?["choices"] is JsonArray { Count: > 0 } c && c[0]?["message"]?["content"] is JsonValue m && m.TryGetValue<string>(out var t) ? t : null,
     };
 
+    /// <summary>What a text model is sent.</summary>
+    public static JsonObject TextBody(string system, string user, int maxTokens, double temperature) => new()
+    {
+        ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = system }, new JsonObject { ["role"] = "user", ["content"] = user }),
+        ["max_tokens"] = maxTokens, ["temperature"] = temperature,
+    };
+
     /// <summary>One call to [model]. [Again]: it could not answer and nothing was charged, so the next model may be asked.</summary>
     async Task<(string? Text, bool Again)> WriteWithAsync(DjTextModel model, DjVoiceConfig c, string token, string system, string user, double keepFor, CancellationToken ct, int maxTokens = TextMaxTokens, double temperature = 0.8)
     {
@@ -418,11 +427,7 @@ public sealed partial class CloudflareVoice
         var spent = 0.0;
         try
         {
-            var body = new JsonObject
-            {
-                ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = system }, new JsonObject { ["role"] = "user", ["content"] = user }),
-                ["max_tokens"] = maxTokens, ["temperature"] = temperature,
-            };
+            var body = TextBody(system, user, maxTokens, temperature);
             using var req = new HttpRequestMessage(HttpMethod.Post, $"https://api.cloudflare.com/client/v4/accounts/{c.AccountId}/ai/run/{model.Id}");
             req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
             req.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");

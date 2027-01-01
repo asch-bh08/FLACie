@@ -1,3 +1,8 @@
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -44,13 +49,13 @@ android {
 object HungTest {
     private const val MINUTES = 5L
     fun watch(task: Test) {
-        val clock = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "hung tests").apply { isDaemon = true } }
-        val running = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.ScheduledFuture<*>>()
+        val clock = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "hung tests").apply { isDaemon = true } }
+        val running = ConcurrentHashMap<String, ScheduledFuture<*>>()
         val report = task.project.layout.buildDirectory.file("hung-test.txt").get().asFile
         task.addTestListener(object : TestListener {
             override fun beforeSuite(suite: TestDescriptor) {}
             override fun afterSuite(suite: TestDescriptor, result: TestResult) {}
-            override fun beforeTest(test: TestDescriptor) { val n = "${test.className} > ${test.name}"; running[n] = clock.schedule({ stop(n, report) }, MINUTES, java.util.concurrent.TimeUnit.MINUTES) }
+            override fun beforeTest(test: TestDescriptor) { val n = "${test.className} > ${test.name}"; running[n] = clock.schedule({ stop(n, report) }, MINUTES, TimeUnit.MINUTES) }
             override fun afterTest(test: TestDescriptor, result: TestResult) { running.remove("${test.className} > ${test.name}")?.cancel(false) }
         })
     }

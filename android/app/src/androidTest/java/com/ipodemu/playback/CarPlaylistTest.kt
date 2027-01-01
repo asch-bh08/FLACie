@@ -51,13 +51,15 @@ class CarPlaylistTest {
 
     /** Presses a car tile ([id]) and waits until a song plays; returns the playing song's title and the queue's titles. */
     private fun press(id: String): Pair<String, List<String>> {
-        val before = onMain { app.player.queueRev }
+        // ([PlayerController.plays] counts what was asked to play; queueRev also moved when Autoplay added to the queue before, and that one was then read, 1 Jan)
+        val before = onMain { app.player.plays }
         ins.runOnMainSync { browser.setMediaItem(MediaItem.Builder().setMediaId(id).build()); browser.prepare(); browser.play() }
         val until = System.currentTimeMillis() + 30_000
         while (System.currentTimeMillis() < until) {
-            if (onMain { app.player.queueRev != before && app.player.exo.isPlaying }) break
+            if (onMain { app.player.plays != before && app.player.exo.isPlaying }) break
             Thread.sleep(250)
         }
+        assertTrue("\"$id\" was put in the player within 30 s", onMain { app.player.plays != before })
         assertTrue("\"$id\" started playing within 30 s", onMain { app.player.exo.isPlaying })
         return onMain { (app.player.current?.title ?: "") to app.player.queue.map { it.title } }
     }

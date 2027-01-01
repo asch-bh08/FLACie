@@ -15,7 +15,8 @@ const refuse = (why) => { console.error('REFUSING TO RUN: ' + why); process.exit
 /** Only ever a Jellyfin nobody has used: on GitHub's own machine, and its first-start steps never done. Asked before anything is written. */
 async function onlyBrandNew() {
   if (process.env.GITHUB_ACTIONS !== 'true') refuse("this sets up a Jellyfin, and only does so on GitHub's own machine");
-  const info = await until('Jellyfin', async () => { const r = await fetch(JF + '/System/Info/Public'); return r.ok && r.json(); });
+  // (while it is still starting it answers without saying whether it has been set up)
+  const info = await until('Jellyfin', async () => { const r = await fetch(JF + '/System/Info/Public'), i = r.ok && await r.json(); return typeof i?.StartupWizardCompleted === 'boolean' && i; });
   if (info.StartupWizardCompleted !== false) refuse('this Jellyfin is already in use');
 }
 await onlyBrandNew();

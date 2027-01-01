@@ -44,3 +44,8 @@ test("GitHub's phone tests count only when green, and only for the very same pho
   for (const [a, why] of [[ask('aaa', 'failure'), /failure/], [ask('aaa', null), /still going/], [ask('aaa', 'success', 'sizes'), /not in it/], [ask('bbb', 'success'), /another android/], [ask('ccc', 'success'), /another android/], [async () => { throw new Error('GitHub says 403'); }, /403/]]) { const r = await phoneRun('1', g, a); assert.equal(r.ok, false); assert.match(r.out, why); }
   assert.equal((await phoneRun('x', g, ask('aaa', 'success'))).ok, false);
 });
+test('work that holds a merge with a conflict settled by hand still lands when others landed meanwhile', async (t) => {
+  const { a, b, o } = two(t); put(b, 'docs/x.md', 'theirs\n'); git(b, 'commit', '-qam', 'theirs'); git(b, 'push', '-q', 'origin', 'shared'); put(a, 'docs/x.md', 'mine\n'); git(a, 'commit', '-qam', 'mine'); git(a, 'fetch', '-q');
+  assert.throws(() => git(a, 'merge', '-q', 'origin/shared')); put(a, 'docs/x.md', 'both\n'); git(a, 'commit', '-qam', 'joined'); put(b, 'docs/y.md', 'more\n'); git(b, 'add', '.'); git(b, 'commit', '-qm', 'more'); git(b, 'push', '-q', 'origin', 'shared');
+  put(a, 'docs/z.md', 'new\n'); assert.equal(await land(['New', 'docs/z.md'], a), 0); assert.equal(git(o, 'show', 'shared:docs/x.md'), 'both'); assert.equal(git(o, 'show', 'shared:docs/y.md'), 'more'); assert.equal(git(a, 'status', '--porcelain'), '');
+});

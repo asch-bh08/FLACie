@@ -62,7 +62,9 @@ try {
         sh(`am force-stop ${PKG}`, { quiet: true }); await sleep(1500); sh('logcat -c', { quiet: true });
         const w = sh(`am start -W -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(4000);
         const marks = {}; for (const m of sh('logcat -d -s FLACieBoot', { quiet: true }).matchAll(/(\d+) ms {2}(.+?)\s*$/gm)) marks[m[2].replace(/ took (\d+) ms$/, '')] ??= { at: Number(m[1]), took: Number(/took (\d+) ms/.exec(m[2])?.[1] ?? 0) };
-        if (QUEUE && k && /^Song \d+/.test(mediaSession().description ?? '')) queued++;
+        // (the media session starts after the first frame and loads the library first, 4i2: looked at once after 4 s it was not there yet on a slow emulator, with either build, 1 Jan.
+        // What was measured is read already; how long it took is said)
+        if (QUEUE && k) { const t = Date.now(); let d = ''; while (!/^Song \d+/.test(d = mediaSession().description ?? '') && Date.now() - t < 20000) await sleep(700); if (/^Song \d+/.test(d)) queued++; console.log(`start ${k}: the queue ${/^Song \d+/.test(d) ? 'was there' : `was not there (${d || 'no session'})`} ${4 + Math.round((Date.now() - t) / 1000)} s after the start`); }
         if (k) runs.push({ total: Number(/TotalTime: (\d+)/.exec(w)?.[1] ?? NaN) || null, marks });   // the first start after an install or a compile is its own story
       }
       const warm = []; for (let k = 0; k < WARM; k++) {

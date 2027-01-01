@@ -92,7 +92,7 @@ internal class MultiServerDataSource(private val prefs: Prefs, private val prior
             ServerUrl.under(uriStr, moverUrl) -> http.setRequestProperty("X-Api-Key", prefs.fileMoverApiKey)
         }
         if (service) return http.open(dataSpec).also { com.ipodemu.library.JellyfinNet.spareWeb(web) }
-        if (!jellyfin) return http.open(if (LiveRadio.idOf(uriStr) == null) dataSpec else dataSpec.buildUpon().setUri(LiveRadio.streamFrom(uriStr, StreamSupport.liveAtMs, StreamSupport.nextLine(), StreamSupport.liveOf)).build())
+        if (!jellyfin) return http.open(if (LiveRadio.idOf(uriStr) == null) dataSpec else dataSpec.buildUpon().setUri(LiveRadio.streamFrom(uriStr, StreamSupport.liveAtMs, StreamSupport.nextLine(), StreamSupport.liveOf, StreamSupport.liveKeep())).build())
         return com.ipodemu.library.JellyfinNet.gate.withPermitBlocking(priority, "stream", { e ->
             (e as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
         }) { http.open(dataSpec) }.also { com.ipodemu.library.JellyfinNet.spare(if (ServerUrl.under(uriStr, jfUrl)) jfUrl else acct) }
@@ -1179,6 +1179,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     init {
         com.ipodemu.library.TapToEar.swapper = { s, f -> swapToLossless(s, f) }
         com.ipodemu.library.TapToEar.warm = { url -> HeadWarm.cache(warmSource.createDataSource(), url, com.ipodemu.library.TapWarm.HEAD_BYTES) }
+        StreamSupport.liveKeep = { LiveCushion.ask(cushion.keep, netWatch.metered) }
         com.ipodemu.library.TapWarm.paid = { dataSaver || netWatch.metered }
         applyOutputVolume()
         applyModes()
@@ -2218,16 +2219,19 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             }
         }
     }
+    // how near its live moment this phone's Wi-Fi lets a station be played (1w7): learned while one plays, used when the next is joined
+    private val cushion by lazy { LiveCushion.decode(prefs.liveCushion) }
+    private fun cushionCame(now: Long) { if (netWatch.metered) cushion.rest() else if (cushion.came(now)) prefs.liveCushion = cushion.encode() }
     private val liveWatch = object : Runnable {
         override fun run() {
             handler.removeCallbacks(this)
-            if (!liveNow || !exo.playWhenReady) return
+            if (!liveNow || !exo.playWhenReady) { cushion.rest(); return }
             handler.postDelayed(this, 500L)
             if (exo.playbackState != Player.STATE_READY && exo.playbackState != Player.STATE_BUFFERING) return
             val now = android.os.SystemClock.elapsedRealtime(); val pos = exo.currentPosition; val came = exo.bufferedPosition
-            if (livePosOf != current?.path) { livePosOf = current?.path; livePosMs = 0L; liveHeard = false; liveCame = 0L; liveCameAt = now; liveSoundAt = now; liveUpAt = 0L }
+            if (livePosOf != current?.path) { livePosOf = current?.path; cushion.rest(); livePosMs = 0L; liveHeard = false; liveCame = 0L; liveCameAt = now; liveSoundAt = now; liveUpAt = 0L }
             if (pos > 500 && exo.playbackState == Player.STATE_READY) { livePosMs = pos; liveHeard = true; StreamSupport.liveOf = StreamSupport.liveLine }
-            if (came != liveCame) { liveCame = came; liveCameAt = now; liveSoundAt = now }
+            if (came != liveCame) { liveCame = came; liveCameAt = now; liveSoundAt = now; cushionCame(now) }
             val quiet = now - liveCameAt; val upAgo = if (liveUpAt > liveSoundAt) now - liveUpAt else -1L
             val path = livePosOf ?: return
             if (LiveReconnect.askLine(liveHeard, quiet, now - liveAskAt, upAgo >= 0)) liveAsk(path)

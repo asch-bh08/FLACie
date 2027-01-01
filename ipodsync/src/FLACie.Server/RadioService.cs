@@ -126,6 +126,17 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     readonly ConcurrentDictionary<(string User, string Id, string Player), (LiveTape Tape, double Began)> tapes = new();
     // how long each station's last breaks were, so the song over the next one can be about that long
     readonly ConcurrentDictionary<string, List<double>> breaks = new();
+    // 1w7: what is known of each browser's line (LiveCushion; a phone sends its own with the address), and when each station last sent nothing for so long that only the whole cushion covers it
+    readonly ConcurrentDictionary<string, double> cushions = new(); readonly ConcurrentDictionary<string, DateTime> paused = new();
+    /// <summary>A pause of the station itself from here on is close to what the smallest cushion holds.</summary>
+    const double LongPause = 4.5;
+    public void Cushion(string player, double keep) { if (cushions.Count > 2000) cushions.Clear(); cushions[player] = keep; }
+    void Pausing(string id, LiveTape tape) { if (tape.Pauses(DateTime.UtcNow).Any(x => (x.To - x.From).TotalSeconds >= LongPause)) paused[id] = DateTime.UtcNow; }
+    public double KeepFor(string id, string player, double? phone, double perSec)
+    {
+        foreach (var (k, v) in tapes) if (k.Id == id && !v.Tape.Done) Pausing(id, v.Tape);
+        return LiveCushion.For(phone, cushions.TryGetValue(player, out var k2) ? k2 : null, perSec, paused.TryGetValue(id, out var at) && DateTime.UtcNow - at < TimeSpan.FromDays(1));
+    }
     string KindOf(string id, LiveTimeline.Moment m)
     {
         var k = m.Ad ? "ad" : m.AdsEnd ? "talk" : m.Url.Length > 0 && events.TryGetValue(m.Url, out var e) ? LiveTimeline.Kind(e?.Type ?? "") : "";
@@ -151,7 +162,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             catch (Exception e) when (e is OperationCanceledException or IOException or SocketException or ObjectDisposedException) { }
             finally
             {
-                tape.Finish();
+                Pausing(id, tape); tape.Finish();
                 if (!Received(id)) had.Quiet(id, DateTime.UtcNow);   // (nobody has it on any more: what was on is known up to here)
                 // (one left for a song is kept till then: what it holds is still heard, and the station asked again after it)
                 if (tape.LeftAt is null) foreach (var (k, v) in tapes) if (v.Tape == tape) tapes.TryRemove(new(k, v));
@@ -656,7 +667,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                     released = f.Tags.Released, composers = f.Tags.Composers, lyricists = f.Tags.Lyricists, producers = f.Tags.Producers, labels = f.Tags.Labels, artists = f.Tags.Artists }) : Results.NoContent());
         app.MapGet("/api/radio/live/{id}/waiting", async (HttpContext ctx, string id, string? p, SessionStore store, JellyfinClient jf, RadioService radio) =>
             await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : radio.BreakNow(who, id, p ?? "") is { } b ? Results.Json(new { over = b.Over, length = b.Length, waiting = b.Waiting }) : Results.NoContent());
-        app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, string? p, double? at, string? r, string? of, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
+        app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, string? p, double? at, string? r, string? of, double? keep, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) { ctx.Response.StatusCode = 401; return; }
             // only an address the directory gave: this is never a way to fetch any page through the server
@@ -704,7 +715,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 try
                 {
                     // near the live moment, not at the start of the old sound the station hands over (owner, 17 Dec, 1w7)
-                    var join = back ? new LiveEdge.Start([], 0, null!, buf) : await LiveEdge.JoinAsync(body!, perSec, ctx.RequestAborted);
+                    var join = back ? new LiveEdge.Start([], 0, null!, buf) : await LiveEdge.JoinAsync(body!, perSec, ctx.RequestAborted, keep: radio.KeepFor(id, player, keep, perSec));
                     lock (conn) { dropped = join.Dropped; foreach (var (m, when) in early!) radio.Said(who.Id, id, player, conn, m, when - dropped / perSec); early = null; }
                     radio.Listening(who.Id, id, player, body!.Began + dropped / perSec); tape.Given(r is { Length: <= 40 } ? r : "", body!.Began + dropped / perSec);
                     if (join.Sound.Length > 0)

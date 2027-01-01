@@ -18,7 +18,7 @@ public static class LiveEdge
     /// <summary>[Sound]: what to pass on first; [Dropped]: how many bytes before it were left out; [Next]: the read already under way, into [Buffer].</summary>
     public sealed record Start(byte[] Sound, long Dropped, Task<int> Next, byte[] Buffer);
 
-    public static async Task<Start> JoinAsync(Stream body, double perSec, CancellationToken ct, TimeSpan? longest = null, TimeSpan? quiet = null)
+    public static async Task<Start> JoinAsync(Stream body, double perSec, CancellationToken ct, TimeSpan? longest = null, TimeSpan? quiet = null, double keep = KeepSecs)
     {
         var held = new MemoryStream(); var buf = new byte[16 * 1024]; var until = DateTime.UtcNow + (longest ?? Longest);
         var next = body.ReadAsync(buf, ct).AsTask();
@@ -34,8 +34,8 @@ public static class LiveEdge
         }
         if (n <= 0) next = Task.FromResult(0);
         var all = held.ToArray();
-        if (all.AsSpan().StartsWith("OggS"u8)) { var (near, left) = OggPages.Near(all, (int)Math.Min(int.MaxValue, KeepSecs * perSec)); return new(near, left, next, buf); }
-        var cut = Cut(all, (int)Math.Min(int.MaxValue, KeepSecs * perSec));
+        if (all.AsSpan().StartsWith("OggS"u8)) { var (near, left) = OggPages.Near(all, (int)Math.Min(int.MaxValue, keep * perSec)); return new(near, left, next, buf); }
+        var cut = Cut(all, (int)Math.Min(int.MaxValue, keep * perSec));
         return new(all[cut..], cut, next, buf);
     }
 

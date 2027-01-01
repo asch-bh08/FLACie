@@ -41,6 +41,8 @@ public static class RetroHost
     public static Func<PlayerState, UserSession, string, string, Task>? Station { get; set; }
     /// <summary>A browser ran out of a live station's sound: the station, how long it had played, and how far behind it was.</summary>
     public static Action<string, double, double>? LiveDry { get; set; }
+    /// <summary>How many seconds of a station one player ([PlayerState.LiveKey]) is to be kept behind its live moment (LiveCushion, 1w7).</summary>
+    public static Action<string, double>? LiveKeep { get; set; }
     /// <summary>The codec a song is known to be ("alac"...), when the host has read it; null when unknown.</summary>
     public static Func<Track, string?>? KnownCodec { get; set; }
     /// <summary>Stars given on an iPod, and songs put on its On-The-Go list: a host that keeps these itself (the phone app) takes them (3t9).</summary>

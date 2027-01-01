@@ -95,10 +95,10 @@ test.describe.serial('talk to the DJ', () => {
     await mic.click();
     await expect(mic).toHaveAttribute('aria-pressed', 'true');
     await expect(mic).toHaveClass(/listening/);
-    expect(await page.evaluate(() => (window as any).__listening)).toBe(true);
+    await expect.poll(() => page.evaluate(() => (window as any).__listening)).toBe(true);   // (the button shows the press at once; the recogniser follows when the server has answered)
     await mic.click();
     await expect(mic).toHaveAttribute('aria-pressed', 'false');
-    expect(await page.evaluate(() => (window as any).__listening)).toBe(false);
+    await expect.poll(() => page.evaluate(() => (window as any).__listening)).toBe(false);
 
     // a request: carried out, and the answer shown (no Cloudflare here, so no voice)
     await page.evaluate(() => { (window as any).__said = 'play Cobalt Sky'; });
@@ -238,7 +238,9 @@ test.describe.serial('talk to the DJ', () => {
     await say('go to my playlists');
     await expect(page).toHaveURL(/\/playlists$/, { timeout: 15_000 });
     await say('make a queue of my most played then make a playlist called Gone Soon');
+    await expect(page.getByText('Gone Soon', { exact: true }).first()).toBeVisible({ timeout: 15_000 });   // (each answer is waited for: on a busy PC the next words came before it)
     await say('delete the gone soon playlist');
+    await expect(toast.filter({ hasText: 'Say yes to delete it.' })).toBeVisible({ timeout: 15_000 });
     await say('yes');   // (it asks first)
     await expect(page.getByText('Gone Soon', { exact: true })).toHaveCount(0, { timeout: 15_000 });
     await say('like this song and rate it 4 stars');

@@ -169,7 +169,8 @@ const libraryWalk = async () => {
       const big = at(u, LEAD), k = u.filter((x) => /^(Kitchen|Long runs), \d+ songs$/.test(label(x)));
       if (big && big.y2 < h * .86 && (!lead || big.h > lead.h)) { lead = big; beside = k; pic(`lists-${n}`); }
       // (the others under it are met a step later where it ends at the foot of the screen: 320 dp with big letters, 5a7. Its lower edge and them, in one and the same reading)
-      if (big && k.length && k.length > (under?.k.length ?? 0)) { under = { k, foot: big.y2 }; pic(`under-${n}`); }
+      const met = k.filter((x) => x.w > 8 * px && x.h > 8 * px && x.x1 >= 0 && x.x2 <= w && x.x1 < w - 8 * px);   // (one past the end of the row is in the reading too, without a place of its own: on its side, 1 Jan)
+      if (big && met.length && met.length > (under?.k.length ?? 0)) { under = { k: met, foot: big.y2 }; pic(`under-${n}`); }
       const now = u.map((x) => `${label(x)}${x.y1}`).join(); if (now === was) break; was = now; u = await down(); if (step === 3) pic(`mid-${n}`);
     }
     pic(`end-${n}`);
@@ -180,7 +181,7 @@ const libraryWalk = async () => {
     else {
       check(`${what}: Liked songs is a wide box, not a tall one`, !!band && band.w >= (size().w - (screen ? 80 * px : 0)) * .8 && band.h <= 145 * px, band ? `${Math.round(band.w / px)}x${Math.round(band.h / px)} dp` : 'not there');
       // (under 1000 dp it stands across the page and the others under it, 4n5; beside each other on a wide one)
-      if (size().w / px < 1000) check(`${what}: the first playlist stands across the page, the others under it`, !!lead && lead.w >= size().w - (screen ? 80 * px : 0) - 40 * px && !!under && under.k.every((x) => x.y1 >= under.foot), lead ? `${Math.round(lead.w / px)}x${Math.round(lead.h / px)} dp, ${under?.k.length ?? 0} under it` : 'not there');
+      if (size().w / px < 1000) check(`${what}: the first playlist stands across the page, the others under it`, !!lead && lead.w >= size().w - (screen ? 80 * px : 0) - 40 * px && !!under && under.k.every((x) => x.y1 >= under.foot), lead ? `${Math.round(lead.w / px)}x${Math.round(lead.h / px)} dp, ${under?.k.length ?? 0} under it, ${under?.k.map((x) => `${label(x)} from ${x.y1}`).join(', ')}, its foot at ${under?.foot}` : 'not there');
       else check(`${what}: the first playlist is as high as the two beside it`, !!lead && beside.length === 2 && Math.abs(Math.max(...beside.map((x) => x.y2)) - lead.y2) < 4 * px && Math.abs(Math.min(...beside.map((x) => x.y1)) - lead.y1) < 4 * px, lead ? `${Math.round(lead.w / px)}x${Math.round(lead.h / px)} dp, ${beside.length} beside it` : 'not there');
       if (long && lead && px <= 1.5) { const k = beside.length ? Math.max(...beside.map((x) => x.x2)) : lead.x2, w = size().w; check(`${what}: three playlists fill the row`, Math.abs(w - 16 * px - k) < 6 * px, `${Math.round((w - k) / px)} dp left`); }
     }

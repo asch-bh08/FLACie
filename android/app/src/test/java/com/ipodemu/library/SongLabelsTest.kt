@@ -20,6 +20,7 @@ class SongLabelsTest {
     @Test fun a_song_that_is_not_in_the_library_has_no_library_mark_but_its_state() {
         assertEquals("cloud cloud Streaming", say(SongLabels.of(cloud, "", stream = true)))
         assertEquals("cloud cloud Streaming", say(SongLabels.of(cloud, "FLAC")))
+        assertEquals("cloud cloud Streaming", say(SongLabels.of(cloud, "Hi-Res", hiRes = true)))
         assertEquals("dl dl 43 %", say(SongLabels.of(cloud, "", stream = true, running = "Downloading 43%…")))
         assertEquals("dl dl Downloading", say(SongLabels.of(cloud, "", stream = true, running = "Searching…")))
     }

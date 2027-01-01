@@ -41,9 +41,11 @@ class TapToEarTest {
     }
 
     @Test fun badgeNamesTheRealStream() {
-        val t = TapToEar.track("https://w", "Sia", "Chandelier", "", 216_000)
-        assertEquals("", TapToEar.facts(t)); assertEquals("FLAC 900 kbps", TapToEar.facts(t, "FLAC", 900))
-        TapToEar.remember(t, TapToEar.parseInfo("""{"source":"youtube","format":"AAC","bitrate":131,"durationSec":216}""")!!)
-        assertEquals("AAC 131 kbps", TapToEar.facts(t))
+        assertEquals("not read yet: nothing, never a guess", "", TapToEar.facts(null, 0, 0, 0)); assertEquals("", TapToEar.facts(null, 131_000, 3_536_000, 216_000))
+        assertEquals("measured", "AAC 129 kbps", TapToEar.facts("audio/mp4a-latm", 0, 3_483_000, 216_000))
+        assertEquals("before the stream's own number", "AAC 129 kbps", TapToEar.facts("audio/mp4a-latm", 160_000, 3_483_000, 216_000))
+        assertEquals("the size is not known yet", "MP3 320 kbps", TapToEar.facts("audio/mpeg", 320_000, -1, 216_000))
+        assertEquals("only the codec is known", "OPUS", TapToEar.facts("audio/opus", -1, 0, androidx.media3.common.C.TIME_UNSET))
+        assertEquals("FLAC 900 kbps", TapToEar.facts("audio/flac", -1, 24_300_000, 216_000))
     }
 }

@@ -5063,7 +5063,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   // all three columns end on the same line (3z8, 4a1): as many whole rows of songs as fit, the rest behind Show all, and the random picks in the
   // number of columns that fills the height best with whole rows
   let left = null, anew = false;   // (left: how the last fitting left the block; anew: its covers and words have come in, or the letters: once more whatever it looks like)
-  let watched = null, fitted = "", extra = 0, sized = null, chosenFor = 0;   // (chosenFor: the height the picks were laid out for)
+  let watched = null, fitted = "", extra = 0, sized = null, chosenFor = 0, highest = 1e6;   // (chosenFor: the height the picks were laid out for)
   const room = new ResizeObserver(() => soon());
   const seen = new MutationObserver(() => soon()), opened = new MutationObserver(() => soon());   // (its songs or cards; Show all)
   const level = t => {
@@ -5075,6 +5075,9 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
     if (wide && ol && !whole) { const least = Math.min(songs, 3) * 56; if (ol.clientHeight < least) grow = least - ol.clientHeight; }
     // (a name of three lines over the buttons: the half circle is as small as it gets, and the block grows for the rest, 4i5)
     if (three && !whole) grow = Math.max(grow, (t.querySelector(".htri-dial")?.offsetHeight ?? 0) - (tiles?.closest(".htri-grid")?.offsetHeight ?? 1e6));
+    // no taller than leaves the next row's heading and the top of its covers in the window: a deal with long names asked for a third row of picks, and nothing showed
+    // under the block any more (5b4). (Read while the block has not grown yet)
+    if (three && tiles) { const gone = parseFloat(getComputedStyle(t).getPropertyValue("--bar")) || 0; highest = tiles.clientHeight + Math.max(0, innerHeight - gone - 158 - low(tiles.closest(".htri-grid"))); }
     if (tiles?.children.length) {
       if (three) grow += cover(tiles, tiles.clientHeight + grow);
       else {
@@ -5171,7 +5174,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
         used += (r > 1 ? gap : 0) + Math.max(...tall.slice((r - 1) * c, r * c));
         // too tall: the block grows by what is missing. The covers were made smaller than their columns, down to 92 px with 55 between them (4m6, 26 Dec)
         const spare = h - used, over = Math.max(0, -spare);
-        const cost = (spare < 0 ? over : r === 1 ? spare * 4 :   /* one row over a hole is the last choice (1280x720, 4v0) */ wider(spare / (r - 1))) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0);
+        const cost = (spare < 0 ? over : r === 1 ? spare * 4 :   /* one row over a hole is the last choice (1280x720, 4v0) */ wider(spare / (r - 1))) + (r === 1 ? 80 : 0) + (r > 2 ? (r - 2) * 30 : 0) + Math.max(0, used - Math.max(h, highest)) * 20;
         if (!best || cost < best.cost - 2) best = { c, tall: each, names, n: r * c, cost, over };
         if (spare < 0) break;
       }

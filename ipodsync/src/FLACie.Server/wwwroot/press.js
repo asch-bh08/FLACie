@@ -131,7 +131,8 @@ addEventListener("click", (e) => {
   const wear = (g, b, k) => {
     if (!k.cls) return; let at = b.parentElement; for (let i = k.up2 ?? 0; i > 0 && at?.parentElement; i--) at = at.parentElement; if (!at) return;
     const x = document.createElement("div"); x.className = k.cls + " m-ghost"; x.dataset.gone = ""; x.setAttribute("aria-hidden", "true"); if (k.card) { x.append(document.createElement("div")); x.firstChild.className = k.card; }
-    if (x.matches(".song-sheet")) window.flacieRowTint?.(b, x); at.append(x); const s = getComputedStyle(k.card ? x.firstChild : x);
+    if (x.matches(".song-sheet")) window.flacieRowTint?.(b, x); if (x.matches(".dj-pop")) window.flacieDjWear?.(x);   // (without them it came in the page's teal and turned into the cover's colour, 5d2)
+    at.append(x); const s = getComputedStyle(k.card ? x.firstChild : x);
     for (const p of ["backgroundColor", "backgroundImage", "border", "borderRadius", "boxShadow", "backdropFilter"]) g.style[p] = s[p]; x.remove();
   };
   const open1 = (g, k, e, b, left, top) => {

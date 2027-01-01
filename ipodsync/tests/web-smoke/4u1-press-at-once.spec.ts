@@ -37,7 +37,10 @@ test('a pressed heart, shuffle and repeat show it in the next frame, and a press
   for (const [name, sel] of [['heart', heart], ['shuffle', shuffle], ['repeat', repeat]]) {
     const r = await press(sel); console.log(name, JSON.stringify(r));
     expect(r.first, name + ' shows the press').toBeGreaterThanOrEqual(0); expect(r.first, name + ' within the next frames').toBeLessThan(120);
-    expect(r.seen, name + ' never goes back in between').toEqual([!r.was]); expect(r.now, 'the server has answered').toBeNull();
+    expect(r.seen, name + ' never goes back in between').toEqual([!r.was]);
+    // the answer itself, before the app gives up on it after 6 s: 1.8 s was one line there and back and 0.8 s for the server, too little on a full PC (1 Jan)
+    await expect(page.locator(sel), name + ': the server has answered').not.toHaveAttribute('data-now', /./, { timeout: 4000 });
+    expect(await page.locator(sel).evaluate((b) => b.classList.contains('on')), name + ' stays as pressed').toBe(!r.was);
   }
   // on, then off and on again at once: only the last state is seen, though three answers come in
   const quick = await press(heart, 3, 3500); console.log('quick', JSON.stringify(quick));

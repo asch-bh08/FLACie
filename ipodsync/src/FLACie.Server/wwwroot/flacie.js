@@ -1771,7 +1771,8 @@ window.flacie = (() => {
   // the DJ panel is drawn outside Now Playing, so it missed the cover's colours the other pop-ups have (owner, 3 Dec: "…"): when it opens, it takes Now Playing's colours (else the page's)
   (() => {
     const VARS = ["--np-accent", "--np-accent-2", "--np-accent-fg", "--ground", "--tone", "--tonefg"];
-    const paint = (pop) => { const src = document.querySelector(".np.ls") || document.documentElement; const cs = getComputedStyle(src); for (const v of VARS) { const x = cs.getPropertyValue(v).trim(); if (x) pop.style.setProperty(v, x); }
+    const wear = window.flacieDjWear = (pop) => { const src = document.querySelector(".np.ls") || document.documentElement; const cs = getComputedStyle(src); for (const v of VARS) { const x = cs.getPropertyValue(v).trim(); if (x) pop.style.setProperty(v, x); } };   // (its stand-in asks for them too, press.js)
+    const paint = (pop) => { wear(pop);
       // and its place, before it is drawn: asked for by the server it came a moment later, and the panel stood in the corner first and then went over (5d2, 1 Jan)
       window.flacie.placeDjPop?.(); };
     const obs = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) { if (n.matches(".dj-pop")) paint(n); n.querySelectorAll?.(".dj-pop").forEach(paint); } });

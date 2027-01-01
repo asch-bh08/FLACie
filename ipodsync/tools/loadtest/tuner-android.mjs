@@ -119,11 +119,11 @@ async function main() {
   check('and no strip', !(ui ?? []).some((x) => /^Radio\. /.test(label(x))));
   ui = await radio(); check('Radio turns stations into the half circle, and nothing plays yet', /^Play /.test(big(ui)?.desc ?? '') && ring(ui).length > 0 && !hear().playing, `${big(ui)?.desc}, ${ring(ui).length} round it`); pic('1-home-radio');
   // the stations listed under the name, and Show all to every one of them (4v0: they stood behind a list button beside the name)
-  { let n = dump(); if (!has(n, 'Show all')) { down(); await sleep(1500); n = dump(); }
+  { let n = dump(); if (!(n ?? []).some((x) => /^Show all/.test(label(x)))) { down(); await sleep(1500); n = dump(); }
     const rows = (n ?? []).filter((x) => /^Play /.test(x.desc || '') && x.w > 700);
-    check('the stations are listed under the name, with Show all', rows.length > 0 && !!find(n, 'Show all'), rows.map(label).join(' | ')); pic('1-home-list');
-    const all = find(n, 'Show all'); if (all) tapNode(all); const page = await waitUi(onRadio, 30000, 1200); check('Show all opens the Radio page', !!page);
-    if (page) { key('KEYCODE_BACK'); await sleep(1500); } }
+    check('the stations are listed under the name, with Show all', rows.length > 0 && (n ?? []).some((x) => /^Show all/.test(label(x))), rows.map(label).join(' | ')); pic('1-home-list');
+// (since 31 Dec, 4y8, the list becomes whole in its place and the page is not left)
+    const all = (n ?? []).find((x) => /^Show all/.test(label(x))); if (all) tapNode(all); const less = await waitUi((u) => u.some((x) => /^Show less/.test(label(x))), 15000, 1200); check('Show all makes the list whole in its place', !!less && !onRadio(less)); }
   { await top(); let b = find(dump(), 'The Radio page'); if (!b) { down(); await sleep(1500); b = find(dump(), 'The Radio page'); } if (b) tapNode(b); }
   ui = await waitUi(onRadio, 30000, 1200);
   check('The Radio page button opens the page with its dial', !!ui); pic('2-radio');

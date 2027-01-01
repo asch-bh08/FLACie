@@ -8,6 +8,16 @@ import org.junit.Test
 
 /** The server's fixes on the phone (owner, 13 Nov: "…"): version names, songs' own albums, hidden second copies. */
 class LibraryFixesTest {
+    /** 4w7: the file an earlier version saved is read as it is; the song shows its own album and keeps everything else, its number too. */
+    @Test fun aSavedFileOfBeforeStillLoads() {
+        val file = java.io.File.createTempFile("library-fixes", ".json"); val id = "e".repeat(32)
+        try {
+            file.writeText("""{"fixes":[{"id":"$id","title":null,"album":"Lanterns","albumArtist":"Mira Vale","art":null,"artKey":null}],"hidden":[]}""")
+            LibraryFixes.load(file); val was = t(id, "Glass", "Road Tape").copy(trackNo = 7)
+            assertEquals(was.copy(album = "Lanterns", albumArtist = "Mira Vale"), LibraryFixes.over(was))
+        } finally { file.delete(); LibraryFixes.parse("""{"fixes":[],"hidden":[]}""") }
+    }
+
     private fun t(id: String, title: String, album: String) = Track(path = "http://jf/Audio/$id/stream?static=true", title = title, artist = "A", album = album,
         albumArtist = "A", genre = "", trackNo = 1, discNo = 1, durationMs = 200_000, year = 2010, isMusic = true, artKey = "jf$id", mtime = 0, size = 0, source = TrackSource.JELLYFIN)
 

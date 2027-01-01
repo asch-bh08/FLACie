@@ -1,0 +1,25 @@
+{
+ "parts": [
+  {
+   "name": "A Simple view with the cover, the name, the main buttons and the queue; Full stays the default",
+   "web": "4u9-simple-np.spec.ts at 1440, 390 and 320: Full is the default, every part of the drawing is there",
+   "phone": "SimpleViewTest.theSwitchWorksBothWaysAndIsKept, SimpleNpTest; seen on the S10, beta 149.125, 31 Dec"
+  },
+  {
+   "name": "One switch on the player and one in Settings, and the choice is kept",
+   "web": "4u9-simple-np.spec.ts: stays over a reload, Full is as before; Settings.razor has the same choice",
+   "phone": "SimpleViewTest: kept as the next start reads it; switched both ways on the S10, 31 Dec"
+  },
+  {
+   "name": "Fits: the smallest phone, big text and a wide window",
+   "web": "4u9-simple-np.spec.ts: nothing cut or off the window at 1440, 390 and 320",
+   "phone": "PhoneFitTest has the Simple view among its pages, every size and big text"
+  },
+  {
+   "name": "Seen with your own eyes on web and phone, before and after",
+   "web": "Looked at with 4y4 (its columns), 31 Dec",
+   "phone": "S10, 31 Dec: Simple and Full beside each other; Up next and the words each scroll by themselves"
+  }
+ ],
+ "done": true
+}

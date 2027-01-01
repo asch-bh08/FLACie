@@ -3,9 +3,11 @@ import { signIn } from './sharp-helpers';
 import { setupDone } from './setup-done';
 
 // 4m4 (27 Dec): a station says its adverts are over ("STOP ADBREAK 1") and names no song after it, for ten minutes on end. That word was taken for an advert, so the break never
-// ended, and only a song's name let the next adverts be covered: they were heard. The stand-in: a song, adverts 5-30 s, that word 30-60 s, adverts 60-90 s, a song.
+// ended, and only a song's name let the next adverts be covered: they were heard. The stand-in: a song, adverts 5-30 s, that word 30-90 s, adverts 90-120 s, a song.
+// (that word was up for 30 s: twenty of them pass before the radio is gone back to, and a cover song here lasts ten, so with the wrong timing the next adverts had begun first
+// and the cover rightly went on: red in every second run, 1 Jan)
 test('adverts after a station that names no song are covered too, and in between it is the radio', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(330_000);
   await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page); await page.goto('/radio'); await setupDone(page);
   const play = page.getByRole('button', { name: 'Play Lab Stop UK' }).first();
   await expect(async () => { await page.locator('.radio-find').fill(''); await page.locator('.radio-find').pressSequentially('lab stop'); await expect(play).toBeVisible({ timeout: 6000 }); }).toPass({ timeout: 40_000 });
@@ -15,7 +17,7 @@ test('adverts after a station that names no song are covered too, and in between
   // the adverts are over: the station itself, no advert said
   await expect(bar.locator('b')).toHaveText('Lab Stop UK', { timeout: 60_000 }); await expect(badge).toHaveCount(0);
   await page.screenshot({ path: 'test-results/shots/4m4-radio-again.png' });
-  await expect(badge).toContainText('Ad break', { timeout: 60_000 });   // the next adverts, covered as the first
+  await expect(badge).toContainText('Ad break', { timeout: 90_000 });   // the next adverts, covered as the first
   await expect(bar.locator('b')).not.toHaveText('Lab Stop UK');
   await expect(bar).toContainText(/Velvet 2.*Lab Stop UK/s, { timeout: 90_000 });
 });

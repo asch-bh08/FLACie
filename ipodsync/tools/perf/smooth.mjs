@@ -1,5 +1,5 @@
 // How smooth the website moves on a PC (4n4): Now Playing opening and closing, page to page, a menu, a long list. Reads the browser's own trace.
-//   node smooth.mjs --after <publish dir> [--before <publish dir>] [--size 1440x900 | 390x844 | 820x1180] [--rounds 3] [--only "Now Playing"] [--shots <dir>] [--top] [--out file.json]
+//   node smooth.mjs --after <publish dir> [--before <publish dir>] [--size 1440x900 | 390x844 | 820x1180] [--rounds 3] [--only "Now Playing" or "stands|dial"] [--shots <dir>] [--top] [--out file.json]
 // The builds take turns, a browser each, never two at once. Local mock server only. About a minute for one build and one round, twice that on a busy PC.
 //   late      frames the screen should have had while something moved and did not get (the compositor's own count, "cc" in the trace)
 //   longest   the longest time between two pictures on the screen while something was to move (0: no frame was late)
@@ -74,7 +74,7 @@ async function build(which, i) {
       if (!round) { const r = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl'); return g ? g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) : 'none'; }); console.log(`${which}: drawn by ${r}`); await page.goto(web + '/songs'); await sleep(9000); }
       const go = async (p) => { await page.goto(web + p); await page.locator('html[data-live]').waitFor({ state: 'attached' }); for (const w of ['Done', 'Got it']) { const b = page.getByRole('button', { name: w, exact: true }); if (await b.count()) await b.first().click({ timeout: 1000 }).catch(() => { }); } await sleep(1500); };
       const step = async (name, act, ms = 1100) => {
-        if (ONLY && !name.includes(ONLY)) { await act(); return sleep(ms); }
+        if (ONLY && !ONLY.split('|').some((o) => name.includes(o))) { await act(); return sleep(ms); }
         const events = [], on = (e) => { for (const x of e.value) events.push(x); }; cdp.on('Tracing.dataCollected', on);
         await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink.user_timing', 'cc', 'benchmark', ...(TOP ? ['disabled-by-default-devtools.timeline.stack', 'disabled-by-default-v8.cpu_profiler', 'v8'] : [])], excludedCategories: ['*'] } });
         await page.evaluate(() => performance.mark('smooth:start')); load(); await act(); await sleep(ms); await page.evaluate(() => performance.mark('smooth:end')); const pc = load();
@@ -90,11 +90,20 @@ async function build(which, i) {
       await go('/'); if (!round) { await page.getByRole('button', { name: 'Got it', exact: true }).click({ timeout: 6000 }).catch(() => { }); await sleep(2500); await go('/'); }   // (the welcome comes once, a while after the page)
       await step('Home to Library', () => press(page.locator('nav a[href="/library"]:visible').first()));
       await step('Library to Albums', () => press(page.locator('main a[href="/albums"]:visible').first()));
-      await step('Albums to an album', () => press(page.locator('main a[href^="/album/"]:visible').nth(2)));
+      await step('Albums to an album', () => press(page.locator('main a[href^="/album/"]:visible, main a[href^="/album/"] img:visible').nth(2)));
       await step('Back to Albums', () => page.evaluate(() => history.back()));
       await step('Library to Home', () => press(page.locator('nav a[href="/"]:visible').first()));
       await step('Scrolling Home', async () => { await page.mouse.move(W / 2, H / 2); for (let i = 0; i < 50; i++) { await page.mouse.wheel(0, i < 25 ? 90 : -90); await sleep(16); } }, 400);
       }
+      // Home as it stands (shown and paint: the work done for nothing), its dial turned by the keys, a pop-up
+      if (!ONLY || /stands|dial|menu on Home/.test(ONLY)) {
+      await go('/'); await sleep(2500); await step('Home stands', async () => { }, 1500);
+      const ring = page.locator('.odial-stage:visible').first();
+      if (await ring.count()) await step('Home\'s dial turns', async () => { await ring.focus(); for (let i = 0; i < 6; i++) { await page.keyboard.press('ArrowRight'); await sleep(130); } }, 700);
+      await page.evaluate(() => scrollTo(0, 0)); const who = page.locator('.htri-mid button[aria-haspopup]:visible, .home-tri button[aria-haspopup]:visible').first();
+      if (await who.count()) { await step('A menu on Home opens', () => press(who), 700); await step('A menu on Home closes', () => page.keyboard.press('Escape'), 700); }
+      }
+      if (ONLY && !/Songs|song|Now/.test(ONLY)) return;
       await go('/songs');
       if (!ONLY || /Songs/.test(ONLY)) await step('Scrolling Songs', async () => { await page.mouse.move(W / 2, H / 2); for (let i = 0; i < 70; i++) { await page.mouse.wheel(0, 90); await sleep(16); } }, 400);
       await page.evaluate(() => scrollTo(0, 0)); await sleep(500);

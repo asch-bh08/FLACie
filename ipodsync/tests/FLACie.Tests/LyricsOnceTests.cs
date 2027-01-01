@@ -60,6 +60,30 @@ public sealed class LyricsOnceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_daily_pass_hears_nothing_while_a_song_plays()
+    {
+        var later = TimeSpan.Zero;
+        var activity = new PlaybackActivity { Clock = () => DateTime.UtcNow + later };
+        var listening = activity.BeginStream();
+        var lyrics = new LyricsService(new HttpClient(), null!, Path.Combine(root, "lyrics"));
+        Track old = Of("old answer"), left = Of("never heard");
+        foreach (var t in new[] { old, left })
+        {
+            var file = Path.Combine(root, "lyrics", LyricsService.CacheKey(t) + ".lrc");
+            File.WriteAllText(file, "LRCLIB\t3\t" + LyricsTiming.Write([1000]) + "\n" + string.Join("\n", Words.Lines.Select(x => string.Create(CultureInfo.InvariantCulture, $"[00:{x.TimeMs / 1000:00}.00]{x.Text}"))));
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-9));
+        }
+        Answer(old, LyricsSyncService.Now - 1);
+        var pass = new LyricsRetimeService(null!, lyrics, Service(), new DataPaths(root), NullLogger<LyricsRetimeService>.Instance).Pass(s, [old, left], default);
+        await Task.Delay(500);
+        Assert.Empty(heard);
+        listening.Dispose(); later = TimeSpan.FromMinutes(1);
+        await pass.WaitAsync(TimeSpan.FromSeconds(40));
+        await Until(() => heard.Count >= 2);
+        Assert.Equal(["never heard", "old answer"], heard.Order());
+    }
+
+    [Fact]
     public async Task Old_answers_are_redone_once_then_only_new_songs_when_played()
     {
         new PlaybackActivity();   // nobody listens

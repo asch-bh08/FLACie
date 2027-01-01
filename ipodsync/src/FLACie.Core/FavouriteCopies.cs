@@ -9,6 +9,9 @@ namespace FLACie.Core;
 /// </summary>
 public static class FavouriteCopies
 {
+    /// <summary>Until when hearts were copied between accounts: b148, 29 November 2026 (4u4).</summary>
+    public static readonly long MixedUntilMs = new DateTimeOffset(2026, 11, 29, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+
     /// <summary>How many favourites a synced profile holds (the key is the profile's spelling, not the app's word).</summary>
     public static int Count(JsonObject profile) => (profile["favorites"] as JsonArray)?.Count ?? 0;
 

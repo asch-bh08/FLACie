@@ -179,6 +179,7 @@ internal val SleeveFonts = DesignFonts
 internal fun SText(
     text: AnnotatedString, modifier: Modifier = Modifier, family: FontFamily = SleeveFonts.sans, size: Float = 13f, weight: FontWeight = FontWeight.Medium,
     color: Color = Ink, maxLines: Int = 1, spacing: Float = 0f, lineHeight: Float = 0f, align: TextAlign = TextAlign.Start, glow: Boolean = false,
+    /** a colour that moves, read only where the words are drawn */ moving: androidx.compose.ui.graphics.ColorProducer? = null,
 ) {
     NoCutText(
         text, modifier,
@@ -188,7 +189,7 @@ internal fun SText(
             // the web's 0 0 34px #96beff80 around the sung lyric line
             shadow = if (glow) androidx.compose.ui.graphics.Shadow(Color(0x8096BEFF), blurRadius = 44f) else null,
         ),
-        maxLines = maxLines,
+        maxLines = maxLines, colour = moving,
     )
 }
 
@@ -754,9 +755,9 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                     val main = if (ai.hiRes) "Hi-Res" else ai.codec
                     val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else p.toneFg.value
                     val ground = if (away) Color(0xFF12233B) else if (ai.hiRes) SleeveGold else p.tone.value
-                    if (away) SleeveLabel("cloud", com.ipodemu.library.TapToEar.label(t), if (com.ipodemu.library.TapToEar.known(t) != null) "" else main, q, ground, Color(0xFF14181A))
+                    if (away) SleeveLabel("cloud", com.ipodemu.library.TapToEar.label(t), if (com.ipodemu.library.TapToEar.known(t) != null) "" else main, q, ground)
                     else if (main.isNotEmpty() || t.source == com.ipodemu.library.TrackSource.JELLYFIN)
-                        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q, ground, if (ai.hiRes) Color(0xFF14181A) else ground)
+                        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q, ground)
                 }
             }
             }
@@ -817,14 +818,14 @@ private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg 
 /** Hi-Res's ground on Now Playing: a dark gold, its words in the gold itself (as the web's). */
 private val SleeveGold = Color(0xFF423A28)
 
-/** Now Playing's one label (4u6): the sign of where it plays from in a part of its own in [q], the quality beside it, then [dim] where there is room for it whole. */
+/** Now Playing's one label (4u6): the sign of where it plays from and the quality beside it, both in [q] (5a8: the sign has no block of its own any more), then [dim] where there is room for it whole. */
 @Composable
-private fun SleeveLabel(mark: String, main: String, dim: String, q: Color, ground: Color, signInk: Color) {
+private fun SleeveLabel(mark: String, main: String, dim: String, q: Color, ground: Color) {
     Box(Modifier.clip(RoundedCornerShape(Kit.rFormat)).drawBehind { drawRect(ground) }) {
         WholeRow(gap = 0.dp) {
             // (a word of the label's own size gives the part its height)
-            Box(Modifier.drawBehind { drawRect(q) }.semantics { contentDescription = if (mark == "cloud") "Streaming" else "Playing from " + if (mark == "jf") "Jellyfin" else "your server" }, contentAlignment = Alignment.Center) {
-                FormatTag("\u00a0", Modifier.width(24.dp), bg = Color.Transparent); SourceSign(mark, signInk, 15.dp)
+            Box(Modifier.padding(start = 8.dp).semantics { contentDescription = if (mark == "cloud") "Streaming" else "Playing from " + if (mark == "jf") "Jellyfin" else "your server" }, contentAlignment = Alignment.Center) {
+                FormatTag("\u00a0", Modifier.width(15.dp), bg = Color.Transparent); SourceSign(mark, q, 15.dp)
             }
             if (main.isNotEmpty()) FormatTag(main, bg = Color.Transparent, fg = q)
             if (dim.isNotEmpty()) FormatTag(dim, bg = Color.Transparent, fg = q.copy(alpha = .8f))
@@ -1662,14 +1663,17 @@ internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     // owner, 9 Dec (Apple Music's look, as on the web): the sung line bright, the next two fading out under it, the rest dim,
                     // the sung ones dimmer; no growing
                     // (700 ms, as the list glides: owner's pick, 10 Dec night)
-                    val color by androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced, i, current, Ink, words != null),
+                    // (both read only where the line is drawn: read here, every line in sight was composed and measured again in every frame of the 700 ms, 4t4)
+                    val color = androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced, i, current, Ink, words != null),
                         tween(if (Tweaks.motion) 700 else 0), label = "lyricColour")
-                    val soft by androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion) LyricLook.blur(l.synced, i, current, words != null) else 0f,
+                    val soft = androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion) LyricLook.blur(l.synced, i, current, words != null) else 0f,
                         tween(if (Tweaks.motion) 700 else 0), label = "lyricSoft")
                     val text = line.text.ifEmpty { "♪" }
                     val sungWords = if (cur) words?.getOrNull(i)?.words else null
                     val look = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .then(if (soft > .05f && android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(soft.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
+                            .then(if (l.synced && words == null && Tweaks.motion && android.os.Build.VERSION.SDK_INT >= 31) Modifier.graphicsLayer {   // (as Modifier.blur, unbounded)
+                                val r = soft.value.dp.toPx(); renderEffect = if (soft.value > .05f) androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Decal) else null
+                            } else Modifier)
                             .then(if (l.synced && !live) Modifier.lively().clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
                             .semantics { if (cur) stateDescription = "Now singing" }
                             .padding(vertical = 8.dp)
@@ -1680,7 +1684,7 @@ internal fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                         AnnotatedString(text), look,
                         // kept under 40 / 32 sp as drawn at big text, so a line is more than eight letters (LyricsFit)
                         size = size, weight = FontWeight.ExtraBold,   // the lyrics role's one weight (item 26, tokens: 800)
-                        color = color, maxLines = 8, lineHeight = 1.16f, glow = words == null && LyricLook.glow(l.synced, i, current),
+                        moving = { color.value }, maxLines = 8, lineHeight = 1.16f, glow = words == null && LyricLook.glow(l.synced, i, current),
                     )
                 }
                 item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }

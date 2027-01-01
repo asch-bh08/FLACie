@@ -11,7 +11,7 @@ public static class FavoriteSync
 {
     public const int KeepRemovals = 1000;
 
-    static string Key(JsonObject o) => Matching.MatchKey(S(o, "t"), S(o, "a")) is { Length: > 1 } k ? k : "p:" + S(o, "p");
+    internal static string Key(JsonObject o) => Matching.MatchKey(S(o, "t"), S(o, "a")) is { Length: > 1 } k ? k : "p:" + S(o, "p");
     static string S(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
     /// <summary>When a song was liked, in ms; 0 when that was never kept.</summary>
     public static long LikedAt(JsonObject like) => W(like);

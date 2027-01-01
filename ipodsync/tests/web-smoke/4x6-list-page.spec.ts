@@ -112,3 +112,14 @@ test('with less motion asked for, it is either whole or folded', async ({ page }
   await scrollTo(page, 100);
   expect(await page.locator('header.fold-head h1').evaluate((e) => (e as HTMLElement).style.transform)).toBe('');
 });
+
+// 1 Jan: a page with a few songs scrolled less than the header needs, so its end stood halfway through the fold: the name over the buttons, half of them gone
+test('the end of a short list is the whole bar, never half a fold', async ({ page }) => {
+  test.setTimeout(90_000); await seed(); await signIn(page);
+  for (const [w, h] of [[1440, 900], [390, 844], [320, 640], [1440, 1400]] as const) for (const url of ['/playlist/p1', '/made/made%3Agenre%3Aelectronic']) {
+    await page.setViewportSize({ width: w, height: h }); await open(page, url);
+    await scrollTo(page, 5000); await scrollTo(page, 5000);
+    const r = await page.evaluate(() => ({ y: scrollY, folded: document.querySelector('header.fold-head')!.classList.contains('folded') }));
+    expect(r.y === 0 || r.folded, `${url} ${w}x${h}: ${JSON.stringify(r)}`).toBe(true);
+  }
+});

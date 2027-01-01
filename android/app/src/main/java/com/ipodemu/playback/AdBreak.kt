@@ -18,6 +18,7 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
     enum class Then { NONE, GO_BACK, IS_BACK }
     /** What to do with the song over the adverts: nothing, let the station in, go on from [Cut.toSecs] (bars left out), or have [More.song] after it. */
     sealed interface Tick { object None : Tick; /** The station goes next, in its own time. */ object StationNext : Tick; /** Now. */ object Station : Tick
+        /** The song is nearly over and the station comes after it by itself. */ object Ending : Tick
         class Cut(val toSecs: Double) : Tick; class More(val song: Track) : Tick }
 
     private val songs = ArrayList<Pair<String, String>>()
@@ -114,10 +115,13 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
             if (bpm > 50 && bpm < 220) { val bar = 240 / bpm; by = Math.rint(by / bar) * bar }
             return if (by < 8) Tick.StationNext else Tick.Cut(at + by)
         }
+        if (settled && left < ENDING) return Tick.Ending
         if (!settled && over == false && left >= 12 && more == null && ahead == null && gone + length + AHEAD < usualSecs) ahead = song(90.0, back)
         if (!settled && over == false && left < 12 && more == null) (ahead ?: song(90.0, back))?.let { ahead = null; used += matchKey(it.title, it.artist); more = it; return Tick.More(it) }
         return Tick.None
     }
+    /** The song was paused before the station could be let in: looked at again once it plays. */
+    fun notYet() { settled = false; ending = false }
     /** Cut or not, the station is next once this is true. */
     val stationNext: Boolean get() = settled
 
@@ -148,6 +152,8 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
         const val PLAYS_OUT = 22.0
         /** Less than this in, it just gives way to the station. */
         const val BARELY = 35.0
+        /** This near its end the station has to be at hand, or the song goes on over the wait ([SongGoesOn]). */
+        const val ENDING = 5.0
         /** Seconds of adverts that must be left, by the station's habit, for a second song to be named early. */
         private const val AHEAD = 45.0
         private const val LOOK_MS = 4_000L

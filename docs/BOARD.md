@@ -40,19 +40,15 @@ Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the w
 34. BIG: the mixes and recommendations are poor, rebuild them, web and phone  [4j9, 24 Dec ~21:12]
 35. The owner is told on their phone within minutes when the home server, the music server or the web app is down or a disk starts failing  [4i9, 24 Dec ~18:36]
 
-## 5. Broken things you would notice (1)
-
-36. Radio ~15 s behind DAB (started)  [1w7, 17 Dec ~13:23]
-
 ## 10. iPhone, iPad and CarPlay (2)
 
-37. Apple CarPlay  [3s0, 21 Dec ~20:57]
-38. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
+36. Apple CarPlay  [3s0, 21 Dec ~20:57]
+37. Build iOS without a Mac, install by cable from Windows  [3q9, 21 Dec ~20:49]
 
 ## 11. Hub and the three accounts (1)
 
-39. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
+38. Product demo + every feature listed, on the squad site  [3u1, 21 Dec ~21:07]
 
 ## 12. Behind the scenes: checks, tools, private notes (1)
 
-40. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]
+39. Private notes repo on frank + push check (go-ahead)  [3q6, 21 Dec ~20:46]

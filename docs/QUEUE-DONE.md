@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **1w7** [DONE: by a2, d311f9a99, live b126 and beta b149.126] [20 Dec re-check: PART server keeps 6-10 s head start (LiveEdgeTests); never measured against DAB, delay not cut] [WEB LIVE 17 Dec 17:40 5338fd93; …] (owner, 17 Dec ~13:23): So: (1) Real radio (KISS DANCE) ran about 15 s behind DAB in a friend's car: find how much of that is ours (buffering, our relay, the station's burst on joining) and cut it to the least that still plays smoothly, web and phone. (2) Show the whole list of picks in the chat.
 - [x] **4x0** [DONE: by a3, d4d53c852, website and beta 149.126] (owner, 28 Dec ~19:17): So: Lyrics timing: each song once, then only new songs, when they are played; never while it slows playing
 - [x] **4w9** [DONE: by a3, d4d53c852, website and beta 149.126] (owner, 28 Dec ~19:14): So: Play took about 10 s: downloads, swaps to lossless and lyrics timing wait while someone plays, swaps refresh Jellyfin once for many, a swapped song plays by its new id at once, each press is logged. Causes measured, in the handoff of 28 Dec 19:20
 - [x] **5a9** [DONE: by a2, d311f9a99, live b126] (owner, 01 Jan ~00:05): So: Liked songs (after 4y7): show the page with liked songs in it on the pictures of web and phone, and check that likes really show there

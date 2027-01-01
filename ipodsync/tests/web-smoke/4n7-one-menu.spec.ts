@@ -97,11 +97,12 @@ async function pairs(page: Page, where: string, root = 'body') {
 const live = async (page: Page, url: string) => { await page.goto(url); await page.locator('html[data-live]').waitFor({ state: 'attached' }); await page.waitForTimeout(900); };
 
 for (const [name, w, h] of SIZES) {
-  test(`one menu at a time, on top, solid and readable: playlist, album, artist, liked songs (${name})`, async ({ page }) => {
+  test(`one menu at a time, on top, solid and readable: playlist, album, artist, liked songs (${name})`, async ({ page }, info) => {
     test.setTimeout(240_000); await page.setViewportSize({ width: w, height: h }); await signIn(page);
-    await live(page, '/playlists'); await page.getByLabel('New playlist name').fill(`Pairs ${w}`); await page.getByRole('button', { name: 'Create' }).click(); await page.waitForURL(/\/playlist\//); const list = page.url();
+    const name = `Pairs ${w}${'ab'[info.retry] ?? 'c'}`;   // (a second try meets the first one's list)
+    await live(page, '/playlists'); await page.getByLabel('New playlist name').fill(name); await page.getByRole('button', { name: 'Create' }).click(); await page.waitForURL(/\/playlist\//); const list = page.url();
     await live(page, '/songs');
-    for (const i of [0, 1, 2]) { await page.locator('.track button[aria-label^="More for"]').nth(i).click(); await menuUp(page); await page.getByRole('menuitem', { name: 'Add to playlist' }).click(); await page.getByRole('menuitem', { name: `Add to Pairs ${w}` }).click(); await expect(page.locator(OPEN)).toHaveCount(0); }
+    for (const i of [0, 1, 2]) { await page.locator('.track button[aria-label^="More for"]').nth(i).click(); await menuUp(page); await page.getByRole('menuitem', { name: 'Add to playlist' }).click(); await page.getByRole('menuitem', { name: `Add to ${name}` }).click(); await expect(page.locator(OPEN)).toHaveCount(0); }
     await live(page, list); expect(await pairs(page, 'playlist')).toEqual(expect.arrayContaining(['song', 'song1', 'page']));
     await live(page, '/artist/Hires%20Lab'); await pairs(page, 'artist');
     await page.getByRole('link', { name: /Lab Album/ }).first().click(); await page.locator('.tracks .track-title').first().waitFor(); await page.waitForTimeout(900); expect(await pairs(page, 'album')).toEqual(expect.arrayContaining(['song', 'page']));

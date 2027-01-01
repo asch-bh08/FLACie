@@ -107,16 +107,16 @@ async function build(which, i) {
       await page.evaluate(() => scrollTo(0, 0)); const who = page.locator('.htri-mid button[aria-haspopup]:visible, .home-tri button[aria-haspopup]:visible').first();
       if (await who.count()) { await step('A menu on Home opens', () => press(who), 700); await step('A menu on Home closes', () => page.keyboard.press('Escape'), 700); }
       }
-      if (ONLY && !/Songs|song|Now/.test(ONLY)) return;
+      if (ONLY && !/Songs|song|Now|Sound/.test(ONLY)) return;
       await go('/songs');
       if (!ONLY || /Songs/.test(ONLY)) await step('Scrolling Songs', async () => { await page.mouse.move(W / 2, H / 2); for (let i = 0; i < 70; i++) { await page.mouse.wheel(0, 90); await sleep(16); } }, 400);
       await page.evaluate(() => scrollTo(0, 0)); await sleep(500);
       const more = page.locator('.track:visible').nth(2).locator('button[aria-haspopup], button[aria-label*="More" i], button[aria-label*="Actions" i]').first();
       await step('A song\'s menu opens', () => press(more), 700); await step('A song\'s menu closes', () => page.keyboard.press('Escape'), 700);
       await press(page.locator('.track button.track-main:visible').nth(1)); await sleep(2500);
-      const sound = page.getByRole('button', { name: 'Sound options' }).first();   // (4t4: the Sound pop-up and its graph with a song on; a phone's bar has no such button)
-      if (await sound.isVisible()) { await step('Sound opens', () => press(sound), 700); await step('Sound open, a song on', async () => { }, 1500); await step('Sound closes', () => page.keyboard.press('Escape'), 700); }
       await step('Now Playing opens', () => press(page.getByRole('button', { name: 'Open Now Playing' }).first()), 1500); await step('Now Playing, playing', async () => { }, 1500);
+      const sound = page.getByRole('button', { name: 'Sound options' }).first();   // (4t4: the Sound pop-up and its graph with a song on: in Now Playing; a phone has no such button)
+      if (await sound.isVisible()) { await step('Sound opens', () => press(sound), 700); await step('Sound open, a song on', async () => { }, 1500); await step('Sound closes', () => page.keyboard.press('Escape'), 700); }
       await step('Now Playing closes', () => page.keyboard.press('Escape'), 1200);
     } finally { await browser.close(); }
   };

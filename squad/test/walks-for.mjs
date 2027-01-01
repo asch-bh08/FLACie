@@ -52,7 +52,7 @@ export const SCREENS = [
   [/\/player\/DjHelperUi\.kt$|\/playback\/DjAsk\w*\.kt$|\/library\/DjPlaylistEdits\.kt$/, 'dj-hold np-small dj-helper dial'],
   [/\/(player|playback)\/(Dj\w*|MicTurn|MicTiming|VoicePlay|PopLook)\.kt$/, 'dj dj-helper dj-hold'],
   [/\/(StationsUi|Stations|StationPlayer)\.kt$/, 'stations invites'],
-  [/\/(RadioUi|RadioTuner|RadioUpNext|DabDial|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-places radio-drops sweep-radio'],
+  [/\/(RadioUi|RadioTuner|RadioUpNext|DabDial|LiveRadioUi|LiveRadio|LiveAudio|LiveReconnect|LiveCushion|AdBreak|RadioSong|RadioCache)\.kt$/, 'radio radio-places radio-drops sweep-radio'],
   [/\/(TogetherUi|JamUi|Jam)\.kt$/, 'jam-line sweep-jam'],
   [/\/(InviteUi|InviteLine|Invites|InvitePace)\.kt$/, 'invites sweep-jam'],
   [/\/library\/(ShareLinks|ListsLate)\.kt$|\/player\/SharedPageUi\.kt$/, 'share'],

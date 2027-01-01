@@ -665,6 +665,30 @@ The same in Edge, the engine the Windows app shows its pages with (not the app i
 | A menu on Home opens | 0 (0..0) | 0 (0..0) | 0 (0..0) | 0 (0..0) | 48 (47..50) | 49 (44..50) |
 | A menu on Home closes | 0 (0..0) | 0 (0..0) | 0 (0..0) | 0 (0..0) | 28 (27..29) | 29 (28..33) |
 
+The Windows app itself (`--app`: its own window on HS-1, 1384x808 of page, WebView2 159, the processor less busy than above); new = the code of 8240ded29 with the song menu's repair of 1 Jan:
+
+| the Windows app | frames late, release | new | longest wait ms, release | new | styling ms, release | new |
+|---|---|---|---|---|---|---|
+| Home to Library | 17 (13..21) | 17 (12..17) | 166 (134..200) | 200 (133..217) | 86 (51..163) | 127 (64..147) |
+| Library to Albums | 8 (6..9) | 7 (6..9) | 150 (117..150) | 117 (115..133) | 58 (56..68) | 61 (54..71) |
+| Albums to an album | 5 (5..9) | 4 (4..9) | 67 (50..100) | 50 (50..83) | 156 (152..168) | 162 (155..173) |
+| Back to Albums | 4 (3..4) | 4 (3..5) | 67 (66..67) | 83 (0..100) | 58 (57..64) | 62 (61..65) |
+| Library to Home | 8 (6..18) | 12 (6..20) | 83 (67..150) | 83 (50..200) | 200 (166..292) | 364 (361..380) |
+| Scrolling Home | 33 (16..48) | 45 (16..55) | 283 (50..483) | 437 (50..533) | 271 (208..385) | 393 (268..518) |
+| Home stands | 0 (0..0) | 0 (0..1) | 0 (0..0) | 0 (0..40) | 0 (0..0) | 0 (0..0) |
+| Scrolling Songs | 24 (23..26) | 29 (24..32) | 833 (50..1467) | 50 (50..67) | 270 (267..274) | 260 (250..261) |
+| A song's menu opens | 1 (1..2) | 1 (1..1) | 0 (0..16) | 0 (0..0) | 25 (24..26) | 25 (25..25) |
+| A song's menu closes | 1 (0..1) | 0 (0..0) | 0 (0..17) | 0 (0..0) | 16 (15..16) | 15 (14..15) |
+| Now Playing opens | 3 (2..8) | 9 (1..10) | 66 (50..67) | 117 (50..134) | 139 (97..142) | 141 (141..142) |
+| Now Playing, playing | 0 (0..0) | 0 (0..0) | 0 (0..0) | 0 (0..0) | 22 (18..23) | 18 (17..18) |
+| Sound opens | 2 (2..2) | 2 (2..2) | 67 (66..67) | 67 (66..67) | 30 (29..32) | 32 (30..33) |
+| Sound open, a song on | 0 (0..1) | 0 (0..0) | 0 (0..33) | 0 (0..0) | 19 (18..20) | 19 (19..20) |
+| Sound closes | 0 (0..0) | 0 (0..0) | 0 (0..0) | 0 (0..0) | 40 (39..43) | 37 (37..38) |
+| Now Playing closes | 2 (2..4) | 2 (2..3) | 50 (50..50) | 50 (50..50) | 77 (74..78) | 82 (71..82) |
+| Home's dial turns | 0.5 (0..1) | 0 (0..0) | 17 (0..33) | 0 (0..0) | 1164 (738..1591) | 796 (710..855) |
+| A menu on Home opens | 0 (0..0) | 0 (0..0) | 0 (0..0) | 0 (0..0) | 47 (42..52) | 45 (42..49) |
+| A menu on Home closes | 0 (0..0) | 0 (0..0) | 0 (0..0) | 0 (0..0) | 35 (32..37) | 32 (31..36) |
+
 The dial's styling swings widely by itself (PC size 155 to 888 ms in either build), so it was measured apart at 820x1180, 4 rounds each, with the browser also writing down every style rule (which makes all times higher):
 styling 3211 (3043..5060) ms in the release, 3337 (2967..8187) new; late frames 1 (0..2) and 0 (0..6). No difference that can be told from the swing.
 

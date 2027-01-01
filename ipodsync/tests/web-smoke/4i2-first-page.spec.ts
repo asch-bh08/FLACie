@@ -14,10 +14,18 @@ test('4i2: the Top result is in its colours before the page is live, and does no
   test.setTimeout(90_000); await signIn(page);
   await page.addInitScript(() => {
     const w = window as any; w.__cards = []; let was: Element | null = null;
-    const go = () => {
+    // a card is counted the moment it is put in: counted at frames only, the server's card was missed whenever the live page took its place before the first
+    // frame was drawn. Its opacity is read at frames, as it is seen.
+    const see = () => {
       const c = document.querySelector('.sr-best') as HTMLElement | null;
-      if (c && c !== was) { was = c; w.__cards.push({ accent: c.dataset.accent ?? '', from: +getComputedStyle(c).opacity, top: 0 }); }
-      if (c) { const l = w.__cards.at(-1); l.accent ||= c.dataset.accent ?? ''; l.top = Math.max(l.top, +getComputedStyle(c).opacity); }
+      if (c && c !== was) { was = c; w.__cards.push({ accent: '', from: null, top: 0 }); }
+      if (c) w.__cards.at(-1).accent ||= c.dataset.accent ?? '';
+      return c;
+    };
+    new MutationObserver(see).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-accent'] });
+    const go = () => {
+      const c = see();
+      if (c) { const l = w.__cards.at(-1), o = +getComputedStyle(c).opacity; l.from ??= o; l.top = Math.max(l.top, o); }
       requestAnimationFrame(go);
     };
     requestAnimationFrame(go);

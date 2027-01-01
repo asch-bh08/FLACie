@@ -2063,6 +2063,17 @@ body.np-open .dj-bar { display: none; }
   .ls-top .ls-where:not(.np-live-top) { display: none; }
   .ls .ls-top .np-live-top { order: 5; flex: 1 0 100%; text-align: center; }
 }
+/* 5b3 (1 Jan): on a phone the whole view is one page under one finger. Two lists of their own under the song were two songs high each, and a finger moved whichever it landed on */
+.np-s-all { display: none; }
+@media (max-width: 760px) {
+  .np-s { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 32px); }
+  .np-s .np-s-rest { flex: none; display: flex; min-height: auto; overflow: visible; }
+  .np-s-list, .np-s-parts { flex: none; max-height: none; min-height: auto; overflow: visible; container-type: normal; }
+  .ls .np-s .np-s-ly { max-height: 300px; }
+  .np-s-go { display: none; }
+  .np-s-list:not(.all) > .upnext:not(.radio-q) > li:nth-child(n + 12) { display: none; }   /* (two heads and the song itself go before the eight) */
+  .np-s-all { display: block; align-self: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--glass); color: var(--ink); font: inherit; font-size: var(--k-type-meta); font-weight: 650; cursor: pointer; }
+}
 @media (max-width: 360px) {
   .np-view button { padding: 0 10px; }
   .ls-top { padding-inline: 10px; }

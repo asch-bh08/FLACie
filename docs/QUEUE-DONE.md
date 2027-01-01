@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **5b2** [DONE: managing chat, live on the NUC's watcher 1 Jan 12:05; both test alerts of 12:08 arrived on the owner's phone with Wi-Fi off] (owner, 01 Jan ~12:06): So: Outage alerts: plain words anyone understands, and they reach the phone away from home too
 - [x] **4x4** [DONE: by a2, ae1cc7164: clean install green at GitHub (run 53099804928), looked at on web at 1440 and 390] (owner, 28 Dec ~23:27): So: Goal for 1.5, without a date: another person can install FLACie by themselves, link it to their own Jellyfin, and set up their own version of the extras (fast disk as cache, DJ, file mover, downloads, lyrics timing); what they leave out is simply off. Proven by a clean install on a machine that never had it
 - [x] **5a7** [DONE: by a2, web and phone in squad/a2, next site and b149.127] (owner, 01 Jan ~00:05): So: Library, the first playlist's large card (after 4y9): Play and Shuffle stand better beside the name, without a row of their own, and the room goes to the next songs. Web and phone alike
 - [x] **4x7** [DONE: by a2, live and b149.126] (owner, 29 Dec ~00:15): So: Overnight 29 Dec, unattended: first the clean-up and a faster, cheaper workflow (4r1), then what was left from tonight, then the list. Moving the apps over to the fast disk as landing place for finished files too (4x3) may be done tonight

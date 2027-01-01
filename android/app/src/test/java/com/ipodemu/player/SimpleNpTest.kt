@@ -20,7 +20,8 @@ class SimpleNpTest {
 
     @Test fun `Up next and the parts stand apart wherever the screen is high enough for both`() {
         val s = NpView.Shape.entries.associateBy { it.name }
-        assertEquals(s["SMALL"], NpView.shape(360f, 700f)); assertEquals(s["SMALL"], NpView.shape(320f, 560f)); assertEquals(s["SMALL"], NpView.shape(800f, 1100f))
+        assertEquals(s["SMALL"], NpView.shape(800f, 1100f))
+        for ((w, h) in listOf(360f to 700f, 320f to 560f, 411f to 850f)) assertEquals("a phone is one page that scrolls as a whole (5b3)", s["PAGE"], NpView.shape(w, h))
         assertEquals(s["HALVES"], NpView.shape(840f, 640f)); assertEquals(s["THREE"], NpView.shape(1100f, 700f))
         assertEquals("a phone on its side", s["BESIDE"], NpView.shape(851f, 324f)); assertEquals("a small phone with very big text", s["ONE"], NpView.shape(320f, 560f, 2f))
         assertEquals(0, NpView.ownPlace("lyrics")); assertEquals(1, NpView.ownPlace("viz")); assertEquals(4, NpView.ownPlace("info")); assertEquals(null, NpView.ownPlace("queue"))

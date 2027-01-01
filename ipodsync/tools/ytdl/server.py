@@ -24,7 +24,10 @@ import urllib.request
 import fastlink
 import spectrum
 
-API_KEY = open("/key").read().strip()
+# the file mover's key: a file mounted at /key, or YTDL_KEY
+API_KEY = open("/key").read().strip() if os.path.isfile("/key") else os.environ.get("YTDL_KEY", "")
+if not API_KEY:
+    raise SystemExit("YTDL_KEY is empty: this helper needs the file mover's key (docs/SELF-HOSTING.md, Extras)")
 ROOT = "/data"
 # the song -> video matches, shared by every account; in /cache when the container has one (a folder of its own on the host, so a rebuild or
 # restart keeps them: 9 Dec, the cold tap's search is skipped for any song matched before), else /tmp. Never inside /data: Jellyfin watches it

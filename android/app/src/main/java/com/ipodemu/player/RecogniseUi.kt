@@ -98,6 +98,9 @@ fun RecogniseScreen(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var phase by remember { mutableStateOf(Phase.IDLE) }
     var hum by remember { mutableStateOf(false) }
+    // "Hum it" only where the server has what it takes
+    var canHum by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { canHum = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.ipodemu.library.FlacieWebClient(app.prefs).humReady() } }
     val levels = remember { mutableStateListOf<Float>() }
     var elapsed by remember { mutableLongStateOf(0L) }
     var clipStart by remember { mutableLongStateOf(0L) }
@@ -195,7 +198,7 @@ fun RecogniseScreen(onClose: () -> Unit) {
     }
     val snap = rememberSnap(app.player, app.prefs)
     CoverGround(snap.track?.artKey, { close() }) {
-        ListenPanel(phase, hum, levels, elapsed, round, problem,
+        ListenPanel(phase, hum, canHum, levels, elapsed, round, problem,
             onHum = { on ->
                 hum = on
                 // the switch stops whatever was listening; humming starts on its own button (you need a moment to think of the tune)
@@ -266,7 +269,7 @@ private fun CoverGround(artKey: String?, onClose: () -> Unit, content: @Composab
 // ---- L2: listening ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed: Long, round: Int, problem: String,
+private fun ListenPanel(phase: Phase, hum: Boolean, canHum: Boolean, levels: List<Float>, elapsed: Long, round: Int, problem: String,
                         onHum: (Boolean) -> Unit, onListen: () -> Unit, onClose: () -> Unit, onBackground: () -> Unit = {}) {
     val sc = LocalScheme.current
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -276,7 +279,7 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
             val pair: @Composable (Modifier) -> Unit = { m ->
                 SmallButton("Microphone", { if (hum) onHum(false) }, m, selected = !hum, icon = Glyph.MIC)
-                SmallButton("Hum it", { if (!hum) onHum(true) }, m, selected = hum, icon = Glyph.NOTE)
+                if (canHum) SmallButton("Hum it", { if (!hum) onHum(true) }, m, selected = hum, icon = Glyph.NOTE)
             }
             val each = (96 * androidx.compose.ui.platform.LocalDensity.current.fontScale + 48).dp
             if (maxWidth >= each * 2 + 8.dp) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair(Modifier.weight(1f)) }

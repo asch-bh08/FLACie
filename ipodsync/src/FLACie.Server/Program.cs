@@ -251,8 +251,12 @@ RetroHost.Heartbeat = () => PlaybackActivity.Current?.Heartbeat();
 RetroHost.KnownCodec = t => FormatIndex.Current?.Get(t)?.Codec;
 builder.Services.AddSingleton<IDownloads>(sp => sp.GetRequiredService<DownloadManager>());
 // the remix studio (docs/PLAN-2026-12-10-remix-studio.md): versions of a song made by the flacie-remix helper on frank
+builder.Services.AddHttpClient("helpers");
+builder.Services.AddSingleton<HelperWatch>();   // which of the optional helpers are there
+builder.Services.AddHostedService(sp => sp.GetRequiredService<HelperWatch>());
 builder.Services.AddSingleton<RemixService>();
 builder.Services.AddSingleton<HumService>();
+builder.Services.AddSingleton<IHum>(sp => sp.GetRequiredService<HumService>());
 builder.Services.AddSingleton<IRemix>(sp => sp.GetRequiredService<RemixService>());
 builder.Services.AddSingleton<IPlayerClients>(sp => sp.GetRequiredService<ClientRegistry>());
 // each page's connection, so the dashboard lists only the pages open now
@@ -410,6 +414,7 @@ ListOwners.Shared = new(Path.Combine(app.Services.GetRequiredService<DataPaths>(
   UserSession.ListLinked = (s, id, jfId) => { if (app.Services.GetService<IDjService>() is { } dj && DjSwitches.Linked(dj.Settings(s), id, jfId) is { } now) dj.Save(s, now); }; }
 app.MapRemix();
 HumService.Map(app);
+HelperWatch.Map(app);
 app.MapWhere();
 app.MapRecommend();
 RemixSearch.Map(app);

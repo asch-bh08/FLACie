@@ -99,11 +99,11 @@ public sealed partial class CloudflareVoice
 
     [GeneratedRegex(@"^[A-Za-z0-9]{1,64}$")] private static partial Regex AccountShape();
 
-    public CloudflareVoice(DataPaths paths, IHttpClientFactory hf, IDataProtectionProvider dp, IConfiguration conf, ILogger<CloudflareVoice> log, Func<DateTime>? clock = null)
+    public CloudflareVoice(DataPaths paths, IHttpClientFactory hf, IDataProtectionProvider dp, IConfiguration conf, ILogger<CloudflareVoice> log, Func<DateTime>? clock = null, HelperWatch? watch = null)
     {
         kept = new(Path.Combine(paths.Root, "dj.json")); keptUsage = new(Path.Combine(paths.Root, "dj-usage.json"));
         this.hf = hf; protector = dp.CreateProtector("FLACie.Dj"); this.log = log; this.clock = clock ?? (() => DateTime.UtcNow);
-        kokoroUrl = (conf["FLACIE_KOKORO_URL"] is { Length: > 0 } ku ? ku : DefaultKokoroUrl).TrimEnd('/');
+        kokoroUrl = (KokoroAddress(conf) ?? "").TrimEnd('/'); this.watch = watch;
         cfg = kept.Load() ?? new(); usage = keptUsage.Load() ?? new();
         // first start: take the account from the environment, so a Docker setup can hand it over
         if (cfg.AccountId.Length == 0 && conf["FLACIE_CLOUDFLARE_ACCOUNT"] is { Length: > 0 } a) cfg.AccountId = a.Trim();
@@ -117,7 +117,25 @@ public sealed partial class CloudflareVoice
         cfg.Voice = NormVoice(cfg.Voice); cfg.CapPercent = Math.Clamp(cfg.CapPercent, 0, 100);
         if (migrate)
             if (kept.Save(() => cfg)) log.LogInformation("DJ voice settings moved to version {Version}: voice {Voice}", ConfigVersion, cfg.Voice);
+        if (watch is null) return;
+        watch.VoiceFound += TakeOwnVoice;
+        if (watch.VoiceSeen) TakeOwnVoice();
     }
+
+    readonly HelperWatch? watch;
+    /// <summary>Where FLACie's own voice is looked for, or null when it is turned off.</summary>
+    public static string? KokoroAddress(IConfiguration conf) => conf["FLACIE_KOKORO_URL"] is { Length: > 0 } u ? u == "off" ? null : u : DefaultKokoroUrl;
+
+    /// <summary>FLACie's own voice is there and the chosen one can't speak (no Cloudflare account): the DJ talks with its own, without anything to set up.</summary>
+    void TakeOwnVoice()
+    {
+        var c = Current;
+        if (watch is not { VoiceSeen: true } || IsKokoro(NormVoice(c.Voice)) || CloudflareReady(c)) return;
+        c.Voice = KokoroDefault; Save(c, null);
+        log.LogInformation("The DJ speaks with FLACie's own voice ({Voice})", KokoroDefault);
+    }
+    /// <summary>FLACie's own voice answers here.</summary>
+    public bool OwnVoice => watch is not { Voice: false };
 
     // the token goes into an Authorization header: a line break in a pasted token would start another header line, so control characters are dropped
     string Protect(string s) { try { return protector.Protect(new string(s.Where(c => !char.IsControl(c)).ToArray()).Trim()); } catch (Exception) { return ""; } }
@@ -152,8 +170,8 @@ public sealed partial class CloudflareVoice
 
     public DjVoiceConfig Current { get { lock (gate) { if (kept.Late() is { } late) cfg = late; return JsonSerializer.Deserialize<DjVoiceConfig>(JsonSerializer.Serialize(cfg))!; } } }
     public bool HasToken => Current.Token.Length > 0;
-    /// <summary>An account id and a token are set, so clips can be asked for.</summary>
-    public bool Ready { get { var c = Current; return IsKokoro(NormVoice(c.Voice)) || CloudflareReady(c); } }
+    /// <summary>The chosen voice can speak: FLACie's own answers, or Cloudflare's account id and token are set.</summary>
+    public bool Ready { get { var c = Current; return IsKokoro(NormVoice(c.Voice)) ? OwnVoice : CloudflareReady(c); } }
     bool CloudflareReady(DjVoiceConfig c) => AccountShape().IsMatch(c.AccountId) && Unprotect(c.Token).Length > 0;
 
     /// <summary>Saves the settings. A null [newToken] keeps the saved one; an empty one removes it.</summary>

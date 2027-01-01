@@ -12,7 +12,7 @@ namespace FLACie.Server;
 /// offset is kept per song next to the lyrics' cache, for every account and the phone app (GET /api/lyrics-sync). One song at a time; a song that
 /// could not be done (Whisper down, no answer) is tried again the next day. Gold Dust: LRCLIB's compilation timing 1.08 s late, the single's 0.07 s.
 /// </summary>
-public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, IConfiguration conf, ILogger<LyricsSyncService> log, LyricsService? lyrics = null) : ILyricsTiming
+public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, IConfiguration conf, ILogger<LyricsSyncService> log, LyricsService? lyrics = null, HelperWatch? watch = null) : ILyricsTiming
 {
     /// <summary>What was worked out for one song: the offset to add to its lyrics (ms), how many lines agreed out of how many, the first line's time of
     /// the lyrics it was worked out on (so other copies of the lyrics can be lined up to it), and when.</summary>
@@ -20,7 +20,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
 
     readonly string dir = Path.Combine(paths.Root, "lyrics");
     /// <summary>The Whisper service (onerahmet/openai-whisper-asr-webservice, its /asr), or null: no lyrics are lined up then.</summary>
-    readonly string? whisper = (conf["FLACIE_WHISPER_URL"] ?? Environment.GetEnvironmentVariable("FLACIE_WHISPER_URL")) is { Length: > 0 } u ? u.TrimEnd('/') : null;
+    string? whisper => watch is { Lyrics: false } ? null : whisperAt;
+    readonly string? whisperAt = Address(conf);
+    public static string? Address(IConfiguration conf) => (conf["FLACIE_WHISPER_URL"] ?? Environment.GetEnvironmentVariable("FLACIE_WHISPER_URL")) is { Length: > 0 } u && u != "off" ? u.TrimEnd('/') : null;
     /// <summary>The songs waiting or being worked on; true: by the pass over saved lyrics, which waits until nobody listens.</summary>
     readonly ConcurrentDictionary<string, bool> queued = new();
     /// <summary>Stands in for the listening itself (tests).</summary>

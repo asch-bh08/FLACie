@@ -15,7 +15,7 @@
             <div class="rec-from" role="group" aria-label="What to listen to">
                 <button type="button" aria-pressed="@(!humming && !tab ? "true" : "false")" @onclick="() => Open(false)"><Icon Name="mic" Size="18" />Microphone</button>
                 <button type="button" class="rec-pc" aria-pressed="@(!humming && tab ? "true" : "false")" title="Listen to what a browser tab plays, with headphones in too" @onclick="() => Open(true)"><Icon Name="devices" Size="18" />This computer</button>
-                <button type="button" aria-pressed="@(humming ? "true" : "false")" @onclick="Hum"><Icon Name="note" Size="18" />Hum it</button>
+                @if (CanHum) { <button type="button" aria-pressed="@(humming ? "true" : "false")" @onclick="Hum"><Icon Name="note" Size="18" />Hum it</button> }
             </div>
             <button type="button" class="icon-btn" aria-label="Close" @onclick="Close"><Icon Name="x" Size="22" /></button>
         </div>
@@ -77,7 +77,7 @@
         {
             @* big and clear (owner, 6 Dec: "…") *@
             <div class="rec-none"><b>Didn't catch that</b><span>It was too quiet to hear, or it's a song nobody has named yet.</span></div>
-            <div class="rec-actions"><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Listen again</button><button type="button" class="k-btn" @onclick="Hum">Hum it</button><a class="k-btn" href="/search" @onclick="Close">Search for it</a></div>
+            <div class="rec-actions"><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Listen again</button>@if (CanHum) { <button type="button" class="k-btn" @onclick="Hum">Hum it</button> }<a class="k-btn" href="/search" @onclick="Close">Search for it</a></div>
         }
     </div>
 }
@@ -85,6 +85,8 @@
 @code {
     [Parameter] public string Class { get; set; } = "icon-btn";
     [Parameter] public int Size { get; set; } = 18;
+    [Inject] IServiceProvider Host { get; set; } = default!;
+    bool CanHum => Host.GetService(typeof(IHum)) is IHum h && h.Ready(Session);
     bool open, tab, humming, ready = true;
     // the row of bars is there from the first moment, low until something is heard; the newest at the right
     IEnumerable<double> Bars => Enumerable.Repeat(0.0, Math.Max(0, 40 - levels.Count)).Concat(levels);

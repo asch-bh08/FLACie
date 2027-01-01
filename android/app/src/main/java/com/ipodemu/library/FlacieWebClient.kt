@@ -113,6 +113,8 @@ class FlacieWebClient(private val prefs: Prefs) {
         val a = o.optJSONArray("styles") ?: return emptyList()
         return (0 until a.length()).map { a.getJSONObject(it) }.map { RemixStyle(it.optString("id"), it.optString("name"), it.optString("about")) }
     }
+    /** Hum to search works on this server (its helper answers). A server from before it said so is taken at its word, as it always was. Blocking. */
+    fun humReady(): Boolean = available && try { JSONObject(send("/api/extras", "GET")).optBoolean("hum", true) } catch (_: Exception) { true }
     /** Starts a version of the song (its Jellyfin [item]); [preview]: just the 10 s. Returns the job id. */
     fun remixStart(item: String, style: String, preview: Boolean): String =
         JSONObject(send("/api/remix", "POST", JSONObject().put("item", item).put("style", style).put("preview", preview).toString())).optString("id").ifEmpty { throw java.io.IOException("no id") }

@@ -32,7 +32,7 @@ public class DjContextTests : IDisposable
     (DjService Dj, DjVoiceTests.Handler Http) Make(DjContexts contexts, Func<HttpRequestMessage, Task<HttpResponseMessage>> model)
     {
         var paths = new DataPaths(dir); var dp = DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(dir, "keys")));
-        var h = new DjVoiceTests.Handler(r => r.RequestUri!.ToString().Contains("/@cf/meta/") ? model(r) : Task.FromResult(DjVoiceTests.Audio()));
+        var h = new DjVoiceTests.Handler(r => (r.RequestUri!.ToString() is var to && (to.Contains(CloudflareVoice.TextModel) || to.Contains(CloudflareVoice.FallbackModel))) ? model(r) : Task.FromResult(DjVoiceTests.Audio()));
         var v = new CloudflareVoice(paths, new DjVoiceTests.Factory(h), dp, new ConfigurationBuilder().Build(), new DjVoiceTests.Lines<CloudflareVoice>(), () => now);
         v.Save(new DjVoiceConfig { AccountId = Account, CapPercent = 50, Voice = CloudflareVoice.DefaultVoice, AiLines = true }, "cf_fake_token");
         var clips = new DjClips(paths, v, new DjVoiceTests.Lines<DjClips>(), () => now);
@@ -43,7 +43,7 @@ public class DjContextTests : IDisposable
 
     static List<string> Prompts(DjVoiceTests.Handler h)
     {
-        lock (h.Seen) return h.Seen.Where(x => x.Url.Contains("/@cf/meta/")).Select(x => JsonDocument.Parse(x.Body).RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!).ToList();
+        lock (h.Seen) return h.Seen.Where(x => (x.Url.Contains(CloudflareVoice.TextModel) || x.Url.Contains(CloudflareVoice.FallbackModel))).Select(x => JsonDocument.Parse(x.Body).RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!).ToList();
     }
 
     sealed class User(string account) : IDjAskUser

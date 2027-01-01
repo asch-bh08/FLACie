@@ -64,7 +64,7 @@ public class DjRoundTwoTests : IDisposable
     {
         var paths = new DataPaths(Path.Combine(dir, sub)); var dp = DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(dir, "keys")));
         model ??= _ => Task.FromResult(Model("Smack That, Akon with Eminem."));
-        var h = new DjVoiceTests.Handler(r => r.RequestUri!.ToString().Contains("/@cf/meta/") ? model(r) : Task.FromResult(DjVoiceTests.Audio()));
+        var h = new DjVoiceTests.Handler(r => (r.RequestUri!.ToString() is var to && (to.Contains(CloudflareVoice.TextModel) || to.Contains(CloudflareVoice.FallbackModel))) ? model(r) : Task.FromResult(DjVoiceTests.Audio()));
         var v = new CloudflareVoice(paths, new DjVoiceTests.Factory(h), dp, new ConfigurationBuilder().Build(), new DjVoiceTests.Lines<CloudflareVoice>(), () => now);
         v.Save(new DjVoiceConfig { AccountId = Account, CapPercent = cap, Voice = voice, AiLines = ai }, "cf_fake_token");
         var clips = new DjClips(paths, v, new DjVoiceTests.Lines<DjClips>(), () => now);
@@ -79,13 +79,13 @@ public class DjRoundTwoTests : IDisposable
     static string SystemPrompt(string body) => JsonDocument.Parse(body).RootElement.GetProperty("messages")[0].GetProperty("content").GetString()!;
     static string IdOf(string url) => url["/api/dj/clip/".Length..^".mp3".Length];
 
-    // ---- the stronger model, with 8B and then the templates behind it ----
+    // ---- the stronger model, with a small one and then the templates behind it ----
 
     [Fact]
     public async Task The_70B_model_writes_the_line_and_is_the_only_call_when_it_answers()
     {
         Assert.Equal("@cf/meta/llama-3.3-70b-instruct-fp8-fast", CloudflareVoice.TextModel);
-        Assert.Equal("@cf/meta/llama-3.1-8b-instruct", CloudflareVoice.FallbackModel);
+        Assert.Equal("@cf/ibm-granite/granite-4.0-h-micro", CloudflareVoice.FallbackModel);
         var r = Make(_ => Task.FromResult(Model("Friday night, so here's Smack That, Akon with Eminem.")));
         var cue = await r.Dj.PrepareAsync(me, Req());
         Assert.Equal("Friday night, so here's Smack That, Akon with Eminem.", cue!.Caption);

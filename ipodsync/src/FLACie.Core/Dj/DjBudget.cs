@@ -12,8 +12,8 @@ public static class DjModels
 {
     /// <summary>Llama 3.3 70B (fp8, fast): by far the best short copy of the models on the free plan, and still about 22 neurons a line.</summary>
     public static readonly DjTextModel Primary = new("@cf/meta/llama-3.3-70b-instruct-fp8-fast", 26_668, 204_805);
-    /// <summary>Llama 3.1 8B, the model of the last round.</summary>
-    public static readonly DjTextModel Fallback = new("@cf/meta/llama-3.1-8b-instruct", 25_608, 75_147);
+    /// <summary>Granite 4.0 micro, the cheapest on the list. Llama 3.1 8B stood here until 1 Jan 2027: Cloudflare announced its end for 30 May 2026 and lists it no more.</summary>
+    public static readonly DjTextModel Fallback = new("@cf/ibm-granite/granite-4.0-h-micro", 1_542, 10_158);
 
     /// <summary>The candidates that were weighed (for the report and the tests): prices as published on 2026-10-26.</summary>
     public static readonly IReadOnlyList<DjTextModel> Weighed =

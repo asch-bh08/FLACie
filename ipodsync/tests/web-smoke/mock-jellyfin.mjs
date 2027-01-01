@@ -140,6 +140,8 @@ const tunePcm = (id, secs = 45) => { let seed = [...id].reduce((a, c) => a * 31 
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   for (let i = 0; i < n; i++) { if (i % 2000 === 0) f = 220 + Math.floor(rnd() * 24) * 40; b.writeInt16LE(Math.round(5000 * Math.sin(i * 2 * Math.PI * f / 8000)), i * 2); } return b; };
 const tuneOf = (id) => { if (!tuneCache.has(id)) { const pcm = tunePcm(id, id === 'h1' ? 150 : 45), h = Buffer.from(wav.subarray(0, 44)); h.writeUInt32LE(36 + pcm.length, 4); h.writeUInt32LE(pcm.length, 40); tuneCache.set(id, Buffer.concat([h, pcm])); } return tuneCache.get(id); };
+// 4t6: with /__long?secs=240 every song's sound lasts that long, as real ones do (0: the 3 s again). A song of 3 s over a station's adverts ends before anything is known of them
+let longWav = null;
 // 4n1: with /__flac?on=1 Lab 1 is a real FLAC of 150 s, written here (no ffmpeg on every machine) as most are: with no table of where each second lies, so a
 // browser that jumps in it asks for one place after another until it has found the second. Loud and quiet parts take turns, so it can't guess the place from the length.
 let flacOn = false, flacFile = null;
@@ -346,6 +348,7 @@ http
     }
     if (p === '/__radio/asks') return json(res, 200, radioAsks);
     if (p === '/__flac') { flacOn = q.get('on') === '1'; return json(res, 200, { flac: flacOn, bytes: flacOn ? flacSong().length : 0 }); }
+    if (p === '/__long') { const n = Math.min(600, Number(q.get('secs')) || 0) * 16000, h = Buffer.from(wav.subarray(0, 44)); h.writeUInt32LE(36 + n, 4); h.writeUInt32LE(n, 40); longWav = n ? Buffer.concat([h, Buffer.alloc(n)]) : null; return json(res, 200, { secs: n / 16000 }); }
     if (p === '/__tunes') { tunes = q.get('on') === '1'; if (q.get('forget')) staticReads.clear(); return json(res, 200, { tunes, read: [...staticReads] }); }
     if (p === '/__radio/live/lab-gb-sync' || p === '/__radio/live/lab-gb-quiet') {
       const named = p.endsWith('sync'); radioPlays.push(p.slice(14));
@@ -525,7 +528,7 @@ http
     if (p === '/Users/u1/Items' && q.get('SearchTerm') && swapped.size) { const all = [...swapped].map((id) => songs.find((x) => x.Id === id)).filter((x) => x && x.Name.toLowerCase().includes(q.get('SearchTerm').toLowerCase())); return json(res, 200, { Items: all.map((x) => ({ ...x, Id: `new-${x.Id}` })) }); }
     if (/^\/Audio\/((?:new-)?s(?:[2-9]|[1-9]\d|9\d\d)|h[1-8]|p\d+)\/stream/.test(p)) {
       const mm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-      const id = p.split('/')[2], flac = flacOn && id === 'h1', src = flac ? flacSong() : tunes ? tuneOf(id) : wav; if (tunes && !mm && /static=true/.test(req.url)) staticReads.add(id);   // (whole songs: a player asks for a part)
+      const id = p.split('/')[2], flac = flacOn && id === 'h1', src = flac ? flacSong() : tunes ? tuneOf(id) : longWav ?? wav; if (tunes && !mm && /static=true/.test(req.url)) staticReads.add(id);   // (whole songs: a player asks for a part)
       const from = mm && mm[1] !== '' ? +mm[1] : 0, to = mm && mm[2] !== '' ? Math.min(+mm[2], src.length - 1) : src.length - 1;
       if (hang === 'next' && !hungId) hungId = id;
       if (hungId === id) { counts.streamHung++; return; }   // never answered: the request stays open until the caller lets go
@@ -566,12 +569,12 @@ http
       return json(res, 200, { Items: [], TotalRecordCount: 0 });
     }
     if (p === '/Audio/s1/stream') {   // (a 2 s ALAC file; with /__tunes?on=1 45 s as every other song: 1z-viz-no-info paused it too late, 23 Dec)
-      const file = tunes ? tuneOf('s1') : alacFile;
+      const file = tunes ? tuneOf('s1') : longWav ?? alacFile;
       // byte ranges, like Jellyfin's static stream
       const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
       const total = file.length;
       const from = m && m[1] !== '' ? +m[1] : 0, to = m && m[2] !== '' ? Math.min(+m[2], total - 1) : total - 1;
-      res.writeHead(m ? 206 : 200, { 'content-type': tunes ? 'audio/wav' : 'audio/mp4', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(m ? { 'content-range': `bytes ${from}-${to}/${total}` } : {}) });
+      res.writeHead(m ? 206 : 200, { 'content-type': tunes || longWav ? 'audio/wav' : 'audio/mp4', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(m ? { 'content-range': `bytes ${from}-${to}/${total}` } : {}) });
       return res.end(file.subarray(from, to + 1));
     }
     if (/^\/Items\/[^/]+\/Images\//.test(p)) {

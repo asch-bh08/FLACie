@@ -247,7 +247,37 @@ window.flacie = (() => {
   try { const ol = localStorage.getItem("flacie.oldLooks"); if (ol) ol.split(" ").filter(Boolean).forEach(c => document.documentElement.classList.add(c)); } catch { }
   // tap-to-ear's swap: swapGain dips ~50 ms around the change, swapMatch keeps the lossless file as loud as the stream it took over from (1 again on the next song)
   let swapGain = 1, swapMatch = 1;
-  const applyVol = () => { audio.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * loudGain * xfadeGain * swapGain * swapMatch)) * duckGain; quietLift(); };
+  // Back from an ad break (4t6): the song over the adverts goes on in a second player from the moment the station is asked for until its sound has really
+  // begun, then the one fades into the other. The switch itself was the silence: the song stopped first, and the station took a request, its first sound
+  // and a cushion to be heard. [bridgeIn]: the station's share of the volume meanwhile, so the two are never both at full level.
+  let bridge = null, bridgeIn = 1;
+  const bridgeVol = () => { if (bridge) bridge.el.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * bridge.loud)) * duckGain * bridge.out; };
+  const bridgeDrop = () => {
+    const b = bridge; if (!b) return;
+    bridge = null; clearInterval(b.timer); clearTimeout(b.unused);
+    b.el.pause(); b.el.removeAttribute("src"); b.el.load();
+    if (bridgeIn !== 1) { bridgeIn = 1; applyVol(); }
+  };
+  // the song's own player is about to be given the station: heard from here on
+  const bridgeCarry = () => {
+    const b = bridge; clearTimeout(b.unused);
+    b.on = true; bridgeIn = 0; applyVol(); b.el.muted = false;
+    let at = -1, moved = 0, from = 0;
+    b.timer = setInterval(() => {
+      if (bridge !== b) return;
+      if (!from) {
+        const t = audio.currentTime;
+        const heard = isLive(audio.src) && !liveHolding && !audio.paused && !audio.muted && audio.readyState >= 3 && t > 0;
+        moved = heard && at >= 0 && t > at ? moved + 1 : heard && t === at ? moved : 0; at = heard ? t : -1;
+        if (moved < 2) return;
+        from = performance.now();
+      }
+      const k = Math.min(1, (performance.now() - from) / 400);
+      if (k === 1) { bridgeDrop(); return; }
+      b.out = Math.cos(k * Math.PI / 2); bridgeIn = Math.sin(k * Math.PI / 2); applyVol();
+    }, 40);
+  };
+  const applyVol = () => { audio.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * loudGain * xfadeGain * swapGain * swapMatch)) * duckGain * bridgeIn; bridgeVol(); quietLift(); };
   // a quiet song near full volume: what the evening-out asks for past full volume, a browser's volume can't give. That much is added before a limiter that holds the
   // peaks, as Spotify does (4x9). Not on phones: their browsers stop such sound once the screen is off. Never made before a press: it would stay silent.
   let liftFx = null;
@@ -536,7 +566,8 @@ window.flacie = (() => {
   // sound again: a reconnect still waiting to happen is called off (owner, 14 Dec: "…": one queued during a slow start
   // went ahead a moment after the station had begun, and cut it)
   audio.addEventListener("playing", () => { if (!liveHolding) liveTries = 0; livePlayed = true; liveJoined = isLive(audio.src); clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
-  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveOff = !audio.ended; liveQuietAt = 0; liveHoldOff(); livePausedAt = performance.now(); } });
+  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveOff = !audio.ended; liveQuietAt = 0; liveHoldOff(); livePausedAt = performance.now(); }
+    if (bridge && (!bridge.on || isLive(audio.src) && liveOff)) bridgeDrop(); });
   audio.addEventListener("play", () => {
     liveOff = false;
     if (isLive(audio.src) && livePausedAt && performance.now() - livePausedAt > 1500) { livePausedAt = 0; liveTries = 0; liveReconnect("resume"); }
@@ -1830,7 +1861,7 @@ window.flacie = (() => {
   let outside = null, pendingLoad = 0, pendingPlay = false, lastLoadAt = -1e9;
   // Play or Pause pressed while a song of a burst of skips waits to load: kept for when it does. The player is silent during the wait, so Pause was taken
   // for Play and the music went on (22 Dec, found by 1l-ratings)
-  const pendingSet = (on) => { if (!pendingLoad) return false; pendingPlay = on; send("OnState", on); return true; };
+  const pendingSet = (on) => { if (!pendingLoad) return false; pendingPlay = on; if (!on) bridgeDrop(); send("OnState", on); return true; };
   // Pause pressed just as a song ends: until the server has sent the next one the player is stopped, so Pause was taken for Play and the next song played
   // on (23 Dec, behind a red 1z-viz-no-info). It is kept for the song that comes. True = it was pressed in that gap; pressed again, it plays after all
   let endedAt = 0, stopNext = false;
@@ -2038,6 +2069,7 @@ window.flacie = (() => {
         pendingLoad = 0;
         livePlayed = false; liveHoldOff(); livePos = 0; liveCame = 0; liveJoined = false; clearTimeout(liveTimer); liveTimer = 0; liveTries = 0;
         liveOff = !pendingPlay; brokeAt = 0;
+        if (!pendingPlay) bridgeDrop();
         audio.src = url;
         liveConnectAt = isLive(url) ? performance.now() : 0;
         autoplay = pendingPlay;
@@ -2054,6 +2086,7 @@ window.flacie = (() => {
       const now = performance.now(), gap = now - lastLoadAt, burst = gap < 500;
       lastLoadAt = now;
       if (pendingLoad) { clearTimeout(pendingLoad); pendingLoad = 0; }
+      if (bridge) { if (autoplay && isLive(url) && !bridge.on) bridgeCarry(); else bridgeDrop(); }
       if (burst) { audio.pause(); audio.removeAttribute("src"); audio.load(); pendingLoad = setTimeout(open, Math.min(800, Math.max(150, gap * 1.6))); } else onceStarted(url, open);
       nextFor = nextUrl || "";   // the graphs load their copy of it once this song's copy is in place (syncTwin)
       prefetch(nextUrl);   // after the new source is set (or the old one cleared): "can play" then means this song
@@ -3158,7 +3191,7 @@ window.flacie = (() => {
     // the Now Playing page you were on, given back only where the screen is wider than a phone (owner, 15 Dec, queue 1p8: "…"): a folded phone opens on the cover as before
     npTabBack() { try { return Math.min(innerWidth, screen.width || innerWidth) >= 600 ? localStorage.getItem("flacie.nptab") : null; } catch { return null; } },
     ready() { return !leaving && audio.readyState >= 3; },
-    pause() { left(); endedAt = 0; stopNext = false; pendingSet(false); audio.pause(); },   // (from the server at the end of the queue: nothing more comes, Play is Play again)
+    pause() { left(); endedAt = 0; stopNext = false; pendingSet(false); audio.pause(); bridgeDrop(); },   // (from the server at the end of the queue: nothing more comes, Play is Play again)
     // the Search page with nothing typed: the cursor in the search bar (not on a phone, where the keyboard would cover the page at once)
     focusSearch() { if (matchMedia("(pointer: fine)").matches) document.querySelector(".top-search input")?.focus(); },
     playing() { return !audio.paused; },
@@ -3176,6 +3209,28 @@ window.flacie = (() => {
     },
     // "Make a version": the song playing turns into one of the styles, or back (null)
     version(id) { return setVersion(id); },
+    // the song playing is made ready to go on by itself while the station comes back (bridgeCarry, at the next load). False: it can't here, and the station is
+    // simply gone back to. Not on an iPhone or iPad: no second player may start there without a press, and a page can't set its volume.
+    async songGoesOn() {
+      if (ios || audio.paused || !audio.src || isLive(audio.src)) return false;
+      bridgeDrop();
+      const el = new Audio(), src = audio.src, b = bridge = { el, on: false, out: 1, loud: loudGain * swapMatch, timer: 0, unused: 0 };
+      el.muted = true; el.loop = true; el.preload = "auto";   // (loop: a station that stays away leaves no silence either)
+      const until = performance.now() + 4000;
+      const told = (name, go) => new Promise((ok, no) => { const t = setTimeout(() => no(name), Math.max(0, until - performance.now())); el.addEventListener(name, () => { clearTimeout(t); ok(); }, { once: true }); el.addEventListener("error", () => { clearTimeout(t); no("error"); }, { once: true }); go(); });
+      const same = () => bridge === b && audio.src === src && !audio.paused;
+      try {
+        await told("loadedmetadata", () => { el.src = src; });
+        await told("seeked", () => { el.currentTime = audio.currentTime + 0.1; });
+        await el.play();
+        if (el.readyState < 3) await told("canplay", () => { });
+        // (the seek and the start took a moment: once more, now that its sound is at hand)
+        if (same() && Math.abs(el.currentTime - audio.currentTime) > 0.08) await told("seeked", () => { el.currentTime = audio.currentTime + 0.03; });
+        if (!same() || el.readyState < 3) throw 0;
+        b.unused = setTimeout(() => { if (bridge === b && !b.on) bridgeDrop(); }, 5000);
+        return true;
+      } catch { if (bridge === b) bridgeDrop(); else { el.pause(); el.removeAttribute("src"); el.load(); } return false; }
+    },
     // on to [at] seconds with a short dip over the join (an ad break's song made shorter: a whole number of bars is left out, so the beat runs on)
     cutTo(at) {
       duckTo(0, 160);

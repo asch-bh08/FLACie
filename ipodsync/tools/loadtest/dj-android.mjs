@@ -149,6 +149,15 @@ async function main() {
     const a = await waitHeard(15000); const p = await waitPlaying('Song 7', 8000);
     log('voice, server up:', a.line, `answer ${a.ms} ms, playing ${p} ms`);
     voiceChecks.push(['a spoken request with the server up is answered within the deadline', a.line && a.ms <= 8000, a.line]);
+    // free speech (4q8): a slip put right in the same breath, then two things at once; judged by what the phone did
+    { ask('play Song 3, no wait, make it Song 9');
+      const f = await waitHeard(15000), pf = await waitPlaying('Song 9', 10000);
+      voiceChecks.push(['4q8: a request put right in the same breath plays the song meant', pf >= 0, `${f.line ?? 'no answer'} | ${mediaSession().description}`]); step('voice-put-right');
+      ask('play Song 11 next and pause it');
+      const g = await waitHeard(15000); let st = null; for (let i = 0; i < 16 && (st = mediaSession().state) !== 2; i++) await sleep(500);
+      voiceChecks.push(['4q8: two things in one sentence: the music is paused', st === 2, `${g.line ?? 'no answer'} | state ${st}`]); step('voice-two-things');
+      sh('input keyevent KEYCODE_MEDIA_PLAY', { quiet: true }); await sleep(1500); sh('input keyevent KEYCODE_MEDIA_NEXT', { quiet: true });
+      voiceChecks.push(['...and the other song comes next', await waitPlaying('Song 11', 12000) >= 0, mediaSession().description]); }
     // 2b6 (owner, 17 Dec: "…"): asked from the phone, the server's DJ makes one of
     // our live stations and the phone plays it
     { sh('logcat -c', { quiet: true }); ask('create a live radio station with jazz songs');

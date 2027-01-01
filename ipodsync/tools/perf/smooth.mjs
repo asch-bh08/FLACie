@@ -1,5 +1,7 @@
 // How smooth the website moves on a PC (4n4): Now Playing opening and closing, page to page, a menu, a long list. Reads the browser's own trace.
 //   node smooth.mjs --after <publish dir> [--before <publish dir>] [--size 1440x900 | 390x844 | 820x1180] [--rounds 3] [--only "Now Playing" or "stands|dial"] [--shots <dir>] [--top] [--out file.json] [--browser msedge]
+//   --film <dir>     a film of each build's first round, and when every scene began in it (<build>.json): for looking, not for the numbers
+//   --port 8560      when another one runs already (8520 is the usual first port)
 //   --browser msedge: in Edge, whose engine (WebView2) the Windows app shows its pages in
 // The builds take turns, a browser each, never two at once. On a small PC a round also waits for a web test that runs, and the next web test for the round (1 Jan: beside one a round took twice as long). Local mock server only. About a minute for one build and one round, twice that on a busy PC.
 //   late      frames the screen should have had while something moved and did not get (the compositor's own count, "cc" in the trace)
@@ -17,6 +19,7 @@ import { requireMock } from '../loadtest/require-mock.mjs';
 import { takeTurn } from '../../../squad/board/lib.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const DIRS = Object.fromEntries([['before', arg('before')], ['after', arg('after')]].filter(([, d]) => d)), ROUNDS = +arg('rounds', 3), ONLY = arg('only', ''), SHOTS = arg('shots', ''), RULES = process.argv.includes('--rules'), TOP = RULES || process.argv.includes('--top'), OUT = arg('out', ''), ITEMS = +arg('items', 13000);
+const FILM = arg('film', '');
 const [W, H] = arg('size', '1440x900').split('x').map(Number), SMALL = W < 1100;   // (a phone's or tablet's screen: its own dots, and a finger)
 const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
 const kids = [], dirs = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clean = () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } }; process.on('exit', clean);
@@ -65,7 +68,7 @@ function read(events, from, to) {
 }
 
 async function build(which, i) {
-  const MP = 8520 + i * 10, WP = MP + 1, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-smooth-')), MOCK = `http://127.0.0.1:${MP}`, web = `http://127.0.0.1:${WP}`; dirs.push(data);
+  const MP = +arg('port', 8520) + i * 10, WP = MP + 1, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-smooth-')), MOCK = `http://127.0.0.1:${MP}`, web = `http://127.0.0.1:${WP}`; dirs.push(data);
   kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', ITEMS, '--latency', '15', '--played', '60', '--wavsec', '180', '--loud', '1'].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
   kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: DIRS[which], stdio: 'ignore', windowsHide: true, env: { ...process.env, ASPNETCORE_URLS: web, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
     FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
@@ -74,7 +77,7 @@ async function build(which, i) {
     // the full Chromium without a window: it draws on the graphics card as the one with a window does (the small headless shell never does)
     const browser = await chromium.launch({ channel: arg('browser', 'chromium'), args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist'], ignoreDefaultArgs: ['--disable-gpu'] });
     try {
-      const page = await (await browser.newContext({ viewport: { width: W, height: H }, ...(SMALL && { deviceScaleFactor: W < 600 ? 3 : 2, isMobile: true, hasTouch: true }) })).newPage(), cdp = await browser.newBrowserCDPSession(); page.setDefaultTimeout(15000);
+      const page = await (await browser.newContext({ viewport: { width: W, height: H }, ...(FILM && !round && { recordVideo: { dir: path.join(FILM, which), size: { width: W, height: H } } }), ...(SMALL && { deviceScaleFactor: W < 600 ? 3 : 2, isMobile: true, hasTouch: true }) })).newPage(), cdp = await browser.newBrowserCDPSession(), filmed = Date.now(), at = {}; page.setDefaultTimeout(15000);
       await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
       await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
       if (!round) { const r = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl'); return g ? g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) : 'none'; }); console.log(`${which}: drawn by ${r}`); await page.goto(web + '/songs'); await sleep(9000); }
@@ -83,7 +86,7 @@ async function build(which, i) {
         if (ONLY && !ONLY.split('|').some((o) => name.includes(o))) { await act(); return sleep(ms); }
         const events = [], on = (e) => { for (const x of e.value) events.push(x); }; cdp.on('Tracing.dataCollected', on);
         await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'blink.user_timing', 'cc', 'benchmark', ...(TOP ? ['disabled-by-default-devtools.timeline.stack', 'disabled-by-default-v8.cpu_profiler', 'v8'] : []), ...(RULES ? ['disabled-by-default-blink.debug', 'disabled-by-default-devtools.timeline.invalidationTracking'] : [])], excludedCategories: ['*'] } });
-        await page.evaluate(() => performance.mark('smooth:start')); load(); await act(); await sleep(ms); await page.evaluate(() => performance.mark('smooth:end')); const pc = load();
+        await page.evaluate(() => performance.mark('smooth:start')); load(); at[name] = Date.now() - filmed; await act(); await sleep(ms); await page.evaluate(() => performance.mark('smooth:end')); const pc = load();
         const done = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); await done; cdp.off('Tracing.dataCollected', on);
         const a = events.find((e) => e.name === 'smooth:start'), b = events.find((e) => e.name === 'smooth:end'), { by, ...r } = read(events, a.ts, b.ts); r.pc = pc * 100;
         for (const k in r) (((got[name] ??= {})[which] ??= {})[k] ??= []).push(r[k]);
@@ -120,7 +123,7 @@ async function build(which, i) {
       const sound = page.getByRole('button', { name: 'Sound options' }).first();   // (4t4: the Sound pop-up and its graph with a song on: in Now Playing; a phone has no such button)
       if (await sound.isVisible()) { await step('Sound opens', () => press(sound), 700); await step('Sound open, a song on', async () => { }, 1500); await step('Sound closes', () => page.keyboard.press('Escape'), 700); }
       await step('Now Playing closes', () => page.keyboard.press('Escape'), 1200);
-    } finally { await browser.close(); }
+    } finally { if (FILM && !round) { fs.writeFileSync(path.join(FILM, `${which}.json`), JSON.stringify(at)); for (const c of browser.contexts()) await c.close().catch(() => { }); } await browser.close(); }
   };
 }
 const names = Object.keys(DIRS), b = {}; for (const [i, w] of names.entries()) b[w] = await build(w, i);

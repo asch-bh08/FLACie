@@ -2,7 +2,8 @@
 // a song to its sound, and memory. One line per number, "NUMBER <build> | <what> | <middle> <unit> | <all of them>", so two builds lie side by side.
 //   A page: from the first frame after the tap to the last new one in the second after it (the phone's animations are off, so the last one is the page with its covers).
 //   A song: Android's own media session says where the song is and when that was, so the moment it began is known to a few ms however slowly it is asked.
-import { sh, sleep, dump, label, tapAt, tapNode, key, onScreen, noSong } from './adbui.mjs';
+import path from 'node:path';
+import { sh, sleep, dump, label, tapAt, tapNode, key, onScreen, noSong, shot } from './adbui.mjs';
 
 /** The frames of `dumpsys gfxinfo <app> framestats`, in ms: when each was due, when it was done. */
 export function frames(text) {
@@ -93,8 +94,11 @@ async function there(re, lo, hi, scroll = false, size = 1) {
 const tab = (name, low = 2000) => there(new RegExp(`^${name}$`), low, 9999);
 
 /** All of it for the app as it is open now, with a queue and the song paused. A part that fails is said and the rest goes on; returns how many failed. */
-export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = console.log } = {}) {
-  let bad = 0; const part = async (what, f) => { try { await f(); } catch (e) { bad++; say(`FAIL ${name}: ${what}: ${String(e.message).slice(0, 420)}`); } };
+export async function feel(pkg, name, { opens = 3, taps = 3, only = '', say = console.log, shots = '.' } = {}) {
+  // a screen that can't be read keeps drawing, or the machine is too busy to answer: which of the two, what is busy, and what stood there
+  const busy = (what) => { shot(path.join(shots, `${name}-unread-${what.replace(/\W+/g, '-')}.png`)); const n = frames(sh(`dumpsys gfxinfo ${pkg} reset > /dev/null; sleep 2; dumpsys gfxinfo ${pkg} framestats`, { quiet: true })).length;
+    return `; the app drew ${n} frames in 2 s; ${(sh('top -b -n 1 -m 3 -q -o %CPU,ARGS', { quiet: true }) ?? '').replace(/\s+/g, ' ').trim().slice(0, 160)}`; };
+  let bad = 0; const part = async (what, f) => { try { await f(); } catch (e) { bad++; say(`FAIL ${name}: ${what}: ${String(e.message).slice(0, 420)}${/could not be read/.test(e.message) ? busy(what) : ''}`); } };
   // what is no longer used is thrown away first (Android's own signal for it): Android does so when it likes, and one build read 57 MB of pictures, the other 256, by the moment alone (25 Dec)
   const tidy = async () => { for (let i = 0; i < 2; i++) { sh(`su 0 kill -10 $(pidof ${pkg})`, { quiet: true }); await sleep(2500); } };
   const mem = async (when, looks = 1) => {

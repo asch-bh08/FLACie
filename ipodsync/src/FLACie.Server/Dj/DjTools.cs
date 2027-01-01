@@ -220,8 +220,8 @@ public sealed partial class DjAskEngine
         new("offline", "Keep this song or a playlist on the phone", [Txt("what", "'this' or a playlist", true)], (e, r, a) => Done(e.Controlled(r.U, new("offline", IsThis(a.Text("what")) ? "song" : a.Text("what")!, "")))),
         new("song_facts", "Answer a question about a song from its tags: name, artist, album, year, length, genre, why (you picked it); before: the song that was on before this one",
             [One("about", "", true, "name", "artist", "album", "year", "length", "genre", "why", "before"), Txt("song", "leave out for this one")], (e, r, a) => e.FactTool(r, a)),
-        new("my_music", "Answer about their collection: how_many songs (of an artist), have (is it in their library), most_played (what: song, artist or album; time: today, this week, this month, this year)",
-            [One("about", "", true, "how_many", "have", "most_played"), Txt("of", "the artist or song"), One("what", "", false, "song", "artist", "album"), One("time", "", false, "today", "this_week", "last_week", "this_month", "last_month", "this_year")], (e, r, a) => e.MyMusicToolAsync(r, a)),
+        new("my_music", "Answer about their collection: how_many songs (of an artist), have (is it in their library), songs (which ones by an artist), most_played (what: song, artist or album; time: today, this week, this month, this year)",
+            [One("about", "", true, "how_many", "have", "songs", "most_played"), Txt("of", "the artist or song"), One("what", "", false, "song", "artist", "album"), One("time", "", false, "today", "this_week", "last_week", "this_month", "last_month", "this_year")], (e, r, a) => e.MyMusicToolAsync(r, a)),
         new("find", "Look for songs when you are not sure what is there; you get a list and are asked again", [Txt("query", "", true), One("where", "", false, "library", "online")], (e, r, a) => e.FindToolAsync(r, a), Looks: true),
         new("undo", "Put back the last thing you did", [], (e, r, a) => Done(e.TakeBack(r.U, true)!), Hands: true),
         new("forget", "Forget something in TURNED DOWN (they want it again), or with nothing named all that was said", [Txt("what", "")], (e, r, a) => Done(e.Forget(r, a.Text("what")))),
@@ -682,6 +682,14 @@ public sealed partial class DjAskEngine
 
     async Task<DjToolResult> MyMusicToolAsync(DjToolRun r, DjArgs a)
     {
+        if (a.Text("about") == "songs")
+        {
+            if (a.Text("of") is not { } by) return DjToolResult.No("By whom?");
+            var theirs = r.U.Songs.Where(t => Key(Matching.PrimaryArtist(t.Artist)) == Key(ArtistCalled(r.U, by) ?? by)).DistinctBy(t => Key(DjPick.Plain(t.Title))).OrderByDescending(t => r.U.JellyfinPlays(t)).ToList();
+            if (theirs.Count == 0) return DjToolResult.No($"I can't see {by} in your library.");
+            var some = theirs.Take(5).Select(t => DjPick.Plain(t.Title)).ToList(); var list = some.Count == 1 ? some[0] : string.Join(", ", some.SkipLast(1)) + " and " + some[^1];
+            return DjToolResult.Fact(theirs.Count > some.Count ? $"{theirs.Count} by {theirs[0].Artist}, {list} among them." : $"By {theirs[0].Artist} you have {list}.");
+        }
         var of = a.Text("of") is { } o ? DjAskRules.Normalise(o) : null;
         var ask = a.Text("about") switch
         {

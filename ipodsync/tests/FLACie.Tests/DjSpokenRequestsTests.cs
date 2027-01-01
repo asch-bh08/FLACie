@@ -19,7 +19,7 @@ namespace FLACie.Tests;
 public class DjSpokenRequestsTests(ITestOutputHelper output)
 {
     static string FilePath([CallerFilePath] string at = "") => Path.Combine(Path.GetDirectoryName(at)!, "dj", "requests.json");
-    static List<JsonObject> Cases() => JsonNode.Parse(File.ReadAllText(FilePath()))!.AsArray().Select(x => x!.AsObject()).ToList();
+    static List<JsonObject> Cases(string file = "requests.json") => JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(FilePath())!, file)))!.AsArray().Select(x => x!.AsObject()).ToList();
 
     static User Lib()
     {
@@ -188,7 +188,7 @@ public class DjSpokenRequestsTests(ITestOutputHelper output)
         return null;
     }
 
-    /// <summary>Off: as a release is now. Reader: FLACIE_DJ_TOOLS=rules, no model. Model: the stand-in alone. Both: the reader, then the stand-in for what it is not sure of.</summary>
+    /// <summary>Off: as it was until 1 January 2027. Reader: FLACIE_DJ_TOOLS=rules, no model. Model: the stand-in alone. Both: the reader, then the stand-in for what it is not sure of.</summary>
     enum How { Off, Reader, Model, Both }
 
     [Fact]
@@ -216,13 +216,31 @@ public class DjSpokenRequestsTests(ITestOutputHelper output)
         output.WriteLine(table + $"\nslowest {Slowest} ms" + "\nWhat the reader alone does not get:\n" + string.Join("\n", misses));
         Assert.True(bad.Count == 0, table + string.Join("\n", bad));
         // without any model: what it does now, never less. What it misses needs a model; those are in the list above
-        Assert.True(good[How.Reader].Values.Sum() >= 131, table + string.Join("\n", misses));
+        Assert.True(good[How.Reader].Values.Sum() >= 135, table + string.Join("\n", misses));
         Assert.True(Slowest < 1000, $"a request took {Slowest} ms without a model to wait for");
+    }
+
+    /// <summary>Requests written after the reader was built (dj/fresh.json): how it does on words it was not made for, beside a release without it.</summary>
+    [Theory]
+    [InlineData("fresh.json", 0)] [InlineData("fresh2.json", 1)]
+    public async Task Requests_the_reader_was_not_made_for(string file, int missed)
+    {
+        var cases = Cases(file);
+        async Task<List<string>> Missed(How how) => (await Task.WhenAll(cases.Select(async c =>
+        {
+            var why = await RunAsync(c, how); if (why is null && await RunAsync(c, how, phone: true) is { } onPhone) why = "on the phone: " + onPhone;
+            return why is null ? null : $"{c["id"]} {why}";
+        }))).OfType<string>().ToList();
+        var off = await Missed(How.Off); var reader = await Missed(How.Reader);
+        var said = $"{file}: {cases.Count} asked, right: off {cases.Count - off.Count}, reader {cases.Count - reader.Count}\nmissed by the reader:\n" + string.Join("\n", reader);
+        output.WriteLine(said + "\n\nmissed without it:\n" + string.Join("\n", off));
+        Assert.True(reader.Count <= missed, said);
     }
 
     /// <summary>What was not asked for is not done: no guess from half a sentence, a no, or talk in the room.</summary>
     [Theory]
     [InlineData("don't play hello")] [InlineData("she said play hello and i said no")] [InlineData("i told them not to skip it")] [InlineData("the match starts at eight")] [InlineData("put the kettle on")]
+    [InlineData("shall we get a dog")] [InlineData("i want to go home")] [InlineData("he makes it look easy")] [InlineData("that was too much")] [InlineData("i'm after a new job")] [InlineData("we went to the shop and then adele rang")] [InlineData("i didn't say hello")]
     public async Task Talk_in_the_room_changes_nothing(string say)
     {
         var u = Lib(); var ctx = new DjContexts(); var p = new Player(u) { Now = S(u, "Creep"), Next = [S(u, "Levels")] }; var before = p.State();
@@ -233,6 +251,6 @@ public class DjSpokenRequestsTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(null, "Off")] [InlineData("", "Off")] [InlineData("on", "Off")] [InlineData("rules", "Rules")] [InlineData(" Tools ", "Tools")] [InlineData("script", "Script")]
-    public void Off_unless_it_is_set(string? said, string mode) => Assert.Equal(mode, DjAskEngine.ModeOf(said).ToString());
+    [InlineData(null, "Rules")] [InlineData("", "Rules")] [InlineData("on", "Rules")] [InlineData(" Off ", "Off")] [InlineData("rules", "Rules")] [InlineData(" Tools ", "Tools")] [InlineData("script", "Script")]
+    public void Without_a_model_unless_it_is_set(string? said, string mode) => Assert.Equal(mode, DjAskEngine.ModeOf(said).ToString());
 }

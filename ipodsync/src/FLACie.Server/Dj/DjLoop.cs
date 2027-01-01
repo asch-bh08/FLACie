@@ -81,15 +81,17 @@ public static partial class DjToolPrompt
 // as they always have.
 public sealed partial class DjAskEngine
 {
-    /// <summary>FLACIE_DJ_TOOLS: "rules" (no model for it), "tools" or "script"; anything else is off. Off until a trial with real models (tools/dj-trial) has shown which is right most often.</summary>
+    /// <summary>FLACIE_DJ_TOOLS: "rules" (the reader, no model for it; also when it is not set), "tools" or "script"; "off" is the DJ as it was before. A model only once a trial with real ones has shown which is right most often.</summary>
     public DjToolsMode Mode { get; set; }
-    public static DjToolsMode ModeOf(string? said) => said?.Trim().ToLowerInvariant() switch { "rules" => DjToolsMode.Rules, "tools" => DjToolsMode.Tools, "script" => DjToolsMode.Script, _ => DjToolsMode.Off };
+    public static DjToolsMode ModeOf(string? said) => said?.Trim().ToLowerInvariant() switch { "rules" => DjToolsMode.Rules, "tools" => DjToolsMode.Tools, "script" => DjToolsMode.Script, "off" => DjToolsMode.Off, _ => DjToolsMode.Rules };
     /// <summary>The most a reply may take: a dozen tools, or a small script.</summary>
     public const int DecideTokens = 320, Rounds = 3;
 
     /// <summary>A plain command: done at once by the rules, never sent to the model.</summary>
     bool Plain(IDjAskUser u, string text, string said) => !Replying(u, text) && !AskingOn(u, text)
         && !(DjAskRules.Instant(text)?.Intent is AskIntent.LessLike && Contexts.For(u.Account).Unwanted(now()).Count > 0)
+        // "not feeling this one": on to the next, which "something different" after this song is not
+        && !Regex.IsMatch(said, @"^(?:im )?(?:not|never) (?:really )?(?:feeling|into|loving|having) (?:this|it|that)\b")
         // "play the dinner one" is a playlist by its name, not another version of this song
         && !(DjAskRules.Instant(text) is { Intent: AskIntent.OtherOne, What: { Length: > 0 } which } && !Regex.IsMatch(which, @"^(?:\w+ )?(?:other|live|original|studio|remix|acoustic|slow|slower|fast|faster|old|older|new|newer|first|album|radio|unplugged|cover|full|long|short|longer|shorter|remastered|instrumental|demo|extended)(?: \w+)?$")) && (
         DjAskRules.Instant(text) is not null || DjControls.Read(text) is not null || DjConversation.IsGoodbye(text) || ReshuffleRx().IsMatch(said) || ShuffleBook.For(u.Account).Change(said) is not null

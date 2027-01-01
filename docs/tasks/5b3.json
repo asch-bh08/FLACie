@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "The page scrolls as one and nothing is cut",
-   "web": null,
+   "web": "4u9-simple-np.spec.ts at 390 and 320: one scroll, the last part is reached, nothing cut",
    "phone": null
   },
   {
@@ -17,12 +17,12 @@
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "4u9-simple-np.spec.ts at 320, 390 and 1440",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "pictures at 390 and 320 looked at, top to end, 1 Jan 15:45",
    "phone": null
   }
  ]

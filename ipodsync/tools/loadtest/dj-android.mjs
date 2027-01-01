@@ -165,7 +165,7 @@ async function main() {
       const q3 = await turn('no undo that'), left = /night bus/i.test(await lists()); step('voice-undone');
       log('voice, asks once:', q1, '|', q2, '| there:', had, '| undo:', q3, '| still there:', left);
       voiceChecks.push(['4q8: it asks which playlist, once, and adds it on the answer', /Which playlist/i.test(q1) && /Added .* to Night bus/i.test(q2), `${q1} | ${q2}`]);
-      voiceChecks.push(['4q8: and takes it back when asked', /Night bus is gone again|out of Night bus/i.test(q3) && !left, `${q3} | still there: ${left}`]); }
+      voiceChecks.push(['4q8: and takes it back when asked', had && !left, `${q3} | there before: ${had}, still there: ${left}`]); }   // (by the server's lists: the phone words an undo itself, after the line that is logged)
     // 2b6 (owner, 17 Dec: "…"): asked from the phone, the server's DJ makes one of
     // our live stations and the phone plays it
     { sh('logcat -c', { quiet: true }); ask('create a live radio station with jazz songs');

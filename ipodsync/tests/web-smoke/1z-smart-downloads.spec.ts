@@ -79,7 +79,7 @@ async function live(url: string) {
 
 async function setServices(slskd: string, fm: string) {
   await live('/dashboard');
-  await expect(page.locator('#downloads')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#downloads')).toBeVisible({ timeout: 45_000 });   // (the spec before this one may have left a profile answer of 20 s on its way)
   const set = async (sel: string, v: string) => { await page.locator(sel).fill(v); await page.locator(sel).dispatchEvent('change'); };
   await set('#sl', slskd); if (slskd) { await set('#slk', 'test-key-slskd'); await set('#slp', 'downloads'); }
   await set('#fm', fm); if (fm) await set('#fmk', 'test-key-fm');

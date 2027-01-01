@@ -71,14 +71,13 @@ test.describe('touch iPod systems', () => {
     await swipe(page, 'left');
     expect(await app(page)).toBe('home');                                   // a swipe over an icon is not a tap on it
     await expect(dots.nth(1)).toHaveClass(/on/);
-    const second = await homeApps(page);
-    expect(second).toEqual(['photos', 'podcasts', 'settings', 'stopwatch']);
+    await expect.poll(() => homeApps(page)).toEqual(['photos', 'podcasts', 'settings', 'stopwatch']);   // (the dot shows the press at once, the page comes with the server's answer)
     await swipe(page, 'left', 1200); await expect(dots.nth(2)).toHaveClass(/on/);   // (a page held up for longer than a swipe may take)
-    expect(await homeApps(page)).toEqual(['flacie']);
+    await expect.poll(() => homeApps(page)).toEqual(['flacie']);
     await swipe(page, 'left'); await expect(dots.nth(2)).toHaveClass(/on/);  // the last page stays
     await swipe(page, 'right'); await expect(dots.nth(1)).toHaveClass(/on/);
     await dots.nth(0).click(); await expect(dots.nth(0)).toHaveClass(/on/);
-    expect(await homeApps(page)).toEqual(first);
+    await expect.poll(() => homeApps(page)).toEqual(first);
     // the dots are easy to hit
     const d = await dots.nth(0).evaluate((e: HTMLElement) => ({ w: e.offsetWidth, h: e.offsetHeight }));
     expect(d.w).toBeGreaterThanOrEqual(18); expect(d.h).toBeGreaterThanOrEqual(18);

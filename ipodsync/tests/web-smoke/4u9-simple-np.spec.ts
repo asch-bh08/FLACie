@@ -102,6 +102,22 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]] as const) {
   });
 }
 
+// 1 Jan: the words came in while the press was still scrolling, and the part asked for ended up hundreds of px too low
+test('A part asked for stays the goal while the words above it come in', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page); await openPlayer(page); await view(page, 'Simple').click();
+  const s = page.getByTestId('np-simple'); await expect(s).toBeVisible();
+  const off = async () => (await s.locator('[data-sec="sound"]').boundingBox())!.y - (await s.locator('.np-s-parts').boundingBox())!.y;
+  await s.locator('.np-s-go').getByRole('button', { name: 'Sound' }).click();
+  await expect.poll(off).toBeLessThan(6);
+  await s.locator('[data-sec="lyrics"]').evaluate((e: HTMLElement) => { e.style.paddingBottom = '400px'; });
+  await page.waitForTimeout(900); expect(Math.abs(await off())).toBeLessThan(6);
+  // a hand on the page is the boss: what comes in after it moves nothing
+  await s.locator('.np-s-parts').hover(); await page.mouse.wheel(0, -5000); await page.waitForTimeout(400);
+  await s.locator('[data-sec="lyrics"]').evaluate((e: HTMLElement) => { e.style.paddingBottom = '40px'; });
+  await page.waitForTimeout(900); expect(await s.locator('.np-s-parts').evaluate((e) => e.scrollTop)).toBe(0);
+});
+
 test('Settings has the same choice, and the player follows it', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });

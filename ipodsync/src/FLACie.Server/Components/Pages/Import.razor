@@ -39,7 +39,7 @@
             <span><b>Or drop a file</b> · iTunes Library.xml, M3U, a Spotify CSV, or text with one “Artist - Title” a line (## starts a playlist)</span>
             @if (busy) { <span class="hint">Reading…</span> }
         </div>
-        @if (!Session.Services.Any) { <p class="imp-text">Downloads aren't set up yet, so only songs you already have are added.@if (AdminAccess.Is(Session, Conf)) { <text> Set them up in the <a href="/dashboard#downloads">Server admin</a>.</text> }</p> }
+        @if (!Session.Services.Any) { <p class="imp-text">Downloads aren't set up yet, so only songs you already have are added.@if (AdminAccess.Is(Session, Conf)) { <text> Set them up in the <a href="/dashboard#allow-downloads">Server admin</a>.</text> }</p> }
     </section>
 }
 

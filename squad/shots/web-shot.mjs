@@ -1,5 +1,6 @@
 // A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
 //   node squad/shots/web-shot.mjs --page /albums|/playlist|/shared --size phone|desktop|1366x768 --out file.jpg [--build] [--full] [--hide <css>] [--to <css>] [--click "<css>;;<css>"] [--hold <css>] [--light] [--css "<rules>"] [--rects "<css>;;<css>"] [--mark "<css>|Two or three words"]
+// --bare: a server with no extras named, as a new install (4x4).
 // --also "1280x720:b.jpg;;1920x1080:c.jpg": the same page, as it stands, at more window sizes from the one start (only after a window or desktop, not after phone).
 // --at: how far from the top of the screen --to stands (90).
 // --css: more rules on the page (a mockup's "gone"). --rects: prints where these are, for a mockup's labels.
@@ -19,6 +20,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; }, flag = (n) => process.argv.includes('--' + n);
 const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'me';
 const run = path.join(here, '.run', account), pub = path.join(run, 'pub'), dll = path.join(pub, 'FLACie.Server.dll');
+const BARE = { FLACIE_DOWNLOADS: '', FLACIE_WHISPER_URL: '' };
 const SIZES = { phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } };
 
 /** The page as a path on our own server. Anything that would leave this computer is refused. */
@@ -97,7 +99,7 @@ await cli(async () => {
       await up(`${base}/healthz`, start('dotnet', ['FLACie.Server.dll'], pub, {
         ASPNETCORE_URLS: base, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: mock, FLACIE_JELLYFIN_INTERNAL_URL: mock, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
         FLACIE_RADIO_DIRECTORY: `${mock}/__radio`, FLACIE_WHISPER_URL: `http://127.0.0.1:${closed}`, FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${linksAt ?? closed}`,
-        FLACIE_DOWNLOADS: 'on', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0', FLACIE_RATE_SCALE: '50' }, 'web.log'), 'the web app');
+        FLACIE_DOWNLOADS: 'on', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0', FLACIE_RATE_SCALE: '50', ...(flag('bare') ? BARE : {}) }, 'web.log'), 'the web app');
 
       // the Library of somebody who uses it (4a3): hearts and playlists; an empty account shows nothing of the page
       if (page === '/library' && !flag('empty')) {

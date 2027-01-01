@@ -2176,7 +2176,17 @@ window.flacie = (() => {
       return { ip: who.ip || "", ua, browser, os, screen: `${screen.width}×${screen.height}`, language: navigator.language || "" };
     },
     // the Simple view is one page: a part asked for by name (by the DJ) is scrolled to
-    npSection(id) { const el = document.querySelector(`.np-s [data-sec="${id}"]`); el?.scrollIntoView({ block: id === "queue" ? "nearest" : "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm") ? "auto" : "smooth" }); },
+    // It stays the goal while the parts above it still fill (the words come in later and pushed it hundreds of px down), until a hand moves the page
+    npSection(id) {
+      const el = document.querySelector(`.np-s [data-sec="${id}"]`); if (!el) return;
+      const go = () => el.scrollIntoView({ block: id === "queue" ? "nearest" : "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm") ? "auto" : "smooth" });
+      window.__npPart?.abort(); const on = window.__npPart = new AbortController(), o = { capture: true, passive: true, signal: on.signal };
+      let first = true; const seen = new ResizeObserver(() => { if (first) { first = false; return; } go(); });
+      for (const part of el.parentElement.children) { if (part === el) break; seen.observe(part); }
+      on.signal.addEventListener("abort", () => seen.disconnect());
+      for (const t of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(t, () => on.abort(), o);
+      setTimeout(() => on.abort(), 3000); go();
+    },
     // a tab in the full-screen player starts at its top, not wherever the last tab was scrolled to
     panelTop() {
       const p = document.querySelector(".ls-panel, .np-panel"); if (!p) return;

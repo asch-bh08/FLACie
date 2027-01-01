@@ -34,6 +34,7 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
   test(`a menu goes back into the button it came out of (${name})`, async ({ page }) => {
     test.setTimeout(90_000); await page.setViewportSize({ width: w, height: h }); await album(page);
     for (const [what, button, menu] of [["a song's More", '.tracks button[aria-label^="More for"]', '.song-sheet'], ["the page's More", '.pb-more > button', '.pb-menu'], ['the account', '.avatar-btn', '.account-menu']] as const) {
+      if (menu === '.account-menu') await page.evaluate(() => scrollTo(0, 0));   // (scrolled on, a phone's folded top has no account button)
       await page.locator(button).first().click(); await expect(page.locator(`${menu}:not(.m-ghost)`)).toBeVisible(); await still(page, `${menu}:not(.m-ghost)`);
       await film(page); await page.keyboard.press('Escape');
       await expect(page.locator(`${menu}:not(.m-ghost)`)).toHaveCount(0);   // (the page has answered: before that there is no copy to film)

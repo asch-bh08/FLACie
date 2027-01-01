@@ -339,8 +339,8 @@ test.describe.serial('listening scenes', () => {
     const f0 = await front();
     await page.getByTestId('hifi-flip-next').click();
     await expect.poll(front).not.toBe(f0);
-    const f1 = (await front())!;
-    await page.locator('[data-testid=hifi-crate] .sleeve.front').click();
+    // (read and pressed in one go: a 3 s song that ends in between moves the crate on)
+    const f1 = await page.locator('[data-testid=hifi-crate] .sleeve.front').evaluate((e: HTMLElement) => { const a = e.dataset.album!; e.click(); return a; });
     await expect(page.locator('.dock-meta small')).toHaveText(f1, { timeout: 5000 });
     expect(errors).toEqual([]);
   });

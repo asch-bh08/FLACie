@@ -393,11 +393,15 @@
     const box = document.createElement("div"); box.className = "np-soon"; box.setAttribute("aria-hidden", "true"); document.body.append(box);
     const n = box.getBoundingClientRect(), o = { duration: 560, easing: "cubic-bezier(.35, .05, .1, 1)", fill: "backwards" }, px = v => Math.max(0, v).toFixed(1) + "px";
     let to = null; try { const k = JSON.parse(localStorage.getItem(NP_AT) || "null"); if (k?.kind === npKind()) to = k; } catch { }
+    // a clip that grows is drawn by the page's own thread, and that is busy with the player just then: the sleeve stood still half way (5b8)
+    const up = on() && r.width > n.width * .6 && n.bottom - r.bottom < 40;
+    if (up) { box.classList.add("up"); const g = document.createElement("i"); box.append(g);
+      g.animate([{ transformOrigin: "0 0", transform: `translate(${r.left - n.left}px, ${r.top - n.top + 24}px) scaleX(${r.width / n.width})` }, { transformOrigin: "0 0", transform: "none" }], o); }
     if (cover && img && to) {
       const c = img.cloneNode(); c.removeAttribute("id"); c.className = ""; c.alt = ""; c.style.cssText = `left:${to.x - n.left}px;top:${to.y - n.top}px;width:${to.w}px;height:${to.h}px;border-radius:${to.round}`; box.append(c);
       if (on()) c.animate([{ transformOrigin: "0 0", transform: `translate(${cover.left - to.x}px, ${cover.top - to.y}px) scale(${cover.width / to.w})` }, { transformOrigin: "0 0", transform: "none" }], o);
     }
-    if (on() && r.width) box.animate([{ clipPath: `inset(${px(r.top - n.top)} ${px(n.right - r.right)} ${px(n.bottom - r.bottom)} ${px(r.left - n.left)} round 20px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], o);
+    if (on() && r.width && !up) box.animate([{ clipPath: `inset(${px(r.top - n.top)} ${px(n.right - r.right)} ${px(n.bottom - r.bottom)} ${px(r.left - n.left)} round 20px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], o);
     sleeve = { box, at: performance.now(), end: setTimeout(sleeveGone, 6000) };
   };
   const npLearn = () => setTimeout(() => {

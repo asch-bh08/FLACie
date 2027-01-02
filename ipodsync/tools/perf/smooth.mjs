@@ -4,6 +4,7 @@
 //   --try rules.json   ideas without a build each: {"no blur": "* { backdrop-filter: none !important }", ...}. Every entry is the --after build with those CSS rules added, and takes its turn beside it
 //   --port 8560      when another one runs already (8520 is the usual first port)
 //   --app <dir>      in the Windows app itself: <dir> is its published window program (IpodSync.Maui.exe); each build's server is put in beside it by turns, with its own data, profile and port. Its window opens on this PC's screen, 1400x900
+//   --busy 4         the page's own processor slowed down so many times, for a slower PC (late and longest then say what a weak one shows)
 //   --browser msedge: in Edge, whose engine (WebView2) the Windows app shows its pages in
 // The builds take turns, a browser each, never two at once. On a small PC a round also waits for a web test that runs, and the next web test for the round (1 Jan: beside one a round took twice as long); it stands back 4 s after each, or whoever waits never gets in. Local mock server only. About a minute for one build and one round, twice that on a busy PC.
 //   late      frames the screen should have had while something moved and did not get (the compositor's own count, "cc" in the trace)
@@ -93,6 +94,7 @@ async function build(which, i) {
     const app = APP && await openApp(), browser = app ? app.browser : await chromium.launch({ channel: arg('browser', 'chromium'), args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist'], ignoreDefaultArgs: ['--disable-gpu'] });
     try {
       const page = app ? app.page : await (await browser.newContext({ viewport: { width: W, height: H }, ...(FILM && !round && { recordVideo: { dir: path.join(FILM, which), size: { width: W, height: H } } }), ...(SMALL && { deviceScaleFactor: W < 600 ? 3 : 2, isMobile: true, hasTouch: true }) })).newPage(), cdp = await browser.newBrowserCDPSession(), filmed = Date.now(); page.setDefaultTimeout(15000);
+      if (arg('busy')) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +arg('busy') });
       if (TRY[which]) await page.addInitScript((css) => { const x = new CSSStyleSheet(); x.replaceSync(css); document.adoptedStyleSheets = [x]; }, TRY[which]);
       await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
       await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));

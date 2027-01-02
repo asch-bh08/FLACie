@@ -94,7 +94,7 @@ for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'PC', wi
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await page.waitForTimeout(2500);
     // the covered page can't be tabbed into
-    expect(await page.locator('main.content').evaluate((m) => (m as HTMLElement).inert)).toBe(true);
+    expect(await page.locator('main.content').evaluate((m) => [...m.querySelectorAll<HTMLElement>('a[href], button')].slice(0, 20).filter((b) => { b.focus(); return document.activeElement === b; }).length)).toBe(0);
     expect(await scan(page)).toEqual([]);
   });
 }

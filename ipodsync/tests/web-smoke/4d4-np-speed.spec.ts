@@ -42,6 +42,6 @@ for (const [name, w, h] of [['phone', 390, 844], ['computer', 1366, 768]] as con
   for (const p of Object.keys(took)) expect(middle(took[p]), p).toBeLessThan(400);
   expect(each).toBeLessThan(14);
   // the page behind it is not drawn while it is covered, and there again at once as the player closes
-  await expect(page.locator('main.content')).toHaveCSS('visibility', 'hidden');
-  await page.keyboard.press('Escape'); await expect(page.locator('main.content')).toHaveCSS('visibility', 'visible', { timeout: 1000 });
+  await expect(page.locator('main.content')).toHaveCSS('content-visibility', 'hidden');
+  await page.keyboard.press('Escape'); await expect(page.locator('main.content')).toHaveCSS('content-visibility', 'visible', { timeout: 1000 });
 });

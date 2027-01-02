@@ -84,7 +84,10 @@ window.flacie = (() => {
   }
   // the page behind the full-screen player is out of reach while it is covered: Tab and a screen reader stay in the player
   {
-    const cover = () => { const m = document.querySelector('main.content'), on = document.body.classList.contains('np-open'); if (m && m.inert !== on) m.inert = on; unseen(on); };
+    // (content-visibility takes it out of reach and keeps its styles and places as they were. inert and visibility are handed down to everything in it: the styles of a long
+    // page were worked out anew 0.8 s into the player's opening and again in the first picture of its closing, 5b8. Only a browser without it still gets those)
+    const keeps = CSS.supports('content-visibility', 'hidden');
+    const cover = () => { const m = document.querySelector('main.content'), on = document.body.classList.contains('np-open'); if (!keeps && m && m.inert !== on) m.inert = on; unseen(on); };
     // and it is not drawn while nobody can see it (4d4): every row of a long list was a picture of its own there, put together again for each frame of the player.
     // Only once the player has grown over it; back at once as it is pulled down or closes
     let hide = 0;
@@ -92,7 +95,10 @@ window.flacie = (() => {
       const r = document.documentElement;
       if (!on) { clearTimeout(hide); hide = 0; r.classList.remove('np-covers'); return; }
       if (hide || r.classList.contains('np-covers')) return;
-      hide = setTimeout(() => { hide = 0; if (!document.body.classList.contains('np-open')) return; if (r.classList.contains('np-growing')) unseen(true); else r.classList.add('np-covers'); }, 800);
+      hide = setTimeout(() => { hide = 0; if (!document.body.classList.contains('np-open')) return; if (r.classList.contains('np-growing')) { unseen(true); return; }
+        // as high as it was: nothing jumps when it comes back
+        const m = document.querySelector('main.content'); if (m) { const s = getComputedStyle(m); m.style.setProperty('--np-held', m.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) + 'px'); }
+        r.classList.add('np-covers'); }, 800);
     };
     const follow = () => { new MutationObserver(cover).observe(document.body, { attributes: true, attributeFilter: ['class'] }); cover(); };
     if (document.body) follow(); else document.addEventListener('DOMContentLoaded', follow);

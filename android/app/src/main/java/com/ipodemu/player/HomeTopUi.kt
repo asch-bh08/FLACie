@@ -81,6 +81,8 @@ private object HomeTopState {
     /** The week's listening in one line, under the greeting. */
     val week = mutableStateOf("")
     val weekFor = HomeKept("")
+    /** Whose picks [grid] holds: another account's are replaced at once, not after the half circle has turned. */
+    @Volatile var gridWho = ""
 }
 
 /** A song list worked out once, the first time it is asked for. */
@@ -497,7 +499,7 @@ private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists
     val stamp = listOf(shelves.size, System.identityHashCode(lib.songs()), playlists.size, moods.size, artists.size, HomeKept.who(app)).hashCode()
     androidx.compose.runtime.LaunchedEffect(stamp, deal) {
         if (stamp == HomeTopState.gridFor && deal == 0 && HomeTopState.grid.value.isNotEmpty()) return@LaunchedEffect
-        if (deal == 0 && HomeTopState.grid.value.isNotEmpty()) kotlinx.coroutines.delay(HomeKept.ARRIVED_MS)
+        if (deal == 0 && HomeTopState.gridWho == HomeKept.who(app) && HomeTopState.grid.value.isNotEmpty()) kotlinx.coroutines.delay(HomeKept.ARRIVED_MS)
         // (New picks is a press: it does not wait for anything else)
         val (g, arts) = withContext(if (deal == 0) HomeKept.lane else Dispatchers.Default) {
             try {
@@ -529,7 +531,7 @@ private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists
                 g to g.associate { t -> t.key to (t.artKey ?: try { t.songs().firstNotNullOfOrNull { it.artKey } } catch (_: Exception) { null }) }
             } catch (e: Exception) { android.util.Log.w("FLACie", "Home picks failed", e); emptyList<HomeTop.Tile>() to emptyMap() }
         }
-        HomeTopState.gridFor = stamp; HomeTopState.grid.value = g; HomeTopState.arts.value = arts
+        HomeTopState.gridFor = stamp; HomeTopState.gridWho = HomeKept.who(app); HomeTopState.grid.value = g; HomeTopState.arts.value = arts
     }
     val grid by HomeTopState.grid
     if (grid.isEmpty()) return

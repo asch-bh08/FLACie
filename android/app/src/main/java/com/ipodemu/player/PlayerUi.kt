@@ -1166,7 +1166,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
         val who = HomeKept.who(app); val songs = lib.songs()
         fun keys() = listOf(lib.loaded, online, webThere, hour, recentsKey, app.userData.rev, com.ipodemu.library.TasteData.hits.size, com.ipodemu.library.TasteData.jf.size)
         if (home != null && HomeCache.made.fits(who, songs, keys(), System.currentTimeMillis())) return@LaunchedEffect
-        if (home != null) delay(HomeKept.ARRIVED_MS)
+        if (home != null) delay(if (HomeCache.made.any(who)) HomeKept.ARRIVED_MS else 300)
         val from = keys()
         val d = kotlinx.coroutines.withContext(HomeKept.lane) {
             try { com.ipodemu.Boot.span("HomeShelves.build") { HomeData(com.ipodemu.library.HomeShelves.build(lib, app.userData, System.currentTimeMillis(), com.ipodemu.library.TasteData.jf, com.ipodemu.library.TasteData.hits), com.ipodemu.library.HomeShelves.moodsAvailable(lib)) } } catch (e: Exception) { android.util.Log.w("FLACie", "Home shelves failed", e); null }

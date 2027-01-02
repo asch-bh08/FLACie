@@ -54,7 +54,7 @@ object HungTest {
         val report = task.project.layout.buildDirectory.file("hung-test.txt").get().asFile
         task.addTestListener(object : TestListener {
             override fun beforeSuite(suite: TestDescriptor) {}
-            override fun afterSuite(suite: TestDescriptor, result: TestResult) {}
+            override fun afterSuite(suite: TestDescriptor, result: TestResult) { if (suite.parent == null) clock.shutdownNow() }
             override fun beforeTest(test: TestDescriptor) { val n = "${test.className} > ${test.name}"; running[n] = clock.schedule({ stop(n, report) }, MINUTES, TimeUnit.MINUTES) }
             override fun afterTest(test: TestDescriptor, result: TestResult) { running.remove("${test.className} > ${test.name}")?.cancel(false) }
         })

@@ -12,7 +12,7 @@
             <div class="dab-move">
                 <div class="dab-top">
                     <StationPictureView @key="s.Id" Name="@s.Name" Logo="@s.Logo" />
-                    <div class="dab-name"><canvas class="dab-big" aria-hidden="true" data-text="@LiveRadio.ShortName(s.Name)"></canvas><b class="dab-words">@s.Name</b></div>
+                    <div class="dab-name"><b class="dab-words">@s.Name</b></div>
                 </div>
                 @if (info && Facts.Count > 0)
                 {

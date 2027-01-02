@@ -1,8 +1,5 @@
 package com.ipodemu.player
 
-import android.graphics.Bitmap
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,13 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -77,35 +71,6 @@ internal object DabKnown {
 
 private val Amber = Color(0xFFFFB35C)
 private val AmberPale = Color(0xFFFFD6A3)
-
-/** The dots lit for [text] in a grid [rows] high: (wide, lit). */
-private fun dots(text: String, rows: Int, size: Float): Pair<Int, BooleanArray> {
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; typeface = Typeface.DEFAULT_BOLD; color = android.graphics.Color.WHITE }
-    val w = kotlin.math.ceil(p.measureText(text)).toInt() + 2
-    val b = Bitmap.createBitmap(w, rows, Bitmap.Config.ARGB_8888)
-    android.graphics.Canvas(b).drawText(text, 1f, rows / 2f + 1 - (p.ascent() + p.descent()) / 2, p)
-    val px = IntArray(w * rows); b.getPixels(px, 0, w, 0, 0, w, rows); b.recycle()
-    return w to BooleanArray(px.size) { (px[it] ushr 24) > 105 }
-}
-
-/** [text]'s dots, [cols] columns of them, [step] apart: made once for a size, then only drawn. */
-private fun Modifier.dotGrid(wide: Int, lit: BooleanArray, rows: Int, step: Dp, cols: Int) = drawWithCache {
-    val s = step.toPx(); val on = Path(); val off = Path()
-    for (r in 0 until rows) for (q in 0 until cols) {
-        val to = if (q < wide && lit[r * wide + q]) on else off
-        to.addRect(androidx.compose.ui.geometry.Rect(Offset(q * s + s * .12f, r * s + s * .12f), Size(s * .76f, s * .76f)))
-    }
-    onDrawBehind { drawPath(off, Amber.copy(alpha = .08f)); drawPath(on, Amber) }
-}
-
-/** The name in letters of dots; too long for dots that can still be read, in words, on two lines if need be. */
-@Composable
-private fun DotName(name: String, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.semantics { contentDescription = name }) {
-    val step = 3.dp; val cols = (maxWidth / step).toInt()
-    val made = remember(name, cols) { (19 downTo 12).asSequence().map { dots(name, 20, it.toFloat()) }.firstOrNull { it.first <= cols } }
-    if (made == null) KitTxt(name, KitStyle.BODY, ipod = 22f, color = AmberPale, weight = FontWeight.Bold, maxLines = 4)
-    else Box(Modifier.width(step * cols).height(step * 20).dotGrid(made.first, made.second, 20, step, cols))
-}
 
 /** The line under the name, whole and in plain letters (5c0): what it is small above the song. */
 @Composable
@@ -179,7 +144,7 @@ internal fun DabDial(stops: List<DialStop>, on: String?, start: String?, playing
                 Column(Modifier.graphicsLayer { translationX = give.px }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 12.dp else 16.dp)) {
                         StationPictureBox(s.name, Modifier.width(if (narrow) 62.dp else 92.dp), logo = s.logo, corner = 10.dp)
-                        DotName(com.ipodemu.playback.CarText.station(s.name), Modifier.weight(1f))
+                        Box(Modifier.weight(1f)) { KitTxt(com.ipodemu.playback.CarText.station(s.name), KitStyle.BODY, ipod = 22f, color = AmberPale, weight = FontWeight.Bold, maxLines = 4) }   // (plain letters, as on the web: the dots were hard to read, 5c0)
                     }
                     if (info && facts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         for ((k, v) in facts) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

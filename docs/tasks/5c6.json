@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "One box behind logo and words, in Now Playing and in lists",
-   "web": null,
+   "web": "2 Jan: one box in the list and on Now Playing, 390 and 1440, pictures of 5c7-stream-label",
    "phone": "2 Jan: Now Playing's label is one box round logo and words; the lists' label seen on the phone pictures of the trial build"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "2 Jan: fit check 0 new; labels whole at 320, 390 and 1440",
    "phone": "2 Jan: FitLintTest; label whole at phone size"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "2 Jan: list and Now Playing pictures looked at",
    "phone": "2 Jan: Now Playing picture of the release build looked at"
   }
  ]

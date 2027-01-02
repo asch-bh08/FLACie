@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "In lists only Streaming, without Hi-Res",
-   "web": null,
+   "web": "2 Jan: 5c7-stream-label passed, the list says Streaming alone",
    "phone": null
   },
   {
    "name": "In Now Playing the codec and kbps really sent",
-   "web": null,
+   "web": "2 Jan: 5c7-stream-label passed, Streaming WAV 64 kbps as really sent",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "2 Jan: 320, 390 and 1440 wide, whole",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "2 Jan: pictures of the release's code looked at (the live test account has no stream service)",
    "phone": null
   }
  ]

@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "The DAB display's running text is in a clear, readable letter",
-   "web": null,
+   "web": "2 Jan, live: station, running text and INFO in plain amber letters at 1900 and 390",
    "phone": "2 Jan: emulator picture of Radio on the release build: station, running text and INFO in plain amber letters"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "2 Jan, live at 390 and 1900; fit check 0 new problems at every width",
    "phone": "2 Jan: Dab tests and FitLintTest passed; the radio picture at phone size has no cut-off text"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "2 Jan, looked at live",
    "phone": "2 Jan: radio picture of the release build looked at"
   }
  ]

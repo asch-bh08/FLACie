@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "Each preset key shows its station's whole name",
-   "web": null,
+   "web": "2 Jan, live: every key names its station whole at 1900 and 390; 5c1-preset-names passed",
    "phone": "2 Jan: all six keys show the whole name on the picture; the preset key test for a long name passed"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "2 Jan: fit check 0 new; 5c1-preset-names",
    "phone": "2 Jan: preset key test at big text, FitLintTest"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "2 Jan, looked at live",
    "phone": "2 Jan: radio picture of the release build looked at"
   }
  ]

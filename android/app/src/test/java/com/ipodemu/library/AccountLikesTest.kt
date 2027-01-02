@@ -34,7 +34,8 @@ class AccountLikesTest {
         .put("favorites", JSONArray().also { a -> n.forEach { a.put(JSONObject().put("p", song(it)).put("t", "Song $it").put("a", "Artist").put("w", 10L + it)) } }).toString()
     private fun likes() = app.userData.favorites.toList().map { app.userData.meta[it]?.first }.toSet()
     private fun saved(u: String) = JSONObject(server.profiles[u] ?: "{}").optJSONArray("favorites")?.let { a -> List(a.length()) { a.getJSONObject(it).getString("t") } }.orEmpty().toSet()
-    private fun signIn(u: String) { app.account.signInWithPassword(server.url, u, "p"); until { app.account.status == "Synced" || app.account.status.orEmpty().startsWith("Synced,") } }
+    /** (until it is [u] who is in: "Synced" alone may still be the account's before) */
+    private fun signIn(u: String) { app.account.signInWithPassword(server.url, u, "p"); until { app.prefs.accountUserId == u && (app.account.status == "Synced" || app.account.status.orEmpty().startsWith("Synced,")) } }
 
     @Test fun aSyncStillUnderWayAtSignOutBringsNothingIntoTheNextAccount() {
         server.profiles["one"] = profile(1); server.profiles["two"] = profile(2)

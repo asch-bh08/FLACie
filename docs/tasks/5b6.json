@@ -2,22 +2,22 @@
  "parts": [
   {
    "name": "The web has the cover behind Home too, also under a radio song without a picture",
-   "web": null,
-   "phone": null
+   "web": "5b6-home-cover-radio.spec.ts; seen at 1900, 1366 and 390 wide",
+   "phone": "none: the phone had it already"
   },
   {
    "name": "Calmer than it was, words easy to read",
-   "web": null,
+   "web": "3z7-home-cover.spec.ts at five sizes, pictures at 1900, 1366 and 390 wide",
    "phone": null
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "3z7-home-cover.spec.ts: 320 to 2560 wide",
    "phone": null
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "pictures at 1900, 1366 and 390 wide",
    "phone": null
   }
  ]

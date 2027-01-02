@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **5c1** [DONE: by a3, website 2 Jan 14:10; phone in the next beta] (owner, 01 Jan ~12:54): So: The DAB radio's six presets show the station's name under each, not only a number; whole names, never cut. Web and phone. Pictures: docs/private/asks-2027-01-01/4
 - [x] **5c0** [DONE: by a3, website 2 Jan 14:10; phone in the next beta] (owner, 01 Jan ~12:54): So: The DAB radio's display: the blocky running text (On air now) is ugly and hard to read: a nicer, readable one. Web and phone. Pictures: docs/private/asks-2027-01-01/3, 8
 - [x] **5b9** [DONE: by a3, website 2 Jan 14:10; phone in the next beta] (owner, 01 Jan ~12:54): So: Now Playing on a station, Simple view: take out the little red moving meter between the name and the buttons; not asked for. Web and phone. Pictures: docs/private/asks-2027-01-01/2, 8
 - [x] **5b6** [DONE: by a3, Web live 1 Jan 23:16 (e0f33316f) and 197a02c33; the phone's calmer background is in the next beta] (owner, 01 Jan ~12:54): So: Home's background: the web gets the cover art behind it as on the phone; on both it is calmer than the phone's today, which is too vivid and stands out too much for a background. Pictures: docs/private/asks-2027-01-01/1

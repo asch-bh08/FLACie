@@ -158,7 +158,7 @@ async function main() {
     key('KEYCODE_BACK'); await waitUi((v) => v.some((x) => /EditText/.test(x.cls)), 8000, 700); for (let i = 0; i < 25 && !(dump() ?? []).some((x) => /EditText/.test(x.cls)); i++) { drag(60, 700, 60, 1700); await sleep(500); }
     const x = (dump() ?? []).find((q) => /EditText/.test(q.cls)); if (x) { tapNode(x); await sleep(500); key('KEYCODE_MOVE_END'); key('KEYCODE_DEL '.repeat(12)); await sleep(800); key('KEYCODE_BACK'); await sleep(1500); } }
   await tapWord(/^DAB radio$/); await sleep(1500);
-  y = airY(); drag(380, y, 700, y); await sleep(4500); const c = nowName();
+  y = airY(); drag(380, y, 700, y); await sleep(4500); const c = nowName() || hear().title;   // (a station past the sixth has no key to be lit: its name is the one the phone says it plays)
   // Home again: the station that is on is in the middle, and one tap on it stops it
   check('Back goes Home', await toHome()); await sleep(1500); pic('6-home-on-air'); ui = await radio();
   check('Radio has the station on air in its middle', !!c && (big(ui)?.desc ?? '') === `Stop ${c}`, `${big(ui)?.desc} / ${c}`); pic('6-home-radio');

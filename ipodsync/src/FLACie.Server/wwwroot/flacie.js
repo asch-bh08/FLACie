@@ -5342,40 +5342,9 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   new MutationObserver(look).observe(root, { childList: true, subtree: true }); look();
 })();
 
-// The station dial (4l9, 4w1; DabDial.razor): the name in dots of light, and a swipe over the display that says which station it
+// The station dial (4l9, 4w1; DabDial.razor): a swipe over the display that says which station it
 // would be and changes to it on release only. Only transform and opacity move.
 (() => {
-  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
-  // the dots that are lit for [text] in a grid [rows] high
-  function bits(text, rows, size) {
-    const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }), font = `700 ${size}px Archivo,Arial,sans-serif`;
-    x.font = font; const w = Math.ceil(x.measureText(text).width) + 2; c.width = w; c.height = rows;
-    x.font = font; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(text, 1, rows / 2 + 1);
-    const d = x.getImageData(0, 0, w, rows).data;
-    return { w, on: (q, r) => q >= 0 && q < w && d[(r * w + q) * 4 + 3] > 105 };
-  }
-  function paint(c, b, rows, step, cols) {
-    const k = devicePixelRatio || 1, w = cols * step, h = rows * step;
-    c.width = Math.round(w * k); c.height = Math.round(h * k); c.style.width = w + "px"; c.style.height = h + "px";
-    const x = c.getContext("2d"); x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = getComputedStyle(c).color;
-    for (const lit of [0, 1]) {
-      x.globalAlpha = lit ? 1 : .08; x.beginPath();
-      for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) if (!!b.on(q, r) === !!lit) x.rect(q * step + .3, r * step + .3, step * .76, step * .76);
-      x.fill();
-    }
-  }
-  function words(el) {
-    const name = el.querySelector(".dab-big");
-    if (name) {
-      const box = name.parentElement, wide = box.clientWidth, key = name.dataset.text + "|" + wide;
-      if (wide && name._key !== key) {
-        name._key = key; const n = Math.floor(wide / 3); let size = 19, b;
-        do b = bits(name.dataset.text, 20, size--); while (b.w > n && size >= 12);
-        // too long for letters of dots that can still be read: in words, on two lines if need be
-        box.classList.toggle("plain", b.w > n); if (b.w <= n) paint(name, b, 20, 3, n);
-      }
-    }
-  }
   function bind(el) {
     const d = el._dab = {};
     const move = () => el.querySelector(".dab-move"), say = () => el.querySelector(".dab-say");
@@ -5400,13 +5369,11 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
       const go = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!go || e.target !== el) return;
       e.preventDefault(); e.stopPropagation(); d.net.invokeMethodAsync("Step", go).catch(() => { });
     });
-    d.size = new ResizeObserver(() => words(el)); d.size.observe(el);
-    document.fonts?.ready.then(() => { for (const x of el.querySelectorAll(".dab-big")) x._key = null; words(el); });
   }
-  window.flacie.dab = (el, net) => { if (!el || !el.isConnected) return; if (!el._dab) bind(el); el._dab.net = net; words(el); };
+  window.flacie.dab = (el, net) => { if (!el || !el.isConnected) return; if (!el._dab) bind(el); el._dab.net = net; };
   // a question over everything (4l9): the browser's own dialog; Escape or a press beside it is no
   window.flacie.askOver = (d) => { if (!d || d.open) return; d.addEventListener("click", (e) => { if (e.target !== d) return; const b = d.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) d.close(); }); d.addEventListener("keydown", (e) => { if (e.key === "Escape") e.stopPropagation(); }); d.showModal(); };
-  window.flacie.dabGone = (el) => { if (el && el._dab) { el._dab.size.disconnect(); el._dab = null; } };
+  window.flacie.dabGone = (el) => { if (el && el._dab) el._dab = null; };
 })();
 
 // 4x6/4n0, the folding header of a playlist, a made list and an album (fold.css): <flacie-fold> in the header moves the name, Play and More into the header's foot

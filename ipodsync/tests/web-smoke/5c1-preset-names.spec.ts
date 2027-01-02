@@ -32,6 +32,7 @@ for (const [w, h] of [[320, 700], [390, 844], [1440, 900]] as const)
   test(`whole preset names, and no meter in Simple (${w}x${h})`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h }); await signIn(page); await page.goto('/radio');
     const keys = page.locator('.radio-tune .dab-key'); await expect(keys.nth(2)).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(1500);
+    await expect(page.locator('.radio-tune .dab-words'), 'the display says the station in plain letters, as the phone does (5c0)').toBeVisible(); expect(await page.locator('.radio-tune .dab-name canvas').count()).toBe(0);
     expect(await wrong(page, '.radio-tune'), 'the library\'s own names').toEqual([]);
     await page.evaluate((l) => document.querySelectorAll('.radio-tune .dab-key > span:last-child').forEach((e, i) => { if (l[i]) e.firstChild!.nodeValue = l[i]; }), LONG);
     await expect(keys.first()).toContainText(LONG[0]);

@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 9.0.x }
       - run: echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
       - uses: actions/setup-node@v4
@@ -96,7 +96,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 9.0.x }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
@@ -133,7 +133,7 @@ jobs:
       matrix: { station: ["KISS DANCE", "KISSTORY"] }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 9.0.x }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }

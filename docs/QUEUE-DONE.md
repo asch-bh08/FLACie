@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **5c6** [DONE: by a3, website 2 Jan 14:10; phone in the next beta] (owner, 01 Jan ~12:55): So: The source and format label gets a box again, a nice one: one background behind logo and words together, in FLACie's own style, in Now Playing and in song lists, web and phone. Replaces the boxless look of 5a8 and 5b0. Pictures: docs/private/asks-2027-01-01/12, 15
 - [x] **5c1** [DONE: by a3, website 2 Jan 14:10; phone in the next beta] (owner, 01 Jan ~12:54): So: The DAB radio's six presets show the station's name under each, not only a number; whole names, never cut. Web and phone. Pictures: docs/private/asks-2027-01-01/4
 - [x] **5c0** [DONE: by a3, website 2 Jan 14:10; phone in the next beta] (owner, 01 Jan ~12:54): So: The DAB radio's display: the blocky running text (On air now) is ugly and hard to read: a nicer, readable one. Web and phone. Pictures: docs/private/asks-2027-01-01/3, 8
 - [x] **5b9** [DONE: by a3, website 2 Jan 14:10; phone in the next beta] (owner, 01 Jan ~12:54): So: Now Playing on a station, Simple view: take out the little red moving meter between the name and the buttons; not asked for. Web and phone. Pictures: docs/private/asks-2027-01-01/2, 8

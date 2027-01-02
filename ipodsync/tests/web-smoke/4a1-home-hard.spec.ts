@@ -103,7 +103,7 @@ for (const how of ['fail', 'late'] as const)
     if (how === 'late') { await page.waitForTimeout(7000); expect(Math.abs(await page.locator('.home-tri').evaluate((e) => e.getBoundingClientRect().height) - h)).toBeLessThan(3); }
   });
 
-test('a song is dealt once, never as a quick pick and a random song at the same time; the half circle stands in the middle of its column', async ({ page }) => {
+test('a song is dealt once, never as a quick pick and a random song at the same time; the half circle has its buttons close under it', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 950 }); await open(page); await expect(page.locator('.htri-tile:visible').first()).toBeVisible();
   for (let i = 0; i < 12; i++) {
     const songs = await page.locator('.htri-tile[data-warm]').evaluateAll((l) => l.map((e) => e.getAttribute('data-warm')).filter(Boolean));
@@ -112,7 +112,7 @@ test('a song is dealt once, never as a quick pick and a random song at the same 
   }
   const room = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { over: b('.odial-stage').top - b('.htri-tabs').bottom, under: b('.htri-acts').top - b('.odial-stage').bottom };   // (4i0: its buttons stand on the columns' last line, it is in the middle of what is left)
     });
-  expect(room.over).toBeGreaterThanOrEqual(0); expect(room.under).toBeGreaterThanOrEqual(-1); expect(Math.abs(room.over - room.under), JSON.stringify(room)).toBeLessThan(24);
+  expect(room.over).toBeGreaterThanOrEqual(0); expect(room.under).toBeGreaterThanOrEqual(-1); expect(room.under, JSON.stringify(room)).toBeLessThan(24);   // (5b4: the buttons stand close under it, the room left over is above)
 });
 
 test('a random pick: one click shows it and plays nothing, a double click plays it', async ({ page }) => {

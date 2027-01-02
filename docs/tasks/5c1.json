@@ -3,17 +3,17 @@
   {
    "name": "Each preset key shows its station's whole name",
    "web": null,
-   "phone": null
+   "phone": "2 Jan: all six keys show the whole name on the picture; the preset key test for a long name passed"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": null,
-   "phone": null
+   "phone": "2 Jan: preset key test at big text, FitLintTest"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": null,
-   "phone": null
+   "phone": "2 Jan: radio picture of the release build looked at"
   }
  ]
 }

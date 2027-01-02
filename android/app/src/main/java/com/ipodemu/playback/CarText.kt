@@ -29,7 +29,14 @@ object CarText {
     private val dashAround = Regex("""\s[-–]\s""")
     private val spaces = Regex("\\s+")
 
-    fun station(name: String): String {
+    // (kept per name: Home's half circle asks for every station near you at each redraw, and each was three regexes on the main thread: 5d2)
+    private val shorts = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val sames = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private inline fun java.util.concurrent.ConcurrentHashMap<String, String>.kept(name: String, make: () -> String): String =
+        this[name] ?: make().also { if (size >= 5000) clear(); this[name] = it }
+
+    fun station(name: String): String = shorts.kept(name) { shorten(name) }
+    private fun shorten(name: String): String {
         // "(EU)", "[128kbps MP3]" and a closing "320k AAC" are for the stream, not the listener
         val n = streamWords.replace(brackets.replace(name, ""), "").trim().ifEmpty { name.trim() }
         val bar = n.indexOf(" | ")
@@ -51,7 +58,8 @@ object CarText {
         "comedy", "kids", "christmas", "smooth jazz", "classic rock", "hard rock", "soundtrack", "anime", "k-pop", "kpop", "bollywood", "afrobeats", "dubstep")
 
     /** What two entries of one station have in common ("KISS DANCE UK: The biggest..." and "KISS DANCE (UK)"), so it stands in a list once (4z2; the web's LiveRadio.SameName). */
-    fun sameName(name: String): String = station(name).lowercase().split(notWord).filter { it.isNotEmpty() && it != "uk" && it != "the" }.joinToString("").ifEmpty { name.trim().lowercase() }
+    fun sameName(name: String): String = sames.kept(name) { same(name) }
+    private fun same(name: String): String = station(name).lowercase().split(notWord).filter { it.isNotEmpty() && it != "uk" && it != "the" }.joinToString("").ifEmpty { name.trim().lowercase() }
     private val notWord = Regex("[^\\p{L}\\p{N}]+")
 
     /** The first of a station's tags that is a kind of music, in English; the directory's others ("bailable", "1930") say nothing (4z2). */

@@ -491,12 +491,15 @@ internal object HomePicks {
 private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists: List<Pair<String, String?>>, playlists: List<UserPlaylist>) {
     val app = LocalApp.current
     val lib = app.library
-    val libRev = LocalLibRev.current
+    @Suppress("UNUSED_EXPRESSION") LocalLibRev.current   // (looks again when the library moves)
     var deal by remember { mutableStateOf(0) }
-    val stamp = listOf(shelves.size, lib.tracks.size, playlists.size, moods.size, artists.size, libRev).hashCode()
+    // (the very list of songs, not each tick of a download; the artists came in empty at every return, so the picks were dealt twice each time: 5d2)
+    val stamp = listOf(shelves.size, System.identityHashCode(lib.songs()), playlists.size, moods.size, artists.size, HomeKept.who(app)).hashCode()
     androidx.compose.runtime.LaunchedEffect(stamp, deal) {
         if (stamp == HomeTopState.gridFor && deal == 0 && HomeTopState.grid.value.isNotEmpty()) return@LaunchedEffect
-        val (g, arts) = withContext(Dispatchers.Default) {
+        if (deal == 0 && HomeTopState.grid.value.isNotEmpty()) kotlinx.coroutines.delay(HomeKept.ARRIVED_MS)
+        // (New picks is a press: it does not wait for anything else)
+        val (g, arts) = withContext(if (deal == 0) HomeKept.lane else Dispatchers.Default) {
             try {
                 val songs = lib.songs()
                 val by = lib.byPath()

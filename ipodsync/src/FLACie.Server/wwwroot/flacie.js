@@ -3153,7 +3153,8 @@ window.flacie = (() => {
       const btn = [...document.querySelectorAll('.ls-dj, .bar-dj')].find((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; });
       if (!btn) return;
       // (its size without the opening spring: offsetWidth, not the box read mid-animation)
-      const b = btn.getBoundingClientRect(), w = pop.offsetWidth, m = 16;
+      // (the button's place at rest too: pressed in it is smaller, and the panel moved 9 px once it was let go, 5d2)
+      const r = btn.getBoundingClientRect(), bh = btn.offsetHeight, mid = r.top + r.height / 2, b = { left: r.left, width: r.width, height: bh, top: mid - bh / 2, bottom: mid + bh / 2 }, w = pop.offsetWidth, m = 16;
       pop.style.left = Math.max(m, Math.min(innerWidth - w - m, b.left + b.width / 2 - w / 2)) + 'px';
       pop.style.right = 'auto';
       // its button at the top of a low window (a phone on its side): it opens under it (3r5)
@@ -4237,7 +4238,7 @@ addEventListener("dragstart", (e) => {
       const op = Math.max(0, Math.min(1, (VIS - Math.abs(o)) / .3));   // (the ones at the ends fade as they turn away)
       el.style.transform = `translate(${(d.cx + d.rx * bend(Math.sin(a)) - d.cd / 2).toFixed(1)}px,${(d.cy - d.ry * bend(Math.cos(a)) + far * d.cd * .7 - d.cd / 2).toFixed(1)}px) scale(${(1 - Math.min(1, far) * .3).toFixed(3)})`;
       el.style.opacity = op.toFixed(3); el.style.zIndex = String(30 - Math.round(f * 10));
-      el.style.visibility = op < .03 ? "hidden" : "visible"; el.tabIndex = op < .5 ? -1 : 0;
+      el.style.visibility = op < .03 ? "hidden" : ""; /* (never "visible": the live Home waits hidden behind its copy, and its covers showed through, doubled, 5b7) */ el.tabIndex = op < .5 ? -1 : 0;
     });
   }
   const idx = (d) => ((Math.round(d.p) % d.n) + d.n) % d.n;

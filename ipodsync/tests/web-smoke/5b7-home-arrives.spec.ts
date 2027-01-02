@@ -29,11 +29,13 @@ test('Home comes back as Home from the first picture, and its dial turns on to t
   await expect(page.locator('.app')).not.toHaveClass(/at-home/); line.lag = 120;
   await page.evaluate(() => { const w = window as any; w.__r = []; const look = () => {
     const copy = !!document.querySelector('main.kept-page'), d = [...document.querySelectorAll('.htri-spin')].find((e) => !!e.closest('main.kept-page') === copy), a = d?.getAnimations().find((x) => /mv-dial/.test((x as CSSAnimation).animationName));
-    w.__r.push({ t: performance.now(), copy, home: !!d, mark: document.querySelector('.app')!.classList.contains('at-home'), at: a ? Number(a.currentTime) : null }); requestAnimationFrame(look); }; look(); });
+    const through = copy ? [...document.querySelectorAll('main.content:not(.kept-page) .odial-item')].filter((e) => getComputedStyle(e).visibility === 'visible').length : 0;
+    w.__r.push({ t: performance.now(), copy, through, home: !!d, mark: document.querySelector('.app')!.classList.contains('at-home'), at: a ? Number(a.currentTime) : null }); requestAnimationFrame(look); }; look(); });
   await page.locator('a[href="/"]:visible').first().click(); await page.waitForTimeout(3500);
-  const r: { t: number; copy: boolean; home: boolean; mark: boolean; at: number | null }[] = await page.evaluate(() => (window as any).__r);
+  const r: { t: number; copy: boolean; through: number; home: boolean; mark: boolean; at: number | null }[] = await page.evaluate(() => (window as any).__r);
   const kept = r.filter((x) => x.copy && x.home), to = r.findIndex((x, i) => i > 0 && r[i - 1].copy && r[i - 1].home && !x.copy);
   expect(kept.length, 'the kept copy of Home stood there').toBeGreaterThan(3); expect(kept.filter((x) => !x.mark), 'with the side menu above its cover').toHaveLength(0); expect(to, 'and the live page took over').toBeGreaterThan(0);
+  expect(Math.max(...r.map((x) => x.through)), 'the live dial waits unseen: its covers showed through, every one double').toBe(0);
   const a = r[to - 1], b = r[to]; console.log(JSON.stringify({ a, b }));
   if (a.at !== null && a.at < 1100) { expect(b.at, 'the live dial is still turning').not.toBeNull(); expect(Math.abs(b.at! - a.at - (b.t - a.t)), 'from where the copy had come to').toBeLessThan(80); }
   await expect(page.locator('.app')).toHaveClass(/at-home/);

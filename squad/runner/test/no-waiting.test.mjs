@@ -8,3 +8,9 @@ test('plain waiting is turned down, anything else runs', () => {
   assert.equal(waiting('sleep 600', true), ''); assert.equal(waiting('gh run watch 5', true), '');
   assert.equal(waiting(undefined), '');
 });
+
+test('a quick check of several specs belongs in the background, one may be waited for', () => {
+  for (const c of ['node squad/test/check.mjs --here 1a 2b', 'cd x; node squad/test/check.mjs 1a 2b --here --say > out.txt 2>&1']) assert.match(waiting(c), /background/, c);
+  for (const c of ['node squad/test/check.mjs --here 1a', 'node squad/test/check.mjs --why 12 13', 'node squad/test/check.mjs --here 1a | tail -5 ; ls a b', 'grep -n "check.mjs --here 1a 2b" f']) assert.equal(waiting(c), '', c);
+  assert.equal(waiting('node squad/test/check.mjs --here 1a 2b', true), '');
+});

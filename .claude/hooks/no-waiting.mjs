@@ -10,6 +10,9 @@ export function waiting(command, background = false) {
   const loop = /(?:^|[;&|\n(])\s*(?:for|while|until)\b[\s\S]*\bdo\b[\s\S]*\bsleep\s+\d/i.test(c), all = secs.reduce((a, b) => a + b, 0);
   // (27 Dec, 4b9: 68 min of a day went into six runs at GitHub watched in the foreground)
   if (/(?:^|[;&|\n(])\s*(?:timeout\s+\S+\s+)?gh\s+run\s+watch\b/.test(c)) return 'No watching a run in the foreground. Start gh run watch with run_in_background: you are told when it ends. Build the next part now, then read it with check.mjs --why.';
+  // (2 Jan, 4b9: 48 min of a day, 28 quick checks sat out in the foreground; one spec is short enough)
+  const here = /(?:^|[;&|\n(])\s*(?:timeout\s+\S+\s+)?node\s+\S*check\.mjs\s([^;&|\n>]*)/.exec(c)?.[1].split(/\s+/).filter(Boolean) ?? [];
+  if (here.includes('--here') && here.filter((a) => !a.startsWith('--')).length > 1) return 'Several specs take minutes. Start check.mjs --here with run_in_background, its output to a file: you are told when it ends. Build or read the next part now.';
   if (!secs.length || (all < 20 && !loop) || (loop && all < 5)) return '';
   return `No plain waiting (${loop ? 'a loop that sleeps' : `${all} s of sleep`}). Start the slow thing with run_in_background (or --no-wait): you are told when it ends. Build the next part now, and look once.`;
 }

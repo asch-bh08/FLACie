@@ -3,17 +3,17 @@
   {
    "name": "The DAB display's running text is in a clear, readable letter",
    "web": null,
-   "phone": null
+   "phone": "2 Jan: emulator picture of Radio on the release build: station, running text and INFO in plain amber letters"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": null,
-   "phone": null
+   "phone": "2 Jan: Dab tests and FitLintTest passed; the radio picture at phone size has no cut-off text"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": null,
-   "phone": null
+   "phone": "2 Jan: radio picture of the release build looked at"
   }
  ]
 }

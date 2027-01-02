@@ -3,17 +3,17 @@
   {
    "name": "One box behind logo and words, in Now Playing and in lists",
    "web": null,
-   "phone": null
+   "phone": "2 Jan: Now Playing's label is one box round logo and words; the lists' label seen on the phone pictures of the trial build"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": null,
-   "phone": null
+   "phone": "2 Jan: FitLintTest; label whole at phone size"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": null,
-   "phone": null
+   "phone": "2 Jan: Now Playing picture of the release build looked at"
   }
  ]
 }

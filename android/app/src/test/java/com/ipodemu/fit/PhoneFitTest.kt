@@ -112,6 +112,14 @@ class PhoneFitTest {
     // every button pressed, with nothing answering: which frame shows the press, which frame shows what it does (4u1). At one and a half points per dp: a frame is read in a moment
     @Test fun presses() { org.junit.Assume.assumeTrue(pressAsked != null); walk("presses", "w360dp-h780dp-hdpi", presses = true) }
     @Test fun pressesQuiet() { org.junit.Assume.assumeTrue(pressAsked != null); walk("presses-quiet", "w360dp-h780dp-hdpi", quiet = true, presses = true) }
+    // the DJ's own screens (4q8, part 5), on a phone that has a DJ: without an account and FLACie Web the panel is one line saying so, and that was all the pop-ups above saw
+    // of it. What it says after a press of the mic, the talk box of the player, why it wants the microphone, and the panel from its first row to its last
+    @Test fun djSmall() { walk("dj-small-320x640", "w320dp-h640dp-xhdpi", dj = true) }
+    @Test fun djSmallestBiggest() { walk("dj-smallest-320x569-2x", "w320dp-h569dp-360dpi", font = 2f, dj = true) }
+    @Test fun djS22BigText() { walk("dj-S22-big-text", "w360dp-h780dp-xxhdpi", font = 1.3f, dj = true) }
+    @Test fun djLandscape() { walk("dj-side-780x360", "w780dp-h360dp-land-xxhdpi", dj = true) }
+    @Test fun djFoldOpen() { walk("dj-Fold-open-750x832", "w750dp-h832dp-xxhdpi", dj = true) }
+    @Test fun djTabletSide() { walk("dj-tablet-side-1280x800", "w1280dp-h800dp-land-xhdpi", dj = true) }
     @Test fun everyWidth() {
         val all = LinkedHashMap<String, MutableList<Int>>()
         for (w in 300..1000 step 50) for (p in walk("w$w", "w${w}dp-h780dp-xxhdpi", gate = false)) all.getOrPut(p) { ArrayList() } += w
@@ -144,7 +152,7 @@ class PhoneFitTest {
     private fun pops(size: String, qualifiers: String, font: Float = 1f) { walk(size, qualifiers, font, pops = true) }
 
     /** Every menu and pop-up over its page: opened, looked at, scrolled on to its last row. */
-    private fun walkPops(size: String, app: App, songs: List<Track>, listId: String, online: com.ipodemu.library.WebCatalog.Song, offSize: MutableList<String>): List<String> {
+    private fun walkPops(size: String, app: App, songs: List<Track>, listId: String, online: com.ipodemu.library.WebCatalog.Song, offSize: MutableList<String>, only: Set<String>? = null): List<String> {
         val nav = FitHooks.nav ?: error("no nav")
         val t = songs[2]
         val d = app.resources.displayMetrics
@@ -186,10 +194,11 @@ class PhoneFitTest {
             "account" to { tap("Account") },
         )
         val found = ArrayList<String>()
-        for ((name, open) in menus) {
+        for ((name, open) in menus.filter { only == null || it.first in only }) {
             ui { nav.sheet = null; nav.nowPlaying = false; app.ui.snack = null; go(Screen.Home) }
             settle(); open(); settle()
             val page = "menu: $name"
+            if (only != null && name.endsWith("DJ") && roots().flatMap { PhoneFit.all(it) }.any { "needs FLACie Web" in PhoneFit.name(it) }) throw AssertionError("$size: $page is the panel of a phone with no DJ")
             for (step in 0..12) {
                 val now = roots()
                 // the account's menu is a window of its own, the last one
@@ -206,13 +215,15 @@ class PhoneFitTest {
         return found.distinct()
     }
 
-    private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true, quiet: Boolean = false, hard: Boolean = false, pops: Boolean = false, presses: Boolean = false): List<String> {
+    private fun walk(size: String, qualifiers: String, font: Float = 1f, gate: Boolean = true, quiet: Boolean = false, hard: Boolean = false, pops: Boolean = false, presses: Boolean = false, dj: Boolean = false): List<String> {
         RuntimeEnvironment.setQualifiers(qualifiers)
         if (font != 1f) RuntimeEnvironment.setFontScale(font)
         val app = RuntimeEnvironment.getApplication() as App
         // a signed-in phone past its first-run cards and hints (they show once; the pages are what is checked)
         app.prefs.welcomed = true; app.prefs.adminGuided = true; app.prefs.miniSwipeHinted = true; app.prefs.djHoldTip = true
         app.ui.setLogin("account")
+        // a phone that has a DJ: a Jellyfin account and FLACie Web, at an address nothing answers on
+        if (dj) { app.prefs.accountServer = "http://127.0.0.1:9"; app.prefs.accountUserId = "me"; app.prefs.accountToken = "t"; app.prefs.flacieWebUrl = "http://127.0.0.1:9" }
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)   // no "let FLACie notify" ask over the pages
         val songs = madeUpLibrary()
         val list = app.userData.createPlaylist("Songs for a very long drive home on a Sunday evening")
@@ -229,7 +240,21 @@ class PhoneFitTest {
                 "Feel The Heat Of The Night: The Greatest Hits 1990-2003", null, 225_000, 1, 1, year = "2003")
             com.ipodemu.library.MadeLists.opened["fit"] = com.ipodemu.library.MadeLists.Full("fit", "Songs for a very long drive home on a Sunday evening", "Made for you, new every day",
                 songs.take(25).map { com.ipodemu.library.RecPick(it.path, it.title, it.artist, it.album, it.durationMs, false, null) })
-            val pages: List<Pair<String, () -> Unit>> = if (hard) listOf(
+            // longer than anything said in one breath
+            val words = "Playing the quiet songs from that long drive home on a Sunday evening, starting with somebody who has quite a long name, and then two more like it"
+            val status = com.ipodemu.player.DjStatus.now
+            fun home(what: () -> Unit) { go(Screen.Home); what() }
+            fun player(simple: Boolean, what: () -> Unit) { com.ipodemu.player.NpView.set(app.prefs, simple); go(Screen.Home); FitHooks.nav?.nowPlaying = true; what() }
+            val pages: List<Pair<String, () -> Unit>> = if (dj) listOf(
+                "dj-listening" to { home { status.listening(); status.level(6f) } },
+                "dj-thinking" to { home { status.listening(); status.heard(words) } },
+                "dj-result" to { home { status.result(words) } },
+                "np-dj-you" to { player(false) { status.listening(); status.hearing(words) } },
+                "np-dj-answer" to { player(false) { status.reply(words, android.os.SystemClock.elapsedRealtime()) } },
+                "np-simple-dj-answer" to { player(true) { status.reply(words, android.os.SystemClock.elapsedRealtime()) } },
+                // why it wants the microphone, asked at the first press
+                "dj-mic-why" to { go(Screen.Search) },
+            ) else if (hard) listOf(
                 "album" to { go(Screen.Detail(DetailKind.ALBUM, album.albumKey)) },
                 "artist" to { go(Screen.Detail(DetailKind.ARTIST, album.artist)) },
                 "playlist" to { go(Screen.Detail(DetailKind.USER, list.id)) },
@@ -328,12 +353,20 @@ class PhoneFitTest {
             else run {
                 val d = app.resources.displayMetrics
                 for ((page, open) in pages) {
-                    rule.runOnUiThread { com.ipodemu.player.NpView.set(app.prefs, false); com.ipodemu.player.DjStatus.now.speaks(null); FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.ui.recogniseOpen = false; app.connect.fitShow(emptyList()); FitHooks.breakOn = null; if (FitHooks.signal != null) { FitHooks.signal = null; app.player.refreshSignal() } }
+                    rule.runOnUiThread { com.ipodemu.player.NpView.set(app.prefs, false); com.ipodemu.player.DjStatus.now.speaks(null); com.ipodemu.player.DjStatus.now.listening(); com.ipodemu.player.DjStatus.now.done(); FitHooks.nav?.nowPlaying = false; app.ui.snack = null; app.ui.recogniseOpen = false; app.connect.fitShow(emptyList()); FitHooks.breakOn = null; if (FitHooks.signal != null) { FitHooks.signal = null; app.player.refreshSignal() } }
                     rule.waitForIdle()
                     rule.runOnUiThread { open() }
                     rule.mainClock.advanceTimeBy(1500)
                     try { rule.waitForIdle() } catch (e: Throwable) { com.ipodemu.player.NpView.set(app.prefs, false); throw AssertionError("$size: $page never comes to rest: ${e.message?.take(600)}", e) }   // (the Simple view left on made the tests after it red too)
+                    if (page == "dj-mic-why") {
+                        val mic = PhoneFit.button(rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true), "Talk to the DJ") ?: throw AssertionError("$size: no mic on Search")
+                        rule.runOnUiThread { mic.config[SemanticsActions.OnClick].action?.invoke() }
+                        rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+                    }
                     var roots = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true)
+                    // what the page is for is on it, else nothing was looked at
+                    if (dj) (when (page) { "dj-listening" -> com.ipodemu.playback.MicTurn.LISTENING; "dj-mic-why" -> "Not now"; else -> "long drive home" }).let { want ->
+                        if (roots.flatMap { PhoneFit.all(it) }.none { want in PhoneFit.name(it) }) throw AssertionError("$size: $page does not show \"$want\"") }
                     val ctx = PhoneFit.Ctx(page, d.density, d.widthPixels.toFloat(), d.heightPixels.toFloat())
                     // Now Playing covers the page: only what is in it is seen (the page under it stays in the screen reader's tree)
                     if (page.startsWith("np")) roots.flatMap { PhoneFit.all(it) }.let { all -> all.firstOrNull { PhoneFit.name(it) == "\"Back to the start of the song\"" } ?: all.firstOrNull { PhoneFit.name(it) == "\"Close Now Playing\"" } }?.let { roots = listOf(PhoneFit.screenOf(it, ctx)) }
@@ -346,6 +379,8 @@ class PhoneFitTest {
                     for (r in roots) for (f in PhoneSizes.faults(PhoneFit.units(r, d.density))) wrongSize += "$page | $f"
                     offSize += offSizes(page, roots)   // every page as drawn, not only its source (3t3, as the web reads its drawn pages)
                 }
+                if (dj) { rule.runOnUiThread { status.listening(); status.done(); com.ipodemu.player.NpView.set(app.prefs, false) }
+                    found += walkPops(size, app, songs, list.id, online, offSize, setOf("DJ", "the DJ and this song", "player, DJ")) }
             }
         }
         if (offSize.isNotEmpty()) throw AssertionError("$size: text off the shared sizes:\n" + offSize.distinct().joinToString("\n"))

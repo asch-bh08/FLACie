@@ -183,9 +183,10 @@ class DjAskCarTest {
         assertFalse(DjAskAnswer(DjAskDo.NONE, "Playing What's Up? by 4 Non Blondes.", intent = "Play").wantsReply)
     }
     @Test fun whatIsSaidToTheDjIsNotASongToPlay() {
-        for (q in listOf("add this to a playlist", "no undo that", "undo that", "like this song", "make me a playlist of jazz", "what's playing", "who sings this"))
+        for (q in listOf("add this to a playlist", "no undo that", "undo that", "like this song", "make me a playlist of jazz", "what's playing", "who sings this",
+            "is Song 5 in the queue", "what's coming up"))
             assertEquals(q, BrowseTree.askWords(q))
-        for (q in listOf("Undo", "Add It Up", "Like This", "Stop", "Make You Feel My Love", "What's Up", "Night bus")) assertEquals("play $q", BrowseTree.askWords(q))
+        for (q in listOf("Undo", "Add It Up", "Like This", "Stop", "Make You Feel My Love", "What's Up", "Night bus", "Is This Love", "Coming Up")) assertEquals("play $q", BrowseTree.askWords(q))
         assertEquals("Night bus", BrowseTree.askWords("Night bus", answering = true))
     }
 }

@@ -159,7 +159,7 @@ object BrowseTree {
     private val censored = Regex("""\b(\p{L})(\*+)""")
     private val commandWord = Regex("^(play|put on|shuffle|skip|next|pause|resume)\\b",RegexOption.IGNORE_CASE)
     /** Said to the DJ and not the name of something to play (4q8: "play add this to a playlist"). Whole requests only: Undo, Add It Up, Like This and Stop are songs. */
-    private val toTheDj = Regex("""^(?:(?:no|please|ok|okay|and|now)[, ]+)*(?:add .+ to .+|take .+ (?:out of|off) .+|undo (?:that|it|this)|take (?:that|it) back|(?:un|dis)?like (?:this|that) (?:song|one|track)|(?:make|create|start) (?:me )?(?:a|an|my) .*(?:playlist|station|radio|mix)\b.*|what(?:'s| is) (?:this song|playing|this called).*|who (?:sings|is singing) this.*)$""", RegexOption.IGNORE_CASE)
+    private val toTheDj = Regex("""^(?:(?:no|please|ok|okay|and|now)[, ]+)*(?:add .+ to .+|take .+ (?:out of|off) .+|undo (?:that|it|this)|take (?:that|it) back|(?:un|dis)?like (?:this|that) (?:song|one|track)|(?:make|create|start) (?:me )?(?:a|an|my) .*(?:playlist|station|radio|mix)\b.*|what(?:'s| is) (?:this song|playing|this called).*|(?:is|are) .+ (?:in the queue|coming up|lined up|queued(?: up)?|up next)\??|what(?:'s| is) (?:in the queue|coming up|lined up|up next)\??|who (?:sings|is singing) this.*)$""", RegexOption.IGNORE_CASE)
     /** Swear words as speech recognition writes them ("b****") put back as said, so a title such as Smack My Bitch Up is found; only when the first letter and length fit. */
     fun uncensor(text: String): String = censored.replace(text) { m ->
         SWEARS.firstOrNull { it.length == 1 + m.groupValues[2].length && it[0] == m.groupValues[1][0].lowercaseChar() }

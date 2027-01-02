@@ -365,7 +365,7 @@ class PhoneFitTest {
                     }
                     var roots = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true)
                     // what the page is for is on it, else nothing was looked at
-                    if (dj) (when (page) { "dj-listening" -> com.ipodemu.player.MicTurn.LISTENING; "dj-mic-why" -> "Not now"; else -> "long drive home" }).let { want ->
+                    if (dj) (when (page) { "dj-listening" -> com.ipodemu.playback.MicTurn.LISTENING; "dj-mic-why" -> "Not now"; else -> "long drive home" }).let { want ->
                         if (roots.flatMap { PhoneFit.all(it) }.none { want in PhoneFit.name(it) }) throw AssertionError("$size: $page does not show \"$want\"") }
                     val ctx = PhoneFit.Ctx(page, d.density, d.widthPixels.toFloat(), d.heightPixels.toFloat())
                     // Now Playing covers the page: only what is in it is seen (the page under it stays in the screen reader's tree)

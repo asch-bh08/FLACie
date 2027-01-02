@@ -55,5 +55,8 @@ const pic = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } }, wo
 await line(40, 50000); sh('svc data enable; svc wifi enable', { quiet: true }); await sleep(6000); key('KEYCODE_MEDIA_PLAY'); await sleep(2000); pic('label-1-list'); console.log(`SCREEN list: ${(await words()).join(' | ').slice(0, 900)}`);
 { const bar = (await dumpSure()).filter((x) => /Open Now Playing/.test(label(x))).pop(); if (bar) tapAt(Math.round(bar.x1 + bar.w * .3), Math.round(bar.cy - bar.h * .28)); await sleep(12000); pic('label-2-player');
   const said = (await words()).join(' | '); console.log(`SCREEN player: ${said.slice(0, 900)}`); check('Now Playing says Streaming with the codec and rate', /Streaming.*\b(MP3|AAC|OPUS|FLAC) \d+ kbps/.test(said));
-  const to = (await dumpSure()).find((x) => label(x) === 'Simple view'); if (to) { tapNode(to); await sleep(3000); pic('label-3-simple'); sh('input swipe 540 1900 540 700 600', { quiet: true }); await sleep(2000); pic('label-4-simple-upnext'); } }
+  const heart = (await dumpSure()).find((x) => label(x) === 'Add to liked songs'); if (heart) { tapNode(heart); await sleep(1500); }
+  const to = (await dumpSure()).find((x) => label(x) === 'Simple view'); if (to) { tapNode(to); await sleep(4000); pic('label-3-simple'); const simple = (await words()).join(' | '); check('Simple says it too', /Streaming.*\b(MP3|AAC|OPUS|FLAC) \d+ kbps/.test(simple), simple.slice(0, 500)); }
+  key('KEYCODE_BACK'); await sleep(1500); tapNav('Library'); await sleep(2500);
+  const liked = (await dumpSure()).find((x) => /^Liked songs/.test(label(x))); if (liked) { tapNode(liked); await sleep(4000); pic('label-4-liked'); console.log(`SCREEN liked: ${(await words()).join(' | ').slice(0, 900)}`); } }
 process.exit(bad ? 1 : 0);

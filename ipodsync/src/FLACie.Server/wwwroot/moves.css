@@ -170,6 +170,10 @@ button[data-now="off"]:is([aria-label$="liked songs"], .tuner-btn) > svg.ic { fi
 /* Now Playing on its way: its empty sleeve grows out of the bar from the press on, the player takes over where it has come to (motion.js, 4u1) */
 .np-soon { position: fixed; inset: var(--top) 0 0 0; z-index: 44; overflow: hidden; background: linear-gradient(color-mix(in srgb, var(--tone) 62%, #0a0a0f), color-mix(in srgb, var(--ground) 52%, #0a0a0f) 75%) var(--ground); }
 .pref-noartbg .np-soon { background: var(--ground); }
+/* (out of the bar: a sheet that only moves, so the browser draws it while the page is busy putting the player together, 5b8. Its round corners end above the edge) */
+.np-soon.up { background: none; }
+.np-soon.up > i { position: absolute; inset: -24px 0 0; border-radius: 20px 20px 0 0; background: linear-gradient(color-mix(in srgb, var(--tone) 62%, #0a0a0f), color-mix(in srgb, var(--ground) 52%, #0a0a0f) 75%) var(--ground); }
+.pref-noartbg .np-soon.up > i { background: var(--ground); }
 .np-soon img { position: absolute; object-fit: cover; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .np-soon { inset: 0; z-index: 59; } }
 /* closed by the press itself: the server takes it out in a moment (press.js, 4u1) */

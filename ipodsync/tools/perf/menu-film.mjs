@@ -9,7 +9,7 @@ import fs from 'node:fs'; import net from 'node:net'; import os from 'node:os'; 
 import { requireMock } from '../loadtest/require-mock.mjs'; import { takeTurn } from '../../../squad/board/lib.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; }, flag = (n) => process.argv.includes('--' + n);
 const { chromium } = createRequire(path.resolve(here, '../../tests/web-smoke/package.json'))('@playwright/test');
-const DIRS = Object.entries({ before: arg('before'), after: arg('after') }).filter(([, d]) => d), [W, H] = arg('size', '1900x950').split('x').map(Number), SMALL = W < 760, LINE = +arg('line', 30), PAGES = arg('pages', 'home,songs,library,playlists,radio,np').split(',').map((p) => p === 'np' ? p : p === 'home' ? '/' : '/' + p), ONLY = arg('only', ''), FILM = arg('film', ''), P = +arg('port', 8580);
+export const DIRS = Object.entries({ before: arg('before'), after: arg('after') }).filter(([, d]) => d), [W, H] = arg('size', '1900x950').split('x').map(Number), SMALL = W < 760, LINE = +arg('line', 30), PAGES = arg('pages', 'home,songs,library,playlists,radio,np').split(',').map((p) => p === 'np' ? p : p === 'home' ? '/' : '/' + p), ONLY = arg('only', ''), FILM = arg('film', ''), P = +arg('port', 8580);
 const kids = [], dirs = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms)); process.on('exit', () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } });
 const up = async (u) => { for (let i = 0; i < 600; i++) { try { if ((await fetch(u)).ok) return; } catch { } await sleep(100); } throw new Error('not up ' + u); };
 
@@ -51,7 +51,8 @@ export function judge(rows) {
   return { bad: [...new Set(bad)], first: seen[first].t, real: real?.t ?? null, gap };
 }
 
-async function film(which, dir, i) {
+/** A build with its mock, its line and a browser, signed in and with a song on. */
+export async function ready(dir, i) {
   const MP = P + i * 10, WP = MP + 1, LP = MP + 2, data = fs.mkdtempSync(path.join(os.tmpdir(), 'flacie-film-')), MOCK = `http://127.0.0.1:${MP}`, web = `http://127.0.0.1:${LP}`; dirs.push(data);
   kids.push(spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', MP, '--host', '127.0.0.1', '--items', arg('items', '13000'), '--latency', '15', '--played', '60', '--wavsec', '180', '--loud', '1'].map(String), { stdio: 'ignore', windowsHide: true })); await up(`${MOCK}/System/Info/Public`); await requireMock(MOCK);
   kids.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: dir, stdio: 'ignore', windowsHide: true, env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${WP}`, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off', FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_CATALOG_REDIRECT: 'http://127.0.0.1:8197', FLACIE_WHISPER_URL: 'http://127.0.0.1:8198', FLACIE_DOWNLOADS: 'off', FLACIE_RATE_SCALE: '50', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0' } }));
@@ -62,6 +63,13 @@ async function film(which, dir, i) {
   await page.goto(web + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw'); await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await live(); await sleep(4000); await page.goto(web + '/songs'); await live(); await page.locator('.track button.track-main:visible').nth(1).click(); await sleep(2000);
   if (arg('busy')) await cdp.send('Emulation.setCPUThrottlingRate', { rate: +arg('busy') });
+  return { page, cdp, web, live, close: async () => { await browser.close(); wire.close(); } };
+}
+/** Everything started here stops, and its folders go. */
+export const over = async () => { for (const k of kids) k.kill('SIGKILL'); await sleep(500); for (const d of dirs) try { fs.rmSync(d, { recursive: true, force: true }); } catch { } };
+
+async function film(which, dir, i) {
+  const { page, cdp, web, live, close } = await ready(dir, i);
   const done = new Set(), sum = { n: 0, bad: 0 }; let pics = null; cdp.on('Page.screencastFrame', (f) => { pics?.push(f.data); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => { }); });
   const press = async (b) => { const r = await b.boundingBox(); if (!r) return false; await (SMALL ? page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2) : page.mouse.click(r.x + r.width / 2, r.y + r.height / 2)); return true; };
   for (const at of PAGES) {
@@ -83,10 +91,10 @@ async function film(which, dir, i) {
       } catch (e) { console.log(`   ${which} ${at} ${name}: ${String(e.message).split('\n')[0].slice(0, 140)}`); await page.keyboard.press('Escape'); }
     }
   }
-  console.log(`== ${which}: ${sum.bad} of ${sum.n} menus and pop-ups open with a jump (${W}x${H}, the line ${LINE} ms each way${arg('busy') ? `, page ${arg('busy')} times slower` : ''})`); await browser.close(); wire.close(); return sum.bad;
+  console.log(`== ${which}: ${sum.bad} of ${sum.n} menus and pop-ups open with a jump (${W}x${H}, the line ${LINE} ms each way${arg('busy') ? `, page ${arg('busy')} times slower` : ''})`); await close(); return sum.bad;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // each build has a server, a line and a browser of its own; they take turns, or one would slow the other down
   let bad = 0; for (const [i, [w, d]] of DIRS.entries()) await takeTurn(async () => { const n = await film(w, path.resolve(d), i); if (w === 'after') bad = n; }, { say: () => { } });
-  for (const k of kids) k.kill('SIGKILL'); await sleep(500); for (const d of dirs) try { fs.rmSync(d, { recursive: true, force: true }); } catch { } process.exit(bad ? 1 : 0);
+  await over(); process.exit(bad ? 1 : 0);
 }

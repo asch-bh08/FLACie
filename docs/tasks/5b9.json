@@ -2,17 +2,17 @@
  "parts": [
   {
    "name": "No moving meter between a station's name and the buttons in the Simple view",
-   "web": null,
+   "web": "2 Jan, live: a DAB station in Simple at 1900 and 390, no meter between its name and the buttons",
    "phone": "2 Jan: no meter between a station's name and the buttons on the phone pictures of Simple"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
+   "web": "2 Jan: fit check 0 new; live at 1900 and 390",
    "phone": "2 Jan: FitLintTest; Simple whole at phone size"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
-   "web": null,
+   "web": "2 Jan, looked at live",
    "phone": "2 Jan: phone picture of Simple with a station on looked at"
   }
  ]

@@ -2,23 +2,23 @@
  "parts": [
   {
    "name": "The cause measured",
-   "web": null,
-   "phone": null
+   "web": "2 Jan: the page behind Now Playing was styled anew at each press (f43b56333); film by np-film.mjs",
+   "phone": "none: the ask is about the website's Now Playing"
   },
   {
    "name": "Opening, closing and the buttons without late frames",
-   "web": null,
-   "phone": null
+   "web": "2 Jan, film at 1900 on a slow line, before and after: closing 57 to 29 ms between pictures, buttons 32 to 23, late pictures at opening 11 to 6",
+   "phone": "none: the ask is about the website's Now Playing"
   },
   {
    "name": "No button stays a blank block",
-   "web": null,
-   "phone": null
+   "web": "2 Jan, film: 39 presses, none empty or of another size; 5b8-np-lag passed",
+   "phone": "none: the ask is about the website's Now Playing"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
-   "web": null,
-   "phone": null
+   "web": "2 Jan: fit check 0 new problems at every width",
+   "phone": "none: the website's Now Playing"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",

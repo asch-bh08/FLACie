@@ -274,7 +274,7 @@ private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePale
                 if (snap.breakOn != null || snap.advertsOn != null) Spacer(Modifier.height(12.dp))   // (a finger on the artist's name must not reach the button)
                 if (snap.breakOn != null) DesignChip((if (snap.breakEnding) "Music’s back" else "Ad break") + " · Back to the radio", true, { app.player.backToRadio() }, icon = Glyph.RADIO)
                 else if (snap.advertsOn != null) DesignChip("Ad break · Play a song", true, { app.player.askCover() }, icon = Glyph.RADIO)
-                if (!live) DownloadTagLine(t, size = 13f, showNew = false)
+                if (!live) DownloadTagLine(t, size = 13f, align = TextAlign.Center, showNew = false)
             }
             if (small) heart()
             SquareButton("More options", { openTrackSheet(app, nav, t) }) { GlyphIcon(Glyph.MORE, Modifier.size(24.dp), Ink) }

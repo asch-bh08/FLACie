@@ -3,22 +3,22 @@
   {
    "name": "In lists only Streaming, without Hi-Res",
    "web": "2 Jan: 5c7-stream-label passed, the list says Streaming alone",
-   "phone": null
+   "phone": "2 Jan: SongLabelsTest and ListLabelTest: a streamed song says Streaming alone, never Hi-Res"
   },
   {
    "name": "In Now Playing the codec and kbps really sent",
    "web": "2 Jan: 5c7-stream-label passed, Streaming WAV 64 kbps as really sent",
-   "phone": null
+   "phone": "2 Jan, service-starts walk at GitHub (53305281829): Streaming MP3 96 kbps in Full and in Simple"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "2 Jan: 320, 390 and 1440 wide, whole",
-   "phone": null
+   "phone": "2 Jan: FitLintTest; the label whole in Full and Simple at phone size"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "2 Jan: pictures of the release's code looked at (the live test account has no stream service)",
-   "phone": null
+   "phone": "2 Jan: pictures of that walk looked at"
   }
  ]
 }

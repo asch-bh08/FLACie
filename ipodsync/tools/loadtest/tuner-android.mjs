@@ -133,10 +133,13 @@ async function main() {
   drag(700, y, 380, y); ui = await waitUi((n) => has(n, 'ON AIR'), 20000, 700);
   check('a swipe along the dial starts the station it stops on', !!ui); await sleep(2500); pic('3-tuned'); const first = hear();
   check('and it is heard', first.playing, JSON.stringify(first));
-  // (its name: on the page's own Stop button, else on the preset key that is lit)
-  const nowName = () => { const n = dump() ?? []; return n.map(label).map((l) => /^Stop (.+)$/.exec(l)?.[1]).find(Boolean) ?? n.filter((x) => x.selected || x.checked).map((x) => /^Preset \d+: (.+)$/.exec(label(x))?.[1]).find(Boolean) ?? ''; };
+  // (its name: on the page's own Stop button, else on the preset key that is lit. Since the keys carry the names (5c1) that button is below the screen, and the
+  // lit state stands on the key while its words stand on a node inside it)
+  const inside = (k, x) => x.cx >= k.x1 && x.cx <= k.x2 && x.cy >= k.y1 && x.cy <= k.y2;
+  const nowName = () => { const n = dump() ?? [], lit = n.filter((x) => x.selected || x.checked); return n.map(label).map((l) => /^Stop (.+)$/.exec(l)?.[1]).find(Boolean) ?? n.filter((x) => lit.some((k) => inside(k, x))).map((x) => /^Preset \d+: (.+)$/.exec(label(x))?.[1]).find(Boolean) ?? ''; };
   const a = nowName(); y = airY(); drag(700, y, 380, y); await sleep(4000); const b = nowName(); check('another swipe, another station', !!b && a !== b, `${a} > ${b}`);
-  ui = dump(); const stop = (ui ?? []).find((x) => label(x) === `Stop ${b}`); check('Stop is there', !!stop); if (stop) { tapNode(stop); await sleep(2500); check('Stop stops it', !hear().playing); }
+  down(); await sleep(1500); ui = dump(); const stop = (ui ?? []).find((x) => label(x) === `Stop ${b}`); check('Stop is there', !!stop); if (stop) { tapNode(stop); await sleep(2500); check('Stop stops it', !hear().playing); }
+  drag(60, 900, 60, 1600); await sleep(1500);
   // the other kinds
   { const k = (dump() ?? []).filter((x) => label(x) === 'Live stations').sort((m, n) => m.cy - n.cy)[0]; if (k) tapNode(k); await sleep(2500);   // (the kind at the top: the heading further down has the same words, 25 Dec)
     pic('4-live-stations'); check('Live stations says what it is', has(dump(), 'always playing')); }

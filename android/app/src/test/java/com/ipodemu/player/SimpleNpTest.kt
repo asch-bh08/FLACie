@@ -26,6 +26,11 @@ class SimpleNpTest {
         assertEquals("a phone on its side", s["BESIDE"], NpView.shape(851f, 324f)); assertEquals("a small phone with very big text", s["ONE"], NpView.shape(320f, 560f, 2f))
         assertEquals(0, NpView.ownPlace("lyrics")); assertEquals(1, NpView.ownPlace("viz")); assertEquals(4, NpView.ownPlace("info")); assertEquals(null, NpView.ownPlace("queue"))
     }
+    @Test fun `the cover leaves room for the buttons under it`() {
+        assertTrue("a common phone keeps its big cover", NpView.coverRoom(780f, 1f, 120f) > 780f * .46f)
+        assertTrue("the smallest phone with the biggest text", NpView.coverRoom(454f, 2f, 120f) in 120f..139f)
+        assertEquals("a phone on its side: small, and the column scrolls", 84f, NpView.coverRoom(300f, 1f, 84f))
+    }
     @Test fun `Up next is short enough that the parts under it stay near`() = assertTrue(NpView.ROWS in 5..12)
 
     @Test fun `a part the DJ is asked for is where the page puts it`() {

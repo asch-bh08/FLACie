@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.asPaddingValues
 import kotlinx.coroutines.launch
 import com.ipodemu.Prefs
@@ -93,6 +94,9 @@ internal object NpView {
         else -> Shape.SMALL
     }
     enum class Shape { ONE, BESIDE, SMALL, HALVES, THREE }
+    /** How high the cover may be (dp) on a screen [h] high, so that the name, the line and the buttons under it are in sight as the page opens: they take about 205 dp and 60 more for the text's size.
+     *  Never under [least]: what then does not fit is reached by scrolling (5b3). */
+    fun coverRoom(h: Float, text: Float, least: Float): Float = (h - 205f - 60f * text).coerceAtLeast(least)
     /** Where a part stands in the parts' own list. */
     fun ownPlace(part: String): Int? = when (part) { "lyrics" -> 0; "viz" -> 1; "info" -> PARTS.indexOf("This song") - 1; else -> null }
     /** Where a part the DJ is asked for stands in a list of [items]: Up next first (after the song, unless that has a column of its own), the other parts last. */
@@ -168,13 +172,14 @@ internal fun SimpleNowPlaying(snap: PlayerSnap, nav: PlayerNav, t: Track, p: Sle
                 NpView.place(part, items, two)?.let { if (Tweaks.motion) list.animateScrollToItem(it) else list.scrollToItem(it) }
                 onAsked()
             }
-            val cover = if (two) minOf(maxWidth / 2 - 48.dp, h - 250.dp, 432.dp) else minOf(maxWidth - 48.dp, h * .46f, 440.dp)
-            val face: @Composable () -> Unit = { SimpleFace(snap, nav, t, p, cover.coerceAtLeast(160.dp)) }
+            val room = NpView.coverRoom(h.value, androidx.compose.ui.platform.LocalDensity.current.fontScale, if (two) 84f else 120f).dp
+            val cover = if (two) minOf(maxWidth / 2 - 48.dp, room, 432.dp) else minOf(maxWidth - 48.dp, h * .46f, minOf(room, 440.dp))
+            val face: @Composable () -> Unit = { SimpleFace(snap, nav, t, p, cover) }
             val rest: LazyListScope.() -> Unit = { simpleRest(snap, nav, t, p, app, all) { all = true } }
             val under = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()   // (the page's end stands clear of the phone's own bar)
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) {
                 if (two) Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) { face() }
+                    SongColumn(Modifier.weight(1f).fillMaxHeight(), under) { face() }
                     LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = list, contentPadding = PaddingValues(start = 8.dp, end = 16.dp, bottom = 24.dp + under), verticalArrangement = Arrangement.spacedBy(8.dp), content = rest)
                 } else LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 32.dp + under), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "face") { face() }
@@ -182,6 +187,14 @@ internal fun SimpleNowPlaying(snap: PlayerSnap, nav: PlayerNav, t: Track, p: Sle
                 }
             }
         }
+    }
+}
+
+/** The song beside the rest: in the middle of its column, and where it is higher than the screen (a phone on its side, big text) it scrolls, as on the web; it was cut at both ends (5b3). */
+@Composable
+private fun SongColumn(modifier: Modifier, under: androidx.compose.ui.unit.Dp = 0.dp, face: @Composable () -> Unit) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = under)) { face() }
     }
 }
 
@@ -228,7 +241,7 @@ private fun SimpleSplit(shape: NpView.Shape, w: androidx.compose.ui.unit.Dp, h: 
         rest(Modifier.weight(1f).fillMaxWidth())
     } else Row(bottom.fillMaxSize().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         val side = if (shape == NpView.Shape.THREE) w / 3 - 40.dp else w / 2 - 48.dp
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) { SimpleFace(snap, nav, t, p, minOf(side, h - 330.dp, 432.dp).coerceAtLeast(160.dp)) }
+        SongColumn(Modifier.weight(1f).fillMaxHeight()) { SimpleFace(snap, nav, t, p, minOf(side, h - 330.dp, 432.dp).coerceAtLeast(160.dp)) }
         if (shape == NpView.Shape.THREE) { queue(Modifier.weight(1f).fillMaxHeight()); rest(Modifier.weight(1f).fillMaxHeight()) }
         else Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) { queue(Modifier.weight(1f).fillMaxWidth()); rest(Modifier.weight(1f).fillMaxWidth()) }
     }

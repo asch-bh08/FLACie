@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.alpha
@@ -73,7 +74,8 @@ private object HomeTopState {
     val turnTo = mutableStateOf<String?>(null)
     val grid = mutableStateOf<List<HomeTop.Tile>>(emptyList())
     val arts = mutableStateOf<Map<String, String?>>(emptyMap())
-    var gridFor = -1
+    /** What the picks were dealt from; 0 while none were dealt since the app's start: their place is kept then, so the rows under them do not move down (5d2, 5b7). */
+    var gridFor by androidx.compose.runtime.mutableIntStateOf(0)
     /** How high the half circle and its buttons are on a wide screen, in px: the column beside them ends level with them (4f0). */
     val leftHigh = androidx.compose.runtime.mutableIntStateOf(0)
     /** The songs that go with the last short pick, and which pick that was. */
@@ -534,7 +536,7 @@ private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists
         HomeTopState.gridFor = stamp; HomeTopState.gridWho = HomeKept.who(app); HomeTopState.grid.value = g; HomeTopState.arts.value = arts
     }
     val grid by HomeTopState.grid
-    if (grid.isEmpty()) return
+    if (grid.isEmpty() && HomeTopState.gridFor != 0) return
     Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { SectionHeader("Random picks", 12.dp) }
         SmallButton("New picks", { deal++ })
@@ -548,10 +550,21 @@ private fun HomePicksRow(onPicked: () -> Unit) {
     // stopped the app while the row was being measured, 24 Dec)
     val grid = HomeTopState.grid.value; val arts by HomeTopState.arts
     var picked by HomeTopState.picked
-    if (grid.isEmpty()) return
+    if (grid.isEmpty()) { if (HomeTopState.gridFor == 0) PicksToCome(); return }
     // a new deal starts at its first tile (it kept its place by a tile of the deal before, and so began half a tile in)
     androidx.compose.runtime.key(grid) { SideRow(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {   // (8 dp, as Home's other rows: 4m6)
         items(grid.size, key = { grid[it].key }) { i -> val p = grid[i]; PickTile(p, arts[p.key], picked?.key == p.key) { picked = p; onPicked() } }
+    } }
+}
+
+/** The row's place until the first picks are dealt: covers without a picture, as high as the real ones with a name of one line. */
+@Composable
+private fun PicksToCome() = Row(Modifier.fillMaxWidth().clip(androidx.compose.ui.graphics.RectangleShape).padding(start = 12.dp).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val wide = HomeTop.pickWidth(androidx.compose.ui.platform.LocalConfiguration.current.fontScale).dp
+    repeat(4) { Column(Modifier.width(wide).clearAndSetSemantics { }) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .06f)))
+        KitTxt(" ", KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        KitTxt(" \n ", KitStyle.SMALL, ipod = 12f, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
     } }
 }
 

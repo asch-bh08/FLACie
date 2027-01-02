@@ -312,7 +312,7 @@ else
         if (Provider.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
         try
         {
-            if (await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs, exact) is not { } url) return;
+            if (await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs, exact) is not { } url) { if (!(Downloads.Allowed && Session.Services.Any)) Toast.Show("This song can't be streamed here right now"); return; }   // (a song being saved shows that itself)
             var stream = new Track(url, s.Title, s.Artist, s.Album, s.Artist, s.TrackNo, s.DiscNo, s.DurationMs, 0, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud);
             // its lyrics looked up now, with the stream, so they are there when Now Playing shows them (9 Dec)
             if (Provider.GetService(typeof(LyricsService)) is LyricsService lyr) _ = Task.Run(() => lyr.GetAsync(stream, Session.Jellyfin));

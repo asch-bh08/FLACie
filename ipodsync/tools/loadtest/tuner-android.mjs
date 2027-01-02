@@ -36,7 +36,7 @@ async function main() {
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
 
   // 2. the station directory and the stations themselves: the web specs' own
-  kids.push(spawn('node', [path.join(here, '..', '..', 'tests', 'web-smoke', 'mock-jellyfin.mjs')], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, PORT: String(DIR) } }));
+  kids.push(spawn('node', [path.join(here, '..', '..', 'tests', 'web-smoke', 'mock-jellyfin.mjs')], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, PORT: String(DIR), LAB_LONG_NAME: 'The Music Machine 2' } }));
   // (25 Dec: near the end every station refused its connection, and nothing said why: its last words are kept, and that it stopped)
   const dirLog = [], dir = kids.at(-1); for (const s of [dir.stdout, dir.stderr]) s.on('data', (d) => dirLog.push(String(d))); dir.on('exit', (code, sig) => dirLog.push(`STOPPED: ${code ?? sig}`));
   if (!await waitOk(`http://127.0.0.1:${DIR}/System/Info/Public`)) throw new Error('the station directory did not start');
@@ -133,10 +133,13 @@ async function main() {
   drag(700, y, 380, y); ui = await waitUi((n) => has(n, 'ON AIR'), 20000, 700);
   check('a swipe along the dial starts the station it stops on', !!ui); await sleep(2500); pic('3-tuned'); const first = hear();
   check('and it is heard', first.playing, JSON.stringify(first));
-  // (its name: on the page's own Stop button, else on the preset key that is lit)
-  const nowName = () => { const n = dump() ?? []; return n.map(label).map((l) => /^Stop (.+)$/.exec(l)?.[1]).find(Boolean) ?? n.filter((x) => x.selected || x.checked).map((x) => /^Preset \d+: (.+)$/.exec(label(x))?.[1]).find(Boolean) ?? ''; };
+  // (its name: on the page's own Stop button, else on the preset key that is lit. Since the keys carry the names (5c1) that button is below the screen, and the
+  // lit state stands on the key while its words stand on a node inside it)
+  const inside = (k, x) => x.cx >= k.x1 && x.cx <= k.x2 && x.cy >= k.y1 && x.cy <= k.y2;
+  const nowName = () => { const n = dump() ?? [], lit = n.filter((x) => x.selected || x.checked); return n.map(label).map((l) => /^Stop (.+)$/.exec(l)?.[1]).find(Boolean) ?? n.filter((x) => lit.some((k) => inside(k, x))).map((x) => /^Preset \d+: (.+)$/.exec(label(x))?.[1]).find(Boolean) ?? ''; };
   const a = nowName(); y = airY(); drag(700, y, 380, y); await sleep(4000); const b = nowName(); check('another swipe, another station', !!b && a !== b, `${a} > ${b}`);
-  ui = dump(); const stop = (ui ?? []).find((x) => label(x) === `Stop ${b}`); check('Stop is there', !!stop); if (stop) { tapNode(stop); await sleep(2500); check('Stop stops it', !hear().playing); }
+  down(); await sleep(1500); ui = dump(); const stop = (ui ?? []).find((x) => label(x) === `Stop ${b}`); check('Stop is there', !!stop); if (stop) { tapNode(stop); await sleep(2500); check('Stop stops it', !hear().playing); }
+  drag(60, 900, 60, 1600); await sleep(1500);
   // the other kinds
   { const k = (dump() ?? []).filter((x) => label(x) === 'Live stations').sort((m, n) => m.cy - n.cy)[0]; if (k) tapNode(k); await sleep(2500);   // (the kind at the top: the heading further down has the same words, 25 Dec)
     pic('4-live-stations'); check('Live stations says what it is', has(dump(), 'always playing')); }
@@ -155,7 +158,7 @@ async function main() {
     key('KEYCODE_BACK'); await waitUi((v) => v.some((x) => /EditText/.test(x.cls)), 8000, 700); for (let i = 0; i < 25 && !(dump() ?? []).some((x) => /EditText/.test(x.cls)); i++) { drag(60, 700, 60, 1700); await sleep(500); }
     const x = (dump() ?? []).find((q) => /EditText/.test(q.cls)); if (x) { tapNode(x); await sleep(500); key('KEYCODE_MOVE_END'); key('KEYCODE_DEL '.repeat(12)); await sleep(800); key('KEYCODE_BACK'); await sleep(1500); } }
   await tapWord(/^DAB radio$/); await sleep(1500);
-  y = airY(); drag(380, y, 700, y); await sleep(4500); const c = nowName();
+  y = airY(); drag(380, y, 700, y); await sleep(4500); const c = nowName() || hear().title;   // (a station past the sixth has no key to be lit: its name is the one the phone says it plays)
   // Home again: the station that is on is in the middle, and one tap on it stops it
   check('Back goes Home', await toHome()); await sleep(1500); pic('6-home-on-air'); ui = await radio();
   check('Radio has the station on air in its middle', !!c && (big(ui)?.desc ?? '') === `Stop ${c}`, `${big(ui)?.desc} / ${c}`); pic('6-home-radio');
@@ -167,6 +170,8 @@ async function main() {
   const dialSeen = (x) => /^Station up: /.test(label(x)) && x.cx > 0 && x.cx < 1080 && x.cy > 0 && x.cy < 2300 && x.w > 40;   // (one's page waits beside or under the cover's, out of sight: that is no dial on it, 27 Dec)
   // Up next: the small dial at its top, and none on the page with the cover (4s2)
   await calm(); check('the bar opens Now Playing', await openPlayer()); await sleep(3000); pic('7-player'); ui = dump(); check("the cover's page has no dial", !!ui && !ui.some(dialSeen), JSON.stringify(ui?.find((x) => /^Station up: /.test(label(x))) ?? null));
+  // 5b9: a station in the Simple view, pictured (no moving meter between its name and the buttons)
+  { const s = find(dump(), 'Simple view'); if (s) tapNode(s); await sleep(3000); pic('7-player-simple'); const full = find(dump() ?? [], 'Full view'); check("a station's Simple view opens", !!full); if (full) tapNode(full); await sleep(2500); }
   const upNext = async () => { const tip = (dump() ?? []).find((x) => /^Swipe sideways/.test(label(x))); if (tip) { tapNode(tip); await sleep(900); } let line = (dump() ?? []).filter((x) => /^UP NEXT/.test(label(x))).pop();
     if (!line) { const more = find(dump(), 'More'); if (more) { tapNode(more); await sleep(1500); } line = (dump() ?? []).find((x) => /^Up next$/.test(label(x)));
       // (a station of your own library has no line with what comes, and there Up next is a step further in, under Player options; 28 Dec)

@@ -750,13 +750,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             else if ((fit.label && station == null || wide) && !signalShown(snap)) {
                 // its room is kept while the song's facts load, so nothing under it moves; each tag whole or not at all (fit check, 21 Dec)
                 WholeRow(Modifier.heightIn(min = 22.dp), gap = 8.dp) {
-                    // where it plays from and what it is, one label in two parts, as on a song's row (4u6): gold for Hi-Res, blue while it streams, any other quiet, in one box of that colour (5c6)
-                    val away = t.source == com.ipodemu.library.TrackSource.CLOUD
-                    val main = if (ai.hiRes) "Hi-Res" else ai.codec
-                    val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else InkDim
-                    if (away) SleeveLabel("cloud", "Streaming", rememberStreamed(app, t), q)
-                    else if (main.isNotEmpty() || t.source == com.ipodemu.library.TrackSource.JELLYFIN)
-                        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q)
+                    SongLabel(t, ai)
                 }
             }
             }
@@ -814,6 +808,20 @@ internal fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.un
 /** A small chip in the web's look, small square-cornered mono capitals (owner, 26 Nov: the web's Now Playing looked better than the round pills). */
 @Composable
 private fun SleeveChip(text: String, bg: Color, fg: Color) = FormatTag(text, bg = bg, fg = fg)
+
+/**
+ * A song's label in Now Playing, the Full view's and the Simple one's (the web's QualityChip): where it plays from and what it is, one label in two parts, as on a song's
+ * row (4u6): gold for Hi-Res, blue while it streams (then the codec and rate really sent, 5c7), any other quiet, in one box of that colour (5c6).
+ */
+@Composable
+internal fun SongLabel(t: Track, ai: AudioInfo = rememberAudioInfo(LocalApp.current, t)) {
+    val away = t.source == com.ipodemu.library.TrackSource.CLOUD
+    val main = if (ai.hiRes) "Hi-Res" else ai.codec
+    val q = if (away) StreamingInk else if (ai.hiRes) Kit.amber else InkDim
+    if (away) SleeveLabel("cloud", "Streaming", rememberStreamed(LocalApp.current, t), q)
+    else if (main.isNotEmpty() || t.source == com.ipodemu.library.TrackSource.JELLYFIN)
+        SleeveLabel(if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) "jf" else "nas", main, ai.sampling, q)
+}
 
 /** Now Playing's one label (4u6): the label of a song's row a step bigger, in its one box (5b0, 5c6): the sign of where it plays from, the quality, then [dim] where there is room for it whole. */
 @Composable

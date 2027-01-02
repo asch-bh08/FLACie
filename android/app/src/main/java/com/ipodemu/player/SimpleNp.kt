@@ -228,7 +228,7 @@ private fun SimpleSplit(shape: NpView.Shape, w: androidx.compose.ui.unit.Dp, h: 
         rest(Modifier.weight(1f).fillMaxWidth())
     } else Row(bottom.fillMaxSize().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         val side = if (shape == NpView.Shape.THREE) w / 3 - 40.dp else w / 2 - 48.dp
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) { SimpleFace(snap, nav, t, p, minOf(side, h - 290.dp, 432.dp).coerceAtLeast(160.dp)) }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) { SimpleFace(snap, nav, t, p, minOf(side, h - 330.dp, 432.dp).coerceAtLeast(160.dp)) }
         if (shape == NpView.Shape.THREE) { queue(Modifier.weight(1f).fillMaxHeight()); rest(Modifier.weight(1f).fillMaxHeight()) }
         else Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) { queue(Modifier.weight(1f).fillMaxWidth()); rest(Modifier.weight(1f).fillMaxWidth()) }
     }
@@ -279,6 +279,8 @@ private fun SimpleFace(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePale
             if (small) heart()
             SquareButton("More options", { openTrackSheet(app, nav, t) }) { GlyphIcon(Glyph.MORE, Modifier.size(24.dp), Ink) }
         }
+        // where it plays from and what it is, under the name as on the web (5c6, 5c7: a streamed song's real codec and rate)
+        if (!live && snap.breakOn == null && snap.advertsOn == null) SongLabel(t)
         if (!live) SleeveSeekLine(pos, dur, p, Modifier.widthIn(max = 520.dp).padding(horizontal = 8.dp), inScroll = true)
         SleeveControls(snap, p, Modifier.padding(horizontal = if (small) 0.dp else 8.dp), big = !small, jumps = !live)
         if (snap.repeat == RepeatCycle.ONE) SleeveRepeatLine(t)

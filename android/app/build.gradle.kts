@@ -1,3 +1,8 @@
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -37,7 +42,39 @@ android {
     packaging { resources.excludes += "org/bouncycastle/pqc/**" }
     // the phone fit check (3g6) draws the real screens in plain unit tests (Robolectric), so it needs the app's resources there
     // (a failed test says why in the log, its cause too: GitHub keeps no report)
-    testOptions { unitTests { isIncludeAndroidResources = true; all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showCauses = true; if (System.getenv("CI") != null) events("started", "failed") /* a run that hangs names its test */ } } } }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showCauses = true; if (System.getenv("CI") != null) events("started", "failed") /* a run that hangs names its test */ }; HungTest.watch(it) } } }
+}
+// One test that never ends stopped the whole run after 30 minutes, without a reason (run 53208887508). Now it fails by its own name after five, with where it hung (the whole
+// picture: build/hung-test.txt). The tests share one process, so the ones after it are not run.
+object HungTest {
+    private const val MINUTES = 5L
+    fun watch(task: Test) {
+        val clock = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "hung tests").apply { isDaemon = true } }
+        val running = ConcurrentHashMap<String, ScheduledFuture<*>>()
+        val report = task.project.layout.buildDirectory.file("hung-test.txt").get().asFile
+        task.addTestListener(object : TestListener {
+            override fun beforeSuite(suite: TestDescriptor) {}
+            override fun afterSuite(suite: TestDescriptor, result: TestResult) { if (suite.parent == null) clock.shutdownNow() }
+            override fun beforeTest(test: TestDescriptor) { val n = "${test.className} > ${test.name}"; running[n] = clock.schedule({ stop(n, report) }, MINUTES, TimeUnit.MINUTES) }
+            override fun afterTest(test: TestDescriptor, result: TestResult) { running.remove("${test.className} > ${test.name}")?.cancel(false) }
+        })
+    }
+    private fun tool(vararg words: String): String {
+        val exe = File(System.getProperty("java.home"), "bin/" + words[0]).path
+        return ProcessBuilder(listOf(exe) + words.drop(1)).redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+    }
+    private fun stop(test: String, report: File) {
+        val mine = ProcessHandle.current().descendants().map { it.pid() }.toList()
+        val pids = tool("jps", "-lm").lines().filter { "Gradle Test Executor" in it }.map { it.substringBefore(' ').toLong() }.filter { it in mine }
+        for (pid in pids) {
+            val dump = tool("jstack", "$pid") + "\n==== 3 s later\n" + run { Thread.sleep(3000); tool("jstack", "$pid") }
+            report.parentFile.mkdirs(); report.writeText("$test\n$dump")
+            val threads = dump.split(Regex("\\r?\\n\\r?\\n"))
+            val at = (threads.firstOrNull { it.trim().startsWith("\"SDK ") } ?: threads.firstOrNull { it.trim().startsWith("\"Test worker\"") } ?: "").lines().filter { it.trim().startsWith("at ") }
+            println("\n$test FAILED\n    it did not end within $MINUTES minutes and was stopped; it was here:\n" + at.take(45).joinToString("\n") { "        " + it.trim() } + "\n")
+            ProcessHandle.of(pid).ifPresent { it.destroyForcibly() }
+        }
+    }
 }
 // Retro (FLACie's iPods, the desk and the listening scenes: ui/RetroActivity.kt) is FLACie.Retro built for the browser: ipodsync/src/FLACie.RetroWasm,
 // published with the .NET SDK and packaged as assets/retro. Rebuilt only when its sources change. -PskipRetro leaves it out (the Retro screen then stays empty).

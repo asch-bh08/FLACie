@@ -80,6 +80,7 @@ private object HomeTopState {
     @Volatile var rest: Pair<Any, HomeTop.Rest>? = null
     /** The week's listening in one line, under the greeting. */
     val week = mutableStateOf("")
+    val weekFor = HomeKept("")
 }
 
 /** A song list worked out once, the first time it is asked for. */
@@ -396,12 +397,16 @@ internal fun helloWords(playing: String?): Pair<String, String> {
     // (kept while the app is open: Home opened again has the line at once)
     var line by HomeTopState.week
     LaunchedEffect(playing, lib) {
-        line = withContext(Dispatchers.Default) {
-            val ud = app.userData; val log = synchronized(ud.playLog) { ud.playLog.toList() }; val now = System.currentTimeMillis()
-            val keys = log.filter { it.at > now - 7 * 86_400_000L }.mapTo(HashSet()) { it.key }
-            val who = HashMap<String, String>(); if (keys.isNotEmpty()) for (t in lib.songs()) { val k = t.matchKey; if (k in keys) who.putIfAbsent(k, t.artist) }
-            com.ipodemu.library.ListeningWeek.line(log, now) { who[it] }
+        val ud = app.userData; val log = synchronized(ud.playLog) { ud.playLog.toList() }; val now = System.currentTimeMillis()
+        val who = HomeKept.who(app); val songs = lib.songs(); val keys = listOf(log.size, log.lastOrNull()?.at)
+        if (HomeTopState.weekFor.fits(who, songs, keys, now)) return@LaunchedEffect
+        if (HomeTopState.weekFor.any(who)) kotlinx.coroutines.delay(HomeKept.ARRIVED_MS)
+        line = withContext(HomeKept.lane) {
+            val heard = log.filter { it.at > now - 7 * 86_400_000L }.mapTo(HashSet()) { it.key }
+            val by = HashMap<String, String>(); if (heard.isNotEmpty()) for (t in songs) { val k = t.matchKey; if (k in heard) by.putIfAbsent(k, t.artist) }
+            com.ipodemu.library.ListeningWeek.line(log, now) { by[it] }
         }
+        HomeTopState.weekFor.put(who, songs, keys, now, line)
     }
     val name = if (app.prefs.accountKind == "nas") "" else app.prefs.accountUserName
     return (greeting() + if (name.length in 1..16) ", $name" else "") to line
@@ -486,12 +491,15 @@ internal object HomePicks {
 private fun HomePicksHead(shelves: List<HomeShelf>, moods: List<String>, artists: List<Pair<String, String?>>, playlists: List<UserPlaylist>) {
     val app = LocalApp.current
     val lib = app.library
-    val libRev = LocalLibRev.current
+    @Suppress("UNUSED_EXPRESSION") LocalLibRev.current   // (looks again when the library moves)
     var deal by remember { mutableStateOf(0) }
-    val stamp = listOf(shelves.size, lib.tracks.size, playlists.size, moods.size, artists.size, libRev).hashCode()
+    // (the very list of songs, not each tick of a download; the artists came in empty at every return, so the picks were dealt twice each time: 5d2)
+    val stamp = listOf(shelves.size, System.identityHashCode(lib.songs()), playlists.size, moods.size, artists.size, HomeKept.who(app)).hashCode()
     androidx.compose.runtime.LaunchedEffect(stamp, deal) {
         if (stamp == HomeTopState.gridFor && deal == 0 && HomeTopState.grid.value.isNotEmpty()) return@LaunchedEffect
-        val (g, arts) = withContext(Dispatchers.Default) {
+        if (deal == 0 && HomeTopState.grid.value.isNotEmpty()) kotlinx.coroutines.delay(HomeKept.ARRIVED_MS)
+        // (New picks is a press: it does not wait for anything else)
+        val (g, arts) = withContext(if (deal == 0) HomeKept.lane else Dispatchers.Default) {
             try {
                 val songs = lib.songs()
                 val by = lib.byPath()

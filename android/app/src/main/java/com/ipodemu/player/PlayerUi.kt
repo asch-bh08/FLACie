@@ -1162,8 +1162,13 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
         // ...and works them out again only once the whole library has loaded, not after every step of loading it (each pass shuffles and sorts all of it)
         if (home != null && !lib.loaded) return@LaunchedEffect
         // a burst of library changes (each merge notifies) restarts this effect: only the last one builds
-        if (home != null) delay(300)
-        val d = kotlinx.coroutines.withContext(Dispatchers.Default) {
+        // nothing that goes into them changed since the last visit: the same ones stay (5d2)
+        val who = HomeKept.who(app); val songs = lib.songs()
+        fun keys() = listOf(lib.loaded, online, webThere, hour, recentsKey, app.userData.rev, com.ipodemu.library.TasteData.hits.size, com.ipodemu.library.TasteData.jf.size)
+        if (home != null && HomeCache.made.fits(who, songs, keys(), System.currentTimeMillis())) return@LaunchedEffect
+        if (home != null) delay(HomeKept.ARRIVED_MS)
+        val from = keys()
+        val d = kotlinx.coroutines.withContext(HomeKept.lane) {
             try { com.ipodemu.Boot.span("HomeShelves.build") { HomeData(com.ipodemu.library.HomeShelves.build(lib, app.userData, System.currentTimeMillis(), com.ipodemu.library.TasteData.jf, com.ipodemu.library.TasteData.hits), com.ipodemu.library.HomeShelves.moodsAvailable(lib)) } } catch (e: Exception) { android.util.Log.w("FLACie", "Home shelves failed", e); null }
         }
         // the server's engine knows the whole listening log: its song shelves replace the phone's own when it answers (no signal or an error: the phone's stay).
@@ -1179,24 +1184,26 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
         if (!web.available) keepLocal()
         val served = web.available && d != null && run {
             val server = kotlinx.coroutines.withContext(Dispatchers.IO) { try { web.recommendHome() } catch (e: Exception) { android.util.Log.w("FLACie", "server Home failed: ${e.message}"); null } }
-            val mixed = server?.let { sv -> kotlinx.coroutines.withContext(Dispatchers.Default) { try { com.ipodemu.library.HomeShelves.fromServer(sv, { p -> lib.resolve(p.path ?: "", p.title to p.artist) }, d!!.shelves) { a -> serverAlbum(lib, a) } } catch (_: Exception) { null } } }
+            val mixed = server?.let { sv -> kotlinx.coroutines.withContext(HomeKept.lane) { try { com.ipodemu.library.HomeShelves.fromServer(sv, { p -> lib.resolve(p.path ?: "", p.title to p.artist) }, d!!.shelves) { a -> serverAlbum(lib, a) } } catch (_: Exception) { null } } }
             if (mixed != null) {
                 val d3 = HomeData(mixed, d!!.moods); offer(d3)
                 kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.HomeSnapshot.write(java.io.File(app.filesDir, "home.json"), com.ipodemu.library.HomeSnapshot.Data(d3.shelves, d3.moods)) } catch (_: Exception) {} }
             }
             mixed != null
         }
-        if (served) return@LaunchedEffect
+        if (served) { HomeCache.made.put(who, songs, from, System.currentTimeMillis(), true); return@LaunchedEffect }
         if (web.available) keepLocal()   // the server did not answer: the phone's own, as before
         // then, once an hour, learn from Jellyfin's play counts and the artists' best-known songs, and build the shelves again with them
         val before = com.ipodemu.library.TasteData.hits.size + com.ipodemu.library.TasteData.jf.size
         kotlinx.coroutines.withContext(Dispatchers.IO) { com.ipodemu.library.TasteData.refresh(app, lib) }
         if (com.ipodemu.library.TasteData.hits.size + com.ipodemu.library.TasteData.jf.size != before) {
-            val d2 = kotlinx.coroutines.withContext(Dispatchers.Default) {
+            val d2 = kotlinx.coroutines.withContext(HomeKept.lane) {
                 try { HomeData(com.ipodemu.library.HomeShelves.build(lib, app.userData, System.currentTimeMillis(), com.ipodemu.library.TasteData.jf, com.ipodemu.library.TasteData.hits), com.ipodemu.library.HomeShelves.moodsAvailable(lib)) } catch (e: Exception) { android.util.Log.w("FLACie", "Home shelves failed", e); null }
             }
             if (d2 != null) offer(d2)
         }
+        // (a server that did not answer is asked again at the next visit)
+        if (!web.available && d != null) HomeCache.made.put(who, songs, keys(), System.currentTimeMillis(), true)
     }
     val gone = HomeCache.gone.toSet()
     val shelves = (home?.shelves ?: emptyList()).let { l -> if (gone.isEmpty()) l else l.map { sh -> if (sh.tracks.none { it.matchKey in gone }) sh else com.ipodemu.library.HomeShelf(sh.id, sh.title, sh.subtitle, sh.tracks.filter { it.matchKey !in gone }, sh.albums) } }
@@ -1227,18 +1234,17 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap, picture: String? = 
     val historyRev = app.userData.rev
     // (off the main thread: the ranking reads the whole library, as the web's HomeBuilder.TopArtists does)
     // (these lists by their value, not "by": a row that asked the newest list for a tile of the one before stopped the app, 24 Dec; FitLintTest keeps it)
-    val reps = androidx.compose.runtime.produceState(emptyList<Pair<String, String?>>(), homeData, historyRev) {
-        value = kotlinx.coroutines.withContext(Dispatchers.Default) { repeatArtists(app, lib) }
-    }.value
+    val reps = rememberKept(HomeCache.reps, app, homeData, historyRev) { repeatArtists(app, lib) }
     // a few covers from each mood's own songs, for its card
     // (off the main thread: a mood's songs come from the whole library, and doing that on the main thread froze Home once already)
     // the For You mixes (Daily Mix 1-3, Suggested, On Repeat, Rediscover, Discover, genre and decade mixes: library/Recommend.kt), back on Home as a row
     // of covers (owner, 19-20 Dec, 3d3: "…"); worked out off the main thread, as they read the whole library
-    val forYou = androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeData, historyRev, online, webThere) {
+    val forYou = androidx.compose.runtime.produceState(com.ipodemu.library.DayMixes.have(app), homeData, historyRev, online, webThere) {
+        if (value.isNotEmpty()) delay(HomeKept.ARRIVED_MS)
         value = kotlinx.coroutines.withContext(Dispatchers.IO) { try { com.ipodemu.library.DayMixes.today(app) } catch (_: Exception) { emptyList() } }
     }.value
-    val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeData, moodList) {
-        value = kotlinx.coroutines.withContext(Dispatchers.Default) { moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) } }
+    val moodCovers = rememberKept(HomeCache.moodCovers, app, homeData, moodList, hour / 24) {
+        moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) }
     }
     Column(Modifier.fillMaxSize()) {
         val modern = LocalStyle.current.modern
@@ -4916,6 +4922,10 @@ internal fun playShelf(app: App, tracks: List<Track>, t: Track, title: String) {
 internal class HomeData(val shelves: List<com.ipodemu.library.HomeShelf>, val moods: List<String>)
 internal object HomeCache {
     @Volatile var last: HomeData? = null
+    /** What [last] was made from: the same again is not worked out again (5d2). */
+    val made = HomeKept(false)
+    val reps = HomeKept(emptyList<Pair<String, String?>>())
+    val moodCovers = HomeKept(emptyMap<String, List<String>>())
     /** Songs thumbed down while Home is up: they leave the shelves at once (the next build leaves them out on its own). */
     val gone = androidx.compose.runtime.mutableStateListOf<String>()
 }

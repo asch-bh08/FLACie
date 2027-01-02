@@ -8,17 +8,17 @@
   {
    "name": "Calmer than it was, words easy to read",
    "web": "3z7-home-cover.spec.ts at five sizes, pictures at 1900, 1366 and 390 wide",
-   "phone": null
+   "phone": "home-cover-android.mjs run 53222028655: 13 passed; pictures seen: phone, small phone, folded out, 2 Jan"
   },
   {
    "name": "Fits: the smallest phone, big text and a wide window",
    "web": "3z7-home-cover.spec.ts: 320 to 2560 wide",
-   "phone": null
+   "phone": "home-cover-android.mjs run 53222028655: 13 passed; pictures seen: phone, small phone, folded out, 2 Jan"
   },
   {
    "name": "Seen with your own eyes on web and phone, before and after",
    "web": "pictures at 1900, 1366 and 390 wide",
-   "phone": null
+   "phone": "home-cover-android.mjs run 53222028655: 13 passed; pictures seen: phone, small phone, folded out, 2 Jan"
   }
  ]
 }

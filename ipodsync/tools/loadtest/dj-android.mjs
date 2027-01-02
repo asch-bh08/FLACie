@@ -161,11 +161,15 @@ async function main() {
       // what the phone tells the DJ with each request: the queue (a song put there comes out again) and the open page ("this album" is the page's, not the playing song's)
       { const said = async (q) => { ask(q); const h = await waitHeard(15000); await sleep(1500); return (h.line ?? 'no answer').replace(/^.*heard: /, ''); }, now = () => mediaSession().description ?? '', albumOf = (d) => d.split(', ').pop();
         const a1 = await said('play Song 5 next'), a2 = await said('is Song 5 in the queue'), a3 = await said('take Song 5 out of the queue'); sh('input keyevent KEYCODE_MEDIA_NEXT', { quiet: true }); await sleep(3000); const after = now();
-        voiceChecks.push(['4q8: it knows the queue: a song put next is known to be there, and comes out when asked', /Song 5/.test(a1) && !/isn.t|not /i.test(a2.split(' -> ')[1] ?? 'not ') && !/^Song 5,/.test(after), `${a1} | ${a2} | ${a3} | after Next: ${after}`]);
+        voiceChecks.push(['4q8: it knows the queue: a song put next is known to be there, and comes out when asked', /Song 5/.test(a1) && /^"is Song 5/.test(a2) && /Song 5/.test(a2.split(' -> ')[1] ?? '') && !/isn.t|not |at the end/i.test(a2.split(' -> ')[1] ?? '') && !/^Song 5,/.test(after), `${a1} | ${a2} | ${a3} | after Next: ${after}`]);
         const from = albumOf(now()), b1 = await said('show me the album'); await sleep(1500); step('voice-album-page');
-        let other = ''; for (const n of [40, 77, 120]) { await said(`play Song ${n}`); if (await waitPlaying(`Song ${n}`, 8000) >= 0 && albumOf(now()) !== from) { other = now(); break; } }
+        let other = ''; for (const n of [21, 24, 27]) { await said(`play Song ${n}`); if (await waitPlaying(`Song ${n}`, 8000) >= 0 && albumOf(now()) !== from) { other = now(); break; } }
         const b2 = await said('play this album'); await sleep(2500); step('voice-this-album');
         voiceChecks.push(['4q8: it knows the open page: "this album" plays the album on the screen', !!other && albumOf(now()) === from, `page ${from} (${b1}) | then ${other || 'no song of another album'} | ${b2} | playing ${now()}`]); }
+      // what was turned down stays down: no jazz asked for, then "something else" three times (the mock's jazz is every fifth song: 2, 7, 12...)
+      { const heard = [], jazz = (d) => Number(/^Song (\d+),/.exec(d)?.[1]) % 5 === 2;
+        for (const q of ['play anything but jazz', 'play something else', 'play something else', 'play something else']) { ask(q); const h = await waitHeard(15000); await sleep(2500); heard.push({ said: (h.line ?? 'no answer').replace(/^.*heard: /, ''), now: mediaSession().description ?? '' }); }
+        voiceChecks.push(['4q8: what was turned down stays down: no jazz after "anything but jazz"', heard.every((x) => /^Song \d+,/.test(x.now) && !jazz(x.now)), heard.map((x) => `${x.said} => ${x.now.split(',')[0]}`).join(' | ')]); }
       // one short question, done on the answer, and taken back. Where it stands is read in both places the phone keeps a playlist: the account's profile and its copy
       // in Jellyfin. The phone sends them a moment after the change, one behind the other, so they are waited for (one look 2.5 s later came too early, 1 Jan)
       const at = async () => {

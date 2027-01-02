@@ -45,6 +45,10 @@ const setScreen = async (size, density, font) => {
 };
 async function playSomething() {
   let u = await read(); if (barNext(u)) return true;
+  // the Library's songs shuffled: what Home shows in its middle is dealt, and a short mix leaves Up next without its Show all (2 Jan)
+  { const nav = (v, n) => v.filter((x) => label(x) === n && x.cy > H * .8).pop(), lib = nav(u, 'Library'); if (lib) { tapNode(lib); await sleep(2500); u = await read(); }
+    for (let i = 0; i < 8 && !node(u, /^Songs$/); i++) { drag(W / 2, H * .7, W / 2, H * .4); await sleep(900); u = await read(); }
+    const songs = node(u, /^Songs$/); if (songs) { tapNode(songs); await sleep(3000); u = await read(); } }
   for (let i = 0; i < 8; i++) {
     // (Shuffle of Home's picked list, forty songs: its Play is an endless station with six songs ahead, and Up next then has no Show all, 1 Jan)
     const p = u.find((x) => label(x) === 'Shuffle' && x.cy > H * .1 && x.cy < H * .85) ?? (i > 2 && u.find((x) => /^Play /.test(label(x)) && x.cy > H * .1 && x.cy < H * .8));

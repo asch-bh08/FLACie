@@ -15,6 +15,10 @@ public static class FavoriteSync
     static string S(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
     /// <summary>When a song was liked, in ms; 0 when that was never kept.</summary>
     public static long LikedAt(JsonObject like) => W(like);
+    /// <summary>The newest like first; those of one moment, and those without a time (last), by title and artist, so the web and the phone show the same order
+    /// however each keeps its list (newestFirst in FavoriteSync.kt).</summary>
+    public static IEnumerable<JsonObject> NewestFirst(IEnumerable<JsonObject> likes) =>
+        likes.OrderByDescending(W).ThenBy(o => S(o, "t").ToLowerInvariant(), StringComparer.Ordinal).ThenBy(o => S(o, "a").ToLowerInvariant(), StringComparer.Ordinal);
     static long W(JsonObject o) => o["w"] is JsonValue v && v.TryGetValue<long>(out var w) ? w : 0;
 
     public static (JsonArray Favorites, JsonArray Removed) Merge(JsonArray localFavs, JsonArray localGone, JsonArray remoteFavs, JsonArray remoteGone)

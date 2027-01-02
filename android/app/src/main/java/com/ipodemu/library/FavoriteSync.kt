@@ -11,8 +11,13 @@ object FavoriteSync {
 
     internal fun key(f: Fav) = if (f.t.isNotBlank()) matchKey(f.t, f.a) else "p:" + f.p
 
-    /** [added] in the order they came here; two devices' lists put together are in no order of their own, the times say it. */
-    fun newestFirst(added: List<String>, at: Map<String, Long>): List<String> = added.asReversed().sortedByDescending { at[it] ?: 0L }
+    /** The newest like first; those of one moment, and those without a time (last), by title and artist: two devices' lists put together are in no order of their
+     *  own, and the phone and the web show the same one (NewestFirst in FavoriteSync.cs). [names]: each path's title and artist. */
+    fun newestFirst(added: List<String>, at: Map<String, Long>, names: Map<String, Pair<String, String>>): List<String> =
+        added.sortedWith(compareByDescending<String> { at[it] ?: 0L }.thenBy { names[it]?.first.orEmpty().lowercase() }.thenBy { names[it]?.second.orEmpty().lowercase() })
+
+    /** What of this device's likes and removals the account's copy has not got yet: a like or removal it has, it has under the same path and time. */
+    fun unsent(local: List<Fav>, account: List<Fav>): List<Fav> { val there = account.mapTo(HashSet()) { it.p to it.w }; return local.filter { (it.p to it.w) !in there } }
 
     /** The favourites to keep (in order, local first) and the removals to remember. */
     fun merge(local: List<Fav>, localGone: List<Fav>, remote: List<Fav>, remoteGone: List<Fav>): Pair<List<Fav>, List<Fav>> {

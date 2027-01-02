@@ -93,7 +93,7 @@ class LibPics(val liked: List<String>, val recent: String?, val new: String?, va
             fun art(path: String): String? = (by[path] ?: lib.resolve(path, ud.meta[path]))?.artKey
             fun big(g: List<Group>) = g.asSequence().filter { it.artKey != null }.sortedByDescending { it.tracks.size }.take(24)
             val recents = ud.recents.toList()
-            val liked = ud.favorites.toList().asReversed().asSequence().take(60).mapNotNull(::art).distinct().take(4).toList()
+            val liked = ud.favouritesNewestFirst().asSequence().take(60).mapNotNull(::art).distinct().take(4).toList()
             val recent = c.next(recents.asSequence().take(30).map(::art))
             val new = c.next(ud.downloads.toList().asSequence().take(30).map { art(it.path) } + lib.songs().asReversed().asSequence().take(60).map { it.artKey })
             val mixes = c.next(recents.asSequence().drop(4).take(60).map(::art) + big(lib.artists()).drop(1).map { it.artKey })

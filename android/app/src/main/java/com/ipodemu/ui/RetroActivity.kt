@@ -217,7 +217,7 @@ class RetroBridge(private val app: App, private val activity: ComponentActivity)
     /** The playlists the Playlists screen shows and the favourites (newest first), as the songs' paths: {"pl":[{"n":name,"p":[paths]}],"fav":[paths]}. */
     private fun lists(): String = JSONObject().apply {
         put("pl", JSONArray().apply { for (pl in com.ipodemu.player.shownPlaylists(app)) put(JSONObject().put("n", pl.name).put("p", JSONArray(pl.paths.toList()))) })
-        put("fav", JSONArray(app.userData.favorites.toList().asReversed()))
+        put("fav", JSONArray(app.userData.favouritesNewestFirst()))
         put("stars", JSONArray().apply { for (t in byPath.values) app.userData.rating(t).let { if (it > 0) put(JSONObject().put("p", t.path).put("r", it)) } })
         put("hist", JSONArray().apply { for (p in app.userData.recents.toList()) put(JSONObject().put("p", p).put("w", app.userData.recentAt[p] ?: 0L)) })
     }.toString()

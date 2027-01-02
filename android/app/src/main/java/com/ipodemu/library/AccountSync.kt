@@ -64,6 +64,52 @@ class AccountSync(private val app: App) {
     /** Each Jellyfin playlist as Jellyfin last said it is, or took it from here: nothing is asked or sent about one that is the same here (4q2). Read afresh by every full sync. */
     private val there = java.util.concurrent.ConcurrentHashMap<String, PlaylistMerge.Copy>()
 
+    // ---- whose the likes on this phone are (4u4) ---
+
+    /** Goes up whenever somebody signs out: what a sync had asked for before that is the account's before, and is put nowhere. */
+    private val turn = java.util.concurrent.atomic.AtomicInteger()
+    /** The [turn] in which the work that holds [lock] began. */
+    @Volatile private var mine = 0
+    private class SignedOut : IOException("Signed out")
+    private fun stillMine() { if (turn.get() != mine) throw SignedOut() }
+    /** Whose the likes on this phone are, also on one from before that was kept: then whoever was signed in last. */
+    private fun ownerNow() = prefs.dataOwner.ifBlank { if (prefs.accountKind == "nas" && prefs.hasNasAccount) nasOwner(prefs.nasHost, prefs.nasUsername) else prefs.accountUserId }
+    private fun nasOwner(host: String, user: String) = "nas:" + host.trim().lowercase() + "/" + user.trim().lowercase()
+
+    /** [who] signs in, [before] had the phone: another account's likes, playlists and history still on it are never merged into this one's. */
+    private suspend fun nowOf(who: String, before: String) = kotlinx.coroutines.withContext(Dispatchers.Main) {
+        if (before.isNotBlank() && before != who) { keepUnsent(before); app.userData.clearPersonal(); app.forgetListens() }
+        forgetAccountCopy()
+        prefs.dataOwner = who
+        takeUnsent(who)
+    }
+
+    private fun unsentFile(who: String) = java.io.File(app.filesDir, "likes-unsent-${who.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")}-${who.hashCode().toUInt().toString(16)}.json")
+    private fun favsIn(o: JSONObject?, k: String): List<FavoriteSync.Fav> = o?.optJSONArray(k)?.let { a -> List(a.length()) { a.optJSONObject(it) }.filterNotNull().map { FavoriteSync.Fav(it.optString("p"), it.optString("t"), it.optString("a"), it.optLong("w")) } } ?: emptyList()
+
+    /** Before the phone is emptied: the likes and removals the account has not got yet (no signal) are put aside under [who], for when that account signs in here again. */
+    private fun keepUnsent(who: String) {
+        if (who.isBlank()) return
+        try {
+            val ud = app.userData; val by = app.library.byPath(); val there = seenProfile?.let { JSONObject(it) }
+            fun named(f: FavoriteSync.Fav): FavoriteSync.Fav = if (f.t.isNotBlank()) f else (by[f.p]?.let { it.title to it.artist } ?: ud.meta[f.p])?.let { (t, a) -> f.copy(t = t, a = a) } ?: f
+            val here = ud.likesAsText()
+            val favs = FavoriteSync.unsent(favsIn(here, "favorites"), favsIn(there, "favorites")).map(::named); val gone = FavoriteSync.unsent(favsIn(here, "favgone"), favsIn(there, "favgone")).map(::named)
+            if (favs.isEmpty() && gone.isEmpty()) return
+            val file = unsentFile(who); val had = if (file.exists()) JSONObject(file.readText()) else null
+            val (keep, removed) = FavoriteSync.merge(favs, gone, favsIn(had, "favorites"), favsIn(had, "favgone"))
+            fun list(l: List<FavoriteSync.Fav>) = JSONArray().also { a -> l.forEach { a.put(JSONObject().put("p", it.p).put("t", it.t).put("a", it.a).put("w", it.w)) } }
+            val part = java.io.File(file.path + ".new"); part.writeText(JSONObject().put("favorites", list(keep)).put("favgone", list(removed)).toString()); part.renameTo(file)
+        } catch (_: Exception) { }   // (a full disk: signing out still has to empty the phone)
+    }
+
+    /** What [keepUnsent] put aside for [who], joined again by the likes' own rule (what was changed later elsewhere wins); the file goes once the account has it ([sent]). */
+    private fun takeUnsent(who: String) {
+        val o = try { unsentFile(who).takeIf { it.exists() }?.let { JSONObject(it.readText()) } } catch (_: Exception) { null } ?: return
+        app.userData.mergeRemote(favsIn(o, "favorites"), favsIn(o, "favgone"), emptyList(), emptyList())
+    }
+    private fun sent(who: String) { try { unsentFile(who).delete() } catch (_: Exception) { } }
+
     // ---- the likes and Jellyfin's hearts (4u8) ---
 
     private val hearts = HeartsMirror(app) { method, url, token -> http(method, url, token, null) }
@@ -78,7 +124,7 @@ class AccountSync(private val app: App) {
             var waited = 0; while (hearts.waitsForSongs() && waited++ < 60) delay(5_000)
             // (not stopped half way by the next change: what was written to Jellyfin is noted)
             kotlinx.coroutines.withContext(BackgroundWork + kotlinx.coroutines.NonCancellable) {
-                try { lock.withLock { if (hearts.due()) { foldIn(); if (hearts.sync()) push() } } } catch (_: Exception) { }
+                try { lock.withLock { mine = turn.get(); if (hearts.due()) { foldIn(); if (hearts.sync()) push() } } } catch (_: Exception) { }
             }
         }
     }
@@ -145,6 +191,9 @@ class AccountSync(private val app: App) {
         // a station, a Jam and the open line are this account's: left now, without a restart (3s4)
         app.stations.leave(); if (app.jam.inJam) app.jam.leave()
         lineJob?.cancel(); lineJob = null; lineRev = ""
+        // a sync or save still under way brings nothing of this account back, and nothing of it into the next one (4u4)
+        turn.incrementAndGet()
+        val owner = ownerNow(); keepUnsent(owner)
         val base = prefs.accountServer; val token = prefs.accountToken
         if (base.isNotBlank()) scope.launch { try { http("POST", "$base/Sessions/Logout", token, null) } catch (_: Exception) {} }
         // a Jellyfin connection that was only borrowing the account's token goes with it
@@ -154,7 +203,7 @@ class AccountSync(private val app: App) {
         // the services came with the account; the next person on this device starts clean
         app.library.forgetAllServices()
         // and so do the favourites, playlists and history: they are in the account, and must not be merged into the next person's
-        app.userData.clearPersonal(); app.forgetListens(); prefs.dataOwner = ""
+        app.userData.clearPersonal(); app.forgetListens(); prefs.dataOwner = owner
         // the last profile pulled was this person's: its history must not go up with the next person's first push
         forgetAccountCopy()
         app.invites.signedOut()
@@ -166,18 +215,16 @@ class AccountSync(private val app: App) {
     }
 
     private suspend fun finishSignIn(base: String, auth: JSONObject) {
-        val user = auth.getJSONObject("User")
+        val user = auth.getJSONObject("User"); val before = ownerNow()
         prefs.accountServer = base
         prefs.accountToken = auth.getString("AccessToken")
         prefs.accountUserId = user.getString("Id")
         prefs.accountUserName = user.optString("Name")
-        // another account's favourites and playlists still on this device (signed in before the sign-out cleared them): never merged into this one
-        if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != prefs.accountUserId) { app.userData.clearPersonal(); app.forgetListens(); forgetAccountCopy() }
-        prefs.dataOwner = prefs.accountUserId
+        nowOf(prefs.accountUserId, before)
         if (!prefs.hasNasAccount || prefs.accountKind != "nas") prefs.accountKind = "jellyfin"
         signedIn = true; refused = false
         // (after the first sync: that brings FLACie Web's address)
-        try { syncNow() } finally { watchFromNow() }
+        try { syncNow(); sent(user.getString("Id")) } finally { watchFromNow() }
     }
 
     // ---- profile sync -------------------------------------------------------------------------------------------
@@ -197,7 +244,7 @@ class AccountSync(private val app: App) {
                     SyncRetry.attempt(listOf(20_000L, 60_000L, 180_000L), thenEvery = 300_000L) {
                         if (!prefs.signedIn) return@attempt
                         busy = true; status = "Syncing…"
-                        try { lock.withLock { syncNow() } } catch (e: Exception) { status = FriendlyError.of(e); throw e } finally { busy = false }
+                        try { lock.withLock { syncNow() } } catch (e: Exception) { if (e !is SignedOut) status = FriendlyError.of(e); throw e } finally { busy = false }
                     }
                 }
             } catch (_: Exception) { }
@@ -274,9 +321,9 @@ class AccountSync(private val app: App) {
                 SyncRetry.attempt(listOf(15_000L, 30_000L, 60_000L, 180_000L), thenEvery = 300_000L) {
                     if (!prefs.signedIn) return@attempt
                     val again = !first; first = false
-                    try { lock.withLock { if (again) syncNow() else push() }; heartsSoon(); if (listsLeft) throw IOException("a playlist did not reach the server") }
+                    try { lock.withLock { if (again) syncNow() else { mine = turn.get(); push() } }; heartsSoon(); if (listsLeft) throw IOException("a playlist did not reach the server") }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (e: Exception) { status = FriendlyError.of(e, "Sync failed"); throw e }
+                    catch (e: Exception) { if (e !is SignedOut) status = FriendlyError.of(e, "Sync failed"); throw e }
                 }
             } catch (_: Exception) { }
         }
@@ -286,10 +333,12 @@ class AccountSync(private val app: App) {
      * The newest copy is merged in, then both are rewritten, so signing in with either later brings everything back
      * (a NAS sign-in restores the Jellyfin account and vice versa). */
     private suspend fun syncNow() {
+        mine = turn.get()
         val own = if (prefs.hasJellyfinAccount) pull() else null
         val nas = if (prefs.hasNasAccount) try { pullNas() } catch (_: Exception) { null } else null
         // the NAS copy is shared by everyone with the same NAS login: another account's copy is never merged in (ProfileOwner)
         val remote = ProfileOwner.choose(own, nas, if (prefs.hasJellyfinAccount) prefs.accountUserId else null)
+        stillMine()
         if (remote != null) { lastRemote = remote; hearts.take(remote) }
         val restored = if (remote != null) apply(remote) else 0
         if (own != null && remote === own) { seenProfile = own.toString(); seenLooks = looksOf(own) }
@@ -329,14 +378,13 @@ class AccountSync(private val app: App) {
     fun signInWithNas(host: String, share: String, folder: String, user: String, password: String, domain: String) = run("Connecting to $host…") {
         val (ok, info) = NasDirectClient().testConnection(host.trim(), share.trim(), folder.trim(), user.trim(), password, domain.trim())
         if (!ok) { status = "Could not sign in: ${info ?: "the NAS didn't accept that login"}"; return@run }
+        val before = ownerNow()
         prefs.nasHost = host.trim(); prefs.nasShare = share.trim(); prefs.nasFolder = folder.trim()
         prefs.nasUsername = user.trim(); prefs.nasPassword = password; prefs.nasDomain = domain.trim()
         prefs.accountKind = "nas"
-        val who = "nas:" + host.trim().lowercase() + "/" + user.trim().lowercase()
-        if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != who) { app.userData.clearPersonal(); app.forgetListens(); forgetAccountCopy() }
-        prefs.dataOwner = who
+        val who = nasOwner(host, user); nowOf(who, before)
         signedIn = prefs.signedIn
-        try { syncNow() } finally { watchFromNow() }
+        try { syncNow(); sent(who) } finally { watchFromNow() }
         app.library.reconnectAll()
     }
 
@@ -365,6 +413,7 @@ class AccountSync(private val app: App) {
      */
     private suspend fun foldIn() {
         val now = pull() ?: return
+        stillMine()
         val text = now.toString()
         if (text == seenProfile) return
         lastRemote = now; hearts.take(now)
@@ -389,6 +438,7 @@ class AccountSync(private val app: App) {
         readDto = null
         if (prefs.hasJellyfinAccount) try { foldIn() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failure = e; jfFailed = true; listsNotTried() }
         val profile = buildProfile()
+        stillMine()   // (somebody signed out meanwhile: the emptied phone is not the account's copy)
         if (prefs.hasNasAccount) try { pushNas(profile) } catch (e: Exception) { failure = e }
         if (prefs.hasJellyfinAccount && !jfFailed) try { pushJellyfin(profile); seenProfile = profile.toString(); seenLooks = looksOf(profile) } catch (e: Exception) { failure = e }
         failure?.let { throw it }
@@ -543,6 +593,7 @@ class AccountSync(private val app: App) {
         val hist = r.optJSONArray("history") ?: JSONArray()
         val incomingHistory = List(hist.length()) { hist.optJSONObject(it) }.filterNotNull().map { HistorySync.Entry(it.optString("p"), it.optString("t"), it.optString("a"), it.optLong("w")) }.filter { it.p.isNotEmpty() }
         kotlinx.coroutines.withContext(Dispatchers.Main) {
+            stillMine()
             app.userData.mergeRemote(incomingFavs, incomingGone, incoming, deleted); app.userData.mergeRatings(incomingRatings)
             app.userData.setHistory(HistorySync.merge(app.userData.history(), incomingHistory))
         }
@@ -642,7 +693,7 @@ class AccountSync(private val app: App) {
             out += Triple(id, pl.optString("Name").ifBlank { "Playlist" }, tracks)
         }
         val since = prefs.accountSyncedAt
-        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe, sharing, unread) }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { stillMine(); app.userData.mergeJellyfin(out, since, theirs, toMe, sharing, unread) }
         // who made the ones others share (4k5): only asked when there are any, and never worth failing the sync for
         if (theirs.isNotEmpty() && FlacieWebClient(prefs).available) try { val said = FlacieWebClient(prefs).listMakers(); kotlinx.coroutines.withContext(Dispatchers.Main) { app.listMakers.take(uid, said) } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
@@ -816,7 +867,7 @@ class AccountSync(private val app: App) {
     private fun run(msg: String, block: suspend () -> Unit) {
         scope.launch {
             busy = true; status = msg
-            try { lock.withLock { block() } } catch (e: Exception) { status = FriendlyError.of(e) } finally { busy = false }
+            try { lock.withLock { block() } } catch (e: Exception) { if (e !is SignedOut) status = FriendlyError.of(e) } finally { busy = false }
         }
     }
 

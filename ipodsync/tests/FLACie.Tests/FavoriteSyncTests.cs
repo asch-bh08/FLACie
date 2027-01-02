@@ -99,6 +99,44 @@ public class FavoriteClearTests
     }
 
     [Fact]
+    public void Likes_of_one_moment_stand_the_same_however_the_list_is_kept()
+    {
+        // (FavoriteSyncTest.kt has the same songs: the phone shows this very order)
+        static System.Text.Json.Nodes.JsonNode L(string t, string a, long w) => new System.Text.Json.Nodes.JsonObject { ["p"] = "/m/" + t + a, ["t"] = t, ["a"] = a, ["w"] = w };
+        System.Text.Json.Nodes.JsonNode[] all() => [L("None B", "x", 0), L("none a", "x", 0), L("Old", "x", 1), L("New", "x", 3), L("Mid", "b", 2), L("mid", "A", 2)];
+        var s = new UserSession("local", null, null);
+        foreach (var list in new[] { all(), all().Reverse().ToArray() })
+        {
+            s.Profile["favorites"] = new System.Text.Json.Nodes.JsonArray(list);
+            Assert.Equal(["New", "mid", "Mid", "Old", "none a", "None B"], s.Favorites.Select(f => f.Title));
+        }
+    }
+
+    [Fact]
+    public void Undo_after_Clear_keeps_the_order_the_page_had()
+    {
+        static System.Text.Json.Nodes.JsonNode L(string t, long w) => new System.Text.Json.Nodes.JsonObject { ["p"] = "/m/" + t, ["t"] = t, ["a"] = "Artist", ["w"] = w };
+        var s = new UserSession("local", null, null);
+        s.Profile["favorites"] = new System.Text.Json.Nodes.JsonArray(L("None", 0), L("Old", 1), L("New", 3), L("Mid", 2));
+        s.RestoreFavorites(s.ClearFavorites());
+        Assert.Equal(["New", "Mid", "Old", "None"], s.Favorites.Select(f => f.Title));
+        Assert.Equal(4, s.Profile["favorites"]!.AsArray().Select(f => f!["w"]!.GetValue<long>()).Distinct().Count());   // (a time each: another device shows the same order)
+    }
+
+    [Fact]
+    public void A_shared_guest_login_takes_no_ones_Jellyfin_account()
+    {
+        // everyone with the guest login of a music drive has one session here: a Jellyfin account added to it would get the others' likes, and they that account's (4u4)
+        var guest = new UserSession("nas", null, new NasAccount("nas", "music", "", "", ""));
+        guest.ToggleFavorite(T("Guests"));
+        Assert.Throws<InvalidDataException>(() => guest.AddJellyfin(new JellyfinAccount("http://jf.test", "u1", "anna", "tok")));
+        Assert.Null(guest.Jellyfin); Assert.Single(guest.Favorites);
+        // one person's own login still takes it
+        var named = new UserSession("nas", null, new NasAccount("nas", "music", "", "anna", ""));
+        named.AddJellyfin(new JellyfinAccount("http://jf.test", "u1", "anna", "tok")); Assert.NotNull(named.Jellyfin);
+    }
+
+    [Fact]
     public void Unfavouriting_is_recorded_for_the_other_devices()
     {
         var s = new UserSession("local", null, null);

@@ -86,7 +86,10 @@ fun folderArtist(t: Track): String {
 fun normTitle(s: String): String = s.replace(featParen, "").replace(featTail, "").lowercase().replace(nonAlnum, " ").trim()
 /** Just the lead artist: "Lady Gaga; Colby O'Donis", "Lady Gaga Feat. Colby O'Donis" and "Lady Gaga" all -> "lady gaga". */
 // "The Black Eyed Peas" and "Black Eyed Peas" are one artist (taggers disagree on the article)
-fun primaryArtist(s: String): String = s.split(artistSplit).firstOrNull { it.isNotBlank() }.orEmpty().lowercase().replace(nonAlnum, " ").trim()
+// (kept per name: Home and the mixes ask for it for every song of the library, several times over, and each is a handful of regex passes: 5d2)
+fun primaryArtist(s: String): String = leadNames[s] ?: leadOf(s).also { if (leadNames.size >= 20_000) leadNames.clear(); leadNames[s] = it }
+private val leadNames = java.util.concurrent.ConcurrentHashMap<String, String>()
+private fun leadOf(s: String): String = s.split(artistSplit).firstOrNull { it.isNotBlank() }.orEmpty().lowercase().replace(nonAlnum, " ").trim()
     .replace(spaces, " ").let { if (it.startsWith("the ") && it.length > 4) it.substring(4) else it }
 private val spaces = Regex(" +")
 /** What makes two albums of one artist the same one in the lists (4w3), the web's Matching.AlbumGroup: without brackets, an edition behind a colon or a dash, "- Single" and
